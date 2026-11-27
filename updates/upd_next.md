@@ -108,4 +108,5 @@
 
 ## For developers
 
+- The README no longer carries the note about the MIT license of earlier versions.
 - Release notes for 0.1.1–0.1.9 in `updates/` were rewritten in plain English in the `TEMPLATE.md` format (summary, Highlights, sections by area, short "For developers"), and the template's writing rules now ask for concrete wording without filler. Published GitHub Releases are unchanged.

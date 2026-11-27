@@ -286,9 +286,6 @@ one as a service for others, you must publish its source code under the same lic
 that use only the public module API may use any license; see the
 [plugin exception](LICENSE-PLUGIN-EXCEPTION.md).
 
-Versions up to and including 0.1.8 were published under the MIT license, and the copies of those
-versions remain under it.
-
 Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). A one-time
 [Contributor License Agreement](CLA.md) is required.
 
