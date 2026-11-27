@@ -431,7 +431,7 @@ export interface AppPreferences {
 
 export const DEFAULT_PREFS: AppPreferences = {
   theme: "dark",
-  accent: "violet",
+  accent: "rose",
   fontScale: "md",
   fontSize: FONT_SIZE.default,
   fontFamily: "system",

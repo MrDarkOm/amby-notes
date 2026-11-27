@@ -49,6 +49,7 @@
 
 ## Settings
 
+- The default accent color is now rose instead of violet. If you already have saved settings, your accent stays as it is; pick another one under Settings → Appearance. On the light theme rose is one shade deeper than its swatch, so accent text and button labels stay easy to read.
 - Catppuccin and Material Gruvbox now offer a System mode in Settings and during first launch. It switches between the family's light and dark palettes when the system appearance changes.
 - New Debug switch "System context menu": shows the system menu (Inspect, Copy, Reload) where Amby has no menu of its own. Amby's own menus still replace it; the switch is off by default and applies in every window without a restart.
 - New "Start over" action in Settings → About: removes an explicit allow-list of Amby's local data outside vaults (settings, workspace list, notice journal, logs, CLI vault choice, `amby` PATH entry, MCP client entries, selective preference keys, plus optional local sync sign-out, AI connections / provider session data, and pre-sync backups) and restarts like a fresh install. Vault folders, `.amby/` inside vaults, installed modules, and unknown entries are never touched; Start over refuses while sync or writes are busy, recovery drafts exist, or any window has unsaved edits.

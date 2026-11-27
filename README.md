@@ -9,7 +9,7 @@
 A calm, local-first workspace for notes, projects and stories.<br />
 Everything lives as plain Markdown files in a folder on your disk — always yours to open, move and keep.
 
-[![Latest release](https://img.shields.io/github/v/release/MrDarkOm/amby-notes?style=flat-square&color=8b5cf6&label=release)](https://github.com/MrDarkOm/amby-notes/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/MrDarkOm/amby-notes?style=flat-square&color=f43f5e&label=release)](https://github.com/MrDarkOm/amby-notes/releases/latest)
 [![Platforms](https://img.shields.io/badge/macOS%20·%20Windows%20·%20Linux-1c1c1c?style=flat-square)](#-download)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-fecbc8?style=flat-square)](#license)
 [![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24c8db?style=flat-square)](https://tauri.app)

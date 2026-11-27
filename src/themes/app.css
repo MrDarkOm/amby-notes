@@ -464,8 +464,13 @@
 
   /* Accent palette — set via data-accent on <html> (useApplyPreferences).
        Overrides interactive tokens (--primary / --ring) used by shadcn-style
-       primitives. Defaults to violet to match DEFAULT_PREFS. */
+       primitives. Defaults to rose to match DEFAULT_PREFS. */
   :root,
+  [data-accent="rose"] {
+    --primary: 347 77% 50%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 347 77% 50%;
+  }
   [data-accent="violet"] {
     --primary: 262 83% 58%;
     --primary-foreground: 0 0% 100%;
@@ -490,11 +495,6 @@
     --primary: 35 92% 34%;
     --primary-foreground: 0 0% 100%;
     --ring: 35 92% 34%;
-  }
-  [data-accent="rose"] {
-    --primary: 350 89% 60%;
-    --primary-foreground: 0 0% 100%;
-    --ring: 350 89% 60%;
   }
 
   * {
@@ -3656,15 +3656,16 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   --slash-search-placeholder: #9699a3;
 }
 
-/* Keep all selectable accent colors on the same interaction scale. */
+/* Keep all selectable accent colors on the same interaction scale. The bare `html` rules are
+   the default accent (rose, DEFAULT_PREFS) before data-accent is set. */
 html {
-  --tree-gradient-start: hsl(262 83% 58%);
-  --tree-gradient-end: hsl(199 89% 48%);
+  --tree-gradient-start: hsl(350 89% 60%);
+  --tree-gradient-end: hsl(262 83% 58%);
 }
 
 html.dark {
-  --tree-gradient-start: hsl(262 83% 71%);
-  --tree-gradient-end: hsl(199 89% 67%);
+  --tree-gradient-start: hsl(350 89% 70%);
+  --tree-gradient-end: hsl(262 83% 71%);
 }
 
 html[data-accent="violet"] {
@@ -3702,10 +3703,12 @@ html[data-accent="amber"] {
   --tree-gradient-start: hsl(38 92% 50%);
   --tree-gradient-end: hsl(350 89% 60%);
 }
+/* Rose is one step deeper than its swatch (#f43f5e) on the light theme, so accent text and a
+   white label on an accent button stay readable (4.5:1). */
 html[data-accent="rose"] {
-  --primary: 350 89% 60%;
+  --primary: 347 77% 50%;
   --primary-foreground: 0 0% 100%;
-  --ring: 350 89% 60%;
+  --ring: 347 77% 50%;
   --tree-gradient-start: hsl(350 89% 60%);
   --tree-gradient-end: hsl(262 83% 58%);
 }
