@@ -105,3 +105,7 @@
 ## Start over
 
 - In an isolated test profile, Start over cleans the profile’s app files while preserving system PATH, MCP client entries, keychain entries, and WebView preferences. The result lists skipped items and asks you to reopen the same test profile manually.
+
+## For developers
+
+- Release notes for 0.1.1–0.1.9 in `updates/` were rewritten in plain English in the `TEMPLATE.md` format (summary, Highlights, sections by area, short "For developers"), and the template's writing rules now ask for concrete wording without filler. Published GitHub Releases are unchanged.

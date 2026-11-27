@@ -2,7 +2,7 @@
 
 This folder holds the release notes of the Amby app. Each release has its own file with the changes a user can see.
 
-Everything here is written in English (owner's decision, 2026-11-17). Notes released before that date and entries accumulated in Russian stay as they are; Russian entries in `upd_next.md` are translated when they are condensed at release.
+Everything here is written in English (owner's decision, 2026-11-17). The notes for 0.1.1–0.1.9 were rewritten in English in this format in November 2026; Russian entries in `upd_next.md` are translated when they are condensed at release.
 
 ## Files
 
