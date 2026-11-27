@@ -41,6 +41,7 @@
 
 ## Fixed
 
+- Links, inline code and tags in notes now take the accent color you picked, instead of always being violet. With every accent they stay easy to read on the light and the dark theme. Before, links with the sky, teal, emerald or amber accent were too pale on the light theme.
 - Choosing a preset in Settings could leave some modules in the wrong state because switches ran concurrently; module toggles now run sequentially.
 - New and replaced workspace profile snapshots omit the old signature placeholder. Existing vaults keep their saved module choices.
 - Isolated test profiles disable PATH and MCP changes and keep AI API keys and sync secrets in memory. Start over continues to skip system integrations and OS keychain entries. The macOS native test harness builds with one embedded app Info.plist.

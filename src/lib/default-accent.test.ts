@@ -84,3 +84,41 @@ describe("default accent", () => {
     expect(contrast(valueOf(dark, "--ring")!, "0 0% 18%")).toBeGreaterThanOrEqual(3)
   })
 })
+
+/** The last value a token gets in `block` (later rules win). */
+function lastValueOf(block: string, token: string): string | null {
+  const all = [...block.matchAll(new RegExp(`${token}\\s*:\\s*([^;]+);`, "gu"))]
+  return all.length ? all[all.length - 1][1].trim() : null
+}
+
+describe("accent ink (links, inline code, tags)", () => {
+  it("follows the accent in the light and the dark theme", () => {
+    for (const scope of [":root", ".dark"]) {
+      const block = declarationsOf(scope)
+      for (const token of ["--link-color", "--code-fg", "--tag-fg"]) {
+        expect(lastValueOf(block, token), `${scope} ${token}`).toBe("hsl(var(--accent-ink))")
+      }
+    }
+  })
+
+  it("is readable on the note and the workspace for every accent", () => {
+    // Light: the note (#ffffff) and the workspace (220 20% 97%); dark: the note (#1c1c1c) and the
+    // workspace (#2e2e2e).
+    const surfaces = {
+      html: ["0 0% 100%", "220 20% 97%"],
+      "html.dark": ["0 0% 11%", "0 0% 18%"],
+    } as const
+    for (const accent of ACCENTS) {
+      for (const [scope, backgrounds] of Object.entries(surfaces)) {
+        const ink = valueOf(declarationsOf(`${scope}[data-accent="${accent}"]`), "--accent-ink")
+        expect(ink, `${scope} ${accent}`).not.toBeNull()
+        for (const background of backgrounds) {
+          expect(
+            contrast(ink!, background),
+            `${scope} ${accent} on ${background}`,
+          ).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
+  })
+})

@@ -3455,8 +3455,8 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   --editor-strong: #171a21;
   --editor-em: #596170;
   --editor-del: #8d96a5;
-  --code-bg: #f1edff;
-  --code-fg: #6839aa;
+  --code-bg: hsl(var(--accent-ink) / 0.07);
+  --code-fg: hsl(var(--accent-ink));
   --code-border: #ded7f6;
   --pre-bg: #f7f7f9;
   --pre-border: #e0e3e9;
@@ -3470,14 +3470,14 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   --table-border: #d5dae2;
   --table-cell-border: #e2e5ea;
   --table-row-even: #fafbfc;
-  --link-color: hsl(var(--primary));
-  --link-hover-color: hsl(var(--primary) / 0.8);
+  --link-color: hsl(var(--accent-ink));
+  --link-hover-color: hsl(var(--accent-ink) / 0.8);
   --underline-color: hsl(var(--primary));
   --placeholder-color: #9aa3b1;
   --caret-color: hsl(var(--primary));
   --editor-caret-color: hsl(var(--primary));
   --tag-bg: hsl(var(--primary) / 0.08);
-  --tag-fg: hsl(var(--primary));
+  --tag-fg: hsl(var(--accent-ink));
   --wikilink-bg: hsl(var(--primary) / 0.065);
   --wikilink-fg: hsl(var(--primary));
   --wikilink-underline: hsl(var(--primary) / 0.42);
@@ -3586,8 +3586,8 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   --editor-strong: #f5f5f7;
   --editor-em: #b8bbc5;
   --editor-del: #777b86;
-  --code-bg: #29233a;
-  --code-fg: #d4bfff;
+  --code-bg: hsl(var(--accent-ink) / 0.12);
+  --code-fg: hsl(var(--accent-ink));
   --code-border: #463b5d;
   --pre-bg: #171717;
   --pre-border: #343434;
@@ -3601,14 +3601,14 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   --table-border: #454545;
   --table-cell-border: #363636;
   --table-row-even: #202020;
-  --link-color: hsl(var(--primary));
-  --link-hover-color: hsl(var(--primary) / 0.82);
+  --link-color: hsl(var(--accent-ink));
+  --link-hover-color: hsl(var(--accent-ink) / 0.82);
   --underline-color: hsl(var(--primary));
   --placeholder-color: #777b86;
   --caret-color: hsl(var(--primary));
   --editor-caret-color: hsl(var(--primary));
   --tag-bg: hsl(var(--primary) / 0.12);
-  --tag-fg: hsl(var(--primary));
+  --tag-fg: hsl(var(--accent-ink));
   --wikilink-bg: hsl(var(--primary) / 0.1);
   --wikilink-fg: hsl(var(--primary));
   --wikilink-underline: hsl(var(--primary) / 0.52);
@@ -3659,16 +3659,20 @@ html.dark .amby-activity-button[data-active="true"]:hover {
 /* Keep all selectable accent colors on the same interaction scale. The bare `html` rules are
    the default accent (rose, DEFAULT_PREFS) before data-accent is set. */
 html {
+  /* Accent text (links, inline code, tags): deep enough to read on the note at 4.5:1. */
+  --accent-ink: 345 83% 41%;
   --tree-gradient-start: hsl(350 89% 60%);
   --tree-gradient-end: hsl(262 83% 58%);
 }
 
 html.dark {
+  --accent-ink: 350 89% 70%;
   --tree-gradient-start: hsl(350 89% 70%);
   --tree-gradient-end: hsl(262 83% 71%);
 }
 
 html[data-accent="violet"] {
+  --accent-ink: 262 83% 58%;
   --primary: 262 83% 58%;
   --primary-foreground: 0 0% 100%;
   --ring: 262 83% 58%;
@@ -3676,6 +3680,7 @@ html[data-accent="violet"] {
   --tree-gradient-end: hsl(199 89% 48%);
 }
 html[data-accent="sky"] {
+  --accent-ink: 201 96% 32%;
   --primary: 199 89% 48%;
   --primary-foreground: 0 0% 100%;
   --ring: 199 89% 48%;
@@ -3683,6 +3688,7 @@ html[data-accent="sky"] {
   --tree-gradient-end: hsl(173 80% 40%);
 }
 html[data-accent="teal"] {
+  --accent-ink: 175 84% 26%;
   --primary: 173 80% 40%;
   --primary-foreground: 0 0% 100%;
   --ring: 173 80% 40%;
@@ -3690,6 +3696,7 @@ html[data-accent="teal"] {
   --tree-gradient-end: hsl(160 84% 39%);
 }
 html[data-accent="emerald"] {
+  --accent-ink: 163 94% 24%;
   --primary: 160 84% 39%;
   --primary-foreground: 0 0% 100%;
   --ring: 160 84% 39%;
@@ -3697,6 +3704,7 @@ html[data-accent="emerald"] {
   --tree-gradient-end: hsl(38 92% 50%);
 }
 html[data-accent="amber"] {
+  --accent-ink: 26 90% 37%;
   --primary: 38 92% 50%;
   --primary-foreground: 31 40% 12%;
   --ring: 38 92% 50%;
@@ -3706,6 +3714,7 @@ html[data-accent="amber"] {
 /* Rose is one step deeper than its swatch (#f43f5e) on the light theme, so accent text and a
    white label on an accent button stay readable (4.5:1). */
 html[data-accent="rose"] {
+  --accent-ink: 345 83% 41%;
   --primary: 347 77% 50%;
   --primary-foreground: 0 0% 100%;
   --ring: 347 77% 50%;
@@ -3714,6 +3723,7 @@ html[data-accent="rose"] {
 }
 
 html.dark[data-accent="violet"] {
+  --accent-ink: 262 83% 76%;
   --primary: 262 83% 71%;
   --primary-foreground: 262 42% 13%;
   --ring: 262 83% 71%;
@@ -3721,6 +3731,7 @@ html.dark[data-accent="violet"] {
   --tree-gradient-end: hsl(199 89% 67%);
 }
 html.dark[data-accent="sky"] {
+  --accent-ink: 199 89% 67%;
   --primary: 199 89% 67%;
   --primary-foreground: 199 45% 12%;
   --ring: 199 89% 67%;
@@ -3728,6 +3739,7 @@ html.dark[data-accent="sky"] {
   --tree-gradient-end: hsl(173 80% 60%);
 }
 html.dark[data-accent="teal"] {
+  --accent-ink: 173 80% 60%;
   --primary: 173 80% 60%;
   --primary-foreground: 173 45% 11%;
   --ring: 173 80% 60%;
@@ -3735,6 +3747,7 @@ html.dark[data-accent="teal"] {
   --tree-gradient-end: hsl(160 84% 60%);
 }
 html.dark[data-accent="emerald"] {
+  --accent-ink: 160 84% 60%;
   --primary: 160 84% 60%;
   --primary-foreground: 160 45% 10%;
   --ring: 160 84% 60%;
@@ -3742,6 +3755,7 @@ html.dark[data-accent="emerald"] {
   --tree-gradient-end: hsl(38 92% 64%);
 }
 html.dark[data-accent="amber"] {
+  --accent-ink: 38 92% 64%;
   --primary: 38 92% 64%;
   --primary-foreground: 31 45% 10%;
   --ring: 38 92% 64%;
@@ -3749,6 +3763,7 @@ html.dark[data-accent="amber"] {
   --tree-gradient-end: hsl(350 89% 70%);
 }
 html.dark[data-accent="rose"] {
+  --accent-ink: 350 89% 70%;
   --primary: 350 89% 70%;
   --primary-foreground: 350 45% 12%;
   --ring: 350 89% 70%;
