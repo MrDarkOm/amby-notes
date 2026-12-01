@@ -237,7 +237,7 @@ pub fn database_properties(
     database_id: &str,
 ) -> Vec<DatabasePropertySummary> {
     let Ok(mut statement) = connection.prepare(
-        "SELECT property_id, name, property_type, config_json FROM db_properties WHERE database_id = ?1 ORDER BY position",
+        "SELECT property_id, name, property_type, config_json, yaml_key FROM db_properties WHERE database_id = ?1 ORDER BY position",
     ) else {
         return Vec::new();
     };
@@ -247,18 +247,20 @@ pub fn database_properties(
             row.get::<_, String>(1)?,
             row.get::<_, String>(2)?,
             row.get::<_, String>(3)?,
+            row.get::<_, Option<String>>(4)?,
         ))
     }) else {
         return Vec::new();
     };
     rows.filter_map(Result::ok)
         .map(
-            |(property_id, name, property_type, config_json)| DatabasePropertySummary {
+            |(property_id, name, property_type, config_json, yaml_key)| DatabasePropertySummary {
                 options: database_options(connection, database_id, &property_id),
                 property_id,
                 name,
                 property_type,
                 config_json,
+                yaml_key,
             },
         )
         .collect()

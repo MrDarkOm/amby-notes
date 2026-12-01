@@ -44,6 +44,8 @@ export interface DatabasePropertySummary {
   propertyType: string
   configJson: string
   options: DatabaseOptionSummary[]
+  /** Underlying YAML frontmatter key when pinned (for example after renaming a property). */
+  yamlKey?: string | null
 }
 
 export interface DatabaseOptionSummary {

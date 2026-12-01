@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { AnimatePresence, motion } from "motion/react"
+import { motion } from "motion/react"
 import { useTranslation } from "react-i18next"
 import {
   ArrowDownUp,
@@ -29,7 +29,6 @@ import { IconValue } from "@/components/workspace/icon-value"
 import type { DatabasePropertySummary, DatabaseSummary, DatabaseViewSummary } from "@/lib/storage"
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 import { cn } from "@/lib/utils"
-import { cardSpring } from "./database-motion"
 import { IconPickerButton } from "./icon-picker-button"
 import { AmbySelect } from "@/components/ui/amby-select"
 import { StopSlider } from "./stop-slider"
@@ -37,6 +36,7 @@ import { ChoiceRow, Row, Section, SwitchRow } from "./view-settings-rows"
 import { PropertyTypeIcon } from "./property-type-icon"
 import { CardTitleInput } from "./layouts/card-title-input"
 import { getViewLayoutIcon } from "./database-layout-icons"
+import { OpenModeIcon } from "./open-mode-icon"
 import type { CardSize, GroupSort } from "./view-config"
 import { GroupSettingsPage } from "./group-settings-page"
 
@@ -53,13 +53,6 @@ type Page =
   | "groupSort"
   | "editProperties"
   | "property"
-
-/** Pages slide in from the side they are reached from, and out the other way. */
-const pageVariants = {
-  enter: (direction: number) => ({ opacity: 0, x: direction * 28 }),
-  center: { opacity: 1, x: 0 },
-  exit: (direction: number) => ({ opacity: 0, x: direction * -28 }),
-}
 
 /** Types a property can be changed to (Rollup is made, not converted to). */
 const PROPERTY_TYPES = [
@@ -80,7 +73,7 @@ const LAYOUTS = ["table", "board", "list", "gallery", "chart"] as const
 /** Layouts that can group their cards by a Select or Status property. */
 const GROUPING_LAYOUTS: readonly string[] = ["board", "gallery"]
 const GROUP_SORTS: GroupSort[] = ["manual", "alphabetical", "reverseAlphabetical"]
-const OPEN_MODES = ["sidePeek", "centerPeek", "fullPage"] as const
+const OPEN_MODES = ["sidePeek", "centerPeek", "fullPage", "newTab"] as const
 const CARD_SIZES: CardSize[] = ["small", "medium", "large"]
 
 export interface ViewSettingsPanelProps {
@@ -237,7 +230,12 @@ export function ViewSettingsPanel({
   const { t } = useTranslation()
   const [page, setPage] = React.useState<Page>("root")
   const [direction, setDirection] = React.useState<1 | -1>(1)
+  const hasNavigatedRef = React.useRef(false)
   const nameRef = React.useRef<HTMLInputElement>(null)
+  const scrollBodyRef = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    if (scrollBodyRef.current) scrollBodyRef.current.scrollTop = 0
+  }, [page])
   // Rename from the view's menu: show the list (where the name is) and put the cursor in the name.
   React.useEffect(() => {
     if (!focusNameSignal) return
@@ -260,6 +258,7 @@ export function ViewSettingsPanel({
   }, [focusNameSignal])
   const [editedPropertyId, setEditedPropertyId] = React.useState<string | null>(null)
   const go = (next: Page, back = false) => {
+    hasNavigatedRef.current = true
     setDirection(back ? -1 : 1)
     setPage(next)
   }
@@ -459,6 +458,7 @@ export function ViewSettingsPanel({
             {OPEN_MODES.map((mode) => (
               <ChoiceRow
                 key={mode}
+                icon={<OpenModeIcon mode={mode} />}
                 label={t(`databaseWorkspace.openModes.${mode}`)}
                 description={t(`databaseSettings.openModeHints.${mode}`)}
                 selected={openMode === mode}
@@ -726,7 +726,7 @@ export function ViewSettingsPanel({
           )}
           {onOpenModeChange && (
             <Row
-              icon={<ExternalLink />}
+              icon={<OpenModeIcon mode={openMode} />}
               label={t("databaseWorkspace.openMode")}
               value={t(`databaseWorkspace.openModes.${openMode}`, {
                 defaultValue: t("databaseWorkspace.openModes.sidePeek"),
@@ -840,21 +840,19 @@ export function ViewSettingsPanel({
           <X className="size-4" />
         </button>
       </header>
-      <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-3">
-        <AnimatePresence initial={false} mode="popLayout" custom={direction}>
-          <motion.div
-            key={page}
-            custom={direction}
-            variants={pageVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={motionTransition({ ...cardSpring, opacity: motionTransitions.fast })}
-            className="pt-2"
-          >
-            {page === "root" ? renderRoot() : renderPage()}
-          </motion.div>
-        </AnimatePresence>
+      <div
+        ref={scrollBodyRef}
+        className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-3"
+      >
+        <motion.div
+          key={page}
+          initial={hasNavigatedRef.current ? { opacity: 0, x: direction * 12 } : false}
+          animate={{ opacity: 1, x: 0 }}
+          transition={motionTransition({ duration: 0.12, ease: "easeOut" })}
+          className="pt-2"
+        >
+          {page === "root" ? renderRoot() : renderPage()}
+        </motion.div>
       </div>
     </div>
   )

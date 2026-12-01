@@ -176,6 +176,20 @@ export const TreeNode = React.memo(
       onPtrDragStart(item.id, item.name, item.path ?? item.id, e.clientX, e.clientY)
     }
 
+    function handleMiddleMouseDown(e: React.MouseEvent) {
+      if (e.button === 1 && !isEditing && onOpenInNewTab) {
+        // Prevent Windows/Chromium middle-click autoscroll indicator when opening in a new tab.
+        e.preventDefault()
+      }
+    }
+
+    function handleAuxClick(e: React.MouseEvent) {
+      if (e.button !== 1 || isEditing || !onOpenInNewTab) return
+      e.preventDefault()
+      e.stopPropagation()
+      onOpenInNewTab(item.id)
+    }
+
     function handleContextMenu(e: React.MouseEvent) {
       e.stopPropagation()
       if (!isSelected) onContextMenuSelect?.(item.id)
@@ -639,6 +653,8 @@ export const TreeNode = React.memo(
                   title={folderContentsTooltip}
                   data-tooltip-side={folderContentsTooltip ? "right" : undefined}
                   onContextMenu={handleContextMenu}
+                  onMouseDown={handleMiddleMouseDown}
+                  onAuxClick={handleAuxClick}
                   onClick={(event) => {
                     // Keep clicks on the toggle and the item action button
                     // out of the row-level selection handler.
@@ -740,6 +756,8 @@ export const TreeNode = React.memo(
                   tabIndex={isKeyboardFocused ? 0 : -1}
                   onFocus={() => onKeyboardFocus(item.id)}
                   onPointerDown={handlePointerDown}
+                  onMouseDown={handleMiddleMouseDown}
+                  onAuxClick={handleAuxClick}
                   onClick={(event) => onSelect(item.id, event)}
                   className={buttonCls}
                   style={

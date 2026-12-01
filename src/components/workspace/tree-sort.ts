@@ -1,3 +1,4 @@
+import { compareNames } from "@/lib/sort-names"
 import type { TreeItem } from "@/lib/storage"
 
 export type TreeSortKey = "manual" | "name" | "created" | "modified"
@@ -157,13 +158,8 @@ export function sortTreeItems(
       if (folderResult) return folderResult
 
       const result =
-        key === "name"
-          ? left.name.localeCompare(right.name, undefined, { sensitivity: "base" })
-          : (left[key] ?? 0) - (right[key] ?? 0)
+        key === "name" ? compareNames(left.name, right.name) : (left[key] ?? 0) - (right[key] ?? 0)
 
-      return (
-        result * multiplier ||
-        left.name.localeCompare(right.name, undefined, { sensitivity: "base" })
-      )
+      return result * multiplier || compareNames(left.name, right.name)
     })
 }

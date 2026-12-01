@@ -192,6 +192,10 @@ confirmLabel, destructive })` from [confirm.ts](../src/lib/confirm.ts) returns `
   move carries its record, the moves are undone from the last to the first, each exactly or not at all; if one is refused,
   the line says how many came back ("Вернулось 1 из 2…") and the entry keeps the rest. Unsaved open notes are saved first, a refusal
   is said in the same place with its code's text, and nothing is touched.
+- **Workspace Ctrl+Z** (outside editable fields and dialogs) undoes the latest rename, move, merge, archiving,
+  deletion or manual reorder of the session. A deletion that cannot be undone here (a folder in the system trash,
+  a permanent deletion, history off) says so under the tree, and only the next Ctrl+Z reaches an older action.
+  What «Вернуть» already restored leaves the Ctrl+Z stack.
 - A question about deletion names the thing by its kind ("Удалить заметку «План»?" (Delete the note “План”?), "Удалить папку…" (Delete the folder…), sketch, canvas, database), not "file"; the line under the title is one and short ("Попадёт в корзину хранилища, оттуда можно вернуть" (It will go to the vault trash, it can be restored from there)).
 - What Amby itself deleted does not come back to life: after a sketch or canvas is deleted, the record sent by the closing editor is discarded (without the question "overwrite?") until the same path is opened again.
 

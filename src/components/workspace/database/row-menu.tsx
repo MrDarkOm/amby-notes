@@ -11,7 +11,6 @@ import {
   Link2,
   Search,
   SlidersHorizontal,
-  SquareArrowOutUpRight,
   Star,
   Trash2,
 } from "lucide-react"
@@ -261,7 +260,9 @@ function RowMenuPages({
         ? t("databaseRowMenu.openCenter")
         : menu.openMode === "fullPage"
           ? t("databaseRowMenu.openFullPage")
-          : t("databaseRowMenu.openSide")
+          : menu.openMode === "newTab"
+            ? t("databaseRowMenu.openNewTab")
+            : t("databaseRowMenu.openSide")
     return (
       <PageShell title={t("databaseRowMenu.open")} onBack={() => setPage("main")}>
         <button type="button" className={ITEM} onClick={() => void run(menu.onOpen)}>
@@ -269,9 +270,10 @@ function RowMenuPages({
           <span className="flex-1 truncate">{modeLabel}</span>
           <span className="text-[11px] text-muted-foreground">{t("databaseRowMenu.asInView")}</span>
         </button>
-        {menu.onOpenInNewTab && (
+        {/* A new-tab view already opens in a new tab: the first item says it. */}
+        {menu.onOpenInNewTab && menu.openMode !== "newTab" && (
           <button type="button" className={ITEM} onClick={() => void run(menu.onOpenInNewTab)}>
-            <SquareArrowOutUpRight className="size-3.5 text-muted-foreground" />
+            <OpenModeIcon mode="newTab" />
             {t("databaseRowMenu.openNewTab")}
           </button>
         )}

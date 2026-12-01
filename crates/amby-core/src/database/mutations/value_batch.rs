@@ -222,6 +222,9 @@ fn apply_value_batch_inner(
                 if let Some(yaml_val) = crate::database::format::property_value_to_frontmatter_value(
                     &prop_val, prop_def,
                 ) {
+                    if !crate::database::validation::is_valid_assignment(&prop_val, prop_def) {
+                        return Err(format!("Invalid value for {}", cell.property_id).into());
+                    }
                     let next = frontmatter::replace_yaml_binding_lossless(
                         &updated_content,
                         prop_name,

@@ -1,3 +1,5 @@
+import { compareNames } from "@/lib/sort-names"
+
 export type TagSort = "name" | "count"
 
 export interface TagFile<T> {
@@ -43,7 +45,7 @@ export function buildTagTree<T>(entries: Array<TagInput<T>>): Array<TagNode<T>> 
 
 /** Sorts every level of the tree; ties by count fall back to the name. */
 export function sortTagTree<T>(nodes: Array<TagNode<T>>, sort: TagSort): Array<TagNode<T>> {
-  const byName = (a: TagNode<T>, b: TagNode<T>) => a.tag.localeCompare(b.tag)
+  const byName = (a: TagNode<T>, b: TagNode<T>) => compareNames(a.tag, b.tag)
   const compare =
     sort === "count"
       ? (a: TagNode<T>, b: TagNode<T>) => b.files.length - a.files.length || byName(a, b)

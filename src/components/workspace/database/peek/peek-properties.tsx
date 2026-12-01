@@ -1,6 +1,10 @@
 import { useTranslation } from "react-i18next"
 import type { DatabaseRow, DatabasePropertySummary, DatabaseSummary } from "@/lib/storage"
+import { IconValue } from "@/components/workspace/icon-value"
+import { useViewStateStore } from "@/components/workspace/use-view-state-store"
 import { DatabaseCell } from "../database-cell"
+import { databasePropertyIconKey } from "../property-icon"
+import { PropertyTypeIcon } from "../property-type-icon"
 import { relationTargetDatabaseId } from "../rollup-model"
 
 interface PeekPropertiesProps {
@@ -20,7 +24,7 @@ interface PeekPropertiesProps {
   onCreateRelationRow?: (targetDatabaseId: string, title: string) => Promise<string | void>
 }
 
-/** All properties of the open record, editable in place above its note. */
+/** All properties of the open record, editable in place directly under the note title. */
 export function PeekProperties({
   row,
   properties,
@@ -34,22 +38,34 @@ export function PeekProperties({
   onCreateRelationRow,
 }: PeekPropertiesProps) {
   const { t } = useTranslation()
+  const iconOverrides = useViewStateStore((state) => state.iconOverrides)
   if (properties.length === 0) return null
+  const emptyPlaceholder = t("databasePeek.emptyValue")
   return (
-    <dl className="space-y-0.5">
+    <dl className="-mx-1.5 space-y-0.5">
       {properties.map((property) => {
         const cellKey = `${row.noteId}:${property.propertyId}`
         const targetId =
           property.propertyType === "relation"
             ? relationTargetDatabaseId(property, currentDatabaseId)
             : ""
+        const iconOverride =
+          iconOverrides[databasePropertyIconKey(currentDatabaseId, property.propertyId)]
         return (
           <div
             key={property.propertyId}
-            className="grid grid-cols-[minmax(7rem,30%)_minmax(0,1fr)] items-start gap-2"
+            className="grid min-h-8 grid-cols-[minmax(8rem,34%)_minmax(0,1fr)] items-start gap-2 rounded-md px-1.5 py-0.5 transition-colors hover:bg-accent/35"
           >
-            <dt className="truncate pt-1.5 text-xs text-muted-foreground" title={property.name}>
-              {property.name}
+            <dt
+              className="flex h-7 min-w-0 items-center gap-2 text-[13px] text-muted-foreground"
+              title={property.name}
+            >
+              <IconValue
+                value={iconOverride && iconOverride !== "◆" ? iconOverride : undefined}
+                fallback={<PropertyTypeIcon type={property.propertyType} />}
+                className="size-3.5 shrink-0"
+              />
+              <span className="truncate">{property.name}</span>
             </dt>
             <dd className="min-w-0">
               <DatabaseCell
@@ -57,6 +73,7 @@ export function PeekProperties({
                 valuesJson={row.valuesJson}
                 wrap
                 compact
+                placeholder={emptyPlaceholder}
                 pending={disabled || pendingCells.has(cellKey)}
                 error={cellErrors[cellKey]}
                 targetDatabaseTitle={

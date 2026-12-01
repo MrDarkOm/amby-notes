@@ -30,6 +30,10 @@ export interface PageHeaderBarProps {
   fallbackTitle?: string
   /** False leaves out Back and Forward (a page with no history to step through). */
   showHistory?: boolean
+  /** Custom controls placed on the left side of the header (used by database peek). */
+  leftControls?: React.ReactNode
+  /** Keeps the compact docked bar layout even while workspace Focus mode is active. */
+  compactFocusChrome?: boolean
   onBack?: () => void
   onForward?: () => void
   canGoBack?: boolean
@@ -89,6 +93,8 @@ export function PageHeaderBar({
   crumbs,
   fallbackTitle,
   showHistory = true,
+  leftControls,
+  compactFocusChrome = false,
   onBack,
   onForward,
   canGoBack = false,
@@ -204,20 +210,22 @@ export function PageHeaderBar({
       onExpandChange={setPathHovered}
     />
   )
-  const fadedByPath = !isFocusMode && pathHovered
+  const focusChrome = isFocusMode && !compactFocusChrome
+  const fadedByPath = !focusChrome && pathHovered
 
   return (
     <div
       ref={headerRef}
       className={`relative h-10 shrink-0 min-w-0 items-center px-2 ${
-        isFocusMode
+        focusChrome
           ? "z-30 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] bg-transparent"
           : "flex justify-between bg-transparent"
       }`}
     >
-      {/* Left: back/forward and, in focus mode, the path. */}
+      {/* Left: custom peek controls or back/forward and, in focus mode, the path. */}
       <div data-help-target="page-history" className="flex min-w-0 shrink-0 items-center gap-0.5">
-        {isFocusMode && <div className="h-10 w-6 cursor-default" onMouseDown={handleDragStart} />}
+        {focusChrome && <div className="h-10 w-6 cursor-default" onMouseDown={handleDragStart} />}
+        {leftControls}
         {showHistory && (
           <>
             <Button
@@ -252,7 +260,7 @@ export function PageHeaderBar({
             </Button>
           </>
         )}
-        {isFocusMode && (
+        {focusChrome && (
           <div className="ml-1 flex min-w-0 items-center gap-1 overflow-hidden text-xs">
             {breadcrumbElement}
           </div>
@@ -263,14 +271,14 @@ export function PageHeaderBar({
       <motion.div
         data-help-target="breadcrumbs"
         data-path-expanded={pathHovered || undefined}
-        className={`flex min-w-0 flex-1 items-center justify-center gap-1 px-2 text-xs [&[data-path-expanded=true]_[data-breadcrumb-segment]]:max-w-none ${pathHovered ? "absolute inset-x-4 top-2 z-20 min-h-10 justify-start overflow-visible rounded-lg bg-popover px-5 text-sm text-popover-foreground shadow-lg ring-1 ring-border" : size.isNarrow ? "hidden" : "overflow-hidden"}`}
+        className={`flex min-w-0 flex-1 items-center justify-center gap-1 px-2 text-xs [&[data-path-expanded=true]_[data-breadcrumb-segment]]:max-w-none ${pathHovered ? "absolute inset-x-4 top-2 z-20 min-h-10 justify-start overflow-visible rounded-lg bg-popover px-5 text-sm text-popover-foreground shadow-lg ring-1 ring-border" : (leftControls ? size.isTiny : size.isNarrow) ? "hidden" : "overflow-hidden"}`}
         layout
         initial={false}
         animate={{ scale: pathHovered ? 1.01 : 1 }}
         transition={motionTransitions.slow}
         onMouseLeave={() => pathHovered && setPathHovered(false)}
       >
-        {isFocusMode ? (
+        {focusChrome ? (
           <TabsMenu
             trigger={
               <button
@@ -298,7 +306,7 @@ export function PageHeaderBar({
 
       {/* Right: the surface's buttons, the focus toggle and the menu. */}
       <motion.div
-        className={`flex shrink-0 items-center gap-0.5 ${isFocusMode ? "justify-self-end" : ""} ${fadedByPath ? "pointer-events-none" : ""}`}
+        className={`flex shrink-0 items-center gap-0.5 ${focusChrome ? "justify-self-end" : ""} ${fadedByPath ? "pointer-events-none" : ""}`}
         initial={false}
         animate={{ opacity: fadedByPath ? 0 : 1 }}
         transition={motionTransitions.default}

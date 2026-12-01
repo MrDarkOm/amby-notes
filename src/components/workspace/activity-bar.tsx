@@ -418,7 +418,11 @@ export function ActivityBar({
             data-sync-state={sync.state}
             role="status"
             aria-label={t(`sync.refresh.${sync.state}`)}
-          />
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4">
+              <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+            </svg>
+          </span>
         )}
         {sync && (sync.busy || sync.state === "running") && !reducedMotion ? (
           <MotionSpinner>

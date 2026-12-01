@@ -104,6 +104,27 @@ export function hasUnsavedAutosave(key: AutosaveKey): boolean {
   )
 }
 
+/**
+ * True while a note of `documentIds`, or a canvas or sketch at or under one of `roots`, still has
+ * a save that has not reached its file.
+ */
+export function hasUnsavedAutosaveInside(
+  generation: number,
+  documentIds: readonly string[],
+  roots: readonly string[],
+): boolean {
+  return [...participants].some(
+    (participant) =>
+      participant.generation === generation &&
+      (participant.inspect?.() ?? []).some(
+        ({ key, dirty, scheduled }) =>
+          (dirty || scheduled) &&
+          (documentIds.includes(key.documentId) ||
+            roots.some((root) => isPathInside(key.documentId, root))),
+      ),
+  )
+}
+
 export function registerAutosaveLifecycle(participant: AutosaveLifecycleParticipant): () => void {
   participants.add(participant)
   return () => participants.delete(participant)

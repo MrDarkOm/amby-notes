@@ -2793,7 +2793,7 @@ isDefault?: boolean }
 export type DatabaseOptionResult = { id: string; name: string; color: string; group: string | null }
 export type DatabaseOptionSummary = { optionId: string; name: string; color: string }
 export type DatabasePageRequest = { limit: number; cursor: string | null }
-export type DatabasePropertySummary = { propertyId: string; name: string; propertyType: string; configJson: string; options: DatabaseOptionSummary[] }
+export type DatabasePropertySummary = { propertyId: string; name: string; propertyType: string; configJson: string; options: DatabaseOptionSummary[]; yamlKey: string | null }
 export type DatabaseQueryRequest = { expectedGeneration: number; databaseId: string; search: string | null; sorts: DatabaseSortSpec[] | null; filter: DatabaseFilterNode | null; source: DatabaseQuerySource; page: DatabasePageRequest; 
 /**
  * The page the query runs for. A `@currentPage` operand in the filter is
@@ -4346,7 +4346,7 @@ export type TreePatchOp =
  * moves the item back as it was and writes the previous bytes of every rewritten note, after
  * checking that nothing changed since. Paths are absolute, as in `PathChange`.
  */
-export type UndoRecord = { kind: "rename"; originalPath: string; primaryPath: string; pathChanges: PathChange[]; extraRenames: PathChange[]; rewritten: RewrittenNote[] } | { kind: "move"; sourcePath: string; targetPath: string; primaryPath: string; pathChanges: PathChange[]; rewritten: RewrittenNote[] } | { kind: "merge"; target: RewrittenNote; sourcePath: string; archiveId: string; sourceDigest: string | null }
+export type UndoRecord = { kind: "rename"; originalPath: string; primaryPath: string; pathChanges: PathChange[]; extraRenames: PathChange[]; rewritten: RewrittenNote[] } | { kind: "move"; sourcePath: string; targetPath: string; primaryPath: string; pathChanges: PathChange[]; rewritten: RewrittenNote[] } | { kind: "merge"; target: RewrittenNote; sourcePath: string; archiveId: string; sourceDigest: string | null } | { kind: "archive"; sourcePath: string; archiveId: string } | { kind: "deleteSnapshot"; sourcePath: string; snapshotId: string }
 /**
  * A file that is not synchronised on this computer (Р4, Р9).
  */

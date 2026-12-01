@@ -197,6 +197,10 @@ describe("ViewSettingsPanel", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Открывать запись/ }))
     fireEvent.click(await screen.findByRole("radio", { name: /В центре/ }))
     expect(openMode).toHaveBeenCalledWith("centerPeek")
+    fireEvent.click(screen.getByRole("radio", { name: /На этой странице/ }))
+    expect(openMode).toHaveBeenCalledWith("fullPage")
+    fireEvent.click(screen.getByRole("radio", { name: /В новой вкладке/ }))
+    expect(openMode).toHaveBeenCalledWith("newTab")
   })
 
   it("lets a board's columns be coloured from the group page, off by default", () => {

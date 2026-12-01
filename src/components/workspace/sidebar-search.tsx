@@ -47,6 +47,7 @@ const KINDS: SearchKind[] = ["all", "file", "folder", "database", "canvas", "ske
 interface SidebarSearchProps {
   items: TreeItem[]
   onSelect: (id: string) => void
+  onOpenInNewTab?: (id: string) => void
   searchNotes?: (query: string) => Promise<StorageSearchResult[]>
   vault?: string | null
   /** Folders around the place search was opened from, nearest first, offered as "where". */
@@ -112,6 +113,7 @@ function useContentHeight(ref: React.RefObject<HTMLElement | null>) {
 export function SidebarSearch({
   items,
   onSelect,
+  onOpenInNewTab,
   searchNotes,
   vault,
   scopes = [],
@@ -300,6 +302,15 @@ export function SidebarSearch({
         aria-selected={i === selectedIndex}
         data-result={i}
         onClick={() => onSelect(result.item.id)}
+        onMouseDown={(event) => {
+          if (event.button === 1 && onOpenInNewTab) event.preventDefault()
+        }}
+        onAuxClick={(event) => {
+          if (event.button !== 1 || !onOpenInNewTab) return
+          event.preventDefault()
+          event.stopPropagation()
+          onOpenInNewTab(result.item.id)
+        }}
         onMouseEnter={() => setSelectedIndex(i)}
         className={cn(
           "flex w-full flex-col items-start gap-0.5 rounded-md px-2.5 py-1.5 text-left",

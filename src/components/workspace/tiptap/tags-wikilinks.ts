@@ -9,7 +9,7 @@ import { INLINE_TOKEN_RE, getWikiLinkParts } from "./constants"
 
 export interface TagsWikilinksCallbacks {
   onTagClick?: (tag: string) => void
-  onWikiLinkClick?: (target: string) => void
+  onWikiLinkClick?: (target: string, options?: { newTab?: boolean }) => void
   /** Human-readable resolved file path for the link hover tooltip. */
   resolveWikiLinkTarget?: (target: string) => string | null
 }
@@ -110,8 +110,15 @@ function createWikiLinkButton(
   button.addEventListener("mousedown", (event) => {
     event.preventDefault()
     event.stopPropagation()
+    if (event.button !== 0) return
     const at = range()
     if (editSource && at && !event.metaKey && !event.ctrlKey) editSource(at)
+  })
+  button.addEventListener("auxclick", (event) => {
+    if (event.button !== 1) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (target) callbacks.current.onWikiLinkClick?.(raw, { newTab: true })
   })
   button.addEventListener("click", (event) => {
     event.preventDefault()

@@ -74,8 +74,8 @@ Cards of Gallery, Board and List are `CardSurface` elements (`div role=button`):
 Enter on the card opens the record, while keys and clicks inside a property control stay in the
 control. Pass `cardEdit` to make card properties editable with the same `DatabaseCell`s as the
 table; Select/Status/Multi-select use `OptionCell`. How a record opens (`sidePeek`,
-`centerPeek`, `fullPage`) is the view's `openMode`; the peek shows the record's properties
-above its note.
+`centerPeek`, `fullPage`, `newTab`) is the view's `openMode`; the peek shows the record's properties
+below its title inside the docked right-edge drawer.
 
 A database row identifies a note; peek must share document/save ownership with
 the workspace. Keep query and mutation state in the controller/store. Do not

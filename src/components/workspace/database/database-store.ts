@@ -41,6 +41,9 @@ export interface DatabaseStoreState {
   invalidationSeq: number
   hosts: Record<string, DatabaseHostSession>
   requestedView: DatabaseViewRequest | null
+  /** Note ID currently open in a database side/center peek so right panels inspect it. */
+  activePeekNoteId: string | null
+  setActivePeekNoteId: (noteId: string | null) => void
   requestView: (databaseId: string, viewId: string) => void
   clearRequestedView: (request: DatabaseViewRequest) => void
   reset: (vaultGeneration: number | null) => void
@@ -119,6 +122,8 @@ export const useDatabaseStore = create<DatabaseStoreState>((set) => ({
   invalidationSeq: 0,
   hosts: {},
   requestedView: null,
+  activePeekNoteId: null,
+  setActivePeekNoteId: (activePeekNoteId) => set({ activePeekNoteId }),
   requestView: (databaseId, viewId) => set({ requestedView: { databaseId, viewId } }),
   clearRequestedView: (request) =>
     set((state) => (state.requestedView === request ? { requestedView: null } : {})),
@@ -133,6 +138,7 @@ export const useDatabaseStore = create<DatabaseStoreState>((set) => ({
       invalidationSeq: 0,
       hosts: {},
       requestedView: null,
+      activePeekNoteId: null,
     }),
   setRuntime: (runtime) => set({ runtime }),
   setCatalogLoading: () => set({ catalogStatus: "loading", error: null }),

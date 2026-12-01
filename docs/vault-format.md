@@ -512,7 +512,11 @@ truth.
 The explicit Delete action follows the application setting `files.deleteMode`
 (`delete_item` takes the mode explicitly). The default `system` moves a note,
 folder, or complete bundle to the operating system's trash; restoration uses
-that system's trash interface and Amby keeps no vault-local copy. `archive` does what
+that system's trash interface. While history is on, a single note, sketch or canvas
+file deleted this way first leaves a `delete` history version, from which the
+workspace Ctrl+Z writes it back to its old path. It is an ordinary version: the
+History settings and cleanup apply to it. Folders, bundles, other files and
+deletions with history off keep no vault-local copy. `archive` does what
 Archive does (the old value `vault` is read as `archive`). `permanent` removes it with no copy and
 is always confirmed in the UI. A failed system or archive move is reported rather
 than falling back to permanent deletion.

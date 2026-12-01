@@ -77,7 +77,7 @@ interface UsePaneRenderersParams {
   displayTreeItems: TreeItem[]
   handleOpenVault: () => Promise<void>
   showTagInPanel: (tag: string) => void
-  handleWikiLinkClick: (rawLink: string) => Promise<void>
+  handleWikiLinkClick: (rawLink: string, options?: { newTab?: boolean }) => Promise<void>
   treeItems: TreeItem[]
   handleLayerChange: (layer: EditorLayer) => Promise<void>
   handleRestoreDeleted: (fileId: string) => Promise<void>
@@ -519,6 +519,8 @@ export function usePaneRenderers({
               : defaultSketchJson(),
             vault,
             databasesEnabled,
+            canvasEnabled,
+            sketchEnabled,
             supernotesEnabled,
             creativeEnabled,
             defaultViewMode,
@@ -811,8 +813,10 @@ export function usePaneRenderers({
             )
           ) : leafActiveFolder?.type === "folder" ? (
             <FolderView
+              isFocusMode={isFocusMode}
               folder={leafActiveFolder}
               onOpenItem={handleSelect}
+              onOpenInNewTab={handleOpenInNewTab}
               onNewNote={handleNewFileIn}
               onNewFolder={handleNewFolderIn}
               onConvertToNote={handleConvertFolderToNote}
