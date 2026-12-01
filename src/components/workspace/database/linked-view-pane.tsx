@@ -39,7 +39,7 @@ import {
 import { BoardView, GalleryView, ListView } from "./layouts"
 import type { LinkedView } from "./linked-block"
 import { PickerPopover, LinkedViewExtras, PageFilterField } from "./linked-view-controls"
-import { placeNewRecordInLane } from "./new-record-lane"
+import { newRecordLane } from "./new-record-lane"
 import { TableView } from "./table-view"
 import { applyManualOrder } from "./row-order"
 import { useLocalView } from "./use-local-view"
@@ -332,26 +332,20 @@ export function LinkedViewPane({
     setCreating(true)
     setNotice(null)
     try {
-      const created = await createDatabaseRow({
-        expectedGeneration: vaultGeneration,
-        databaseId: view.databaseId,
-        title: t("databaseEmbed.newTitle"),
-        template: { kind: "empty" },
-      })
-      // A page added from a board lane belongs to that lane.
+      // A page added from a board lane belongs to that lane: the lane's value is written with
+      // the note and wins over the default template's.
       const groupProperty =
         laneKey && groupField?.kind === "property"
           ? properties.find((candidate) => candidate.propertyId === groupField.propertyId)
           : undefined
-      if (laneKey && groupProperty) {
-        await placeNewRecordInLane({
-          vaultGeneration,
-          databaseId: view.databaseId,
-          created,
-          groupProperty,
-          laneKey,
-        })
-      }
+      const created = await createDatabaseRow({
+        expectedGeneration: vaultGeneration,
+        databaseId: view.databaseId,
+        title: t("databaseEmbed.newTitle"),
+        // The database's default template, like the app's New.
+        template: { kind: "default" },
+        lane: newRecordLane(groupProperty, laneKey),
+      })
       let linkFailure: string | null = null
       if (noteId && tiedRelations.length > 0) {
         try {

@@ -8,7 +8,7 @@ use crate::database::assets::{
 use crate::database::discovery;
 use crate::database::events::DatabaseChangeKind;
 use crate::database::history::{
-    DatabaseHistoryState, DatabaseHistoryStatus, DatabaseUndoRedoResult,
+    DatabaseHistoryState, DatabaseHistoryStatus, DatabaseUndoRedoResult, HistoryTop,
 };
 use crate::database::model::{
     CreateDatabaseViewRequest, DatabaseAggregateRequest, DatabaseAggregateResult,
@@ -382,6 +382,46 @@ pub fn create_database(
             let mut created =
                 crate::database::mutations::create_database(root, &watcher.self_writes, &request)
                     .map_err(failed("databaseCreateFailed"))?;
+            scope.rebuild_or_warn(&mut created.warnings);
+            Ok(created)
+        },
+    )
+}
+
+/// A standalone database that starts as a ready kind (the task board), made in one write.
+#[tauri::command]
+#[specta::specta]
+pub fn create_database_of_kind(
+    app: tauri::AppHandle,
+    context: tauri::State<'_, VaultContext>,
+    runtime: tauri::State<'_, DatabaseRuntimeState>,
+    watcher: tauri::State<'_, WatcherState>,
+    request: crate::database::mutations::CreateDatabaseOfKindRequest,
+) -> Result<CreatedDatabase, DatabaseError> {
+    run_database_mutation(
+        &context,
+        &runtime,
+        Some(request.expected_generation),
+        &|generation, result| notify_database_written(&app, generation, result),
+        |scope| {
+            let root = &scope.active.root;
+            let parent = crate::paths::confine(root, std::path::Path::new(&request.parent_path))
+                .map_err(failed("invalidParentPath"))?;
+            let create = CreateDatabaseRequest {
+                expected_generation: request.expected_generation,
+                mode: crate::database::mutations::DatabaseCreateMode::Standalone,
+                parent_path: Some(parent.to_string_lossy().to_string()),
+                note_path: None,
+                name: request.name.clone(),
+            };
+            let mut created = crate::database::mutations::create_database_of_kind(
+                root,
+                &watcher.self_writes,
+                &create,
+                request.kind,
+                &request.labels,
+            )
+            .map_err(failed("databaseCreateFailed"))?;
             scope.rebuild_or_warn(&mut created.warnings);
             Ok(created)
         },
@@ -769,6 +809,7 @@ pub fn update_database_relation_value(
 
 #[tauri::command]
 #[specta::specta]
+#[allow(clippy::too_many_arguments)]
 pub fn undo_database_mutation(
     app: tauri::AppHandle,
     context: tauri::State<'_, VaultContext>,
@@ -776,7 +817,34 @@ pub fn undo_database_mutation(
     watcher: tauri::State<'_, WatcherState>,
     history: tauri::State<'_, DatabaseHistoryState>,
     database_id: String,
+    delete_mode: crate::recycle_bin::DeleteMode,
+    unsaved_paths: Vec<String>,
 ) -> Result<DatabaseUndoRedoResult, DatabaseError> {
+    if let HistoryTop::Created(row) = history.top_undo(&database_id) {
+        // The creation of a row: removed through the app's own restorable deletion, or refused.
+        let (result, removal) = super::database_row_history::undo_created_row(
+            &context,
+            &runtime,
+            &watcher,
+            &history,
+            &database_id,
+            &row,
+            delete_mode,
+            &unsaved_paths,
+        )?;
+        if let Some(removal) = &removal {
+            super::mutations::notify_structural_mutation(&app, &context, removal);
+            run_database_exclusive(&context, &runtime, None, |scope| {
+                let mut warnings = Vec::new();
+                scope.rebuild_databases_or_warn(&[database_id.as_str()], &mut warnings);
+                Ok(())
+            })?;
+            if let Some(generation) = active_generation(&context) {
+                notify_database_written(&app, generation, &result);
+            }
+        }
+        return Ok(result);
+    }
     run_database_mutation(
         &context,
         &runtime,
@@ -808,6 +876,15 @@ pub fn redo_database_mutation(
         None,
         &|generation, result| notify_database_written(&app, generation, result),
         |scope| {
+            if let HistoryTop::Created(row) = history.top_redo(&database_id) {
+                return super::database_row_history::redo_created_row(
+                    scope,
+                    &watcher,
+                    &history,
+                    &database_id,
+                    &row,
+                );
+            }
             let result = history
                 .redo(&scope.active.root, &watcher.self_writes, &database_id)
                 .map_err(failed("redoDatabaseMutationFailed"))?;
@@ -833,6 +910,7 @@ pub fn create_database_row(
     context: tauri::State<'_, VaultContext>,
     runtime: tauri::State<'_, DatabaseRuntimeState>,
     watcher: tauri::State<'_, WatcherState>,
+    history: tauri::State<'_, DatabaseHistoryState>,
     request: CreateDatabaseRowRequest,
 ) -> Result<CreatedDatabaseRow, DatabaseError> {
     run_database_mutation(
@@ -841,10 +919,13 @@ pub fn create_database_row(
         Some(request.expected_generation),
         &|generation, result| notify_database_written(&app, generation, result),
         |scope| {
-            let mut created = crate::database::rows::create_database_row(
+            // The app's creation is a step of the database's undo history; the CLI, MCP and agents
+            // call the core directly and never enter it.
+            let mut created = crate::database::rows::create_database_row_recorded(
                 &scope.active.root,
                 &watcher.self_writes,
                 &request,
+                &history,
             )
             .map_err(failed("databaseRowCreateFailed"))?;
             scope.index_created_row(&mut created);
@@ -867,6 +948,7 @@ pub fn duplicate_database_row(
     context: tauri::State<'_, VaultContext>,
     runtime: tauri::State<'_, DatabaseRuntimeState>,
     watcher: tauri::State<'_, WatcherState>,
+    history: tauri::State<'_, DatabaseHistoryState>,
     request: DuplicateDatabaseRowRequest,
 ) -> Result<CreatedDatabaseRow, DatabaseError> {
     run_database_mutation(
@@ -875,10 +957,11 @@ pub fn duplicate_database_row(
         Some(request.expected_generation),
         &|generation, result| notify_database_written(&app, generation, result),
         |scope| {
-            let mut created = crate::database::rows::duplicate_database_row(
+            let mut created = crate::database::rows::duplicate_database_row_recorded(
                 &scope.active.root,
                 &watcher.self_writes,
                 &request,
+                &history,
             )
             .map_err(failed("databaseRowDuplicateFailed"))?;
             scope.index_created_row(&mut created);
@@ -956,6 +1039,22 @@ pub fn search_relation_candidates(
             .map_err(failed("relationSearchFailed"))
         },
     )
+}
+
+/// The instructions for an agent that works in a database, the text `amby db guide` prints: one
+/// function of the core serves both. A read; it writes nothing.
+#[tauri::command]
+#[specta::specta]
+pub fn get_database_agent_guide(
+    context: tauri::State<'_, VaultContext>,
+    runtime: tauri::State<'_, DatabaseRuntimeState>,
+    expected_generation: u64,
+    database_id: String,
+) -> Result<crate::database::agent_guide::AgentGuide, DatabaseError> {
+    run_database_read(&context, &runtime, Some(expected_generation), |scope| {
+        amby_core::vault_tools::database_guide::read(&scope.active.root, &database_id)
+            .map_err(|code| DatabaseError::failed("databaseGuideFailed", code.to_owned()))
+    })
 }
 
 #[tauri::command]

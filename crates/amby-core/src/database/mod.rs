@@ -1,5 +1,6 @@
 // DB-03 is a pure format boundary; DB-04+ will consume these APIs from
 // discovery/projection, so keeping them unused here is intentional.
+pub mod agent_guide;
 pub mod assets;
 pub mod discovery;
 pub mod events;
@@ -21,6 +22,7 @@ pub mod relation_recovery;
 pub mod relation_schema_recovery;
 pub mod rollup;
 pub mod rollup_config;
+pub mod row_history;
 pub mod rows;
 pub mod runtime_state;
 pub mod summary;
@@ -32,3 +34,5 @@ pub mod yaml_sync;
 
 #[cfg(test)]
 mod mutation_run_test;
+#[cfg(test)]
+mod status_default_test;

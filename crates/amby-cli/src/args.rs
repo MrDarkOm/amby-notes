@@ -31,6 +31,52 @@ pub enum Command {
     Bulk(Bulk),
     Templates,
     Daily { append: bool },
+    Db(Db),
+}
+
+/// `amby db`: any database by name.
+pub enum Db {
+    List,
+    Show(String),
+    /// The instructions for an agent that works in the database.
+    Guide(String),
+    /// The text of a row's note.
+    Cat {
+        database: String,
+        row: String,
+    },
+    /// Text added to the end of a row's note (stdin or `--file`).
+    Append {
+        database: String,
+        row: String,
+    },
+    Rows(String),
+    New {
+        database: String,
+        title: String,
+    },
+    /// A database in a folder (`.` is the vault root).
+    Create {
+        parent: String,
+        name: String,
+    },
+    /// A view of a database.
+    ViewAdd {
+        database: String,
+        name: String,
+    },
+    Set {
+        database: String,
+        row: String,
+        name: String,
+        values: Vec<String>,
+    },
+    Link {
+        database: String,
+        row: String,
+        name: String,
+        targets: Vec<String>,
+    },
 }
 
 pub enum Bulk {
@@ -95,6 +141,23 @@ pub struct Options {
     pub template: Option<String>,
     /// `daily`: the day, `YYYY-MM-DD`.
     pub date: Option<String>,
+    /// `db rows`: `NAME=VALUE` or `NAME!=VALUE` conditions and `NAME[:desc]` orders.
+    pub conditions: Vec<String>,
+    pub sorts: Vec<String>,
+    /// `db new`: `NAME=VALUE` values, and permission to repeat a title.
+    pub sets: Vec<String>,
+    pub duplicate: bool,
+    /// `db set`: the value the cell must hold now (several for a multi-select).
+    pub expected: Vec<String>,
+    /// `db set`: more `NAME=VALUE` cells of the row, written with it.
+    pub also: Vec<String>,
+    /// `db set` and `db append`: `NAME=VALUE` cells of the row that must hold these values now.
+    pub only_if: Vec<String>,
+    /// `db create`: what the database starts with (`empty` or `task-board`).
+    pub kind: Option<String>,
+    /// `db view add`: the layout, and the property that splits the view into columns.
+    pub layout: Option<String>,
+    pub group: Option<String>,
 }
 
 impl Options {
@@ -112,6 +175,8 @@ impl Options {
         let listing = matches!(command, C::Orphans | C::Unresolved);
         let bulk = matches!(command, C::Bulk(_));
         let daily = matches!(command, C::Daily { .. });
+        let db_new = matches!(command, C::Db(Db::New { .. }));
+        let db_rows = matches!(command, C::Db(Db::Rows(_)));
         let filters = !self.tags.is_empty() || !self.properties.is_empty();
         let new = matches!(
             command,
@@ -120,11 +185,45 @@ impl Options {
                 ..
             }
         );
-        if self.file.is_some() && !matches!(command, C::Edit { .. } | C::Daily { append: true }) {
+        if self.file.is_some()
+            && !matches!(
+                command,
+                C::Edit { .. } | C::Daily { append: true } | C::Db(Db::Append { .. })
+            )
+        {
             return false;
         }
         // A template is the content of the new note, so it does not mix with --file.
-        if self.template.is_some() && (!(new || daily) || new && self.file.is_some()) {
+        if self.template.is_some() && (!(new || daily || db_new) || new && self.file.is_some()) {
+            return false;
+        }
+        if (!self.conditions.is_empty() || !self.sorts.is_empty()) && !db_rows {
+            return false;
+        }
+        if (!self.sets.is_empty() || self.duplicate) && !db_new {
+            return false;
+        }
+        if !self.expected.is_empty() && !matches!(command, C::Db(Db::Set { .. })) {
+            return false;
+        }
+        if !self.also.is_empty() && !matches!(command, C::Db(Db::Set { .. })) {
+            return false;
+        }
+        if !self.only_if.is_empty() && !matches!(command, C::Db(Db::Set { .. } | Db::Append { .. }))
+        {
+            return false;
+        }
+        if self
+            .kind
+            .as_deref()
+            .is_some_and(|kind| !matches!(kind, "empty" | "task-board"))
+            || self.kind.is_some() && !matches!(command, C::Db(Db::Create { .. }))
+        {
+            return false;
+        }
+        if (self.layout.is_some() || self.group.is_some())
+            && !matches!(command, C::Db(Db::ViewAdd { .. }))
+        {
             return false;
         }
         if self.date.is_some() && !daily {
@@ -141,6 +240,14 @@ impl Options {
                     | C::Delete(_)
                     | C::Bulk(_)
                     | C::Daily { .. }
+                    | C::Db(
+                        Db::New { .. }
+                            | Db::Set { .. }
+                            | Db::Link { .. }
+                            | Db::Create { .. }
+                            | Db::ViewAdd { .. }
+                            | Db::Append { .. }
+                    )
             )
         {
             return false;
@@ -154,7 +261,7 @@ impl Options {
         if self.folder.is_some() && !(search || listing || bulk || daily) {
             return false;
         }
-        if self.limit.is_some() && !(search || listing) {
+        if self.limit.is_some() && !(search || listing || db_rows) {
             return false;
         }
         if matches!(command, C::Search(None)) && !self.has_search_filters() {
@@ -215,11 +322,14 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> (Options, Result<Comma
             }
             (false, Some("--yes")) => options.yes = true,
             (false, Some("--no-link")) => options.no_link = true,
+            (false, Some("--duplicate")) => options.duplicate = true,
             (
                 false,
                 Some(
                     flag @ ("--tag" | "--property" | "--folder" | "--limit" | "--type" | "--icon"
-                    | "--settings" | "--query" | "--name" | "--template" | "--date"),
+                    | "--settings" | "--query" | "--name" | "--template" | "--date"
+                    | "--where" | "--sort" | "--set" | "--if" | "--kind" | "--layout"
+                    | "--group" | "--also" | "--only-if"),
                 ),
             ) => {
                 let Some(value) = args.next().and_then(|value| value.into_string().ok()) else {
@@ -250,6 +360,15 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> (Options, Result<Comma
                         once(&mut options.template, &mut invalid)
                     }
                     "--date" => once(&mut options.date, &mut invalid),
+                    "--where" => options.conditions.push(value),
+                    "--sort" => options.sorts.push(value),
+                    "--set" => options.sets.push(value),
+                    "--if" => options.expected.push(value),
+                    "--also" => options.also.push(value),
+                    "--only-if" => options.only_if.push(value),
+                    "--kind" => once(&mut options.kind, &mut invalid),
+                    "--layout" => once(&mut options.layout, &mut invalid),
+                    "--group" if !value.trim().is_empty() => once(&mut options.group, &mut invalid),
                     _ => invalid = true,
                 }
             }
@@ -393,6 +512,42 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 ["templates"] => Ok(Templates),
                 ["daily"] => Ok(Daily { append: false }),
                 ["daily", "append"] => Ok(Daily { append: true }),
+                ["db", "list"] => Ok(Db(self::Db::List)),
+                ["db", "show", database] => Ok(Db(self::Db::Show((*database).into()))),
+                ["db", "guide", database] => Ok(Db(self::Db::Guide((*database).into()))),
+                ["db", "cat", database, row] => Ok(Db(self::Db::Cat {
+                    database: (*database).into(),
+                    row: (*row).into(),
+                })),
+                ["db", "append", database, row] => Ok(Db(self::Db::Append {
+                    database: (*database).into(),
+                    row: (*row).into(),
+                })),
+                ["db", "rows", database] => Ok(Db(self::Db::Rows((*database).into()))),
+                ["db", "new", database, title] => Ok(Db(self::Db::New {
+                    database: (*database).into(),
+                    title: (*title).into(),
+                })),
+                ["db", "create", parent, name] => Ok(Db(self::Db::Create {
+                    parent: (*parent).into(),
+                    name: (*name).into(),
+                })),
+                ["db", "view", "add", database, name] => Ok(Db(self::Db::ViewAdd {
+                    database: (*database).into(),
+                    name: (*name).into(),
+                })),
+                ["db", "set", database, row, name, values @ ..] => Ok(Db(self::Db::Set {
+                    database: (*database).into(),
+                    row: (*row).into(),
+                    name: (*name).into(),
+                    values: values.iter().map(|value| (*value).to_owned()).collect(),
+                })),
+                ["db", "link", database, row, name, targets @ ..] => Ok(Db(self::Db::Link {
+                    database: (*database).into(),
+                    row: (*row).into(),
+                    name: (*name).into(),
+                    targets: targets.iter().map(|target| (*target).to_owned()).collect(),
+                })),
                 ["mcp"] => Ok(Mcp),
                 _ => Err("usage"),
             }

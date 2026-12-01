@@ -27,6 +27,7 @@ import {
   Trash2,
   Unlink,
   ArrowLeftRight,
+  Bot,
 } from "lucide-react"
 
 import type { TreeItem } from "../sidebar-tree"
@@ -82,6 +83,8 @@ export interface DocumentMenuArgs {
   onExportPdf: () => void
   onExportCsv?: () => void
   onExportSqlite?: () => void
+  /** A database only, and only where the instructions can be made (not the browser fallback). */
+  onCopyAgentGuide?: () => void
   onExportImage?: (format: "png" | "jpg") => void
   onShowInExplorer?: () => void
   onRequestRename?: () => void
@@ -130,6 +133,7 @@ export function useDocumentMenuGroups({
   onExportPdf,
   onExportCsv,
   onExportSqlite,
+  onCopyAgentGuide,
   onExportImage,
   onShowInExplorer,
   onRequestRename,
@@ -512,6 +516,17 @@ export function useDocumentMenuGroups({
       ],
     },
     exportRow,
+    ...(activeLayer === "database" && onCopyAgentGuide
+      ? [
+          {
+            id: "copy-agent-guide",
+            label: t("docEditor.copyAgentGuide"),
+            icon: icon(Bot),
+            disabled: off,
+            onSelect: onCopyAgentGuide,
+          },
+        ]
+      : []),
   ]
 
   const removeGroup: PageMenuItem[] = [

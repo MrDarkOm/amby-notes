@@ -3,6 +3,7 @@ pub mod assets;
 pub mod backups;
 pub mod cli_path;
 pub mod database;
+pub mod database_row_history;
 pub mod debug;
 pub mod external;
 pub mod history;

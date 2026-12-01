@@ -32,6 +32,26 @@ that the test process exits. Reopen the same disposable profile and check a
 local image through the insert menu and clipboard. On Windows, repeat against
 a normal build and verify a second launch after closing and while minimized.
 
+## Task board
+
+`npm run test:native:task-board -- en` (or `ru`) opens the real application on a disposable vault and
+runs a fixed list of steps ([task-board-ui.ts](../tests/native/task-board-ui.ts), plain DOM and storage
+code; nothing is read from a file and run): Create → Database → Task board → create; four columns with
+the real names of the language; a card added in the first column; the card dragged to the second (the
+row file changes by exactly one line and the manifest not at all); `amby db set` run by the script on
+the open vault (the board shows the card in Review); exactly four columns, also after a page file
+without a status line is written from outside (it shows in the first column and its bytes stay
+unchanged); a second card; Undo (the floating bar's button: the second card's file is removed through
+the app's own deletion, the first card's file stays byte for byte; with the default "system" deletion
+setting the throwaway file goes to the operating system's trash, which is acceptable for a disposable
+vault) and Redo (the same bytes come back); "Copy instructions for an agent" in
+the page menu (the clipboard must equal what `amby db guide` prints; the run replaces the clipboard of the
+computer); dark; the smallest window (720 × 480, the
+`minWidth` of the main window); search opened from a row of the tree (Escape returns the focus to the row, a choice does not). The script takes a screenshot after each step into
+`<profile>/screens` (needs an unlocked screen; on a locked one it says `NO SHOT` and goes on). Not
+covered: keyboard-only creation (a page cannot press real keys), focus after Escape (a page cannot press real keys; the
+focus return is checked in `src/components/ui/dialog-focus.test.tsx`), narrower windows than 720.
+
 ## Creative workshop: manual check in a native window (stages 7 and 8)
 
 The owner performs this check: it is not part of `npm run test:native:ui` (that one runs the vault storage contract).

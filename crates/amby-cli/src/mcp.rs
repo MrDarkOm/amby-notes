@@ -169,7 +169,7 @@ impl ToolHost for VaultHost {
                 return json!({"error":"accessDenied"});
             };
             return mcp_tools::property_call(&self.root, grant, name, arguments)
-                .unwrap_or_else(|code| json!({"error":code}));
+                .unwrap_or_else(mcp_tools::Failure::into_json);
         }
         if crate::mcp_notes::is_read(name) {
             return crate::mcp_notes::read(&self.root, name, arguments)
@@ -212,14 +212,15 @@ impl ToolHost for VaultHost {
                 return json!({"error":"accessDenied"});
             };
             return mcp_tools::domain_write(&self.root, grant, name, arguments)
-                .unwrap_or_else(|code| json!({"error":code}));
+                .unwrap_or_else(mcp_tools::Failure::into_json);
         }
         if mcp_tools::DOMAIN_READS
             .iter()
             .any(|(tool, _, _, _)| *tool == name)
         {
-            return mcp_tools::domain_read(&self.root, name, arguments)
-                .unwrap_or_else(|code| json!({"error":code}));
+            return mcp_tools::domain_read(&self.root, name, arguments).unwrap_or_else(|code| {
+                amby_core::tool_set::explain_read(&self.root, code, name, arguments, true)
+            });
         }
         match ReadVault::open(&self.root) {
             Ok(vault) => vault.tool(name, arguments),

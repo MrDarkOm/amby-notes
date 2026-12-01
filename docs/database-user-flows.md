@@ -37,6 +37,24 @@ contradict these flows.
 7. The backend atomically creates the directory and `ambd.json` version 1.
 8. The database appears in the Files and Databases panels and opens in Table view.
 
+### Ready databases (the Task board)
+
+Where the dialog offers it, `Новая база данных` first asks what to start from: `Empty` (always
+first) or `Task board`, a small list that can grow. The name offered follows the choice until the
+person types one. A task board is made in one write, with its parts named in the interface language
+(see [MCP](mcp.md#ready-databases-and-views) for the contents), and opens in its Board view. It is
+removed and undone like any database. The browser fallback creates no databases, so it offers no
+choice.
+
+### Instructions for an agent
+
+The "⋯" menu of a database page has `Copy instructions for an agent` (the browser fallback does not
+show it). It copies the text `amby db guide` prints for that database: the commands an agent uses to
+list work, take a task, record progress, create a task and hand it over, with the names of this
+database, to be pasted into a project's `AGENTS.md`. It is the database's own menu, not a view's, because
+the text describes the whole database. Nothing is written. A copy that fails is one warning in the
+notification centre ("Could not copy the instructions for an agent"); a success is silent.
+
 ### Result on disk
 
 ```text
@@ -77,7 +95,8 @@ did not complete, Amby shows a recovery action and does not hide the changed pat
 
 ### From Table/List/Gallery
 
-1. The user clicks `New`.
+1. The user clicks `New` (or the "New page" button under the table, list or gallery, which uses the
+   default template).
 2. They choose a row template or use the default.
 3. They enter a unique Title.
 4. Amby merges the template defaults with the unambiguous values of the current filter;
@@ -89,7 +108,26 @@ did not complete, Amby shows a recovery action and does not hide the changed pat
 ### From Board
 
 Creating inside a column additionally assigns the corresponding Status or
-Select. This value takes priority over the template.
+Select. The column travels in the creation request (`lane`) and is written with the note, so the
+page never exists half-placed and one history step covers the creation. This value takes priority
+over the template; the "No value" column of a Select leaves it empty. A Status has no "No value"
+column at all: its column "+" simply gives the page that column's option. The "+" in a column starts
+from the database's default template, like `New`.
+
+### New menu
+
+The last item of the `New` dropdown is "Empty page" (`createTemplate` was a wrong label): it creates
+a page from no template. There is no template editor behind it.
+
+### Status is never empty
+
+A Status property with options always has a value. A page whose file has no Status line is shown, grouped,
+counted, filtered and exported as the database's default option (the configured default, else the first
+"not started" option, else the first option), and its file is not rewritten for that. Moving such a card
+writes one Status line; the card's own column on a drag writes nothing. Nobody can clear a Status: the cell
+editor, the card, the property panel, bulk edit and a paste or Delete key offer no empty value, and the
+backend refuses `statusRequired`. The saved filters "is empty" / "is not empty" on a Status keep working
+(empty matches nothing). The Select property keeps its "No value" column.
 
 ### Title
 
@@ -346,6 +384,19 @@ an explicit `amby-id` column and a revisions preview.
 - A batch, a multi-cell paste, and a CSV import are each a single recoverable
   operation.
 - Undo uses the same safe backend path with revision checks.
+- **Creating a row is a history step** (in memory, per database, nothing is written to the vault). It is
+  recorded for rows made in the app (the column "+", Table, List, Gallery, `New`, a linked view, a duplicate)
+  and never for rows made by the CLI, MCP, an agent or another process. Undo removes the row only if its
+  file is still byte for byte what creation published (same path and ID), is not open with unsaved edits and
+  is not referenced by another row; it goes through the same restorable path as the app's delete (system
+  trash or archive, by the person's setting; a "permanent" setting falls back to the system trash, an undo
+  never deletes for good). Redo puts back the same ID, path and bytes if the path and ID are free.
+- **A refused undo changes nothing** and says so once, under the database. It never reaches the entry of
+  another card. A refusal that cannot pass (edited, renamed, moved, deleted, referenced) drops that entry
+  from the stack, and the notice says so, so the next press reaches the earlier step knowingly and Undo is
+  never stuck. "Open with unsaved edits" is the one refusal that keeps the entry: save or close the page and
+  press Undo again. A refused redo keeps its entry. Refusals of ordinary value steps (a stale revision) are
+  shown the same way.
 - An unfinished journal is offered for resume/rollback on the next open.
 
 ## 19. Deleting and restoring a database

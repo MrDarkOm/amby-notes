@@ -50,6 +50,8 @@ pub enum FailureReason {
     StaleCursor,
     /// The two sources of a value disagree and a person must choose.
     YamlConflict,
+    /// A Status always has a value: it cannot be cleared.
+    StatusRequired,
     /// A file could not be read or written.
     Io,
     /// Nothing more specific is known.
@@ -99,6 +101,9 @@ pub fn classify(message: &str) -> FailureReason {
     }
     if has(text, &["is read-only", "read-only because"]) {
         return FailureReason::ReadOnly;
+    }
+    if text.contains("status cannot be cleared") {
+        return FailureReason::StatusRequired;
     }
     if text.contains("existing values are cleared") {
         return FailureReason::ValuesNotEmpty;

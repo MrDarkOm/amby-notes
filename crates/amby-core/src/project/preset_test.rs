@@ -152,6 +152,8 @@ fn the_dossier_headings_come_from_the_page_template_of_the_database() {
             database_id,
             title: "Алиса".to_owned(),
             template: DatabaseRowTemplate::Default,
+
+            lane: None,
         },
     )
     .unwrap();

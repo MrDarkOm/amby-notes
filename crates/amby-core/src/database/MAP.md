@@ -16,12 +16,12 @@ Owns database files, queries and projections. See [commands/database.rs](../../.
 - **Rollup aggregation registry / config** — [rollup.rs](rollup.rs), [rollup_config.rs](rollup_config.rs)
 - **YAML synchronization** — [yaml_sync.rs](yaml_sync.rs)
 - **Layout v2 / explicit backed-up upgrade** — [layout.rs](layout.rs), [layout/tests.rs](layout/tests.rs)
-- **Mutation history** — [history.rs](history.rs)
+- **Mutation history** (in memory; row creations too) — [history.rs](history.rs), [row_history.rs](row_history.rs); Status default in `format.rs`
 - **Value-batch journal / startup rollback** — [value_batch_recovery.rs](value_batch_recovery.rs)
 - **Relation journals / activation recovery** — [relation_recovery.rs](relation_recovery.rs), [relation_schema_recovery.rs](relation_schema_recovery.rs)
 - **Relation picker search / reference lookup** — [relation_lookup.rs](relation_lookup.rs)
 - **Runtime/module state and events** — [runtime_state.rs](runtime_state.rs), [events.rs](events.rs)
-- **Command sequence (gate, generation, module switch, lock, projection refresh, notification)** — [mutation_run.rs](mutation_run.rs): `run_database_mutation` / `run_database_exclusive` / `run_database_read`, `DatabaseScope`, typed `ProjectionOutcome` and `ProjectionWarning`
+- **Command sequence (gate, generation, lock, projection refresh, notification)** — [mutation_run.rs](mutation_run.rs): `run_database_mutation` / `_exclusive` / `_read`, `DatabaseScope`, `ProjectionOutcome`, `ProjectionWarning`
 - **Lists the UI reads from the projection (database list, note context, properties, options)** — [summary.rs](summary.rs)
 
 `mutations/` keeps a flat public surface (`database::mutations::*`, re-exported from `mod.rs`):
@@ -33,9 +33,8 @@ Owns database files, queries and projections. See [commands/database.rs](../../.
 `support.rs` JSON/path helpers (index = hint). Tests under `mutations/tests/` follow the same names;
 `common.rs` holds fixtures shared by several of them.
 
-Read [database format](../../../../docs/database-format.md),
-[vault format](../../../../docs/vault-format.md), and relevant sections of
-[database runtime](../../../../docs/database-runtime.md). Confirm durable layout in `format.rs` and its fixtures.
+Read the [database format](../../../../docs/database-format.md), [vault format](../../../../docs/vault-format.md) and
+[database runtime](../../../../docs/database-runtime.md); confirm layout in `format.rs`.
 
 Before a watcher-driven projection refresh or rebuild, pending note-index changes are
 consumed first (`ActiveVault::refresh_pending_index`): projection membership depends on
@@ -68,9 +67,9 @@ rewrites records, so a removed option stays in values as a diagnostic name.
 
 `create_database` in `mutations/create.rs` is `create_database_with_ids` with generated IDs. A caller that must
 repeat or undo a multi-step operation (creative projects) passes `PlannedDatabaseIds` and recognises its own
-untouched manifest by recomputing `new_database_manifest_bytes`; do not copy the manifest literal elsewhere. `build_new_property` is the pure core of
+untouched manifest by recomputing `new_database_manifest_bytes`; never copy the literal. `build_new_property` is the pure core of
 `create_database_property` (with `PlannedPropertyIds`), and `rows::create_database_row_with_values`
-creates a row that already carries values.
+creates a row that already carries values. `kinds.rs`: task board.
 
 Property rename in `mutations/property_edit.rs` changes only the manifest. Existing YAML
 bindings stay intact; a legacy stored property's previous name is pinned as its
@@ -115,7 +114,7 @@ with keyset paging over one database's members, and batch ID → title/path reso
 (`ok` or `missing`; a trashed note cannot be told from a deleted one by ID).
 
 `assets.rs::resolve_database_asset_paths` turns stored `assets/<note-id>/<file>` paths
-into absolute image paths for card covers. Layout v2 uses flat `assets/<type>_<ULID>.<ext>` names; v1 reads `.ambd/assets/<note-id>/`. It refuses links, non-images and oversized files. If the
+into absolute image paths for card covers. Layout v2: flat `assets/<type>_<ULID>.<ext>`; v1: `.ambd/assets/<note-id>/`. Links, non-images and oversized files are refused. If the
 completed journal cannot be written, the journal and backups move to
 `quarantine/` so activation never rolls back a confirmed write.
 

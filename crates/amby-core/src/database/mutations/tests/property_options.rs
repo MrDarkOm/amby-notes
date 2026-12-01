@@ -351,6 +351,8 @@ fn a_default_option_is_stored_limited_to_one_and_given_to_new_rows() {
             database_id: created.database_id.clone(),
             title: "First".to_owned(),
             template: crate::database::rows::DatabaseRowTemplate::Empty,
+
+            lane: None,
         },
     )
     .unwrap();

@@ -46,7 +46,8 @@ import { useCreativeNavStore } from "../creative/creative-nav-store"
 import type { DatabaseRowActions } from "../database/use-row-menu"
 import { ModuleRequiredFallback } from "../editor/module-required-fallback"
 import type { DatabaseSummary } from "@/lib/storage/database-types"
-import { readNote, type DatabaseRow } from "@/lib/storage"
+import { agentGuideSupported, readNote, type DatabaseRow } from "@/lib/storage"
+import { copyDatabaseAgentGuide } from "../database/copy-agent-guide"
 import { showInFileManager } from "../show-in-file-manager"
 import { workspaceRelativePath } from "../vault/use-vault-session"
 import { useOverlaysStore } from "../use-overlays-store"
@@ -489,6 +490,12 @@ export function usePaneEditorProps({
           attachedDatabase?.title || doc?.title,
         )
       },
+      onCopyAgentGuide:
+        attachedDatabase && databasesEnabled && agentGuideSupported()
+          ? () => {
+              void copyDatabaseAgentGuide(attachedDatabase.databaseId)
+            }
+          : undefined,
       onExportImage: (format: "png" | "jpg") => {
         if (pageLayer === "canvas" || pageLayer === "sketch") {
           void exportActiveLayerImage(pageLayer, format, doc?.title || "canvas")

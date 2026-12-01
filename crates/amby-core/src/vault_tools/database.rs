@@ -1,19 +1,17 @@
 use std::fs;
 use std::path::Path;
 
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::{allowed, relative, Published};
 use crate::database::discovery::{discover_vault, DiscoveredDatabase};
 use crate::database::failure::{classify, FailureReason};
-use crate::database::format::{parse_manifest, PropertyValue};
-use crate::database::model::{
-    DatabasePageRequest, DatabaseQueryRequest, DatabaseQuerySource, DatabaseQuerySpec,
-};
+use crate::database::format::{parse_manifest, PropertyDefinition};
 use crate::database::mutations::{
-    apply_scoped_value_batch, create_database, create_database_property,
-    CreateDatabasePropertyRequest, CreateDatabaseRequest, DatabaseCreateMode,
-    DatabaseValueBatchRequest, DatabaseValueMutation, ValueBatchError,
+    create_database_of_kind, create_database_property, preview_database_of_kind,
+    CreateDatabasePropertyRequest, CreateDatabaseRequest, DatabaseCreateMode, DatabaseKind,
+    KindLabels,
 };
 use crate::database::rows::{create_database_row, CreateDatabaseRowRequest, DatabaseRowTemplate};
 use crate::self_write::SelfWriteTracker;
@@ -26,10 +24,13 @@ pub fn list(root: &Path) -> Result<Value, &'static str> {
         .take(super::MAX_ITEMS)
         .map(summary)
         .collect();
-    Ok(json!({"databases": summaries, "truncated": discovery.databases.len() > summaries.len()}))
+    Ok(
+        json!({"databases": summaries, "truncated": discovery.databases.len() > summaries.len(),
+        "total": discovery.databases.len()}),
+    )
 }
 
-fn summary(database: &DiscoveredDatabase) -> Value {
+pub(super) fn summary(database: &DiscoveredDatabase) -> Value {
     json!({
         "databaseId": database.database_id, "name": database.name,
         "path": database.relative_container_path, "revision": database.revision,
@@ -52,8 +53,9 @@ fn database(root: &Path, id: &str) -> Result<DiscoveredDatabase, &'static str> {
     Ok(database)
 }
 
-pub fn read(root: &Path, id: &str) -> Result<Value, &'static str> {
-    let database = database(root, id)?;
+/// The properties of a database given by its ID, title or folder.
+pub fn read(root: &Path, input: &str) -> Result<Value, &'static str> {
+    let database = super::database_values::database(root, input)?;
     let bytes = fs::read(&database.manifest_path).map_err(|_| "unavailable")?;
     let manifest = parse_manifest(&bytes).map_err(|_| "invalidDatabase")?;
     Ok(
@@ -61,52 +63,20 @@ pub fn read(root: &Path, id: &str) -> Result<Value, &'static str> {
     )
 }
 
+/// Rows without a filter; see [`super::database_query`].
 pub fn query(
     root: &Path,
-    id: &str,
+    input: &str,
     search: Option<String>,
     cursor: Option<String>,
     limit: u32,
 ) -> Result<Value, &'static str> {
-    let found = database(root, id)?;
-    let conn = crate::index::read_only::disk_catalog(root).map_err(|_| "unavailable")?;
-    crate::database::projection::rebuild_database_projection(&conn, root)
-        .map_err(|_| "unavailable")?;
-    let request = DatabaseQueryRequest {
-        expected_generation: 0,
-        database_id: id.into(),
+    let query = super::database_query::Query {
         search,
-        sorts: None,
-        filter: None,
-        source: DatabaseQuerySource::Inline {
-            spec: DatabaseQuerySpec {
-                filter: None,
-                sorts: Vec::new(),
-            },
-        },
-        page: DatabasePageRequest { limit, cursor },
-        context_page_id: None,
-        manual_order: None,
+        cursor,
+        ..super::database_query::Query::all(limit)
     };
-    let result =
-        crate::database::query::query_database(&conn, &request).map_err(|error| error.code)?;
-    let rows: Vec<_> = result
-        .rows
-        .into_iter()
-        .map(|row| {
-            json!({
-                "noteId": row.note_id,
-                "title": row.title,
-                "path": row.relative_path,
-                "revision": row.row_revision,
-                "values": serde_json::from_str::<Value>(&row.values_json).unwrap_or(Value::Null)
-            })
-        })
-        .collect();
-    // The database is named in the reply, so a step line can say which one was read.
-    Ok(
-        json!({"database": summary(&found), "rows": rows, "nextCursor": result.next_cursor, "totalCount": result.total_count}),
-    )
+    super::database_query::run(root, input, &query)
 }
 
 /// The vault-relative folder that holds a database.
@@ -135,13 +105,13 @@ pub(super) fn writable_database(
     Ok(database)
 }
 
-pub fn create(
+/// The folder of a new database, checked: visible, inside the grant, free.
+fn new_container(
     root: &Path,
     scope: &Path,
-    watcher: &SelfWriteTracker,
     parent: &str,
     name: &str,
-) -> Result<Published, &'static str> {
+) -> Result<(std::path::PathBuf, String, String), &'static str> {
     let parent = crate::index::read_only::visible_folder(root, super::root_folder(parent))?;
     allowed(scope, &parent)?;
     let name = crate::project::names::normalize_entry_name("name", name)
@@ -152,26 +122,175 @@ pub fn create(
     if fs::symlink_metadata(&container).is_ok() {
         return Err("mutationConflict");
     }
-    let result = create_database(
+    Ok((parent, name, path))
+}
+
+fn create_request(parent: &Path, name: &str) -> Result<CreateDatabaseRequest, &'static str> {
+    Ok(CreateDatabaseRequest {
+        expected_generation: 0,
+        mode: DatabaseCreateMode::Standalone,
+        parent_path: Some(parent.to_str().ok_or("invalidArguments")?.into()),
+        note_path: None,
+        name: name.to_owned(),
+    })
+}
+
+pub fn create(
+    root: &Path,
+    scope: &Path,
+    watcher: &SelfWriteTracker,
+    parent: &str,
+    name: &str,
+    kind: Option<DatabaseKind>,
+    labels: &KindLabels,
+) -> Result<Published, &'static str> {
+    let (parent, name, path) = new_container(root, scope, parent, name)?;
+    let kind = kind.unwrap_or_default();
+    let result = create_database_of_kind(
         root,
         watcher,
-        &CreateDatabaseRequest {
-            expected_generation: 0,
-            mode: DatabaseCreateMode::Standalone,
-            parent_path: Some(parent.to_str().ok_or("invalidArguments")?.into()),
-            note_path: None,
-            name: name.clone(),
-        },
+        &create_request(&parent, &name)?,
+        kind,
+        labels,
     )
     .map_err(domain_error)?;
+    let mut output = json!({
+        "databaseId": result.database_id, "name": result.title,
+        "revision": result.manifest_revision, "viewId": result.view_id,
+        "path": path
+    });
+    if kind != DatabaseKind::Empty {
+        output["kind"] = json!(kind);
+    }
+    Ok(Published::one(output, result.manifest_path.into()))
+}
+
+/// What [`create`] would make, checked the same way and written nowhere.
+pub fn preview_create(
+    root: &Path,
+    scope: &Path,
+    parent: &str,
+    name: &str,
+    kind: Option<DatabaseKind>,
+    labels: &KindLabels,
+) -> Result<Value, &'static str> {
+    let (parent, name, path) = new_container(root, scope, parent, name)?;
+    let kind = kind.unwrap_or_default();
+    let plan = preview_database_of_kind(root, &create_request(&parent, &name)?, kind, labels)
+        .map_err(domain_error)?;
+    Ok(json!({
+        "dryRun": true, "name": name, "path": path, "kind": kind,
+        "properties": plan["properties"], "views": plan["views"], "templates": plan["templates"],
+        "affectedPaths": [format!("{path}/{name}.json")]
+    }))
+}
+
+/// A new view of a database, by the database's ID, name or folder and the group property's name or
+/// ID. The group is a Select or Status property; the view is written already grouped.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NewView {
+    pub database_id: String,
+    pub name: String,
+    pub layout: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    pub expected_revision: String,
+}
+
+/// The ID of the property `group` names, if it can group a view.
+fn group_property(database: &DiscoveredDatabase, group: &str) -> Result<String, &'static str> {
+    let all = super::database_values::properties(database)?;
+    let property = super::database_values::find_property(&all, group)?;
+    if !matches!(property.kind(), "select" | "status") {
+        return Err("invalidGroup");
+    }
+    property.id().map(str::to_owned).ok_or("invalidGroup")
+}
+
+/// The properties that can group a view, for a refusal to list.
+pub(super) fn groupable(root: &Path, input: &str) -> Option<Vec<String>> {
+    let database = super::database_values::database(root, input).ok()?;
+    let all = super::database_values::properties(&database).ok()?;
+    Some(
+        all.iter()
+            .filter(|property| matches!(property.kind(), "select" | "status"))
+            .filter_map(|property| property.name().map(str::to_owned))
+            .collect(),
+    )
+}
+
+fn view_request(
+    database: &DiscoveredDatabase,
+    request: &NewView,
+) -> crate::database::model::CreateDatabaseViewRequest {
+    crate::database::model::CreateDatabaseViewRequest {
+        expected_generation: 0,
+        database_id: database.database_id.clone(),
+        expected_manifest_revision: request.expected_revision.clone(),
+        name: request.name.clone(),
+        layout: request.layout.clone(),
+    }
+}
+
+pub fn create_view(
+    root: &Path,
+    scope: &Path,
+    watcher: &SelfWriteTracker,
+    request: &NewView,
+) -> Result<Published, &'static str> {
+    let found = super::database_values::database(root, &request.database_id)?;
+    let database = writable_database(root, scope, &found.database_id)?;
+    let group = request
+        .group
+        .as_deref()
+        .map(|group| group_property(&database, group))
+        .transpose()?;
+    let view = crate::database::views::create_view_grouped(
+        root,
+        watcher,
+        &view_request(&database, request),
+        group.as_deref(),
+    )
+    .map_err(domain_error)?;
+    let revision = crate::database::format::raw_revision(
+        &fs::read(&database.manifest_path).map_err(|_| "unavailable")?,
+    );
     Ok(Published::one(
         json!({
-            "databaseId": result.database_id, "name": result.title,
-            "revision": result.manifest_revision, "viewId": result.view_id,
-            "path": path
+            "databaseId": database.database_id, "viewId": view.view_id, "name": view.title,
+            "layout": view.layout, "groupPropertyId": group, "revision": revision,
+            "path": database.relative_container_path
         }),
-        result.manifest_path.into(),
+        database.manifest_path,
     ))
+}
+
+/// What [`create_view`] would make, checked the same way and written nowhere.
+pub fn preview_create_view(
+    root: &Path,
+    scope: &Path,
+    request: &NewView,
+) -> Result<Value, &'static str> {
+    let found = super::database_values::database(root, &request.database_id)?;
+    let database = writable_database(root, scope, &found.database_id)?;
+    let group = request
+        .group
+        .as_deref()
+        .map(|group| group_property(&database, group))
+        .transpose()?;
+    let view = crate::database::views::preview_view_grouped(
+        root,
+        &view_request(&database, request),
+        group.as_deref(),
+    )
+    .map_err(domain_error)?;
+    Ok(json!({
+        "dryRun": true, "databaseId": database.database_id, "name": view.title,
+        "layout": view.layout, "groupPropertyId": group,
+        "path": database.relative_container_path,
+        "affectedPaths": [relative(root, &database.manifest_path)?]
+    }))
 }
 
 pub fn create_row(
@@ -192,6 +311,8 @@ pub fn create_row(
             database_id: id.into(),
             title,
             template: DatabaseRowTemplate::Empty,
+
+            lane: None,
         },
     )
     .map_err(domain_error)?;
@@ -286,81 +407,6 @@ pub fn row_path(
     super::relative(root, &path)
 }
 
-pub fn set_value(
-    root: &Path,
-    scope: &Path,
-    watcher: &SelfWriteTracker,
-    request: &super::SetDatabaseValue,
-) -> Result<Published, &'static str> {
-    let database = writable_database(root, scope, &request.database_id)?;
-    let path = crate::database::mutations::resolve_note_path_for_id(
-        root,
-        &database.container_path,
-        &request.note_id,
-    )
-    .map_err(domain_error)?;
-    allowed(scope, &path)?;
-    let bytes = fs::read(&database.manifest_path).map_err(|_| "unavailable")?;
-    let manifest = parse_manifest(&bytes).map_err(|_| "invalidDatabase")?;
-    let property = manifest
-        .value
-        .properties
-        .iter()
-        .find(|property| property.id() == Some(&request.property_id))
-        .ok_or("notFound")?;
-    if matches!(
-        property.kind(),
-        "relation" | "formula" | "rollup" | "files" | "opaque"
-    ) {
-        return Err("unsupportedProperty");
-    }
-    let value = if request.value.is_null() {
-        None
-    } else {
-        let value: PropertyValue =
-            serde_json::from_value(request.value.clone()).map_err(|_| "invalidValue")?;
-        if !crate::database::validation::is_valid_assignment(&value, property) {
-            return Err("invalidValue");
-        }
-        Some(value)
-    };
-    let result = apply_scoped_value_batch(
-        root,
-        watcher,
-        &DatabaseValueBatchRequest {
-            expected_generation: 0,
-            database_id: request.database_id.clone(),
-            operation_id: super::operation_id(
-                root,
-                scope,
-                "database-value",
-                &request.operation_id,
-            )?,
-            cells: vec![DatabaseValueMutation {
-                note_id: request.note_id.clone(),
-                property_id: request.property_id.clone(),
-                expected_revision: request.expected_revision.clone(),
-                value_json: value
-                    .as_ref()
-                    .map(serde_json::to_string)
-                    .transpose()
-                    .map_err(|_| "invalidValue")?,
-            }],
-        },
-    )
-    .map_err(|error| match error {
-        ValueBatchError::RevisionConflict { .. } => "revisionConflict",
-        ValueBatchError::Failed(message) => domain_error(message),
-    })?;
-    Ok(Published::one(
-        json!({
-            "databaseId": result.database_id, "revisions": result.revisions,
-            "operationId": request.operation_id, "hasWarnings": !result.warnings.is_empty()
-        }),
-        path,
-    ))
-}
-
 pub fn create_relation(
     root: &Path,
     scope: &Path,
@@ -407,6 +453,8 @@ pub fn create_relation(
     })
 }
 
+/// Replaces the targets of a relation. The database, the row, the property and the targets may be
+/// named as for a value: the targets are rows of the database the relation points at.
 pub fn set_relation(
     root: &Path,
     scope: &Path,
@@ -414,10 +462,71 @@ pub fn set_relation(
     request: &super::RelationValue,
     dry_run: bool,
 ) -> Result<Published, &'static str> {
-    writable_database(root, scope, &request.database_id)?;
+    use super::database_values as values;
+    let database = values::database(root, &request.database_id)?;
+    writable_database(root, scope, &database.database_id)?;
     if request.target_note_ids.len() > super::MAX_ITEMS {
         return Err("invalidArguments");
     }
+    // An ID is passed on as it is, which keeps a completed request answerable after its rows
+    // were deleted; only a name is looked up.
+    let is_id = |input: &str| crate::frontmatter::is_amby_id(input);
+    let note_id = if is_id(&request.note_id) {
+        request.note_id.clone()
+    } else {
+        let (id, path) = values::row(root, &database, &request.note_id)?;
+        allowed(scope, &path)?;
+        id
+    };
+    let all = values::properties(&database)?;
+    let named = if is_id(&request.property_id) {
+        None
+    } else {
+        Some(values::find_property(&all, &request.property_id)?)
+    };
+    let property_id = match named {
+        Some(property) => property.id().ok_or("unsupportedProperty")?.to_owned(),
+        None => request.property_id.clone(),
+    };
+    let relation = all.iter().find_map(|property| match property {
+        PropertyDefinition::Relation(fields) if fields.id == property_id => Some(fields),
+        _ => None,
+    });
+    if named.is_some() && relation.is_none() {
+        return Err("unsupportedProperty");
+    }
+    let target_database =
+        relation.and_then(|fields| values::database(root, &fields.config.target_database_id).ok());
+    let mut targets = Vec::new();
+    for input in &request.target_note_ids {
+        let id = if is_id(input) {
+            input.clone()
+        } else {
+            let target = target_database.as_ref().ok_or("notFound")?;
+            values::row(root, target, input)?.0
+        };
+        if !targets.contains(&id) {
+            targets.push(id);
+        }
+    }
+    // What decorates the reply is read before the write and may be missing: once both notes are
+    // written nothing can turn the answer into an error.
+    let row = values::describe(root, &database, &note_id)
+        .map(|row| row.describe())
+        .unwrap_or_else(|_| json!({"noteId": note_id}));
+    let target_rows = target_database
+        .as_ref()
+        .and_then(|target| values::rows(root, target).ok())
+        .unwrap_or_default();
+    let linked = targets
+        .iter()
+        .map(|id| {
+            target_rows
+                .iter()
+                .find(|row| row.id == *id)
+                .map_or_else(|| json!({"noteId": id}), |row| row.describe())
+        })
+        .collect::<Vec<_>>();
     let id = super::operation_id(root, scope, "relation-value", &request.operation_id)?;
     let outcome = crate::database::mutations::update_scoped_relation_value(
         root,
@@ -426,10 +535,10 @@ pub fn set_relation(
             expected_generation: 0,
             operation_id: id,
             expected_revision: request.expected_revision.clone(),
-            database_id: request.database_id.clone(),
-            note_id: request.note_id.clone(),
-            property_id: request.property_id.clone(),
-            target_note_ids: request.target_note_ids.clone(),
+            database_id: database.database_id.clone(),
+            note_id,
+            property_id,
+            target_note_ids: targets,
         },
         scope,
         dry_run,
@@ -438,15 +547,16 @@ pub fn set_relation(
     let paths = outcome
         .paths
         .iter()
-        .map(|path| relative(root, path))
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|path| relative(root, path).unwrap_or_else(|_| path.display().to_string()))
+        .collect::<Vec<_>>();
     Ok(Published {
         output: json!({
             "databaseId":outcome.value.database_id, "noteId":outcome.value.note_id,
             "targetNoteIds":outcome.value.target_note_ids, "affectedNotes":outcome.value.affected_notes,
             "affectedPaths":paths, "revisions":outcome.value.revisions,
             "operationId":request.operation_id, "dryRun":dry_run, "replayed":outcome.replayed,
-            "warningCount":outcome.value.warnings.len()
+            "warningCount":outcome.value.warnings.len(),
+            "property": relation.map(|fields| fields.name.as_str()), "row": row, "targets": linked
         }),
         changed: if dry_run { Vec::new() } else { outcome.paths },
         archive_changed: false,
@@ -454,7 +564,7 @@ pub fn set_relation(
     })
 }
 
-fn domain_error(message: String) -> &'static str {
+pub(super) fn domain_error(message: String) -> &'static str {
     match message.as_str() {
         "outsideWriteScope" => return "outsideWriteScope",
         "accessDenied" => return "accessDenied",
@@ -474,6 +584,7 @@ fn domain_error(message: String) -> &'static str {
         FailureReason::InvalidName | FailureReason::InvalidConfig => "invalidArguments",
         FailureReason::InvalidValue => "invalidValue",
         FailureReason::RelationInvalid => "invalidRelation",
+        FailureReason::StatusRequired => "statusRequired",
         FailureReason::RecoveryRequired => "recoveryRequired",
         FailureReason::RolledBack => "rolledBack",
         _ => "unavailable",

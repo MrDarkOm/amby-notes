@@ -547,6 +547,7 @@ fn run_relation_value(
                 database_id: request.database_id.clone(),
                 description: format!("Update relation for note {}", request.note_id),
                 files,
+                created: None,
             });
         }
     }

@@ -160,6 +160,35 @@ pub fn create_view(
     watcher: &SelfWriteTracker,
     request: &CreateDatabaseViewRequest,
 ) -> Result<DatabaseViewDocument, String> {
+    create_view_grouped(vault, watcher, request, None)
+}
+
+/// Creates a view that is already grouped by a Select or Status property (by ID), written as
+/// the app writes it after a column property is picked. Without a group it is [`create_view`].
+pub fn create_view_grouped(
+    vault: &Path,
+    watcher: &SelfWriteTracker,
+    request: &CreateDatabaseViewRequest,
+    group_property_id: Option<&str>,
+) -> Result<DatabaseViewDocument, String> {
+    create_view_inner(vault, Some(watcher), request, group_property_id)
+}
+
+/// Everything [`create_view_grouped`] checks, and nothing written.
+pub fn preview_view_grouped(
+    vault: &Path,
+    request: &CreateDatabaseViewRequest,
+    group_property_id: Option<&str>,
+) -> Result<DatabaseViewDocument, String> {
+    create_view_inner(vault, None, request, group_property_id)
+}
+
+fn create_view_inner(
+    vault: &Path,
+    watcher: Option<&SelfWriteTracker>,
+    request: &CreateDatabaseViewRequest,
+    group_property_id: Option<&str>,
+) -> Result<DatabaseViewDocument, String> {
     let name = request.name.trim();
     if name.is_empty() || name.contains(['/', '\\', '\n', '\r']) {
         return Err("View name is invalid".to_owned());
@@ -173,6 +202,16 @@ pub fn create_view(
     let (container, _original_manifest, parsed_manifest) =
         read_manifest(vault, &request.database_id)?;
     ensure_writable_manifest(&parsed_manifest, &request.expected_manifest_revision)?;
+    if let Some(group) = group_property_id {
+        let groups = parsed_manifest.value.properties.iter().any(|property| {
+            property.id() == Some(group) && matches!(property.kind(), "select" | "status")
+        });
+        if !groups {
+            return Err(
+                "Unknown property: only a Select or Status property can group a view".to_owned(),
+            );
+        }
+    }
     let view_id = ulid::Ulid::generate().to_string();
     let view_json = json!({
         "format": "amby-database-view",
@@ -187,7 +226,8 @@ pub fn create_view(
         "fields": [{"field": {"kind": "system", "field": "title"}, "visible": true, "width": null, "frozen": true}],
         "filter": null,
         "sorts": [{"field": {"kind": "system", "field": "title"}, "direction": "asc", "nulls": "last"}],
-        "group": null,
+        "group": group_property_id
+            .map(|id| json!({"field": {"kind": "property", "propertyId": id}})),
         "manualOrder": [],
         "aggregates": [],
         "layoutConfig": {}
@@ -199,6 +239,9 @@ pub fn create_view(
         return Err("View would make the database configuration invalid".to_owned());
     }
     let view_bytes = view_bytes(&view_file)?;
+    let Some(watcher) = watcher else {
+        return document(&request.database_id, &view_bytes);
+    };
     let mut manifest = parsed_manifest.value.clone();
     manifest.view_order.push(view_id.clone());
     if manifest.default_view_id.is_none() {
@@ -616,6 +659,80 @@ mod tests {
             ))
             .unwrap(),
         )
+    }
+
+    #[test]
+    fn a_grouped_view_is_written_with_its_group_in_one_publish() {
+        use crate::database::mutations::{create_database_property, CreateDatabasePropertyRequest};
+        let vault = temp_vault("grouped");
+        let watcher = SelfWriteTracker::new();
+        let created = create_database(
+            &vault,
+            &watcher,
+            &CreateDatabaseRequest {
+                expected_generation: 1,
+                mode: DatabaseCreateMode::Standalone,
+                parent_path: Some(vault.to_string_lossy().to_string()),
+                note_path: None,
+                name: "Library".to_owned(),
+            },
+        )
+        .unwrap();
+        let stage = create_database_property(
+            &vault,
+            &watcher,
+            &CreateDatabasePropertyRequest {
+                database_id: created.database_id.clone(),
+                expected_manifest_revision: created.manifest_revision.clone(),
+                name: "Stage".to_owned(),
+                property_type: "status".to_owned(),
+                options: vec!["A".into(), "B".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let request = |name: &str, revision: &str| CreateDatabaseViewRequest {
+            expected_generation: 1,
+            database_id: created.database_id.clone(),
+            expected_manifest_revision: revision.to_owned(),
+            name: name.to_owned(),
+            layout: "board".to_owned(),
+        };
+        let view = create_view_grouped(
+            &vault,
+            &watcher,
+            &request("Columns", &stage.manifest_revision),
+            Some(&stage.property_id),
+        )
+        .unwrap();
+        let doc: serde_json::Value = serde_json::from_str(&view.config_json).unwrap();
+        assert_eq!(
+            doc["group"],
+            serde_json::json!({"field": {"kind": "property", "propertyId": stage.property_id}})
+        );
+        assert_eq!(doc["layout"], "board");
+        let (_, _, parsed) = read_manifest(&vault, &created.database_id).unwrap();
+        assert!(parsed.value.views.iter().any(|v| v.view_id == view.view_id));
+
+        // A missing property, or one that cannot group, creates nothing.
+        let revision = manifest_revision(&vault.join("Library"));
+        let before = fs::read(super::super::discovery::manifest_path_for_container(
+            &vault.join("Library"),
+        ))
+        .unwrap();
+        for group in ["01J00000000000000000000000", "not-an-id"] {
+            let refused =
+                create_view_grouped(&vault, &watcher, &request("Nope", &revision), Some(group));
+            assert!(refused.is_err(), "{group}");
+        }
+        assert_eq!(
+            before,
+            fs::read(super::super::discovery::manifest_path_for_container(
+                &vault.join("Library")
+            ))
+            .unwrap()
+        );
+        let _ = fs::remove_dir_all(vault);
     }
 
     #[test]

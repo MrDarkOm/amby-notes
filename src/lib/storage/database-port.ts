@@ -4,6 +4,7 @@ import {
   DatabaseOperationError,
   type DatabaseError,
   type CreateDatabaseRequest,
+  type CreateDatabaseOfKindRequest,
   type CreatedDatabase,
   type CreateDatabasePropertyRequest,
   type CreatedDatabaseProperty,
@@ -38,6 +39,7 @@ import {
   type DatabaseYamlSyncResult,
   type DatabaseYamlResolveRequest,
   type DatabaseModuleState,
+  type DatabaseAgentGuide,
   type DatabaseQueryRequest,
   type DatabaseQueryResult,
   type DatabaseSummary,
@@ -70,6 +72,12 @@ export interface DatabasePort {
   rebuildDatabaseProjection(): Promise<DatabaseModuleState>
   refreshDatabaseChange(change: DatabaseChangedPayload): Promise<DatabaseModuleState>
   createDatabase(request: CreateDatabaseRequest): Promise<CreatedDatabase>
+  /** False where a ready database (the task board) cannot be made; the choice is then not offered. */
+  readonly supportsDatabaseKinds: boolean
+  createDatabaseOfKind(request: CreateDatabaseOfKindRequest): Promise<CreatedDatabase>
+  /** False where the instructions for an agent cannot be made (the browser fallback has no vault of files). */
+  readonly supportsAgentGuide: boolean
+  getDatabaseAgentGuide(databaseId: string, expectedGeneration: number): Promise<DatabaseAgentGuide>
   createDatabaseProperty(request: CreateDatabasePropertyRequest): Promise<CreatedDatabaseProperty>
   changeDatabasePropertyType(
     request: ChangeDatabasePropertyTypeRequest,
@@ -119,7 +127,11 @@ export interface DatabasePort {
   reorderDatabaseViews(request: ReorderDatabaseViewsRequest): Promise<DatabaseViewMutationResult>
   setDefaultDatabaseView(request: DatabaseViewRequest): Promise<DatabaseViewMutationResult>
   aggregateDatabase(request: DatabaseAggregateRequest): Promise<DatabaseAggregateResult>
-  undoDatabaseMutation(databaseId: string): Promise<DatabaseUndoRedoResult>
+  undoDatabaseMutation(
+    databaseId: string,
+    deleteMode: "system" | "archive" | "permanent",
+    unsavedPaths: string[],
+  ): Promise<DatabaseUndoRedoResult>
   redoDatabaseMutation(databaseId: string): Promise<DatabaseUndoRedoResult>
   getDatabaseHistoryStatus(databaseId: string): Promise<DatabaseHistoryStatus>
 }

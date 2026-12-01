@@ -11,6 +11,14 @@ export interface DatabaseModuleState {
   projection: ProjectionVersion | null
 }
 
+/** The instructions for an agent that works in one database: the text `amby db guide` prints. */
+export interface DatabaseAgentGuide {
+  databaseId: string
+  name: string
+  path: string
+  text: string
+}
+
 export interface DatabaseChangedPayload {
   kind: "manifest" | "record" | "view" | "template" | "note" | "container"
   path: string
@@ -157,6 +165,18 @@ export interface CreateDatabaseRequest {
   parentPath?: string
   notePath?: string
   name: string
+}
+
+/** What a new database starts with. */
+export type DatabaseKind = "empty" | "taskBoard"
+
+/** A standalone database of a kind; `labels` name its parts in the interface language. */
+export interface CreateDatabaseOfKindRequest {
+  expectedGeneration: number
+  parentPath: string
+  name: string
+  kind: DatabaseKind
+  labels?: Record<string, string>
 }
 
 export interface CreatedDatabase {
@@ -404,6 +424,8 @@ export interface CreateDatabaseRowRequest {
   databaseId: string
   title: string
   template: DatabaseRowTemplate
+  /** Set when the page is added from a board lane: its group value (absent: "No value"). */
+  lane?: { propertyId: string; optionId?: string } | null
 }
 
 export interface DuplicateDatabaseRowRequest {
@@ -652,11 +674,15 @@ export function databaseErrorMessage(error: DatabaseError): string {
   return `Vault changed before database operation (generation ${error.actual_generation})`
 }
 
+/** Why undoing or redoing the creation of a row was refused (nothing was changed). */
+export type RowUndoRefusal = "missing" | "changed" | "referenced" | "unsaved" | "occupied"
+
 export interface DatabaseUndoRedoResult {
   databaseId: string
   canUndo: boolean
   canRedo: boolean
   affectedNotes: string[]
+  refusal?: RowUndoRefusal | null
 }
 
 export interface DatabaseHistoryStatus {

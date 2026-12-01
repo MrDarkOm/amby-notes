@@ -93,6 +93,7 @@ export interface DocumentEditorProps {
   onToggleLock?: () => void
   onExportCsv?: () => void
   onExportSqlite?: () => void
+  onCopyAgentGuide?: () => void
   onExportImage?: (format: "png" | "jpg") => void
   isFavorite?: boolean
   onToggleFavorite?: () => void
@@ -182,6 +183,7 @@ export function DocumentEditor({
   onToggleLock,
   onExportCsv,
   onExportSqlite,
+  onCopyAgentGuide,
   onExportImage,
   isFavorite = false,
   onToggleFavorite,
@@ -500,6 +502,7 @@ export function DocumentEditor({
       onExportPdf={requestPdfExport}
       onExportCsv={onExportCsv}
       onExportSqlite={onExportSqlite}
+      onCopyAgentGuide={onCopyAgentGuide}
       onExportImage={onExportImage}
       onShowInExplorer={onShowInExplorer}
       onRequestRename={onRenameTitle ? () => setEditingTitle(true) : undefined}

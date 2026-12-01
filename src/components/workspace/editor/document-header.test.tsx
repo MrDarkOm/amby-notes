@@ -116,6 +116,22 @@ describe("the note's header, drawn by the shared bar", () => {
     ).toBeTruthy()
   })
 
+  it("offers the instructions for an agent in the menu of a database, and only there", () => {
+    const onCopyAgentGuide = vi.fn()
+    const { unmount } = render(
+      <DocumentHeader {...props({ activeLayer: "database", onCopyAgentGuide })} />,
+    )
+    fireEvent.click(screen.getByRole("menuitem", { name: "Копировать инструкции для агента" }))
+    expect(onCopyAgentGuide).toHaveBeenCalledTimes(1)
+    unmount()
+    // Without the callback (the browser fallback) there is no row; a note never has it.
+    render(<DocumentHeader {...props({ activeLayer: "database" })} />)
+    expect(screen.queryByRole("menuitem", { name: /для агента/ })).toBeNull()
+    cleanup()
+    render(<DocumentHeader {...props({ onCopyAgentGuide })} />)
+    expect(screen.queryByRole("menuitem", { name: /для агента/ })).toBeNull()
+  })
+
   it("runs the rows the surface gave, and disables the ones it did not", () => {
     const onToggleFavorite = vi.fn()
     const onViewModeChange = vi.fn()

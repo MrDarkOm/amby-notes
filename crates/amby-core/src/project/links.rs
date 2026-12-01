@@ -1285,6 +1285,8 @@ pub fn create_entity(
             database_id: section.database_id.clone(),
             title: request.title.clone(),
             template: DatabaseRowTemplate::Default,
+
+            lane: None,
         },
         &values,
         directory.as_deref(),

@@ -998,6 +998,8 @@ fn a_note_lists_who_points_at_it_and_whom_it_points_at() {
             database_id: characters.clone(),
             title: "Алиса".to_owned(),
             template: DatabaseRowTemplate::Default,
+
+            lane: None,
         },
     )
     .unwrap()

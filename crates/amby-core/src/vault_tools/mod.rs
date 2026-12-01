@@ -2,6 +2,10 @@
 
 pub mod attachments;
 pub mod database;
+pub mod database_guide;
+pub mod database_new;
+pub mod database_query;
+pub mod database_values;
 pub mod delete;
 pub mod hygiene;
 pub mod modules;
@@ -45,11 +49,22 @@ pub enum Mutation {
     CreateDatabase {
         parent: String,
         name: String,
+        /// What the database starts with; absent is an empty database. Not `kind`: that is the
+        /// tag of the request.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        database_kind: Option<crate::database::mutations::DatabaseKind>,
+        /// Names for the kind's properties, options, views and template (see `kind_label_keys`).
+        #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        labels: crate::database::mutations::KindLabels,
     },
     CreateDatabaseRow {
         database_id: String,
         title: String,
     },
+    /// A new view, grouped when asked; see [`database::NewView`].
+    CreateDatabaseView(database::NewView),
+    /// A row with values, a template and a check of its title; see [`database_new`].
+    CreateDatabaseRowWith(database_new::NewRow),
     AddDatabaseProperty {
         database_id: String,
         name: String,
@@ -70,6 +85,10 @@ pub enum Mutation {
         expected_revision: String,
     },
     SetDatabaseValue(SetDatabaseValue),
+    /// A value change with further cells of the same row, written together, and guards on other
+    /// cells. A kind of its own, so a desktop that does not know the guards cannot read it and
+    /// never writes without them; see [`SetCells`].
+    SetDatabaseCells(SetCells),
     CreateDatabaseRelation(RelationSchema),
     SetDatabaseRelation(RelationValue),
     CreateWorkshop {
@@ -120,9 +139,48 @@ pub struct SetDatabaseValue {
     database_id: String,
     note_id: String,
     property_id: String,
-    expected_revision: String,
-    operation_id: String,
+    /// The row's raw revision; required unless `expected_value` is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    expected_revision: Option<String>,
+    /// The value the cell must hold now; `null` is an empty cell, unlike an absent field.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    expected_value: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    operation_id: Option<String>,
     value: Value,
+}
+
+/// `amby db set` with `--also` or `--only-if`: the value change of [`SetDatabaseValue`] (always
+/// guarded by `expected_value`), more plain values of the same row published in the same file, and
+/// cells of the row that must hold these values now. All of it is checked under the lease and
+/// written once, or nothing is.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SetCells {
+    database_id: String,
+    note_id: String,
+    property_id: String,
+    value: Value,
+    /// The value the cell must hold now; `null` is an empty cell, unlike an absent field.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    expected_value: Option<Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    also: Vec<database_new::NewValue>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    only_if: Vec<database_new::NewValue>,
+}
+
+/// Keeps an explicit `null` apart from an absent field.
+fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(deserializer).map(Some)
 }
 
 #[derive(Deserialize, Serialize)]
@@ -176,9 +234,12 @@ impl Mutation {
         match self {
             Self::CreateDatabase { .. }
             | Self::CreateDatabaseRow { .. }
+            | Self::CreateDatabaseRowWith(_)
+            | Self::CreateDatabaseView(_)
             | Self::DeleteDatabaseRow { .. }
             | Self::AddDatabaseProperty { .. }
             | Self::SetDatabaseValue(_)
+            | Self::SetDatabaseCells(_)
             | Self::RenameDatabase { .. }
             | Self::RenameDatabaseProperty { .. }
             | Self::CreateDatabaseRelation(_)
@@ -189,6 +250,50 @@ impl Mutation {
             | Self::UpdateWorkshop(_)
             | Self::CreateTextPage(_) => Some(Module::Creative),
             _ => None,
+        }
+    }
+
+    /// Whether the request may be sent again after the desktop answered that it could not read it
+    /// (`invalidArguments`, `desktopProtocolVersion`), even though that answer does not prove that
+    /// nothing was published. Only a request whose own guard makes a second write impossible is:
+    /// a value change that is checked under the lease against the cell it expects (a repeat after
+    /// the change ends in `valueChanged` or `revisionConflict`), and one new row whose title must
+    /// be free (a repeat ends in `rowExists`). The match lists every kind on purpose, so a new
+    /// kind has to be decided here.
+    pub fn repeatable_after_unread(&self) -> bool {
+        match self {
+            Self::SetDatabaseValue(request) => {
+                request.expected_revision.is_some() || request.expected_value.is_some()
+            }
+            Self::CreateDatabaseRowWith(request) => request.unique,
+            // The primary cell is guarded, so a repeat after a publication is refused by that
+            // guard; a repeat that would only repeat a no-op is refused by `execute_offline_as`.
+            // A third writer who puts the expected value back makes a repeat a fresh take.
+            Self::SetDatabaseCells(request) => request.expected_value.is_some(),
+            Self::Rename { .. }
+            | Self::Move { .. }
+            | Self::Archive { .. }
+            | Self::Restore { .. }
+            | Self::CreateDatabase { .. }
+            | Self::CreateDatabaseRow { .. }
+            | Self::CreateDatabaseView(_)
+            | Self::AddDatabaseProperty { .. }
+            | Self::RenameDatabase { .. }
+            | Self::RenameDatabaseProperty { .. }
+            | Self::CreateDatabaseRelation(_)
+            | Self::SetDatabaseRelation(_)
+            | Self::CreateWorkshop { .. }
+            | Self::CreateStory { .. }
+            | Self::UpdateWorkshop(_)
+            | Self::CreateTextPage(_)
+            | Self::CreateWorkshopSection { .. }
+            | Self::SetProperty(_)
+            | Self::SetPropertyAppearance(_)
+            | Self::RenameProperty { .. }
+            | Self::DeleteProperty { .. }
+            | Self::ReorderProperties { .. }
+            | Self::Delete { .. }
+            | Self::DeleteDatabaseRow { .. } => false,
         }
     }
 
@@ -279,10 +384,27 @@ pub fn execute_offline(
     grant: &str,
     request: &Mutation,
 ) -> Result<Value, &'static str> {
+    execute_offline_as(root, grant, request, false)
+}
+
+/// [`execute_offline`]; `retried` says the desktop already answered that it could not read this
+/// request, which proves nothing about a write. A change whose primary cell already holds the new
+/// value is then refused (`valueChanged`) instead of being done again, so a repeat is never a no-op
+/// success that overwrites what another writer put in the other cells.
+pub fn execute_offline_as(
+    root: &Path,
+    grant: &str,
+    request: &Mutation,
+    retried: bool,
+) -> Result<Value, &'static str> {
     if let Some(module) = request.required_module() {
         modules::Modules::require(root, module)?;
     }
     let _lease = structural::try_lease(root)?;
+    if let (true, Mutation::SetDatabaseCells(cells)) = (retried, request) {
+        let scope = visible_folder(root, grant).map_err(|_| "accessDenied")?;
+        database_values::refuse_if_applied(root, &scope, cells)?;
+    }
     execute(
         root,
         grant,
@@ -349,7 +471,9 @@ pub fn execute(
                 }
             };
             return match request {
-                Mutation::SetProperty(request) => properties::set(conn, root, &scope, request),
+                Mutation::SetProperty(request) => {
+                    properties::set(conn, root, &scope, watcher, request)
+                }
                 Mutation::SetPropertyAppearance(request) => {
                     properties::appearance(conn, root, &scope, request)
                 }
@@ -372,11 +496,20 @@ pub fn execute(
             watcher,
         };
         return match request {
-            Mutation::CreateDatabase { parent, name } => {
-                database::create(root, &scope, watcher, parent, name)
+            Mutation::CreateDatabase {
+                parent,
+                name,
+                database_kind,
+                labels,
+            } => database::create(root, &scope, watcher, parent, name, *database_kind, labels),
+            Mutation::CreateDatabaseView(request) => {
+                database::create_view(root, &scope, watcher, request)
             }
             Mutation::CreateDatabaseRow { database_id, title } => {
                 database::create_row(root, &scope, watcher, database_id, title)
+            }
+            Mutation::CreateDatabaseRowWith(request) => {
+                database_new::create(root, &scope, watcher, request)
             }
             Mutation::AddDatabaseProperty {
                 database_id,
@@ -431,7 +564,12 @@ pub fn execute(
             ),
             Mutation::UpdateWorkshop(request) => workshop::update(&env, &scope, request),
             Mutation::CreateTextPage(request) => workshop::create_text_page(&env, &scope, request),
-            Mutation::SetDatabaseValue(value) => database::set_value(root, &scope, watcher, value),
+            Mutation::SetDatabaseValue(value) => {
+                database_values::set_value(root, &scope, watcher, value)
+            }
+            Mutation::SetDatabaseCells(request) => {
+                database_values::set_cells(root, &scope, watcher, request)
+            }
             Mutation::CreateDatabaseRelation(request) => {
                 database::create_relation(root, &scope, watcher, request)
             }
@@ -508,6 +646,37 @@ pub fn preview(root: &Path, grant: &str, request: &Mutation) -> Result<Value, &'
         let path = database::row_path(root, &scope, database_id, note_id)?;
         return delete::preview(root, &scope, &path);
     }
+    if let Mutation::CreateDatabaseRowWith(request) = request {
+        modules::Modules::require(root, modules::Module::Databases)?;
+        structural::ensure_clean_for_text_edit(root)?;
+        return database_new::preview(root, &scope, request);
+    }
+    if let Mutation::CreateDatabase {
+        parent,
+        name,
+        database_kind,
+        labels,
+    } = request
+    {
+        modules::Modules::require(root, modules::Module::Databases)?;
+        structural::ensure_clean_for_text_edit(root)?;
+        return database::preview_create(root, &scope, parent, name, *database_kind, labels);
+    }
+    if let Mutation::CreateDatabaseView(request) = request {
+        modules::Modules::require(root, modules::Module::Databases)?;
+        structural::ensure_clean_for_text_edit(root)?;
+        return database::preview_create_view(root, &scope, request);
+    }
+    if let Mutation::SetDatabaseValue(request) = request {
+        modules::Modules::require(root, modules::Module::Databases)?;
+        structural::ensure_clean_for_text_edit(root)?;
+        return database_values::preview_value(root, &scope, request);
+    }
+    if let Mutation::SetDatabaseCells(request) = request {
+        modules::Modules::require(root, modules::Module::Databases)?;
+        structural::ensure_clean_for_text_edit(root)?;
+        return database_values::preview_cells(root, &scope, request);
+    }
     if let Mutation::SetDatabaseRelation(request) = request {
         modules::Modules::require(root, modules::Module::Databases)?;
         structural::ensure_clean_for_text_edit(root)?;
@@ -528,3 +697,7 @@ fn structural_output(outcome: &structural::Outcome) -> Value {
     result["affectedPaths"] = json!(affected);
     result
 }
+
+#[cfg(test)]
+#[path = "repeatable_test.rs"]
+mod repeatable_tests;

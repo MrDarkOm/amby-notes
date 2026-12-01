@@ -249,9 +249,11 @@ describe("ViewSettingsPanel", () => {
       fireEvent.click(screen.getByRole("button", { name: /Скрыть группу: Todo/ }))
       expect(hidden).toHaveBeenLastCalledWith(["a"])
       fireEvent.click(screen.getByRole("button", { name: "Скрыть все" }))
+      // A Status is never empty: its list has no "No value" group to hide.
       expect(hidden.mock.calls[hidden.mock.calls.length - 1][0]).toEqual(
-        expect.arrayContaining(["a", "b", "__empty__"]),
+        expect.arrayContaining(["a", "b"]),
       )
+      expect(hidden.mock.calls[hidden.mock.calls.length - 1][0]).not.toContain("__empty__")
     })
 
     it("chooses how the columns are sorted", async () => {

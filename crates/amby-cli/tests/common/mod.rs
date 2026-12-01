@@ -66,6 +66,8 @@ impl Vault {
             .env("AMBY_APP_DATA_DIR", &self.home)
             .env_remove("AMBY_VAULT")
             .env("LANG", "en_US.UTF-8")
+            .env_remove("LC_ALL")
+            .env_remove("LC_MESSAGES")
             .arg("--vault")
             .arg(&self.root)
             .args(args)

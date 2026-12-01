@@ -35,6 +35,7 @@ than silently changing source data to match a plan.
   itself is [sync-plan.md](sync-plan.md)), [boards](road/boards.md) (Excalidraw board), [modules](road/modules.md)
   (modules and plugins), [cli](road/cli.md) (`amby` command, `amby mcp`, `amby-core` without Tauri),
   [ai-panel-tools](road/ai-panel-tools.md) (the AI panel gets the MCP tool set with proposals and modes),
+  [agent-tasks](road/agent-tasks.md) (plan: a task board for people and agents, databases over the CLI and MCP),
   [creative-ux](road/creative-ux.md) (UX fixes of the creative workshop, from a review on 2026-11-23),
   and [Note Pages](road/note-pages.md) (navigation, tab ordering, and page templates).
   Each file opens with a status table; its parts are

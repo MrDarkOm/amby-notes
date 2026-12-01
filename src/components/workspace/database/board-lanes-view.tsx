@@ -6,7 +6,7 @@ import type {
   DatabaseSortSpec,
 } from "@/lib/storage"
 import { BoardView } from "./layouts"
-import type { GroupDisplay } from "./layouts/board-model"
+import { hasNoValueLane, type GroupDisplay } from "./layouts/board-model"
 import type { CardCellEdit } from "./database-value-cell"
 import { useBoardLanes } from "./use-board-lanes"
 
@@ -56,6 +56,7 @@ export function BoardLanesView({
     databaseId,
     groupPropertyId: groupProperty.propertyId,
     options: groupProperty.options,
+    noValueLane: hasNoValueLane(groupProperty),
     filter,
     sorts,
     search,

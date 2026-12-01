@@ -6,7 +6,12 @@ import { Reorder } from "motion/react"
 import { useTranslation } from "react-i18next"
 import type { DatabasePropertySummary } from "@/lib/storage"
 import { cn } from "@/lib/utils"
-import { EMPTY_BOARD_LANE, groupListOrder, type BoardLane } from "./layouts/board-model"
+import {
+  EMPTY_BOARD_LANE,
+  groupListOrder,
+  hasNoValueLane,
+  type BoardLane,
+} from "./layouts/board-model"
 import { safeOptionColor } from "./value-format"
 import { ReorderableRow } from "./reorderable-row"
 import { Row, SwitchRow } from "./view-settings-rows"
@@ -28,7 +33,7 @@ export interface GroupSettingsPageProps {
   onHiddenChange: (hidden: string[]) => void
 }
 
-/** The groups of a property as the settings list: its options, then "no value". */
+/** The groups of a property as the settings list: its options, then "no value" (a Status has none). */
 function naturalGroups(property: DatabasePropertySummary | undefined): BoardLane[] {
   if (!property) return []
   return [
@@ -38,7 +43,9 @@ function naturalGroups(property: DatabasePropertySummary | undefined): BoardLane
       label: option.name,
       color: safeOptionColor(option.color),
     })),
-    { key: EMPTY_BOARD_LANE, rows: [], label: null, color: null },
+    ...(hasNoValueLane(property)
+      ? [{ key: EMPTY_BOARD_LANE, rows: [], label: null, color: null }]
+      : []),
   ]
 }
 

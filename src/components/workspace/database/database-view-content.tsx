@@ -258,7 +258,7 @@ export function DatabaseViewContent({
               rowReorder={rowReorder}
               onCreateCard={
                 onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                  ? () => openRowDialog({ kind: "empty" })
+                  ? () => openRowDialog({ kind: "default" })
                   : undefined
               }
             />
@@ -308,7 +308,7 @@ export function DatabaseViewContent({
               rowReorder={rowReorder}
               onCreateCard={
                 onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                  ? () => openRowDialog({ kind: "empty" })
+                  ? () => openRowDialog({ kind: "default" })
                   : undefined
               }
             />
@@ -364,7 +364,7 @@ export function DatabaseViewContent({
                   onMoveRow={moveRowToGroup}
                   onCreateCard={
                     onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                      ? () => openRowDialog({ kind: "empty" })
+                      ? () => openRowDialog({ kind: "default" })
                       : undefined
                   }
                 />
@@ -424,7 +424,7 @@ export function DatabaseViewContent({
               }
               onCreateRow={
                 onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                  ? () => openRowDialog({ kind: "empty" })
+                  ? () => openRowDialog({ kind: "default" })
                   : undefined
               }
               newPageLabel={t("databaseWorkspace.newPage")}

@@ -7,5 +7,6 @@
     "src/themes/palettes.ts": ["exports"],
     "src/lib/modules/**": ["exports", "types"],
     "src/lib/storage/project-types.ts": ["types"]
-  }
+  },
+  "ignoreBinaries": ["swift", "pbpaste", "screencapture", "pkill"]
 }

@@ -35,6 +35,7 @@ create_folder
 create_note
 creative.plot.anchor_links_failed
 daily.open_failed
+database.agent_guide_copy_failed
 database.aggregate
 database.change_property_type
 database.change_property_type_failed
@@ -64,6 +65,7 @@ database.mutate_view_failed
 database.projection_rebuild_failed
 database.query
 database.rebuild
+database.redo_failed
 database.refresh
 database.rename_property
 database.rename_property_failed
@@ -73,6 +75,7 @@ database.row_index_update_failed
 database.save_view_failed
 database.set_default_view
 database.sync_yaml
+database.undo_failed
 database.update_property_config
 database.update_property_config_failed
 database.update_property_options
@@ -256,6 +259,7 @@ storage.change_database_property_type
 storage.complete_workshop
 storage.create_canvas
 storage.create_database
+storage.create_database_of_kind
 storage.create_database_property
 storage.create_database_row
 storage.create_database_view
@@ -275,6 +279,7 @@ storage.delete_item
 storage.duplicate_database_row
 storage.ensure_plot_links
 storage.finish_merge
+storage.get_database_agent_guide
 storage.init_workshop
 storage.move_item
 storage.move_text_page

@@ -294,6 +294,7 @@ export function DatabaseWorkspace({
     isDatabaseLocked,
     retry,
     onCatalogChanged,
+    onNotice: setMutationError,
   })
 
   const {

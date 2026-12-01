@@ -2,6 +2,7 @@ import type { RenameOutcome } from "./file-actions/rename-outcome"
 import * as React from "react"
 import type {
   CustomProperty,
+  DatabaseKind,
   DatabasePropertySummary,
   NoteProperties,
   TreeItem,
@@ -100,7 +101,11 @@ export interface PanelRenderProps {
   onNewFolder?: (parentId: string | null) => void
   onNewCanvas?: (parentId: string | null) => void
   onNewSketch?: (parentId: string | null) => void
-  onNewDatabase?: (parentId: string | null, name: string) => void | Promise<void>
+  onNewDatabase?: (
+    parentId: string | null,
+    name: string,
+    kind?: DatabaseKind,
+  ) => void | Promise<void>
   onAttachCanvas?: (id: string) => void
   onAttachSketch?: (id: string) => void
   onOpenInNewTab?: (id: string) => void

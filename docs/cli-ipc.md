@@ -40,7 +40,7 @@ request or writes directly in that case.
 ```
 
 The action is `rename` with `path` and `name`, `move` with `path` and `folder`,
-`archive` or `restore` with `path`, or `recover`. The additive `tool` action carries the MCP mutation and its folder grant. The desktop checks that grant before publication and never replays an unrelated journal for a tool request. Paths in the action are relative
+`archive` or `restore` with `path`, or `recover`. The additive `tool` action carries the MCP mutation and its folder grant; `amby db new` sends the mutation `createDatabaseRowWith` (the database, title, plain values by property name, an optional template name and `unique`), a new kind that the older `createDatabaseRow` does not share. `createDatabase` may also carry `databaseKind` (`taskBoard`) and `labels`, and `createDatabaseView` is a new mutation (database, name, layout, optional group and `expectedRevision`); both fields are sent only when used, so an older desktop is never sent a field it does not know. The desktop checks that grant before publication and never replays an unrelated journal for a tool request. Paths in the action are relative
 to the vault or, for `restore`, to the archive. The server returns
 `desktopProtocolVersion` for another version, `invalidArguments` for an invalid
 action, and `vaultNotActive` for an inactive or different vault.
@@ -66,3 +66,46 @@ Recovery returns `{"Ok":{"kind":"recovery","value":true}}` when a structural
 journal was resumed and `false` when there was no structural journal. An error
 uses `{"Err":"code"}` in the result. The CLI converts these frames to its usual
 [command output and exit codes](cli.md#json-and-exit-codes).
+
+`vaultNotActive` means nothing was executed, so the CLI may ask again, at most once a
+second, while it [waits for the lease](cli.md#several-commands-at-once); when the wait
+ends it reports `vaultBusy`. After any other answer, or none, it does not ask again.
+
+## Older desktop
+
+The desktop answers `invalidArguments` when it cannot read a request: an older Amby does not know a
+newer mutation, and that answer is sent by `read_request` before anything is executed.
+`desktopProtocolVersion` is returned only there too, before parsing. But `invalidArguments` is also
+returned by tools for arguments they refuse, and some of those paths (`domain_error` of the database
+mutations, `project_error` of the journaled workshop operations) classify a failure after work has
+started, so the code alone does not prove that nothing was published. It stays final, like every
+answer except `vaultBusy` and `vaultNotActive`, with one exception that does not depend on that proof.
+
+A request whose own guard makes a second write impossible is asked again while the vault's lease is
+taken, at most once a second, after either of the two answers
+(`Mutation::repeatable_after_unread`, one exhaustive `match` next to the type; `busy::run` takes it
+explicitly):
+
+- a single value change with a guard (`expectedValue`, which `db set` always sends, or
+  `expectedRevision`). The guard is fixed before the first request and never read again between
+  tries. It is compared under the lease with the cell as it is then, and the change is one journaled
+  batch of one file, so a second run after a publication ends in `valueChanged` or `revisionConflict`
+  (or, when the new value equals the expected one, rewrites the same bytes) and never writes twice;
+- one new row with `unique` (`db new` without `--duplicate`): the row is one file published without
+  replacing anything, default template included, and the title check runs under the same lease, so a
+  second run ends in `rowExists`.
+
+Links, new databases and views, property changes, the workshop, structural operations, a change
+without a guard and `--duplicate` keep the answer final. `setDatabaseCells` (`db set` with `--also` or `--only-if`) is repeatable like the plain guarded change,
+because its primary cell is guarded by `expectedValue`: a repeat after a publication ends in `valueChanged`
+and writes nothing. A repeat that would only repeat a no-op (the cell already holds the new value, which
+the guard alone would let through, also by another case, alias or ID of the option) is refused with
+`valueChanged` under the lease (`execute_offline_as`, `retried`), so it can never overwrite what another
+writer put in the other cells. A third writer who puts the expected value back between two tries makes the
+repeat a fresh take, as for the plain change. It is a new kind, so a desktop that does not know it answers
+`invalidArguments` unread and nothing is written; it can never be read as `setDatabaseValue` (the kinds
+have different fields and none accepts the other's), so a guard is never dropped. A lost answer (`desktopRequestInterrupted`)
+is final for every request. If the lease is still taken at the deadline, the desktop's own code is
+returned, `--json` has `olderDesktop: true` and the text adds a line that the open Amby may be older
+than the command (English or Russian). No wire format or version changes. One caveat: if someone
+deletes a row that the first try published, between the tries, the repeat makes it again.

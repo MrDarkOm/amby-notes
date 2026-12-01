@@ -15,7 +15,7 @@ import {
 } from "@/lib/storage"
 import { useDatabaseStore } from "./database-store"
 
-import { placeNewRecordInLane } from "./new-record-lane"
+import { newRecordLane } from "./new-record-lane"
 
 import { createRelationTargetRow } from "./use-property-mutation"
 import { ShownError, operationErrorText, warningNotices } from "@/lib/operation-errors"
@@ -69,7 +69,9 @@ export function useDatabaseRowActions({
 
   const openRowDialogInLane = React.useCallback(
     (laneKey: string) => {
-      openRowDialog({ kind: "empty" })
+      // The column's "+" starts from the database's default template like the toolbar's New;
+      // the column's own value is written after it and wins over the template's.
+      openRowDialog({ kind: "default" })
       setRowLaneKey(laneKey)
     },
     [openRowDialog],
@@ -80,11 +82,18 @@ export function useDatabaseRowActions({
     setMutationBusy(true)
     setMutationError(null)
     try {
+      // A page added from a board lane belongs to that lane: the lane's value is written with
+      // the note and wins over the template's, so Undo removes the page in one step.
+      const groupProperty =
+        rowLaneKey && groupField?.kind === "property"
+          ? database?.properties.find((candidate) => candidate.propertyId === groupField.propertyId)
+          : undefined
       const created = await createDatabaseRow({
         expectedGeneration: vaultGeneration,
         databaseId,
         title: rowTitle.trim(),
         template: rowTemplate,
+        lane: newRecordLane(groupProperty, rowLaneKey),
       })
       logger.info("database.create_row", {
         databaseId,
@@ -92,21 +101,7 @@ export function useDatabaseRowActions({
         title: rowTitle.trim(),
         template: rowTemplate.kind,
       })
-      // A page added from a board lane belongs to that lane.
-      if (rowLaneKey && groupField?.kind === "property") {
-        const groupProperty = database?.properties.find(
-          (candidate) => candidate.propertyId === groupField.propertyId,
-        )
-        if (groupProperty) {
-          await placeNewRecordInLane({
-            vaultGeneration,
-            databaseId,
-            created,
-            groupProperty,
-            laneKey: rowLaneKey,
-          })
-        }
-      }
+      void refreshHistoryStatus()
       setSelectedRowId(created.noteId)
       setRowTitle("")
       setRowDialogOpen(false)
@@ -131,6 +126,7 @@ export function useDatabaseRowActions({
     groupField,
     mutationBusy,
     onRowCreated,
+    refreshHistoryStatus,
     retry,
     rowLaneKey,
     rowTemplate,

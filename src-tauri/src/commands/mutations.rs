@@ -1887,6 +1887,18 @@ pub(crate) fn delete_item_inner(
     mode: recycle_bin::DeleteMode,
 ) -> Result<MutationOutcome, String> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    delete_item_locked(db, watcher_state, runtime, path, mode)
+}
+
+/// The body of `delete_item_inner` for a caller that already holds the mutation gate (the undo of
+/// a created row removes the row through the very same path as the app's delete).
+pub(crate) fn delete_item_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    runtime: Option<&DatabaseRuntimeState>,
+    path: String,
+    mode: recycle_bin::DeleteMode,
+) -> Result<MutationOutcome, String> {
     if mode == recycle_bin::DeleteMode::Permanent {
         recycle_bin::reject_symlink_for_permanent_delete(Path::new(&path))?;
     }

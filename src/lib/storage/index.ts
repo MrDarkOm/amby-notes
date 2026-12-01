@@ -17,6 +17,8 @@ import { logger, traceOperation } from "../logger"
 import type { StoragePort, WriteNoteOptions } from "./port"
 import type {
   CreateDatabaseRequest,
+  CreateDatabaseOfKindRequest,
+  DatabaseAgentGuide,
   CreateDatabasePropertyRequest,
   ChangeDatabasePropertyTypeRequest,
   DeleteDatabasePropertyRequest,
@@ -421,6 +423,23 @@ export const createDatabase = (request: CreateDatabaseRequest) => {
   })
   return getAdapter().createDatabase(request)
 }
+export const agentGuideSupported = () => getAdapter().supportsAgentGuide
+export const getDatabaseAgentGuide = (
+  databaseId: string,
+  expectedGeneration: number,
+): Promise<DatabaseAgentGuide> => {
+  logger.info("storage.get_database_agent_guide", { databaseId })
+  return getAdapter().getDatabaseAgentGuide(databaseId, expectedGeneration)
+}
+export const databaseKindsSupported = () => getAdapter().supportsDatabaseKinds
+export const createDatabaseOfKind = (request: CreateDatabaseOfKindRequest) => {
+  logger.info("storage.create_database_of_kind", {
+    name: request.name,
+    parentPath: request.parentPath,
+    kind: request.kind,
+  })
+  return getAdapter().createDatabaseOfKind(request)
+}
 export const createDatabaseProperty = (request: CreateDatabasePropertyRequest) => {
   logger.info("storage.create_database_property", {
     databaseId: request.databaseId,
@@ -707,8 +726,11 @@ export const aggregateDatabase = (request: DatabaseAggregateRequest) =>
   traceOperation("database.aggregate", { databaseId: request.databaseId }, () =>
     getAdapter().aggregateDatabase(request),
   )
-export const undoDatabaseMutation = (databaseId: string) =>
-  getAdapter().undoDatabaseMutation(databaseId)
+export const undoDatabaseMutation = (
+  databaseId: string,
+  deleteMode: "system" | "archive" | "permanent",
+  unsavedPaths: string[],
+) => getAdapter().undoDatabaseMutation(databaseId, deleteMode, unsavedPaths)
 export const redoDatabaseMutation = (databaseId: string) =>
   getAdapter().redoDatabaseMutation(databaseId)
 export const getDatabaseHistoryStatus = (databaseId: string) =>

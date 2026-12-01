@@ -110,7 +110,13 @@ export function NewItemModal({
             ))}
           </div>
           {items.map(({ id, icon: Icon, desc, run: action }) => (
-            <button key={id} type="button" onClick={() => run(action)} className={ROW}>
+            <button
+              key={id}
+              type="button"
+              data-new-item={id}
+              onClick={() => run(action)}
+              className={ROW}
+            >
               <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate text-sm font-medium">{t(`newItem.${id}`)}</span>

@@ -1,6 +1,8 @@
 mod args;
+mod busy;
 mod config;
 mod daily;
+mod db;
 mod edit;
 mod launch;
 mod mcp;
@@ -30,6 +32,8 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 struct Error {
     code: &'static str,
     candidates: Vec<String>,
+    /// What a refused value leaves to choose from; part of the JSON error.
+    detail: serde_json::Map<String, Value>,
 }
 
 impl From<&'static str> for Error {
@@ -37,7 +41,14 @@ impl From<&'static str> for Error {
         Self {
             code,
             candidates: Vec::new(),
+            detail: serde_json::Map::new(),
         }
+    }
+}
+
+impl busy::Coded for Error {
+    fn code(&self) -> &str {
+        self.code
     }
 }
 
@@ -45,12 +56,25 @@ impl Error {
     fn exit_code(&self) -> u8 {
         match self.code {
             "usage" | "invalidArguments" | "vaultRequired" => 2,
-            "vaultNotFound" | "notFound" | "propertyNotFound" => 3,
-            "ambiguousNote" | "ambiguousProperty" => 4,
+            "vaultNotFound" | "notFound" | "propertyNotFound" | "unknownTemplate" => 3,
+            "ambiguousNote" | "ambiguousProperty" | "ambiguousDatabase" | "ambiguousTemplate" => 4,
             "accessDenied" | "outsideWriteScope" => 5,
-            "alreadyExists" | "revisionConflict" | "mutationConflict" => 6,
+            "alreadyExists" | "revisionConflict" | "mutationConflict" | "rowExists"
+            | "valueChanged" | "unreadableValue" => 6,
             "vaultBusy" | "vaultNotActive" | "recoveryRequired" => 7,
-            "invalidEncoding" | "invalidFrontmatter" => 2,
+            "invalidEncoding"
+            | "invalidFrontmatter"
+            | "unknownOption"
+            | "invalidValue"
+            | "invalidAssignment"
+            | "repeatedProperty"
+            | "relationValue"
+            | "unsupportedFilter"
+            | "invalidSortField"
+            | "tooManyRelationTargets"
+            | "unwritableProperty"
+            | "statusRequired"
+            | "invalidGroup" => 2,
             _ => 1,
         }
     }
@@ -70,10 +94,81 @@ impl Error {
                 "Vault folder is unavailable.",
                 "Папка хранилища недоступна.",
             ),
-            "notFound" => ("Note or folder not found.", "Заметка или папка не найдена."),
+            "notFound" => (
+                "Not found. Check the name or the path.",
+                "Не найдено. Проверьте имя или путь.",
+            ),
             "ambiguousNote" => (
-                "Several notes match. Use a relative path.",
-                "Найдено несколько заметок. Укажите относительный путь.",
+                "Several notes match. Use one of these paths:",
+                "Найдено несколько заметок. Укажите один из этих путей:",
+            ),
+            "unreadableValue" => (
+                "The cell holds a value its property cannot read completely (shown below), so it is not replaced. Fix it in Amby; a plain value can also be replaced by naming it: amby db set DATABASE ROW NAME VALUE --if OLD.",
+                "В ячейке значение, которое свойство не может прочитать целиком (оно показано ниже), поэтому её не заменяют. Исправьте его в Amby; простое значение можно заменить, назвав его: amby db set БАЗА СТРОКА ИМЯ ЗНАЧЕНИЕ --if СТАРОЕ.",
+            ),
+            "statusRequired" => (
+                "A Status always has a value, so it cannot be cleared. Set another option; a row without a value reads as the default option (shown below).",
+                "У статуса всегда есть значение, его нельзя очистить. Задайте другой вариант; строка без значения читается как вариант по умолчанию (он показан ниже).",
+            ),
+            "unwritableProperty" => (
+                "This property cannot be written from here: its name is reserved or is not a header key. Set it in Amby.",
+                "Это свойство нельзя записать отсюда: его имя зарезервировано или не годится для ключа заголовка. Задайте его в Amby.",
+            ),
+            "ambiguousDatabase" => (
+                "Several databases match. Use the folder with ./ (for example ./Tasks) or the ID:",
+                "Найдено несколько баз данных. Укажите папку с ./ (например ./Tasks) или ID:",
+            ),
+            "valueChanged" => (
+                "The cell does not hold the value you expected. Read the row again with amby db rows and decide:",
+                "В ячейке не то значение, которое вы ожидали. Прочитайте строку снова командой amby db rows и решите:",
+            ),
+            "rowExists" => (
+                "A row with this title already exists. Work with that row, or add --duplicate to create another one:",
+                "Строка с таким названием уже есть. Работайте с ней или добавьте --duplicate, чтобы создать ещё одну:",
+            ),
+            "unknownTemplate" => (
+                "The database has no such template. Choose one of these:",
+                "В базе данных нет такого шаблона. Выберите из этих:",
+            ),
+            "ambiguousTemplate" => (
+                "Several templates match that name. Write the exact name, one of these:",
+                "Имени соответствует несколько шаблонов. Напишите точное имя, одно из этих:",
+            ),
+            "repeatedProperty" => (
+                "Only a multi-select takes several values. Give each other property once.",
+                "Несколько значений принимает только множественный выбор. Остальные свойства указывайте один раз.",
+            ),
+            "relationValue" => (
+                "A relation is not set with --set. Create the row first, then link it: amby db link DATABASE ROW NAME TARGET...",
+                "Связь не задаётся через --set. Сначала создайте строку, затем свяжите её: amby db link БАЗА СТРОКА ИМЯ ЦЕЛЬ...",
+            ),
+            "invalidAssignment" => (
+                "Write it as NAME=VALUE (NAME!=VALUE for --where; NAME[:desc] for --sort), for example --set \"Status=To Do\". Use the property's ID if its name has an =.",
+                "Пишите NAME=VALUE (NAME!=VALUE для --where; NAME[:desc] для --sort), например --set \"Status=To Do\". Если в имени свойства есть =, укажите его ID.",
+            ),
+            "unsupportedFilter" => (
+                "This filter does not work for that property. A multi-select or a relation has no !=; use = or an empty value.",
+                "Такой фильтр не работает для этого свойства. У множественного выбора и связи нет !=; используйте = или пустое значение.",
+            ),
+            "invalidSortField" => (
+                "The rows cannot be ordered by that property. Order by a property from amby db show, or by title.",
+                "По этому свойству строки не упорядочить. Выберите свойство из amby db show или title.",
+            ),
+            "tooManyRelationTargets" => (
+                "The relation takes fewer targets. See its limit with amby db show.",
+                "Связь принимает меньше целей. Её предел виден в amby db show.",
+            ),
+            "invalidRelation" => (
+                "These rows cannot be linked this way. Check the relation with amby db show.",
+                "Эти строки так не связать. Проверьте связь командой amby db show.",
+            ),
+            "invalidGroup" => (
+                "Only a Select or Status property can split a view into columns. These can:",
+                "Разбить вид на колонки можно только по свойству «Выбор» или «Статус». Подходят:",
+            ),
+            "invalidDatabase" => (
+                "The database file cannot be read. Open the database in Amby.",
+                "Файл базы данных не читается. Откройте базу данных в Amby.",
             ),
             "accessDenied" => (
                 "This path is outside the visible vault.",
@@ -107,9 +202,26 @@ impl Error {
                 "Could not save a history snapshot.",
                 "Не удалось сохранить снимок истории.",
             ),
+            "unknownOption" => (
+                "The property has no such option. Choose one of these:",
+                "У свойства нет такого варианта. Выберите из этих:",
+            ),
+            "invalidValue" => (
+                "The value does not fit the type of the property.",
+                "Значение не подходит к типу свойства.",
+            ),
+            "unsupportedProperty" => (
+                "This type of property cannot be set here.",
+                "Свойство этого типа нельзя изменить здесь.",
+            ),
+            "locked" => ("The database is locked.", "База данных заблокирована."),
+            "readOnly" => (
+                "The database is read-only in this version of Amby.",
+                "База данных в этой версии Amby доступна только для чтения.",
+            ),
             "vaultBusy" => (
-                "Vault in use. Close Amby or wait for the other operation to finish.",
-                "Хранилище занято. Закройте Amby или дождитесь завершения другой операции.",
+                "The vault is in use. Try again; if it stays busy, open this vault in Amby or close Amby.",
+                "Хранилище занято. Повторите; если не освободится, откройте его в Amby или закройте Amby.",
             ),
             "vaultNotActive" => (
                 "Select this vault in desktop Amby and try again.",
@@ -176,8 +288,8 @@ impl Error {
                 "Файл больше допустимого размера вложения.",
             ),
             "moduleDisabled" => (
-                "This module is turned off in the workspace.",
-                "Этот модуль отключён в рабочем пространстве.",
+                "This module is turned off in the workspace. Turn it on in Amby: Settings → Modules.",
+                "Этот модуль отключён в рабочем пространстве. Включите его в Amby: Настройки → Модули.",
             ),
             _ => ("The request failed.", "Не удалось выполнить запрос."),
         };
@@ -249,8 +361,8 @@ fn choose_note(vault: &ReadVault, reference: &str) -> Result<IndexedNote, Error>
             .map(|note| relative(root, &note.path))
             .collect::<Result<_, _>>()?;
         return Err(Error {
-            code: "ambiguousNote",
             candidates,
+            ..Error::from("ambiguousNote")
         });
     }
     Ok(first)
@@ -311,7 +423,11 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
                 \x20 bulk set NAME [VALUE]... | bulk move FOLDER  FILTERS (--dry-run | --yes)\n  rename PATH NAME | move PATH FOLDER\n  archive PATH | archive list | restore PATH\n\
                 \x20 delete PATH [--dry-run]\n  recover\n  mcp [--allow-write[=FOLDER]]\n\
                 \x20 templates | new PATH --template NAME [--dry-run]\n\
-                \x20 daily [append] [--date YYYY-MM-DD] [--folder FOLDER] [--template NAME] [--file PATH] [--dry-run]\n"
+                \x20 daily [append] [--date YYYY-MM-DD] [--folder FOLDER] [--template NAME] [--file PATH] [--dry-run]\n\
+                \x20 db list | db show DB | db guide DB | db cat DB ROW\n  db append DB ROW [--file PATH] [--only-if NAME=VALUE]... [--dry-run]\n  db rows DB [--where NAME=VALUE | NAME!=VALUE]... [--sort NAME[:desc]]... [--limit N]\n\
+                \x20 db new DB TITLE [--set NAME=VALUE]... [--template NAME] [--duplicate] [--dry-run]\n\
+                \x20 db set DB ROW NAME [VALUE]... [--if OLD]... [--also NAME=VALUE]... [--only-if NAME=VALUE]... [--dry-run]\n  db link DB ROW NAME [TARGET]... [--dry-run]\n\
+                \x20 db create PARENT NAME [--kind task-board] [--dry-run]\n  db view add DB NAME [--layout table|board|list|gallery|chart] [--group NAME] [--dry-run]\n"
             );
             return Ok(Output::new(json!({ "usage": text }), text));
         }
@@ -333,6 +449,9 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         Mcp => return Err("usage".into()),
         _ => selected_root(options)?,
     };
+    if let Db(command) = command {
+        return db::run(&root, command, options, ru);
+    }
     if let List(folder) = command {
         let folder = folder.replace('\\', "/");
         let entries = list_visible(&root, &folder)?;
@@ -490,13 +609,14 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             return Ok(Output::new(json!({ "entries": entries }), text));
         }
         Recover => {
-            let recovered = match structural::recover(&root) {
-                Err("vaultBusy") => match request_desktop(&root, Action::Recover)? {
-                    Payload::Recovery(recovered) => recovered,
-                    _ => return Err("desktopRequestInterrupted".into()),
+            let recovered = busy::run::<_, Error>(
+                || structural::recover(&root),
+                || match request_desktop(&root, Action::Recover)? {
+                    Payload::Recovery(recovered) => Ok(recovered),
+                    _ => Err("desktopRequestInterrupted".into()),
                 },
-                other => other?,
-            };
+                false,
+            )?;
             let text = match (ru, recovered) {
                 (true, true) => "Операция восстановлена.\n",
                 (false, true) => "Operation recovered.\n",
@@ -507,13 +627,14 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         }
         _ => return run_read(command, &ReadVault::open(&root)?, options),
     };
-    let result = match structural::execute(&root, operation, options.dry_run) {
-        Err("vaultBusy") => match request_desktop(&root, operation.into())? {
-            Payload::Mutation(outcome) => outcome,
-            _ => return Err("desktopRequestInterrupted".into()),
+    let result = busy::run::<_, Error>(
+        || structural::execute(&root, operation, options.dry_run),
+        || match request_desktop(&root, operation.into())? {
+            Payload::Mutation(outcome) => Ok(outcome),
+            _ => Err("desktopRequestInterrupted".into()),
         },
-        other => other?,
-    };
+        false,
+    )?;
     let mut text = format!(
         "{} → {}\n",
         result.source.escape_debug(),
@@ -743,6 +864,11 @@ fn known_code(code: &str) -> &'static str {
         "desktopProtocolVersion",
         "desktopRequestInterrupted",
         "revisionConflict",
+        "unknownOption",
+        "invalidValue",
+        "unsupportedProperty",
+        "locked",
+        "readOnly",
         "invalidEncoding",
         "invalidFrontmatter",
         "historyFailed",
@@ -756,6 +882,26 @@ fn known_code(code: &str) -> &'static str {
         "trashUnavailable",
         "moduleDisabled",
         "appDataUnavailable",
+        "ambiguousNote",
+        "ambiguousDatabase",
+        "invalidGroup",
+        "valueChanged",
+        "rowExists",
+        "unknownTemplate",
+        "ambiguousTemplate",
+        "repeatedProperty",
+        "relationValue",
+        "invalidAssignment",
+        "unsupportedFilter",
+        "invalidSortField",
+        "tooManyRelationTargets",
+        "invalidRelation",
+        "invalidDatabase",
+        "operationIdReused",
+        "rolledBack",
+        "unreadableValue",
+        "unwritableProperty",
+        "statusRequired",
     ];
     CODES
         .iter()
@@ -847,8 +993,13 @@ fn run_prop(root: &Path, property: args::Prop, options: &Options) -> Result<Outp
         Prop::Order { names, .. } => Mutation::ReorderProperties { path, names },
     };
     drop(vault);
-    let listing =
-        mcp_tools::execute(root, "", request).map_err(|code| Error::from(known_code(&code)))?;
+    let listing = mcp_tools::execute_explained(root, "", request).map_err(|failure| {
+        let (code, detail) = failure.into_parts();
+        Error {
+            detail,
+            ..Error::from(known_code(&code))
+        }
+    })?;
     let text = properties_text(&listing);
     Ok(Output::new(listing, text))
 }
@@ -920,6 +1071,98 @@ fn run_bulk(root: &Path, op: args::Bulk, options: &Options) -> Result<Output, Er
     Ok(output)
 }
 
+/// What a refusal leaves to choose from, for a person: the options, the properties, the
+/// templates, the candidates, the current value or the existing row.
+fn print_detail(err: &mut impl Write, error: &Error, ru: bool) {
+    let list = |key: &str| -> Option<String> {
+        let items = error.detail.get(key)?.as_array()?;
+        let names: Vec<_> = items.iter().filter_map(Value::as_str).collect();
+        (!names.is_empty()).then(|| names.join(", ").escape_debug().to_string())
+    };
+    let property = error.detail.get("property").and_then(Value::as_str);
+    if let Some(names) = list("options") {
+        let _ = writeln!(
+            err,
+            "  {}: {names}",
+            property.unwrap_or_default().escape_debug()
+        );
+    }
+    if let Some(names) = list("properties") {
+        let _ = writeln!(
+            err,
+            "  {}: {names}",
+            if ru { "Свойства" } else { "Properties" }
+        );
+    }
+    if let Some(names) = list("templates") {
+        let _ = writeln!(
+            err,
+            "  {}: {names}",
+            if ru { "Шаблоны" } else { "Templates" }
+        );
+    }
+    if let Some(current) = error.detail.get("current") {
+        let shown = match current {
+            Value::Null => (if ru { "(пусто)" } else { "(empty)" }).to_owned(),
+            Value::Array(items) => items
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(", "),
+            Value::String(text) => text.clone(),
+            other => other.to_string(),
+        };
+        let _ = writeln!(
+            err,
+            "  {} {}: {}",
+            property.unwrap_or_default().escape_debug(),
+            if ru { "сейчас" } else { "is now" },
+            shown.escape_debug()
+        );
+    }
+    if let Some(existing) = error.detail.get("existing") {
+        let field = |key: &str| {
+            existing[key]
+                .as_str()
+                .unwrap_or_default()
+                .escape_debug()
+                .to_string()
+        };
+        let _ = writeln!(err, "  {}  {}", field("handle"), field("path"));
+    }
+    if error.detail.get("options").is_none() && error.detail.get("current").is_none() {
+        if let Some(property) = property {
+            let _ = writeln!(err, "  {}", property.escape_debug());
+        }
+    }
+    if busy::older_desktop_suspected() {
+        let _ = writeln!(
+            err,
+            "  {}",
+            if ru {
+                "Открытый Amby, возможно, старше этой команды: обновите или перезапустите его."
+            } else {
+                "The open Amby may be older than this command; update or restart it."
+            }
+        );
+    }
+    if let Some(hint) = error.detail.get("hint").and_then(Value::as_str) {
+        let _ = writeln!(err, "  {hint}");
+    }
+    if let Some(argument) = error.detail.get("argument").and_then(Value::as_str) {
+        let _ = writeln!(err, "  {}", argument.escape_debug());
+    }
+    let candidates = error.detail.get("candidates").and_then(Value::as_array);
+    for path in error
+        .candidates
+        .iter()
+        .map(String::as_str)
+        .chain(candidates.into_iter().flatten().filter_map(Value::as_str))
+    {
+        let _ = writeln!(err, "  {}", path.escape_debug());
+    }
+}
+
 fn write_json(out: &mut impl Write, value: Value) -> io::Result<()> {
     serde_json::to_writer(&mut *out, &value)?;
     out.write_all(b"\n")
@@ -967,17 +1210,22 @@ fn main() -> ExitCode {
         }
         Err(error) => {
             if options.json && !is_mcp {
+                let mut reply = json!({ "code": error.code, "candidates": error.candidates });
+                for (key, value) in &error.detail {
+                    reply[key] = value.clone();
+                }
+                if busy::older_desktop_suspected() {
+                    reply["olderDesktop"] = json!(true);
+                }
                 let _ = write_json(
                     &mut out,
-                    json!({ "schemaVersion": 1, "ok": false,
-                    "error": { "code": error.code, "candidates": error.candidates } }),
+                    json!({ "schemaVersion": 1, "ok": false, "error": reply }),
                 );
             } else {
                 let mut err = io::stderr().lock();
-                let _ = writeln!(err, "{}", error.message(ru));
-                for path in &error.candidates {
-                    let _ = writeln!(err, "  {}", path.escape_debug());
-                }
+                // The stable code follows the sentence, so what a guide or a script says about a code can be found.
+                let _ = writeln!(err, "{} [{}]", error.message(ru), error.code);
+                print_detail(&mut err, &error, ru);
             }
             ExitCode::from(error.exit_code())
         }

@@ -47,6 +47,8 @@ mod tree_patch_tests;
 mod note_modules_tests;
 
 #[cfg(test)]
+mod database_row_undo_tests;
+#[cfg(test)]
 mod undo_tests;
 
 use amby_core::{
@@ -219,6 +221,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::database::rebuild_database_projection,
         commands::database::refresh_database_change,
         commands::database::create_database,
+        commands::database::create_database_of_kind,
+        commands::database::get_database_agent_guide,
         commands::database::create_database_property,
         commands::database::change_database_property_type,
         commands::database::delete_database_property,

@@ -210,6 +210,7 @@ fn rebuild_projection(
     set_metadata(&tx, "database_projection_seq", &seq.to_string())?;
     set_metadata(&tx, "database_projection_status", overall)?;
     set_metadata(&tx, "database_projection_source_stamp", &source_stamp)?;
+    set_metadata(&tx, "database_projection_rules", PROJECTION_RULES)?;
     tx.commit().map_err(|error| error.to_string())?;
 
     Ok(ProjectionReport {
@@ -439,6 +440,11 @@ fn path_in_container(path: &str, container: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
+/// The reading rules the cached projection was derived under. Bump it when a rule changes how a
+/// stored value is read, so an older cache is rebuilt once. 2: a Status without a value reads as
+/// its default option.
+const PROJECTION_RULES: &str = "2";
+
 /// Return a previously published projection without touching the vault.
 ///
 /// The projection is durable derived state. Reusing a healthy snapshot avoids
@@ -460,6 +466,11 @@ pub fn cached_projection_version(
     else {
         return Ok(None);
     };
+    // A cache published under older reading rules (before a Status read as its default) is
+    // rebuilt, not reused: the rows were derived differently. It is only a cache.
+    if metadata_value(conn, "database_projection_rules")?.as_deref() != Some(PROJECTION_RULES) {
+        return Ok(None);
+    }
     let Some(stored_stamp) = metadata_value(conn, "database_projection_source_stamp")? else {
         return Ok(None);
     };
@@ -552,6 +563,8 @@ pub fn update_database_values_incremental(
                             }
                         }
                     }
+                    // A Status without a value reads as its default; the note is not touched.
+                    super::format::apply_status_defaults(&mut values, &manifest.value.properties);
                     let shard = RecordShard {
                         format: "amby-database-record".to_string(),
                         format_version: 1,
@@ -938,6 +951,8 @@ fn load_records(
             }
         }
 
+        // A Status without a value reads as its default; the note is not touched.
+        super::format::apply_status_defaults(&mut values, &manifest.properties);
         let record_shard = RecordShard {
             format: "amby-database-record".to_string(),
             format_version: 1,

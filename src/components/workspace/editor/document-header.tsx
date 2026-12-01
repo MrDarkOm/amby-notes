@@ -93,6 +93,7 @@ export interface DocumentHeaderProps {
   onExportPdf: () => void
   onExportCsv?: () => void
   onExportSqlite?: () => void
+  onCopyAgentGuide?: () => void
   onExportImage?: (format: "png" | "jpg") => void
   onShowInExplorer?: () => void
   onRequestRename?: () => void
@@ -156,6 +157,7 @@ export function DocumentHeader({
   onExportPdf,
   onExportCsv,
   onExportSqlite,
+  onCopyAgentGuide,
   onExportImage,
   onShowInExplorer,
   onRequestRename,
@@ -287,6 +289,7 @@ export function DocumentHeader({
     onExportPdf,
     onExportCsv,
     onExportSqlite,
+    onCopyAgentGuide,
     onExportImage,
     onShowInExplorer,
     onRequestRename,

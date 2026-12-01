@@ -111,6 +111,8 @@ fn value_batch_writes_a_durable_completed_journal_and_replays_idempotently() {
             database_id: created.database_id.clone(),
             title: "First".to_owned(),
             template: crate::database::rows::DatabaseRowTemplate::Default,
+
+            lane: None,
         },
     )
     .unwrap();
@@ -601,6 +603,8 @@ fn review_future_manifest_prevents_batch_write() {
             database_id: created.database_id.clone(),
             title: "First".to_owned(),
             template: crate::database::rows::DatabaseRowTemplate::Default,
+
+            lane: None,
         },
     )
     .unwrap();

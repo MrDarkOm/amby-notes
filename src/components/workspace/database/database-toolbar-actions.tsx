@@ -10,6 +10,7 @@ import {
   ArrowDownUp,
   ChevronDown,
   Database,
+  File,
   FileText,
   Filter,
   Plus,
@@ -213,8 +214,8 @@ export function DatabaseToolbarActions({
                     )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onSelect={() => openRowDialog({ kind: "empty" })}>
-                      <Plus className="size-4" />
-                      {t("databaseWorkspace.createTemplate")}
+                      <File className="size-4" />
+                      {t("databaseWorkspace.emptyPage")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
