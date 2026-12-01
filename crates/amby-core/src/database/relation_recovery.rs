@@ -331,7 +331,7 @@ pub(super) fn prepare(
                 .ok_or("Invalid Relation recovery directory")?,
         )?;
     }
-    fs::create_dir(&backup_root)
+    crate::atomic_fs::create_dir_with_retry(&backup_root)
         .map_err(|error| format!("Cannot create Relation backup directory: {error}"))?;
     guarded_path(&vault, &backup_root_relative)?;
     sync_directory(&recovery_root)?;

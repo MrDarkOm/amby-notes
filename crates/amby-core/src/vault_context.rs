@@ -1,9 +1,10 @@
 use crate::lock_util::LockExt;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
+use std::fs::File;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 use rusqlite::Connection;
 
@@ -137,9 +138,11 @@ pub struct VaultContext {
     /// Serializes filesystem mutations and vault activation without keeping
     /// the SQLite connection mutex across the disk-heavy phase.
     pub mutation_gate: Mutex<()>,
-    // Retain the leases of activated vaults until the desktop process exits,
-    // including a previous vault whose background sync is still winding down.
-    desktop_leases: Mutex<HashMap<PathBuf, std::fs::File>>,
+    // The active vault and in-flight work own their reservations. Keep only
+    // weak references here so a reactivation can reuse a reservation while
+    // other work finishes, without keeping inactive vaults locked.
+    desktop_leases: Mutex<HashMap<PathBuf, Weak<File>>>,
+    active_desktop_lease: Mutex<Option<(PathBuf, Arc<File>)>>,
 }
 
 impl VaultContext {
@@ -176,13 +179,19 @@ impl VaultContext {
         operation(active.as_ref().ok_or("No vault is open")?)
     }
 
-    pub fn reserve_desktop(&self, root: &Path) -> Result<(), String> {
+    pub fn reserve_desktop(&self, root: &Path) -> Result<Arc<File>, String> {
         let mut leases = self.desktop_leases.lock_or_recover();
-        if !leases.contains_key(root) {
-            let lease = crate::structural::try_lease(root).map_err(str::to_owned)?;
-            leases.insert(root.to_owned(), lease);
+        if let Some(lease) = leases.get(root).and_then(Weak::upgrade) {
+            return Ok(lease);
         }
-        Ok(())
+        leases.retain(|_, lease| lease.strong_count() > 0);
+        let lease = Arc::new(crate::structural::try_lease(root).map_err(str::to_owned)?);
+        leases.insert(root.to_owned(), Arc::downgrade(&lease));
+        Ok(lease)
+    }
+
+    pub fn active_desktop_lease(&self) -> Option<(PathBuf, Arc<File>)> {
+        self.active_desktop_lease.lock_or_recover().clone()
     }
 
     fn canonical_vault(candidate: &str) -> Result<PathBuf, String> {
@@ -256,11 +265,15 @@ impl VaultContext {
     ) -> Result<T, String> {
         let _mutation_guard = self.mutation_gate.lock_or_recover();
         let root = Self::canonical_vault(candidate)?;
-        self.reserve_desktop(&root)?;
-        let prepared = Self::prepare_root(root)?;
+        let lease = self.reserve_desktop(&root)?;
+        let prepared = Self::prepare_root(root.clone())?;
         let (loaded, generation) =
             self.commit_activation_locked(prepared, |active| update_scopes(&active.root))?;
-        Ok(result(loaded, generation))
+        // The desktop finishes the old sync session here, after the connection
+        // lock is released and before the previous reservation is dropped.
+        let result = result(loaded, generation);
+        *self.active_desktop_lease.lock_or_recover() = Some((root, lease));
+        Ok(result)
     }
 
     pub fn set_watcher_identity(&self, watcher_identity: Option<u64>) -> Result<(), String> {
@@ -691,5 +704,53 @@ mod tests {
         assert!(context.conn.is_poisoned());
 
         assert_eq!(context.generation(), Err("No vault is open".to_string()));
+    }
+
+    #[test]
+    fn switching_vaults_releases_the_previous_desktop_lease() {
+        let context = VaultContext::default();
+        let first = temp_dir("lease-first");
+        let second = temp_dir("lease-second");
+        let failed = temp_dir("lease-failed");
+
+        context
+            .activate(first.to_str().unwrap(), |_| Ok(()), |_, _| ())
+            .unwrap();
+        assert!(
+            crate::structural::try_lease(&first).is_err(),
+            "active vault must hold its desktop lease"
+        );
+
+        context
+            .activate(second.to_str().unwrap(), |_| Ok(()), |_, _| ())
+            .unwrap();
+        assert!(
+            crate::structural::try_lease(&first).is_ok(),
+            "switching away must release the previous vault's lease"
+        );
+        assert!(
+            crate::structural::try_lease(&second).is_err(),
+            "new active vault must hold its desktop lease"
+        );
+
+        // A failed switch keeps the current vault locked and releases the rejected vault.
+        assert!(context
+            .activate(
+                failed.to_str().unwrap(),
+                |_| Err("scope rejected".to_string()),
+                |_, _| (),
+            )
+            .is_err());
+        assert!(crate::structural::try_lease(&second).is_err());
+        assert!(crate::structural::try_lease(&failed).is_ok());
+
+        // In-flight work holding a cloned lease keeps that vault reserved until the work ends.
+        let in_flight = context.active_desktop_lease().expect("second lease");
+        context
+            .activate(first.to_str().unwrap(), |_| Ok(()), |_, _| ())
+            .unwrap();
+        assert!(crate::structural::try_lease(&second).is_err());
+        drop(in_flight);
+        assert!(crate::structural::try_lease(&second).is_ok());
     }
 }

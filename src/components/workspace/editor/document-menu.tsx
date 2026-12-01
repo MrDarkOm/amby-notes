@@ -80,7 +80,6 @@ export interface DocumentMenuArgs {
   onRequestMove?: () => void
   onRequestMerge?: () => void
   onCopyPath: (kind: "app" | "vault" | "absolute") => void
-  onExportPdf: () => void
   onExportCsv?: () => void
   onExportSqlite?: () => void
   /** A database only, and only where the instructions can be made (not the browser fallback). */
@@ -130,7 +129,6 @@ export function useDocumentMenuGroups({
   onRequestMove,
   onRequestMerge,
   onCopyPath,
-  onExportPdf,
   onExportCsv,
   onExportSqlite,
   onCopyAgentGuide,
@@ -438,53 +436,44 @@ export function useDocumentMenuGroups({
       : []),
   ]
 
-  const exportRow: PageMenuItem =
-    activeLayer === "editor"
-      ? {
-          id: "export-pdf",
-          label: t("docEditor.exportPdf"),
-          icon: icon(FileDown),
-          disabled: off,
-          onSelect: onExportPdf,
-        }
-      : {
-          id: "export",
-          label: t("docEditor.export"),
-          icon: icon(FileDown),
-          disabled: off,
-          submenuWidth: "w-48",
-          submenu: [
-            activeLayer === "database"
-              ? [
-                  {
-                    id: "export-csv",
-                    label: t("docEditor.exportCsv"),
-                    icon: icon(FileDown),
-                    onSelect: onExportCsv,
-                  },
-                  {
-                    id: "export-sqlite",
-                    label: t("docEditor.exportSqlite"),
-                    icon: icon(FileDown),
-                    onSelect: onExportSqlite,
-                  },
-                ]
-              : [
-                  {
-                    id: "export-png",
-                    label: t("docEditor.exportPng"),
-                    icon: icon(FileDown),
-                    onSelect: () => onExportImage?.("png"),
-                  },
-                  {
-                    id: "export-jpg",
-                    label: t("docEditor.exportJpg"),
-                    icon: icon(FileDown),
-                    onSelect: () => onExportImage?.("jpg"),
-                  },
-                ],
+  const exportRow: PageMenuItem = {
+    id: "export",
+    label: t("docEditor.export"),
+    icon: icon(FileDown),
+    disabled: off,
+    submenuWidth: "w-48",
+    submenu: [
+      activeLayer === "database"
+        ? [
+            {
+              id: "export-csv",
+              label: t("docEditor.exportCsv"),
+              icon: icon(FileDown),
+              onSelect: onExportCsv,
+            },
+            {
+              id: "export-sqlite",
+              label: t("docEditor.exportSqlite"),
+              icon: icon(FileDown),
+              onSelect: onExportSqlite,
+            },
+          ]
+        : [
+            {
+              id: "export-png",
+              label: t("docEditor.exportPng"),
+              icon: icon(FileDown),
+              onSelect: () => onExportImage?.("png"),
+            },
+            {
+              id: "export-jpg",
+              label: t("docEditor.exportJpg"),
+              icon: icon(FileDown),
+              onSelect: () => onExportImage?.("jpg"),
+            },
           ],
-        }
+    ],
+  }
 
   const fileGroup: PageMenuItem[] = [
     {
@@ -515,7 +504,7 @@ export function useDocumentMenuGroups({
         })),
       ],
     },
-    exportRow,
+    ...(activeLayer === "editor" ? [] : [exportRow]),
     ...(activeLayer === "database" && onCopyAgentGuide
       ? [
           {

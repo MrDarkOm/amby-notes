@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Copy, Printer, Save } from "lucide-react"
+import { Copy, Save } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,8 +8,6 @@ import { recoveryFileText } from "@/lib/sync/recovery-file"
 import { syncErrorMessage } from "@/lib/sync/sync-errors"
 import type { SyncPort } from "@/lib/sync/sync-port"
 import { NoticeLine } from "@/components/workspace/notices/notice-line"
-
-const PRINTING_CLASS = "sync-printing"
 
 interface RecoveryCodeStepProps {
   port: SyncPort
@@ -55,13 +53,6 @@ export function RecoveryCodeStep({
   const ready =
     typed.every((group) => group.trim() !== "") && (!askEnrollCode || enrollCode.trim() !== "")
 
-  React.useEffect(
-    () => () => {
-      document.documentElement.classList.remove(PRINTING_CLASS)
-    },
-    [],
-  )
-
   const save = async () => {
     setFileError(null)
     try {
@@ -83,15 +74,6 @@ export function RecoveryCodeStep({
     } catch {
       setFileError(t("sync.recovery.copyFailed"))
     }
-  }
-
-  const print = () => {
-    // The sheet below is hidden on screen; this class shows it alone while the page is printed.
-    const root = document.documentElement
-    const finish = () => root.classList.remove(PRINTING_CLASS)
-    root.classList.add(PRINTING_CLASS)
-    window.addEventListener("afterprint", finish, { once: true })
-    void Promise.resolve(window.print()).catch(finish)
   }
 
   const shownError = error ?? fileError
@@ -122,10 +104,6 @@ export function RecoveryCodeStep({
         <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
           <Copy />
           {t("sync.recovery.copy")}
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={print}>
-          <Printer />
-          {t("sync.recovery.print")}
         </Button>
       </div>
       {copied && (
@@ -200,15 +178,6 @@ export function RecoveryCodeStep({
           </Button>
         </div>
       </form>
-
-      <div className="sync-print-sheet" aria-hidden="true">
-        <h1>{t("sync.recovery.printTitle")}</h1>
-        <p>
-          {host} · {username}
-        </p>
-        <p className="sync-print-code">{recoveryCode}</p>
-        <p>{t("sync.recovery.warning")}</p>
-      </div>
     </div>
   )
 }

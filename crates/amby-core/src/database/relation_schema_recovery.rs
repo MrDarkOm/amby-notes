@@ -877,7 +877,7 @@ fn prepare_journal(
     let backup_root = guarded_path(&vault, &backup_root_relative)?;
     let recovery_root = guarded_path(&vault, RECOVERY_ROOT)?;
     fs::create_dir_all(&recovery_root).map_err(|error| error.to_string())?;
-    fs::create_dir(&backup_root)
+    crate::atomic_fs::create_dir_with_retry(&backup_root)
         .map_err(|error| format!("Cannot create Relation schema backup directory: {error}"))?;
     guarded_path(&vault, &backup_root_relative)?;
     // Preserve the same raw history snapshots as ordinary schema writes. A
@@ -937,7 +937,7 @@ fn prepare_type_change_journal(
     let backup_root = guarded_path(&vault, &backup_root_relative)?;
     let recovery_root = guarded_path(&vault, RECOVERY_ROOT)?;
     fs::create_dir_all(&recovery_root).map_err(|error| error.to_string())?;
-    fs::create_dir(&backup_root)
+    crate::atomic_fs::create_dir_with_retry(&backup_root)
         .map_err(|error| format!("Cannot create Relation schema backup directory: {error}"))?;
     guarded_path(&vault, &backup_root_relative)?;
     for write in writes {

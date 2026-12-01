@@ -38,7 +38,6 @@ function props(over: Partial<DocumentHeaderProps> = {}): DocumentHeaderProps {
     onRequestMove: vi.fn(),
     onRequestMerge: vi.fn(),
     onCopyPath: vi.fn(),
-    onExportPdf: vi.fn(),
     onRequestRename: vi.fn(),
     moreActionsOpen: true,
     onMoreActionsOpenChange: vi.fn(),
@@ -103,7 +102,6 @@ describe("the note's header, drawn by the shared bar", () => {
       "Переместить файл в…",
       "Объединить с…",
       "Копировать путь",
-      "Экспорт заметки в PDF",
       `Показать в ${fileManagerPlace()}`,
       "Переименовать",
       "В архив",
@@ -166,7 +164,6 @@ describe("the note's header, drawn by the shared bar", () => {
         "Экспорт",
       ]),
     )
-    expect(rows()).not.toContain("Экспорт заметки в PDF")
     // A canvas has no content width of its own.
     expect(rows()).not.toContain("Ширина контента")
   })

@@ -722,7 +722,8 @@ fn snapshot_before_write_with_id(
     // A committed snapshot can survive a stale journal; next open simply
     // removes it. Returning an error makes that otherwise invisible I/O fault
     // observable without making the snapshot unavailable.
-    fs::remove_file(snapshot_journal_path(&root)).map_err(|error| error.to_string())?;
+    crate::atomic_fs::remove_file_with_retry(&snapshot_journal_path(&root))
+        .map_err(|error| error.to_string())?;
 
     // Auto-prune older snapshots for this note when configured
     let history_cfg = get_vault_history_config(vault);

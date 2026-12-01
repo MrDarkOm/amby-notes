@@ -394,7 +394,10 @@ pub fn run() {
             if let Err(error) = show_and_focus_main_window(app) {
                 tracing::warn!(event = "restore_window_failed", error = %error);
             }
-        }))
+        }));
+    #[cfg(target_os = "windows")]
+    let result = result.plugin(state::webview_accelerators_plugin());
+    let result = result
         .manage(vault_context::VaultContext::new())
         .manage(WatcherState::new())
         .manage(path_grants::PathGrants::default())

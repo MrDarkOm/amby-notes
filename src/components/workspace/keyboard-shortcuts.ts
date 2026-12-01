@@ -100,6 +100,9 @@ function eventKey(event: KeyboardEventLike): string | null {
   if (NAMED_KEYS[event.key]) return NAMED_KEYS[event.key]
   if (/^F(?:[1-9]|1[0-2])$/u.test(event.key)) return event.key
   if (PUNCTUATION_CODES[event.code]) return PUNCTUATION_CODES[event.code]
+  if (event.key.length === 1 && event.key.charCodeAt(0) > 0x7f && /^Key[A-Z]$/.test(event.code)) {
+    return event.code.slice(3)
+  }
   return event.key.length === 1 ? event.key.toLocaleUpperCase() : event.key
 }
 

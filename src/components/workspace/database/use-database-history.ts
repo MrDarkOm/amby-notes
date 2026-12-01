@@ -3,6 +3,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 
 import { useDocStore } from "../use-doc-store"
+import { matchesShortcut } from "../keyboard-shortcuts"
 import { useSettingsStore } from "../use-settings-store"
 import { logger } from "@/lib/logger"
 import { operationErrorText } from "@/lib/operation-errors"
@@ -101,22 +102,16 @@ export function useDatabaseHistory({
         return
       }
 
-      const isMac = navigator.platform.toUpperCase().indexOf("MAC") >= 0
-      const modifier = isMac ? e.metaKey : e.ctrlKey
-
-      if (modifier && !e.altKey) {
-        if (e.key === "z" || e.key === "Z" || e.key === "я" || e.key === "Я") {
-          if (e.shiftKey) {
-            e.preventDefault()
-            void handleRedo()
-          } else {
-            e.preventDefault()
-            void handleUndo()
-          }
-        } else if (!isMac && (e.key === "y" || e.key === "Y")) {
-          e.preventDefault()
-          void handleRedo()
-        }
+      if (e.defaultPrevented) return
+      if (matchesShortcut(e, "Mod+Z")) {
+        e.preventDefault()
+        void handleUndo()
+      } else if (
+        matchesShortcut(e, "Mod+Shift+Z") ||
+        (!/Mac/i.test(navigator.platform) && matchesShortcut(e, "Mod+Y"))
+      ) {
+        e.preventDefault()
+        void handleRedo()
       }
     }
 

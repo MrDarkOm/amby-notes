@@ -31,8 +31,16 @@
 - **The last item of the New menu says "Empty page"** (it was "Create new template").
 - **Dismissing a dialog (Esc, the X, Cancel, a click outside) returns focus to where you were**, in the new-database and new-card dialogs and others. A dialog that closes because its action succeeded never puts the focus back on the control that opened it.
 - **A Status is never empty.** A page without a status shows as the database's default option (To Do on a task board), so a board has exactly its columns, with no empty "No value" column. Your files are not changed for this; nobody (a person, the command line, an agent) can clear a Status any more, and a refused attempt says which option is the default.
+- **Switching vaults releases the previous vault's lock.** Opening another vault in Amby no longer leaves the previous vault locked (`[vaultBusy]`) for the command line until Amby exits.
+- **Print is removed and Ctrl+P opens Quick Open reliably on Windows.** Removed note PDF print export, recovery-code printing, and print webview permissions; disabled Edge WebView2's built-in browser accelerator keys on Windows so `Ctrl+P` never opens the browser print dialog.
+- **Shortcuts and Redo (`Ctrl+Y`) work across keyboard layouts.** Letter shortcuts (`Ctrl+P`, `Ctrl+Z`, `Ctrl+Y`, etc.) now match by physical key on non-Latin keyboard layouts as well, and database Redo uses the shared shortcut matcher.
+- **More resilient atomic writes on Windows.** Retries transient Windows `ACCESS_DENIED` / `SHARING_VIOLATION` / `LOCK_VIOLATION` errors on no-replace renames, hard links, directory creation, and history journal cleanup.
 
 ## For developers
+
+- `VaultContext::reserve_desktop` returns a reference-counted lease (`Arc<File>`) tracked via weak references; switching vaults stops the previous sync session and replaces `active_desktop_lease` so inactive vaults are unlocked once in-flight sync work ends. `SyncRuntime::enable` checks its epoch before writing the link or starting a session.
+- Windows builds register `state::webview_accelerators_plugin` (`ICoreWebView2Settings3::SetAreBrowserAcceleratorKeysEnabled(false)`) in both the desktop app and the native contract harness.
+- Windows test fixes: `database_session` uses a real empty file instead of `/dev/null`, `sync::backup_tests` falls back to an NTFS directory junction when unprivileged symlink creation returns `1314`, and `emoji-resolver.test.ts` raises the timeout for hashing all Noto Emoji SVGs.
 
 - `amby db set --also NAME=VALUE` writes more cells of the row in the same file, and `--only-if NAME=VALUE` on `db set` and `db append` refuses unless a cell holds that value now. They travel as the new local mutation `setDatabaseCells`; `setDatabaseValue` is unchanged. After an older open Amby answers that it cannot read a take, the command waits for the vault and repeats it; a repeat that would change nothing is refused.
 - A command that waits for a busy vault now also waits when an older open Amby cannot read it (`invalidArguments`), but only a guarded value change and a unique new row; the answer is otherwise final, and at the deadline it says the open Amby may be older.

@@ -782,7 +782,8 @@ pub(super) fn create_workshop_of(
     let run = (|| -> Result<(), Interrupt> {
         checkpoint(Step::JournalWritten)?;
         if !folder_exists {
-            fs::create_dir(&workshop_dir).map_err(|e| Interrupt::Error(e.to_string()))?;
+            crate::atomic_fs::create_dir_with_retry(&workshop_dir)
+                .map_err(|e| Interrupt::Error(e.to_string()))?;
         }
         checkpoint(Step::FolderCreated)?;
 
@@ -1116,7 +1117,8 @@ pub fn create_story(env: &Env, request: &CreateStoryRequest) -> Result<CreatedSt
     // Apply
     let run_res = (|| -> Result<(), Interrupt> {
         checkpoint(Step::JournalWritten)?;
-        fs::create_dir(&story_dir).map_err(|e| Interrupt::Error(e.to_string()))?;
+        crate::atomic_fs::create_dir_with_retry(&story_dir)
+            .map_err(|e| Interrupt::Error(e.to_string()))?;
         checkpoint(Step::StoryFolderCreated)?;
 
         // Write card note

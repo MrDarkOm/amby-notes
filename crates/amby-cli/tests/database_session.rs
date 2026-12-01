@@ -411,13 +411,15 @@ fn a_session_property_that_is_missing_makes_the_option_a_refusal() {
     );
     vault.ok(&["db", "new", "Plain", "Row"]);
     let before = fs::read(vault.root.join("Plain/Row.md")).unwrap();
+    let input = vault.home.join("empty.txt");
+    fs::write(&input, "").unwrap();
     let reply = vault.json(&[
         "db",
         "append",
         "Plain",
         "Row",
         "--file",
-        "/dev/null",
+        input.to_str().unwrap(),
         "--only-if",
         "Session=a",
     ]);

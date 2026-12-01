@@ -99,9 +99,12 @@ fn run_native_ui(root: std::path::PathBuf) {
         window.title = "Amby native UI smoke (isolated profile)".into();
     }
     crate::state::init_logging();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(crate::state::webview_accelerators_plugin());
+    builder
         .manage(NativeAppDataRoot(root.join(".app-data")))
         .manage(crate::vault_context::VaultContext::new())
         .manage(crate::cli_open::PendingCliOpens::default())

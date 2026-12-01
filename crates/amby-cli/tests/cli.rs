@@ -549,8 +549,9 @@ fn an_open_vault_allows_preview_and_blocks_structural_writes() {
     let root = vault.path().canonicalize().unwrap();
     fs::write(root.join("Original.md"), "Body").unwrap();
     let context = amby_core::vault_context::VaultContext::default();
-    context.reserve_desktop(&root).unwrap();
-    context.reserve_desktop(&root).unwrap();
+    let first_lease = context.reserve_desktop(&root).unwrap();
+    let second_lease = context.reserve_desktop(&root).unwrap();
+    assert!(std::sync::Arc::ptr_eq(&first_lease, &second_lease));
 
     structural_success(&root, &["rename", "Original.md", "original", "--dry-run"]);
     for args in [&["rename", "Original.md", "original"][..], &["recover"][..]] {
@@ -558,7 +559,7 @@ fn an_open_vault_allows_preview_and_blocks_structural_writes() {
         assert_eq!(code, Some(7), "{body}");
         assert_eq!(body["error"]["code"], "vaultBusy");
     }
-    drop(context);
+    drop((first_lease, second_lease, context));
     structural_success(&root, &["rename", "Original.md", "original"]);
     assert!(fs::read_dir(&root)
         .unwrap()

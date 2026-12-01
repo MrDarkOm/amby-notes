@@ -205,14 +205,12 @@ printing and the file-save dialog.
    «Не короче 12 символов» (At least 12 characters). Different passwords in the two fields: «Пароли не совпадают» (Passwords do not match). Password
    `correct horse battery staple 42`: «Отличный пароль» (Excellent password), «Продолжить» is available.
 5. **Recovery code.** «Продолжить». _Expected:_ 14 groups of 4 characters in large type, the text «если вы потеряете и
-   пароль, и этот код, данные на сервере не вернёт никто» (if you lose both the password and this code, no one can bring back the data on the server); buttons «Сохранить в файл» (Save to file), «Напечатать» (Print); two
+   пароль, и этот код, данные на сервере не вернёт никто» (if you lose both the password and this code, no one can bring back the data on the server); buttons «Сохранить в файл» (Save to file) and «Скопировать» (Copy); two
    «Группа N» (Group N) fields; the «Подтвердить и подключиться» (Confirm and connect) button is unavailable; there is no other way forward (no «Готово» (Done),
    «Пропустить» (Skip)). Nothing is on the server yet: `docker exec amby-sync-smoke amby-sync-server user list`
    shows `anna` without a password.
    - «Сохранить в файл»: a save dialog opens with the name `amby-recovery-code.txt`; the file contains the code, address,
      name and a warning, no password. Cancelling the dialog gives no error.
-   - «Напечатать»: the system print dialog opens (check macOS separately, it is the weakest spot); the
-     sheet has only the code and the explanation, without the other window elements.
    - Enter wrong groups: _Expected:_ «Эти группы не совпадают с кодом» (These groups do not match the code), you stay on the step.
    - «Назад» (Back), then «Продолжить» again: _Expected:_ a **different** code (the previous one is invalid).
    - Enter the correct groups (lowercase is fine): _Expected:_ «Подключено к 127.0.0.1:18080» (Connected to 127.0.0.1:18080),

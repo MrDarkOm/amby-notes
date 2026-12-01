@@ -95,16 +95,35 @@ impl Shell {
         let bin = tempfile::tempdir().unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_amby"), bin.path().join("amby")).unwrap();
+        #[cfg(windows)]
+        fs::copy(env!("CARGO_BIN_EXE_amby"), bin.path().join("amby.exe")).unwrap();
         Self { bin }
     }
 
+    fn sh_program() -> std::path::PathBuf {
+        #[cfg(windows)]
+        {
+            for candidate in [
+                r"C:\Program Files\Git\bin\sh.exe",
+                r"C:\Program Files\Git\usr\bin\sh.exe",
+                r"C:\Program Files (x86)\Git\bin\sh.exe",
+            ] {
+                let path = std::path::Path::new(candidate);
+                if path.is_file() {
+                    return path.to_path_buf();
+                }
+            }
+        }
+        std::path::PathBuf::from("sh")
+    }
+
     fn run(&self, vault: &Vault, command: &str) -> Output {
-        let path = format!(
-            "{}:{}",
-            self.bin.path().display(),
-            std::env::var("PATH").unwrap_or_default()
-        );
-        Command::new("sh")
+        let existing = std::env::var_os("PATH").unwrap_or_default();
+        let path = std::env::join_paths(
+            std::iter::once(self.bin.path().to_path_buf()).chain(std::env::split_paths(&existing)),
+        )
+        .unwrap();
+        Command::new(Self::sh_program())
             .arg("-c")
             .arg(command)
             .env("PATH", path)

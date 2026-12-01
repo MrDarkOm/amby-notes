@@ -234,7 +234,7 @@ VK ─HKDF─▶ header key;  VK ─HKDF(body_id)─▶ body key
 - **Password:** at least 12 characters, with a lowercase and an uppercase letter (Unicode), a digit and a special character, and with a sufficient strength estimate (zxcvbn). The rule applies only to new passwords (creation, recovery, change); signing in with an existing password does not check it. The Argon2id parameters
   are recorded next to the salt and can be raised later without losing data.
 - **Recovery code:** 256 random bits as groups of 4 characters (Crockford base32 with a
-  checksum). Sync is not enabled until the user has saved the code (file or printout) and
+  checksum). Sync is not enabled until the user has saved the code and
   confirmed it by entering part of the code.
 - **First device:** the server administrator creates a user with a command and gets a one-time code
   valid for 24 hours. The device enters the server address, the name, and the code, and sets a password. It creates the salt, AK, VK, and

@@ -14,7 +14,6 @@ import { FilePickerModal, LayerConfirmDialog, type LayerKind } from "./document-
 import { DocumentHeader, type NoteTrailProps } from "./document-header"
 import { EmptyTab } from "./empty-tab"
 import { DocumentBody, type EditorFrameProps } from "./document-body"
-import { NotePdfExport, NotePdfExportDialog, type PdfExportOptions } from "./note-pdf-export"
 import {
   hasMixedLineEndings,
   inspectMarkdownCompatibility,
@@ -273,11 +272,6 @@ export function DocumentEditor({
   const [filePickerQuery, setFilePickerQuery] = React.useState("")
   const [layerConfirm, setLayerConfirm] = React.useState<EditorLayer | null>(null)
   const [editorSelection, setEditorSelection] = React.useState<MarkdownSelection | null>(null)
-  const [pdfExportDialogOpen, setPdfExportDialogOpen] = React.useState(false)
-  const [pdfExportRequest, setPdfExportRequest] = React.useState<{
-    id: number
-    options: PdfExportOptions
-  } | null>(null)
   const editorSelectionRef = React.useRef<MarkdownSelection | null>(null)
   const editorRef = React.useRef<EditorHandle>(null as unknown as EditorHandle)
   // Compatibility of the note as loaded decides whether Live Preview is forced off.
@@ -406,13 +400,6 @@ export function DocumentEditor({
     editorSelectionRef.current = next
   }, [])
 
-  const requestPdfExport = React.useCallback(() => setPdfExportDialogOpen(true), [])
-  const startPdfExport = React.useCallback((options: PdfExportOptions) => {
-    setPdfExportDialogOpen(false)
-    setPdfExportRequest((current) => ({ id: (current?.id ?? 0) + 1, options }))
-  }, [])
-  const finishPdfExport = React.useCallback(() => setPdfExportRequest(null), [])
-
   const handleEditorViewModeChange = React.useCallback(
     (mode: DocumentViewMode) => {
       if (mode !== "source") {
@@ -499,7 +486,6 @@ export function DocumentEditor({
           : undefined
       }
       onCopyPath={copyPath}
-      onExportPdf={requestPdfExport}
       onExportCsv={onExportCsv}
       onExportSqlite={onExportSqlite}
       onCopyAgentGuide={onCopyAgentGuide}
@@ -517,28 +503,6 @@ export function DocumentEditor({
     !document?.id.startsWith("database:") &&
     !document?.path.endsWith(".canvas") &&
     !document?.path.endsWith(".excalidraw")
-
-  const pdfExportDialog = document ? (
-    <NotePdfExportDialog
-      open={pdfExportDialogOpen}
-      title={document.title}
-      onOpenChange={setPdfExportDialogOpen}
-      onExport={startPdfExport}
-    />
-  ) : null
-
-  const pdfExport =
-    pdfExportRequest !== null && document ? (
-      <NotePdfExport
-        key={pdfExportRequest.id}
-        title={document.title}
-        content={content}
-        vaultPath={vault}
-        notePath={document.path}
-        options={pdfExportRequest.options}
-        onFinished={finishPdfExport}
-      />
-    ) : null
 
   if (!document) {
     return (
@@ -653,8 +617,6 @@ export function DocumentEditor({
         onCreateFolder={onCreateFolder}
         onMergeFile={onMergeFile}
       />
-      {pdfExportDialog}
-      {pdfExport}
     </div>
   )
 }

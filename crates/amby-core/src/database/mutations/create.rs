@@ -227,7 +227,7 @@ pub(crate) fn create_database_with_ids(
     }
     let made_container = !container.exists();
     if made_container {
-        fs::create_dir(&container).map_err(|error| error.to_string())?;
+        crate::atomic_fs::create_dir_with_retry(&container).map_err(|error| error.to_string())?;
     }
     let prepared = watcher.prepare_write([(
         &manifest_path,

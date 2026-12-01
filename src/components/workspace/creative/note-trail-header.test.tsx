@@ -122,7 +122,6 @@ function props(noteId: string, over: Partial<DocumentHeaderProps> = {}): Documen
     onRequestMove: vi.fn(),
     onRequestMerge: vi.fn(),
     onCopyPath: vi.fn(),
-    onExportPdf: vi.fn(),
     onRequestRename: vi.fn(),
     moreActionsOpen: false,
     onMoreActionsOpenChange: vi.fn(),

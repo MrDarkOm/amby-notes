@@ -90,7 +90,6 @@ export interface DocumentHeaderProps {
   onRequestMove?: () => void
   onRequestMerge?: () => void
   onCopyPath: (kind: "app" | "vault" | "absolute") => void
-  onExportPdf: () => void
   onExportCsv?: () => void
   onExportSqlite?: () => void
   onCopyAgentGuide?: () => void
@@ -154,7 +153,6 @@ export function DocumentHeader({
   onRequestMove,
   onRequestMerge,
   onCopyPath,
-  onExportPdf,
   onExportCsv,
   onExportSqlite,
   onCopyAgentGuide,
@@ -286,7 +284,6 @@ export function DocumentHeader({
     onRequestMove,
     onRequestMerge,
     onCopyPath,
-    onExportPdf,
     onExportCsv,
     onExportSqlite,
     onCopyAgentGuide,

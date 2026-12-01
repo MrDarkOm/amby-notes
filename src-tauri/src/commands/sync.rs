@@ -244,10 +244,6 @@ pub async fn sync_rename_account(
 
 // ----- the sync of the open vault (stage Э4) -----
 
-fn open_vault(context: &VaultContext) -> Result<std::path::PathBuf, SyncError> {
-    context.root().map_err(|_| SyncError::new("no_vault_open"))
-}
-
 /// The state of the sync of the open vault; no network.
 #[tauri::command]
 #[specta::specta]
@@ -296,7 +292,9 @@ pub async fn sync_enable_vault(
     context: State<'_, VaultContext>,
     target: SpaceTarget,
 ) -> Result<VaultSyncStatus, SyncError> {
-    let vault = open_vault(&context)?;
+    let (vault, _lease) = context
+        .active_desktop_lease()
+        .ok_or_else(|| SyncError::new("no_vault_open"))?;
     runtime.enable(&vault, target).await
 }
 

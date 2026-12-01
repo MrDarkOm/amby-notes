@@ -139,6 +139,8 @@ dependencies = [
  "unicode-normalization",
  "url",
  "walkdir",
+ "webview2-com",
+ "windows-core",
  "zeroize",
  "zxcvbn",
 ]

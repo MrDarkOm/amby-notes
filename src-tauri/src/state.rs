@@ -152,6 +152,42 @@ pub fn handle_menu_event<R: tauri::Runtime>(
     }
 }
 
+/// Disable Edge WebView2's built-in browser accelerator keys (Ctrl+P print, Ctrl+F browser find,
+/// Ctrl+R/F5 reload, etc.) on every Windows webview so Amby's own shortcuts run instead and the
+/// browser print dialog can never appear. Standard editing keys (Ctrl+C/V/X/A/Z/Y) and DOM
+/// keydown events remain active.
+#[cfg(target_os = "windows")]
+pub fn webview_accelerators_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+    use windows_core::Interface;
+
+    tauri::plugin::Builder::new("amby-webview-accelerators")
+        .on_webview_ready(|webview| {
+            let label = webview.label().to_owned();
+            if let Err(error) = webview.with_webview(move |platform_webview| {
+                let result: windows_core::Result<()> = (|| unsafe {
+                    let core = platform_webview.controller().CoreWebView2()?;
+                    let settings = core.Settings()?;
+                    let settings3: ICoreWebView2Settings3 = settings.cast()?;
+                    settings3.SetAreBrowserAcceleratorKeysEnabled(false)
+                })();
+                if let Err(error) = result {
+                    tracing::warn!(
+                        event = "webview_disable_browser_accelerators_failed",
+                        label = %label,
+                        error = %error,
+                    );
+                }
+            }) {
+                tracing::warn!(
+                    event = "webview_access_failed",
+                    error = %error,
+                );
+            }
+        })
+        .build()
+}
+
 /// Shared by the production app and the isolated native UI smoke harness.
 pub fn handle_run_event<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, event: tauri::RunEvent) {
     match event {

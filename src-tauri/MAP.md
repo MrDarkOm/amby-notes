@@ -22,7 +22,8 @@ IPC arrival order. The main
 window lifecycle (restore/recreate on Dock click or a second launch, closing the
 hidden settings window with it) lives in `src/state.rs`. Its `handle_run_event` is also used by the isolated
 native UI harness in `src/native_contract.rs` so smoke tests exercise the same
-helper-window cleanup and restore path. On macOS both also install `app_menu`: the default menu with
+helper-window cleanup and restore path. On Windows both install `webview_accelerators_plugin`
+(`src/state.rs`) to disable Edge WebView2's built-in browser accelerator keys (`Ctrl+P` print, etc.). On macOS both also install `app_menu`: the default menu with
 Amby's own Quit item (`QUIT_MENU_ID`, Cmd+Q). `request_quit` asks every editing window to close, so
 each saves its edits in its own close handler; the predefined Quit item would end the process without a
 close request. Dock → Quit and `tell application to quit` also send `terminate:` without a close request, and tao

@@ -70,7 +70,7 @@ import {
   type NotePagesPref,
   type ViewModePref,
 } from "./app-config"
-import { SHORTCUT_DEFINITIONS } from "./keyboard-shortcuts"
+import { matchesShortcut, SHORTCUT_DEFINITIONS } from "./keyboard-shortcuts"
 import {
   Row,
   selectTrigger,
@@ -996,6 +996,16 @@ export function StandaloneSettingsWindow() {
   const [activeModules, setActiveModules] = React.useState(initialSettingsModules)
   const [vault, setVault] = React.useState(initialSettingsVault)
   const [navigationTarget, setNavigationTarget] = React.useState(initialSettingsNavigationTarget)
+
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (matchesShortcut(event, "Mod+P")) {
+        event.preventDefault()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
 
   React.useEffect(() => {
     if (!isTauri()) return

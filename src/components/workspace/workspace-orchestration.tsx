@@ -1026,6 +1026,9 @@ export function WorkspaceOrchestration() {
       } else if (matchesShortcut(event, shortcuts.forward)) {
         event.preventDefault()
         handleForward()
+      } else if (matchesShortcut(event, "Mod+P")) {
+        // Printing is removed from Amby; prevent the host WebView from opening a browser print dialog even if quickOpen is rebound.
+        event.preventDefault()
       }
     }
     window.addEventListener("keydown", onKey)

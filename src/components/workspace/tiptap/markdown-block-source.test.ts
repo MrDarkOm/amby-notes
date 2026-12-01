@@ -165,7 +165,7 @@ describe("a save without edits keeps the file", () => {
     // The Obsidian fixture has footnotes. Its body opens in Live with those blocks kept as
     // source text; with the frontmatter left in (never the editor's input) it is refused.
     expect(expectUntouchedSaveKeepsBytes(obsidianCompatFixture)).toBe(false)
-    const body = obsidianCompatFixture.replace(/^---\n[\s\S]*?\n---\n/u, "")
+    const body = obsidianCompatFixture.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, "")
     expect(expectUntouchedSaveKeepsBytes(body)).toBe(true)
     expect(expectUntouchedSaveKeepsBytes(malformedFrontmatterFixture)).toBeTypeOf("boolean")
   })

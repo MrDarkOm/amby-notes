@@ -91,8 +91,8 @@ describe("history interface", () => {
     fireEvent.click(screen.getByRole("button", { name: /Посмотреть версию/ }))
     const dialog = await screen.findByRole("dialog")
     // Read preview loads its rich renderer lazily, independently for both panes.
-    await within(dialog).findByText("before", {}, { timeout: 5000 })
-    await within(dialog).findByText("after", {}, { timeout: 5000 })
+    await within(dialog).findByText("before")
+    await within(dialog).findByText("after")
     expect(
       within(dialog).getByRole("button", { name: "Просмотр" }).getAttribute("aria-pressed"),
     ).toBe("true")
@@ -121,7 +121,7 @@ describe("history interface", () => {
       />,
     )
     fireEvent.click(await screen.findByRole("button", { name: "Открыть полную историю" }))
-    await screen.findByText("before", {}, { timeout: 5000 })
+    await screen.findByText("before")
     fireEvent.click(screen.getByRole("button", { name: "Выберите заметку" }))
     fireEvent.click(screen.getByRole("button", { name: "Other" }))
     await screen.findByText("other version")

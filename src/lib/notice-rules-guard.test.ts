@@ -565,7 +565,6 @@ function consoleErrorCount(file: string): number {
 export const CONSOLE_ERROR_BASELINE: Baseline = {
   "src/components/workspace/canvas/canvas-editor.tsx": 3,
   "src/components/workspace/creative/creative-settings-store.ts": 1,
-  "src/components/workspace/editor/note-pdf-export.tsx": 1,
   "src/components/workspace/file-actions/use-document-crud.ts": 4,
   "src/components/workspace/file-actions/use-document-mutations.tsx": 2,
   "src/components/workspace/graph-tab-view.tsx": 1,
