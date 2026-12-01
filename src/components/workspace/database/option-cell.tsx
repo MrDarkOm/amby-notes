@@ -29,6 +29,7 @@ interface OptionCellProps {
   compact?: boolean
   /** Chips may take several lines; otherwise they stay on one line and are clipped. */
   wrap?: boolean
+  placeholder?: string
   pending: boolean
   error?: string | null
   onCommit: (valueJson?: string) => Promise<void>
@@ -52,6 +53,7 @@ export function OptionCell({
   value,
   compact,
   wrap = true,
+  placeholder,
   pending,
   error,
   onCommit,
@@ -173,7 +175,15 @@ export function OptionCell({
           onClick={(event) => event.stopPropagation()}
         >
           {selected.length === 0 ? (
-            <span className="text-xs text-muted-foreground">—</span>
+            <span
+              className={cn(
+                placeholder
+                  ? "text-[13px] text-muted-foreground/45"
+                  : "text-xs text-muted-foreground",
+              )}
+            >
+              {placeholder || "—"}
+            </span>
           ) : (
             selected.map((id) => <StatusBadge key={id} chip={chipFor(property, id)} />)
           )}

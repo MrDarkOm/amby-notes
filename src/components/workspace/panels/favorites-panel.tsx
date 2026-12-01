@@ -28,6 +28,7 @@ export function FavoritesPanel({
   treeItems,
   favorites,
   onSelect,
+  onOpenInNewTab,
   onToggleFavorite,
 }: PanelRenderProps) {
   const { t } = useTranslation()
@@ -70,6 +71,15 @@ export function FavoritesPanel({
                 initial="rest"
                 whileHover="hover"
                 onClick={() => onSelect(item.id)}
+                onMouseDown={(event) => {
+                  if (event.button === 1 && onOpenInNewTab) event.preventDefault()
+                }}
+                onAuxClick={(event) => {
+                  if (event.button !== 1 || !onOpenInNewTab) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  onOpenInNewTab(item.id)
+                }}
               >
                 <TreeItemIcon item={item} className="mt-0.5 text-muted-foreground" />
                 <span className="min-w-0 flex-1 whitespace-normal break-words text-[13px] leading-4 text-foreground [overflow-wrap:anywhere]">

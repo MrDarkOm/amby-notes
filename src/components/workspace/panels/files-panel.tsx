@@ -91,6 +91,7 @@ import { useNoteModulesStore } from "../note-modules/note-modules-store"
 import type { PanelRenderProps } from "../panel-registry"
 import { collectFavoriteItems } from "./favorites-items"
 import { FavoritesSection } from "./favorites-section"
+import { pushWorkspaceUndoAction } from "../file-actions/undo-operation"
 import { PanelHeader, PanelSearch } from "./panel-header"
 import { PanelSectionHeading } from "./panel-section"
 
@@ -367,7 +368,11 @@ export function FilesPanel(props: PanelRenderProps) {
       if (sortKey !== "manual") return
       const reorderedTree = reorderTreeItems(sortedTreeItems, sourceIds, targetId, position)
       if (reorderedTree === sortedTreeItems) return
+      const previousOrder = collectManualTreeOrder(sortedTreeItems)
       setManualOrder(collectManualTreeOrder(reorderedTree))
+      pushWorkspaceUndoAction(() => {
+        setManualOrder(previousOrder)
+      })
     },
     [sortKey, sortedTreeItems],
   )
@@ -526,6 +531,7 @@ export function FilesPanel(props: PanelRenderProps) {
             items={favoriteItems}
             selectedId={selectedId}
             onSelect={onSelect}
+            onOpenInNewTab={onOpenInNewTab}
             onToggleFavorite={onToggleFavorite}
           />
           <PanelSectionHeading title={t("filesPanel.sectionFiles")} />

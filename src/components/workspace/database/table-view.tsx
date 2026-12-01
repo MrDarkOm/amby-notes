@@ -11,7 +11,6 @@ import {
   MoreHorizontal,
   Plus,
   RotateCcw,
-  SquareArrowOutUpRight,
   Type,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -19,6 +18,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { DatabasePropertySummary, DatabaseRow, DatabaseSummary } from "@/lib/storage"
 import { DatabaseCell } from "./database-cell"
+import { OpenModeIcon } from "./open-mode-icon"
 import { IconValue } from "../icon-value"
 import { useViewStateStore } from "../use-view-state-store"
 import { databasePropertyIconKey } from "./property-icon"
@@ -77,6 +77,10 @@ interface TableViewProps {
   onLoadNextPage: () => void
   onRetry: () => void
   onRowSelect?: (row: DatabaseRow) => void
+  /** Active view's open mode, reflected in the row hover open icon. */
+  openMode?: string
+  /** Row currently open in side/center peek so its button can toggle it closed. */
+  openRowId?: string | null
   properties: DatabasePropertySummary[]
   pendingCells?: Set<string>
   cellErrors?: Record<string, string>
@@ -138,6 +142,8 @@ export function TableView({
   onLoadNextPage,
   onRetry,
   onRowSelect,
+  openMode = "sidePeek",
+  openRowId = null,
   properties,
   pendingCells = new Set(),
   cellErrors = {},
@@ -991,22 +997,44 @@ export function TableView({
                         value={row.title}
                         onCommit={onRenameRow ? (name) => onRenameRow(row.noteId, name) : undefined}
                       />
-                      <motion.button
-                        type="button"
-                        className="absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-[var(--note-surface)]/95 text-muted-foreground shadow-sm backdrop-blur-sm hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        variants={{ rest: { opacity: 0 }, hover: { opacity: 1 } }}
-                        whileFocus={{ opacity: 1 }}
-                        transition={motionTransitions.fast}
-                        title={t("databaseTable.openRow")}
-                        aria-label={t("databaseTable.openRow")}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          setSelectedNoteId(row.noteId)
-                          onRowSelect?.(row)
-                        }}
-                      >
-                        <SquareArrowOutUpRight className="size-3.5" />
-                      </motion.button>
+                      {(() => {
+                        const isRowOpenInPeek =
+                          openRowId === row.noteId &&
+                          (openMode === "sidePeek" || openMode === "centerPeek")
+                        const openButtonLabel = isRowOpenInPeek
+                          ? openMode === "centerPeek"
+                            ? t("databaseTable.closeCenterPeek")
+                            : t("databaseTable.closeSidePeek")
+                          : openMode === "centerPeek"
+                            ? t("databaseRowMenu.openCenter")
+                            : openMode === "fullPage"
+                              ? t("databaseRowMenu.openFullPage")
+                              : openMode === "newTab"
+                                ? t("databaseRowMenu.openNewTab")
+                                : t("databaseTable.openSidePeek")
+                        return (
+                          <motion.button
+                            type="button"
+                            className={cn(
+                              "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-[var(--note-surface)]/95 text-muted-foreground shadow-sm backdrop-blur-sm hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                              isRowOpenInPeek && "!opacity-100 bg-accent/80 text-foreground",
+                            )}
+                            variants={{ rest: { opacity: 0 }, hover: { opacity: 1 } }}
+                            whileFocus={{ opacity: 1 }}
+                            transition={motionTransitions.fast}
+                            title={openButtonLabel}
+                            aria-label={openButtonLabel}
+                            aria-pressed={isRowOpenInPeek || undefined}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              setSelectedNoteId(row.noteId)
+                              onRowSelect?.(row)
+                            }}
+                          >
+                            <OpenModeIcon mode={openMode} className="size-3.5 text-current" />
+                          </motion.button>
+                        )
+                      })()}
                     </motion.div>
                     {visibleProperties.map((property, propertyIndex) => {
                       const cellKey = `${row.noteId}:${property.propertyId}`

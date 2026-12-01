@@ -134,7 +134,9 @@ file.create_sketch
 file.create_sketch_failed
 file.create_template
 file.delete
+file.delete_check_read_failed
 file.delete_failed
+file.delete_flush_failed
 file.merge_kept_source
 file.move
 file.move_database_context_failed
@@ -162,6 +164,7 @@ history.change_listen_failed
 history.operation_failed
 history.server_versions_failed
 history_autoprune_failed
+history_delete_snapshot_failed
 history_move_failed
 index.load
 index.rebuild
@@ -240,6 +243,9 @@ session.document_load_failed
 settings.credential_migration_failed
 settings.save_failed
 settings_window.vault_listen_failed
+settings_window_focus_failed
+settings_window_show_failed
+settings_window_unminimize_failed
 sketch.invalid_serialization
 sketch.load_failed
 sketch.reload_failed

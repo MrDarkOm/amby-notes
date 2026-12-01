@@ -1,12 +1,22 @@
 import type { RenameOutcome } from "../file-actions/rename-outcome"
-import { EMPTY_ROWS } from "./empty-collections"
+import { EMPTY_PROPERTIES, EMPTY_ROWS } from "./empty-collections"
 import { DatabaseTitleHeader } from "./database-title-header"
 import { DatabaseSettingsToggle } from "./database-settings-toggle"
 import { DatabaseViewTabs } from "./database-view-tabs"
 import { DatabaseToolbarActions } from "./database-toolbar-actions"
 import { DatabaseViewContent } from "./database-view-content"
 import { DatabaseSettingsOverlay } from "./database-settings-overlay"
+import {
+  DatabaseSidePeek,
+  PeekHeaderControls,
+  type PeekOpenModeOption,
+} from "./peek/database-side-peek"
+import { PeekProperties } from "./peek/peek-properties"
+import { PeekRowEditor } from "./database-peek-editor"
+import type { DocumentEditorProps } from "../document-editor"
+import { WorkspaceSurfacePortalContext } from "../editor/workspace-surface-context"
 import * as React from "react"
+import { createPortal } from "react-dom"
 
 import { Database, Search, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -74,6 +84,8 @@ interface DatabaseWorkspaceProps {
   onRenameRow?: (rowId: string, name: string) => Promise<RenameOutcome | void> | void
   onLoadRowDocument?: (row: DatabaseRow) => Promise<Document>
   onRowContentChange?: (fileId: string, content: string) => void
+  /** Supplies full workspace DocumentEditor props (breadcrumbs, layers, focus, actions) for the peeked note. */
+  getPeekDocumentProps?: (doc: Document) => Partial<DocumentEditorProps>
   onCatalogChanged?: () => Promise<void>
   onRowCreated?: (row: CreatedDatabaseRow) => Promise<void>
   icon?: string | null
@@ -118,6 +130,7 @@ export function DatabaseWorkspace({
   onRenameRow,
   onLoadRowDocument,
   onRowContentChange,
+  getPeekDocumentProps,
   onCatalogChanged,
   onRowCreated,
   icon,
@@ -346,6 +359,11 @@ export function DatabaseWorkspace({
     [relationReferences],
   )
 
+  const onOpenRowCurrentTab = React.useMemo(
+    () => (onOpenNote ? (row: DatabaseRow) => onOpenNote(row.noteId) : undefined),
+    [onOpenNote],
+  )
+
   const {
     setSelectedRowId,
     setSelectedRowSnapshot,
@@ -353,7 +371,13 @@ export function DatabaseWorkspace({
     selectedRow,
     selectedRowIndex,
     selectAdjacentRow,
-  } = useSelectedRow({ viewSettings, onOpenRowFullPage, setSettingsOpen, displayRows })
+  } = useSelectedRow({
+    viewSettings,
+    onOpenRowCurrentTab,
+    onOpenRowFullPage,
+    setSettingsOpen,
+    displayRows,
+  })
 
   const {
     mutateView,
@@ -516,6 +540,105 @@ export function DatabaseWorkspace({
     displayRows,
     updateViewSettings,
   })
+  const surfacePortal = React.useContext(WorkspaceSurfacePortalContext)
+  const [peekVariantOverride, setPeekVariantOverride] = React.useState<"side" | "center" | null>(
+    null,
+  )
+  const [closingPeek, setClosingPeek] = React.useState<{
+    row: DatabaseRow
+    variant: "side" | "center"
+  } | null>(null)
+  const closePeekTimerRef = React.useRef<number | null>(null)
+
+  const clearClosePeekTimer = React.useCallback(() => {
+    if (closePeekTimerRef.current !== null) {
+      window.clearTimeout(closePeekTimerRef.current)
+      closePeekTimerRef.current = null
+    }
+  }, [])
+
+  React.useEffect(() => clearClosePeekTimer, [clearClosePeekTimer])
+  React.useEffect(() => {
+    setPeekVariantOverride(null)
+  }, [viewSettings.openMode])
+  React.useEffect(() => {
+    if (selectedRow) {
+      clearClosePeekTimer()
+      setClosingPeek(null)
+    } else {
+      setPeekVariantOverride(null)
+    }
+  }, [clearClosePeekTimer, selectedRow])
+
+  const peekVariant: "side" | "center" =
+    peekVariantOverride ?? (viewSettings.openMode === "centerPeek" ? "center" : "side")
+
+  const closePeekAnimated = React.useCallback(
+    (immediate = false) => {
+      if (!selectedRow) return
+      clearClosePeekTimer()
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      if (immediate || reducedMotion) {
+        setClosingPeek(null)
+        setSelectedRowId(null)
+        return
+      }
+      const snapshot = { row: selectedRow, variant: peekVariant }
+      setClosingPeek(snapshot)
+      setSelectedRowId(null)
+      closePeekTimerRef.current = window.setTimeout(
+        () => {
+          closePeekTimerRef.current = null
+          React.startTransition(() => setClosingPeek(null))
+        },
+        snapshot.variant === "center" ? 160 : 180,
+      )
+    },
+    [clearClosePeekTimer, peekVariant, selectedRow, setSelectedRowId],
+  )
+
+  const handleRowSelect = React.useCallback(
+    (row: DatabaseRow) => {
+      if (
+        selectedRow?.noteId === row.noteId &&
+        viewSettings.openMode !== "fullPage" &&
+        viewSettings.openMode !== "newTab"
+      ) {
+        closePeekAnimated()
+        return
+      }
+      openRow(row)
+    },
+    [closePeekAnimated, openRow, selectedRow, viewSettings.openMode],
+  )
+
+  const peekSurfaceActive = surfacePortal === null || surfacePortal.isDatabaseLayerActive
+  const renderedPeekRow = peekSurfaceActive ? (selectedRow ?? closingPeek?.row ?? null) : null
+  const renderedPeekVariant = selectedRow ? peekVariant : (closingPeek?.variant ?? peekVariant)
+  const isPeekClosing = Boolean(!selectedRow && closingPeek)
+  const activePeekRowId = peekSurfaceActive && selectedRow ? selectedRow.noteId : null
+  React.useEffect(() => {
+    if (!activePeekRowId) return undefined
+    // Defer right-sidebar sync until after the 210ms GPU slide-in so main-thread work never janks it.
+    const timer = window.setTimeout(() => {
+      React.startTransition(() => {
+        useDatabaseStore.getState().setActivePeekNoteId(activePeekRowId)
+      })
+    }, 210)
+    return () => {
+      window.clearTimeout(timer)
+      if (useDatabaseStore.getState().activePeekNoteId === activePeekRowId) {
+        React.startTransition(() => {
+          if (useDatabaseStore.getState().activePeekNoteId === activePeekRowId) {
+            useDatabaseStore.getState().setActivePeekNoteId(null)
+          }
+        })
+      }
+    }
+  }, [activePeekRowId])
+
   if (catalogStatus === "ready" && !database) {
     return (
       <section className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-[var(--note-surface)] p-8 text-center text-muted-foreground">
@@ -722,7 +845,7 @@ export function DatabaseWorkspace({
             activeHost={activeHost}
             loadNextPage={loadNextPage}
             retry={retry}
-            openRow={openRow}
+            openRow={handleRowSelect}
             rowMenu={rowMenu}
             rowReorder={rowReorder}
             isDatabaseLocked={isDatabaseLocked}
@@ -765,15 +888,7 @@ export function DatabaseWorkspace({
             activeHiddenPropertyIds={activeHiddenPropertyIds}
             activeView={activeView}
             setViewHiddenPropertyIds={setViewHiddenPropertyIds}
-            selectedRow={selectedRow}
-            commitPeekCell={commitPeekCell}
-            selectedRowIndex={selectedRowIndex}
-            selectAdjacentRow={selectAdjacentRow}
-            setSelectedRowId={setSelectedRowId}
-            onOpenRowFullPage={onOpenRowFullPage}
-            onLoadRowDocument={onLoadRowDocument}
-            vault={vault}
-            onRowContentChange={onRowContentChange}
+            openRowId={selectedRow?.noteId ?? null}
           />
         </div>
         <SortResetDialog
@@ -900,6 +1015,124 @@ export function DatabaseWorkspace({
           contentWidth={contentWidth}
           onContentWidthChange={onContentWidthChange}
         />
+
+        {(() => {
+          if (!renderedPeekRow) return null
+          const handleSelectPeekOpenMode = (mode: PeekOpenModeOption) => {
+            if (mode === "sidePeek" || mode === "centerPeek") {
+              setPeekVariantOverride(mode === "centerPeek" ? "center" : "side")
+              return
+            }
+            closePeekAnimated(true)
+            if (mode === "fullPage") {
+              if (onOpenNote) onOpenNote(renderedPeekRow.noteId)
+              else onOpenRowFullPage?.(renderedPeekRow)
+              return
+            }
+            onOpenRowFullPage?.(renderedPeekRow)
+          }
+          const peekPropertiesList = database?.properties ?? EMPTY_PROPERTIES
+          const fallbackPeekProperties =
+            !onLoadRowDocument && peekPropertiesList.length > 0 ? (
+              <PeekProperties
+                row={renderedPeekRow}
+                properties={peekPropertiesList}
+                databases={databases}
+                currentDatabaseId={databaseId}
+                pendingCells={pendingCells}
+                cellErrors={cellErrors}
+                disabled={isDatabaseLocked}
+                onCommit={commitPeekCell}
+                onOpenNote={handleOpenNote}
+                onCreateRelationRow={handleCreateRelationRow}
+              />
+            ) : null
+          const peekHeaderLeft = (
+            <PeekHeaderControls
+              variant={renderedPeekVariant}
+              canPrevious={selectedRowIndex > 0}
+              canNext={selectedRowIndex < displayRows.length - 1}
+              onPrevious={() => selectAdjacentRow(-1)}
+              onNext={() => selectAdjacentRow(1)}
+              onClose={() => closePeekAnimated()}
+              onSelectOpenMode={handleSelectPeekOpenMode}
+              onOpenFullPage={() => {
+                closePeekAnimated(true)
+                onOpenRowFullPage?.(renderedPeekRow)
+              }}
+            />
+          )
+          const peekHeaderTrailing =
+            renderedPeekVariant === "center" ? (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="size-7 text-muted-foreground hover:text-foreground"
+                onClick={() => closePeekAnimated()}
+                title={t("common.close")}
+              >
+                <X className="size-4" />
+              </Button>
+            ) : null
+          const peekOverlay = (
+            <DatabaseSidePeek
+              key={`row-peek:${renderedPeekVariant}`}
+              row={renderedPeekRow}
+              databaseTitle={database?.title}
+              variant={renderedPeekVariant}
+              closing={isPeekClosing}
+              hideHeader={Boolean(onLoadRowDocument)}
+              propertiesSection={fallbackPeekProperties}
+              canPrevious={selectedRowIndex > 0}
+              canNext={selectedRowIndex < displayRows.length - 1}
+              onPrevious={() => selectAdjacentRow(-1)}
+              onNext={() => selectAdjacentRow(1)}
+              onClose={() => closePeekAnimated()}
+              onSelectOpenMode={handleSelectPeekOpenMode}
+              onOpenFullPage={() => {
+                closePeekAnimated(true)
+                onOpenRowFullPage?.(renderedPeekRow)
+              }}
+              body={
+                onLoadRowDocument ? (
+                  <PeekRowEditor
+                    row={renderedPeekRow}
+                    vault={vault}
+                    deferMountMs={renderedPeekVariant === "side" ? 190 : 120}
+                    headerLeftControls={peekHeaderLeft}
+                    headerTrailingControls={peekHeaderTrailing}
+                    getDocumentProps={
+                      getPeekDocumentProps
+                        ? (peekDoc) => {
+                            const base = getPeekDocumentProps(peekDoc)
+                            return {
+                              ...base,
+                              onDeleteFile: base.onDeleteFile
+                                ? (mode) => {
+                                    closePeekAnimated(true)
+                                    base.onDeleteFile?.(mode)
+                                  }
+                                : undefined,
+                            }
+                          }
+                        : undefined
+                    }
+                    onRenameTitle={
+                      onRenameRow && !isDatabaseLocked
+                        ? (name) => onRenameRow(renderedPeekRow.noteId, name)
+                        : undefined
+                    }
+                    onLoad={onLoadRowDocument}
+                    onContentChange={onRowContentChange}
+                  />
+                ) : undefined
+              }
+            />
+          )
+          return surfacePortal?.surfaceElement
+            ? createPortal(peekOverlay, surfacePortal.surfaceElement)
+            : peekOverlay
+        })()}
       </section>
     </OptionActionsProvider>
   )

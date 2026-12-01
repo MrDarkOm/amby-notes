@@ -85,6 +85,7 @@ function QuickOpenOverlay({
       treeItems={displayTreeItems}
       vault={vault}
       onSelectFile={mode === "new" ? handleOpenInNewTab : handleSelect}
+      onOpenInNewTab={handleOpenInNewTab}
       onNewNote={() => handleNewFileIn(null, mode === "new")}
       searchNotes={searchNotes}
       contextItemId={activeFileId}
@@ -94,7 +95,11 @@ function QuickOpenOverlay({
   )
 }
 
-function SearchOverlay({ displayTreeItems, handleSelect }: WorkspaceOverlaysProps) {
+function SearchOverlay({
+  displayTreeItems,
+  handleSelect,
+  handleOpenInNewTab,
+}: WorkspaceOverlaysProps) {
   const vault = useOpenVault()
   const activeFileId = useActiveFileId()
   const open = useOverlaysStore((s) => s.searchOpen)
@@ -105,6 +110,7 @@ function SearchOverlay({ displayTreeItems, handleSelect }: WorkspaceOverlaysProp
       onClose={() => setOpen(false)}
       items={displayTreeItems}
       onSelect={handleSelect}
+      onOpenInNewTab={handleOpenInNewTab}
       searchNotes={searchNotes}
       vault={vault}
       contextItemId={activeFileId}

@@ -3,7 +3,9 @@
 //! history snapshots it took, and never rewrites links back: a note that already linked to the new
 //! name before the rename must come back unchanged.
 
-use crate::commands::mutations::{move_item_inner, rename_item_inner};
+use crate::commands::mutations::{
+    archive_item_inner, delete_item_inner, move_item_inner, rename_item_inner,
+};
 use crate::commands::undo::{begin_merge_inner, finish_merge_inner, undo_mutation_inner};
 use crate::database::runtime_state::DatabaseRuntimeState;
 use crate::model::{MutationOutcome, UndoRecord};
@@ -132,6 +134,7 @@ fn rewritten_count(record: &UndoRecord) -> usize {
             rewritten.len()
         }
         UndoRecord::Merge { .. } => 1,
+        UndoRecord::Archive { .. } | UndoRecord::DeleteSnapshot { .. } => 0,
     }
 }
 
@@ -391,4 +394,86 @@ fn a_move_without_link_rewrites_is_undoable_too() {
 
     assert!(!vault.path("B/Moved.md").exists());
     assert_eq!(vault.read("A/Moved.md"), moved);
+}
+
+#[test]
+fn a_rename_without_link_rewrites_is_undoable_too() {
+    let vault = Vault::new("plain-rename");
+    let original = crlf_note(&id(), "standalone note\n");
+    vault.write("Old.md", &original);
+    let context = activate(&vault);
+
+    let outcome = rename(&context, &vault, "Old.md", "New");
+    let record = record_of(&outcome);
+    assert_eq!(rewritten_count(&record), 0);
+    assert!(vault.path("New.md").is_file());
+
+    undo(&context, record).unwrap();
+
+    assert!(!vault.path("New.md").exists());
+    assert_eq!(vault.read("Old.md"), original);
+}
+
+#[test]
+fn undo_of_an_archive_restores_the_note_and_folder() {
+    let vault = Vault::new("archive-undo");
+    let body = crlf_note(&id(), "archived content\n");
+    vault.write("Folder/Item.md", &body);
+    let context = activate(&vault);
+
+    let archived = archive_item_inner(
+        &context,
+        &WatcherState::new(),
+        Some(&DatabaseRuntimeState::default()),
+        vault.string("Folder/Item.md"),
+    )
+    .unwrap();
+    assert!(!vault.path("Folder/Item.md").exists());
+    let record = record_of(&archived);
+
+    undo(&context, record).unwrap();
+    assert_eq!(vault.read("Folder/Item.md"), body);
+
+    let archived_folder = delete_item_inner(
+        &context,
+        &WatcherState::new(),
+        Some(&DatabaseRuntimeState::default()),
+        vault.string("Folder"),
+        crate::recycle_bin::DeleteMode::Archive,
+    )
+    .unwrap();
+    assert!(!vault.path("Folder").exists());
+    let folder_record = record_of(&archived_folder);
+
+    undo(&context, folder_record).unwrap();
+    assert_eq!(vault.read("Folder/Item.md"), body);
+}
+
+#[test]
+fn undo_of_a_delete_snapshot_restores_the_file() {
+    let vault = Vault::new("delete-snapshot");
+    let body = crlf_note(&id(), "deleted note bytes\n");
+    vault.write("Lost.md", &body);
+    let context = activate(&vault);
+
+    // With the history off a deletion keeps nothing; the version is taken once it is on.
+    assert!(crate::history::snapshot_before_delete(&vault.0, &vault.path("Lost.md")).is_none());
+    vault.write(
+        ".amby/workspace.json",
+        br#"{"enabledModules":["supernotes","history"]}"#,
+    );
+    let snapshot_id =
+        crate::history::snapshot_before_delete(&vault.0, &vault.path("Lost.md")).unwrap();
+    fs::remove_file(vault.path("Lost.md")).unwrap();
+    assert!(!vault.path("Lost.md").exists());
+
+    undo(
+        &context,
+        UndoRecord::DeleteSnapshot {
+            source_path: vault.string("Lost.md"),
+            snapshot_id,
+        },
+    )
+    .unwrap();
+    assert_eq!(vault.read("Lost.md"), body);
 }

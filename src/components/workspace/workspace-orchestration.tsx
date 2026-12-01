@@ -93,6 +93,11 @@ import { usePropertyActions } from "./orchestration/use-property-actions"
 import { useVaultActions } from "./orchestration/use-vault-actions"
 import { WorkspaceLayout } from "./workspace-layout"
 import { matchesShortcut } from "./keyboard-shortcuts"
+import {
+  clearWorkspaceUndo,
+  hasWorkspaceUndo,
+  undoLastWorkspaceAction,
+} from "./file-actions/undo-operation"
 import { StartScreen } from "./vault/start-screen"
 import { useNoteWindows } from "./windows/use-note-windows"
 import { usePaneRenderers } from "./orchestration/use-pane-renderers"
@@ -991,9 +996,24 @@ export function WorkspaceOrchestration() {
     }
   }, [])
 
-  // Workspace-wide shortcuts deliberately leave plain typing alone. Native editing
-  // shortcuts still belong to the focused editor; these only invoke app navigation.
   React.useEffect(() => {
+    clearWorkspaceUndo()
+  }, [vault])
+
+  // Workspace-wide shortcuts deliberately leave plain typing alone. Native editing
+  // shortcuts still belong to the focused editor; these only invoke app navigation
+  // and (outside editable surfaces) workspace-level undo.
+  React.useEffect(() => {
+    const isEditableSurface = (node: EventTarget | null): boolean => {
+      if (!(node instanceof HTMLElement)) return false
+      if (node.isContentEditable) return true
+      return Boolean(
+        node.closest(
+          "input, textarea, select, [contenteditable='true'], [contenteditable=''], .ProseMirror, .cm-editor, .excalidraw, .react-flow, [data-database-workspace]",
+        ),
+      )
+    }
+
     const onKey = (event: KeyboardEvent) => {
       if (matchesShortcut(event, shortcuts.save)) {
         event.preventDefault()
@@ -1001,6 +1021,21 @@ export function WorkspaceOrchestration() {
         return
       }
       if (event.defaultPrevented) return
+
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.code === "KeyZ" &&
+        !isEditableSurface(event.target) &&
+        !isEditableSurface(document.activeElement) &&
+        !document.querySelector('[role="dialog"], [role="alertdialog"]') &&
+        hasWorkspaceUndo()
+      ) {
+        event.preventDefault()
+        void undoLastWorkspaceAction()
+        return
+      }
 
       if (matchesShortcut(event, shortcuts.quickOpen)) {
         event.preventDefault()
@@ -1157,6 +1192,41 @@ export function WorkspaceOrchestration() {
     handleOpenInNewTab,
   })
 
+  const activePeekNoteId = useDatabaseStore((state) => state.activePeekNoteId)
+  const peekDocLoaded = useDocStore((state) =>
+    activePeekNoteId ? Boolean(state.openDocs[activePeekNoteId]) : false,
+  )
+  const isInspectingPeek = Boolean(
+    activePeekNoteId && peekDocLoaded && currentPageLayer === "database",
+  )
+  const inspectedDoc = React.useMemo(() => {
+    if (isInspectingPeek && activePeekNoteId) {
+      return useDocStore.getState().openDocs[activePeekNoteId] ?? currentDoc
+    }
+    return currentDoc
+  }, [activePeekNoteId, currentDoc, isInspectingPeek])
+  const inspectedTab = React.useMemo(() => {
+    if (isInspectingPeek && inspectedDoc) {
+      return {
+        key: `peek:${inspectedDoc.id}`,
+        kind: "document" as const,
+        fileId: inspectedDoc.id,
+        title: inspectedDoc.title,
+        history: [inspectedDoc.id],
+        historyIndex: 0,
+      }
+    }
+    return activeTab
+  }, [activeTab, inspectedDoc, isInspectingPeek])
+  const inspectedSelectedId =
+    isInspectingPeek && inspectedDoc
+      ? (treeItemById.get(inspectedDoc.id)?.id ?? inspectedDoc.id)
+      : selectedId
+  const inspectedFileIcon =
+    isInspectingPeek && inspectedDoc
+      ? (treeItemById.get(inspectedDoc.id)?.icon ?? iconOverrides[inspectedDoc.id])
+      : currentFileIcon
+
   const {
     currentProperties,
     propertyError,
@@ -1174,8 +1244,8 @@ export function WorkspaceOrchestration() {
     handleSetPropertyList,
     handleSetNotePagesFlag,
   } = usePropertyActions({
-    activeTab,
-    currentDoc,
+    activeTab: inspectedTab,
+    currentDoc: inspectedDoc,
     treeItemById,
     t,
     vault,
@@ -1289,7 +1359,7 @@ export function WorkspaceOrchestration() {
   const { panelRenderProps } = usePanelRenderProps({
     displayTreeItems,
     fileTreeItems,
-    selectedId,
+    selectedId: inspectedSelectedId,
     vault,
     handleTreeSelect,
     handleOpenVault,
@@ -1329,10 +1399,10 @@ export function WorkspaceOrchestration() {
     propertyError,
     attachments,
     attachmentImages,
-    selectedDatabase,
-    activeTab,
-    currentFileIcon,
-    currentDoc,
+    selectedDatabase: isInspectingPeek ? null : selectedDatabase,
+    activeTab: inspectedTab,
+    currentFileIcon: inspectedFileIcon,
+    currentDoc: inspectedDoc,
     handleSelect,
     handleUpsertCustomProperty,
     handleDeleteCustomProperty,

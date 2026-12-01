@@ -81,7 +81,7 @@ export interface DocumentBodyProps {
   onOpenItem?: (id: string) => void
   onOpenNestedNoteInNewTab?: (id: string) => void
   onTagClick?: (tag: string) => void
-  onWikiLinkClick?: (target: string) => void
+  onWikiLinkClick?: (target: string, options?: { newTab?: boolean }) => void
   resolveWikiLinkTarget?: (target: string) => string | null
   fetchTransclusion?: (target: string) => Promise<string | null>
   vault?: string
@@ -107,6 +107,10 @@ export interface DocumentBodyProps {
   onViewModeMenuOpenChange: (open: boolean) => void
   /** The strip of the notices of the note; it is drawn by the floating bar, peeking out from behind it. */
   notices?: React.ReactNode
+  /** Rendered directly below the document title inside the note scroll column. */
+  afterTitle?: React.ReactNode
+  /** Seamless embedded surface inside database peek (balanced side padding, no outer card margin). */
+  embedded?: boolean
   treeItems?: TreeItem[]
 }
 
@@ -178,6 +182,8 @@ export function DocumentBody({
   viewModeMenuOpen,
   onViewModeMenuOpenChange,
   notices,
+  afterTitle,
+  embedded = false,
   treeItems,
 }: DocumentBodyProps) {
   const notePagesMode = useSettingsStore((state) => state.prefs.editor.notePages)
@@ -405,7 +411,7 @@ export function DocumentBody({
       >
         <div
           ref={scrollRef}
-          className={`amby-editor-scroll mr-2 min-h-0 min-w-0 flex-1 overscroll-none overflow-y-auto${
+          className={`amby-editor-scroll ${embedded ? "mr-1" : "mr-2"} min-h-0 min-w-0 flex-1 overscroll-none overflow-y-auto${
             viewMode === "live" && !isLocked ? " cursor-text" : ""
           }`}
           onClick={(event) => {
@@ -435,7 +441,11 @@ export function DocumentBody({
         >
           <div
             ref={contentRef}
-            className="mx-auto min-w-0 px-3 pb-8 pt-5 sm:px-8 sm:pt-6 lg:px-10"
+            className={
+              embedded
+                ? "mx-auto min-w-0 px-6 pb-20 pt-5 sm:px-8 sm:pt-6"
+                : "mx-auto min-w-0 px-3 pb-8 pt-5 sm:px-8 sm:pt-6 lg:px-10"
+            }
             style={{ maxWidth: EDITOR_CONTENT_WIDTH[contentWidth] }}
           >
             <DocumentTitle
@@ -453,6 +463,8 @@ export function DocumentBody({
               }}
               trailing={<div ref={setNotePagesSlot} className="flex shrink-0 empty:hidden" />}
             />
+
+            {afterTitle}
 
             {nestedNotesPlacement === "top" && nestedNotesBar ? (
               nestedNotesBar
@@ -495,7 +507,7 @@ export function DocumentBody({
             aria-hidden={activeLayer !== "database"}
             className={
               activeLayer === "database"
-                ? "relative mr-2 flex min-h-0 min-w-0 flex-1 overflow-hidden"
+                ? "relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
                 : "hidden"
             }
           >
@@ -556,7 +568,7 @@ export function DocumentBody({
                 moduleId="amby.canvas"
                 moduleName="Canvas"
                 rawContent={canvasValue ?? CANONICAL_EMPTY_CANVAS}
-                onEnableModule={() => onEnableModule?.("amby.canvas")}
+                onEnableModule={() => onEnableModule?.("canvas")}
               />
             )}
           </div>
@@ -602,7 +614,7 @@ export function DocumentBody({
                 moduleId="amby.excalidraw"
                 moduleName="Excalidraw"
                 rawContent={sketchValue ?? defaultSketchJson()}
-                onEnableModule={() => onEnableModule?.("amby.excalidraw")}
+                onEnableModule={() => onEnableModule?.("excalidraw")}
               />
             )}
           </div>

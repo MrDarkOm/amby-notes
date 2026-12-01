@@ -15,6 +15,7 @@ interface SearchModalProps {
   onClose: () => void
   items: TreeItem[]
   onSelect: (id: string) => void
+  onOpenInNewTab?: (id: string) => void
   searchNotes?: (query: string) => Promise<SearchResult[]>
   vault?: string | null
   /** The note or folder open when search starts; its folders are offered as places to search. */
@@ -32,6 +33,7 @@ export function SearchModal({
   onClose,
   items,
   onSelect,
+  onOpenInNewTab,
   searchNotes,
   vault,
   contextItemId,
@@ -72,6 +74,11 @@ export function SearchModal({
     onClose()
   }
 
+  function handleOpenInNewTab(id: string) {
+    onOpenInNewTab?.(id)
+    onClose()
+  }
+
   function handleCreateNote() {
     onClose()
     onCreateNote?.()
@@ -108,6 +115,7 @@ export function SearchModal({
         <SidebarSearch
           items={items}
           onSelect={handleSelect}
+          onOpenInNewTab={onOpenInNewTab ? handleOpenInNewTab : undefined}
           searchNotes={searchNotes}
           vault={vault}
           scopes={scopes}

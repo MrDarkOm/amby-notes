@@ -542,7 +542,9 @@ pub fn update_database_values_incremental(
                                         yaml_val, property,
                                     )
                                 {
-                                    values.insert(prop_id.to_string(), prop_val);
+                                    if super::validation::is_valid_assignment(&prop_val, property) {
+                                        values.insert(prop_id.to_string(), prop_val);
+                                    }
                                 }
                             }
                         }
@@ -919,7 +921,9 @@ fn load_records(
                     if let Some(prop_val) =
                         super::format::frontmatter_value_to_property_value(yaml_val, property)
                     {
-                        values.insert(prop_id.to_string(), prop_val);
+                        if super::validation::is_valid_assignment(&prop_val, property) {
+                            values.insert(prop_id.to_string(), prop_val);
+                        }
                     }
                 }
             }

@@ -305,7 +305,7 @@ export function GalleryView({
                 className="absolute left-0 grid w-full gap-4 pb-4"
                 style={{
                   gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
-                  transform: `translateY(${virtualRow.start}px)`,
+                  transform: `translateY(${Math.round(virtualRow.start)}px)`,
                 }}
               >
                 {items.slice(start, start + columnCount).map((item, offset) =>

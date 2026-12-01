@@ -101,6 +101,23 @@ describe("sortTreeItems", () => {
       "nested-note",
     ])
   })
+
+  it("orders Latin (English) names before Cyrillic (Russian) names with natural numbers", () => {
+    const sorted = sortTreeItems(
+      [
+        item("ru-ya", "file", { name: "Яблоко" }),
+        item("en-z", "file", { name: "Zebra" }),
+        item("ru-a", "file", { name: "Арбуз" }),
+        item("en-a", "file", { name: "Alpha" }),
+        item("n10", "file", { name: "Note 10" }),
+        item("n2", "file", { name: "Note 2" }),
+      ],
+      "name",
+      "asc",
+    )
+
+    expect(sorted.map(({ id }) => id)).toEqual(["en-a", "n2", "n10", "en-z", "ru-a", "ru-ya"])
+  })
 })
 
 describe("manual tree ordering", () => {

@@ -491,6 +491,28 @@ pub const RENAME_REASON: &str = "rename";
 /// [`LINK_REFACTOR_REASON`]: the undo of the merge puts it back.
 pub const MERGE_REASON: &str = "merge";
 
+/// The bytes of a note, sketch or canvas before it went to the system trash, so that workspace
+/// Ctrl+Z can write it back. An ordinary version: it follows the history switch and the cleanup.
+pub const DELETE_REASON: &str = "delete";
+
+/// Takes the [`DELETE_REASON`] version of a file about to be deleted and returns its identifier.
+/// `None` means the deletion cannot be undone from the history: the history is off, the file is
+/// not a note, sketch or canvas, it is empty, or the version could not be written.
+pub fn snapshot_before_delete(vault: &Path, source: &Path) -> Option<String> {
+    if !fs::symlink_metadata(source).is_ok_and(|meta| meta.is_file())
+        || !crate::recycle_bin::markdown_like(source)
+    {
+        return None;
+    }
+    match snapshot_before_write(vault, source, &[], DELETE_REASON) {
+        Ok(id) => id,
+        Err(error) => {
+            tracing::warn!(event = "history_delete_snapshot_failed", error = %error);
+            None
+        }
+    }
+}
+
 /// The reasons whose snapshot is the only copy an undo or a promise relies on: taken even when
 /// the history is switched off, and the newest of each kind per note is never cleaned up.
 const KEPT_REASONS: [&str; 6] = [
@@ -1563,6 +1585,29 @@ mod tests {
         assert!(list_snapshots(&vault, &note).unwrap().is_empty());
         assert!(!snapshot_data_path(&root, &id).exists());
         assert!(!snapshot_journal_path(&root).exists());
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn a_delete_version_is_taken_of_notes_only_and_only_while_history_is_on() {
+        let vault = temp_vault();
+        let note = vault.join("Note.md");
+        let picture = vault.join("Picture.png");
+        fs::write(&note, "text").unwrap();
+        fs::write(&picture, "bytes").unwrap();
+
+        assert!(snapshot_before_delete(&vault, &picture).is_none());
+        assert!(snapshot_before_delete(&vault, &vault).is_none());
+        let id = snapshot_before_delete(&vault, &note).unwrap();
+        assert_eq!(read_snapshot_bytes(&vault, &id).unwrap(), b"text");
+
+        fs::write(
+            vault.join(".amby").join("workspace.json"),
+            r#"{"history":{"enabled":false}}"#,
+        )
+        .unwrap();
+        assert!(!is_history_enabled(&vault));
+        assert!(snapshot_before_delete(&vault, &note).is_none());
         fs::remove_dir_all(vault).unwrap();
     }
 

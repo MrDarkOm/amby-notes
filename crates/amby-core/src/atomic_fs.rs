@@ -385,6 +385,11 @@ pub(crate) fn create_dir_with_retry(path: &Path) -> std::io::Result<()> {
     retry_windows_io(|| fs::create_dir(path))
 }
 
+/// Create a directory tree, retrying transient Windows ACCESS_DENIED / SHARING_VIOLATION errors.
+pub(crate) fn create_dir_all_with_retry(path: &Path) -> std::io::Result<()> {
+    retry_windows_io(|| fs::create_dir_all(path))
+}
+
 /// Remove a file, retrying transient Windows ACCESS_DENIED / SHARING_VIOLATION errors.
 pub(crate) fn remove_file_with_retry(path: &Path) -> std::io::Result<()> {
     retry_windows_io(|| fs::remove_file(path))
@@ -405,7 +410,7 @@ pub(crate) fn atomic_write_bytes_checked(
     let parent = path
         .parent()
         .ok_or_else(|| format!("Path has no parent: {}", path.to_string_lossy()))?;
-    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    create_dir_all_with_retry(parent).map_err(|e| e.to_string())?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 
@@ -453,7 +458,7 @@ pub fn atomic_write_bytes_new(path: &Path, content: &[u8]) -> Result<(), AtomicC
     let parent = path.parent().ok_or_else(|| {
         AtomicCreateError::Other(format!("Path has no parent: {}", path.display()))
     })?;
-    fs::create_dir_all(parent).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+    create_dir_all_with_retry(parent).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 
@@ -494,7 +499,7 @@ pub fn atomic_copy_file_new(
     let parent = path.parent().ok_or_else(|| {
         AtomicCreateError::Other(format!("Path has no parent: {}", path.display()))
     })?;
-    fs::create_dir_all(parent).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+    create_dir_all_with_retry(parent).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 

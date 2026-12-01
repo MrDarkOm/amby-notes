@@ -13,6 +13,7 @@ export default tseslint.config(
       "build/site",
       ".release-evidence",
       ".claude",
+      ".worktrees",
       "src-tauri",
       "target",
       "sync/reference/.venv",

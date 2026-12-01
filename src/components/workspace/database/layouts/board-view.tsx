@@ -366,7 +366,7 @@ function BoardLane({
                 ref={virtualizer.measureElement}
                 data-index={virtualRow.index}
                 className="absolute left-0 w-full pb-2"
-                style={{ transform: `translateY(${virtualRow.start}px)` }}
+                style={{ transform: `translateY(${Math.round(virtualRow.start)}px)` }}
               >
                 <BoardCard
                   row={row}

@@ -14,6 +14,7 @@ import {
   deleteItem,
   getNoteProperties,
   readNote,
+  type FsMutationResult,
   type TreeItem,
 } from "@/lib/storage"
 import { createDefaultSketch, serializeSketch } from "@/lib/sketch-format"
@@ -36,6 +37,8 @@ import {
 import { insertTreeItemOptimistically, mutationPaths, removeTreeItem } from "../workspace-mutations"
 import { beginLocalTreeMutation, recordLocalTreePaths } from "../watcher-tree-reconciliation"
 import { dispatchArchiveChanged } from "../use-archive-tree-refresh"
+import { hasUnsavedText } from "./has-unsaved-text"
+import { recordRemovalForUndo } from "./undo-operation"
 import { reportTreeActionFailure } from "./action-failure"
 import type { MarkdownAutosaveActions, UseFileActionsParams } from "./types"
 
@@ -220,11 +223,11 @@ export function useDocumentCrud({
           (target) => document.id === target.id || isPathInside(document.path, target.root),
         ),
       )
-      const docStore = useDocStore.getState()
-      const hasDirtyDocuments = affected.some(
-        (document) =>
-          docStore.unsavedFileIds.has(document.id) ||
-          Boolean(docStore.externalConflicts[document.id]),
+      const hasDirtyDocuments = await hasUnsavedText(
+        vault ?? "",
+        useVaultStore.getState().generation,
+        affected.map((document) => document.id),
+        targets.map((target) => target.root),
       )
       const deleteMode = useSettingsStore.getState().prefs.files.deleteMode
       // Permanent deletion keeps no copy, so it is confirmed every time, even
@@ -262,6 +265,7 @@ export function useDocumentCrud({
       recordLocalTreePaths(targets.flatMap((target) => [target.path, target.root]))
       let failed = 0
       const removedTargets: typeof targets = []
+      const removedResults: FsMutationResult[] = []
       try {
         for (const target of targets) {
           const targetDocuments = affected.filter(
@@ -273,6 +277,7 @@ export function useDocumentCrud({
                 ? await archiveItem(vault ?? "", target.path)
                 : await deleteItem(vault ?? "", target.path, deleteMode)
             removedTargets.push(target)
+            removedResults.push(result)
             const treeUpdated = handleApplyMutation(result)
             if (resolution === "archive") {
               dispatchArchiveChanged({ paths: mutationPaths(result), treeUpdated })
@@ -314,6 +319,8 @@ export function useDocumentCrud({
             console.error("Failed to delete:", error)
           }
         }
+
+        recordRemovalForUndo(removedResults, resolution !== "archive" && deleteMode === "permanent")
 
         // Close affected tabs
         const tabsStore = useTabsStore.getState()

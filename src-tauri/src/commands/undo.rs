@@ -166,6 +166,14 @@ pub(crate) fn undo_mutation_inner(
             archive_id,
             source_digest.as_deref(),
         ),
+        UndoRecord::Archive {
+            source_path,
+            archive_id,
+        } => undo_archive(db, watcher_state, &vault, source_path, archive_id),
+        UndoRecord::DeleteSnapshot {
+            source_path,
+            snapshot_id,
+        } => undo_delete_snapshot(db, watcher_state, &vault, source_path, snapshot_id),
         _ => undo_paths(db, runtime, watcher_state, note_renames, &vault, &record),
     };
     match &outcome {
@@ -223,7 +231,9 @@ fn undo_paths(
                 rewritten,
             )
         }
-        UndoRecord::Merge { .. } => {
+        UndoRecord::Merge { .. }
+        | UndoRecord::Archive { .. }
+        | UndoRecord::DeleteSnapshot { .. } => {
             return Err(core_undo::unavailable("Not a path operation"));
         }
     };
@@ -380,4 +390,102 @@ fn undo_merge(
     }
     outcome.rewritten_notes = Some((generation, vec![target_path]));
     Ok(outcome)
+}
+
+fn undo_archive(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    vault: &Path,
+    source_path: &str,
+    archive_id: &str,
+) -> Result<MutationOutcome, StorageError> {
+    let source = confined(vault, source_path)?;
+    let archived = crate::archive::entry_path(vault, archive_id)
+        .ok_or_else(|| core_undo::unavailable("The archived item is no longer in the archive"))?;
+    if fs::symlink_metadata(&source).is_ok() {
+        return Err(core_undo::moved("The archived item's place is taken"));
+    }
+    let prepared_writes = watcher_state.self_writes.prepare_write(vec![(
+        source.clone(),
+        watcher::path_fingerprint_for_move(&archived),
+    )]);
+    if let Err(error) = crate::archive::restore_exact(vault, archive_id, &source) {
+        watcher_state
+            .self_writes
+            .cancel_prepared_write(&prepared_writes);
+        return Err(StorageError::from(error));
+    }
+    watcher_state
+        .self_writes
+        .confirm_prepared_write(&prepared_writes);
+    let restored_markdown = crate::recycle_bin::markdown_like(&source);
+    let result = FsMutationResult {
+        primary_id: None,
+        primary_path: Some(path_string(&source)),
+        path_changes: if restored_markdown {
+            vec![PathChange {
+                old_path: String::new(),
+                new_path: path_string(&source),
+            }]
+        } else {
+            Vec::new()
+        },
+        deleted_paths: Vec::new(),
+        deleted_ids: Vec::new(),
+        tree_patch: None,
+        also_touched: vec![source],
+        undo: None,
+    };
+    Ok(sync_mutation_result(db, vault, result))
+}
+
+fn undo_delete_snapshot(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    vault: &Path,
+    source_path: &str,
+    snapshot_id: &str,
+) -> Result<MutationOutcome, StorageError> {
+    let source = confined(vault, source_path)?;
+    if fs::symlink_metadata(&source).is_ok() {
+        return Err(core_undo::moved("The deleted file's place is taken"));
+    }
+    let bytes = crate::history::read_snapshot_bytes(vault, snapshot_id)
+        .map_err(|error| core_undo::unavailable(format!("Delete snapshot: {error}")))?;
+    let parent = source
+        .parent()
+        .ok_or_else(|| core_undo::unavailable("Deleted file has no parent"))?;
+    fs::create_dir_all(parent).map_err(|error| StorageError::from_io(&error))?;
+    let prepared_writes = watcher_state.self_writes.prepare_write(vec![(
+        source.clone(),
+        watcher::fingerprint_for_bytes(&bytes),
+    )]);
+    if let Err(error) = crate::frontmatter::atomic_write_bytes(&source, &bytes) {
+        watcher_state
+            .self_writes
+            .cancel_prepared_write(&prepared_writes);
+        return Err(StorageError::from(error));
+    }
+    watcher_state
+        .self_writes
+        .confirm_prepared_write(&prepared_writes);
+    let restored_markdown = crate::recycle_bin::markdown_like(&source);
+    let result = FsMutationResult {
+        primary_id: None,
+        primary_path: Some(path_string(&source)),
+        path_changes: if restored_markdown {
+            vec![PathChange {
+                old_path: String::new(),
+                new_path: path_string(&source),
+            }]
+        } else {
+            Vec::new()
+        },
+        deleted_paths: Vec::new(),
+        deleted_ids: Vec::new(),
+        tree_patch: None,
+        also_touched: vec![source],
+        undo: None,
+    };
+    Ok(sync_mutation_result(db, vault, result))
 }

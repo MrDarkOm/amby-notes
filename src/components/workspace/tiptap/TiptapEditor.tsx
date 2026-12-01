@@ -70,7 +70,7 @@ interface TiptapEditorProps {
   /** Full notes may offer the paged view; embedded editors keep their usual layout. */
   notePages?: NotePagesSource
   onTagClick?: (tag: string) => void
-  onWikiLinkClick?: (target: string) => void
+  onWikiLinkClick?: (target: string, options?: { newTab?: boolean }) => void
   resolveWikiLinkTarget?: (target: string) => string | null
   vaultPath?: string
   notePath?: string

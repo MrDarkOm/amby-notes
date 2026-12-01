@@ -3203,7 +3203,7 @@ body:has(header [data-pane-edge-aligned] > div:first-child > [data-active-tab]:f
   outline: none;
 }
 
-.amby-tab-item:focus-visible {
+html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
   box-shadow: 0 0 0 2px hsl(var(--ring));
 }
 
@@ -3266,19 +3266,21 @@ body:has(header [data-pane-edge-aligned] > div:first-child > [data-active-tab]:f
 /* In dark themes the rail sits on a lighter workspace. Make the selected
    button read as a pressed surface instead of letting it blend into the rail. */
 html.dark .amby-activity-button:hover:not([data-active="true"]) {
+  border-color: transparent;
   background: color-mix(in srgb, var(--note-surface) 80%, #000);
 }
 
 html.dark .amby-activity-button[data-active="true"] {
+  border-color: transparent;
   color: color-mix(in srgb, hsl(var(--foreground)) 58%, hsl(var(--muted-foreground)));
   background: color-mix(in srgb, var(--note-surface) 80%, #000);
   box-shadow:
-    inset 0 2px 4px rgb(0 0 0 / 46%),
-    inset 0 -1px 0 rgb(255 255 255 / 10%),
-    0 0 0 1px rgb(0 0 0 / 24%);
+    inset 0 1px 2px rgb(0 0 0 / 38%),
+    inset 0 0 0 1px rgb(255 255 255 / 6%);
 }
 
 html.dark .amby-activity-button[data-active="true"]:hover {
+  border-color: transparent;
   color: color-mix(in srgb, hsl(var(--foreground)) 64%, hsl(var(--muted-foreground)));
   background: color-mix(in srgb, var(--note-surface) 94%, #fff);
 }
@@ -3734,10 +3736,31 @@ body {
   outline: none;
 }
 
-/* Keyboard focus on a control without its own focus style gets the accent ring, so the
-   dock, tabs and toolbars show where focus is. Mouse clicks do not match :focus-visible.
-   Zero specificity: any component `outline-none` / ring class still wins. */
-:where(button, a[href], summary, [role="button"], [role="tab"], [role="switch"]):focus-visible {
+/* Suppress colored focus outlines/rings on interactive controls unless the user explicitly
+   navigated with Tab (`data-keyboard-nav="true"`). Chromium/WebView2 otherwise matches
+   `:focus-visible` after typing, Escape, or programmatic focus restoration on menu close. */
+html:not([data-keyboard-nav="true"])
+  :where(
+    button,
+    a[href],
+    summary,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="treeitem"],
+    [role="menuitem"],
+    [role="option"],
+    [data-slot="scroll-area-viewport"],
+    [tabindex]:not(input):not(textarea):not([contenteditable="true"])
+  ):is(:focus, :focus-visible) {
+  outline: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+/* Tab-driven keyboard focus on a control without its own focus style gets the accent ring,
+   so the dock, tabs and toolbars clearly show focus during keyboard navigation. */
+html[data-keyboard-nav="true"]
+  :where(button, a[href], summary, [role="button"], [role="tab"], [role="switch"]):focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 1px;
 }
@@ -5283,11 +5306,13 @@ button.amby-creative-gallery-create-card:hover {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--amby-sync-color);
-  opacity: 0.8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  color: var(--amby-sync-color);
+  opacity: 0.85;
   pointer-events: none;
 }
 .amby-sync-badge[data-sync-state="checking"] {
@@ -6856,4 +6881,28 @@ button.amby-creative-gallery-create-card:hover {
   color: var(--editor-placeholder, hsl(var(--muted-foreground)));
   cursor: text;
   user-select: none;
+}
+
+/* Database side & center peek: GPU-composited containment and shadow; motion lives in motion/react. */
+.amby-peek-side {
+  contain: layout paint style;
+  will-change: transform;
+  box-shadow: -6px 0 18px rgba(0, 0, 0, 0.18);
+}
+
+.amby-peek-side[data-closing="true"] {
+  pointer-events: none;
+}
+
+.amby-peek-center {
+  contain: layout paint style;
+  will-change: transform, opacity;
+}
+
+.amby-peek-center[data-closing="true"] {
+  pointer-events: none;
+}
+
+.amby-peek-backdrop[data-closing="true"] {
+  pointer-events: none;
 }

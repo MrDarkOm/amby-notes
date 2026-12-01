@@ -24,6 +24,7 @@ import type { DocumentViewMode, EditorLayer } from "./use-document-view-mode"
 import { NoteNotices } from "../note-notices/note-notices"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { editorSurfaceLeases, type EditorSurface } from "../database/peek/editor-surface-lease"
+import { WorkspaceSurfacePortalContext } from "./workspace-surface-context"
 import type { ContentWidth } from "../app-config"
 import { readNotePagesFlag } from "../tiptap/note-pages"
 
@@ -53,6 +54,10 @@ export interface DocumentEditorProps {
   vault?: string
   isFocusMode?: boolean
   hideNavigation?: boolean
+  showHistory?: boolean
+  headerLeftControls?: React.ReactNode
+  headerTrailingControls?: React.ReactNode
+  compactFocusChrome?: boolean
   onToggleFocusMode?: () => void
   focusTabs?: HeaderTab[]
   activeTabKey?: string
@@ -74,7 +79,7 @@ export interface DocumentEditorProps {
   }
   onOpenVault?: () => void
   onTagClick?: (tag: string) => void
-  onWikiLinkClick?: (target: string) => void
+  onWikiLinkClick?: (target: string, options?: { newTab?: boolean }) => void
   resolveWikiLinkTarget?: (target: string) => string | null
   fetchTransclusion?: (target: string) => Promise<string | null>
   activeLayer?: EditorLayer
@@ -128,6 +133,8 @@ export interface DocumentEditorProps {
   noteTrail?: React.ComponentType<NoteTrailProps>
   onOpenWorkshopPage?: (projectId: string, sectionId?: string) => void
   editorSurfaceOwner?: EditorSurface
+  /** Optional content rendered directly below the document title inside the scroll canvas (e.g. database peek properties). */
+  afterTitle?: React.ReactNode
   scrollPositionKey?: string
   scrollPosition?: number
   onScrollPositionChange?: (position: number) => void
@@ -148,6 +155,10 @@ export function DocumentEditor({
   vault,
   isFocusMode = false,
   hideNavigation = false,
+  showHistory = true,
+  headerLeftControls,
+  headerTrailingControls,
+  compactFocusChrome = false,
   onToggleFocusMode,
   focusTabs = [],
   activeTabKey,
@@ -216,6 +227,7 @@ export function DocumentEditor({
   noteTrail,
   onOpenWorkshopPage,
   editorSurfaceOwner = "document",
+  afterTitle,
   scrollPositionKey,
   scrollPosition,
   onScrollPositionChange,
@@ -435,6 +447,10 @@ export function DocumentEditor({
       canGoForward={canGoForward}
       isFocusMode={isFocusMode}
       hideNavigation={hideNavigation}
+      showHistory={showHistory}
+      headerLeftControls={headerLeftControls}
+      headerTrailingControls={headerTrailingControls}
+      compactFocusChrome={compactFocusChrome}
       onToggleFocusMode={onToggleFocusMode}
       focusTabs={focusTabs}
       activeTabKey={activeTabKey}
@@ -504,6 +520,17 @@ export function DocumentEditor({
     !document?.path.endsWith(".canvas") &&
     !document?.path.endsWith(".excalidraw")
 
+  const isPeekSurface = editorSurfaceOwner === "databasePeek"
+  const [surfaceElement, setSurfaceElement] = React.useState<HTMLDivElement | null>(null)
+  const surfacePortal = React.useMemo(
+    () => ({
+      surfaceElement,
+      isDatabaseLayerActive: activeLayer === "database",
+      isFocusMode,
+      onToggleFocusMode,
+    }),
+    [activeLayer, isFocusMode, onToggleFocusMode, surfaceElement],
+  )
   if (!document) {
     return (
       <div className="flex h-full flex-1 flex-col bg-background">
@@ -523,75 +550,92 @@ export function DocumentEditor({
     )
   }
 
+  const editorBody = (
+    <DocumentBody
+      docId={document.id}
+      embedded={isPeekSurface}
+      afterTitle={afterTitle}
+      docTitle={document.title}
+      docPath={document.path}
+      docModified={document.modified}
+      content={content}
+      onContentChange={handleContentChange}
+      onContentDirty={handleContentDirty}
+      onContentClean={handleContentClean}
+      activeLayer={activeLayer}
+      viewMode={effectiveViewMode}
+      onViewModeChange={handleEditorViewModeChange}
+      contentWidth={contentWidth}
+      onContentWidthChange={onContentWidthChange}
+      isLocked={effectiveLocked}
+      onToggleLock={onToggleLock}
+      fileIcon={fileIcon}
+      onFileIconChange={onFileIconChange}
+      editingTitle={editingTitle}
+      onEditingTitleChange={setEditingTitle}
+      onRenameTitle={onRenameTitle}
+      nestedNotes={nestedNotes}
+      notePagesFlag={notePagesFlag}
+      nestedNotesPlacement={nestedNotesPlacement}
+      onNestedNotesPlacementChange={onNestedNotesPlacementChange}
+      onOpenItem={onOpenItem}
+      onOpenNestedNoteInNewTab={onOpenNestedNoteInNewTab}
+      onTagClick={onTagClick}
+      onWikiLinkClick={onWikiLinkClick}
+      resolveWikiLinkTarget={resolveWikiLinkTarget}
+      fetchTransclusion={fetchTransclusion}
+      vault={vault}
+      treeItems={treeItems}
+      canvasValue={canvasValue}
+      canvasEnabled={canvasEnabled}
+      onCanvasChange={onCanvasChange}
+      onOpenCanvasNote={onOpenCanvasNote}
+      sketchValue={sketchValue}
+      sketchEnabled={sketchEnabled}
+      onSketchChange={onSketchChange}
+      onEnableModule={onEnableModule}
+      databaseBody={databaseBody}
+      editorFrame={editorFrame}
+      hasUnterminatedFrontmatter={document.noteProperties?.frontmatterStatus === "unterminated"}
+      editorSelection={editorSelection}
+      onEditorSelectionChange={handleEditorSelectionChange}
+      editorRef={editorRef}
+      scrollPositionKey={scrollPositionKey}
+      scrollPosition={scrollPosition}
+      onScrollPositionChange={onScrollPositionChange}
+      viewModeMenuOpen={viewModeMenuOpen}
+      onViewModeMenuOpenChange={(open) => setExclusiveMenu("view", open)}
+      notices={
+        <NoteNotices
+          document={document}
+          warningKey={editingPolicy.warningKey}
+          canRestoreDeleted={canRestoreDeleted}
+          onRestoreDeleted={onRestoreDeleted}
+          onCloseTab={onCloseTab}
+        />
+      }
+    />
+  )
+
   return (
     <div className="relative flex h-full min-w-0 flex-1 flex-col">
       <div
-        className={`amby-workspace-surface relative ${isFocusMode ? "" : "mb-2"} mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]`}
-        style={{ boxShadow: "var(--note-surface-shadow)" }}
+        ref={isPeekSurface ? undefined : setSurfaceElement}
+        className={
+          isPeekSurface
+            ? "amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-transparent"
+            : `amby-workspace-surface relative ${isFocusMode ? "" : "mb-2"} mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]`
+        }
+        style={isPeekSurface ? undefined : { boxShadow: "var(--note-surface-shadow)" }}
       >
         {headerElement}
-        <DocumentBody
-          docId={document.id}
-          docTitle={document.title}
-          docPath={document.path}
-          docModified={document.modified}
-          content={content}
-          onContentChange={handleContentChange}
-          onContentDirty={handleContentDirty}
-          onContentClean={handleContentClean}
-          activeLayer={activeLayer}
-          viewMode={effectiveViewMode}
-          onViewModeChange={handleEditorViewModeChange}
-          contentWidth={contentWidth}
-          onContentWidthChange={onContentWidthChange}
-          isLocked={effectiveLocked}
-          onToggleLock={onToggleLock}
-          fileIcon={fileIcon}
-          onFileIconChange={onFileIconChange}
-          editingTitle={editingTitle}
-          onEditingTitleChange={setEditingTitle}
-          onRenameTitle={onRenameTitle}
-          nestedNotes={nestedNotes}
-          notePagesFlag={notePagesFlag}
-          nestedNotesPlacement={nestedNotesPlacement}
-          onNestedNotesPlacementChange={onNestedNotesPlacementChange}
-          onOpenItem={onOpenItem}
-          onOpenNestedNoteInNewTab={onOpenNestedNoteInNewTab}
-          onTagClick={onTagClick}
-          onWikiLinkClick={onWikiLinkClick}
-          resolveWikiLinkTarget={resolveWikiLinkTarget}
-          fetchTransclusion={fetchTransclusion}
-          vault={vault}
-          treeItems={treeItems}
-          canvasValue={canvasValue}
-          canvasEnabled={canvasEnabled}
-          onCanvasChange={onCanvasChange}
-          onOpenCanvasNote={onOpenCanvasNote}
-          sketchValue={sketchValue}
-          sketchEnabled={sketchEnabled}
-          onSketchChange={onSketchChange}
-          onEnableModule={onEnableModule}
-          databaseBody={databaseBody}
-          editorFrame={editorFrame}
-          hasUnterminatedFrontmatter={document.noteProperties?.frontmatterStatus === "unterminated"}
-          editorSelection={editorSelection}
-          onEditorSelectionChange={handleEditorSelectionChange}
-          editorRef={editorRef}
-          scrollPositionKey={scrollPositionKey}
-          scrollPosition={scrollPosition}
-          onScrollPositionChange={onScrollPositionChange}
-          viewModeMenuOpen={viewModeMenuOpen}
-          onViewModeMenuOpenChange={(open) => setExclusiveMenu("view", open)}
-          notices={
-            <NoteNotices
-              document={document}
-              warningKey={editingPolicy.warningKey}
-              canRestoreDeleted={canRestoreDeleted}
-              onRestoreDeleted={onRestoreDeleted}
-              onCloseTab={onCloseTab}
-            />
-          }
-        />
+        {isPeekSurface ? (
+          editorBody
+        ) : (
+          <WorkspaceSurfacePortalContext.Provider value={surfacePortal}>
+            {editorBody}
+          </WorkspaceSurfacePortalContext.Provider>
+        )}
       </div>
 
       <LayerConfirmDialog

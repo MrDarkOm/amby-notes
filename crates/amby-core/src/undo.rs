@@ -248,6 +248,10 @@ pub fn reverse_paths(vault: &Path, record: &UndoRecord) -> Result<FsMutationResu
                 inverse_changes(path_changes),
             ))
         }
-        UndoRecord::Merge { .. } => Err("A merge is not undone by moving paths".into()),
+        UndoRecord::Merge { .. }
+        | UndoRecord::Archive { .. }
+        | UndoRecord::DeleteSnapshot { .. } => {
+            Err("This operation is not undone by moving paths".into())
+        }
     }
 }

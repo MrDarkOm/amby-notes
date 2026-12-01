@@ -53,6 +53,31 @@ describe("DatabaseSidePeek", () => {
     render(<DatabaseSidePeek row={row} onClose={() => {}} />)
     expect(screen.queryByRole("dialog")).toBeNull()
   })
+
+  it("shows a clean breadcrumb instead of the raw markdown file path", () => {
+    render(
+      <DatabaseSidePeek
+        row={{ ...row, relativePath: "Tasks/Write docs.md", categoryPath: ["Backend"] }}
+        databaseTitle="Tasks"
+        body={<p>Note body</p>}
+        onClose={() => {}}
+      />,
+    )
+    expect(screen.getByText("Tasks / Backend")).toBeTruthy()
+    expect(screen.queryByText("Tasks/Write docs.md")).toBeNull()
+  })
+
+  it("docks the side peek flush to the right edge with a resize handle and mode switcher", () => {
+    const onClose = vi.fn()
+    render(<DatabaseSidePeek row={row} onClose={onClose} />)
+    const aside = screen.getByLabelText("Write docs")
+    expect(aside.className).toContain("inset-y-0")
+    expect(aside.className).toContain("right-0")
+    expect(screen.getByRole("separator")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Открыть в другом виде" })).toBeTruthy()
+    fireEvent.click(screen.getByTitle("Закрыть"))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe("DatabaseSidePeek centered focus", () => {

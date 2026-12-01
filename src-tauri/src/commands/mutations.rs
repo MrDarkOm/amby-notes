@@ -1680,7 +1680,6 @@ pub(crate) fn rename_item_inner(
         "rename",
         || rollback_rename_item(&vault, &operation_path, &result),
     )?;
-    let links_rewritten = !recorded.is_empty();
     let mut rewritten: Vec<PathBuf> = recorded.iter().map(|note| note.path.clone()).collect();
     let mut undo_notes = rewritten_notes(recorded);
     // The rename itself is done. Keeping the page's own title in step is best effort: a failure
@@ -1718,8 +1717,9 @@ pub(crate) fn rename_item_inner(
         _ => (Vec::new(), Vec::new()),
     };
     undo_notes.extend(descriptions);
-    // Undoing a rename that rewrote links puts those notes' bytes back (docs/notices.md, section 9).
-    let undo = links_rewritten.then(|| UndoRecord::Rename {
+    // Every rename carries its undo record so workspace Ctrl+Z can revert it even when no links
+    // changed; notes whose links it rewrote get their previous bytes back (docs/notices.md, section 9).
+    let undo = Some(UndoRecord::Rename {
         original_path: path_string(&operation_path),
         primary_path: result.primary_path.clone().unwrap_or_default(),
         path_changes: result.path_changes.clone(),
@@ -1914,6 +1914,12 @@ pub(crate) fn delete_item_locked(
             .cloned()
             .map(|path| (path, PathFingerprint::Missing)),
     );
+    let archive_id = (mode == recycle_bin::DeleteMode::Archive)
+        .then(|| crate::archive::planned_id(&vault, &preview.original_path).ok())
+        .flatten();
+    let delete_snapshot_id = (mode == recycle_bin::DeleteMode::System)
+        .then(|| crate::history::snapshot_before_delete(&vault, &preview.original_path))
+        .flatten();
     let prepared = watcher_state.self_writes.prepare_write(writes);
     let removal = match mode {
         recycle_bin::DeleteMode::System => {
@@ -1940,6 +1946,17 @@ pub(crate) fn delete_item_locked(
     let vault = db.root()?;
     forget_removed_workshops(db, &vault, &preview.original_path);
     let mut outcome = sync_mutation_result(db, &vault, with_removed_root(result, &preview));
+    outcome.mutation.undo = if let Some(archive_id) = archive_id {
+        Some(UndoRecord::Archive {
+            source_path: path_string(&preview.original_path),
+            archive_id,
+        })
+    } else {
+        delete_snapshot_id.map(|snapshot_id| UndoRecord::DeleteSnapshot {
+            source_path: path_string(&preview.original_path),
+            snapshot_id,
+        })
+    };
     if let Some(runtime) = runtime {
         refresh_removed_manifest_projection(db, runtime, &mut outcome);
     }
@@ -2010,6 +2027,12 @@ pub(crate) fn archive_item_locked(
     let vault = db.root()?;
     forget_removed_workshops(db, &vault, &preview.original_path);
     let mut outcome = sync_mutation_result(db, &vault, with_removed_root(result, &preview));
+    if let Some(id) = &archive_id {
+        outcome.mutation.undo = Some(UndoRecord::Archive {
+            source_path: path_string(&preview.original_path),
+            archive_id: id.clone(),
+        });
+    }
     if let Some(runtime) = runtime {
         refresh_removed_manifest_projection(db, runtime, &mut outcome);
     }

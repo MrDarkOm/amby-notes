@@ -221,8 +221,10 @@ export function WorkspaceFocusLayout({
         )
       ) : activeFolder?.type === "folder" ? (
         <FolderView
+          isFocusMode={isFocusMode}
           folder={activeFolder}
           onOpenItem={handleSelect}
+          onOpenInNewTab={handleOpenInNewTab}
           onNewNote={handleNewFileIn}
           onNewFolder={handleNewFolderIn}
           onConvertToNote={handleConvertFolderToNote}

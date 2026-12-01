@@ -202,6 +202,18 @@ pub enum UndoRecord {
         /// SHA-256 of the merged note, when it is one file.
         source_digest: Option<String>,
     },
+    #[serde(rename_all = "camelCase")]
+    Archive {
+        /// Where the archived/deleted item was; it waits in `.amby/archive/` under `archive_id`.
+        source_path: String,
+        archive_id: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    DeleteSnapshot {
+        /// Where the deleted file was; its bytes wait in `.amby/history/` under `snapshot_id`.
+        source_path: String,
+        snapshot_id: String,
+    },
 }
 
 #[derive(Serialize, specta::Type)]
