@@ -208,7 +208,11 @@ fn follow(vault: &Vault, database: &str, working: &str, review: &str, done: &str
     )
     .unwrap();
     // The path has a space, and on Windows backslashes: only the quotes of the guide keep it whole.
-    let append = append[0].replace("PATH", &progress.display().to_string());
+    // The fixture's root is canonical, which on Windows means a `\\?\` prefix that nobody types and
+    // whose doubled backslash a POSIX shell halves.
+    let shown = progress.display().to_string();
+    let shown = shown.strip_prefix(r"\\?\").unwrap_or(&shown);
+    let append = append[0].replace("PATH", shown);
     let taken = fs::read(&note).unwrap();
     for command in [&append, sets[1]] {
         let refused = shell.run(vault, &fill_as(command, &handle, "agent-B"));

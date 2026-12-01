@@ -303,7 +303,7 @@ async function scenario() {
       ),
     )
       .filter((button) => !button.hasAttribute("data-help-target") && !button.disabled)
-      .at(-1)
+      .pop()
   click(await waitFor("the enabled Undo button", () => floating("docEditor.undo")))
   await waitFor(
     "the second card gone from its column",
