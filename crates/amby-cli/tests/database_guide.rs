@@ -201,13 +201,14 @@ fn follow(vault: &Vault, database: &str, working: &str, review: &str, done: &str
     // The other agent can neither add to the task nor hand it over.
     let append = find("db append");
     assert_eq!(append.len(), 1, "{text}");
-    let progress = vault.root.join("progress.txt");
+    let progress = vault.root.join("progress note.txt");
     fs::write(
         &progress,
         "Short note \u{41f}\u{440}\u{438}\u{432}\u{435}\u{442}\n",
     )
     .unwrap();
-    let append = append[0].replace("--file PATH", &format!("--file {}", progress.display()));
+    // The path has a space, and on Windows backslashes: only the quotes of the guide keep it whole.
+    let append = append[0].replace("PATH", &progress.display().to_string());
     let taken = fs::read(&note).unwrap();
     for command in [&append, sets[1]] {
         let refused = shell.run(vault, &fill_as(command, &handle, "agent-B"));

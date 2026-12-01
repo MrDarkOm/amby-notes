@@ -401,7 +401,7 @@ pub fn render(vault_name: &str, manifest: &DatabaseManifest) -> String {
         _ => {}
     }
     steps.push(format!(
-        "Record progress: write the text to a UTF-8 file, then `amby db append {id} HANDLE --file PATH{only_if}`. Text piped from a shell can lose non-English letters on Windows, so use a file."
+        "Record progress: write the text to a UTF-8 file, then `amby db append {id} HANDLE --file \"PATH\"{only_if}` (keep the quotes). Text piped from a shell can lose non-English letters on Windows, so use a file."
     ));
     steps.push(format!(
         "Create a task: `amby db new {id} \"TITLE\"`; `--set \"NAME=VALUE\"` adds values, and the database's defaults apply."

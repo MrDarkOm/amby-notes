@@ -307,6 +307,8 @@ As built (the instructions; the pilot is still planned):
   status, no doubled report, no overwritten file. The guard itself refused nothing in this round (the agents
   stopped by themselves); its refusals are proven by tests. One agent chose the name `B`, which is not unique.
 - The menu item is checked natively on macOS in both languages: the clipboard equals what `amby db guide` prints.
+- First Windows CI run (2026-12-01): the guide's `--file PATH` had no quotes, so a POSIX shell on Windows ate the
+  backslashes of the path. The guide now says `--file "PATH"`; the end-to-end test uses a path with a space.
 - Not done: five real tasks of the owner, and a Windows run.
 
 - Pilot: the owner runs five real tasks with at least two agents at once. The measures: no wrong

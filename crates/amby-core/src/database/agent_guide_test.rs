@@ -136,7 +136,7 @@ fn an_english_board_names_the_workflow_by_its_groups() {
     assert!(
         commands
             .iter()
-            .any(|c| c == "amby db append DB1 HANDLE --file PATH"),
+            .any(|c| c == r#"amby db append DB1 HANDLE --file "PATH""#),
         "{text}"
     );
     assert!(
@@ -234,7 +234,7 @@ fn a_database_without_status_gets_a_general_guide() {
     assert!(
         commands
             .iter()
-            .any(|c| c == "amby db append DB1 HANDLE --file PATH"),
+            .any(|c| c == r#"amby db append DB1 HANDLE --file "PATH""#),
         "{text}"
     );
     assert!(
@@ -542,7 +542,7 @@ fn no_command_addresses_a_note_by_its_title_except_new_and_nothing_pipes_text() 
             "{text}"
         );
         assert!(
-            commands.contains(&"amby db append DB1 HANDLE --file PATH".to_owned()),
+            commands.contains(&r#"amby db append DB1 HANDLE --file "PATH""#.to_owned()),
             "{text}"
         );
         assert!(text.contains("Windows") && text.contains("UTF-8"), "{text}");
@@ -623,7 +623,7 @@ fn a_session_property_binds_the_task_to_the_agent_that_took_it() {
         assert!(commands.contains(&take), "{name}: {text}");
         assert!(
             commands.contains(&format!(
-                r#"amby db append DB1 HANDLE --file PATH --only-if "{name}=AGENT""#
+                r#"amby db append DB1 HANDLE --file "PATH" --only-if "{name}=AGENT""#
             )),
             "{text}"
         );
