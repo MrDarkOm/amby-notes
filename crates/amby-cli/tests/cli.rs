@@ -55,6 +55,52 @@ fn uncached_vault_supports_reading_search_links_and_tags_without_writes() {
 }
 
 #[test]
+fn view_formats_a_note_without_changing_its_source() {
+    let vault = tempfile::tempdir().unwrap();
+    let root = vault.path();
+    let original = "\u{feff}---\r\namby-title: Preview\r\n---\r\n# Heading\r\n\r\n- [x] **Done**\r\n\r\n\x1b[31m";
+    let note = root.join("One.md");
+    fs::write(&note, original).unwrap();
+    let command = || {
+        let mut client = cli(root);
+        client.arg("--vault").arg(root).args(["view", "Preview"]);
+        client
+    };
+    let preview = command().output().unwrap();
+    assert!(preview.status.success());
+    assert_eq!(
+        String::from_utf8(preview.stdout).unwrap(),
+        "▸ Heading\n\n• [✓] Done\n\n�[31m\n"
+    );
+    let envelope = json(command().arg("--json").output().unwrap());
+    assert_eq!(envelope["data"]["content"], original);
+    assert_eq!(fs::read(note).unwrap(), original.as_bytes());
+    assert!(!root.join(".amby").exists());
+}
+
+#[test]
+fn view_accepts_an_absolute_markdown_path_and_preserves_line_breaks() {
+    let vault = tempfile::tempdir().unwrap();
+    let note = vault.path().join("Light novels.md");
+    fs::write(&note, "First title\nSecond title\n").unwrap();
+    let preview = cli(vault.path()).arg("view").arg(&note).output().unwrap();
+    assert!(preview.status.success());
+    assert_eq!(preview.stdout, b"First title\nSecond title\n");
+
+    let other_vault = tempfile::tempdir().unwrap();
+    let reply = json(
+        cli(vault.path())
+            .arg("--vault")
+            .arg(other_vault.path())
+            .args(["--json", "view"])
+            .arg(note)
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(reply["error"]["code"], "accessDenied");
+}
+
+#[test]
 fn remembered_vaults_and_ambiguity_have_a_machine_readable_contract() {
     let app = tempfile::tempdir().unwrap();
     let vault = tempfile::tempdir().unwrap();

@@ -13,6 +13,7 @@ exit codes, vault selection and MCP configuration.
 - [db.rs](src/db.rs) parses `amby db` (`list`, `show`, `guide`, `cat`, `append` (`--only-if`), `rows`, `new`, `create`, `view add`, `set`, `link`) and prints; every lookup, check and write is in [vault_tools](../amby-core/src/vault_tools/database_new.rs) of `amby-core` (`guide` prints the text of [database_guide.rs](../amby-core/src/vault_tools/database_guide.rs), a read).
 - [busy.rs](src/busy.rs) waits for the vault's lease and decides when the desktop is asked.
 - [edit.rs](src/edit.rs) reads payloads and renders previews for [the shared note writer](../amby-core/src/note_edit.rs).
+- [terminal_markdown.rs](src/terminal_markdown.rs) renders Markdown for `amby view`, and [terminal_viewer.rs](src/terminal_viewer.rs) displays it in an interactive terminal. [main.rs](src/main.rs) reads absolute Markdown paths directly or within an explicit vault.
 - Tool schemas and the shared read dispatch live in `amby-core` ([tool_set](../amby-core/src/tool_set/mod.rs)); the desktop AI panel uses the same definitions. The CLI files below re-export them and keep the dispatch that needs the CLI (writes, local desktop IPC, `open_in_amby`).
 - [mcp_tools.rs](src/mcp_tools.rs) dispatches scoped operations, including property and deletion tools. See the [MCP tools contract](../../docs/mcp.md).
 - [mcp_extra.rs](src/mcp_extra.rs) holds the hygiene, attachment, template, daily-note, property order and bulk tools and the prompts.

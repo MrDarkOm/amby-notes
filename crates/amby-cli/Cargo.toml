@@ -13,11 +13,17 @@ path = "src/main.rs"
 [dependencies]
 amby-core = { path = "../amby-core" }
 base64 = "0.22"
+crossterm = "0.29"
 dirs = "7"
+pulldown-cmark = { version = "0.13", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 similar = "2"
 tokio = { version = "1", features = ["rt", "net", "time"] }
+unicode-width = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_System_Console"] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -9,10 +9,12 @@ mod mcp;
 mod mcp_extra;
 mod mcp_notes;
 mod mcp_tools;
+mod terminal_markdown;
+mod terminal_viewer;
 
 use std::env;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -405,6 +407,12 @@ fn vault_list(options: &Options) -> Output {
 
 fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
     use Command::*;
+    if let View(reference) = &command {
+        let path = Path::new(reference);
+        if path.is_absolute() {
+            return read_absolute_note(path, options);
+        }
+    }
     let root = match command {
         Help => {
             let heading = if ru {
@@ -414,7 +422,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             };
             let text = format!(
                 "{heading}: amby [--vault PATH] [--json] COMMAND\n\
-                \n  vault list | vault use PATH\n  ls [FOLDER]\n  cat NOTE\n  search [QUERY] [--tag TAG]... [--property NAME[=VALUE]]... [--folder FOLDER] [--limit N]\n\
+                \n  vault list | vault use PATH\n  ls [FOLDER]\n  cat NOTE | view NOTE\n  search [QUERY] [--tag TAG]... [--property NAME[=VALUE]]... [--folder FOLDER] [--limit N]\n\
                 \x20 links NOTE | backlinks NOTE\n  tags\n  open NOTE\n  new PATH | append NOTE | write NOTE [--file PATH] [--dry-run]\n\
                 \x20 prop list NOTE\n  prop set NOTE NAME [VALUE]... [--type TYPE]\n  prop style NOTE NAME [--type TYPE] [--icon ICON] [--settings JSON]\n\
                 \x20 prop rename NOTE NAME NEW_NAME | prop delete NOTE NAME | prop order NOTE NAME...\n\
@@ -649,6 +657,43 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
     Ok(Output::new(json!(result), text))
 }
 
+fn read_absolute_note(path: &Path, options: &Options) -> Result<Output, Error> {
+    use amby_core::vault::scan::is_markdown;
+
+    if !is_markdown(path) {
+        return Err("notFound".into());
+    }
+    let canonical = path.canonicalize().map_err(|error| match error.kind() {
+        io::ErrorKind::NotFound => "notFound",
+        io::ErrorKind::PermissionDenied => "accessDenied",
+        _ => "unavailable",
+    })?;
+    if !canonical.is_file() || !is_markdown(&canonical) {
+        return Err("notFound".into());
+    }
+    if options.vault.is_some() {
+        let root = selected_root(options)?;
+        let reference = canonical
+            .strip_prefix(&root)
+            .map(normalize_rel_path)
+            .map_err(|_| "accessDenied")?;
+        visible_note(&root, &reference)?;
+        return run_read(Command::View(reference), &ReadVault::open(&root)?, options);
+    }
+
+    let content = fs::read_to_string(canonical).map_err(|_| "unavailable")?;
+    let note = amby_core::frontmatter::parse_markdown(&content);
+    let title = note.display_title.as_deref().unwrap_or_else(|| {
+        path.file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or_default()
+    });
+    Ok(Output::new(
+        json!({ "note": { "id": note.note_id(), "title": title, "path": path }, "content": content }),
+        content,
+    ))
+}
+
 fn request_desktop(root: &Path, action: Action) -> Result<Payload, Error> {
     let profile = config::app_data()?;
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -690,7 +735,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
         options,
     );
     match command {
-        Command::Cat(reference) => {
+        Command::Cat(reference) | Command::View(reference) => {
             let note = choose_note(vault, &reference)?;
             let path = relative(root, &note.path)?;
             let content =
@@ -1175,6 +1220,7 @@ fn main() -> ExitCode {
         .find_map(|key| env::var(key).ok().filter(|locale| !locale.is_empty()))
         .is_some_and(|locale| locale.split(['_', '-', '.']).next() == Some("ru"));
     let is_mcp = matches!(command, Ok(Command::Mcp));
+    let is_view = matches!(command, Ok(Command::View(_)));
     let result = match command {
         Ok(Command::Mcp) => selected_root(&options)
             .map_err(Error::from)
@@ -1199,6 +1245,22 @@ fn main() -> ExitCode {
                     &mut out,
                     json!({ "schemaVersion": 1, "ok": true, "data": reply.data }),
                 )
+            } else if is_view {
+                let interactive = out.is_terminal()
+                    && io::stdin().is_terminal()
+                    && env::var_os("TERM").is_none_or(|value| value != "dumb");
+                let terminal = interactive
+                    .then(terminal_markdown::TerminalColor::enable)
+                    .flatten();
+                let color = terminal.is_some()
+                    && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
+                let rendered = terminal_markdown::render(&reply.text, color);
+                if interactive {
+                    let title = reply.data["note"]["title"].as_str().unwrap_or_default();
+                    terminal_viewer::open(&mut out, title, &rendered, ru)
+                } else {
+                    out.write_all(rendered.as_bytes())
+                }
             } else {
                 out.write_all(reply.text.as_bytes())
             };

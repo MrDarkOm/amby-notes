@@ -41,6 +41,8 @@ amby vault list
 amby vault use /path/to/vault
 amby ls Projects
 amby cat 'Projects/Meeting.md'
+amby view 'Projects/Meeting.md'
+amby view 'D:\Vault\Amby\Light novels.md'
 amby search --json 'meeting agenda'
 amby search --tag work --property status=active --folder Projects
 amby links 'Meeting'
@@ -74,6 +76,17 @@ one item of a list, to equal `VALUE`. Names and values ignore case in every scri
 so `статус` finds `Статус`. `--folder` keeps the notes inside one visible
 folder, and `--limit` caps the results (50 by default). A search needs a query or a
 filter.
+
+`view NOTE` opens a full-screen, read-only Markdown viewer in an interactive
+terminal. Use the arrow keys, Page Up, Page Down, Home and End to scroll. Press
+Ctrl+X, Q or Escape to exit. Line breaks in the note are displayed as written.
+It accepts the same vault references as `cat` and also accepts an absolute
+Markdown path. An absolute path works without selecting a vault. If you also
+pass `--vault`, the file must be visible inside that vault.
+Redirected output and `TERM=dumb` produce plain formatted text. A nonempty
+`NO_COLOR` disables color. `--json` returns note metadata and source. For a
+standalone file the path is absolute and the ID is null if the file has no
+trusted Amby ID.
 
 `open` asks the desktop app to navigate to the note through its regular vault
 activation and save flow. The CLI reports successful dispatch. Set

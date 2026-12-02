@@ -2,6 +2,8 @@
 
 ## New
 
+- **Read formatted notes in the terminal.** `amby view NOTE` opens a full-screen Markdown viewer with scrolling and accepts absolute file paths.
+
 - **Agents name things instead of IDs.** `set_database_value` takes the names of a database, row, property and option, plain values, and `expectedValue`, so only one agent can take a task.
 - **Agents read rows by names.** `query_database` filters (`where`) and orders (`sort`) by property names, shows values as a person reads them, and gives every row a short handle.
 

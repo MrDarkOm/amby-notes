@@ -9,6 +9,7 @@ pub enum Command {
     VaultUse(PathBuf),
     List(String),
     Cat(String),
+    View(String),
     Search(Option<String>),
     Links { note: String, incoming: bool },
     Tags,
@@ -436,6 +437,7 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 ["ls"] => Ok(List(String::new())),
                 ["ls", _] => Ok(List(text(&args[1])?)),
                 ["cat", _] => Ok(Cat(text(&args[1])?)),
+                ["view", _] => Ok(View(text(&args[1])?)),
                 ["search"] => Ok(Search(None)),
                 ["search", _] => Ok(Search(Some(text(&args[1])?))),
                 [direction @ ("links" | "backlinks"), _] => Ok(Links {
