@@ -13,12 +13,16 @@ pub enum Command {
     List(String),
     Cat(String),
     View(String),
+    Outline(String),
+    Section { note: String, heading: String },
     History(History),
     Search(Option<String>),
     Links { note: String, incoming: bool },
     Tags,
     Open(String),
     Edit { kind: EditKind, note: String },
+    InteractiveEdit(String),
+    Patch(String),
     Rename { path: String, name: String },
     Move { path: String, folder: String },
     Archive(String),
@@ -180,6 +184,12 @@ pub struct Options {
     /// `db view add`: the layout, and the property that splits the view into columns.
     pub layout: Option<String>,
     pub group: Option<String>,
+    /// `section`: 1-based occurrence of a repeated heading.
+    pub occurrence: Option<usize>,
+    /// `patch`: exact body fragment to replace, replacement text, and replace-all switch.
+    pub old: Option<String>,
+    pub new: Option<String>,
+    pub all: bool,
 }
 
 #[derive(Debug)]
@@ -197,6 +207,8 @@ enum Problem {
     BulkConfirmation,
     FileWithTemplate,
     FileWithValue,
+    FileWithNew,
+    MissingOld,
     InvalidArguments,
 }
 
@@ -228,6 +240,8 @@ impl ParseError {
             MissingBulkFilter | BulkConfirmation => ("missingRequiredFlag", None),
             FileWithTemplate => ("conflictingFlags", None),
             FileWithValue => ("conflictingArguments", Some("--file")),
+            FileWithNew => ("conflictingFlags", Some("--file")),
+            MissingOld => ("missingRequiredFlag", Some("--old")),
             InvalidArguments => return serde_json::Map::new(),
         };
         let mut detail = serde_json::Map::from_iter([
@@ -319,6 +333,14 @@ impl ParseError {
             FileWithValue => (
                 "Use either --file or a positional cell value.".to_owned(),
                 "Укажите либо --file, либо значение ячейки в аргументе.".to_owned(),
+            ),
+            FileWithNew => (
+                "Use either --new or --file.".to_owned(),
+                "Укажите один параметр: --new или --file.".to_owned(),
+            ),
+            MissingOld => (
+                "Give patch an exact fragment with --old.".to_owned(),
+                "Укажите заменяемый фрагмент через --old.".to_owned(),
             ),
             InvalidArguments => return None,
         };
@@ -413,6 +435,7 @@ impl Options {
             Yes => self.yes = true,
             NoLink => self.no_link = true,
             Duplicate => self.duplicate = true,
+            All => self.all = true,
             AllowWrite => {
                 self.write_access = Some(match value {
                     None => WriteAccess::Vault,
@@ -464,6 +487,12 @@ impl Options {
                     }
                     Layout => self.layout = Some(value),
                     Group if !value.trim().is_empty() => self.group = Some(value),
+                    Occurrence => {
+                        self.occurrence =
+                            Some(value.parse().ok().filter(|n| *n >= 1).ok_or_else(invalid)?);
+                    }
+                    Old if !value.is_empty() => self.old = Some(value),
+                    New => self.new = Some(value),
                     _ => return Err(invalid()),
                 }
             }
@@ -486,6 +515,10 @@ impl Options {
             }
             Command::Bulk(_) if self.dry_run == self.yes => Err(Problem::BulkConfirmation),
             Command::Bulk(_) if !filters && self.query.is_none() => Err(Problem::MissingBulkFilter),
+            Command::Patch(_) if self.old.is_none() => Err(Problem::MissingOld),
+            Command::Patch(_) if self.new.is_some() && self.file.is_some() => {
+                Err(Problem::FileWithNew)
+            }
             _ => Ok(()),
         }
     }
@@ -532,7 +565,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> (Options, Result<Comma
     let mut problem = None;
     while let Some(arg) = args.next() {
         let encoded = arg.as_encoded_bytes();
-        if positional_only || !encoded.starts_with(b"-") {
+        if positional_only || encoded == b"-" || !encoded.starts_with(b"-") {
             positional.push(arg);
             continue;
         }
@@ -661,6 +694,11 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 ["ls", _] => Ok(List(text(&args[1])?)),
                 ["cat", _] => Ok(Cat(text(&args[1])?)),
                 ["view", _] => Ok(View(text(&args[1])?)),
+                ["outline", note] => Ok(Outline((*note).into())),
+                ["section", note, heading] => Ok(Section {
+                    note: (*note).into(),
+                    heading: (*heading).into(),
+                }),
                 ["history", "list", note] => Ok(History(self::History::List {
                     note: (*note).into(),
                 })),
@@ -692,6 +730,8 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                     kind: EditKind::Write,
                     note: (*note).to_owned(),
                 }),
+                ["edit", note] => Ok(InteractiveEdit((*note).to_owned())),
+                ["patch", note] => Ok(Patch((*note).to_owned())),
                 ["rename", path, name] => Ok(Rename {
                     path: (*path).into(),
                     name: (*name).into(),

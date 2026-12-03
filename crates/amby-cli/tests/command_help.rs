@@ -83,6 +83,30 @@ fn localized_help_resolves_overview_groups_and_commands() {
             "db view add",
             "--layout",
         ),
+        (
+            vec!["outline", "--help", "--lang=en"],
+            vec!["help", "outline", "--lang=ru"],
+            "outline",
+            "NOTE",
+        ),
+        (
+            vec!["section", "--help", "--lang=en"],
+            vec!["help", "section", "--lang=ru"],
+            "section",
+            "--occurrence N",
+        ),
+        (
+            vec!["edit", "--help", "--lang=en"],
+            vec!["help", "edit", "--lang=ru"],
+            "edit",
+            "--dry-run",
+        ),
+        (
+            vec!["patch", "--help", "--lang=en"],
+            vec!["help", "patch", "--lang=ru"],
+            "patch",
+            "--old TEXT",
+        ),
     ] {
         let en = vault.ok(&english);
         let ru = vault.ok(&russian);

@@ -64,8 +64,10 @@ impl Error {
     fn exit_code(&self) -> u8 {
         match self.code {
             "usage" | "invalidArguments" | "vaultRequired" => 2,
-            "vaultNotFound" | "notFound" | "propertyNotFound" | "unknownTemplate" => 3,
-            "ambiguousNote" | "ambiguousProperty" | "ambiguousDatabase" | "ambiguousTemplate" => 4,
+            "vaultNotFound" | "notFound" | "propertyNotFound" | "unknownTemplate"
+            | "headingNotFound" | "textNotFound" => 3,
+            "ambiguousNote" | "ambiguousProperty" | "ambiguousDatabase" | "ambiguousTemplate"
+            | "headingNotUnique" | "textNotUnique" => 4,
             "accessDenied" | "outsideWriteScope" => 5,
             "alreadyExists" | "revisionConflict" | "mutationConflict" | "rowExists"
             | "valueChanged" | "unreadableValue" => 6,
@@ -215,8 +217,32 @@ impl Error {
                 "Не удалось обратиться к истории заметки.",
             ),
             "resultTooLarge" => (
-                "The saved version is too large to show.",
-                "Сохранённая версия слишком велика для просмотра.",
+                "The content is too large to show.",
+                "Содержимое слишком велико для просмотра.",
+            ),
+            "headingNotFound" => (
+                "No heading matches that text in this note.",
+                "В этой заметке нет подходящего заголовка.",
+            ),
+            "headingNotUnique" => (
+                "Several headings match that text. Pick one with --occurrence N.",
+                "Этому тексту соответствует несколько заголовков. Выберите нужный через --occurrence N.",
+            ),
+            "textNotFound" => (
+                "The text passed to --old was not found in the note body.",
+                "Текст из --old не найден в теле заметки.",
+            ),
+            "textNotUnique" => (
+                "The text passed to --old matches several places. Give more context or pass --all.",
+                "Текст из --old встречается несколько раз. Уточните фрагмент или добавьте --all.",
+            ),
+            "editorUnavailable" => (
+                "No editor could be launched. Set VISUAL or EDITOR.",
+                "Не удалось запустить редактор. Задайте переменную VISUAL или EDITOR.",
+            ),
+            "editorFailed" => (
+                "The editor exited with an error. Changes were not saved.",
+                "Редактор завершился с ошибкой. Изменения не сохранены.",
             ),
             "unknownOption" => (
                 "The property has no such option. Choose one of these:",
@@ -422,6 +448,9 @@ fn vault_list(options: &Options) -> Output {
 fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
     use Command::*;
     if let View(reference) = &command {
+        if reference == "-" {
+            return read_stdin_note();
+        }
         let path = Path::new(reference);
         if path.is_absolute() {
             return read_absolute_note(path, options);
@@ -502,6 +531,42 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             .clone()
             .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
         return Ok(Output::new(json!(result), text));
+    }
+    if let InteractiveEdit(note) = command {
+        let path = if visible_note(&root, &note.replace('\\', "/")).is_ok() {
+            note
+        } else {
+            let vault = ReadVault::open(&root)?;
+            relative(&root, &choose_note(&vault, &note)?.path)?
+        };
+        let result = edit::interactive(&root, &path, options.dry_run)?;
+        let text = result
+            .diff
+            .clone()
+            .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
+        return Ok(Output::new(json!(result), text));
+    }
+    if let Patch(note) = command {
+        let path = if visible_note(&root, &note.replace('\\', "/")).is_ok() {
+            note
+        } else {
+            let vault = ReadVault::open(&root)?;
+            relative(&root, &choose_note(&vault, &note)?.path)?
+        };
+        let old = options.old.as_deref().ok_or("usage")?;
+        let new_text = match &options.new {
+            Some(text) => text.clone(),
+            None => edit::read_input(options.file.as_deref())?,
+        };
+        let (result, replacements) =
+            edit::patch(&root, &path, old, &new_text, options.all, options.dry_run)?;
+        let mut data = json!(result);
+        data["replacements"] = json!(replacements);
+        let text = result
+            .diff
+            .clone()
+            .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
+        return Ok(Output::new(data, text));
     }
     if let Delete(path) = &command {
         let request = Mutation::Delete { path: path.clone() };
@@ -693,6 +758,19 @@ fn read_absolute_note(path: &Path, options: &Options) -> Result<Output, Error> {
     ))
 }
 
+fn read_stdin_note() -> Result<Output, Error> {
+    let content = edit::read_input(None)?;
+    let note = amby_core::frontmatter::parse_markdown(&content);
+    let title = note
+        .display_title
+        .clone()
+        .unwrap_or_else(|| amby_core::vault::scan::title_for(Path::new(""), &note.body));
+    Ok(Output::new(
+        json!({ "note": { "id": note.note_id(), "title": title, "path": "-" }, "content": content }),
+        content,
+    ))
+}
+
 fn request_desktop(root: &Path, action: Action) -> Result<Payload, Error> {
     let profile = config::app_data()?;
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -743,6 +821,36 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                 json!({ "note": note_json(root, &note)?, "content": content }),
                 content,
             ))
+        }
+        Command::Outline(reference) => {
+            let note = choose_note(vault, &reference)?;
+            let path = relative(root, &note.path)?;
+            let outline = amby_core::note_outline::outline(root, &path)?;
+            let text = outline["headings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|heading| {
+                    let line = heading["line"].as_u64().unwrap_or(0);
+                    let level = heading["level"].as_u64().unwrap_or(1) as usize;
+                    let title = heading["text"].as_str().unwrap_or_default();
+                    let hashes = "#".repeat(level);
+                    if title.is_empty() {
+                        format!("{line}\t{hashes}\n")
+                    } else {
+                        format!("{line}\t{hashes} {}\n", stdout_field(title))
+                    }
+                })
+                .collect();
+            Ok(Output::new(outline, text))
+        }
+        Command::Section { note, heading } => {
+            let note = choose_note(vault, &note)?;
+            let path = relative(root, &note.path)?;
+            let section =
+                amby_core::note_outline::section(root, &path, &heading, options.occurrence)?;
+            let text = section["content"].as_str().unwrap_or_default().to_owned();
+            Ok(Output::new(section, text))
         }
         Command::Orphans | Command::Unresolved => {
             let limit = options.limit.unwrap_or(1000);
@@ -1266,10 +1374,10 @@ fn main() -> ExitCode {
                     json!({ "schemaVersion": 1, "ok": true, "data": reply.data }),
                 )
             } else if is_view {
-                let interactive = out.is_terminal()
-                    && io::stdin().is_terminal()
-                    && env::var_os("TERM").is_none_or(|value| value != "dumb");
-                let terminal = interactive
+                let tty_out =
+                    out.is_terminal() && env::var_os("TERM").is_none_or(|value| value != "dumb");
+                let interactive = tty_out && io::stdin().is_terminal();
+                let terminal = tty_out
                     .then(terminal_markdown::TerminalColor::enable)
                     .flatten();
                 let color = terminal.is_some()

@@ -46,6 +46,10 @@ pub enum Flag {
     Kind,
     Layout,
     Group,
+    Occurrence,
+    Old,
+    New,
+    All,
 }
 
 pub struct FlagSpec {
@@ -168,6 +172,18 @@ pub const FLAGS: &[FlagSpec] = &[
     flag!(Group, "--group", None, "NAME", Once,
         "Group the view by this property.",
         "Группирует представление по свойству."),
+    flag!(Occurrence, "--occurrence", None, "N", Once,
+        "Pick the Nth matching heading (1-based).",
+        "Выбирает N-е совпадение заголовка (нумерация с 1)."),
+    flag!(Old, "--old", None, "TEXT", Once,
+        "Exact body fragment to replace.",
+        "Точный фрагмент текста в теле заметки для замены."),
+    flag!(New, "--new", None, "TEXT", Once,
+        "Replacement text (empty string deletes the match).",
+        "Новый текст замены (пустая строка удаляет совпадение)."),
+    flag!(All, "--all", None, "", Switch,
+        "Replace every occurrence in the note body.",
+        "Заменяет все совпадения в теле заметки."),
 ];
 
 pub const GLOBAL_FLAGS: &[Flag] = &[
@@ -251,10 +267,18 @@ pub const COMMANDS: &[CommandSpec] = &[
         "Print the exact Markdown source of a note.",
         "Выводит исходный Markdown без изменений.",
         "cat \"Meeting\"", "cat \"Projects/Meeting.md\" --json"),
-    command!("view", Some("NOTE"), [Props], Some(Group::ReadNotes),
-        "Read a Markdown note in the terminal. Accepts an absolute Markdown path.",
-        "Показывает Markdown-заметку в терминале. Принимает абсолютный путь к Markdown-файлу.",
-        "view \"Meeting\"", "view \"D:\\Vaults\\Notes\\Meeting.md\""),
+    command!("view", Some("NOTE|-"), [Props], Some(Group::ReadNotes),
+        "Read a Markdown note, absolute path, or stdin ('-') in the terminal.",
+        "Показывает Markdown-заметку, файл по абсолютному пути или ввод из stdin («-») в терминале.",
+        "view \"Meeting\"", "section \"Meeting\" \"Plan\" | amby view -"),
+    command!("outline", Some("NOTE"), [], Some(Group::ReadNotes),
+        "List headings of a note with 1-based line numbers.",
+        "Показывает заголовки заметки с номерами строк (с 1).",
+        "outline \"Meeting\"", "outline \"Projects/Meeting.md\" --json"),
+    command!("section", Some("NOTE HEADING"), [Occurrence], Some(Group::ReadNotes),
+        "Print one heading section of a note.",
+        "Выводит один раздел заметки по заголовку.",
+        "section \"Meeting\" \"Plan\"", "section \"Meeting\" \"Notes\" --occurrence=2 --json"),
     command!("search", Some("[QUERY]"), [Tag, Property, Folder, Limit], Some(Group::ReadNotes),
         "Find notes by text and filters. Provide a query or a filter.",
         "Ищет заметки по тексту и фильтрам. Укажите запрос или фильтр.",
@@ -303,6 +327,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         "Replace a note body while keeping its frontmatter. A changed note gets a history snapshot.",
         "Заменяет тело заметки, сохраняя frontmatter. Перед изменением сохраняется версия.",
         "write \"Meeting\" --file draft.md --dry-run", "write \"Meeting\" --file draft.md"),
+    command!("edit", Some("NOTE"), [DryRun], Some(Group::WriteNotes),
+        "Open a note body in VISUAL or EDITOR and commit safely while preserving frontmatter.",
+        "Открывает тело заметки в VISUAL или EDITOR и безопасно сохраняет изменения, не затрагивая frontmatter.",
+        "edit \"Meeting\"", "edit \"Projects/Meeting.md\" --dry-run"),
+    command!("patch", Some("NOTE"), [Old, New, File, All, DryRun], Some(Group::WriteNotes),
+        "Replace an exact fragment in a note body using --old with --new, --file, or stdin.",
+        "Заменяет точный фрагмент в теле заметки: укажите --old и --new, --file или ввод через stdin.",
+        "patch \"Meeting\" --old \"Draft\" --new \"Final\" --dry-run", "patch \"Meeting\" --old \"TODO\" --new \"DONE\" --all"),
     command!("rename", Some("PATH NAME"), [DryRun], Some(Group::ManageFiles),
         "Rename an item and update its links.",
         "Переименовывает файл или папку и обновляет ссылки.",
@@ -537,9 +569,13 @@ fn arguments(out: &mut String, synopsis: &str, ru: bool, color: bool) {
             continue;
         }
         let description = match name {
-            "NOTE" => (
-                "Note path, title, or Amby ID.",
-                "Путь, заголовок или Amby ID заметки.",
+            "NOTE" | "NOTE|-" => (
+                "Note path, title, or Amby ID (or '-' for stdin in view).",
+                "Путь, заголовок или Amby ID заметки (или «-» для stdin в view).",
+            ),
+            "HEADING" => (
+                "Heading text to match (case-insensitive, leading # optional).",
+                "Текст заголовка для поиска (без учёта регистра, ведущие # необязательны).",
             ),
             "VERSION" => (
                 "Version ID from amby history list.",
@@ -793,7 +829,7 @@ fn overview(ru: bool, color: bool) -> String {
     }
     let _ = writeln!(
         out,
-        "{}: AMBY_VAULT, AMBY_LOCK_WAIT_MS, AMBY_APP_DATA_DIR, AMBY_DESKTOP_BIN, AMBY_LANG, NO_COLOR",
+        "{}: AMBY_VAULT, AMBY_LOCK_WAIT_MS, AMBY_APP_DATA_DIR, AMBY_DESKTOP_BIN, AMBY_LANG, VISUAL, EDITOR, NO_COLOR",
         accent(localized(("Environment", "Переменные среды"), ru), color)
     );
     let _ = writeln!(

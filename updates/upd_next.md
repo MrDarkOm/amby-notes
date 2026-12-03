@@ -10,6 +10,8 @@
 
 - **Browse and restore note history from the terminal.** `amby history list NOTE`, `amby history show NOTE VERSION`, and `amby history restore NOTE VERSION [--dry-run]` inspect saved snapshots read-only, verify that the version belongs to the note, snapshot current text before restoring, and delegate to desktop Amby when it holds the vault lease.
 
+- **Edit notes interactively or patch fragments and sections from the terminal.** `amby edit NOTE` opens the note body in `$VISUAL` / `$EDITOR` and commits through the shared writer while preserving BOM and frontmatter, skipping no-op edits, taking a `cli-edit` history snapshot, and refusing concurrent overwrites (`revisionConflict`). `amby outline NOTE` lists headings, `amby section NOTE HEADING [--occurrence N]` prints one section (pipeable into `amby view -`), and `amby patch NOTE --old TEXT [--new TEXT | --file PATH] [--all] [--dry-run]` replaces exact body fragments using the same rules as MCP `edit_note`.
+
 - **Delete database rows and set long text from the terminal.** `amby db delete DB ROW` moves the row to the system trash and supports `--dry-run`. `amby db set --file` reads a cell value from a UTF-8 file and uses the existing guards.
 
 - **Agents name things instead of IDs.** `set_database_value` takes the names of a database, row, property and option, plain values, and `expectedValue`, so only one agent can take a task.

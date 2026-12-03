@@ -59,6 +59,8 @@ amby ls Projects
 amby cat 'Projects/Meeting.md'
 amby view 'Projects/Meeting.md'
 amby view 'D:\Vault\Amby\Light novels.md'
+amby outline 'Projects/Meeting.md'
+amby section 'Projects/Meeting.md' 'Plan' | amby view -
 amby history list 'Meeting'
 amby history restore 'Meeting' 01JC0000000000000000000001 --dry-run
 amby search --json 'meeting agenda'
@@ -129,23 +131,33 @@ so `статус` finds `Статус`. `--folder` keeps the notes inside one vi
 folder, and `--limit` caps the results (50 by default). A search needs a query or a
 filter.
 
-`view NOTE [--props]` opens a full-screen, read-only Markdown viewer in an interactive
+`view NOTE|- [--props]` opens a full-screen, read-only Markdown viewer in an interactive
 terminal. Use the arrow keys or `j`/`k` to scroll, Page Up/Page Down or `b`/Space
 to page, Ctrl+U/Ctrl+D to move by half a page, and Home/End or `g`/`G` to jump
 to the start/end. Press `/` and enter a case-sensitive query to find and highlight
 text. Use `n`/`N` to move between matches. Ctrl+X, `q` or Escape exits, with
 `й` and Ctrl+Ч available on a Russian keyboard. The footer shows the visible
 line range and progress through the note.
-It accepts the same vault references as `cat` and also accepts an absolute
-Markdown path. An absolute path works without selecting a vault. If you also
-pass `--vault`, the file must be visible inside that vault.
+It accepts the same vault references as `cat`, an absolute Markdown path, or `-`
+to render UTF-8 Markdown from stdin (for example `amby section NOTE HEADING | amby view -`).
+An absolute path or `-` works without selecting a vault. If you pass `--vault` with
+an absolute path, the file must be visible inside that vault.
 `--props` shows frontmatter as an indented YAML block above the body.
 Redirected output and `TERM=dumb` produce plain formatted text. Formatted output,
 including redirected `view`, replaces invisible Unicode format controls in the
 body with `�`. The interactive title escapes them visibly. A nonempty
 `NO_COLOR` disables Markdown colors. `--json` returns note metadata and source. For a
-standalone file the path is absolute and the ID is null if the file has no
+standalone file the path is absolute (or `"-"` for stdin) and the ID is null if the file has no
 trusted Amby ID.
+
+`outline NOTE` lists ATX headings (`#`–`######`) outside frontmatter and fenced
+code blocks with 1-based line numbers (`line<TAB>### Heading` in text mode, or
+`path`, `headings`, `total` and `lines` in `--json`). `section NOTE HEADING [--occurrence N]`
+prints the exact Markdown text of one heading section up to the next heading of
+the same or a higher level (case-insensitive, leading `#` optional). Both are
+strictly read-only and share `amby-core`'s rules with MCP (`get_outline` /
+`read_section`). A missing heading returns `headingNotFound` (exit 3); a repeated
+heading without `--occurrence N` returns `headingNotUnique` (exit 4).
 
 Tab-separated output keeps the same debug escapes for quotes, backslashes,
 control characters and nonprinting Unicode when redirected. On a terminal,
@@ -165,17 +177,35 @@ printf '# Meeting notes\n' | amby new 'Projects/Meeting'
 printf 'Decisions\n' | amby append 'Projects/Meeting.md'
 amby write 'Projects/Meeting.md' --file new-body.md --dry-run
 amby write 'Projects/Meeting.md' --file new-body.md
+amby edit 'Projects/Meeting.md'
+amby patch 'Projects/Meeting.md' --old 'Draft' --new 'Final' --dry-run
+amby patch 'Projects/Meeting.md' --old 'TODO' --new 'DONE' --all
 ```
 
-All three commands take UTF-8 from stdin or `--file`. A new note takes a
+`new`, `append` and `write` take UTF-8 from stdin or `--file`. A new note takes a
 vault-relative path in an existing folder, adds `.md` when needed, and creates
 a new `amby-id`. It fails if that path already exists or if the supplied source
-has an `amby-id`. Use `append` or `write` with a path, title, or ID for an
+has an `amby-id`. Use `append`, `write`, `edit` or `patch` with a path, title, or ID for an
 existing note. `append` begins on a new line when the source ends without one.
 `write` replaces the Markdown body and expects input without a frontmatter
 header. A complete existing envelope and BOM are kept byte for byte. Inserted
 lines use the original body’s line-ending convention, or the envelope’s
 convention when the body has no line endings.
+
+`edit NOTE [--dry-run]` opens the note's Markdown body in `$VISUAL` (or `$EDITOR`
+when `VISUAL` is unset) using a temporary `.md` file, then commits through the
+same writer as `write`: untouched frontmatter and BOM stay byte-identical, no-op
+edits write nothing and take no snapshot, non-zero editor exits abort without
+writing (`editorFailed`), and concurrent edits on disk are refused with
+`revisionConflict` (exit 6).
+
+`patch NOTE --old TEXT [--new TEXT | --file PATH] [--all] [--dry-run]` replaces
+an exact body fragment (never frontmatter) using the same rules as MCP
+`edit_note`. When neither `--new` nor `--file` is passed, replacement text is
+read from stdin. An empty `--new=` deletes the matched fragment. Line endings
+follow the note's own convention. Missing fragments return `textNotFound`
+(exit 3); multiple matches require `--all` or return `textNotUnique` (exit 4).
+`--json` adds `replacements` alongside the standard edit fields.
 
 A changed existing note gets a byte-exact history snapshot before publication,
 including when automatic history is disabled. CLI snapshots carry `cli-edit`.
@@ -562,17 +592,17 @@ or command `word` when applicable, plus a `suggestion` for a close typo.
 }
 ```
 
-| Exit | Meaning                                                               |
-| ---- | --------------------------------------------------------------------- |
-| 0    | Success                                                               |
-| 1    | Read, preferences, desktop dispatch or output failure                 |
-| 2    | Invalid invocation, missing vault or a value that does not fit        |
-| 3    | Vault, note, row, database, template or property absent               |
-| 4    | More than one note, row, database, template or key matches            |
-| 5    | The requested path is outside the visible vault                       |
-| 6    | Path collision, existing row title, changed value or conflicting edit |
-| 7    | Vault is busy or automatic recovery could not finish                  |
-| 8    | A bulk edit ran, but some notes failed                                |
+| Exit | Meaning                                                                   |
+| ---- | ------------------------------------------------------------------------- |
+| 0    | Success                                                                   |
+| 1    | Read, preferences, desktop dispatch or output failure                     |
+| 2    | Invalid invocation, missing vault or a value that does not fit            |
+| 3    | Vault, note, row, database, template, property, heading or text absent    |
+| 4    | More than one note, row, database, template, key, heading or text matches |
+| 5    | The requested path is outside the visible vault                           |
+| 6    | Path collision, existing row title, changed value or conflicting edit     |
+| 7    | Vault is busy or automatic recovery could not finish                      |
+| 8    | A bulk edit ran, but some notes failed                                    |
 
 Without `--json`, `cat` emits the original UTF-8 bytes, including the BOM, line
 endings and any final newline. Other commands emit human-readable text.

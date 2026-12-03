@@ -1,8 +1,10 @@
+use std::env;
 use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
+use std::process::Command;
 
-use amby_core::note_edit::{Edit, EditKind};
+use amby_core::note_edit::{Edit, EditKind, NoteSnapshot};
 use serde::Serialize;
 use similar::TextDiff;
 
@@ -127,6 +129,120 @@ pub fn finish(
     Ok(result)
 }
 
+pub fn patch(
+    root: &Path,
+    note: &str,
+    old: &str,
+    new: &str,
+    all: bool,
+    dry_run: bool,
+) -> Result<(EditResult, usize), &'static str> {
+    let (edit, count) = Edit::prepare_replace(root, note, None, old, new, all)?;
+    let result = finish(&edit, root, None, dry_run, false)?;
+    Ok((result, count))
+}
+
+fn split_editor_command(raw: &str) -> Result<Vec<String>, &'static str> {
+    let mut parts = Vec::new();
+    let mut current = String::new();
+    let mut in_token = false;
+    let mut quote: Option<char> = None;
+    let mut chars = raw.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match quote {
+            Some('"') => match ch {
+                '"' => quote = None,
+                '\\' if chars.peek() == Some(&'"') => {
+                    if let Some(escaped) = chars.next() {
+                        current.push(escaped);
+                    }
+                }
+                other => current.push(other),
+            },
+            Some('\'') => {
+                if ch == '\'' {
+                    quote = None;
+                } else {
+                    current.push(ch);
+                }
+            }
+            Some(_) => unreachable!(),
+            None => match ch {
+                '"' | '\'' => {
+                    quote = Some(ch);
+                    in_token = true;
+                }
+                c if c.is_whitespace() => {
+                    if in_token {
+                        parts.push(std::mem::take(&mut current));
+                        in_token = false;
+                    }
+                }
+                other => {
+                    current.push(other);
+                    in_token = true;
+                }
+            },
+        }
+    }
+    if quote.is_some() {
+        return Err("editorUnavailable");
+    }
+    if in_token {
+        parts.push(current);
+    }
+    if parts.is_empty() || parts[0].is_empty() {
+        return Err("editorUnavailable");
+    }
+    Ok(parts)
+}
+
+fn resolve_editor() -> Result<(String, Vec<String>), &'static str> {
+    let raw = env::var("VISUAL")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            env::var("EDITOR")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+        })
+        .ok_or("editorUnavailable")?;
+    let mut parts = split_editor_command(&raw)?;
+    let program = parts.remove(0);
+    Ok((program, parts))
+}
+
+/// Open a note's body in `$VISUAL` or `$EDITOR` via a temporary `.md` file,
+/// then commit back through `amby-core::note_edit` so untouched frontmatter/BOM
+/// stays intact and concurrent changes fail with `revisionConflict`.
+pub fn interactive(root: &Path, note: &str, dry_run: bool) -> Result<EditResult, &'static str> {
+    let (program, args) = resolve_editor()?;
+    let snapshot = NoteSnapshot::open(root, note, None)?;
+    let dir = tempfile::Builder::new()
+        .prefix("amby-edit-")
+        .tempdir()
+        .map_err(|_| "unavailable")?;
+    let file_name = Path::new(snapshot.path())
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty() && name.ends_with(".md"))
+        .unwrap_or("note.md");
+    let temp_path = dir.path().join(file_name);
+    fs::write(&temp_path, snapshot.body()).map_err(|_| "unavailable")?;
+    let status = Command::new(&program)
+        .args(&args)
+        .arg(&temp_path)
+        .status()
+        .map_err(|_| "editorUnavailable")?;
+    if !status.success() {
+        return Err("editorFailed");
+    }
+    let bytes = fs::read(&temp_path).map_err(|_| "unavailable")?;
+    let edited = String::from_utf8(bytes).map_err(|_| "invalidEncoding")?;
+    let edit = snapshot.prepare_write(&edited)?;
+    finish(&edit, root, None, dry_run, false)
+}
+
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
@@ -184,5 +300,27 @@ mod tests {
             text.contains("Session: B") && !text.contains("mine"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn split_editor_command_handles_quotes_and_windows_paths() {
+        assert_eq!(
+            split_editor_command("code --wait"),
+            Ok(vec!["code".to_owned(), "--wait".to_owned()])
+        );
+        assert_eq!(
+            split_editor_command(r#""C:\Program Files\VS Code\Code.exe" --wait --new-window"#),
+            Ok(vec![
+                r"C:\Program Files\VS Code\Code.exe".to_owned(),
+                "--wait".to_owned(),
+                "--new-window".to_owned(),
+            ])
+        );
+        assert_eq!(
+            split_editor_command("'my editor' -n"),
+            Ok(vec!["my editor".to_owned(), "-n".to_owned()])
+        );
+        assert_eq!(split_editor_command("   "), Err("editorUnavailable"));
+        assert_eq!(split_editor_command("\"unclosed"), Err("editorUnavailable"));
     }
 }
