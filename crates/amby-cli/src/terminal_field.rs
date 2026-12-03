@@ -2,8 +2,22 @@ use std::io::{self, IsTerminal};
 use std::sync::OnceLock;
 
 pub fn stdout_field(text: &str) -> String {
+    format_field(text, stdout_is_terminal())
+}
+
+/// Whether human text goes to a terminal; redirected output keeps script formats.
+pub fn stdout_is_terminal() -> bool {
     static TERMINAL: OnceLock<bool> = OnceLock::new();
-    format_field(text, *TERMINAL.get_or_init(|| io::stdout().is_terminal()))
+    *TERMINAL.get_or_init(|| io::stdout().is_terminal())
+}
+
+/// A Unix time in milliseconds as local `YYYY-MM-DD HH:MM`, for terminal output.
+pub fn local_time(milliseconds: i64) -> Option<String> {
+    use chrono::{Local, TimeZone};
+    Local
+        .timestamp_millis_opt(milliseconds)
+        .single()
+        .map(|time| time.format("%Y-%m-%d %H:%M").to_string())
 }
 
 /// The same rules for stderr: readable on a terminal, debug-escaped when redirected.
@@ -82,5 +96,12 @@ mod tests {
             r#"a'\"b\t\n\u{1b}\u{9b}\u{202e}\u{200b}"#
         );
         assert_eq!(format_field(text, false), text.escape_debug().to_string());
+    }
+
+    #[test]
+    fn local_time_is_a_short_readable_date() {
+        let shown = local_time(1_796_064_611_452).unwrap();
+        assert_eq!(shown.len(), "2026-12-01 12:30".len(), "{shown}");
+        assert!(shown.starts_with("2026-"), "{shown}");
     }
 }

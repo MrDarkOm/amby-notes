@@ -109,7 +109,9 @@ index or resuming recovery. The JSON fields are:
 `history restore NOTE VERSION [--dry-run]` browse and restore saved note
 versions. `list` and `show` are strictly read-only: they read committed history
 (including legacy per-file metadata) without creating locks, migrating
-manifests or touching unfinished journals. `show` prints the version's exact
+manifests or touching unfinished journals. `list` prints the version ID, creation
+time, reason and size; redirected output gives the time in Unix milliseconds,
+a terminal shows it as a local `YYYY-MM-DD HH:MM`. `show` prints the version's exact
 UTF-8 bytes; `--json` returns `id`, `path` and `content`. Both `show` and
 `restore` verify that `VERSION` belongs to `NOTE` and return `notFound`
 otherwise. `restore` snapshots the current note first so the restore itself can
@@ -161,7 +163,8 @@ trusted Amby ID.
 
 `outline NOTE` lists ATX headings (`#`–`######`) outside frontmatter and fenced
 code blocks with 1-based line numbers (`line<TAB>### Heading` in text mode, or
-`path`, `headings`, `total` and `lines` in `--json`). `section NOTE HEADING [--occurrence N]`
+`path`, `headings`, `total` and `lines` in `--json`). A note without headings
+prints nothing when redirected and `No headings.` on a terminal. `section NOTE HEADING [--occurrence N]`
 prints the exact Markdown text of one heading section up to the next heading of
 the same or a higher level (case-insensitive, leading `#` optional). Both are
 strictly read-only and share `amby-core`'s rules with MCP (`get_outline` /

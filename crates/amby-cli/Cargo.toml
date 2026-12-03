@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 amby-core = { path = "../amby-core" }
 base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 crossterm = "0.29"
 dirs = "7"
 pulldown-cmark = { version = "0.13", default-features = false }

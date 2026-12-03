@@ -8,7 +8,9 @@ use amby_core::structural;
 use serde_json::json;
 
 use crate::args::{History, Options};
-use crate::{busy, choose_note, relative, request_desktop, stdout_field, Error, Output};
+use crate::{
+    busy, choose_note, relative, request_desktop, stdout_field, terminal_field, Error, Output,
+};
 
 pub fn run(root: &Path, command: History, options: &Options, ru: bool) -> Result<Output, Error> {
     let note = match &command {
@@ -31,11 +33,13 @@ pub fn run(root: &Path, command: History, options: &Options, ru: bool) -> Result
             for entry in listing["versions"].as_array().into_iter().flatten() {
                 let id = entry["id"].as_str().unwrap_or_default();
                 let reason = stdout_field(entry["reason"].as_str().unwrap_or_default());
-                let _ = writeln!(
-                    text,
-                    "{id}\t{}\t{reason}\t{}",
-                    entry["createdAtMs"], entry["sizeBytes"],
-                );
+                // Scripts keep the raw milliseconds; a person reads a local date.
+                let created = entry["createdAtMs"]
+                    .as_i64()
+                    .filter(|_| terminal_field::stdout_is_terminal())
+                    .and_then(terminal_field::local_time)
+                    .unwrap_or_else(|| entry["createdAtMs"].to_string());
+                let _ = writeln!(text, "{id}\t{created}\t{reason}\t{}", entry["sizeBytes"],);
             }
             if text.is_empty() {
                 text = if ru {

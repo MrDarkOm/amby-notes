@@ -851,7 +851,19 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                         format!("{line}\t{hashes} {}\n", stdout_field(title))
                     }
                 })
-                .collect();
+                .collect::<String>();
+            // Say so on a terminal; scripts keep getting empty output.
+            let text = if text.is_empty() && terminal_field::stdout_is_terminal() {
+                let ru = language::resolve(options.lang.as_deref()).is_russian();
+                (if ru {
+                    "Заголовков нет.\n"
+                } else {
+                    "No headings.\n"
+                })
+                .to_owned()
+            } else {
+                text
+            };
             Ok(Output::new(outline, text))
         }
         Command::Section { note, heading } => {
