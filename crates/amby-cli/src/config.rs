@@ -86,6 +86,58 @@ pub fn vault_path(path: &Path) -> Result<PathBuf, &'static str> {
     }
 }
 
+/// The vault path as people and shells expect it. `canonicalize` gives Windows
+/// verbatim paths (`\\?\C:\…`, `\\?\UNC\server\share\…`) that `cmd` cannot `cd` into;
+/// drop the prefix when the plain form names the same folder. Only for output: the
+/// canonical path stays in use for every file operation.
+pub fn display_path(path: &Path) -> PathBuf {
+    match path.to_str().and_then(plain_windows_path) {
+        Some(plain) => PathBuf::from(plain),
+        None => path.to_path_buf(),
+    }
+}
+
+fn plain_windows_path(path: &str) -> Option<String> {
+    // Beyond MAX_PATH the plain form would not open; keep the verbatim one.
+    const MAX_PATH: usize = 260;
+    let (plain, rest) = if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
+        (format!(r"\\{rest}"), rest)
+    } else {
+        let rest = path.strip_prefix(r"\\?\")?;
+        let bytes = rest.as_bytes();
+        let drive = bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && bytes[2] == b'\\';
+        if !drive {
+            return None;
+        }
+        (rest.to_owned(), &rest[3..])
+    };
+    // Plain paths drop trailing dots and spaces and treat `.`, `..`, `/` and device
+    // names specially, so such a verbatim path cannot be shortened safely.
+    let reserved = |name: &str| {
+        let stem = name
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .trim_end()
+            .to_ascii_uppercase();
+        matches!(
+            stem.as_str(),
+            "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+        ) || ((stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.len() == 4
+            && stem.as_bytes()[3].is_ascii_digit())
+    };
+    let safe = plain.len() < MAX_PATH
+        && !rest.contains('/')
+        && rest.split('\\').all(|name| {
+            name != "." && name != ".." && !name.ends_with(['.', ' ']) && !reserved(name)
+        });
+    safe.then_some(plain)
+}
+
 pub fn selected(options: &Options, workspaces: &Workspaces) -> Option<PathBuf> {
     selection(options, workspaces).map(|(path, _)| path)
 }
@@ -133,4 +185,33 @@ pub fn remember(path: &Path) -> Result<(), &'static str> {
     .map_err(|_| "appDataUnavailable")?;
     amby_core::atomic_fs::atomic_write_bytes(&root.join("cli.json"), &bytes)
         .map_err(|_| "appDataUnavailable")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_path_drops_the_verbatim_prefix_only_when_safe() {
+        let plain = |text: &str| display_path(Path::new(text)).to_string_lossy().into_owned();
+        assert_eq!(plain(r"\\?\C:\Notes\Vault"), r"C:\Notes\Vault");
+        assert_eq!(
+            plain(r"\\?\UNC\server\share\Vault"),
+            r"\\server\share\Vault"
+        );
+        assert_eq!(plain(r"C:\Notes"), r"C:\Notes");
+        assert_eq!(plain("/home/me/Vault"), "/home/me/Vault");
+        for kept in [
+            r"\\?\C:\Notes\trailing.",
+            r"\\?\C:\Notes\space ",
+            r"\\?\C:\Notes\nul.txt",
+            r"\\?\C:\Notes\COM1",
+            r"\\?\C:\Notes\..\x",
+            r"\\?\Volume{0}\Notes",
+        ] {
+            assert_eq!(plain(kept), kept);
+        }
+        let long = format!(r"\\?\C:\{}", "a".repeat(300));
+        assert_eq!(plain(&long), long);
+    }
 }

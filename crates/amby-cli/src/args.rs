@@ -269,7 +269,7 @@ impl ParseError {
         use Problem::*;
         let (english, russian) = match &self.problem {
             UnknownFlag(flag) => {
-                let flag = flag.escape_debug();
+                let flag = crate::terminal_field::stderr_field(flag);
                 (
                     format!("Unknown option '{flag}'."),
                     format!("Неизвестный параметр «{flag}»."),
@@ -305,7 +305,7 @@ impl ParseError {
                 format!("Эта команда не поддерживает параметр «{flag}»."),
             ),
             UnknownCommand(word) => {
-                let word = word.escape_debug();
+                let word = crate::terminal_field::stderr_field(word);
                 (
                     format!("Unknown command '{word}'."),
                     format!("Неизвестная команда «{word}»."),

@@ -87,6 +87,7 @@ pub fn run(options: &Options, ru: bool) -> Result<Output, Error> {
     let index_fresh = snapshot_is_fresh(&root);
     let pending = structural::recovery_pending(&root).ok();
     let modules = Modules::read(&root).ok();
+    let shown = config::display_path(&root);
     let source_name = match source {
         VaultSource::Flag => "--vault",
         VaultSource::Environment => "AMBY_VAULT",
@@ -103,7 +104,7 @@ pub fn run(options: &Options, ru: bool) -> Result<Output, Error> {
         Protocol::Unknown => choose(ru, "unknown", "неизвестна"),
     };
     let labels = [
-        ("Vault", "Хранилище", stdout_field(&root.to_string_lossy())),
+        ("Vault", "Хранилище", stdout_field(&shown.to_string_lossy())),
         ("Selection source", "Источник выбора", source_name.into()),
         (
             "Desktop",
@@ -173,7 +174,7 @@ pub fn run(options: &Options, ru: bool) -> Result<Output, Error> {
     }
     Ok(Output::new(
         json!({
-            "vault": root,
+            "vault": shown,
             "source": source,
             "desktop": desktop,
             "modules": module_values,

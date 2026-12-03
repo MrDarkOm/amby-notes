@@ -6,6 +6,12 @@ pub fn stdout_field(text: &str) -> String {
     format_field(text, *TERMINAL.get_or_init(|| io::stdout().is_terminal()))
 }
 
+/// The same rules for stderr: readable on a terminal, debug-escaped when redirected.
+pub fn stderr_field(text: &str) -> String {
+    static TERMINAL: OnceLock<bool> = OnceLock::new();
+    format_field(text, *TERMINAL.get_or_init(|| io::stderr().is_terminal()))
+}
+
 fn format_field(text: &str, terminal: bool) -> String {
     if terminal {
         sanitize_terminal_field(text)

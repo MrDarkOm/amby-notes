@@ -83,6 +83,10 @@ only the CLI preference in the desktop's per-user app data directory. Set
 `vault current` prints just the resolved absolute vault path and a newline.
 Redirected output gives the path literally for shell scripts. Terminal output
 escapes invisible controls. With `--json`, read the path from `data.vault`.
+On Windows the path has no `\\?\` prefix (for example `C:\Notes`), so `cd` works
+in `cmd` and PowerShell; `vault use` and `doctor` print it the same way. A path
+that only works in the long form (260 characters or more, a trailing dot or
+space, or a device name) keeps the prefix.
 
 `doctor` reports the resolved vault, its selection source, the local desktop
 connection, enabled modules, index snapshot health and pending structural
@@ -163,6 +167,8 @@ Tab-separated output keeps the same debug escapes for quotes, backslashes,
 control characters and nonprinting Unicode when redirected. On a terminal,
 single quotes, double quotes and backslashes are printed literally. Controls
 such as tabs, newlines and bidirectional markers inside fields stay escaped.
+Refusal details on stderr (options, candidates, current values) follow the same
+rule: readable on a terminal, escaped when stderr is redirected.
 When stdout is an interactive terminal (and `--json` is not set), `db rows`,
 `db show`, `prop list`, `info`, and `search` align their columns to the terminal
 width and lightly style headers and status pills (respecting `NO_COLOR` and

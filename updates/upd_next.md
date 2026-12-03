@@ -27,6 +27,7 @@
 ## Fixed
 
 - **Safer, more readable CLI output.** Quotes and backslashes print literally in terminal result fields, while redirected TSV keeps its existing escapes. Formatted Markdown now visibly replaces invisible format controls, including when `amby view` is redirected.
+- **`amby vault current` prints a path you can `cd` into on Windows.** It, `amby vault use` and `amby doctor` (text and JSON) no longer show the `\\?\` prefix, which `cmd` refused. Refusal details on stderr now print quotes and backslashes literally on a terminal, like result fields.
 - **The CLI follows your language.** Help, errors and viewer hints use `--lang`, then `AMBY_LANG`, `LC_ALL` or `LC_MESSAGES`, the desktop interface setting, `LANG`, the Windows user language, or English, in that order.
 
 - **Databases longer than one page can be read over MCP.** The second page of `query_database` always answered `staleCursor`.

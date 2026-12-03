@@ -35,7 +35,7 @@ use amby_core::vault_tools::{self, properties, Mutation};
 use serde_json::{json, Value};
 
 use args::{Command, Options};
-use terminal_field::stdout_field;
+use terminal_field::{stderr_field, stdout_field};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -474,7 +474,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         }
         VaultList => return Ok(vault_list(options)),
         VaultCurrent => {
-            let root = selected_root(options)?;
+            let root = config::display_path(&selected_root(options)?);
             let path = root.to_string_lossy();
             let text = if io::stdout().is_terminal() {
                 format!("{}\n", terminal_field::sanitize_terminal_field(&path))
@@ -487,6 +487,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         VaultUse(path) => {
             let root = config::vault_path(&path)?;
             config::remember(&root)?;
+            let root = config::display_path(&root);
             return Ok(Output::new(
                 json!({ "vault": root }),
                 format!("{}\n", root.display()),
@@ -1234,14 +1235,14 @@ fn print_detail(err: &mut impl Write, error: &Error, ru: bool) {
     let list = |key: &str| -> Option<String> {
         let items = error.detail.get(key)?.as_array()?;
         let names: Vec<_> = items.iter().filter_map(Value::as_str).collect();
-        (!names.is_empty()).then(|| names.join(", ").escape_debug().to_string())
+        (!names.is_empty()).then(|| stderr_field(&names.join(", ")))
     };
     let property = error.detail.get("property").and_then(Value::as_str);
     if let Some(names) = list("options") {
         let _ = writeln!(
             err,
             "  {}: {names}",
-            property.unwrap_or_default().escape_debug()
+            stderr_field(property.unwrap_or_default())
         );
     }
     if let Some(names) = list("properties") {
@@ -1272,24 +1273,18 @@ fn print_detail(err: &mut impl Write, error: &Error, ru: bool) {
         let _ = writeln!(
             err,
             "  {} {}: {}",
-            property.unwrap_or_default().escape_debug(),
+            stderr_field(property.unwrap_or_default()),
             if ru { "сейчас" } else { "is now" },
-            shown.escape_debug()
+            stderr_field(&shown)
         );
     }
     if let Some(existing) = error.detail.get("existing") {
-        let field = |key: &str| {
-            existing[key]
-                .as_str()
-                .unwrap_or_default()
-                .escape_debug()
-                .to_string()
-        };
+        let field = |key: &str| stderr_field(existing[key].as_str().unwrap_or_default());
         let _ = writeln!(err, "  {}  {}", field("handle"), field("path"));
     }
     if error.detail.get("options").is_none() && error.detail.get("current").is_none() {
         if let Some(property) = property {
-            let _ = writeln!(err, "  {}", property.escape_debug());
+            let _ = writeln!(err, "  {}", stderr_field(property));
         }
     }
     if busy::older_desktop_suspected() {
@@ -1307,7 +1302,7 @@ fn print_detail(err: &mut impl Write, error: &Error, ru: bool) {
         let _ = writeln!(err, "  {hint}");
     }
     if let Some(argument) = error.detail.get("argument").and_then(Value::as_str) {
-        let _ = writeln!(err, "  {}", argument.escape_debug());
+        let _ = writeln!(err, "  {}", stderr_field(argument));
     }
     let candidates = error.detail.get("candidates").and_then(Value::as_array);
     for path in error
@@ -1316,7 +1311,7 @@ fn print_detail(err: &mut impl Write, error: &Error, ru: bool) {
         .map(String::as_str)
         .chain(candidates.into_iter().flatten().filter_map(Value::as_str))
     {
-        let _ = writeln!(err, "  {}", path.escape_debug());
+        let _ = writeln!(err, "  {}", stderr_field(path));
     }
 }
 

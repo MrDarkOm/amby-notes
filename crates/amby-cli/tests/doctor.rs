@@ -20,6 +20,13 @@ fn cli(vault: &Vault) -> Command {
     command
 }
 
+/// What `vault current` and `doctor` print: the canonical root without the Windows
+/// verbatim prefix (temporary test vaults always fit the plain form).
+fn shown(path: &std::path::Path) -> String {
+    let text = path.to_str().unwrap();
+    text.strip_prefix(r"\\?\").unwrap_or(text).to_owned()
+}
+
 fn put_json(path: &std::path::Path, value: Value) {
     fs::write(path, serde_json::to_vec(&value).unwrap()).unwrap();
 }
@@ -57,18 +64,21 @@ fn current_and_doctor_follow_the_same_vault_selection_order() {
         assert!(current.status.success(), "{current:?}");
         assert_eq!(
             String::from_utf8(current.stdout).unwrap(),
-            format!("{}\n", expected.display())
+            format!("{}\n", shown(expected))
         );
         let report = selection().args(["doctor", "--json"]).output().unwrap();
         assert!(report.status.success(), "{report:?}");
         let report: Value = serde_json::from_slice(&report.stdout).unwrap();
         assert_eq!(report["data"]["source"], source);
-        assert_eq!(report["data"]["vault"], json!(expected));
+        assert_eq!(report["data"]["vault"], json!(shown(expected)));
         if source == "cliDefault" {
             fs::remove_file(&record).unwrap();
         }
     }
-    assert_eq!(flag.ok(&["vault", "current"]), json!({"vault": flag.root}));
+    assert_eq!(
+        flag.ok(&["vault", "current"]),
+        json!({"vault": shown(&flag.root)})
+    );
     assert!(!flag.root.join(".amby").exists());
     assert!(!last.root.join(".amby").exists());
 }
