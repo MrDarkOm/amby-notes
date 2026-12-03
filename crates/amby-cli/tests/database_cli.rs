@@ -52,6 +52,32 @@ fn db_view_formats_the_resolved_row_and_can_show_properties() {
 }
 
 #[test]
+fn view_plain_and_mouse_only_change_the_interactive_viewer() {
+    let board = Board::new();
+    let path = board.vault.root.join("Tasks/Read me.md");
+    fs::write(
+        &path,
+        format!("---\namby-id: {}\n---\n# Read me\n", ulid(50)),
+    )
+    .unwrap();
+    // Redirected output never opens the viewer, so both switches leave it unchanged.
+    for args in [
+        &["db", "view", "Tasks", "Read me", "--plain"][..],
+        &["db", "view", "Tasks", "Read me", "--mouse"],
+        &["view", "Tasks/Read me.md", "--plain", "--mouse"],
+    ] {
+        let view = board.vault.run(args);
+        assert!(view.status.success(), "{args:?}: {view:?}");
+        assert_eq!(view.stdout, "▸ Read me\n".as_bytes(), "{args:?}");
+    }
+    for flag in ["--plain", "--mouse"] {
+        let (exit, reply) = board.vault.json(&["cat", "Tasks/Read me.md", flag]);
+        assert_eq!(exit, Some(2), "{reply}");
+        assert_eq!(reply["error"]["reason"], "unsupportedFlagForCommand");
+    }
+}
+
+#[test]
 fn db_delete_previews_by_handle_and_refuses_ambiguous_titles() {
     let board = Board::new();
     board.row(49, "Same", &[]);

@@ -146,6 +146,9 @@ pub struct Options {
     pub json: bool,
     pub lang: Option<String>,
     pub props: bool,
+    /// `view`: print instead of opening the viewer, or scroll it with the wheel.
+    pub plain: bool,
+    pub mouse: bool,
     pub file: Option<PathBuf>,
     pub dry_run: bool,
     pub write_access: Option<WriteAccess>,
@@ -432,6 +435,8 @@ impl Options {
             }
             Json => self.json = true,
             Props => self.props = true,
+            Plain => self.plain = true,
+            Mouse => self.mouse = true,
             DryRun => self.dry_run = true,
             Yes => self.yes = true,
             NoLink => self.no_link = true,

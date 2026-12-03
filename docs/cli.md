@@ -135,7 +135,7 @@ so `статус` finds `Статус`. `--folder` keeps the notes inside one vi
 folder, and `--limit` caps the results (50 by default). A search needs a query or a
 filter.
 
-`view NOTE|- [--props]` opens a full-screen, read-only Markdown viewer in an interactive
+`view NOTE|- [--props] [--plain] [--mouse]` opens a full-screen, read-only Markdown viewer in an interactive
 terminal. Use the arrow keys or `j`/`k` to scroll, Page Up/Page Down or `b`/Space
 to page, Ctrl+U/Ctrl+D to move by half a page, and Home/End or `g`/`G` to jump
 to the start/end. Press `/` and enter a case-sensitive query to find and highlight
@@ -147,6 +147,11 @@ to render UTF-8 Markdown from stdin (for example `amby section NOTE HEADING | am
 An absolute path or `-` works without selecting a vault. If you pass `--vault` with
 an absolute path, the file must be visible inside that vault.
 `--props` shows frontmatter as an indented YAML block above the body.
+`--plain` prints the formatted note to the terminal (with colors) instead of
+opening the viewer. `--mouse` lets the mouse wheel scroll the viewer three lines
+per notch; it is off by default because capturing the mouse stops the terminal
+from selecting and copying text. Both switches only affect the interactive
+viewer, so redirected output is the same with or without them.
 Redirected output and `TERM=dumb` produce plain formatted text. Formatted output,
 including redirected `view`, replaces invisible Unicode format controls in the
 body with `�`. The interactive title escapes them visibly. A nonempty
@@ -391,7 +396,7 @@ name in any case and script. Several matches are an error that lists the candida
   `amby append` (the retry after a conflict, the diff of `--dry-run`, `--json`, the exit codes), and
   the write is refused with `notFound` if the note at that path no longer has that ID. Use `--file`
   with a UTF-8 file: Windows PowerShell 5.1 pipes non-ASCII text to a program as `?`.
-- `view DB ROW [--props]` opens the same row note in the Markdown viewer. It uses
+- `view DB ROW [--props] [--plain] [--mouse]` opens the same row note in the Markdown viewer. It uses
   the same row selection, interactive keys, formatted redirect and `--json`
   source output as `view NOTE`.
 - `rows DB` prints one row per line: the handle, the title and then a `NAME=value` field for each

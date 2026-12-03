@@ -1384,7 +1384,7 @@ fn main() -> ExitCode {
             } else if is_view {
                 let tty_out =
                     out.is_terminal() && env::var_os("TERM").is_none_or(|value| value != "dumb");
-                let interactive = tty_out && io::stdin().is_terminal();
+                let interactive = tty_out && io::stdin().is_terminal() && !options.plain;
                 let terminal = tty_out
                     .then(terminal_markdown::TerminalColor::enable)
                     .flatten();
@@ -1397,7 +1397,14 @@ fn main() -> ExitCode {
                 let rendered = terminal_markdown::render(&reply.text, color, props_title);
                 if interactive {
                     let title = reply.data["note"]["title"].as_str().unwrap_or_default();
-                    terminal_viewer::open(&mut out, title, &rendered, ru, terminal.is_some())
+                    terminal_viewer::open(
+                        &mut out,
+                        title,
+                        &rendered,
+                        ru,
+                        terminal.is_some(),
+                        options.mouse,
+                    )
                 } else {
                     out.write_all(rendered.as_bytes())
                 }

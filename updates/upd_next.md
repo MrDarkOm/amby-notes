@@ -4,7 +4,7 @@
 
 - **Get help for a specific CLI command.** Run `amby db set --help` or `amby help search` for options and examples in English or Russian. Usage errors name the option or argument at fault and suggest close matches. Options that take values accept both `--flag value` and `--flag=value`.
 
-- **Read and search notes in the terminal.** `amby view NOTE` and `amby db view DB ROW` open the Markdown viewer with in-note search, a position indicator, and Latin and Cyrillic navigation keys. `--props` includes frontmatter, and `amby view` accepts absolute file paths.
+- **Read and search notes in the terminal.** `amby view NOTE` and `amby db view DB ROW` open the Markdown viewer with in-note search, a position indicator, and Latin and Cyrillic navigation keys. `--props` includes frontmatter, `--plain` prints the formatted note without opening the viewer, `--mouse` turns on mouse-wheel scrolling (off by default so text selection keeps working), and `amby view` accepts absolute file paths.
 
 - **Check the CLI's vault selection.** `amby vault current` prints the resolved path for scripts. `amby doctor` checks how the vault was selected, whether Amby is reachable and holds its lease, the enabled modules, and whether the vault will use an index snapshot or needs structural recovery.
 

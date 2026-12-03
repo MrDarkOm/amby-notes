@@ -2,7 +2,10 @@ use std::io::{self, Write};
 use std::ops::Range;
 
 use crossterm::cursor::{Hide, MoveTo, Show};
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,
+    KeyModifiers, MouseEventKind,
+};
 use crossterm::style::{Attribute, Print, SetAttribute};
 use crossterm::terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{execute, queue};
@@ -10,6 +13,8 @@ use unicode_width::UnicodeWidthChar;
 
 use crate::terminal_field::{is_format_control, sanitize_terminal_field};
 
+/// Rows one mouse-wheel notch scrolls, as in most terminal pagers.
+const WHEEL_ROWS: usize = 3;
 const RESET: &str = "\x1b[0m";
 const HIGHLIGHT: &str = "\x1b[7m";
 const END_HIGHLIGHT: &str = "\x1b[27m";
@@ -20,8 +25,9 @@ pub fn open(
     body: &str,
     ru: bool,
     styled: bool,
+    mouse: bool,
 ) -> io::Result<()> {
-    let mut screen = Screen::enter(out)?;
+    let mut screen = Screen::enter(out, mouse)?;
     let title = sanitize_terminal_field(title);
     let body: Vec<_> = body.lines().collect();
     let mut search = Search::default();
@@ -133,6 +139,11 @@ pub fn open(
                     _ => continue,
                 }
             }
+            Event::Mouse(mouse) if search.input.is_none() => match mouse.kind {
+                MouseEventKind::ScrollUp => top = top.saturating_sub(WHEEL_ROWS),
+                MouseEventKind::ScrollDown => top = top.saturating_add(WHEEL_ROWS),
+                _ => continue,
+            },
             Event::Resize(_, _) => {}
             _ => continue,
         }
@@ -254,13 +265,17 @@ impl Layout {
     }
 }
 
-struct Screen<'a, W: Write>(&'a mut W);
+struct Screen<'a, W: Write>(&'a mut W, bool);
 
 impl<'a, W: Write> Screen<'a, W> {
-    fn enter(out: &'a mut W) -> io::Result<Self> {
+    /// Mouse capture is opt-in: it takes over the terminal's own text selection.
+    fn enter(out: &'a mut W, mouse: bool) -> io::Result<Self> {
         terminal::enable_raw_mode()?;
-        let screen = Self(out);
+        let screen = Self(out, mouse);
         execute!(screen.0, EnterAlternateScreen, Hide)?;
+        if mouse {
+            execute!(screen.0, EnableMouseCapture)?;
+        }
         Ok(screen)
     }
 
@@ -305,6 +320,9 @@ impl<'a, W: Write> Screen<'a, W> {
 
 impl<W: Write> Drop for Screen<'_, W> {
     fn drop(&mut self) {
+        if self.1 {
+            let _ = execute!(self.0, DisableMouseCapture);
+        }
         let _ = execute!(self.0, Show, LeaveAlternateScreen);
         let _ = terminal::disable_raw_mode();
     }
