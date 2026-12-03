@@ -163,6 +163,33 @@ Tab-separated output keeps the same debug escapes for quotes, backslashes,
 control characters and nonprinting Unicode when redirected. On a terminal,
 single quotes, double quotes and backslashes are printed literally. Controls
 such as tabs, newlines and bidirectional markers inside fields stay escaped.
+When stdout is an interactive terminal (and `--json` is not set), `db rows`,
+`db show`, `prop list`, `info`, and `search` align their columns to the terminal
+width and lightly style headers and status pills (respecting `NO_COLOR` and
+`TERM=dumb`). Redirected or piped output always keeps the exact tab-separated
+format.
+
+## Shell completions
+
+Generate static completion scripts for commands, subcommands, and options from
+the CLI's command metadata:
+
+```sh
+# PowerShell (5.1 and 7+)
+amby completions powershell | Out-String | Invoke-Expression
+
+# Zsh
+eval "$(amby completions zsh)"
+
+# Bash
+eval "$(amby completions bash)"
+
+# Fish
+amby completions fish > ~/.config/fish/completions/amby.fish
+```
+
+`completions` does not require a vault. With `--json`, it returns `shell` and
+`script`.
 
 `open` asks the desktop app to navigate to the note through its regular vault
 activation and save flow. The CLI reports successful dispatch. Set

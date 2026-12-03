@@ -30,6 +30,7 @@ pub enum Command {
     Restore(String),
     Recover,
     Mcp,
+    Completions(crate::completions::Shell),
     Delete(String),
     Prop(Prop),
     Orphans,
@@ -833,6 +834,9 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                     targets: targets.iter().map(|target| (*target).to_owned()).collect(),
                 })),
                 ["mcp"] => Ok(Mcp),
+                ["completions", shell] => crate::completions::Shell::parse(shell)
+                    .map(Completions)
+                    .ok_or("usage"),
                 _ => Err("usage"),
             }
         }

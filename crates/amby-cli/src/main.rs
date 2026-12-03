@@ -1,5 +1,6 @@
 mod args;
 mod busy;
+mod completions;
 mod config;
 mod daily;
 mod db;
@@ -15,6 +16,7 @@ mod mcp_notes;
 mod mcp_tools;
 mod terminal_field;
 mod terminal_markdown;
+mod terminal_table;
 mod terminal_viewer;
 
 use std::env;
@@ -462,6 +464,13 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
                 json!({ "version": VERSION }),
                 format!("amby {VERSION}\n"),
             ))
+        }
+        Completions(shell) => {
+            let script = completions::generate(shell);
+            return Ok(Output::new(
+                json!({ "shell": shell.name(), "script": script }),
+                script,
+            ));
         }
         VaultList => return Ok(vault_list(options)),
         VaultCurrent => {
@@ -1332,6 +1341,10 @@ fn main() -> ExitCode {
         command,
         Ok(Command::View(_) | Command::Db(args::Db::View { .. }))
     );
+    let table_kind = command
+        .as_ref()
+        .ok()
+        .and_then(terminal_table::TableKind::for_command);
     let result = match command {
         Ok(Command::Mcp) => selected_root(&options)
             .map_err(Error::from)
@@ -1393,6 +1406,20 @@ fn main() -> ExitCode {
                 } else {
                     out.write_all(rendered.as_bytes())
                 }
+            } else if let Some(kind) = table_kind.filter(|_| out.is_terminal()) {
+                let tty_color = env::var_os("TERM").is_none_or(|value| value != "dumb")
+                    && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
+                let terminal = tty_color
+                    .then(terminal_markdown::TerminalColor::enable)
+                    .flatten();
+                let rendered = terminal_table::render(
+                    kind,
+                    &reply.data,
+                    terminal_table::terminal_width(),
+                    terminal.is_some(),
+                    ru,
+                );
+                out.write_all(rendered.as_bytes())
             } else {
                 out.write_all(reply.text.as_bytes())
             };

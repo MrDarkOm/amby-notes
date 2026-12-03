@@ -61,6 +61,12 @@ pub struct FlagSpec {
     summary: (&'static str, &'static str),
 }
 
+impl FlagSpec {
+    pub fn summary(&self, ru: bool) -> &'static str {
+        localized(self.summary, ru)
+    }
+}
+
 macro_rules! flag {
     ($id:ident, $name:literal, $alias:expr, $value:literal, $arity:ident, $en:literal, $ru:literal) => {
         FlagSpec {
@@ -214,6 +220,12 @@ pub struct CommandSpec {
     group: Option<Group>,
     summary: (&'static str, &'static str),
     examples: &'static [&'static str],
+}
+
+impl CommandSpec {
+    pub fn summary(&self, ru: bool) -> &'static str {
+        localized(self.summary, ru)
+    }
 }
 
 macro_rules! command {
@@ -495,6 +507,10 @@ pub const COMMANDS: &[CommandSpec] = &[
         "Set the targets of a relation cell.",
         "Задаёт связанные строки в ячейке отношения.",
         "db link \"Tasks\" \"Fix the helmet\" \"Depends on\" \"Design helmet\" --dry-run", "db link \"Tasks\" \"Fix the helmet\" \"Depends on\" \"Design helmet\""),
+    command!("completions", Some("SHELL"), [], Some(Group::Integrations),
+        "Generate static shell completions (powershell, zsh, bash, fish).",
+        "Выводит скрипт автодополнения для оболочки (powershell, zsh, bash, fish).",
+        "completions powershell", "completions zsh"),
 ];
 
 pub fn flag(name: &str) -> Option<&'static FlagSpec> {
@@ -604,6 +620,10 @@ fn arguments(out: &mut String, synopsis: &str, ru: bool, color: bool) {
             "COMMAND" | "SUBCOMMAND" => (
                 "Command or subcommand to describe.",
                 "Команда для показа справки.",
+            ),
+            "SHELL" => (
+                "Target shell: powershell, zsh, bash, or fish.",
+                "Целевая оболочка: powershell, zsh, bash или fish.",
             ),
             _ => continue,
         };
@@ -793,7 +813,10 @@ fn overview(ru: bool, color: bool) -> String {
         (
             ("Integrations", "Интеграции"),
             Group::Integrations,
-            ("Serve MCP tools over stdio", "Инструменты MCP через stdio"),
+            (
+                "Serve MCP tools or generate shell completions",
+                "Инструменты MCP и автодополнение для оболочек",
+            ),
         ),
     ];
     for (heading, group, summary) in groups {

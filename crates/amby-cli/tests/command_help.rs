@@ -107,6 +107,12 @@ fn localized_help_resolves_overview_groups_and_commands() {
             "patch",
             "--old TEXT",
         ),
+        (
+            vec!["completions", "--help", "--lang=en"],
+            vec!["help", "completions", "--lang=ru"],
+            "completions",
+            "SHELL",
+        ),
     ] {
         let en = vault.ok(&english);
         let ru = vault.ok(&russian);
