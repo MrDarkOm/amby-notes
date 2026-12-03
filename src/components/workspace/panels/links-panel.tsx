@@ -14,7 +14,7 @@ import type { LinkGraphEdge, PanelRenderProps } from "../panel-registry"
 import { useLinkGraph } from "../use-link-graph-store"
 import { PanelHeader, PanelSearch } from "./panel-header"
 
-export function LinksPanel({ currentDocId, onSelectLink }: PanelRenderProps) {
+export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: PanelRenderProps) {
   const linkGraph = useLinkGraph()
   const { t } = useTranslation()
   const [query, setQuery] = React.useState("")
@@ -53,6 +53,19 @@ export function LinksPanel({ currentDocId, onSelectLink }: PanelRenderProps) {
         onClick={() =>
           clickableNode && !clickableNode.unresolved && onSelectLink?.(clickableNode.id)
         }
+        onMouseDown={(event) => {
+          if (event.button === 1 && clickableNode && !clickableNode.unresolved && onOpenInNewTab) {
+            event.preventDefault()
+          }
+        }}
+        onAuxClick={(event) => {
+          if (event.button !== 1 || !clickableNode || clickableNode.unresolved || !onOpenInNewTab) {
+            return
+          }
+          event.preventDefault()
+          event.stopPropagation()
+          onOpenInNewTab(clickableNode.id)
+        }}
         className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-accent disabled:cursor-default disabled:hover:bg-transparent"
       >
         <LinkIcon

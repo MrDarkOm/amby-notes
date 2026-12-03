@@ -6,7 +6,7 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 use super::definitions::DOMAIN_READS;
-use crate::vault_tools::{self, modules::Modules};
+use crate::vault_tools::{self, database_query::Query, modules::Modules};
 
 pub fn argument<'a>(args: &'a Value, key: &str) -> Result<&'a str, &'static str> {
     args.get(key)
@@ -37,6 +37,38 @@ fn optional_string(args: &Value, key: &str) -> Result<Option<String>, &'static s
 }
 
 pub fn domain_read(root: &Path, name: &str, arguments: &Value) -> Result<Value, &'static str> {
+    domain_read_within(root, name, arguments, true)
+}
+
+/// A refused [`domain_read`]: its code and what it leaves to choose from.
+pub fn explain_read(root: &Path, code: &str, name: &str, arguments: &Value, whole: bool) -> Value {
+    let mut reply = json!({"error": code});
+    if !matches!(name, "read_database" | "query_database") {
+        return reply;
+    }
+    let Ok(input) = argument(arguments, "databaseId") else {
+        return reply;
+    };
+    let Ok(query) = Query::all(1).with_arguments(arguments) else {
+        return reply;
+    };
+    let query = Query {
+        whole_vault: whole,
+        ..query
+    };
+    for (key, value) in vault_tools::database_query::explain(root, code, input, &query) {
+        reply[key] = value;
+    }
+    reply
+}
+
+/// [`domain_read`] for a caller that may not be told titles outside the database it reads.
+pub fn domain_read_within(
+    root: &Path,
+    name: &str,
+    arguments: &Value,
+    whole_vault: bool,
+) -> Result<Value, &'static str> {
     let (_, _, fields, module) = DOMAIN_READS
         .iter()
         .find(|(tool, _, _, _)| *tool == name)
@@ -45,7 +77,7 @@ pub fn domain_read(root: &Path, name: &str, arguments: &Value) -> Result<Value, 
         Modules::require(root, *module)?;
     }
     let optional: &[&str] = if name == "query_database" {
-        &["search", "cursor", "limit"]
+        &["search", "cursor", "limit", "where", "sort"]
     } else {
         &[]
     };
@@ -71,13 +103,14 @@ pub fn domain_read(root: &Path, name: &str, arguments: &Value) -> Result<Value, 
                     .filter(|&n| n > 0 && n <= vault_tools::MAX_ITEMS as u64)
                     .ok_or("invalidArguments")
             })?;
-            vault_tools::database::query(
-                root,
-                argument(arguments, "databaseId")?,
-                optional_string(arguments, "search")?,
-                optional_string(arguments, "cursor")?,
-                limit as u32,
-            )
+            let query = Query {
+                search: optional_string(arguments, "search")?,
+                cursor: optional_string(arguments, "cursor")?,
+                whole_vault,
+                ..Query::all(limit as u32)
+            }
+            .with_arguments(arguments)?;
+            vault_tools::database_query::run(root, argument(arguments, "databaseId")?, &query)
         }
         "list_workshops" => vault_tools::workshop::list(root),
         "read_workshop" => vault_tools::workshop::read(root, argument(arguments, "workshopId")?),

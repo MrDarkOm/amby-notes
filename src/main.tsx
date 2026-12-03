@@ -5,8 +5,11 @@ import { StartupErrorBoundary } from "./components/startup-error-boundary"
 import "./lib/i18n"
 import "./themes/prosemirror-base.css"
 import "./themes/app.css"
+import { initFocusModality } from "./lib/focus-modality"
 import { errorType, initBackendLogListener, logger, syncBackendLogs } from "./lib/logger"
 import { isTauri } from "./lib/storage"
+
+initFocusModality()
 
 window.addEventListener("error", (event) => {
   logger.error("unhandled_window_error", { errorType: errorType(event.error) })

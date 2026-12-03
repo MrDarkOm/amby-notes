@@ -22,6 +22,18 @@ pub enum DatabaseRowTemplate {
     },
 }
 
+/// The board lane a page is added from: the group property's option the new row starts with, or
+/// no value (`option_id` absent) for the "No value" lane. It wins over the template's value and
+/// the database's default, and it is written together with the note, so the page never exists
+/// half-placed and one history entry covers the whole creation.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NewRowLane {
+    pub property_id: String,
+    #[specta(optional)]
+    pub option_id: Option<String>,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateDatabaseRowRequest {
@@ -29,6 +41,10 @@ pub struct CreateDatabaseRowRequest {
     pub database_id: String,
     pub title: String,
     pub template: DatabaseRowTemplate,
+    /// Set when the page is added from a board lane.
+    #[serde(default)]
+    #[specta(optional)]
+    pub lane: Option<NewRowLane>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq, specta::Type)]
@@ -70,16 +86,15 @@ fn default_value_of(property: &PropertyDefinition) -> Option<PropertyValue> {
                     extra: Default::default(),
                 })
         }
-        PropertyDefinition::Status(fields) => {
-            let ids = listed(&fields.config.extra, &|id| {
-                fields.config.options.iter().any(|option| option.id == id)
-            });
-            ids.into_iter()
-                .next()
-                .map(|option_id| PropertyValue::Status {
+        // A Status always has a value: the configured default, else the first option of the
+        // "not started" group, else the first option (`status_default_option_id`).
+        PropertyDefinition::Status(_) => {
+            super::format::status_default_option_id(property).map(|option_id| {
+                PropertyValue::Status {
                     option_id,
                     extra: Default::default(),
-                })
+                }
+            })
         }
         PropertyDefinition::MultiSelect(fields) => {
             let option_ids = listed(&fields.config.extra, &|id| {
@@ -102,6 +117,28 @@ pub fn create_database_row(
     create_database_row_with_values(vault, watcher, request, &Default::default())
 }
 
+/// Creates a row for the app: like [`create_database_row`], and the creation becomes a step of
+/// the database's undo history, recorded from the bytes it published. Rows made by the CLI, MCP,
+/// agents or another process never go through here, so they never enter a person's history.
+pub fn create_database_row_recorded(
+    vault: &Path,
+    watcher: &SelfWriteTracker,
+    request: &CreateDatabaseRowRequest,
+    history: &super::history::DatabaseHistoryState,
+) -> Result<CreatedDatabaseRow, String> {
+    let planned = plan_database_row(vault, request, &Default::default(), None)?;
+    let created = publish_database_row(watcher, &request.database_id, &planned)?;
+    history.push_created(
+        &request.database_id,
+        super::row_history::created_record(&planned),
+    );
+    Ok(created)
+}
+
+/// The values a new row starts with by property ID. `None` is an empty cell: it removes the
+/// value of the template and the property's default option.
+pub(crate) type Overrides = std::collections::BTreeMap<String, Option<PropertyValue>>;
+
 /// Creates a row that already carries `initial` values (by property ID), written together
 /// with the note, so the page never exists half-set. They win over the template's values.
 pub(crate) fn create_database_row_with_values(
@@ -123,6 +160,30 @@ pub(crate) fn create_database_row_in_directory(
     initial: &std::collections::BTreeMap<String, PropertyValue>,
     directory: Option<&Path>,
 ) -> Result<CreatedDatabaseRow, String> {
+    let initial = initial
+        .iter()
+        .map(|(id, value)| (id.clone(), Some(value.clone())))
+        .collect();
+    create_database_row_with_overrides(vault, watcher, request, &initial, directory)
+}
+
+/// A row that is ready to be written: nothing exists on disk yet.
+pub(crate) struct PlannedRow {
+    pub note_id: String,
+    pub title: String,
+    pub note_path: std::path::PathBuf,
+    pub bytes: Vec<u8>,
+}
+
+/// Builds the note of a new row with all its values, and checks that each value in `initial`
+/// can be written. A value of `initial` that has no property to go to, or no header key it can
+/// be written under, is an error, never silently dropped: nothing has been written then.
+pub(crate) fn plan_database_row(
+    vault: &Path,
+    request: &CreateDatabaseRowRequest,
+    initial: &Overrides,
+    directory: Option<&Path>,
+) -> Result<PlannedRow, String> {
     let title = request.title.trim();
     if title.is_empty()
         || title.contains('/')
@@ -170,15 +231,77 @@ pub(crate) fn create_database_row_in_directory(
             load_template(&database, &request.database_id, template_id)
         }
     };
+    // A template's empty Status is no value: the default below applies.
+    template_values.retain(|_, value| {
+        !matches!(value, PropertyValue::Status { option_id, .. } if option_id.trim().is_empty())
+    });
+    let mut cleared = std::collections::BTreeSet::new();
     for (property_id, value) in initial {
-        template_values.insert(property_id.clone(), value.clone());
+        match value {
+            Some(value) => {
+                template_values.insert(property_id.clone(), value.clone());
+            }
+            None => {
+                template_values.remove(property_id);
+                cleared.insert(property_id.as_str());
+            }
+        }
+    }
+    let manifest = fs::read(&database.manifest_path)
+        .ok()
+        .and_then(|bytes| parse_manifest(&bytes).ok());
+    // The lane the page is added from decides its group value.
+    let mut lane_property = None;
+    if let Some(lane) = &request.lane {
+        let property = manifest
+            .as_ref()
+            .and_then(|manifest| {
+                manifest
+                    .value
+                    .properties
+                    .iter()
+                    .find(|property| property.id() == Some(lane.property_id.as_str()))
+            })
+            .ok_or_else(|| "The lane's property was not found".to_owned())?;
+        match (&lane.option_id, property) {
+            (None, PropertyDefinition::Select(_) | PropertyDefinition::Status(_)) => {
+                template_values.remove(&lane.property_id);
+                cleared.insert(lane.property_id.as_str());
+            }
+            (Some(option_id), PropertyDefinition::Select(fields)) => {
+                if !fields.config.options.iter().any(|o| &o.id == option_id) {
+                    return Err("The lane's option was not found".to_owned());
+                }
+                template_values.insert(
+                    lane.property_id.clone(),
+                    PropertyValue::Select {
+                        option_id: option_id.clone(),
+                        extra: Default::default(),
+                    },
+                );
+            }
+            (Some(option_id), PropertyDefinition::Status(fields)) => {
+                if !fields.config.options.iter().any(|o| &o.id == option_id) {
+                    return Err("The lane's option was not found".to_owned());
+                }
+                template_values.insert(
+                    lane.property_id.clone(),
+                    PropertyValue::Status {
+                        option_id: option_id.clone(),
+                        extra: Default::default(),
+                    },
+                );
+            }
+            _ => return Err("The lane's property cannot group a board".to_owned()),
+        }
+        lane_property = Some(lane.property_id.as_str());
     }
     // Every new row starts with the options the database marks as defaults, unless the template
     // already sets that property.
-    if let Ok(bytes) = fs::read(&database.manifest_path) {
-        if let Ok(manifest) = parse_manifest(&bytes) {
-            for property in &manifest.value.properties {
-                if let (Some(id), Some(value)) = (property.id(), default_value_of(property)) {
+    if let Some(manifest) = &manifest {
+        for property in &manifest.value.properties {
+            if let (Some(id), Some(value)) = (property.id(), default_value_of(property)) {
+                if !cleared.contains(id) {
                     template_values.entry(id.to_owned()).or_insert(value);
                 }
             }
@@ -188,46 +311,81 @@ pub(crate) fn create_database_row_in_directory(
     let mut note_content =
         format!("---\namby-id: {note_id}\namby-title: {encoded_title}\n---\n{template_body}");
 
-    if !template_values.is_empty() {
-        if let Ok(manifest_bytes) = fs::read(&database.manifest_path) {
-            if let Ok(manifest) = parse_manifest(&manifest_bytes) {
-                for (prop_id, prop_val) in &template_values {
-                    if let Some(prop_def) = manifest
-                        .value
-                        .properties
-                        .iter()
-                        .find(|p| p.id() == Some(prop_id.as_str()))
-                    {
-                        if let (Some(prop_name), Some(yaml_val)) = (
-                            prop_def.name(),
-                            super::format::property_value_to_frontmatter_value(prop_val, prop_def),
-                        ) {
-                            if let Ok(updated) = frontmatter::replace_yaml_binding_lossless(
-                                &note_content,
-                                prop_name,
-                                &yaml_val,
-                            ) {
-                                note_content = updated;
-                            }
-                        }
+    // A value the caller asked for must land; one of the template or a default that has nowhere
+    // to go (its property is gone, or its name is no header key) is left out as it always was.
+    for (prop_id, prop_val) in &template_values {
+        let asked = initial.contains_key(prop_id) || lane_property == Some(prop_id.as_str());
+        let written = manifest
+            .as_ref()
+            .and_then(|manifest| {
+                manifest
+                    .value
+                    .properties
+                    .iter()
+                    .find(|property| property.id() == Some(prop_id.as_str()))
+            })
+            .and_then(|property| {
+                // The key the value is read and written under elsewhere: a property that was
+                // renamed keeps the key its values are stored in.
+                let key = property.frontmatter_key()?;
+                let value = super::format::property_value_to_frontmatter_value(prop_val, property);
+                Some((key, value))
+            });
+        match written {
+            None if asked => return Err(format!("Property cannot be written: {prop_id}")),
+            // An empty value has no line, like a cleared cell.
+            None | Some((_, None)) => {}
+            Some((key, Some(value))) => {
+                match frontmatter::replace_yaml_binding_lossless(&note_content, key, &value) {
+                    Ok(updated) => note_content = updated,
+                    Err(error) if asked => {
+                        return Err(format!("Value cannot be written under {key}: {error}"))
                     }
+                    Err(_) => {}
                 }
             }
         }
     }
-    let note_bytes = note_content.into_bytes();
-    let prepared =
-        watcher.prepare_write([(&note_path, self_write::fingerprint_for_bytes(&note_bytes))]);
-    if let Err(error) = write_new(&note_path, &note_bytes) {
+    Ok(PlannedRow {
+        note_id,
+        title: title.to_owned(),
+        note_path,
+        bytes: note_content.into_bytes(),
+    })
+}
+
+/// Creates a row whose values are `initial`; see [`plan_database_row`].
+pub(crate) fn create_database_row_with_overrides(
+    vault: &Path,
+    watcher: &SelfWriteTracker,
+    request: &CreateDatabaseRowRequest,
+    initial: &Overrides,
+    directory: Option<&Path>,
+) -> Result<CreatedDatabaseRow, String> {
+    let planned = plan_database_row(vault, request, initial, directory)?;
+    publish_database_row(watcher, &request.database_id, &planned)
+}
+
+/// Writes a planned row once and without replacing anything.
+pub(crate) fn publish_database_row(
+    watcher: &SelfWriteTracker,
+    database_id: &str,
+    planned: &PlannedRow,
+) -> Result<CreatedDatabaseRow, String> {
+    let prepared = watcher.prepare_write([(
+        &planned.note_path,
+        self_write::fingerprint_for_bytes(&planned.bytes),
+    )]);
+    if let Err(error) = write_new(&planned.note_path, &planned.bytes) {
         watcher.cancel_prepared_write(&prepared);
         return Err(error);
     }
     watcher.confirm_prepared_write(&prepared);
     Ok(CreatedDatabaseRow {
-        database_id: request.database_id.clone(),
-        note_id,
-        title: title.to_owned(),
-        note_path: note_path.to_string_lossy().to_string(),
+        database_id: database_id.to_owned(),
+        note_id: planned.note_id.clone(),
+        title: planned.title.clone(),
+        note_path: planned.note_path.to_string_lossy().to_string(),
         record_path: String::new(),
         record_revision: String::new(),
         warnings: Vec::new(),
@@ -251,6 +409,25 @@ pub fn duplicate_database_row(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &DuplicateDatabaseRowRequest,
+) -> Result<CreatedDatabaseRow, String> {
+    duplicate_database_row_in(vault, watcher, request, None)
+}
+
+/// [`duplicate_database_row`] for the app: the copy becomes a step of the database's history.
+pub fn duplicate_database_row_recorded(
+    vault: &Path,
+    watcher: &SelfWriteTracker,
+    request: &DuplicateDatabaseRowRequest,
+    history: &super::history::DatabaseHistoryState,
+) -> Result<CreatedDatabaseRow, String> {
+    duplicate_database_row_in(vault, watcher, request, Some(history))
+}
+
+fn duplicate_database_row_in(
+    vault: &Path,
+    watcher: &SelfWriteTracker,
+    request: &DuplicateDatabaseRowRequest,
+    history: Option<&super::history::DatabaseHistoryState>,
 ) -> Result<CreatedDatabaseRow, String> {
     let title = request.title.trim();
     if title.is_empty()
@@ -304,6 +481,17 @@ pub fn duplicate_database_row(
         return Err(error);
     }
     watcher.confirm_prepared_write(&prepared);
+    if let Some(history) = history {
+        history.push_created(
+            &request.database_id,
+            super::history::DatabaseCreatedRow {
+                path: note_path.clone(),
+                note_id: note_id.clone(),
+                revision: super::format::raw_revision(&note_bytes),
+                bytes: note_bytes.clone(),
+            },
+        );
+    }
     Ok(CreatedDatabaseRow {
         database_id: request.database_id.clone(),
         note_id,
@@ -515,6 +703,8 @@ mod tests {
                 database_id: database.database_id,
                 title: "First project".to_owned(),
                 template: DatabaseRowTemplate::Default,
+
+                lane: None,
             },
         )
         .unwrap();
@@ -554,6 +744,8 @@ mod tests {
                 database_id: database.database_id.clone(),
                 title: "Plan".to_owned(),
                 template: DatabaseRowTemplate::Empty,
+
+                lane: None,
             },
         )
         .unwrap();
@@ -665,6 +857,8 @@ mod tests {
                 database_id: database.database_id,
                 title: "Templated".to_owned(),
                 template: DatabaseRowTemplate::Default,
+
+                lane: None,
             },
         )
         .unwrap();
@@ -698,6 +892,8 @@ mod tests {
                 database_id: database.database_id,
                 title: "Blank".to_owned(),
                 template: DatabaseRowTemplate::Empty,
+
+                lane: None,
             },
         )
         .unwrap();
@@ -740,6 +936,8 @@ mod tests {
                 database_id: database.database_id.clone(),
                 title: "Алекс".to_owned(),
                 template: DatabaseRowTemplate::Empty,
+
+                lane: None,
             },
         )
         .unwrap();
@@ -751,6 +949,8 @@ mod tests {
                 database_id: database.database_id,
                 title: "Алекс".to_owned(),
                 template: DatabaseRowTemplate::Empty,
+
+                lane: None,
             },
         )
         .unwrap();
@@ -794,6 +994,8 @@ mod tests {
                 database_id: database.database_id.clone(),
                 title: "Alice".to_owned(),
                 template: DatabaseRowTemplate::Default,
+
+                lane: None,
             },
         )
         .unwrap();
@@ -871,6 +1073,8 @@ mod tests {
                 database_id: my_story_db.database_id.clone(),
                 title: "Глава 1".to_owned(),
                 template: DatabaseRowTemplate::Empty,
+
+                lane: None,
             },
         )
         .unwrap();
@@ -887,6 +1091,8 @@ mod tests {
                 database_id: notes_db.database_id.clone(),
                 title: "Идея сюжета".to_owned(),
                 template: DatabaseRowTemplate::Empty,
+
+                lane: None,
             },
         )
         .unwrap();
@@ -923,6 +1129,177 @@ mod tests {
         );
         assert_eq!(note_disc.category_path, vec!["Идеи".to_string()]);
 
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    const P1: &str = "01JC0000000000000000000011";
+    const P9: &str = "01JC0000000000000000000019";
+    const O1: &str = "01JC0000000000000000000021";
+    const O2: &str = "01JC0000000000000000000022";
+
+    /// A database "Projects" whose manifest has `properties`; returns its ID and manifest path.
+    fn database_with(vault: &Path, properties: serde_json::Value) -> (String, PathBuf) {
+        let database = create_database(
+            vault,
+            &SelfWriteTracker::new(),
+            &CreateDatabaseRequest {
+                expected_generation: 1,
+                mode: DatabaseCreateMode::Standalone,
+                parent_path: Some(vault.to_string_lossy().to_string()),
+                note_path: None,
+                name: "Projects".to_owned(),
+            },
+        )
+        .unwrap();
+        let manifest_path =
+            crate::database::discovery::manifest_path_for_container(&vault.join("Projects"));
+        let mut manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+        manifest["properties"] = properties;
+        fs::write(&manifest_path, json_bytes(&manifest).unwrap()).unwrap();
+        (database.database_id, manifest_path)
+    }
+
+    fn select(
+        id: &str,
+        name: &str,
+        key: Option<&str>,
+        options: &[(&str, &str)],
+    ) -> serde_json::Value {
+        let mut property = json!({
+            "type": "select", "id": id, "name": name, "pageVisibility": "alwaysShow",
+            "config": {"options": options.iter()
+                .map(|(id, name)| json!({"id": id, "name": name, "color": "gray"}))
+                .collect::<Vec<_>>()}
+        });
+        if let Some(key) = key {
+            property["yamlBinding"] = json!({"key": key, "direction": "twoWay"});
+        }
+        property
+    }
+
+    fn request(database_id: &str, title: &str) -> CreateDatabaseRowRequest {
+        CreateDatabaseRowRequest {
+            expected_generation: 1,
+            database_id: database_id.to_owned(),
+            title: title.to_owned(),
+            template: DatabaseRowTemplate::Empty,
+            lane: None,
+        }
+    }
+
+    fn selected(option_id: &str) -> PropertyValue {
+        PropertyValue::Select {
+            option_id: option_id.to_owned(),
+            extra: Default::default(),
+        }
+    }
+
+    fn rows_in(vault: &Path) -> usize {
+        fs::read_dir(vault.join("Projects"))
+            .unwrap()
+            .filter(|entry| {
+                entry
+                    .as_ref()
+                    .unwrap()
+                    .path()
+                    .extension()
+                    .is_some_and(|extension| extension == "md")
+            })
+            .count()
+    }
+
+    #[test]
+    fn writes_a_value_under_the_stored_key_of_a_renamed_property() {
+        let vault = temp_vault();
+        let (id, _) = database_with(
+            &vault,
+            json!([select(P1, "Phase", Some("Status"), &[(O1, "Done")])]),
+        );
+        let initial = std::collections::BTreeMap::from([(P1.to_owned(), Some(selected(O1)))]);
+        let row = create_database_row_with_overrides(
+            &vault,
+            &SelfWriteTracker::new(),
+            &request(&id, "Fresh"),
+            &initial,
+            None,
+        )
+        .unwrap();
+        let note = fs::read_to_string(row.note_path).unwrap();
+        assert!(note.contains("\nStatus: Done\n"), "{note}");
+        assert!(!note.contains("Phase"), "{note}");
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn a_value_that_cannot_be_written_creates_no_row() {
+        let vault = temp_vault();
+        // A name with a colon is no header key, so the value has nowhere to go.
+        let (id, _) = database_with(
+            &vault,
+            json!([select(P1, "Next: step", None, &[(O1, "Done")])]),
+        );
+        let initial = std::collections::BTreeMap::from([(P1.to_owned(), Some(selected(O1)))]);
+        let result = create_database_row_with_overrides(
+            &vault,
+            &SelfWriteTracker::new(),
+            &request(&id, "Lost"),
+            &initial,
+            None,
+        );
+        assert!(result.unwrap_err().contains("cannot be written"));
+        assert_eq!(rows_in(&vault), 0);
+        // So does a value for a property the database does not have.
+        let initial = std::collections::BTreeMap::from([(P9.to_owned(), Some(selected(O1)))]);
+        let result = create_database_row_with_overrides(
+            &vault,
+            &SelfWriteTracker::new(),
+            &request(&id, "Lost"),
+            &initial,
+            None,
+        );
+        assert!(result.unwrap_err().contains("cannot be written"));
+        assert_eq!(rows_in(&vault), 0);
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn an_empty_override_removes_a_default_and_a_template_value() {
+        let vault = temp_vault();
+        let mut property = select(P1, "Status", None, &[(O1, "Todo"), (O2, "Done")]);
+        property["config"]["defaultOptionIds"] = json!([O1]);
+        let (id, _) = database_with(&vault, json!([property]));
+        let plain =
+            create_database_row(&vault, &SelfWriteTracker::new(), &request(&id, "Plain")).unwrap();
+        assert!(fs::read_to_string(plain.note_path)
+            .unwrap()
+            .contains("Status: Todo"));
+        let initial = std::collections::BTreeMap::from([(P1.to_owned(), None)]);
+        let blank = create_database_row_with_overrides(
+            &vault,
+            &SelfWriteTracker::new(),
+            &request(&id, "Blank"),
+            &initial,
+            None,
+        )
+        .unwrap();
+        assert!(!fs::read_to_string(blank.note_path)
+            .unwrap()
+            .contains("Status"));
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn a_planned_row_is_built_without_writing_anything() {
+        let vault = temp_vault();
+        let (id, _) = database_with(&vault, json!([select(P1, "Status", None, &[(O1, "Done")])]));
+        let initial = std::collections::BTreeMap::from([(P1.to_owned(), Some(selected(O1)))]);
+        let planned = plan_database_row(&vault, &request(&id, "Later"), &initial, None).unwrap();
+        assert!(String::from_utf8(planned.bytes.clone())
+            .unwrap()
+            .contains("Status: Done"));
+        assert!(planned.note_path.ends_with("Later.md"));
+        assert_eq!(rows_in(&vault), 0);
         let _ = fs::remove_dir_all(vault);
     }
 }

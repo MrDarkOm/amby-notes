@@ -62,6 +62,23 @@ describe("keyboard shortcuts", () => {
     expect(matchesShortcut(keyEvent("s", "KeyS"), "Mod+S", true)).toBe(false)
   })
 
+  it("matches and captures letter shortcuts on non-ASCII keyboard layouts via physical key code", () => {
+    expect(matchesShortcut(keyEvent("з", "KeyP", { ctrlKey: true }), "Mod+P", false)).toBe(true)
+    expect(matchesShortcut(keyEvent("н", "KeyY", { ctrlKey: true }), "Mod+Y", false)).toBe(true)
+    expect(matchesShortcut(keyEvent("я", "KeyZ", { ctrlKey: true }), "Mod+Z", false)).toBe(true)
+    expect(
+      matchesShortcut(
+        keyEvent("Я", "KeyZ", { ctrlKey: true, shiftKey: true }),
+        "Mod+Shift+Z",
+        false,
+      ),
+    ).toBe(true)
+    expect(shortcutFromEvent(keyEvent("з", "KeyP", { ctrlKey: true }), false)).toEqual({
+      status: "captured",
+      binding: "Mod+P",
+    })
+  })
+
   it("fills missing persisted commands with defaults", () => {
     expect(normalizeShortcutBindings({ quickOpen: "F2" })).toEqual({
       ...DEFAULT_SHORTCUTS,

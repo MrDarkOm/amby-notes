@@ -1,6 +1,11 @@
 use std::error::Error;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const MAIN_WINDOW_LABEL: &str = "main";
+
+/// Tracks whether the main window was minimized so restoring Amby from the taskbar
+/// or Dock also brings an open settings window back in front of it.
+static MAIN_WAS_MINIMIZED: AtomicBool = AtomicBool::new(false);
 
 pub fn init_logging() {
     crate::logging::init_logging();
@@ -25,6 +30,68 @@ pub fn main_window_config(
     windows
         .iter()
         .find(|window| window.label == MAIN_WINDOW_LABEL)
+}
+
+/// Whether restoring or focusing the main window should also bring an open
+/// settings window back in front of it.
+pub fn should_raise_settings_on_main_restore(
+    main_was_minimized: bool,
+    main_is_minimized: bool,
+    settings_visible: bool,
+) -> bool {
+    main_was_minimized && !main_is_minimized && settings_visible
+}
+
+/// Brings an already-open (visible) settings window back in front of the main window.
+/// A prewarmed hidden settings window is left untouched.
+pub fn raise_visible_settings_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    use tauri::Manager;
+
+    let Some(settings) = app.get_webview_window(SETTINGS_WINDOW_LABEL) else {
+        return;
+    };
+    if !settings.is_visible().unwrap_or(false) {
+        return;
+    }
+    if settings.is_minimized().unwrap_or(false) {
+        if let Err(error) = settings.unminimize() {
+            tracing::warn!(event = "settings_window_unminimize_failed", error = %error);
+        }
+    }
+    if let Err(error) = settings.show() {
+        tracing::warn!(event = "settings_window_show_failed", error = %error);
+    }
+    if let Err(error) = settings.set_focus() {
+        tracing::warn!(event = "settings_window_focus_failed", error = %error);
+    }
+}
+
+fn sync_settings_on_main_window_event<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    focused_event: Option<bool>,
+) {
+    use tauri::Manager;
+
+    let Some(main) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
+        return;
+    };
+    let is_minimized = main.is_minimized().unwrap_or(false);
+    if is_minimized {
+        MAIN_WAS_MINIMIZED.store(true, Ordering::SeqCst);
+        return;
+    }
+    let is_focused = focused_event.unwrap_or_else(|| main.is_focused().unwrap_or(false));
+    if !is_focused {
+        return;
+    }
+    let was_minimized = MAIN_WAS_MINIMIZED.swap(false, Ordering::SeqCst);
+    let settings_visible = app
+        .get_webview_window(SETTINGS_WINDOW_LABEL)
+        .and_then(|window| window.is_visible().ok())
+        .unwrap_or(false);
+    if should_raise_settings_on_main_restore(was_minimized, is_minimized, settings_visible) {
+        raise_visible_settings_window(app);
+    }
 }
 
 /// Bring the one application window back to the foreground: restore it when
@@ -52,8 +119,10 @@ pub fn show_and_focus_main_window<R: tauri::Runtime>(
     if window.is_minimized()? {
         window.unminimize()?;
     }
+    MAIN_WAS_MINIMIZED.store(false, Ordering::SeqCst);
     window.show()?;
     window.set_focus()?;
+    raise_visible_settings_window(app);
     Ok(())
 }
 
@@ -152,6 +221,42 @@ pub fn handle_menu_event<R: tauri::Runtime>(
     }
 }
 
+/// Disable Edge WebView2's built-in browser accelerator keys (Ctrl+P print, Ctrl+F browser find,
+/// Ctrl+R/F5 reload, etc.) on every Windows webview so Amby's own shortcuts run instead and the
+/// browser print dialog can never appear. Standard editing keys (Ctrl+C/V/X/A/Z/Y) and DOM
+/// keydown events remain active.
+#[cfg(target_os = "windows")]
+pub fn webview_accelerators_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+    use windows_core::Interface;
+
+    tauri::plugin::Builder::new("amby-webview-accelerators")
+        .on_webview_ready(|webview| {
+            let label = webview.label().to_owned();
+            if let Err(error) = webview.with_webview(move |platform_webview| {
+                let result: windows_core::Result<()> = (|| unsafe {
+                    let core = platform_webview.controller().CoreWebView2()?;
+                    let settings = core.Settings()?;
+                    let settings3: ICoreWebView2Settings3 = settings.cast()?;
+                    settings3.SetAreBrowserAcceleratorKeysEnabled(false)
+                })();
+                if let Err(error) = result {
+                    tracing::warn!(
+                        event = "webview_disable_browser_accelerators_failed",
+                        label = %label,
+                        error = %error,
+                    );
+                }
+            }) {
+                tracing::warn!(
+                    event = "webview_access_failed",
+                    error = %error,
+                );
+            }
+        })
+        .build()
+}
+
 /// Shared by the production app and the isolated native UI smoke harness.
 pub fn handle_run_event<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, event: tauri::RunEvent) {
     match event {
@@ -172,9 +277,24 @@ pub fn handle_run_event<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, event: 
         }
         tauri::RunEvent::WindowEvent {
             label,
+            event: tauri::WindowEvent::Resized(_),
+            ..
+        } if label == MAIN_WINDOW_LABEL => sync_settings_on_main_window_event(handle, None),
+        tauri::RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::Focused(focused),
+            ..
+        } if label == MAIN_WINDOW_LABEL => {
+            sync_settings_on_main_window_event(handle, Some(focused))
+        }
+        tauri::RunEvent::WindowEvent {
+            label,
             event: tauri::WindowEvent::Destroyed,
             ..
-        } if label == MAIN_WINDOW_LABEL => close_main_window_helpers(handle),
+        } if label == MAIN_WINDOW_LABEL => {
+            MAIN_WAS_MINIMIZED.store(false, Ordering::SeqCst);
+            close_main_window_helpers(handle);
+        }
         _ => {}
     }
 }
@@ -212,8 +332,8 @@ pub fn set_macos_application_icon() {
 #[cfg(test)]
 mod tests {
     use super::{
-        closes_with_main_window, main_window_config, quit_plan, QuitPlan, MAIN_WINDOW_LABEL,
-        QUIT_MENU_ID,
+        closes_with_main_window, main_window_config, quit_plan,
+        should_raise_settings_on_main_restore, QuitPlan, MAIN_WINDOW_LABEL, QUIT_MENU_ID,
     };
 
     // SAVE-04: Quit (Cmd+Q, the app menu) asks every window to close, so each one saves its edits
@@ -275,6 +395,14 @@ mod tests {
             )),
             "settings-dialog.tsx must use the same settings window label"
         );
+    }
+
+    #[test]
+    fn restoring_minimized_main_window_raises_only_visible_settings() {
+        assert!(should_raise_settings_on_main_restore(true, false, true));
+        assert!(!should_raise_settings_on_main_restore(true, false, false));
+        assert!(!should_raise_settings_on_main_restore(false, false, true));
+        assert!(!should_raise_settings_on_main_restore(true, true, true));
     }
 
     #[test]

@@ -450,37 +450,53 @@ impl PropertyDefinition {
         }
     }
 
-    pub fn find_option_id(&self, name_or_id: &str) -> Option<&str> {
-        let trimmed = name_or_id.trim();
+    /// The ID, name and former names of each option of a choice property.
+    fn options(&self) -> Vec<(&str, &str, &[String])> {
         match self {
             Self::Select(fields) | Self::MultiSelect(fields) => fields
                 .config
                 .options
                 .iter()
-                .find(|opt| {
-                    opt.id == trimmed
-                        || opt.name.eq_ignore_ascii_case(trimmed)
-                        || opt
-                            .aliases
-                            .iter()
-                            .any(|alias| alias.eq_ignore_ascii_case(trimmed))
-                })
-                .map(|opt| opt.id.as_str()),
+                .map(|opt| (opt.id.as_str(), opt.name.as_str(), opt.aliases.as_slice()))
+                .collect(),
             Self::Status(fields) => fields
                 .config
                 .options
                 .iter()
-                .find(|opt| {
-                    opt.id == trimmed
-                        || opt.name.eq_ignore_ascii_case(trimmed)
-                        || opt
-                            .aliases
-                            .iter()
-                            .any(|alias| alias.eq_ignore_ascii_case(trimmed))
-                })
-                .map(|opt| opt.id.as_str()),
-            _ => None,
+                .map(|opt| (opt.id.as_str(), opt.name.as_str(), opt.aliases.as_slice()))
+                .collect(),
+            _ => Vec::new(),
         }
+    }
+
+    pub fn option_names(&self) -> Vec<&str> {
+        self.options()
+            .into_iter()
+            .map(|(_, name, _)| name)
+            .collect()
+    }
+
+    /// An option by its ID or exact name, else by its name in any case, else by a former name.
+    pub fn find_option_id(&self, name_or_id: &str) -> Option<&str> {
+        let trimmed = name_or_id.trim();
+        let lowered = trimmed.to_lowercase();
+        let options = self.options();
+        let exact = options
+            .iter()
+            .find(|(id, _, _)| *id == trimmed)
+            .or_else(|| options.iter().find(|(_, name, _)| *name == trimmed));
+        exact
+            .or_else(|| {
+                options
+                    .iter()
+                    .find(|(_, name, _)| name.to_lowercase() == lowered)
+            })
+            .or_else(|| {
+                options.iter().find(|(_, _, aliases)| {
+                    aliases.iter().any(|alias| alias.to_lowercase() == lowered)
+                })
+            })
+            .map(|(id, _, _)| *id)
     }
 
     pub fn rename_option(&mut self, option_id: &str, new_name: &str) -> bool {
@@ -1838,6 +1854,69 @@ pub fn prepare_json<T: Serialize>(
         revision: raw_revision(&bytes),
         bytes,
     })
+}
+
+/// The option a Status without a stored value reads as. A Status with at least one option always
+/// has a value: this is the one rule behind that (docs/database-format.md, "Status default").
+/// The configured default if it still exists, else the first option of the `notStarted` group,
+/// else the first option. `None` for a property that is not a Status or has no options. Reading
+/// applies it; no file is ever rewritten for it.
+pub fn status_default_option_id(property: &PropertyDefinition) -> Option<String> {
+    let PropertyDefinition::Status(fields) = property else {
+        return None;
+    };
+    let options = &fields.config.options;
+    let configured = fields
+        .config
+        .extra
+        .get("defaultOptionIds")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|ids| {
+            ids.iter()
+                .filter_map(serde_json::Value::as_str)
+                .find(|id| options.iter().any(|option| option.id == *id))
+        });
+    configured
+        .map(str::to_owned)
+        .or_else(|| {
+            options
+                .iter()
+                .find(|option| option.group == "notStarted")
+                .map(|option| option.id.clone())
+        })
+        .or_else(|| options.first().map(|option| option.id.clone()))
+}
+
+/// A Status that always has a value (it has options): nobody can clear it.
+pub fn status_is_required(property: &PropertyDefinition) -> bool {
+    status_default_option_id(property).is_some()
+}
+
+/// Gives every Status of `properties` that has no value in `values` (missing, or an empty text) its
+/// default option. A value that is there stays as it is, an unknown text included.
+pub fn apply_status_defaults(
+    values: &mut BTreeMap<String, PropertyValue>,
+    properties: &[PropertyDefinition],
+) {
+    for property in properties {
+        let (Some(id), Some(default)) = (property.id(), status_default_option_id(property)) else {
+            continue;
+        };
+        let empty = match values.get(id) {
+            None => true,
+            Some(PropertyValue::Status { option_id, .. }) => option_id.trim().is_empty(),
+            Some(_) => false,
+        };
+        if empty {
+            values.insert(
+                id.to_owned(),
+                PropertyValue::Status {
+                    option_id: default,
+                    extra: BTreeMap::new(),
+                },
+            );
+        }
+    }
 }
 
 pub fn raw_revision(bytes: &[u8]) -> String {

@@ -38,7 +38,6 @@ function props(over: Partial<DocumentHeaderProps> = {}): DocumentHeaderProps {
     onRequestMove: vi.fn(),
     onRequestMerge: vi.fn(),
     onCopyPath: vi.fn(),
-    onExportPdf: vi.fn(),
     onRequestRename: vi.fn(),
     moreActionsOpen: true,
     onMoreActionsOpenChange: vi.fn(),
@@ -103,7 +102,6 @@ describe("the note's header, drawn by the shared bar", () => {
       "Переместить файл в…",
       "Объединить с…",
       "Копировать путь",
-      "Экспорт заметки в PDF",
       `Показать в ${fileManagerPlace()}`,
       "Переименовать",
       "В архив",
@@ -114,6 +112,22 @@ describe("the note's header, drawn by the shared bar", () => {
     expect(
       within(screen.getByRole("menuitem", { name: /Редактирование/ })).getByText("✓"),
     ).toBeTruthy()
+  })
+
+  it("offers the instructions for an agent in the menu of a database, and only there", () => {
+    const onCopyAgentGuide = vi.fn()
+    const { unmount } = render(
+      <DocumentHeader {...props({ activeLayer: "database", onCopyAgentGuide })} />,
+    )
+    fireEvent.click(screen.getByRole("menuitem", { name: "Копировать инструкции для агента" }))
+    expect(onCopyAgentGuide).toHaveBeenCalledTimes(1)
+    unmount()
+    // Without the callback (the browser fallback) there is no row; a note never has it.
+    render(<DocumentHeader {...props({ activeLayer: "database" })} />)
+    expect(screen.queryByRole("menuitem", { name: /для агента/ })).toBeNull()
+    cleanup()
+    render(<DocumentHeader {...props({ onCopyAgentGuide })} />)
+    expect(screen.queryByRole("menuitem", { name: /для агента/ })).toBeNull()
   })
 
   it("runs the rows the surface gave, and disables the ones it did not", () => {
@@ -150,7 +164,6 @@ describe("the note's header, drawn by the shared bar", () => {
         "Экспорт",
       ]),
     )
-    expect(rows()).not.toContain("Экспорт заметки в PDF")
     // A canvas has no content width of its own.
     expect(rows()).not.toContain("Ширина контента")
   })

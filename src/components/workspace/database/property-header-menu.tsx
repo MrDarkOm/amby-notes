@@ -2,10 +2,12 @@ import type { RenameOutcome } from "../file-actions/rename-outcome"
 import * as React from "react"
 import {
   ArrowDown,
+  ArrowDownToLine,
   ArrowDownUp,
   ArrowLeftToLine,
   ArrowRightToLine,
   ArrowUp,
+  ArrowUpToLine,
   Check,
   ChevronRight,
   EyeOff,
@@ -39,6 +41,9 @@ import { isEnterKey } from "@/lib/keyboard"
 export function PropertyHeaderMenu({
   property,
   trigger,
+  surface = "table",
+  alignOffset = 0,
+  contentStyle,
   iconValue,
   onIconChange,
   onRename,
@@ -61,6 +66,10 @@ export function PropertyHeaderMenu({
 }: {
   property: DatabasePropertySummary
   trigger?: React.ReactNode
+  /** `"panel"` adapts labels to vertical lists (insert above/below) and omits table-only items. */
+  surface?: "table" | "panel"
+  alignOffset?: number
+  contentStyle?: React.CSSProperties
   iconValue?: string
   onIconChange?: (icon: string) => Promise<void> | void
   onRename: (name: string) => Promise<RenameOutcome | void> | void
@@ -157,7 +166,10 @@ export function PropertyHeaderMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
+        alignOffset={alignOffset}
+        collisionPadding={surface === "panel" ? 0 : 8}
         sideOffset={5}
+        style={contentStyle}
         className="w-72 rounded-xl p-2"
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
@@ -286,84 +298,98 @@ export function PropertyHeaderMenu({
 
         <DropdownMenuSeparator className="my-1.5" />
 
-        <PropertyMenuItem
-          icon={<ListFilter />}
-          label={t("databaseTable.filterProperty")}
-          active={filterActive}
-          disabled={!onFilter || !canFilter}
-          onSelect={() => {
-            setOpen(false)
-            onFilter?.()
-          }}
-        />
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger
-            className="h-9 gap-2.5 rounded-lg px-2 text-sm"
-            disabled={!onSort}
-          >
-            <ArrowDownUp />
-            <span className="truncate">{t("databaseTable.sortProperty")}</span>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-52 rounded-xl p-1.5">
-            <DropdownMenuItem className="h-9 rounded-lg" onSelect={() => onSort?.("asc")}>
-              <ArrowUp className="size-4" />
-              {t("databaseTable.sortAscending")}
-              {sortDirection === "asc" && <Check className="ml-auto size-4" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem className="h-9 rounded-lg" onSelect={() => onSort?.("desc")}>
-              <ArrowDown className="size-4" />
-              {t("databaseTable.sortDescending")}
-              {sortDirection === "desc" && <Check className="ml-auto size-4" />}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="h-9 rounded-lg"
-              disabled={!sortDirection}
-              onSelect={() => onSort?.(null)}
-            >
-              <X className="size-4" />
-              {t("databaseTable.clearSort")}
-            </DropdownMenuItem>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <PropertyMenuItem
-          icon={isFrozen ? <PinOff /> : <Pin />}
-          label={
-            !onToggleFreeze
-              ? `${t("databaseTable.freezeProperty")} · ${t("common.comingSoon")}`
-              : isFrozen
-                ? t("databaseTable.unfreezeProperty")
-                : t("databaseTable.freezeProperty")
-          }
-          active={isFrozen}
-          disabled={!onToggleFreeze}
-          onSelect={onToggleFreeze}
-        />
+        {surface === "table" && (
+          <>
+            <PropertyMenuItem
+              icon={<ListFilter />}
+              label={t("databaseTable.filterProperty")}
+              active={filterActive}
+              disabled={!onFilter || !canFilter}
+              onSelect={() => {
+                setOpen(false)
+                onFilter?.()
+              }}
+            />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger
+                className="h-9 gap-2.5 rounded-lg px-2 text-sm"
+                disabled={!onSort}
+              >
+                <ArrowDownUp />
+                <span className="truncate">{t("databaseTable.sortProperty")}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-52 rounded-xl p-1.5">
+                <DropdownMenuItem className="h-9 rounded-lg" onSelect={() => onSort?.("asc")}>
+                  <ArrowUp className="size-4" />
+                  {t("databaseTable.sortAscending")}
+                  {sortDirection === "asc" && <Check className="ml-auto size-4" />}
+                </DropdownMenuItem>
+                <DropdownMenuItem className="h-9 rounded-lg" onSelect={() => onSort?.("desc")}>
+                  <ArrowDown className="size-4" />
+                  {t("databaseTable.sortDescending")}
+                  {sortDirection === "desc" && <Check className="ml-auto size-4" />}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="h-9 rounded-lg"
+                  disabled={!sortDirection}
+                  onSelect={() => onSort?.(null)}
+                >
+                  <X className="size-4" />
+                  {t("databaseTable.clearSort")}
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <PropertyMenuItem
+              icon={isFrozen ? <PinOff /> : <Pin />}
+              label={
+                !onToggleFreeze
+                  ? `${t("databaseTable.freezeProperty")} · ${t("common.comingSoon")}`
+                  : isFrozen
+                    ? t("databaseTable.unfreezeProperty")
+                    : t("databaseTable.freezeProperty")
+              }
+              active={isFrozen}
+              disabled={!onToggleFreeze}
+              onSelect={onToggleFreeze}
+            />
+          </>
+        )}
         <PropertyMenuItem
           icon={<EyeOff />}
           label={t("databaseTable.hideProperty")}
           disabled={!onHide}
           onSelect={onHide}
         />
-        <PropertyMenuItem
-          icon={<WrapText />}
-          label={t("databaseTable.wrapProperty")}
-          active={isWrapped}
-          disabled={!canWrap || !onToggleWrap}
-          onSelect={onToggleWrap}
-        />
+        {surface === "table" && (
+          <PropertyMenuItem
+            icon={<WrapText />}
+            label={t("databaseTable.wrapProperty")}
+            active={isWrapped}
+            disabled={!canWrap || !onToggleWrap}
+            onSelect={onToggleWrap}
+          />
+        )}
 
         <DropdownMenuSeparator className="my-1.5" />
 
         <PropertyMenuItem
-          icon={<ArrowLeftToLine />}
-          label={t("databaseTable.insertPropertyLeft")}
+          icon={surface === "panel" ? <ArrowUpToLine /> : <ArrowLeftToLine />}
+          label={t(
+            surface === "panel"
+              ? "databaseTable.insertPropertyAbove"
+              : "databaseTable.insertPropertyLeft",
+          )}
           disabled={!onInsertLeft}
           onSelect={onInsertLeft}
         />
         <PropertyMenuItem
-          icon={<ArrowRightToLine />}
-          label={t("databaseTable.insertPropertyRight")}
+          icon={surface === "panel" ? <ArrowDownToLine /> : <ArrowRightToLine />}
+          label={t(
+            surface === "panel"
+              ? "databaseTable.insertPropertyBelow"
+              : "databaseTable.insertPropertyRight",
+          )}
           disabled={!onInsertRight}
           onSelect={onInsertRight}
         />

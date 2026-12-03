@@ -176,11 +176,13 @@ fn fallback_copy_temp_new(source: &Path, target: &Path) -> Result<(), AtomicCrea
     let mut reader = fs::File::open(source).map_err(atomic_create_error)?;
     let mut created_target = false;
     let result = (|| -> Result<(), AtomicCreateError> {
-        let mut writer = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(target)
-            .map_err(atomic_create_error)?;
+        let mut writer = retry_windows_io(|| {
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(target)
+        })
+        .map_err(atomic_create_error)?;
         created_target = true;
         #[cfg(test)]
         if FAIL_NO_REPLACE_FALLBACK_COPY.with(|fail| fail.get()) {
@@ -206,7 +208,7 @@ pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), Ato
     if let Some(content) = CREATE_TARGET_AT_PUBLISH.with(|pending| pending.borrow_mut().take()) {
         fs::write(target, content).map_err(atomic_create_error)?;
     }
-    match create_hard_link(temp, target) {
+    match retry_windows_io(|| create_hard_link(temp, target)) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             Err(AtomicCreateError::AlreadyExists)
@@ -309,13 +311,17 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     let (from, to) = (wide(from), wide(to));
     // Flags 0: no MOVEFILE_REPLACE_EXISTING, so an existing target is an error
     // (ERROR_ALREADY_EXISTS / ERROR_FILE_EXISTS, both mapped to AlreadyExists).
-    // SAFETY: both buffers are NUL-terminated and live for the whole call.
-    let ok = unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), 0) };
-    if ok != 0 {
-        Ok(())
-    } else {
-        Err(std::io::Error::last_os_error())
-    }
+    // Retry transient Windows ACCESS_DENIED (5) / SHARING_VIOLATION (32) errors
+    // from antivirus scanners or NTFS DELETE_PENDING states.
+    rename_with_retry(|| {
+        // SAFETY: both buffers are NUL-terminated and live for the whole call.
+        let ok = unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), 0) };
+        if ok != 0 {
+            Ok(())
+        } else {
+            Err(std::io::Error::last_os_error())
+        }
+    })
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
@@ -326,22 +332,22 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::rename(from, to)
 }
 
-pub(crate) fn rename_with_retry<F>(mut rename_op: F) -> std::io::Result<()>
+pub(crate) fn retry_windows_io<T, F>(mut op: F) -> std::io::Result<T>
 where
-    F: FnMut() -> std::io::Result<()>,
+    F: FnMut() -> std::io::Result<T>,
 {
     let mut attempts = 0;
     loop {
-        match rename_op() {
-            Ok(()) => return Ok(()),
+        match op() {
+            Ok(value) => return Ok(value),
             Err(err) => {
                 attempts += 1;
                 let is_retryable = if cfg!(windows) {
-                    matches!(err.raw_os_error(), Some(5) | Some(32))
+                    matches!(err.raw_os_error(), Some(5) | Some(32) | Some(33))
                 } else {
                     #[cfg(test)]
                     {
-                        err.raw_os_error() == Some(32) || err.raw_os_error() == Some(5)
+                        matches!(err.raw_os_error(), Some(5) | Some(32) | Some(33))
                     }
                     #[cfg(not(test))]
                     {
@@ -349,8 +355,10 @@ where
                     }
                 };
 
-                if is_retryable && attempts <= 5 {
-                    let sleep_ms = 5 * 3_u64.pow(attempts - 1);
+                if is_retryable && attempts <= 10 {
+                    let sleep_ms = 5_u64
+                        .saturating_mul(3_u64.saturating_pow(attempts - 1))
+                        .min(250);
                     std::thread::sleep(std::time::Duration::from_millis(sleep_ms));
                     continue;
                 }
@@ -360,8 +368,31 @@ where
     }
 }
 
+pub(crate) fn rename_with_retry<F>(rename_op: F) -> std::io::Result<()>
+where
+    F: FnMut() -> std::io::Result<()>,
+{
+    retry_windows_io(rename_op)
+}
+
 pub fn atomic_rename_with_retry(from: &Path, to: &Path) -> std::io::Result<()> {
     rename_with_retry(|| fs::rename(from, to))
+}
+
+/// Create a new directory, retrying transient Windows ACCESS_DENIED / SHARING_VIOLATION
+/// errors (such as NTFS DELETE_PENDING right after a rollback or antivirus scans).
+pub(crate) fn create_dir_with_retry(path: &Path) -> std::io::Result<()> {
+    retry_windows_io(|| fs::create_dir(path))
+}
+
+/// Create a directory tree, retrying transient Windows ACCESS_DENIED / SHARING_VIOLATION errors.
+pub(crate) fn create_dir_all_with_retry(path: &Path) -> std::io::Result<()> {
+    retry_windows_io(|| fs::create_dir_all(path))
+}
+
+/// Remove a file, retrying transient Windows ACCESS_DENIED / SHARING_VIOLATION errors.
+pub(crate) fn remove_file_with_retry(path: &Path) -> std::io::Result<()> {
+    retry_windows_io(|| fs::remove_file(path))
 }
 
 /// Write a complete replacement beside the target, sync it to disk, then
@@ -379,17 +410,19 @@ pub(crate) fn atomic_write_bytes_checked(
     let parent = path
         .parent()
         .ok_or_else(|| format!("Path has no parent: {}", path.to_string_lossy()))?;
-    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    create_dir_all_with_retry(parent).map_err(|e| e.to_string())?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 
     let nth_fault = nth_write_fault();
     let write_result = (|| -> Result<(), String> {
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)
-            .map_err(|e| e.to_string())?;
+        let mut file = retry_windows_io(|| {
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp)
+        })
+        .map_err(|e| e.to_string())?;
         if nth_fault == Some(false) {
             return Err("injected atomic-write failure before publish".to_owned());
         }
@@ -425,16 +458,18 @@ pub fn atomic_write_bytes_new(path: &Path, content: &[u8]) -> Result<(), AtomicC
     let parent = path.parent().ok_or_else(|| {
         AtomicCreateError::Other(format!("Path has no parent: {}", path.display()))
     })?;
-    fs::create_dir_all(parent).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+    create_dir_all_with_retry(parent).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 
     let write_result = (|| -> Result<(), AtomicCreateError> {
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)
-            .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+        let mut file = retry_windows_io(|| {
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp)
+        })
+        .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
         file.write_all(content)
             .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
         file.sync_all()
@@ -464,7 +499,7 @@ pub fn atomic_copy_file_new(
     let parent = path.parent().ok_or_else(|| {
         AtomicCreateError::Other(format!("Path has no parent: {}", path.display()))
     })?;
-    fs::create_dir_all(parent).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+    create_dir_all_with_retry(parent).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 

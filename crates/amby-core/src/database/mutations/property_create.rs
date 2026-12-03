@@ -53,8 +53,16 @@ pub fn create_database_property(
         return Err("A property with this name already exists".to_owned());
     }
 
-    let (property, config, property_id) =
-        build_new_property(vault, &parsed.value, request, name, two_way, None, &[])?;
+    let (property, config, property_id) = build_new_property(
+        vault,
+        &parsed.value,
+        request,
+        name,
+        two_way,
+        None,
+        &[],
+        true,
+    )?;
     let mut manifest = parsed.value.clone();
 
     // Validate the requested insertion before preparing the reciprocal schema.
@@ -258,6 +266,7 @@ impl PlannedPropertyIds {
 /// are about to create. `pending_databases` are the IDs of databases that the calling
 /// operation creates itself: a relation to one of them is not looked up on disk. Returns the
 /// definition, its config and its ID.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_new_property(
     vault: &Path,
     manifest: &crate::database::format::DatabaseManifest,
@@ -266,6 +275,7 @@ pub(crate) fn build_new_property(
     two_way: bool,
     planned: Option<&PlannedPropertyIds>,
     pending_databases: &[String],
+    distinct_colors: bool,
 ) -> Result<(PropertyDefinition, serde_json::Value, String), String> {
     let property_id = planned
         .map(|ids| ids.property_id.clone())
@@ -286,10 +296,20 @@ pub(crate) fn build_new_property(
                 .filter(|name| names.insert(name.to_lowercase()))
                 .collect::<Vec<_>>();
             let last = options.len().saturating_sub(1);
+            let mut taken_colors: Vec<&'static str> = Vec::new();
             let options = options
                 .into_iter()
                 .enumerate()
                 .map(|(index, name)| {
+                    // The rule of the option editor, so options made here are told apart too;
+                    // a planned (replayed) build keeps the gray it was journaled with.
+                    let color = if distinct_colors {
+                        let color = super::next_option_color(&taken_colors);
+                        taken_colors.push(color);
+                        color
+                    } else {
+                        "#94a3b8"
+                    };
                     let option_id = planned
                         .and_then(|ids| ids.option_ids.get(index))
                         .cloned()
@@ -297,7 +317,7 @@ pub(crate) fn build_new_property(
                     let mut option = json!({
                         "id": option_id,
                         "name": name,
-                        "color": "#94a3b8",
+                        "color": color,
                     });
                     if request.property_type == "status" {
                         // A Status option must belong to a group: first to do, last done.

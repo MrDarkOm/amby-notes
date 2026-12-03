@@ -468,7 +468,7 @@ describe("markdown <-> tiptap round-trip", () => {
   }
 
   it("opens a complex body with footnotes in Live and saves it unchanged", () => {
-    const body = obsidianCompatFixture.replace(/^---\n[\s\S]*?\n---\n/u, "")
+    const body = obsidianCompatFixture.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, "")
     expect(roundTripCheck(body)).toEqual({ ok: true, result: body })
     expect(sourceBlocks(body).some((block) => block.includes("[^"))).toBe(false)
     expect(

@@ -73,7 +73,13 @@ export function DatabasePropertyRow({
   onCreateRelationRow,
   onCommit,
   onRename,
+  onChangeType,
+  settingsEditor,
+  onHide,
+  onInsertAbove,
+  onInsertBelow,
   onDelete,
+  menuWidth,
   iconValue,
   onIconChange,
   dragging,
@@ -91,7 +97,13 @@ export function DatabasePropertyRow({
   onCreateRelationRow?: (targetDatabaseId: string, title: string) => Promise<string | void>
   onCommit: (valueJson?: string) => Promise<void>
   onRename: (name: string) => Promise<void>
+  onChangeType?: (propertyType: string) => Promise<void>
+  settingsEditor?: React.ReactNode
+  onHide?: () => void
+  onInsertAbove?: () => void
+  onInsertBelow?: () => void
   onDelete: () => Promise<void>
+  menuWidth?: number | null
   iconValue?: string
   onIconChange: (icon: string) => void
   dragging: boolean
@@ -152,10 +164,18 @@ export function DatabasePropertyRow({
         />
         <PropertyHeaderMenu
           property={property}
+          surface="panel"
+          alignOffset={-44}
+          contentStyle={menuWidth ? { width: Math.max(220, menuWidth) } : undefined}
           onRename={onRename}
-          onDelete={onDelete}
+          onChangeType={disabled ? undefined : onChangeType}
+          settingsEditor={settingsEditor}
+          onHide={onHide}
+          onInsertLeft={disabled ? undefined : onInsertAbove}
+          onInsertRight={disabled ? undefined : onInsertBelow}
+          onDelete={disabled ? undefined : onDelete}
           iconValue={iconValue === "◆" ? undefined : iconValue}
-          onIconChange={onIconChange}
+          onIconChange={disabled ? undefined : onIconChange}
           trigger={
             <button
               type="button"
@@ -198,7 +218,13 @@ export function DatabaseSchemaRow({
   property,
   disabled,
   onRename,
+  onChangeType,
+  settingsEditor,
+  onHide,
+  onInsertAbove,
+  onInsertBelow,
   onDelete,
+  menuWidth,
   iconValue,
   onIconChange,
   dragging,
@@ -209,7 +235,13 @@ export function DatabaseSchemaRow({
   property: DatabasePropertySummary
   disabled: boolean
   onRename: (name: string) => Promise<void>
+  onChangeType?: (propertyType: string) => Promise<void>
+  settingsEditor?: React.ReactNode
+  onHide?: () => void
+  onInsertAbove?: () => void
+  onInsertBelow?: () => void
   onDelete: () => Promise<void>
+  menuWidth?: number | null
   iconValue?: string
   onIconChange: (icon: string) => void
   dragging: boolean
@@ -236,51 +268,59 @@ export function DatabaseSchemaRow({
       role="listitem"
       data-sortable-property-id={property.propertyId}
       className={cn(
-        "relative grid min-h-8 grid-cols-[minmax(7rem,42%)_minmax(0,1fr)] items-start gap-1",
-        dragging && "z-10 rounded-md bg-background/95 shadow-sm",
+        "group/property relative flex min-h-8 items-center gap-1 rounded-md px-1 py-0.5 hover:bg-accent/60 has-[:focus-visible]:bg-accent/60",
+        dragging && "z-10 bg-background/95 shadow-sm",
       )}
     >
-      <div className="group/property flex min-h-8 min-w-0 items-center gap-1 rounded-md px-1 py-0.5 hover:bg-accent/60 has-[:focus-visible]:bg-accent/60">
-        <PropertyDragIcon
-          icon={
-            <IconValue
-              value={iconValue && iconValue !== "◆" ? iconValue : undefined}
-              fallback={<PropertyIcon className="size-3.5" aria-hidden="true" />}
-              className="size-3.5"
-            />
-          }
-          disabled={disabled}
-          label={t("infoPanel.moveDatabaseProperty")}
-          onKeyDown={onKeyDown}
-          onPointerDown={(event) => {
-            if (disabled || event.button !== 0) return
-            event.preventDefault()
-            dragControls.start(event)
-          }}
-        />
-        <PropertyHeaderMenu
-          property={property}
-          onRename={onRename}
-          onDelete={onDelete}
-          iconValue={iconValue === "◆" ? undefined : iconValue}
-          onIconChange={onIconChange}
-          trigger={
-            <button
-              type="button"
-              disabled={disabled}
-              className="min-h-7 min-w-0 flex-1 rounded px-1 py-1 text-left text-xs leading-4 whitespace-normal break-words text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
-              title={property.name}
-            >
+      <PropertyDragIcon
+        icon={
+          <IconValue
+            value={iconValue && iconValue !== "◆" ? iconValue : undefined}
+            fallback={<PropertyIcon className="size-3.5" aria-hidden="true" />}
+            className="size-3.5"
+          />
+        }
+        disabled={disabled}
+        label={t("infoPanel.moveDatabaseProperty")}
+        onKeyDown={onKeyDown}
+        onPointerDown={(event) => {
+          if (disabled || event.button !== 0) return
+          event.preventDefault()
+          dragControls.start(event)
+        }}
+      />
+      <PropertyHeaderMenu
+        property={property}
+        surface="panel"
+        alignOffset={-44}
+        contentStyle={menuWidth ? { width: Math.max(220, menuWidth) } : undefined}
+        onRename={onRename}
+        onChangeType={disabled ? undefined : onChangeType}
+        settingsEditor={settingsEditor}
+        onHide={onHide}
+        onInsertLeft={disabled ? undefined : onInsertAbove}
+        onInsertRight={disabled ? undefined : onInsertBelow}
+        onDelete={disabled ? undefined : onDelete}
+        iconValue={iconValue === "◆" ? undefined : iconValue}
+        onIconChange={disabled ? undefined : onIconChange}
+        trigger={
+          <button
+            type="button"
+            disabled={disabled}
+            className="flex min-h-7 min-w-0 flex-1 items-center justify-between gap-2 rounded px-1 py-1 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
+            title={property.name}
+          >
+            <span className="min-w-0 truncate text-xs font-medium text-foreground/90 group-hover/property:text-foreground">
               {property.name}
-            </button>
-          }
-        />
-      </div>
-      <span className="min-w-0 break-words px-1 py-1 text-[11px] leading-4 text-muted-foreground [overflow-wrap:anywhere]">
-        {t(`databaseWorkspace.propertyTypes.${property.propertyType}`, {
-          defaultValue: property.propertyType,
-        })}
-      </span>
+            </span>
+            <span className="shrink-0 rounded bg-muted/70 px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground">
+              {t(`databaseWorkspace.propertyTypes.${property.propertyType}`, {
+                defaultValue: property.propertyType,
+              })}
+            </span>
+          </button>
+        }
+      />
     </Reorder.Item>
   )
 }

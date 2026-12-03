@@ -175,7 +175,24 @@ fn symlinked_or_special_source_entries_fail_without_publishing_receipt_or_backup
     #[cfg(unix)]
     std::os::unix::fs::symlink(&outside, vault.join("linked.bin")).unwrap();
     #[cfg(windows)]
-    std::os::windows::fs::symlink_file(&outside, vault.join("linked.bin")).unwrap();
+    if let Err(error) = std::os::windows::fs::symlink_file(&outside, vault.join("linked.bin")) {
+        // Without Administrator privileges or Developer Mode, Windows refuses file symlinks with
+        // ERROR_PRIVILEGE_NOT_HELD (1314). NTFS directory junctions require no elevation and are
+        // still reparse points that backup preflight must reject as unsafe entries.
+        if error.raw_os_error() == Some(1314) {
+            let outside_dir = temp.path().join("outside-dir");
+            fs::create_dir_all(&outside_dir).unwrap();
+            let status = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(vault.join("linked-dir"))
+                .arg(&outside_dir)
+                .status()
+                .unwrap();
+            assert!(status.success(), "mklink /J failed: {status}");
+        } else {
+            panic!("could not create Windows symlink fixture: {error}");
+        }
+    }
 
     let result = backup::ensure(&vault);
     assert_eq!(result.unwrap_err().code, "backup_unsafe_entry");

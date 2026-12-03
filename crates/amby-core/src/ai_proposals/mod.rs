@@ -579,7 +579,16 @@ fn propose_property(
             ..
         } => {
             let old = existing(name);
-            let new = shown_input(value);
+            let file = crate::index::read_only::visible_note(root, &path)?;
+            let new = match crate::vault_tools::database_values::row_property(root, &file, name)? {
+                // A property of the row's database takes only values that database accepts.
+                Some((_, property)) => {
+                    let checked =
+                        crate::vault_tools::database_values::shown_write_input(&property, value)?;
+                    shown_input(&checked)
+                }
+                None => shown_input(value),
+            };
             if old.is_some_and(|p| shown(p) == new && property_type.is_none()) {
                 return Err("noChange");
             }
@@ -650,20 +659,25 @@ fn propose_database(
             expected_revision,
             operation_id,
         } => {
-            let path = database::row_path(root, root, database_id, note_id)?;
-            if !scope.allows(&path) {
-                return Err("outsideWriteScope");
-            }
+            // The proposal carries IDs and the checked value, so applying it later means the same.
+            let cell = crate::vault_tools::database_values::check(
+                root,
+                &|path| scope.allows(path),
+                database_id,
+                note_id,
+                property_id,
+                value,
+            )?;
+            let path = cell.path;
             let file = crate::index::read_only::visible_note(root, &path)?;
             let bytes = std::fs::read(file).map_err(|_| "unavailable")?;
             *expected_revision = crate::database::format::raw_revision(&bytes);
             *operation_id = ulid::Ulid::generate().to_string();
-            let name = database::read(root, database_id)?["properties"]
-                .as_array()
-                .and_then(|all| all.iter().find(|p| p["id"] == *property_id))
-                .and_then(|p| p["name"].as_str().map(str::to_owned))
-                .unwrap_or_else(|| property_id.clone());
-            let shown = cell_text(value);
+            (*database_id, *note_id, *property_id) =
+                (cell.database_id, cell.note_id, cell.property_id);
+            *value = cell.value;
+            let name = cell.property_name;
+            let shown = cell_text(&cell.shown);
             let diff = format!("--- {path}\n+++ {path}\n@@ database cell @@\n+{name}: {shown}\n");
             (path, Some(digest(&String::from_utf8_lossy(&bytes))), diff)
         }

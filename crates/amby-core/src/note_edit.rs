@@ -25,6 +25,60 @@ pub struct Edit {
     after: String,
 }
 
+/// A note body captured before an interactive edit so commit rejects concurrent changes.
+pub struct NoteSnapshot {
+    relative: String,
+    path: PathBuf,
+    before: String,
+    body_offset: usize,
+}
+
+impl NoteSnapshot {
+    pub fn open(root: &Path, relative: &str, scope: Option<&Path>) -> Result<Self, &'static str> {
+        let relative = relative.replace('\\', "/");
+        let path = edit_path(root, &relative, scope)?;
+        let before = match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_file() => read_source(&path)?,
+            Ok(_) => return Err("accessDenied"),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Err("notFound"),
+            Err(_) => return Err("unavailable"),
+        };
+        let without_bom = before.strip_prefix('\u{feff}').unwrap_or(&before);
+        let bom_len = before.len() - without_bom.len();
+        let body_offset = match frontmatter::split_frontmatter_envelope(&before) {
+            Some((envelope, _)) => envelope.len(),
+            None if frontmatter::parse_markdown(&before).has_frontmatter => {
+                return Err("invalidFrontmatter")
+            }
+            None => bom_len,
+        };
+        Ok(Self {
+            relative,
+            path,
+            before,
+            body_offset,
+        })
+    }
+
+    pub fn path(&self) -> &str {
+        &self.relative
+    }
+
+    pub fn body(&self) -> &str {
+        &self.before[self.body_offset..]
+    }
+
+    pub fn prepare_write(self, edited_body: &str) -> Result<Edit, &'static str> {
+        let after = edit_source(&self.before, edited_body, EditKind::Write)?;
+        Ok(Edit {
+            relative: self.relative,
+            path: self.path,
+            before: Some(self.before),
+            after,
+        })
+    }
+}
+
 impl Edit {
     pub fn prepare(
         root: &Path,
@@ -393,6 +447,38 @@ mod tests {
         let edit = Edit::prepare(&root, "Note.md", None, EditKind::Write, "new source").unwrap();
         assert_eq!(edit.commit(&root, None, true), Err("historyFailed"));
         assert_eq!(fs::read_to_string(path).unwrap(), "old source");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn snapshot_write_preserves_bom_frontmatter_and_detects_concurrent_edits() {
+        let root = std::env::temp_dir().join(format!("amby-snap-{}", Ulid::generate()));
+        fs::create_dir_all(&root).unwrap();
+        let root = root.canonicalize().unwrap();
+        let path = root.join("Note.md");
+        let initial = "\u{feff}---\r\namby-id: 01JC0000000000000000000001\r\ntags: [work]\r\n---\r\nold body\r\n";
+        fs::write(&path, initial).unwrap();
+
+        let snap = NoteSnapshot::open(&root, "Note.md", None).unwrap();
+        assert_eq!(snap.body(), "old body\r\n");
+        let noop = snap.prepare_write("old body\n").unwrap();
+        assert!(!noop.changed());
+        assert_eq!(noop.commit(&root, None, false), Ok(None));
+        assert!(history::list_snapshots(&root, &path).unwrap().is_empty());
+
+        let snap = NoteSnapshot::open(&root, "Note.md", None).unwrap();
+        fs::write(&path, initial.replace("old body", "concurrent")).unwrap();
+        let stale = snap.prepare_write("edited\n").unwrap();
+        assert_eq!(stale.commit(&root, None, false), Err("revisionConflict"));
+        assert!(fs::read_to_string(&path).unwrap().contains("concurrent"));
+
+        let snap = NoteSnapshot::open(&root, "Note.md", None).unwrap();
+        let fresh = snap.prepare_write("fresh\n").unwrap();
+        assert!(fresh.commit(&root, None, false).unwrap().is_some());
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "\u{feff}---\r\namby-id: 01JC0000000000000000000001\r\ntags: [work]\r\n---\r\nfresh\r\n"
+        );
         fs::remove_dir_all(root).unwrap();
     }
 }

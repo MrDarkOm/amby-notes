@@ -51,6 +51,8 @@ import type {
   DatabaseFilterNode,
   DatabaseModuleState,
   CreateDatabaseRequest,
+  CreateDatabaseOfKindRequest,
+  DatabaseAgentGuide,
   CreatedDatabase,
   CreateDatabasePropertyRequest,
   ChangeDatabasePropertyTypeRequest,
@@ -297,6 +299,31 @@ export class DesktopAdapter implements StoragePort {
         parentPath: request.parentPath ?? null,
         notePath: request.notePath ?? null,
         name: request.name,
+      }),
+    )
+  }
+
+  readonly supportsAgentGuide = true
+
+  async getDatabaseAgentGuide(
+    databaseId: string,
+    expectedGeneration: number,
+  ): Promise<DatabaseAgentGuide> {
+    return unwrapDatabaseCommand(
+      await commands.getDatabaseAgentGuide(expectedGeneration, databaseId),
+    )
+  }
+
+  readonly supportsDatabaseKinds = true
+
+  async createDatabaseOfKind(request: CreateDatabaseOfKindRequest): Promise<CreatedDatabase> {
+    return unwrapDatabaseCommand(
+      await commands.createDatabaseOfKind({
+        expectedGeneration: request.expectedGeneration,
+        parentPath: request.parentPath,
+        name: request.name,
+        kind: request.kind,
+        labels: request.labels ?? {},
       }),
     )
   }
@@ -735,8 +762,14 @@ export class DesktopAdapter implements StoragePort {
     return unwrapDatabaseCommand(await commands.setDefaultDatabaseView(request))
   }
 
-  async undoDatabaseMutation(databaseId: string): Promise<DatabaseUndoRedoResult> {
-    return unwrapDatabaseCommand(await commands.undoDatabaseMutation(databaseId))
+  async undoDatabaseMutation(
+    databaseId: string,
+    deleteMode: "system" | "archive" | "permanent",
+    unsavedPaths: string[],
+  ): Promise<DatabaseUndoRedoResult> {
+    return unwrapDatabaseCommand(
+      await commands.undoDatabaseMutation(databaseId, deleteMode, unsavedPaths),
+    )
   }
 
   async redoDatabaseMutation(databaseId: string): Promise<DatabaseUndoRedoResult> {

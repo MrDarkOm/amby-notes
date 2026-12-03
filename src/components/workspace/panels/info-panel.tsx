@@ -195,6 +195,7 @@ export function InfoPanel({
       for (const prop of noteDatabaseContext.properties) {
         set.add(prop.name.trim().toLowerCase())
         set.add(prop.propertyId.trim().toLowerCase())
+        if (prop.yamlKey) set.add(prop.yamlKey.trim().toLowerCase())
       }
     }
     return set
@@ -512,6 +513,7 @@ export function InfoPanel({
     return (
       <InfoPanelDatabaseView
         databaseProperties={databaseProperties}
+        databases={databases}
         databaseSchemaBusy={databaseSchemaBusy}
         setEditingDatabaseProperty={setEditingDatabaseProperty}
         setDatabasePropertyEditorOpen={setDatabasePropertyEditorOpen}

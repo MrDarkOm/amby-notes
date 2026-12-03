@@ -508,3 +508,81 @@ describe("remote database attachment", () => {
     expect(useViewStateStore.getState().linkedLayersByDoc[doc.id]?.database).toBe(true)
   })
 })
+
+describe("handleNewDatabase", () => {
+  const created = {
+    databaseId: "new-db",
+    title: "Tasks",
+    manifestRevision: "r",
+    viewId: "v",
+    viewRevision: "r",
+    manifestPath: "/vault/Tasks/Tasks.json",
+    viewPath: "/vault/Tasks/Tasks.json",
+    notePath: null,
+    warnings: [],
+  }
+  const hook = () => {
+    const onOpenDatabase = vi.fn()
+    const rendered = renderHook(() =>
+      useLayers({
+        vault: "/vault",
+        databasesEnabled: true,
+        backendGeneration: 3,
+        currentDoc: null,
+        treeItems: [],
+        refreshTreePaths: vi.fn().mockResolvedValue([]),
+        refreshDatabaseCatalog: vi.fn().mockResolvedValue(undefined),
+        applyMutationResult: vi.fn(),
+        onOpenDatabase,
+      }),
+    )
+    return { rendered, onOpenDatabase }
+  }
+
+  it("makes an empty database as it always did", async () => {
+    vi.spyOn(storage, "createDatabase").mockResolvedValue(created)
+    const ofKind = vi.spyOn(storage, "createDatabaseOfKind")
+    const { rendered, onOpenDatabase } = hook()
+    await act(async () => {
+      await rendered.result.current.handleNewDatabase(null, "Plain")
+    })
+    expect(storage.createDatabase).toHaveBeenCalledWith({
+      expectedGeneration: 3,
+      mode: "standalone",
+      parentPath: "/vault",
+      name: "Plain",
+    })
+    expect(ofKind).not.toHaveBeenCalled()
+    expect(onOpenDatabase).toHaveBeenCalledWith("new-db", "Tasks")
+  })
+
+  it("makes a task board in one call with the names of the interface language", async () => {
+    vi.spyOn(storage, "createDatabase")
+    const ofKind = vi.spyOn(storage, "createDatabaseOfKind").mockResolvedValue(created)
+    const { rendered, onOpenDatabase } = hook()
+    await act(async () => {
+      await rendered.result.current.handleNewDatabase(null, "Tasks", "taskBoard")
+    })
+    expect(storage.createDatabase).not.toHaveBeenCalled()
+    const request = ofKind.mock.calls[0][0]
+    expect(request).toMatchObject({
+      expectedGeneration: 3,
+      parentPath: "/vault",
+      name: "Tasks",
+      kind: "taskBoard",
+    })
+    expect(Object.keys(request.labels ?? {})).toHaveLength(19)
+    expect(onOpenDatabase).toHaveBeenCalledWith("new-db", "Tasks")
+  })
+
+  it("leaves the failure to the dialog and opens nothing", async () => {
+    vi.spyOn(storage, "createDatabaseOfKind").mockRejectedValue(new Error("x"))
+    const { rendered, onOpenDatabase } = hook()
+    await expect(
+      act(async () => {
+        await rendered.result.current.handleNewDatabase(null, "Tasks", "taskBoard")
+      }),
+    ).rejects.toThrow()
+    expect(onOpenDatabase).not.toHaveBeenCalled()
+  })
+})

@@ -48,6 +48,7 @@ import { concatTreePatches } from "../tree-patch"
 import { beginLocalTreeMutation, recordLocalTreePaths } from "../watcher-tree-reconciliation"
 import type { MarkdownAutosaveActions, UseFileActionsParams } from "./types"
 import type { RenameOutcome } from "./rename-outcome"
+import { dispatchArchiveChanged } from "../use-archive-tree-refresh"
 import { announceUndoable, registerUndoApplier, type UndoOutcome } from "./undo-operation"
 
 type Params = Pick<
@@ -74,7 +75,9 @@ function displayName(path: string): string {
 
 /** The notes an undo writes back: open ones must have nothing unsaved first. */
 function undoTouchedPaths(record: UndoRecord): string[] {
-  return record.kind === "merge" ? [record.target.path] : record.rewritten.map((note) => note.path)
+  if (record.kind === "merge") return [record.target.path]
+  if (record.kind === "archive" || record.kind === "deleteSnapshot") return []
+  return record.rewritten.map((note) => note.path)
 }
 
 const UNDO_REFUSALS = new Set(["undoItemMoved", "undoNoteChanged", "undoUnavailable"])
@@ -587,8 +590,14 @@ export function useDocumentMutations({
       const finishLocalMutation = beginLocalTreeMutation()
       try {
         const result = await undoMutation(record)
-        handleApplyMutation(result)
+        const treeUpdated = handleApplyMutation(result)
         finishLocalMutation()
+        if (record.kind === "archive" || record.kind === "merge") {
+          dispatchArchiveChanged({
+            paths: result.primaryPath ? [result.primaryPath] : [],
+            treeUpdated,
+          })
+        }
         useDatabaseStore.getState().invalidateHosts()
         if (record.kind === "rename" && result.primaryPath) {
           const name = displayName(result.primaryPath)

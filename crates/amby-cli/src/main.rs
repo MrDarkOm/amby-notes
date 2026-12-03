@@ -1,16 +1,27 @@
 mod args;
+mod busy;
+mod completions;
 mod config;
 mod daily;
+mod db;
+mod doctor;
 mod edit;
+mod help;
+mod history;
+mod language;
 mod launch;
 mod mcp;
 mod mcp_extra;
 mod mcp_notes;
 mod mcp_tools;
+mod terminal_field;
+mod terminal_markdown;
+mod terminal_table;
+mod terminal_viewer;
 
 use std::env;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -24,12 +35,15 @@ use amby_core::vault_tools::{self, properties, Mutation};
 use serde_json::{json, Value};
 
 use args::{Command, Options};
+use terminal_field::{stderr_field, stdout_field};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 struct Error {
     code: &'static str,
     candidates: Vec<String>,
+    /// What a refused value leaves to choose from; part of the JSON error.
+    detail: serde_json::Map<String, Value>,
 }
 
 impl From<&'static str> for Error {
@@ -37,7 +51,14 @@ impl From<&'static str> for Error {
         Self {
             code,
             candidates: Vec::new(),
+            detail: serde_json::Map::new(),
         }
+    }
+}
+
+impl busy::Coded for Error {
+    fn code(&self) -> &str {
+        self.code
     }
 }
 
@@ -45,12 +66,27 @@ impl Error {
     fn exit_code(&self) -> u8 {
         match self.code {
             "usage" | "invalidArguments" | "vaultRequired" => 2,
-            "vaultNotFound" | "notFound" | "propertyNotFound" => 3,
-            "ambiguousNote" | "ambiguousProperty" => 4,
+            "vaultNotFound" | "notFound" | "propertyNotFound" | "unknownTemplate"
+            | "headingNotFound" | "textNotFound" => 3,
+            "ambiguousNote" | "ambiguousProperty" | "ambiguousDatabase" | "ambiguousTemplate"
+            | "headingNotUnique" | "textNotUnique" => 4,
             "accessDenied" | "outsideWriteScope" => 5,
-            "alreadyExists" | "revisionConflict" | "mutationConflict" => 6,
+            "alreadyExists" | "revisionConflict" | "mutationConflict" | "rowExists"
+            | "valueChanged" | "unreadableValue" => 6,
             "vaultBusy" | "vaultNotActive" | "recoveryRequired" => 7,
-            "invalidEncoding" | "invalidFrontmatter" => 2,
+            "invalidEncoding"
+            | "invalidFrontmatter"
+            | "unknownOption"
+            | "invalidValue"
+            | "invalidAssignment"
+            | "repeatedProperty"
+            | "relationValue"
+            | "unsupportedFilter"
+            | "invalidSortField"
+            | "tooManyRelationTargets"
+            | "unwritableProperty"
+            | "statusRequired"
+            | "invalidGroup" => 2,
             _ => 1,
         }
     }
@@ -70,10 +106,81 @@ impl Error {
                 "Vault folder is unavailable.",
                 "Папка хранилища недоступна.",
             ),
-            "notFound" => ("Note or folder not found.", "Заметка или папка не найдена."),
+            "notFound" => (
+                "Not found. Check the name or the path.",
+                "Не найдено. Проверьте имя или путь.",
+            ),
             "ambiguousNote" => (
-                "Several notes match. Use a relative path.",
-                "Найдено несколько заметок. Укажите относительный путь.",
+                "Several notes match. Use one of these paths:",
+                "Найдено несколько заметок. Укажите один из этих путей:",
+            ),
+            "unreadableValue" => (
+                "The cell holds a value its property cannot read completely (shown below), so it is not replaced. Fix it in Amby; a plain value can also be replaced by naming it: amby db set DATABASE ROW NAME VALUE --if OLD.",
+                "В ячейке значение, которое свойство не может прочитать целиком (оно показано ниже), поэтому её не заменяют. Исправьте его в Amby; простое значение можно заменить, назвав его: amby db set БАЗА СТРОКА ИМЯ ЗНАЧЕНИЕ --if СТАРОЕ.",
+            ),
+            "statusRequired" => (
+                "A Status always has a value, so it cannot be cleared. Set another option; a row without a value reads as the default option (shown below).",
+                "У статуса всегда есть значение, его нельзя очистить. Задайте другой вариант; строка без значения читается как вариант по умолчанию (он показан ниже).",
+            ),
+            "unwritableProperty" => (
+                "This property cannot be written from here: its name is reserved or is not a header key. Set it in Amby.",
+                "Это свойство нельзя записать отсюда: его имя зарезервировано или не годится для ключа заголовка. Задайте его в Amby.",
+            ),
+            "ambiguousDatabase" => (
+                "Several databases match. Use the folder with ./ (for example ./Tasks) or the ID:",
+                "Найдено несколько баз данных. Укажите папку с ./ (например ./Tasks) или ID:",
+            ),
+            "valueChanged" => (
+                "The cell does not hold the value you expected. Read the row again with amby db rows and decide:",
+                "В ячейке не то значение, которое вы ожидали. Прочитайте строку снова командой amby db rows и решите:",
+            ),
+            "rowExists" => (
+                "A row with this title already exists. Work with that row, or add --duplicate to create another one:",
+                "Строка с таким названием уже есть. Работайте с ней или добавьте --duplicate, чтобы создать ещё одну:",
+            ),
+            "unknownTemplate" => (
+                "The database has no such template. Choose one of these:",
+                "В базе данных нет такого шаблона. Выберите из этих:",
+            ),
+            "ambiguousTemplate" => (
+                "Several templates match that name. Write the exact name, one of these:",
+                "Имени соответствует несколько шаблонов. Напишите точное имя, одно из этих:",
+            ),
+            "repeatedProperty" => (
+                "Only a multi-select takes several values. Give each other property once.",
+                "Несколько значений принимает только множественный выбор. Остальные свойства указывайте один раз.",
+            ),
+            "relationValue" => (
+                "A relation is not set with --set. Create the row first, then link it: amby db link DATABASE ROW NAME TARGET...",
+                "Связь не задаётся через --set. Сначала создайте строку, затем свяжите её: amby db link БАЗА СТРОКА ИМЯ ЦЕЛЬ...",
+            ),
+            "invalidAssignment" => (
+                "Write it as NAME=VALUE (NAME!=VALUE for --where; NAME[:desc] for --sort), for example --set \"Status=To Do\". Use the property's ID if its name has an =.",
+                "Пишите NAME=VALUE (NAME!=VALUE для --where; NAME[:desc] для --sort), например --set \"Status=To Do\". Если в имени свойства есть =, укажите его ID.",
+            ),
+            "unsupportedFilter" => (
+                "This filter does not work for that property. A multi-select or a relation has no !=; use = or an empty value.",
+                "Такой фильтр не работает для этого свойства. У множественного выбора и связи нет !=; используйте = или пустое значение.",
+            ),
+            "invalidSortField" => (
+                "The rows cannot be ordered by that property. Order by a property from amby db show, or by title.",
+                "По этому свойству строки не упорядочить. Выберите свойство из amby db show или title.",
+            ),
+            "tooManyRelationTargets" => (
+                "The relation takes fewer targets. See its limit with amby db show.",
+                "Связь принимает меньше целей. Её предел виден в amby db show.",
+            ),
+            "invalidRelation" => (
+                "These rows cannot be linked this way. Check the relation with amby db show.",
+                "Эти строки так не связать. Проверьте связь командой amby db show.",
+            ),
+            "invalidGroup" => (
+                "Only a Select or Status property can split a view into columns. These can:",
+                "Разбить вид на колонки можно только по свойству «Выбор» или «Статус». Подходят:",
+            ),
+            "invalidDatabase" => (
+                "The database file cannot be read. Open the database in Amby.",
+                "Файл базы данных не читается. Откройте базу данных в Amby.",
             ),
             "accessDenied" => (
                 "This path is outside the visible vault.",
@@ -107,9 +214,58 @@ impl Error {
                 "Could not save a history snapshot.",
                 "Не удалось сохранить снимок истории.",
             ),
+            "historyUnavailable" => (
+                "Could not access note history.",
+                "Не удалось обратиться к истории заметки.",
+            ),
+            "resultTooLarge" => (
+                "The content is too large to show.",
+                "Содержимое слишком велико для просмотра.",
+            ),
+            "headingNotFound" => (
+                "No heading matches that text in this note.",
+                "В этой заметке нет подходящего заголовка.",
+            ),
+            "headingNotUnique" => (
+                "Several headings match that text. Pick one with --occurrence N.",
+                "Этому тексту соответствует несколько заголовков. Выберите нужный через --occurrence N.",
+            ),
+            "textNotFound" => (
+                "The text passed to --old was not found in the note body.",
+                "Текст из --old не найден в теле заметки.",
+            ),
+            "textNotUnique" => (
+                "The text passed to --old matches several places. Give more context or pass --all.",
+                "Текст из --old встречается несколько раз. Уточните фрагмент или добавьте --all.",
+            ),
+            "editorUnavailable" => (
+                "No editor could be launched. Set VISUAL or EDITOR.",
+                "Не удалось запустить редактор. Задайте переменную VISUAL или EDITOR.",
+            ),
+            "editorFailed" => (
+                "The editor exited with an error. Changes were not saved.",
+                "Редактор завершился с ошибкой. Изменения не сохранены.",
+            ),
+            "unknownOption" => (
+                "The property has no such option. Choose one of these:",
+                "У свойства нет такого варианта. Выберите из этих:",
+            ),
+            "invalidValue" => (
+                "The value does not fit the type of the property.",
+                "Значение не подходит к типу свойства.",
+            ),
+            "unsupportedProperty" => (
+                "This type of property cannot be set here.",
+                "Свойство этого типа нельзя изменить здесь.",
+            ),
+            "locked" => ("The database is locked.", "База данных заблокирована."),
+            "readOnly" => (
+                "The database is read-only in this version of Amby.",
+                "База данных в этой версии Amby доступна только для чтения.",
+            ),
             "vaultBusy" => (
-                "Vault in use. Close Amby or wait for the other operation to finish.",
-                "Хранилище занято. Закройте Amby или дождитесь завершения другой операции.",
+                "The vault is in use. Try again; if it stays busy, open this vault in Amby or close Amby.",
+                "Хранилище занято. Повторите; если не освободится, откройте его в Amby или закройте Amby.",
             ),
             "vaultNotActive" => (
                 "Select this vault in desktop Amby and try again.",
@@ -176,8 +332,8 @@ impl Error {
                 "Файл больше допустимого размера вложения.",
             ),
             "moduleDisabled" => (
-                "This module is turned off in the workspace.",
-                "Этот модуль отключён в рабочем пространстве.",
+                "This module is turned off in the workspace. Turn it on in Amby: Settings → Modules.",
+                "Этот модуль отключён в рабочем пространстве. Включите его в Amby: Настройки → Модули.",
             ),
             _ => ("The request failed.", "Не удалось выполнить запрос."),
         };
@@ -249,8 +405,8 @@ fn choose_note(vault: &ReadVault, reference: &str) -> Result<IndexedNote, Error>
             .map(|note| relative(root, &note.path))
             .collect::<Result<_, _>>()?;
         return Err(Error {
-            code: "ambiguousNote",
             candidates,
+            ..Error::from("ambiguousNote")
         });
     }
     Ok(first)
@@ -293,57 +449,66 @@ fn vault_list(options: &Options) -> Output {
 
 fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
     use Command::*;
-    let root = match command {
-        Help => {
-            let heading = if ru {
-                "Использование"
-            } else {
-                "Usage"
-            };
-            let text = format!(
-                "{heading}: amby [--vault PATH] [--json] COMMAND\n\
-                \n  vault list | vault use PATH\n  ls [FOLDER]\n  cat NOTE\n  search [QUERY] [--tag TAG]... [--property NAME[=VALUE]]... [--folder FOLDER] [--limit N]\n\
-                \x20 links NOTE | backlinks NOTE\n  tags\n  open NOTE\n  new PATH | append NOTE | write NOTE [--file PATH] [--dry-run]\n\
-                \x20 prop list NOTE\n  prop set NOTE NAME [VALUE]... [--type TYPE]\n  prop style NOTE NAME [--type TYPE] [--icon ICON] [--settings JSON]\n\
-                \x20 prop rename NOTE NAME NEW_NAME | prop delete NOTE NAME | prop order NOTE NAME...\n\
-                \x20 info NOTE | orphans [--folder FOLDER] | unresolved [--folder FOLDER]\n\
-                \x20 attachments NOTE | attach NOTE FILE [--name NAME] [--no-link]\n\
-                \x20 bulk set NAME [VALUE]... | bulk move FOLDER  FILTERS (--dry-run | --yes)\n  rename PATH NAME | move PATH FOLDER\n  archive PATH | archive list | restore PATH\n\
-                \x20 delete PATH [--dry-run]\n  recover\n  mcp [--allow-write[=FOLDER]]\n\
-                \x20 templates | new PATH --template NAME [--dry-run]\n\
-                \x20 daily [append] [--date YYYY-MM-DD] [--folder FOLDER] [--template NAME] [--file PATH] [--dry-run]\n"
-            );
-            return Ok(Output::new(json!({ "usage": text }), text));
+    if let View(reference) = &command {
+        if reference == "-" {
+            return read_stdin_note();
         }
+        let path = Path::new(reference);
+        if path.is_absolute() {
+            return read_absolute_note(path, options);
+        }
+    }
+    let root = match command {
         Version => {
             return Ok(Output::new(
                 json!({ "version": VERSION }),
                 format!("amby {VERSION}\n"),
             ))
         }
+        Completions(shell) => {
+            let script = completions::generate(shell);
+            return Ok(Output::new(
+                json!({ "shell": shell.name(), "script": script }),
+                script,
+            ));
+        }
         VaultList => return Ok(vault_list(options)),
+        VaultCurrent => {
+            let root = config::display_path(&selected_root(options)?);
+            let path = root.to_string_lossy();
+            let text = if io::stdout().is_terminal() {
+                format!("{}\n", terminal_field::sanitize_terminal_field(&path))
+            } else {
+                format!("{path}\n")
+            };
+            return Ok(Output::new(json!({ "vault": root }), text));
+        }
+        Doctor => return doctor::run(options, ru),
         VaultUse(path) => {
             let root = config::vault_path(&path)?;
             config::remember(&root)?;
+            let root = config::display_path(&root);
             return Ok(Output::new(
                 json!({ "vault": root }),
                 format!("{}\n", root.display()),
             ));
         }
-        Mcp => return Err("usage".into()),
+        Help(_) | Mcp => return Err("usage".into()),
         _ => selected_root(options)?,
     };
+    if let Db(command) = command {
+        return db::run(&root, command, options, ru);
+    }
+    if let History(command) = command {
+        return history::run(&root, command, options, ru);
+    }
     if let List(folder) = command {
         let folder = folder.replace('\\', "/");
         let entries = list_visible(&root, &folder)?;
         let text = entries
             .iter()
             .map(|(name, is_dir)| {
-                format!(
-                    "{}{}\n",
-                    name.escape_debug(),
-                    if *is_dir { "/" } else { "" }
-                )
+                format!("{}{}\n", stdout_field(name), if *is_dir { "/" } else { "" })
             })
             .collect();
         let entries: Vec<_> = entries.into_iter().map(|(name, is_dir)| {
@@ -374,8 +539,44 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         let text = result
             .diff
             .clone()
-            .unwrap_or_else(|| format!("{}\n", result.path.escape_debug()));
+            .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
         return Ok(Output::new(json!(result), text));
+    }
+    if let InteractiveEdit(note) = command {
+        let path = if visible_note(&root, &note.replace('\\', "/")).is_ok() {
+            note
+        } else {
+            let vault = ReadVault::open(&root)?;
+            relative(&root, &choose_note(&vault, &note)?.path)?
+        };
+        let result = edit::interactive(&root, &path, options.dry_run)?;
+        let text = result
+            .diff
+            .clone()
+            .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
+        return Ok(Output::new(json!(result), text));
+    }
+    if let Patch(note) = command {
+        let path = if visible_note(&root, &note.replace('\\', "/")).is_ok() {
+            note
+        } else {
+            let vault = ReadVault::open(&root)?;
+            relative(&root, &choose_note(&vault, &note)?.path)?
+        };
+        let old = options.old.as_deref().ok_or("usage")?;
+        let new_text = match &options.new {
+            Some(text) => text.clone(),
+            None => edit::read_input(options.file.as_deref())?,
+        };
+        let (result, replacements) =
+            edit::patch(&root, &path, old, &new_text, options.all, options.dry_run)?;
+        let mut data = json!(result);
+        data["replacements"] = json!(replacements);
+        let text = result
+            .diff
+            .clone()
+            .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
+        return Ok(Output::new(data, text));
     }
     if let Delete(path) = &command {
         let request = Mutation::Delete { path: path.clone() };
@@ -386,12 +587,12 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         };
         let mut text = format!(
             "{}\n",
-            result["path"].as_str().unwrap_or_default().escape_debug()
+            stdout_field(result["path"].as_str().unwrap_or_default())
         );
         for path in result["affectedPaths"].as_array().into_iter().flatten() {
             text.push_str(&format!(
                 "  {}\n",
-                path.as_str().unwrap_or_default().escape_debug()
+                stdout_field(path.as_str().unwrap_or_default())
             ));
         }
         return Ok(Output::new(result, text));
@@ -408,7 +609,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             .map(|template| {
                 format!(
                     "{}\n",
-                    template["name"].as_str().unwrap_or_default().escape_debug()
+                    stdout_field(template["name"].as_str().unwrap_or_default())
                 )
             })
             .collect();
@@ -436,7 +637,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             || {
                 format!(
                     "{}\n",
-                    result["path"].as_str().unwrap_or_default().escape_debug()
+                    stdout_field(result["path"].as_str().unwrap_or_default())
                 )
             },
             str::to_owned,
@@ -472,7 +673,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         )?;
         let text = format!(
             "{}\n",
-            result["path"].as_str().unwrap_or_default().escape_debug()
+            stdout_field(result["path"].as_str().unwrap_or_default())
         );
         return Ok(Output::new(result, text));
     }
@@ -485,18 +686,19 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             let entries = structural::archive_list(&root)?;
             let text = entries
                 .iter()
-                .map(|entry| format!("{}\n", entry.id.escape_debug()))
+                .map(|entry| format!("{}\n", stdout_field(&entry.id)))
                 .collect();
             return Ok(Output::new(json!({ "entries": entries }), text));
         }
         Recover => {
-            let recovered = match structural::recover(&root) {
-                Err("vaultBusy") => match request_desktop(&root, Action::Recover)? {
-                    Payload::Recovery(recovered) => recovered,
-                    _ => return Err("desktopRequestInterrupted".into()),
+            let recovered = busy::run::<_, Error>(
+                || structural::recover(&root),
+                || match request_desktop(&root, Action::Recover)? {
+                    Payload::Recovery(recovered) => Ok(recovered),
+                    _ => Err("desktopRequestInterrupted".into()),
                 },
-                other => other?,
-            };
+                false,
+            )?;
             let text = match (ru, recovered) {
                 (true, true) => "Операция восстановлена.\n",
                 (false, true) => "Operation recovered.\n",
@@ -507,25 +709,76 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         }
         _ => return run_read(command, &ReadVault::open(&root)?, options),
     };
-    let result = match structural::execute(&root, operation, options.dry_run) {
-        Err("vaultBusy") => match request_desktop(&root, operation.into())? {
-            Payload::Mutation(outcome) => outcome,
-            _ => return Err("desktopRequestInterrupted".into()),
+    let result = busy::run::<_, Error>(
+        || structural::execute(&root, operation, options.dry_run),
+        || match request_desktop(&root, operation.into())? {
+            Payload::Mutation(outcome) => Ok(outcome),
+            _ => Err("desktopRequestInterrupted".into()),
         },
-        other => other?,
-    };
+        false,
+    )?;
     let mut text = format!(
         "{} → {}\n",
-        result.source.escape_debug(),
-        result.destination.escape_debug()
+        stdout_field(&result.source),
+        stdout_field(&result.destination)
     );
     text.extend(
         result
             .rewritten_paths
             .iter()
-            .map(|path| format!("  {}\n", path.escape_debug())),
+            .map(|path| format!("  {}\n", stdout_field(path))),
     );
     Ok(Output::new(json!(result), text))
+}
+
+fn read_absolute_note(path: &Path, options: &Options) -> Result<Output, Error> {
+    use amby_core::vault::scan::is_markdown;
+
+    if !is_markdown(path) {
+        return Err("notFound".into());
+    }
+    let canonical = path.canonicalize().map_err(|error| match error.kind() {
+        io::ErrorKind::NotFound => "notFound",
+        io::ErrorKind::PermissionDenied => "accessDenied",
+        _ => "unavailable",
+    })?;
+    if !canonical.is_file() || !is_markdown(&canonical) {
+        return Err("notFound".into());
+    }
+    if options.vault.is_some() {
+        let root = selected_root(options)?;
+        let reference = canonical
+            .strip_prefix(&root)
+            .map(normalize_rel_path)
+            .map_err(|_| "accessDenied")?;
+        visible_note(&root, &reference)?;
+        return run_read(Command::View(reference), &ReadVault::open(&root)?, options);
+    }
+
+    let content = fs::read_to_string(canonical).map_err(|_| "unavailable")?;
+    let note = amby_core::frontmatter::parse_markdown(&content);
+    let title = note.display_title.as_deref().unwrap_or_else(|| {
+        path.file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or_default()
+    });
+    Ok(Output::new(
+        json!({ "note": { "id": note.note_id(), "title": title, "path": path }, "content": content }),
+        content,
+    ))
+}
+
+fn read_stdin_note() -> Result<Output, Error> {
+    let content = edit::read_input(None)?;
+    let note = amby_core::frontmatter::parse_markdown(&content);
+    let title = note
+        .display_title
+        .clone()
+        .unwrap_or_else(|| amby_core::vault::scan::title_for(Path::new(""), &note.body));
+    Ok(Output::new(
+        json!({ "note": { "id": note.note_id(), "title": title, "path": "-" }, "content": content }),
+        content,
+    ))
 }
 
 fn request_desktop(root: &Path, action: Action) -> Result<Payload, Error> {
@@ -569,7 +822,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
         options,
     );
     match command {
-        Command::Cat(reference) => {
+        Command::Cat(reference) | Command::View(reference) => {
             let note = choose_note(vault, &reference)?;
             let path = relative(root, &note.path)?;
             let content =
@@ -578,6 +831,48 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                 json!({ "note": note_json(root, &note)?, "content": content }),
                 content,
             ))
+        }
+        Command::Outline(reference) => {
+            let note = choose_note(vault, &reference)?;
+            let path = relative(root, &note.path)?;
+            let outline = amby_core::note_outline::outline(root, &path)?;
+            let text = outline["headings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|heading| {
+                    let line = heading["line"].as_u64().unwrap_or(0);
+                    let level = heading["level"].as_u64().unwrap_or(1) as usize;
+                    let title = heading["text"].as_str().unwrap_or_default();
+                    let hashes = "#".repeat(level);
+                    if title.is_empty() {
+                        format!("{line}\t{hashes}\n")
+                    } else {
+                        format!("{line}\t{hashes} {}\n", stdout_field(title))
+                    }
+                })
+                .collect::<String>();
+            // Say so on a terminal; scripts keep getting empty output.
+            let text = if text.is_empty() && terminal_field::stdout_is_terminal() {
+                let ru = language::resolve(options.lang.as_deref()).is_russian();
+                (if ru {
+                    "Заголовков нет.\n"
+                } else {
+                    "No headings.\n"
+                })
+                .to_owned()
+            } else {
+                text
+            };
+            Ok(Output::new(outline, text))
+        }
+        Command::Section { note, heading } => {
+            let note = choose_note(vault, &note)?;
+            let path = relative(root, &note.path)?;
+            let section =
+                amby_core::note_outline::section(root, &path, &heading, options.occurrence)?;
+            let text = section["content"].as_str().unwrap_or_default().to_owned();
+            Ok(Output::new(section, text))
         }
         Command::Orphans | Command::Unresolved => {
             let limit = options.limit.unwrap_or(1000);
@@ -594,7 +889,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                     .map(|note| {
                         format!(
                             "{}\n",
-                            note["path"].as_str().unwrap_or_default().escape_debug()
+                            stdout_field(note["path"].as_str().unwrap_or_default())
                         )
                     })
                     .collect()
@@ -606,8 +901,8 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                     .map(|link| {
                         format!(
                             "{}\t[[{}]]\n",
-                            link["source"].as_str().unwrap_or_default().escape_debug(),
-                            link["target"].as_str().unwrap_or_default().escape_debug()
+                            stdout_field(link["source"].as_str().unwrap_or_default()),
+                            stdout_field(link["target"].as_str().unwrap_or_default())
                         )
                     })
                     .collect()
@@ -619,7 +914,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
             let info = vault.info(&note)?;
             let text = format!(
                 "{}\nid\t{}\nsize\t{}\nwords\t{}\ntags\t{}\nlinks\t{} out, {} in, {} unresolved\nproperties\t{}\nattachments\t{} ({} missing)\n",
-                info["path"].as_str().unwrap_or_default().escape_debug(),
+                stdout_field(info["path"].as_str().unwrap_or_default()),
                 info["noteId"].as_str().unwrap_or("-"),
                 info["size"],
                 info["words"],
@@ -644,7 +939,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                 .map(|item| {
                     format!(
                         "{}\t{}{}\n",
-                        item.path.escape_debug(),
+                        stdout_field(&item.path),
                         item.kind,
                         if item.exists { "" } else { "\tmissing" }
                     )
@@ -662,8 +957,8 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                 let path = relative(root, &hit.note.path)?;
                 text.push_str(&format!(
                     "{}\t{}\n",
-                    path.escape_debug(),
-                    hit.note.title.escape_debug()
+                    stdout_field(&path),
+                    stdout_field(&hit.note.title)
                 ));
                 results.push(
                     json!({ "path": path, "title": hit.note.title, "id": hit.note.id,
@@ -684,7 +979,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                     .transpose()?;
                 text.push_str(&format!(
                     "{}\n",
-                    path.as_deref().unwrap_or(&link.target).escape_debug()
+                    stdout_field(path.as_deref().unwrap_or(&link.target))
                 ));
                 results.push(json!({ "path": path, "id": link.other.as_ref().map(|note| &note.id),
                     "title": link.other.as_ref().map(|note| &note.title), "target": link.target, "label": link.label }));
@@ -698,7 +993,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
             let tags = vault.tags()?;
             let text = tags
                 .iter()
-                .map(|entry| format!("#{}\t{}\n", entry.tag.escape_debug(), entry.notes.len()))
+                .map(|entry| format!("#{}\t{}\n", stdout_field(&entry.tag), entry.notes.len()))
                 .collect();
             let tags = tags
                 .into_iter()
@@ -743,6 +1038,11 @@ fn known_code(code: &str) -> &'static str {
         "desktopProtocolVersion",
         "desktopRequestInterrupted",
         "revisionConflict",
+        "unknownOption",
+        "invalidValue",
+        "unsupportedProperty",
+        "locked",
+        "readOnly",
         "invalidEncoding",
         "invalidFrontmatter",
         "historyFailed",
@@ -756,6 +1056,26 @@ fn known_code(code: &str) -> &'static str {
         "trashUnavailable",
         "moduleDisabled",
         "appDataUnavailable",
+        "ambiguousNote",
+        "ambiguousDatabase",
+        "invalidGroup",
+        "valueChanged",
+        "rowExists",
+        "unknownTemplate",
+        "ambiguousTemplate",
+        "repeatedProperty",
+        "relationValue",
+        "invalidAssignment",
+        "unsupportedFilter",
+        "invalidSortField",
+        "tooManyRelationTargets",
+        "invalidRelation",
+        "invalidDatabase",
+        "operationIdReused",
+        "rolledBack",
+        "unreadableValue",
+        "unwritableProperty",
+        "statusRequired",
     ];
     CODES
         .iter()
@@ -780,9 +1100,9 @@ fn properties_text(listing: &Value) -> String {
             };
             format!(
                 "{}\t{}\t{}\n",
-                property["name"].as_str().unwrap_or_default().escape_debug(),
+                stdout_field(property["name"].as_str().unwrap_or_default()),
                 property["type"].as_str().unwrap_or_default(),
-                value.escape_debug()
+                stdout_field(&value)
             )
         })
         .collect()
@@ -847,8 +1167,13 @@ fn run_prop(root: &Path, property: args::Prop, options: &Options) -> Result<Outp
         Prop::Order { names, .. } => Mutation::ReorderProperties { path, names },
     };
     drop(vault);
-    let listing =
-        mcp_tools::execute(root, "", request).map_err(|code| Error::from(known_code(&code)))?;
+    let listing = mcp_tools::execute_explained(root, "", request).map_err(|failure| {
+        let (code, detail) = failure.into_parts();
+        Error {
+            detail,
+            ..Error::from(known_code(&code))
+        }
+    })?;
     let text = properties_text(&listing);
     Ok(Output::new(listing, text))
 }
@@ -902,11 +1227,7 @@ fn run_bulk(root: &Path, op: args::Bulk, options: &Options) -> Result<Output, Er
         .map_err(|code| Error::from(known_code(&code)))?;
     let mut text = String::new();
     for note in result["notes"].as_array().into_iter().flatten() {
-        let path = note["path"]
-            .as_str()
-            .unwrap_or_default()
-            .escape_debug()
-            .to_string();
+        let path = stdout_field(note["path"].as_str().unwrap_or_default()).to_string();
         match note["error"].as_str() {
             Some(error) => text.push_str(&format!("{path}\t{error}\n")),
             None => text.push_str(&format!("{path}\n")),
@@ -920,6 +1241,107 @@ fn run_bulk(root: &Path, op: args::Bulk, options: &Options) -> Result<Output, Er
     Ok(output)
 }
 
+/// What a refusal leaves to choose from, for a person: the options, the properties, the
+/// templates, the candidates, the current value or the existing row.
+fn print_detail(err: &mut impl Write, error: &Error, ru: bool) {
+    let list = |key: &str| -> Option<String> {
+        let items = error.detail.get(key)?.as_array()?;
+        let names: Vec<_> = items.iter().filter_map(Value::as_str).collect();
+        (!names.is_empty()).then(|| stderr_field(&names.join(", ")))
+    };
+    let property = error.detail.get("property").and_then(Value::as_str);
+    if let Some(names) = list("options") {
+        let _ = writeln!(
+            err,
+            "  {}: {names}",
+            stderr_field(property.unwrap_or_default())
+        );
+    }
+    if let Some(names) = list("properties") {
+        let _ = writeln!(
+            err,
+            "  {}: {names}",
+            if ru { "Свойства" } else { "Properties" }
+        );
+    }
+    if let Some(names) = list("templates") {
+        let _ = writeln!(
+            err,
+            "  {}: {names}",
+            if ru { "Шаблоны" } else { "Templates" }
+        );
+    }
+    if let Some(current) = error.detail.get("current") {
+        let shown = match current {
+            Value::Null => (if ru { "(пусто)" } else { "(empty)" }).to_owned(),
+            Value::Array(items) => items
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(", "),
+            Value::String(text) => text.clone(),
+            other => other.to_string(),
+        };
+        let _ = writeln!(
+            err,
+            "  {} {}: {}",
+            stderr_field(property.unwrap_or_default()),
+            if ru { "сейчас" } else { "is now" },
+            stderr_field(&shown)
+        );
+    }
+    if let Some(existing) = error.detail.get("existing") {
+        let field = |key: &str| stderr_field(existing[key].as_str().unwrap_or_default());
+        let _ = writeln!(err, "  {}  {}", field("handle"), field("path"));
+    }
+    if error.detail.get("options").is_none() && error.detail.get("current").is_none() {
+        if let Some(property) = property {
+            let _ = writeln!(err, "  {}", stderr_field(property));
+        }
+    }
+    if busy::older_desktop_suspected() {
+        let _ = writeln!(
+            err,
+            "  {}",
+            if ru {
+                "Открытый Amby, возможно, старше этой команды: обновите или перезапустите его."
+            } else {
+                "The open Amby may be older than this command; update or restart it."
+            }
+        );
+    }
+    if let Some(hint) = error.detail.get("hint").and_then(Value::as_str) {
+        let _ = writeln!(err, "  {hint}");
+    }
+    if let Some(argument) = error.detail.get("argument").and_then(Value::as_str) {
+        let _ = writeln!(err, "  {}", stderr_field(argument));
+    }
+    let candidates = error.detail.get("candidates").and_then(Value::as_array);
+    for path in error
+        .candidates
+        .iter()
+        .map(String::as_str)
+        .chain(candidates.into_iter().flatten().filter_map(Value::as_str))
+    {
+        let _ = writeln!(err, "  {}", stderr_field(path));
+    }
+}
+
+/// Commands whose terminal text may be lined up in columns. Commands that print
+/// note text, a guide or a script verbatim keep their exact bytes.
+fn aligns_tab_columns(command: &Command) -> bool {
+    !matches!(
+        command,
+        Command::Cat(_)
+            | Command::Section { .. }
+            | Command::History(args::History::Show { .. })
+            | Command::Db(args::Db::Cat { .. } | args::Db::Guide(_))
+            | Command::Completions(_)
+            | Command::Help(_)
+            | Command::Mcp
+    )
+}
+
 fn write_json(out: &mut impl Write, value: Value) -> io::Result<()> {
     serde_json::to_writer(&mut *out, &value)?;
     out.write_all(b"\n")
@@ -927,11 +1349,25 @@ fn write_json(out: &mut impl Write, value: Value) -> io::Result<()> {
 
 fn main() -> ExitCode {
     let (options, command) = args::parse(env::args_os().skip(1));
-    let ru = ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .into_iter()
-        .find_map(|key| env::var(key).ok().filter(|locale| !locale.is_empty()))
-        .is_some_and(|locale| locale.split(['_', '-', '.']).next() == Some("ru"));
+    let ru = language::resolve(options.lang.as_deref()).is_russian();
+    let parse_message = command.as_ref().err().and_then(|error| error.message(ru));
+    let help_terminal = (matches!(&command, Ok(Command::Help(_)))
+        && !options.json
+        && io::stdout().is_terminal()
+        && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
+        && env::var_os("TERM").is_none_or(|value| value != "dumb"))
+    .then(terminal_markdown::TerminalColor::enable)
+    .flatten();
     let is_mcp = matches!(command, Ok(Command::Mcp));
+    let is_view = matches!(
+        command,
+        Ok(Command::View(_) | Command::Db(args::Db::View { .. }))
+    );
+    let table_kind = command
+        .as_ref()
+        .ok()
+        .and_then(terminal_table::TableKind::for_command);
+    let align_columns = command.as_ref().is_ok_and(aligns_tab_columns);
     let result = match command {
         Ok(Command::Mcp) => selected_root(&options)
             .map_err(Error::from)
@@ -945,8 +1381,25 @@ fn main() -> ExitCode {
                 .map(|()| Output::new(Value::Null, String::new()))
                 .map_err(Error::from)
             }),
+        Ok(Command::Help(target)) => {
+            let usage = help::render(target, ru, false);
+            let text = if help_terminal.is_some() {
+                help::render(target, ru, true)
+            } else {
+                usage.clone()
+            };
+            let mut data = json!({ "usage": usage });
+            if let Some(target) = target {
+                data["command"] = json!(target.path);
+            }
+            Ok(Output::new(data, text))
+        }
         Ok(command) => run(command, &options, ru),
-        Err(code) => Err(code.into()),
+        Err(parse_error) => {
+            let mut error = Error::from(parse_error.code());
+            error.detail = parse_error.details();
+            Err(error)
+        }
     };
     let mut out = io::stdout().lock();
     match result {
@@ -956,8 +1409,53 @@ fn main() -> ExitCode {
                     &mut out,
                     json!({ "schemaVersion": 1, "ok": true, "data": reply.data }),
                 )
+            } else if is_view {
+                let tty_out =
+                    out.is_terminal() && env::var_os("TERM").is_none_or(|value| value != "dumb");
+                let interactive = tty_out && io::stdin().is_terminal() && !options.plain;
+                let terminal = tty_out
+                    .then(terminal_markdown::TerminalColor::enable)
+                    .flatten();
+                let color = terminal.is_some()
+                    && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
+                let props_title =
+                    options
+                        .props
+                        .then_some(if ru { "Свойства" } else { "Properties" });
+                let rendered = terminal_markdown::render(&reply.text, color, props_title);
+                if interactive {
+                    let title = reply.data["note"]["title"].as_str().unwrap_or_default();
+                    terminal_viewer::open(
+                        &mut out,
+                        title,
+                        &rendered,
+                        ru,
+                        terminal.is_some(),
+                        options.mouse,
+                    )
+                } else {
+                    out.write_all(rendered.as_bytes())
+                }
+            } else if let Some(kind) = table_kind.filter(|_| out.is_terminal()) {
+                let tty_color = env::var_os("TERM").is_none_or(|value| value != "dumb")
+                    && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
+                let terminal = tty_color
+                    .then(terminal_markdown::TerminalColor::enable)
+                    .flatten();
+                let rendered = terminal_table::render(
+                    kind,
+                    &reply.data,
+                    terminal_table::terminal_width(),
+                    terminal.is_some(),
+                    ru,
+                );
+                out.write_all(rendered.as_bytes())
             } else {
-                out.write_all(reply.text.as_bytes())
+                if align_columns && out.is_terminal() {
+                    out.write_all(terminal_table::align_tab_columns(&reply.text).as_bytes())
+                } else {
+                    out.write_all(reply.text.as_bytes())
+                }
             };
             if written.is_ok() {
                 ExitCode::from(reply.exit)
@@ -967,17 +1465,25 @@ fn main() -> ExitCode {
         }
         Err(error) => {
             if options.json && !is_mcp {
+                let mut reply = json!({ "code": error.code, "candidates": error.candidates });
+                for (key, value) in &error.detail {
+                    reply[key] = value.clone();
+                }
+                if busy::older_desktop_suspected() {
+                    reply["olderDesktop"] = json!(true);
+                }
                 let _ = write_json(
                     &mut out,
-                    json!({ "schemaVersion": 1, "ok": false,
-                    "error": { "code": error.code, "candidates": error.candidates } }),
+                    json!({ "schemaVersion": 1, "ok": false, "error": reply }),
                 );
             } else {
                 let mut err = io::stderr().lock();
-                let _ = writeln!(err, "{}", error.message(ru));
-                for path in &error.candidates {
-                    let _ = writeln!(err, "  {}", path.escape_debug());
-                }
+                // The stable code follows the sentence, so what a guide or a script says about a code can be found.
+                let message = parse_message
+                    .as_deref()
+                    .unwrap_or_else(|| error.message(ru));
+                let _ = writeln!(err, "{message} [{}]", error.code);
+                print_detail(&mut err, &error, ru);
             }
             ExitCode::from(error.exit_code())
         }

@@ -11,6 +11,51 @@ use amby_core::vault_tools::{self, Mutation};
 use serde_json::{json, Value};
 use vault_tools::modules::Modules;
 
+pub const MAX_MUTATION_BYTES: usize = 32 * 1024;
+
+/// A refused tool call: its stable code and what it leaves to choose from.
+pub struct Failure {
+    code: String,
+    detail: serde_json::Map<String, Value>,
+}
+
+impl Failure {
+    pub fn into_json(self) -> Value {
+        let mut reply = json!({"error": self.code});
+        for (key, value) in self.detail {
+            reply[key] = value;
+        }
+        reply
+    }
+
+    /// The code with the detail of a refused change.
+    pub fn explained(root: &Path, code: String, request: &Mutation) -> Self {
+        Self {
+            detail: vault_tools::database_values::explain(root, &code, request),
+            code,
+        }
+    }
+
+    pub fn into_parts(self) -> (String, serde_json::Map<String, Value>) {
+        (self.code, self.detail)
+    }
+}
+
+impl From<String> for Failure {
+    fn from(code: String) -> Self {
+        Self {
+            code,
+            detail: serde_json::Map::new(),
+        }
+    }
+}
+
+impl From<&'static str> for Failure {
+    fn from(code: &'static str) -> Self {
+        code.to_owned().into()
+    }
+}
+
 pub fn structural_call(
     root: &Path,
     grant: &str,
@@ -45,40 +90,62 @@ pub fn structural_call(
     execute(root, grant, request)
 }
 
+/// [`execute`] whose refusal says what there is to choose from.
+pub fn execute_explained(root: &Path, grant: &str, request: Mutation) -> Result<Value, Failure> {
+    let copy = serde_json::to_value(&request)
+        .and_then(serde_json::from_value::<Mutation>)
+        .map_err(|_| "invalidArguments")?;
+    execute(root, grant, request).map_err(|code| Failure::explained(root, code, &copy))
+}
+
+/// Use the same input ceiling locally and through desktop IPC.
+pub fn encode_mutation(request: &Mutation) -> Result<Vec<u8>, &'static str> {
+    let bytes = serde_json::to_vec(&request).map_err(|_| "invalidArguments")?;
+    if bytes.len() > MAX_MUTATION_BYTES {
+        return Err("operationTooLarge");
+    }
+    Ok(bytes)
+}
+
 pub fn execute(root: &Path, grant: &str, request: Mutation) -> Result<Value, String> {
-    // Use the same input ceiling locally and through desktop IPC.
-    if serde_json::to_vec(&request)
-        .map_err(|_| "invalidArguments")?
-        .len()
-        > 32 * 1024
-    {
-        return Err("operationTooLarge".into());
-    }
-    match vault_tools::execute_offline(root, grant, &request) {
-        Err("vaultBusy") => {
-            let profile = crate::config::app_data()?;
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .map_err(|_| "unavailable")?;
-            let response = runtime.block_on(cli_ipc::dispatch(
-                &profile,
-                Request {
-                    version: cli_ipc::VERSION,
-                    vault: root.to_owned(),
-                    action: Action::Tool {
-                        grant: grant.into(),
-                        request,
+    let bytes = encode_mutation(&request)?;
+    let repeatable = request.repeatable_after_unread();
+    // Set once the desktop has said that it could not read the request: later tries are repeats.
+    let retried = std::cell::Cell::new(false);
+    crate::busy::run(
+        || vault_tools::execute_offline_as(root, grant, &request, retried.get()),
+        || {
+            let result = (|| -> Result<Value, String> {
+                let profile = crate::config::app_data()?;
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map_err(|_| "unavailable")?;
+                let response = runtime.block_on(cli_ipc::dispatch(
+                    &profile,
+                    Request {
+                        version: cli_ipc::VERSION,
+                        vault: root.to_owned(),
+                        action: Action::Tool {
+                            grant: grant.into(),
+                            request: serde_json::from_slice(&bytes)
+                                .map_err(|_| "invalidArguments")?,
+                        },
                     },
-                },
-            ))?;
-            match response {
-                Payload::Tool(result) => Ok(result),
-                _ => Err("desktopRequestInterrupted".into()),
+                ))?;
+                match response {
+                    Payload::Tool(result) => Ok(result),
+                    _ => Err("desktopRequestInterrupted".into()),
+                }
+            })();
+            if matches!(&result, Err(code) if matches!(code.as_str(), "invalidArguments" | "desktopProtocolVersion"))
+            {
+                retried.set(true);
             }
-        }
-        other => other.map_err(str::to_owned),
-    }
+            result
+        },
+        repeatable,
+    )
 }
 
 pub fn domain_write(
@@ -86,7 +153,7 @@ pub fn domain_write(
     grant: &str,
     name: &str,
     arguments: &Value,
-) -> Result<Value, String> {
+) -> Result<Value, Failure> {
     let (_, _, fields, module) = DOMAIN_WRITES
         .iter()
         .find(|(tool, _, _, _)| *tool == name)
@@ -96,13 +163,19 @@ pub fn domain_write(
     }
     let optional: &[&str] = match name {
         "add_database_property" => &["options"],
+        "create_database" => &["kind", "labels"],
+        "create_database_view" => &["group"],
         "update_workshop" => &["name", "tags"],
         "create_text_page" => &["parentNoteId", "formatId"],
         "create_database_relation" => &["maxItems"],
+        "set_database_value" => &["expectedRevision", "expectedValue", "operationId"],
         "set_database_relation" | "delete_database_row" => &["dryRun"],
         _ => &[],
     };
     validate_fields(arguments, fields, optional)?;
+    if fields.contains(&"value") && arguments.get("value").is_none() {
+        return Err("invalidArguments".into());
+    }
     for field in fields
         .iter()
         .copied()
@@ -110,7 +183,14 @@ pub fn domain_write(
     {
         argument(arguments, field)?;
     }
-    for field in ["name", "parentNoteId", "formatId"] {
+    for field in [
+        "name",
+        "parentNoteId",
+        "formatId",
+        "group",
+        "expectedRevision",
+        "operationId",
+    ] {
         if optional.contains(&field) && arguments.get(field).is_some() {
             argument(arguments, field)?;
         }
@@ -131,6 +211,7 @@ pub fn domain_write(
     }
     let kind = match name {
         "create_database" => "createDatabase",
+        "create_database_view" => "createDatabaseView",
         "create_database_row" => "createDatabaseRow",
         "delete_database_row" => "deleteDatabaseRow",
         "rename_database" => "renameDatabase",
@@ -151,12 +232,21 @@ pub fn domain_write(
         .as_object_mut()
         .and_then(|object| object.remove("dryRun"))
         .map_or(Ok(false), |value| value.as_bool().ok_or("invalidArguments"))?;
+    // The request is tagged with `kind`, so the kind of database travels as `databaseKind`.
+    if name == "create_database" {
+        if let Some(database_kind) = request
+            .as_object_mut()
+            .and_then(|object| object.remove("kind"))
+        {
+            request["databaseKind"] = database_kind;
+        }
+    }
     request["kind"] = kind.into();
     let request = serde_json::from_value(request).map_err(|_| "invalidArguments")?;
     if dry_run {
-        vault_tools::preview(root, grant, &request).map_err(str::to_owned)
+        vault_tools::preview(root, grant, &request).map_err(Failure::from)
     } else {
-        execute(root, grant, request)
+        execute_explained(root, grant, request)
     }
 }
 
@@ -165,7 +255,7 @@ pub fn property_call(
     grant: &str,
     name: &str,
     arguments: &Value,
-) -> Result<Value, String> {
+) -> Result<Value, Failure> {
     let (_, _, fields) = PROPERTY_WRITES
         .iter()
         .find(|(tool, _, _)| *tool == name)
@@ -199,9 +289,9 @@ pub fn property_call(
     .into();
     let request: Mutation = serde_json::from_value(request).map_err(|_| "invalidArguments")?;
     if dry_run {
-        vault_tools::preview(root, grant, &request).map_err(str::to_owned)
+        vault_tools::preview(root, grant, &request).map_err(Failure::from)
     } else {
-        execute(root, grant, request)
+        execute_explained(root, grant, request)
     }
 }
 
@@ -245,6 +335,8 @@ pub fn bulk(
     }
     let mut notes = Vec::new();
     let mut failed = 0;
+    // One note has waited for the vault; the others would only wait as long again.
+    let mut busy = false;
     for hit in found {
         let Ok(relative) = Path::new(&hit.note.path).strip_prefix(root) else {
             continue;
@@ -254,6 +346,8 @@ pub fn bulk(
             Err("outsideWriteScope".to_owned())
         } else if dry_run {
             Ok(())
+        } else if busy {
+            Err("vaultBusy".to_owned())
         } else {
             let request = match op {
                 BulkOp::Set {
@@ -277,6 +371,7 @@ pub fn bulk(
             Ok(()) => notes.push(json!({"path": path, "title": hit.note.title, "ok": true})),
             Err(error) => {
                 failed += 1;
+                busy |= error == "vaultBusy";
                 notes.push(
                     json!({"path": path, "title": hit.note.title, "ok": false, "error": error}),
                 );

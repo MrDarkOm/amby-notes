@@ -25,7 +25,7 @@ versions.
 | `list_archive`                          | None                                                                                                                                         |
 | `list_databases`                        | None                                                                                                                                         |
 | `read_database`                         | `databaseId`                                                                                                                                 |
-| `query_database`                        | `databaseId` and optional `search`, `limit`, `cursor`                                                                                        |
+| `query_database`                        | `databaseId` and optional `search`, `where`, `sort`, `limit`, `cursor`                                                                       |
 | `list_workshops`                        | None                                                                                                                                         |
 | `read_workshop`                         | `workshopId`                                                                                                                                 |
 | `read_story`                            | `storyId`                                                                                                                                    |
@@ -44,12 +44,13 @@ versions.
 | `add_attachment`                        | `path` (the note), `name`, `data` (base64) and optional `link`                                                                               |
 | `bulk_set_property`                     | `filter`, `name`, `value` and optional `type`, `dryRun`                                                                                      |
 | `bulk_move`                             | `filter`, `folder` and optional `dryRun`                                                                                                     |
-| `create_database`                       | `parent`, `name`                                                                                                                             |
+| `create_database`                       | `parent`, `name` and optional `kind`, `labels`                                                                                               |
+| `create_database_view`                  | `databaseId`, `name`, `layout`, `expectedRevision` and optional `group`                                                                      |
 | `create_database_row`                   | `databaseId`, `title`                                                                                                                        |
 | `rename_database`                       | `databaseId`, `name`, `expectedRevision`                                                                                                     |
 | `rename_database_property`              | `databaseId`, `propertyId`, `name`, `expectedRevision`                                                                                       |
 | `add_database_property`                 | `databaseId`, `name`, `propertyType`, `expectedRevision` and optional `options`                                                              |
-| `set_database_value`                    | `databaseId`, `noteId`, `propertyId`, `expectedRevision`, `operationId`, `value`                                                             |
+| `set_database_value`                    | `databaseId`, `noteId`, `propertyId`, `value`, one of `expectedValue`, `expectedRevision`, and optional `operationId`                        |
 | `create_database_relation`              | `databaseId`, `targetDatabaseId`, `name`, `inverseName`, `expectedRevision`, `expectedTargetRevision`, `operationId` and optional `maxItems` |
 | `set_database_relation`                 | `databaseId`, `noteId`, `propertyId`, `targetNoteIds`, `expectedRevision`, `operationId` and optional `dryRun`                               |
 | `create_workshop`                       | `parent`, `name`, `operationId`                                                                                                              |
@@ -190,6 +191,102 @@ Creative off. If a client still has a tool cached after deactivation, its next
 call returns `moduleDisabled`. Re-list the tools after changing modules.
 A delegated mutation also checks the desktop database runtime.
 
+## Reading rows
+
+```json
+{
+  "databaseId": "Tasks",
+  "where": [
+    { "property": "Assignee", "value": "agent" },
+    { "property": "Status", "operator": "notEquals", "value": "Done" }
+  ],
+  "sort": [{ "property": "Status" }, { "property": "title", "direction": "desc" }]
+}
+```
+
+Every condition in `where` (at most 20) must hold. `operator` is `equals` or `notEquals`;
+`notEquals` includes empty cells. `value` is a plain value and `null` is an empty cell. A
+Multi-select must contain the value, or every value of a list, and a relation is named by
+its related row; neither takes `notEquals` with a value (`unsupportedFilter`), nor do files, formulas
+and rollups take a filter. Text compares exactly. An option the property does not have is
+`unknownOption` with the options, not an empty list.
+
+A Status that has options is never empty: `set_database_value` with `null`, `set_property` / `delete_property` on a row's Status and the bulk edits answer `statusRequired` (with `property` and the `default` option) and write nothing. A row without a stored Status reads as that default in every read and every guard (`expectedValue`, `if`); its file is not rewritten.
+
+`sort` takes at most 8 properties or `title`; empty cells come last. Options sort in the
+order the property has them.
+
+A row has `noteId`, its short `handle`, `title`, `path`, `revision`, `display` (values by
+property name, with option names and the titles of related rows; empty cells are left
+out) and the typed `values`. In the AI panel without vault search, a related row of another
+database is shown by its ID.
+
+`nextCursor` continues after the last row given. It belongs to its filter, order and
+properties: when one changes, the answer is `staleCursor`. Rows changed between two calls
+can be missed or repeated.
+
+## Database values
+
+`set_database_value` takes names as well as IDs. `databaseId` is an ID, a title in any
+case or a folder (`./Tasks` starts at the vault root). `noteId` is an ID, a path, a
+title in any case or the last six characters of the ID. `propertyId` is an ID or a name
+in any case. Several matches return `ambiguousDatabase`, `ambiguousNote` (both with
+`candidates`) or `ambiguousProperty`; an unknown property returns `propertyNotFound`
+with `properties`. `read_database` and `query_database` name a database in the same way;
+the other database tools take IDs.
+
+`value` is a plain value (an option name, a list of option names, text, a number, a
+flag, a date), the typed [property value format](database-format.md#7-property-values)
+or `null`. An option is found by ID, name or former name, in any case of every script,
+and is stored by its current name. An option the property does not have is refused:
+
+```json
+{ "error": "unknownOption", "property": "Status", "options": ["To Do", "Done"] }
+```
+
+Nothing is written then, and no option is created. A value of another type returns
+`invalidValue`. Values already stored that match no option stay as they are.
+`set_property`, `bulk_set_property` and `amby prop set` check the choice, number,
+checkbox, date, text and URL properties of a row's database in the same way.
+
+A call needs `expectedValue` or `expectedRevision`. `expectedValue` is the plain value
+the cell must hold now, `null` for an empty cell. Otherwise the call returns
+`valueChanged` with `current`, so two agents cannot take one task. It compares the files
+of this device only; two synced devices follow the sync conflict rules. A repeated call
+with the same `operationId` and arguments returns the first result.
+
+An unreadable stored value (one the property cannot read completely: a list in a Status, a Multi-select item that is not text or is empty or repeated, `three` in a Number) is not an empty cell:
+`expectedValue: null` gives `valueChanged` with the raw value as `current`, and only a plain unreadable
+value can be named as the expected one. `set_property` on a database row refuses an unreadable list
+or mapping with `unreadableValue`. `query_database` shows such a cell in `display` as it is written.
+
+## Ready databases and views
+
+`create_database` makes an empty database unless `kind` is `taskBoard` (`empty` is the default; an
+unknown kind is `invalidArguments`). A task board is one write of one file: Status (To Do is the
+default; To Do is not started, In Progress and Review are started, Done is done), Assignee
+(Agent, Owner), Labels (a multi-select with no options), Depends on / Blocks (one relation of the
+database to itself, with its reverse side), Session (text), the views Board (first and default,
+grouped by Status) and Table, and a default row template with the headings Description, Acceptance
+criteria (with one unchecked item, `- [ ] What must be true when this is done`) and Notes. Every new row starts at To Do (the default option). The template is applied by the toolbar "New" and the "+" buttons of the views in the app and by `amby db new` (the column's own Status wins over the template's); `create_database_row` makes a row without it. The reply carries `kind`.
+
+`labels` names the parts in the language of the person; a missing key is the English name. Keys:
+`property:status`, `status:todo`, `status:inProgress`, `status:review`, `status:done`,
+`property:assignee`, `assignee:agent`, `assignee:owner`, `property:labels`, `property:dependsOn`,
+`property:blocks`, `property:session`, `view:board`, `view:table`, `template:task`,
+`heading:description`, `heading:criteria`, `heading:notes`, `item:criterion` (the text of the
+first acceptance criterion, so that the editor reads it as a task). A name is one line of 1-100
+characters, must differ from its neighbours in any case and script (properties, the options of one
+property, views) and must not start with `amby-`; otherwise `invalidArguments` and nothing is created.
+Option colors are distinct, chosen like the app's option editor does, also for `add_database_property`.
+
+`create_database_view` adds a view to a database given by ID, name or folder. `layout` is `table`,
+`board`, `list`, `gallery` or `chart`; `group` is a Select or Status property by name or ID and
+is written as the app writes it after a column property is picked (a text property is `invalidGroup`
+and lists the properties that can group; an unknown one is `propertyNotFound`). It needs the
+Databases module, a write grant that covers the database, an unlocked database and its current
+`expectedRevision`; the reply has `viewId`, `groupPropertyId` and the new `revision`.
+
 ## Database relations
 
 `create_database_relation` creates a reciprocal pair of properties. Pass the
@@ -197,7 +294,11 @@ latest manifest revisions from `read_database` for both databases. For a
 self-relation, pass the same revision twice. `maxItems: 1` limits the forward
 property to one target. When omitted, the property can hold multiple targets.
 
-`set_database_relation` replaces the target note IDs for an existing Relation.
+`set_database_relation` replaces the targets of an existing Relation. The database,
+the row and the property may be named as for a [value](#database-values), and each target
+is a row of the database the relation points at, by ID, title, path or short handle (an
+ambiguous or unknown one is an error, as for a value). The reply also has `property`,
+the `row` and the `targets` with their `noteId`, `handle`, `title` and `path`.
 Pass an empty list to unlink all targets from the source row. The preview
 returns the exact record paths that will be written, including inverse values
 that will be removed. Source and inverse writes require membership in the
@@ -219,8 +320,7 @@ that requires an inbound link rewrite outside the folder returns
 publication, so intervening edits cannot make a preview grant wider access.
 
 A folder grant also covers database and workshop writes in that folder.
-Database values accept the typed [property value format](database-format.md#7-property-values)
-or `null` to clear a value. Supported property additions and edits cover text,
+[Database values](#database-values) are plain, typed or `null` to clear a value. Supported property additions and edits cover text,
 numbers, checkboxes, dates, URLs, Select, Multi-select and Status.
 `create_workshop` creates the starter sections, and `create_workshop_section`
 creates a custom section. Journaled writes use a client-supplied
@@ -235,6 +335,8 @@ Clients should inspect the tool error field. Common codes include
 `accessDenied`, `outsideWriteScope`, `revisionConflict`, `operationIdReused`,
 `vaultNotActive`, `recoveryRequired` and `desktopRequestInterrupted`.
 
+Operations that take the vault's lease wait up to 10 seconds for another command
+and then return `vaultBusy` ([waiting](cli.md#several-commands-at-once)).
 When desktop Amby owns the lease, complex operations use the
 [local IPC endpoint](cli-ipc.md). The app validates the active vault and the
 tool's grant again before publishing. Simple note edits retain the existing

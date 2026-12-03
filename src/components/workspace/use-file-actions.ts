@@ -21,6 +21,7 @@ export function useFileActions(params: UseFileActionsParams) {
     ...params,
     ...markdownAutosave,
     handleSelect: loading.handleSelect,
+    handleOpenInNewTab: loading.handleOpenInNewTab,
   })
   const noteModules = useNoteModuleActions({
     ...params,

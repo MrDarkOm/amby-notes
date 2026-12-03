@@ -14,7 +14,7 @@ import type { DatabaseSummary, DatabaseViewSummary } from "@/lib/storage"
 import * as React from "react"
 
 import { useTranslation } from "react-i18next"
-import { AnimatePresence, motion } from "motion/react"
+import { motion } from "motion/react"
 
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 
@@ -26,7 +26,6 @@ import {
 } from "@/lib/storage"
 
 import { TableView } from "./table-view"
-import { DatabaseSidePeek } from "./peek/database-side-peek"
 import { BoardView, GalleryView, ListView } from "./layouts"
 
 import { BoardLanesView } from "./board-lanes-view"
@@ -34,17 +33,11 @@ import { GalleryLanesView } from "./gallery-lanes-view"
 
 import type { CardCellEdit } from "./database-value-cell"
 
-import { PeekProperties } from "./peek/peek-properties"
-
 import { BoardGroupPrompt } from "./board-group-prompt"
 
 import { isOptionProperty } from "./option-model"
 
 import { ChartView } from "./chart-view"
-
-import type { Document } from "../use-doc-store"
-
-import { PeekRowEditor } from "./database-peek-editor"
 
 interface DatabaseViewContentProps {
   contentAreaRef: React.RefObject<HTMLDivElement | null>
@@ -127,19 +120,8 @@ interface DatabaseViewContentProps {
     targetViewId: string,
     ids: Set<string> | string[] | ((current: Set<string>) => Set<string>),
   ) => void
-  selectedRow: DatabaseRow | null
-  commitPeekCell: (
-    row: DatabaseRow,
-    property: DatabasePropertySummary,
-    valueJson?: string,
-  ) => Promise<void>
-  selectedRowIndex: number
-  selectAdjacentRow: (offset: number) => void
-  setSelectedRowId: React.Dispatch<React.SetStateAction<string | null>>
-  onOpenRowFullPage: ((row: DatabaseRow) => void) | undefined
-  onLoadRowDocument: ((row: DatabaseRow) => Promise<Document>) | undefined
-  vault: string | undefined
-  onRowContentChange: ((fileId: string, content: string) => void) | undefined
+  /** Currently open row ID in side/center peek, if any. */
+  openRowId?: string | null
 }
 
 export function DatabaseViewContent({
@@ -203,15 +185,7 @@ export function DatabaseViewContent({
   activeHiddenPropertyIds,
   activeView,
   setViewHiddenPropertyIds,
-  selectedRow,
-  commitPeekCell,
-  selectedRowIndex,
-  selectAdjacentRow,
-  setSelectedRowId,
-  onOpenRowFullPage,
-  onLoadRowDocument,
-  vault,
-  onRowContentChange,
+  openRowId = null,
 }: DatabaseViewContentProps) {
   const { t } = useTranslation()
   return (
@@ -258,7 +232,7 @@ export function DatabaseViewContent({
               rowReorder={rowReorder}
               onCreateCard={
                 onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                  ? () => openRowDialog({ kind: "empty" })
+                  ? () => openRowDialog({ kind: "default" })
                   : undefined
               }
             />
@@ -308,7 +282,7 @@ export function DatabaseViewContent({
               rowReorder={rowReorder}
               onCreateCard={
                 onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                  ? () => openRowDialog({ kind: "empty" })
+                  ? () => openRowDialog({ kind: "default" })
                   : undefined
               }
             />
@@ -364,7 +338,7 @@ export function DatabaseViewContent({
                   onMoveRow={moveRowToGroup}
                   onCreateCard={
                     onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                      ? () => openRowDialog({ kind: "empty" })
+                      ? () => openRowDialog({ kind: "default" })
                       : undefined
                   }
                 />
@@ -409,6 +383,8 @@ export function DatabaseViewContent({
               onLoadNextPage={loadNextPage}
               onRetry={retry}
               onRowSelect={openRow}
+              openMode={viewSettings.openMode}
+              openRowId={openRowId}
               rowMenu={rowMenu}
               rowReorder={rowReorder}
               onDeleteRows={deleteRows}
@@ -424,7 +400,7 @@ export function DatabaseViewContent({
               }
               onCreateRow={
                 onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                  ? () => openRowDialog({ kind: "empty" })
+                  ? () => openRowDialog({ kind: "default" })
                   : undefined
               }
               newPageLabel={t("databaseWorkspace.newPage")}
@@ -439,45 +415,6 @@ export function DatabaseViewContent({
             />
           )}
         </motion.div>
-        <AnimatePresence>
-          {selectedRow && (
-            <DatabaseSidePeek
-              key="row-peek"
-              row={selectedRow}
-              variant={viewSettings.openMode === "centerPeek" ? "center" : "side"}
-              propertiesSection={
-                <PeekProperties
-                  row={selectedRow}
-                  properties={database?.properties ?? EMPTY_PROPERTIES}
-                  databases={databases}
-                  currentDatabaseId={databaseId}
-                  pendingCells={pendingCells}
-                  cellErrors={cellErrors}
-                  disabled={isDatabaseLocked}
-                  onCommit={commitPeekCell}
-                  onOpenNote={handleOpenNote}
-                  onCreateRelationRow={handleCreateRelationRow}
-                />
-              }
-              canPrevious={selectedRowIndex > 0}
-              canNext={selectedRowIndex < displayRows.length - 1}
-              onPrevious={() => selectAdjacentRow(-1)}
-              onNext={() => selectAdjacentRow(1)}
-              onClose={() => setSelectedRowId(null)}
-              onOpenFullPage={() => onOpenRowFullPage?.(selectedRow)}
-              body={
-                onLoadRowDocument ? (
-                  <PeekRowEditor
-                    row={selectedRow}
-                    vault={vault}
-                    onLoad={onLoadRowDocument}
-                    onContentChange={onRowContentChange}
-                  />
-                ) : undefined
-              }
-            />
-          )}
-        </AnimatePresence>
       </div>
     </div>
   )

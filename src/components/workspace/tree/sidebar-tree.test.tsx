@@ -581,4 +581,119 @@ describe("SidebarTree rename trigger", () => {
     fireEvent.click(await screen.findByText("Преобразовать в заметку"))
     expect(onConvertFolderToNote).toHaveBeenCalledWith("folder-1")
   })
+
+  it("does not scroll back to a previously selected note when collapsing another folder", () => {
+    const scrollSpy = vi.spyOn(mockedVirtualizer.virtualizer, "scrollToIndex")
+    const topFolder = {
+      id: "folder-top",
+      path: "/vault/Top",
+      name: "Top",
+      type: "folder" as const,
+      children: [{ id: "top-child", path: "/vault/Top/a.md", name: "a", type: "file" as const }],
+    }
+    const bottomNote = {
+      id: "note-bottom",
+      path: "/vault/Bottom.md",
+      name: "Bottom",
+      type: "file" as const,
+    }
+    const { container } = render(
+      <SidebarTree
+        items={[topFolder, bottomNote]}
+        selectedId={bottomNote.id}
+        onSelect={() => {}}
+      />,
+    )
+    scrollSpy.mockClear()
+
+    const toggle = container
+      .querySelector('[data-tree-item-id="folder-top"]')
+      ?.parentElement?.querySelector(".amby-tree-folder-toggle") as HTMLButtonElement | null
+    expect(toggle).not.toBeNull()
+    fireEvent.click(toggle!)
+
+    expect(scrollSpy).not.toHaveBeenCalled()
+    scrollSpy.mockRestore()
+  })
+
+  it("opens a tree item in a new tab on middle click", () => {
+    const onSelect = vi.fn()
+    const onOpenInNewTab = vi.fn()
+    const note = { id: "note-1", path: "/vault/Note.md", name: "Note", type: "file" as const }
+    const { container } = render(
+      <SidebarTree
+        items={[note]}
+        selectedId={null}
+        onSelect={onSelect}
+        onOpenInNewTab={onOpenInNewTab}
+      />,
+    )
+    const row = container.querySelector('[data-tree-item-id="note-1"]') as HTMLElement
+    const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 1 })
+    row.dispatchEvent(mouseDown)
+    expect(mouseDown.defaultPrevented).toBe(true)
+
+    fireEvent(row, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }))
+    expect(onOpenInNewTab).toHaveBeenCalledWith("note-1")
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it("applies --tree-branch-color to root branches and their children when rainbowTree is enabled", () => {
+    useSettingsStore.setState({
+      prefs: { ...DEFAULT_PREFS, rainbowTree: true },
+    })
+    try {
+      const folderA = {
+        id: "folder-a",
+        path: "/vault/A",
+        name: "A",
+        type: "folder" as const,
+        children: [{ id: "child-a", path: "/vault/A/c.md", name: "c", type: "file" as const }],
+      }
+      const folderB = {
+        id: "folder-b",
+        path: "/vault/B",
+        name: "B",
+        type: "folder" as const,
+      }
+      const { container } = render(
+        <SidebarTree items={[folderA, folderB]} selectedId={null} onSelect={() => {}} />,
+      )
+      const rows = Array.from(container.querySelectorAll<HTMLElement>(".amby-tree-virtual-row"))
+      expect(rows).toHaveLength(3)
+      expect(rows[0].dataset.treeBranch).toBe("0")
+      expect(rows[0].style.getPropertyValue("--tree-branch-color")).toContain(
+        "var(--tree-gradient-start)",
+      )
+      expect(rows[1].dataset.treeBranch).toBe("0")
+      expect(rows[1].style.getPropertyValue("--tree-branch-color")).toContain(
+        "var(--tree-gradient-start)",
+      )
+      expect(rows[2].dataset.treeBranch).toBe("1")
+      expect(rows[2].style.getPropertyValue("--tree-branch-color")).toContain(
+        "var(--tree-gradient-end)",
+      )
+    } finally {
+      useSettingsStore.setState({ prefs: DEFAULT_PREFS })
+    }
+  })
+
+  it("elevates the editing virtual row stacking context so RenameHint paints above following rows", async () => {
+    const first = { id: "note-1", path: "/vault/One.md", name: "One", type: "file" as const }
+    const second = { id: "note-2", path: "/vault/Two.md", name: "Two", type: "file" as const }
+    const { container } = render(
+      <SidebarTree
+        items={[first, second]}
+        selectedId={first.id}
+        triggerRenameId={first.id}
+        onSelect={() => {}}
+      />,
+    )
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const rows = Array.from(container.querySelectorAll<HTMLElement>(".amby-tree-virtual-row"))
+    expect(rows[0].style.zIndex).toBe("30")
+    expect(rows[1].style.zIndex).toBe("")
+  })
 })

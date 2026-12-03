@@ -54,6 +54,11 @@ pub fn start(app: &tauri::AppHandle) {
 
 pub(crate) fn handle(app: &tauri::AppHandle, request: Request) -> Result<Payload, &'static str> {
     let context = app.state::<VaultContext>();
+    if matches!(request.action, Action::Status) {
+        return Ok(Payload::Status {
+            holds_lease: context.holds_desktop_lease(&request.vault),
+        });
+    }
     let _gate = context.mutation_gate.lock_or_recover();
     let active = context.conn.lock_or_recover();
     let active = active.as_ref().ok_or("vaultNotActive")?;
@@ -104,6 +109,14 @@ pub(crate) fn handle(app: &tauri::AppHandle, request: Request) -> Result<Payload
             changed.extend(published.changed);
             archive_changed = published.archive_changed;
             Payload::Tool(published.output)
+        })
+    } else if let Action::RestoreVersion { path, id } = &request.action {
+        amby_core::note_versions::restore_for_note(root, path, id, false).map(|output| {
+            if output["restored"] == true {
+                let restored_path = output["path"].as_str().unwrap_or(path);
+                changed.insert(root.join(restored_path));
+            }
+            Payload::RestoreVersion(output)
         })
     } else {
         let recovered = structural::recover_desktop(root).map_err(|_| "recoveryRequired");
@@ -161,7 +174,10 @@ pub(crate) fn handle(app: &tauri::AppHandle, request: Request) -> Result<Payload
             .extend(changed.iter().cloned());
         // Refresh before the gate opens to queued saves. The watcher keeps
         // the invalidation on failure so the renderer can retry the index.
-        let refresh = if matches!(request.action, Action::Tool { .. }) {
+        let refresh = if matches!(
+            request.action,
+            Action::Tool { .. } | Action::RestoreVersion { .. }
+        ) {
             active.refresh_pending_index_without_assigning_ids()
         } else {
             active.refresh_pending_index()

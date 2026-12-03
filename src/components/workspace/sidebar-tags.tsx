@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { MotionSpinner } from "@/lib/motion"
+import { compareNames } from "@/lib/sort-names"
 import type { TreeItem } from "./sidebar-tree"
 import { extractObsidianTags } from "./markdown-tags"
 import { isTauri, listTags } from "@/lib/storage"
@@ -45,6 +46,7 @@ const rowClassName =
 interface SidebarTagsProps {
   items: TreeItem[]
   onSelect: (id: string) => void
+  onOpenInNewTab?: (id: string) => void
   readFile?: (path: string) => Promise<string>
   vault?: string | null
 }
@@ -59,7 +61,13 @@ function flattenFiles(items: TreeItem[], parentPath = ""): Array<{ item: TreeIte
   return result
 }
 
-export function SidebarTags({ items, onSelect, readFile, vault }: SidebarTagsProps) {
+export function SidebarTags({
+  items,
+  onSelect,
+  onOpenInNewTab,
+  readFile,
+  vault,
+}: SidebarTagsProps) {
   const { t } = useTranslation()
   const [tags, setTags] = React.useState<TagEntry[]>([])
   const [loading, setLoading] = React.useState(false)
@@ -122,7 +130,7 @@ export function SidebarTags({ items, onSelect, readFile, vault }: SidebarTagsPro
 
       if (cancelled) return
       const sorted = [...tagMap.entries()]
-        .sort((a, b) => a[0].localeCompare(b[0]))
+        .sort((a, b) => compareNames(a[0], b[0]))
         .map(([tag, files]) => ({ tag, files, direct: directByTag.get(tag) ?? [] }))
       setTags(sorted)
       setLoading(false)
@@ -205,6 +213,15 @@ export function SidebarTags({ items, onSelect, readFile, vault }: SidebarTagsPro
                 type="button"
                 key={item.id}
                 onClick={() => onSelect(item.id)}
+                onMouseDown={(event) => {
+                  if (event.button === 1 && onOpenInNewTab) event.preventDefault()
+                }}
+                onAuxClick={(event) => {
+                  if (event.button !== 1 || !onOpenInNewTab) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  onOpenInNewTab(item.id)
+                }}
                 className={rowClassName}
                 style={treeRowInsetStyle(level + 1)}
                 title={path ? `${path} › ${item.name}` : item.name}

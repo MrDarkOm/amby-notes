@@ -63,9 +63,19 @@ pub fn activate_for_open_vault(app: &tauri::AppHandle, vault: PathBuf) {
     let Some(runtime) = app.try_state::<runtime::SyncRuntime>() else {
         return;
     };
+    let Some((active, lease)) = app
+        .state::<crate::vault_context::VaultContext>()
+        .active_desktop_lease()
+    else {
+        return;
+    };
+    if active != vault {
+        return;
+    }
     let token = runtime.next_epoch();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
+        let _lease = lease;
         if let Some(runtime) = app.try_state::<runtime::SyncRuntime>() {
             if let Err(error) = runtime.activate_with(&vault, token).await {
                 tracing::warn!(event = "sync_activation_failed", code = %error.code);

@@ -234,7 +234,12 @@ export function FrontmatterPropertyValue({
         value={value}
         disabled={disabled}
         onChange={(event) => setValue(event.target.value)}
-        onBlur={() => {
+        onBlur={(event) => {
+          if (!event.currentTarget.validity.valid) {
+            event.currentTarget.value = property.value
+            setValue(property.value)
+            return
+          }
           if (value !== property.value) void commitValue(value)
         }}
         onKeyDown={(event) => {
@@ -256,7 +261,12 @@ export function FrontmatterPropertyValue({
         value={value}
         disabled={disabled}
         onChange={(event) => setValue(event.target.value)}
-        onBlur={() => {
+        onBlur={(event) => {
+          if (!event.currentTarget.validity.valid) {
+            event.currentTarget.value = property.value
+            setValue(property.value)
+            return
+          }
           if (value !== property.value) void commitValue(value)
         }}
         className="h-7 w-full min-w-0 rounded-md bg-transparent px-1 text-xs text-foreground outline-none focus:bg-accent/40"

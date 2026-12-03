@@ -61,6 +61,9 @@ pub(crate) struct NewDatabaseExtras {
     /// (`.ambd/templates/<id>.json`).
     #[serde(default)]
     pub(crate) template_id: Option<String>,
+    /// Views after the first one, each carrying the planned database ID and an ID of its own.
+    #[serde(default)]
+    pub(crate) extra_views: Vec<serde_json::Value>,
 }
 
 fn legacy_layout_version() -> u64 {
@@ -76,6 +79,7 @@ impl Default for NewDatabaseExtras {
             view: None,
             icon: None,
             template_id: None,
+            extra_views: Vec::new(),
         }
     }
 }
@@ -115,6 +119,12 @@ pub(crate) fn new_database_manifest_bytes(
         .view
         .clone()
         .unwrap_or_else(|| default_table_view(ids));
+    let mut view_order = vec![json!(view_id)];
+    let mut views = vec![view];
+    for extra in &extras.extra_views {
+        view_order.push(extra["viewId"].clone());
+        views.push(extra.clone());
+    }
     let mut manifest = json!({
         "format": "amby-database",
         "formatVersion": extras.layout_version,
@@ -126,11 +136,11 @@ pub(crate) fn new_database_manifest_bytes(
         "locked": false,
         "membership": {"kind": "filesystem-descendants", "recursive": true},
         "properties": extras.properties,
-        "viewOrder": [view_id],
+        "viewOrder": view_order,
         "defaultViewId": view_id,
         "templateOrder": extras.template_id.iter().collect::<Vec<_>>(),
         "defaultTemplateId": extras.template_id,
-        "views": [view],
+        "views": views,
     });
     if extras.layout_version >= 2 {
         manifest["templates"] = json!(extras.template.iter().collect::<Vec<_>>());
@@ -188,9 +198,6 @@ pub(crate) fn create_database_with_ids(
     if !container.starts_with(vault) {
         return Err("Database container escapes vault".to_owned());
     }
-    if !container.exists() {
-        fs::create_dir(&container).map_err(|error| error.to_string())?;
-    }
     let ids = planned
         .cloned()
         .unwrap_or_else(PlannedDatabaseIds::generate);
@@ -199,6 +206,18 @@ pub(crate) fn create_database_with_ids(
         view_id,
     } = ids.clone();
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
+    let container_kind = match request.mode {
+        DatabaseCreateMode::Standalone => "standalone",
+        DatabaseCreateMode::Attached => "attached",
+    };
+    // Everything that can fail without touching the disk fails before the folder is made.
+    let manifest_bytes = match new_database_manifest_bytes(name, container_kind, &ids, extras) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            rollback_promotion(promoted_from.as_ref())?;
+            return Err(error);
+        }
+    };
     if manifest_path.exists() || container.join("ambd.json").exists() {
         rollback_promotion(promoted_from.as_ref())?;
         return Err(format!(
@@ -206,18 +225,20 @@ pub(crate) fn create_database_with_ids(
             manifest_path.display()
         ));
     }
-
-    let container_kind = match request.mode {
-        DatabaseCreateMode::Standalone => "standalone",
-        DatabaseCreateMode::Attached => "attached",
-    };
-    let manifest_bytes = new_database_manifest_bytes(name, container_kind, &ids, extras)?;
+    let made_container = !container.exists();
+    if made_container {
+        crate::atomic_fs::create_dir_with_retry(&container).map_err(|error| error.to_string())?;
+    }
     let prepared = watcher.prepare_write([(
         &manifest_path,
         self_write::fingerprint_for_bytes(&manifest_bytes),
     )]);
     if let Err(error) = write_new(&manifest_path, &manifest_bytes) {
         watcher.cancel_prepared_write(&prepared);
+        // A folder this call made and nothing else uses is not left behind.
+        if made_container {
+            let _ = fs::remove_dir(&container);
+        }
         rollback_promotion(promoted_from.as_ref())?;
         return Err(error);
     }

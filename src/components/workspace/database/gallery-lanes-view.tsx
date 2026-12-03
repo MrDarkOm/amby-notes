@@ -12,7 +12,12 @@ import type {
 import type { CardCellEdit } from "./database-value-cell"
 import { GalleryCard } from "./layouts/gallery-view"
 import { useCoverResolver } from "./layouts/use-cover-resolver"
-import { arrangeLanes, EMPTY_BOARD_LANE, type GroupDisplay } from "./layouts/board-model"
+import {
+  arrangeLanes,
+  EMPTY_BOARD_LANE,
+  hasNoValueLane,
+  type GroupDisplay,
+} from "./layouts/board-model"
 import type { CardSize } from "./view-config"
 import { useBoardLanes } from "./use-board-lanes"
 import { useRowContextMenu } from "./use-row-context-menu"
@@ -78,6 +83,7 @@ export function GalleryLanesView({
     databaseId,
     groupPropertyId: groupProperty.propertyId,
     options: groupProperty.options,
+    noValueLane: hasNoValueLane(groupProperty),
     filter,
     sorts,
     search,

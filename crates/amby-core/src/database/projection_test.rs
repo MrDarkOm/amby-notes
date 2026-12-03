@@ -1341,3 +1341,75 @@ fn relation_projection_reports_one_bad_group_and_processes_the_next_group() {
     assert_eq!(fs::read(healthy.join("Entry.md")).unwrap(), healthy_before);
     let _ = fs::remove_dir_all(vault);
 }
+
+#[test]
+fn invalid_yaml_number_does_not_drop_other_properties_and_summary_exposes_yaml_key() {
+    let vault = temp_vault("invalid_number_resilience");
+    let database = vault.join("Database");
+    fs::create_dir_all(&database).unwrap();
+    let database_id = "01J00000000000000000000077";
+    let num_prop = "01J00000000000000000000078";
+    let select_prop = "01J00000000000000000000079";
+    let note_id = "01J00000000000000000000080";
+    let mut doc = manifest(database_id, None);
+    doc["properties"] = json!([
+        {
+            "id": num_prop,
+            "name": "Число",
+            "type": "number",
+            "pageVisibility": "alwaysShow",
+            "yamlBinding": null,
+            "config": { "format": "number" }
+        },
+        {
+            "id": select_prop,
+            "name": "Выбор",
+            "type": "text",
+            "pageVisibility": "alwaysShow",
+            "yamlBinding": { "key": "ыфыфв", "direction": "twoWay" },
+            "config": { "multiline": false }
+        }
+    ]);
+    fs::write(
+        database.join("ambd.json"),
+        serde_json::to_vec_pretty(&doc).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        database.join("Row.md"),
+        format!("---\namby-id: {note_id}\nЧисло: 123abc\nыфыфв: ok\n---\n# Row\n"),
+    )
+    .unwrap();
+
+    let conn = open_connection(&vault).unwrap();
+    sync_vault(&conn, &vault).unwrap();
+    rebuild_database_projection(&conn, &vault).unwrap();
+
+    let props = crate::database::summary::database_properties(&conn, database_id);
+    let renamed = props
+        .iter()
+        .find(|prop| prop.property_id == select_prop)
+        .expect("renamed property summary");
+    assert_eq!(renamed.name, "Выбор");
+    assert_eq!(renamed.yaml_key.as_deref(), Some("ыфыфв"));
+
+    let values: Vec<(String, String)> = {
+        let mut stmt = conn
+            .prepare(
+                "SELECT property_id, canonical_json FROM db_values
+                 WHERE database_id = ?1 AND note_id = ?2
+                 ORDER BY property_id",
+            )
+            .unwrap();
+        stmt.query_map([database_id, note_id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap()
+    };
+    assert_eq!(values.len(), 1);
+    assert_eq!(values[0].0, select_prop);
+    assert!(values[0].1.contains("\"ok\""));
+
+    drop(conn);
+    let _ = fs::remove_dir_all(vault);
+}

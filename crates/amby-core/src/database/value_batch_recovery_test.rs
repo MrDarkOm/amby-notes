@@ -60,6 +60,8 @@ impl Fixture {
                 database_id: created.database_id.clone(),
                 title: "First".to_owned(),
                 template: DatabaseRowTemplate::Default,
+
+                lane: None,
             },
         )
         .unwrap();

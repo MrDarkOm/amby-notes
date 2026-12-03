@@ -23,11 +23,13 @@ export function FavoritesSection({
   items,
   selectedId,
   onSelect,
+  onOpenInNewTab,
   onToggleFavorite,
 }: {
   items: TreeItem[]
   selectedId?: string | null
   onSelect: (id: string) => void
+  onOpenInNewTab?: (id: string) => void
   onToggleFavorite?: (id: string) => void
 }) {
   const { t } = useTranslation()
@@ -60,6 +62,15 @@ export function FavoritesSection({
                 item.id === selectedId ? "bg-accent" : ""
               }`}
               onClick={() => onSelect(item.id)}
+              onMouseDown={(event) => {
+                if (event.button === 1 && onOpenInNewTab) event.preventDefault()
+              }}
+              onAuxClick={(event) => {
+                if (event.button !== 1 || !onOpenInNewTab) return
+                event.preventDefault()
+                event.stopPropagation()
+                onOpenInNewTab(item.id)
+              }}
             >
               <TreeItemIcon item={item} className="text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-foreground">{item.name}</span>

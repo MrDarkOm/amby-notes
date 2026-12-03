@@ -41,7 +41,7 @@ interface SourceEditorProps {
   value: string
   onChange: (value: string) => void
   onTagClick?: (tag: string) => void
-  onWikiLinkClick?: (target: string) => void
+  onWikiLinkClick?: (target: string, options?: { newTab?: boolean }) => void
   editorRef?: React.RefObject<EditorHandle>
   placeholder?: string
   selection?: MarkdownSelection | null

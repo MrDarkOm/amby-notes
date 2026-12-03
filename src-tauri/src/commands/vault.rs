@@ -86,6 +86,12 @@ pub fn load_vault(
         canonical.to_str().ok_or("Invalid vault path encoding")?,
         |root| grant_vault_scopes(&app, root),
         |mut loaded, generation| {
+            if context
+                .active_desktop_lease()
+                .is_some_and(|(previous, _)| previous != canonical)
+            {
+                crate::sync::deactivate_for_closed_vault(&app);
+            }
             loaded.generation = generation;
             loaded
         },
@@ -221,7 +227,7 @@ pub fn apply_id_migration(
     if !canonical.is_dir() {
         return Err(format!("Vault is not a directory: {}", canonical.display()));
     }
-    context.reserve_desktop(&canonical)?;
+    let _lease = context.reserve_desktop(&canonical)?;
     amby_core::structural::recover_desktop(&canonical)?;
     vault_index::apply_id_migration(&canonical)
 }
@@ -272,7 +278,7 @@ pub fn recover_id_migration(
 ) -> Result<vault_index::IdMigrationRecovery, String> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let canonical = trusted_vault_folder(&app, &context, &grants, &vault_path)?;
-    context.reserve_desktop(&canonical)?;
+    let _lease = context.reserve_desktop(&canonical)?;
     amby_core::structural::recover_desktop(&canonical)?;
     vault_index::recover_id_migration(&canonical, &journal_path, action)
 }
@@ -298,6 +304,7 @@ pub fn start_vault_watcher(
     context: tauri::State<'_, vault_context::VaultContext>,
 ) -> Result<(), String> {
     use notify::Watcher;
+    let _mutation_guard = context.mutation_gate.lock_or_recover();
     let (vault, generation, index_changes) = {
         let active = context.conn.lock_or_recover();
         let active = active.as_ref().ok_or("No vault open")?;

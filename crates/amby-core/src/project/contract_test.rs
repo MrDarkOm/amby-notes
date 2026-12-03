@@ -222,6 +222,8 @@ fn the_interface_reads_the_catalog_and_rows_this_backend_really_writes() {
             database_id: universes_db.clone(),
             title: "Мир".to_owned(),
             template: DatabaseRowTemplate::Default,
+
+            lane: None,
         },
     )
     .unwrap();
@@ -514,7 +516,20 @@ fn the_interface_reads_the_catalog_and_rows_this_backend_really_writes() {
     for story in summary["stories"].as_array_mut().unwrap() {
         story["fileRevision"] = json!("REV");
         story["textJson"] = json!("");
-        // Option IDs of the status property are only names for the status dots.
+        // Option IDs of the status property are only names for the status dots. A page without a
+        // stored status reads as the default option, so they are named before they are dropped.
+        let title = story["title"].as_str().unwrap_or_default().to_owned();
+        for (index, option) in story["text"]["statusOptions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .enumerate()
+        {
+            names.give(
+                option["id"].as_str().unwrap(),
+                format!("option:status:{title}:{index}"),
+            );
+        }
         story["text"]["statusOptions"] = json!([]);
     }
     let mut rows = Map::new();
@@ -534,6 +549,37 @@ fn the_interface_reads_the_catalog_and_rows_this_backend_really_writes() {
             .map(|created| created.database_id.clone()),
     );
     for database_id in database_ids {
+        // A row without a stored status reads as the default option: its ID needs a name too.
+        let db_name = names.0.get(&database_id).cloned().unwrap_or_default();
+        let mut statement = connection
+            .prepare(
+                "SELECT o.option_id, o.position FROM db_options o
+                 JOIN db_properties p ON p.database_id = o.database_id AND p.property_id = o.property_id
+                 WHERE o.database_id = ?1 AND p.property_type = 'status' ORDER BY o.position",
+            )
+            .unwrap();
+        let properties: Vec<String> = connection
+            .prepare("SELECT property_id FROM db_properties WHERE database_id = ?1 AND property_type = 'status'")
+            .unwrap()
+            .query_map([&database_id], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        for property_id in properties {
+            if !names.0.contains_key(&property_id) {
+                names.give(&property_id, format!("prop:status:{db_name}"));
+            }
+        }
+        let options: Vec<(String, i64)> = statement
+            .query_map([&database_id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        for (option_id, position) in options {
+            if !names.0.contains_key(&option_id) {
+                names.give(&option_id, format!("option:status:{db_name}:{position}"));
+            }
+        }
         let mut list = rows_of(&connection, &database_id);
         list.sort_by(|a, b| {
             a.title

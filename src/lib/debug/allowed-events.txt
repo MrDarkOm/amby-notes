@@ -35,6 +35,7 @@ create_folder
 create_note
 creative.plot.anchor_links_failed
 daily.open_failed
+database.agent_guide_copy_failed
 database.aggregate
 database.change_property_type
 database.change_property_type_failed
@@ -64,6 +65,7 @@ database.mutate_view_failed
 database.projection_rebuild_failed
 database.query
 database.rebuild
+database.redo_failed
 database.refresh
 database.rename_property
 database.rename_property_failed
@@ -73,6 +75,7 @@ database.row_index_update_failed
 database.save_view_failed
 database.set_default_view
 database.sync_yaml
+database.undo_failed
 database.update_property_config
 database.update_property_config_failed
 database.update_property_options
@@ -131,7 +134,9 @@ file.create_sketch
 file.create_sketch_failed
 file.create_template
 file.delete
+file.delete_check_read_failed
 file.delete_failed
+file.delete_flush_failed
 file.merge_kept_source
 file.move
 file.move_database_context_failed
@@ -159,6 +164,7 @@ history.change_listen_failed
 history.operation_failed
 history.server_versions_failed
 history_autoprune_failed
+history_delete_snapshot_failed
 history_move_failed
 index.load
 index.rebuild
@@ -237,6 +243,9 @@ session.document_load_failed
 settings.credential_migration_failed
 settings.save_failed
 settings_window.vault_listen_failed
+settings_window_focus_failed
+settings_window_show_failed
+settings_window_unminimize_failed
 sketch.invalid_serialization
 sketch.load_failed
 sketch.reload_failed
@@ -256,6 +265,7 @@ storage.change_database_property_type
 storage.complete_workshop
 storage.create_canvas
 storage.create_database
+storage.create_database_of_kind
 storage.create_database_property
 storage.create_database_row
 storage.create_database_view
@@ -275,6 +285,7 @@ storage.delete_item
 storage.duplicate_database_row
 storage.ensure_plot_links
 storage.finish_merge
+storage.get_database_agent_guide
 storage.init_workshop
 storage.move_item
 storage.move_text_page
@@ -377,6 +388,8 @@ watcher.start
 watcher.start_failed
 watcher.stop
 watcher.stop_failed
+webview_access_failed
+webview_disable_browser_accelerators_failed
 window_close.autosave_flush_failed
 window_close.autosave_recovery_retained
 window_close.failed

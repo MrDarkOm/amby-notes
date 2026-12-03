@@ -33,6 +33,8 @@ export interface UseBoardLanesOptions {
   /** The Select/Status property the board groups by; `null` disables the hook. */
   groupPropertyId: string | null
   options: DatabaseOptionSummary[]
+  /** False for a Status: it is never empty, so the board has no "No value" lane. */
+  noValueLane?: boolean
   filter?: DatabaseFilterNode
   sorts?: DatabaseSortSpec[]
   search?: string
@@ -76,6 +78,7 @@ export function useBoardLanes({
   databaseId,
   groupPropertyId,
   options,
+  noValueLane = true,
   filter,
   sorts,
   search = "",
@@ -150,7 +153,7 @@ export function useBoardLanes({
         const nextCounts = new Map<string, number>()
         for (const group of aggregate.groups) nextCounts.set(group.key, group.count)
         const keys = new Set([...options.map((option) => option.optionId), ...nextCounts.keys()])
-        keys.add(EMPTY_BOARD_LANE)
+        if (noValueLane) keys.add(EMPTY_BOARD_LANE)
         const loaded = await Promise.all(
           [...keys].map(async (key): Promise<[string, LaneData]> => {
             if (!nextCounts.get(key))
@@ -261,7 +264,11 @@ export function useBoardLanes({
       const option = options.find((candidate) => candidate.optionId === key)
       return { label: option?.name ?? null, color: option ? safeOptionColor(option.color) : null }
     }
-    return [...options.map((option) => option.optionId), ...extra, EMPTY_BOARD_LANE].map((key) => {
+    const keys = [...options.map((option) => option.optionId), ...extra]
+    // Never hide rows: a stored empty value on a Status (a file edited elsewhere is read as the
+    // default by the backend, so this is only a guard) still gets its column.
+    if (noValueLane || (counts.get(EMPTY_BOARD_LANE) ?? 0) > 0) keys.push(EMPTY_BOARD_LANE)
+    return keys.map((key) => {
       const lane = data.get(key)
       return {
         key,
@@ -273,7 +280,7 @@ export function useBoardLanes({
         error: lane?.error ?? null,
       }
     })
-  }, [counts, data, options])
+  }, [counts, data, noValueLane, options])
 
   return {
     lanes,

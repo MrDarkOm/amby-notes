@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils"
 import {
   databaseCellText,
   encodeDatabaseCellDraft,
+  normalizeNumberDraft,
   readDatabaseCellValue,
+  sanitizeNumberDraft,
 } from "./database-cell-value"
 import { formatComputedValue } from "./value-format"
 import { DateCell } from "./date-cell"
@@ -25,6 +27,8 @@ interface DatabaseCellProps {
   valuesJson: string
   wrap?: boolean
   compact?: boolean
+  /** Subtle placeholder shown in empty cells (used in database peek properties). */
+  placeholder?: string
   pending: boolean
   error?: string | null
   targetDatabaseTitle?: string
@@ -40,6 +44,7 @@ export function DatabaseCell({
   valuesJson,
   wrap = false,
   compact = false,
+  placeholder,
   pending,
   error,
   targetDatabaseTitle,
@@ -95,6 +100,17 @@ export function DatabaseCell({
   }, [compact, draft, property.propertyType, resizeWrappedText, wrap])
 
   const commitDraft = () => {
+    if (property.propertyType === "number") {
+      const normalized = normalizeNumberDraft(draft, i18n.language.startsWith("en"))
+      if (normalized === null) {
+        setDraft(initial)
+        return
+      }
+      if (normalized !== draft) setDraft(normalized)
+      if (normalized === initial) return
+      void onCommit(encodeDatabaseCellDraft(property.propertyType, normalized))
+      return
+    }
     if (draft === initial) return
     void onCommit(encodeDatabaseCellDraft(property.propertyType, draft))
   }
@@ -135,6 +151,7 @@ export function DatabaseCell({
         value={value}
         compact={compact}
         wrap={wrap || compact}
+        placeholder={placeholder}
         pending={pending}
         error={error}
         onCommit={onCommit}
@@ -148,6 +165,7 @@ export function DatabaseCell({
         property={property}
         value={value}
         compact={compact}
+        placeholder={placeholder}
         pending={pending}
         error={error}
         onCommit={onCommit}
@@ -306,12 +324,13 @@ export function DatabaseCell({
           ref={wrappedTextRef}
           value={draft}
           disabled={pending}
+          placeholder={placeholder}
           title={error ?? undefined}
           rows={compact ? 1 : 2}
           className={cn(
-            "min-w-0 w-full cursor-pointer resize-none bg-transparent text-left outline-none focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
+            "min-w-0 w-full cursor-pointer resize-none bg-transparent text-left outline-none placeholder:text-muted-foreground/45 focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
             compact
-              ? "min-h-7 overflow-hidden rounded-md px-1 py-1 text-xs leading-4 whitespace-pre-wrap break-words"
+              ? "min-h-7 overflow-hidden rounded-md px-1.5 py-1 text-[13px] leading-5 whitespace-pre-wrap break-words hover:bg-accent/40"
               : "h-full px-2 py-2 text-sm leading-5",
             error && noticeTextClass("warning"),
           )}
@@ -345,14 +364,21 @@ export function DatabaseCell({
         inputMode={property.propertyType === "number" ? "decimal" : undefined}
         value={draft}
         disabled={pending}
+        placeholder={placeholder}
         title={error ?? undefined}
         className={cn(
-          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left outline-none focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
-          compact ? "h-7 px-1 text-xs" : "h-full min-h-8 px-2 text-sm",
+          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left outline-none placeholder:text-muted-foreground/45 focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
+          compact ? "h-7 px-1.5 text-[13px] hover:bg-accent/40" : "h-full min-h-8 px-2 text-sm",
           error && noticeTextClass("warning"),
         )}
         onClick={stopRowSelection}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) =>
+          setDraft(
+            property.propertyType === "number"
+              ? sanitizeNumberDraft(event.target.value)
+              : event.target.value,
+          )
+        }
         onBlur={commitDraft}
         onKeyDown={(event) => {
           event.stopPropagation()

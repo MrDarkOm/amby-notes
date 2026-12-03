@@ -110,6 +110,25 @@ pub(crate) fn apply_scoped_value_batch(
     apply_value_batch_inner(vault, watcher, request, None, Some(revision))
 }
 
+/// [`apply_scoped_value_batch`] whose replay identity is the caller's, not the batch itself.
+pub(crate) fn apply_scoped_value_batch_as(
+    vault: &Path,
+    watcher: &SelfWriteTracker,
+    request: &DatabaseValueBatchRequest,
+    identity: String,
+) -> Result<DatabaseValueBatchResult, ValueBatchError> {
+    apply_value_batch_inner(vault, watcher, request, None, Some(identity))
+}
+
+/// The result of a scoped batch that has already completed with this identity.
+pub(crate) fn scoped_batch_result(
+    vault: &Path,
+    operation_id: &str,
+    identity: &str,
+) -> Result<Option<DatabaseValueBatchResult>, String> {
+    crate::database::value_batch_recovery::scoped_completed_result(vault, operation_id, identity)
+}
+
 fn apply_value_batch_inner(
     vault: &Path,
     watcher: &SelfWriteTracker,
@@ -216,12 +235,33 @@ fn apply_value_batch_inner(
                 .frontmatter_key()
                 .ok_or_else(|| "Property has no storage key or name".to_owned())?;
 
+            // A Status that has options always has a value: nobody clears it (undo restores bytes
+            // through the history, not through this batch).
+            if crate::database::format::status_is_required(prop_def) {
+                let cleared = match cell.value_json.as_deref() {
+                    None => true,
+                    Some(raw) => matches!(
+                        serde_json::from_str::<PropertyValue>(raw),
+                        Ok(PropertyValue::Status { option_id, .. }) if option_id.trim().is_empty()
+                    ),
+                };
+                if cleared {
+                    return Err(format!(
+                        "A Status cannot be cleared: {} always has a value",
+                        cell.property_id
+                    )
+                    .into());
+                }
+            }
             if let Some(raw_val) = cell.value_json.as_deref() {
                 let prop_val = serde_json::from_str::<PropertyValue>(raw_val)
                     .map_err(|error| format!("Invalid value for {}: {error}", cell.property_id))?;
                 if let Some(yaml_val) = crate::database::format::property_value_to_frontmatter_value(
                     &prop_val, prop_def,
                 ) {
+                    if !crate::database::validation::is_valid_assignment(&prop_val, prop_def) {
+                        return Err(format!("Invalid value for {}", cell.property_id).into());
+                    }
                     let next = frontmatter::replace_yaml_binding_lossless(
                         &updated_content,
                         prop_name,
@@ -347,6 +387,7 @@ fn apply_value_batch_inner(
         history.push(crate::database::history::DatabaseHistoryEntry {
             database_id: request.database_id.clone(),
             description: format!("Update {} cell(s)", request.cells.len()),
+            created: None,
             files,
         });
     }

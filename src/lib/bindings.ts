@@ -1086,6 +1086,29 @@ async createDatabase(request: CreateDatabaseRequest) : Promise<Result<CreatedDat
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * A standalone database that starts as a ready kind (the task board), made in one write.
+ */
+async createDatabaseOfKind(request: CreateDatabaseOfKindRequest) : Promise<Result<CreatedDatabase, DatabaseError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_database_of_kind", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The instructions for an agent that works in a database, the text `amby db guide` prints: one
+ * function of the core serves both. A read; it writes nothing.
+ */
+async getDatabaseAgentGuide(expectedGeneration: number, databaseId: string) : Promise<Result<AgentGuide, DatabaseError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_database_agent_guide", { expectedGeneration, databaseId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async createDatabaseProperty(request: CreateDatabasePropertyRequest) : Promise<Result<CreatedDatabaseProperty, DatabaseError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("create_database_property", { request }) };
@@ -1334,9 +1357,9 @@ async setDefaultDatabaseView(request: DatabaseViewRequest) : Promise<Result<Data
     else return { status: "error", error: e  as any };
 }
 },
-async undoDatabaseMutation(databaseId: string) : Promise<Result<DatabaseUndoRedoResult, DatabaseError>> {
+async undoDatabaseMutation(databaseId: string, deleteMode: DeleteMode, unsavedPaths: string[]) : Promise<Result<DatabaseUndoRedoResult, DatabaseError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("undo_database_mutation", { databaseId }) };
+    return { status: "ok", data: await TAURI_INVOKE("undo_database_mutation", { databaseId, deleteMode, unsavedPaths }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2446,6 +2469,7 @@ export type AddedStoryLinks = { operationId: string; workshopId: string; section
  */
 link: string; propertyId: string; workshopRevision: string; replayed: boolean; warnings: string[] }
 export type AddedTextStatus = { operationId: string; storyId: string; propertyId: string; storyRevision: string; manifestRevision: string; replayed: boolean; warnings: string[] }
+export type AgentGuide = { databaseId: string; name: string; path: string; text: string }
 /**
  * How the panel applies the AI's proposals (see `autoApplies` in the panel).
  */
@@ -2720,9 +2744,17 @@ hasBase?: boolean | null;
  * This computer made the conflict (Г25, Г34).
  */
 createdHere?: boolean | null }
+/**
+ * A standalone database of a kind, from the desktop.
+ */
+export type CreateDatabaseOfKindRequest = { expectedGeneration: number; parentPath: string; name: string; kind: DatabaseKind; labels?: Partial<{ [key in string]: string }> }
 export type CreateDatabasePropertyRequest = { expectedGeneration: number; databaseId: string; expectedManifestRevision: string; name: string; propertyType: string; beforePropertyId: string | null; options?: string[]; formulaExpression?: string | null; relationTargetDatabaseId?: string | null; relationMaxItems?: number | null; relationTwoWay?: boolean | null; relationInversePropertyName?: string | null; operationId?: string | null; expectedTargetManifestRevision?: string | null; rollupRelationPropertyId?: string | null; rollupTargetPropertyId?: string | null; rollupAggregation?: string | null }
 export type CreateDatabaseRequest = { expectedGeneration: number; mode: DatabaseCreateMode; parentPath: string | null; notePath: string | null; name: string }
-export type CreateDatabaseRowRequest = { expectedGeneration: number; databaseId: string; title: string; template: DatabaseRowTemplate }
+export type CreateDatabaseRowRequest = { expectedGeneration: number; databaseId: string; title: string; template: DatabaseRowTemplate; 
+/**
+ * Set when the page is added from a board lane.
+ */
+lane?: NewRowLane | null }
 export type CreateDatabaseViewRequest = { expectedGeneration: number; databaseId: string; expectedManifestRevision: string; name: string; layout: string }
 export type CreateStoryRequest = { expectedGeneration: number; operationId: string; workshopId: string; title: string; textLevels?: string[] | null; labels?: Partial<{ [key in string]: string }> }
 export type CreateTextPageRequest = { expectedGeneration: number; storyId: string; title: string; parentNoteId?: string | null; levelId: string; formatId?: string | null; orderKey: string }
@@ -2773,6 +2805,7 @@ export type DatabaseError = { kind: "moduleDisabled" } | { kind: "vaultNotOpen" 
 export type DatabaseFieldRef = { kind: "system"; field: string } | { kind: "property"; property_id: string }
 export type DatabaseFilterNode = { kind: "group"; operator: string; children: DatabaseFilterNode[] } | { kind: "condition"; field: DatabaseFieldRef; operator: string; value: string | null }
 export type DatabaseHistoryStatus = { databaseId: string; canUndo: boolean; canRedo: boolean }
+export type DatabaseKind = "empty" | "taskBoard"
 export type DatabaseManifestRevision = { databaseId: string; revision: string }
 export type DatabaseModuleState = { enabled: boolean; vaultGeneration: number | null; projection: ProjectionVersion | null }
 export type DatabaseNoteContext = { vaultGeneration: number; databaseId: string; databaseTitle: string; databaseIcon: string | null; manifestRevision: string; locked: boolean; properties: DatabasePropertySummary[]; row: DatabaseRow }
@@ -2793,7 +2826,7 @@ isDefault?: boolean }
 export type DatabaseOptionResult = { id: string; name: string; color: string; group: string | null }
 export type DatabaseOptionSummary = { optionId: string; name: string; color: string }
 export type DatabasePageRequest = { limit: number; cursor: string | null }
-export type DatabasePropertySummary = { propertyId: string; name: string; propertyType: string; configJson: string; options: DatabaseOptionSummary[] }
+export type DatabasePropertySummary = { propertyId: string; name: string; propertyType: string; configJson: string; options: DatabaseOptionSummary[]; yamlKey: string | null }
 export type DatabaseQueryRequest = { expectedGeneration: number; databaseId: string; search: string | null; sorts: DatabaseSortSpec[] | null; filter: DatabaseFilterNode | null; source: DatabaseQuerySource; page: DatabasePageRequest; 
 /**
  * The page the query runs for. A `@currentPage` operand in the filter is
@@ -2817,7 +2850,13 @@ export type DatabaseSortSpec = { field: DatabaseFieldRef; direction: string; nul
  */
 export type DatabaseSummary = { databaseId: string; title: string; icon: string | null; attachedNoteId: string | null; manifestRevision: string; locked: boolean; properties: DatabasePropertySummary[]; views: DatabaseViewSummary[]; templates: DatabaseTemplateSummary[]; diagnostics: DatabaseDiagnostic[] }
 export type DatabaseTemplateSummary = { templateId: string; name: string; revision: string }
-export type DatabaseUndoRedoResult = { databaseId: string; canUndo: boolean; canRedo: boolean; affectedNotes: string[] }
+export type DatabaseUndoRedoResult = { databaseId: string; canUndo: boolean; canRedo: boolean; affectedNotes: string[]; 
+/**
+ * Set when the step was refused and nothing was changed (a created row that was edited,
+ * moved, removed, linked from another row or has unsaved edits). A refused creation that
+ * can never be undone is dropped from the history; see `RowUndoRefusal::keeps_entry`.
+ */
+refusal?: RowUndoRefusal | null }
 export type DatabaseValueBatchRequest = { expectedGeneration: number; databaseId: string; operationId: string; cells: DatabaseValueMutation[] }
 export type DatabaseValueBatchResult = { operationId: string; databaseId: string; revisions: DatabaseNoteRevision[]; warnings: string[] }
 export type DatabaseValueMutation = { noteId: string; propertyId: string; valueJson: string | null; expectedRevision: string }
@@ -3090,6 +3129,10 @@ export type FailureReason =
  */
 "yaml_conflict" | 
 /**
+ * A Status always has a value: it cannot be cleared.
+ */
+"status_required" | 
+/**
  * A file could not be read or written.
  */
 "io" | 
@@ -3324,6 +3367,13 @@ export type MovedTextPage = { databaseId: string; noteId: string; parentNoteId: 
  * recoverable warning rather than turning a completed mutation into an error.
  */
 export type MutationOutcome = { mutation: FsMutationResult; indexState: IndexState; warnings: OperationWarning[] }
+/**
+ * The board lane a page is added from: the group property's option the new row starts with, or
+ * no value (`option_id` absent) for the "No value" lane. It wins over the template's value and
+ * the database's default, and it is written together with the note, so the page never exists
+ * half-placed and one history entry covers the whole creation.
+ */
+export type NewRowLane = { propertyId: string; optionId?: string | null }
 export type NoteLayers = { canvas: boolean; sketch: boolean; database: boolean; note: boolean }
 export type NoteMetadata = { created: number | null; modified: number | null; wordCount: number }
 /**
@@ -3839,6 +3889,30 @@ export type RollbackModuleResult = { success: boolean; moduleId: string; rolledB
  * What a rollback did (З42).
  */
 export type RollbackView = { headersRestored: string[]; notRestored: string[]; groupsRemoved: number }
+/**
+ * Why undoing or redoing the creation of a row was refused. Stable codes for the interface.
+ */
+export type RowUndoRefusal = 
+/**
+ * The file is not where it was created (renamed, moved or deleted).
+ */
+"missing" | 
+/**
+ * The file's bytes differ from what creation published.
+ */
+"changed" | 
+/**
+ * Another row holds the new row's ID (a relation), so removing it would break that row.
+ */
+"referenced" | 
+/**
+ * The page is open with unsaved edits.
+ */
+"unsaved" | 
+/**
+ * Redo only: the path or the ID is taken again.
+ */
+"occupied"
 export type SearchRelationCandidatesRequest = { expectedGeneration: number; 
 /**
  * The database the Relation points to.
@@ -4346,7 +4420,7 @@ export type TreePatchOp =
  * moves the item back as it was and writes the previous bytes of every rewritten note, after
  * checking that nothing changed since. Paths are absolute, as in `PathChange`.
  */
-export type UndoRecord = { kind: "rename"; originalPath: string; primaryPath: string; pathChanges: PathChange[]; extraRenames: PathChange[]; rewritten: RewrittenNote[] } | { kind: "move"; sourcePath: string; targetPath: string; primaryPath: string; pathChanges: PathChange[]; rewritten: RewrittenNote[] } | { kind: "merge"; target: RewrittenNote; sourcePath: string; archiveId: string; sourceDigest: string | null }
+export type UndoRecord = { kind: "rename"; originalPath: string; primaryPath: string; pathChanges: PathChange[]; extraRenames: PathChange[]; rewritten: RewrittenNote[] } | { kind: "move"; sourcePath: string; targetPath: string; primaryPath: string; pathChanges: PathChange[]; rewritten: RewrittenNote[] } | { kind: "merge"; target: RewrittenNote; sourcePath: string; archiveId: string; sourceDigest: string | null } | { kind: "archive"; sourcePath: string; archiveId: string } | { kind: "deleteSnapshot"; sourcePath: string; snapshotId: string }
 /**
  * A file that is not synchronised on this computer (Р4, Р9).
  */

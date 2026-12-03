@@ -82,7 +82,7 @@ function IconGrid({ icons, iconColor, onSelect }: IconGridProps) {
               ref={virtualizer.measureElement}
               data-index={virtualRow.index}
               className="absolute inset-x-0 top-0 grid grid-cols-8 gap-1"
-              style={{ transform: `translateY(${virtualRow.start}px)` }}
+              style={{ transform: `translateY(${Math.round(virtualRow.start)}px)` }}
             >
               {rowIcons.map(([name, Icon]) => (
                 <button
@@ -271,23 +271,25 @@ export function EmojiPickerPanel({
   function saveCrop() {
     if (!cropDraft || !cropDraft.name.trim()) return
     const canvas = document.createElement("canvas")
-    canvas.width = 256
-    canvas.height = 256
+    canvas.width = 512
+    canvas.height = 512
     const context = canvas.getContext("2d")
     if (!context) return
     const previewScale = Math.max(
       CROP_SIZE / cropDraft.image.naturalWidth,
       CROP_SIZE / cropDraft.image.naturalHeight,
     )
-    const outputRatio = 256 / CROP_SIZE
-    context.translate(128 + cropOffset.x * outputRatio, 128 + cropOffset.y * outputRatio)
+    const outputRatio = 512 / CROP_SIZE
+    context.imageSmoothingEnabled = true
+    context.imageSmoothingQuality = "high"
+    context.translate(256 + cropOffset.x * outputRatio, 256 + cropOffset.y * outputRatio)
     context.scale(previewScale * cropZoom * outputRatio, previewScale * cropZoom * outputRatio)
     context.drawImage(
       cropDraft.image,
       -cropDraft.image.naturalWidth / 2,
       -cropDraft.image.naturalHeight / 2,
     )
-    const value = canvas.toDataURL("image/webp", 0.86)
+    const value = canvas.toDataURL("image/webp", 0.92)
     const item: CustomEmoji = {
       id: crypto.randomUUID?.() ?? `${Date.now()}`,
       name: cropDraft.name.trim(),

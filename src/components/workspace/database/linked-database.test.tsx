@@ -178,7 +178,7 @@ describe("LinkedDatabase", () => {
     await screen.findByText("Design the homepage")
     fireEvent.click(screen.getByRole("button", { name: "Новая" }))
     await waitFor(() => expect(link).toHaveBeenCalledTimes(1))
-    expect(create.mock.calls[0][0]).toMatchObject({ databaseId: DB })
+    expect(create.mock.calls[0][0]).toMatchObject({ databaseId: DB, template: { kind: "default" } })
     expect(link.mock.calls[0][0]).toMatchObject({
       propertyId: RELATION,
       targetNoteIds: [PAGE],

@@ -62,6 +62,8 @@ import type {
 } from "./types"
 import type {
   CreateDatabaseRequest,
+  CreateDatabaseOfKindRequest,
+  DatabaseAgentGuide,
   CreatedDatabase,
   CreateDatabasePropertyRequest,
   ChangeDatabasePropertyTypeRequest,
@@ -443,6 +445,23 @@ export class WebAdapterCore implements StoragePort {
     throw new DatabaseOperationError("failed", "Database creation requires the desktop runtime")
   }
 
+  // Nor can it tell an agent how to work in a vault it does not have.
+  readonly supportsAgentGuide = false
+
+  async getDatabaseAgentGuide(
+    _databaseId: string,
+    _expectedGeneration: number,
+  ): Promise<DatabaseAgentGuide> {
+    throw new DatabaseOperationError("failed", "Agent instructions require the desktop runtime")
+  }
+
+  // The browser fallback makes no databases at all, so it offers no ready ones.
+  readonly supportsDatabaseKinds = false
+
+  async createDatabaseOfKind(_request: CreateDatabaseOfKindRequest): Promise<CreatedDatabase> {
+    throw new DatabaseOperationError("failed", "Database creation requires the desktop runtime")
+  }
+
   async createDatabaseProperty(
     _request: CreateDatabasePropertyRequest,
   ): Promise<CreatedDatabaseProperty> {
@@ -814,7 +833,11 @@ export class WebAdapterCore implements StoragePort {
     )
   }
 
-  async undoDatabaseMutation(databaseId: string): Promise<DatabaseUndoRedoResult> {
+  async undoDatabaseMutation(
+    databaseId: string,
+    _deleteMode: "system" | "archive" | "permanent",
+    _unsavedPaths: string[],
+  ): Promise<DatabaseUndoRedoResult> {
     return { databaseId, canUndo: false, canRedo: false, affectedNotes: [] }
   }
 

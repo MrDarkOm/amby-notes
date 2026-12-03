@@ -494,11 +494,11 @@ impl SyncRuntime {
         space: LinkedSpace,
         token: u64,
     ) -> Result<VaultSyncStatus, SyncError> {
-        self.stop_session();
         if !self.is_current(token) {
             // The person opened another vault in the meantime.
             return Ok(VaultSyncStatus::off());
         }
+        self.stop_session();
         let session = SyncSession::start(SessionConfig {
             vault: vault.to_path_buf(),
             client: credentials.client,
@@ -579,6 +579,7 @@ impl SyncRuntime {
                 }
             }
         }
+        let token = self.next_epoch();
         let link = Self::read_link(&vault)?;
         let credentials = self.credentials().ok();
         let link = match (link, &credentials) {
@@ -645,12 +646,14 @@ impl SyncRuntime {
                 }
             },
         };
+        if !self.is_current(token) {
+            return Ok(VaultSyncStatus::off());
+        }
         if link.is_some() && !resumable {
             // What the engine remembers belongs to the stale link, not to this space.
             Self::forget_link(&vault)?;
         }
         Self::remember_link(&vault, &credentials.server_url, &space, true)?;
-        let token = self.next_epoch();
         self.start_session(&vault, credentials, space, token)
     }
 
@@ -715,6 +718,9 @@ impl SyncRuntime {
         vault: &Path,
         token: u64,
     ) -> Result<VaultSyncStatus, SyncError> {
+        if !self.is_current(token) {
+            return Ok(VaultSyncStatus::off());
+        }
         self.stop_session();
         let vault = vault
             .canonicalize()

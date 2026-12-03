@@ -5,6 +5,7 @@
 
 mod create;
 mod durable_values;
+mod kinds;
 mod property_config;
 mod property_create;
 mod property_edit;
@@ -20,6 +21,7 @@ mod value_batch;
 pub(crate) use super::value_batch_recovery::recover_pending_batches;
 pub use create::*;
 use durable_values::*;
+pub use kinds::*;
 pub use property_config::*;
 pub use property_create::*;
 pub use property_edit::*;
@@ -35,4 +37,6 @@ pub use value_batch::*;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use value_batch::apply_scoped_value_batch;
+pub(crate) use value_batch::{
+    apply_scoped_value_batch, apply_scoped_value_batch_as, scoped_batch_result,
+};

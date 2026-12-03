@@ -57,6 +57,8 @@ fn fixture(row_count: usize, loose_notes: usize) -> Fixture {
                     database_id: created.database_id.clone(),
                     title: format!("Row {index}"),
                     template: DatabaseRowTemplate::Default,
+
+                    lane: None,
                 },
             )
             .unwrap()

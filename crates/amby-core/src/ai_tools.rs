@@ -216,7 +216,7 @@ fn database_tools() -> Vec<Value> {
     let id = |max: u64| json!({"type":"string","minLength":1,"maxLength":max});
     vec![
         tool("create_database_row", "Propose a new blank row in a database by its ID (from the context, or from list_databases with search on). This creates a proposal: the user applies it, or their approval mode applies it at once.", json!({"databaseId":id(1024),"title":id(1024)}), &["databaseId", "title"]),
-        tool("set_database_value", "Propose a typed value for one cell of a database row (IDs from the context, list_databases, read_database and query_database), or null to clear it. This creates a proposal: the user applies it, or their approval mode applies it at once.", json!({"databaseId":id(1024),"noteId":id(1024),"propertyId":id(1024),"value":{"type":["object","null"],"description":"A scalar or choice value object as query_database shows, or null to clear."}}), &["databaseId", "noteId", "propertyId", "value"]),
+        tool("set_database_value", "Propose a typed value for one cell of a database row (IDs from the context, list_databases, read_database and query_database), or null to clear it. This creates a proposal: the user applies it, or their approval mode applies it at once.", json!({"databaseId":id(1024),"noteId":id(1024),"propertyId":id(1024),"value":{"type":["object","string","number","boolean","array","null"],"description":"A plain value (an option name, a list of option names, text, a number, a flag, a date), a value object as query_database shows, or null to clear."}}), &["databaseId", "noteId", "propertyId", "value"]),
     ]
 }
 
@@ -255,6 +255,31 @@ pub struct ToolBudget {
     proposed: usize,
     /// Tells the model what happens to its proposals, so it does not promise a wait that won't come.
     pub approval: Approval,
+}
+
+/// A refused tool call. An unknown option lists the ones there are; it is found only after the
+/// note was in reach.
+fn refusal(root: &Path, scope: &ToolScope, code: &str, name: &str, args: &Value) -> Value {
+    if matches!(name, "read_database" | "query_database") && code != "accessDenied" {
+        return crate::tool_set::explain_read(root, code, name, args, scope.search_enabled);
+    }
+    let mut reply = json!({"error": code});
+    let kind = match name {
+        "set_database_value" => "setDatabaseValue",
+        "set_property" => "setProperty",
+        _ => return reply,
+    };
+    if code != "unknownOption" {
+        return reply;
+    }
+    let mut request = args.clone();
+    request["kind"] = kind.into();
+    if let Ok(request) = serde_json::from_value(request) {
+        for (key, value) in crate::vault_tools::database_values::explain(root, code, &request) {
+            reply[key] = value;
+        }
+    }
+    reply
 }
 
 impl ToolBudget {
@@ -462,7 +487,7 @@ impl ToolBudget {
         };
         let result = match outcome {
             Ok(value) => value,
-            Err(code) => json!({"error": code}),
+            Err(code) => refusal(root, scope, code, name, args),
         };
         // Reserve space for the citation field added by the turn engine and
         // for a bounded error result when the remaining budget is exhausted.
@@ -826,7 +851,7 @@ fn run_tool(
             if !database_in_scope(root, scope, string_arg(args, "databaseId")?) {
                 return Err("accessDenied");
             }
-            crate::tool_set::domain_read(root, name, args)
+            crate::tool_set::domain_read_within(root, name, args, scope.search_enabled)
         }
         "get_links" => {
             let (note, _) = indexed_note(conn, root, scope, string_arg(args, "id")?)?;
@@ -1289,6 +1314,8 @@ mod tests {
             &Mutation::CreateDatabase {
                 parent: "folder".into(),
                 name: "Tasks".into(),
+                database_kind: None,
+                labels: Default::default(),
             },
         )
         .unwrap();
@@ -1504,6 +1531,66 @@ mod tests {
             assert_eq!(shared["description"], description);
             assert_eq!(shared["inputSchema"], schema);
         }
+    }
+
+    /// docs/road/agent-tasks.md, step 3: a row shows titles of related notes only in reach.
+    #[test]
+    fn a_database_in_the_context_does_not_show_titles_of_another_database() {
+        use crate::vault_tools::{execute_offline, Mutation};
+        let root = std::env::temp_dir().join(format!("amby-ai-titles-{}", ulid::Ulid::generate()));
+        fs::create_dir_all(root.join("open")).unwrap();
+        fs::create_dir_all(root.join("closed")).unwrap();
+        let root = root.canonicalize().unwrap();
+        let run = |request: Value| {
+            let request: Mutation = serde_json::from_value(request).unwrap();
+            execute_offline(&root, "", &request).unwrap()
+        };
+        let tasks = run(json!({"kind":"createDatabase","parent":"open","name":"Tasks"}));
+        let secrets = run(json!({"kind":"createDatabase","parent":"closed","name":"Secrets"}));
+        let relation = run(json!({"kind":"createDatabaseRelation",
+            "databaseId":tasks["databaseId"],"targetDatabaseId":secrets["databaseId"],
+            "name":"About","inverseName":"Tasks","expectedRevision":tasks["revision"],
+            "expectedTargetRevision":secrets["revision"],"operationId":"about","maxItems":null}));
+        let task = run(json!({"kind":"createDatabaseRow",
+            "databaseId":tasks["databaseId"],"title":"Task"}));
+        let secret = run(json!({"kind":"createDatabaseRow",
+            "databaseId":secrets["databaseId"],"title":"Hidden name"}));
+        run(
+            json!({"kind":"setDatabaseRelation","databaseId":tasks["databaseId"],
+            "noteId":task["noteId"],"propertyId":relation["propertyId"],
+            "targetNoteIds":[secret["noteId"]],"expectedRevision":task["revision"],
+            "operationId":"link"}),
+        );
+        let conn = Connection::open_in_memory().unwrap();
+        crate::index::init_schema(&conn).unwrap();
+        let reading = |search_enabled| ToolScope {
+            search_enabled,
+            note_ids: HashSet::new(),
+            folders: Vec::new(),
+            writes: Writes::Off,
+        };
+        let mut narrow = reading(false);
+        narrow
+            .note_ids
+            .insert(tasks["databaseId"].as_str().unwrap().to_owned());
+        let args = json!({"databaseId": tasks["databaseId"]});
+        let shown = call(&conn, &root, &narrow, "query_database", args.clone());
+        assert_eq!(shown["rows"][0]["title"], "Task", "{shown}");
+        assert!(!shown.to_string().contains("Hidden name"), "{shown}");
+        for title in ["Hidden name", "No such name"] {
+            let mut filtered = args.clone();
+            filtered["where"] = json!([{"property":"About","value":title}]);
+            let refused = call(&conn, &root, &narrow, "query_database", filtered);
+            assert_eq!(refused["error"], "accessDenied", "{refused}");
+        }
+        let wide = reading(true);
+        let shown = call(&conn, &root, &wide, "query_database", args);
+        assert_eq!(
+            shown["rows"][0]["display"]["About"],
+            json!(["Hidden name"]),
+            "{shown}"
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

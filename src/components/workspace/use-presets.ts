@@ -311,18 +311,24 @@ export function usePresets(
   const setModuleEnabled = React.useCallback(
     async (id: string, enabled: boolean, ctx: ModuleContext): Promise<boolean> => {
       const module = findModule(id)
-      if (!module || (enabled && !isModuleAvailable(id, experimental))) return false
-      if (enabled && !(await isModuleInstalled(id))) {
-        console.warn(`Module "${id}" is not installed and cannot be enabled.`)
+      if (!module || (enabled && !isModuleAvailable(module.id, experimental))) return false
+      const shortId = module.id
+      if (enabled && !(await isModuleInstalled(shortId))) {
+        console.warn(`Module "${shortId}" is not installed and cannot be enabled.`)
         return false
       }
       const prevModules = activeModulesRef.current
-      const wasEnabled = prevModules.includes(id)
+      const canonicalTarget = toCanonicalModuleId(shortId)
+      const wasEnabled = prevModules.some(
+        (moduleId) => moduleId === shortId || toCanonicalModuleId(moduleId) === canonicalTarget,
+      )
       if (wasEnabled === enabled) return true
 
       const nextModules = enabled
-        ? [...prevModules, id]
-        : prevModules.filter((moduleId) => moduleId !== id)
+        ? [...prevModules, shortId]
+        : prevModules.filter(
+            (moduleId) => moduleId !== shortId && toCanonicalModuleId(moduleId) !== canonicalTarget,
+          )
       const transition = await transitionModuleLifecycle(prevModules, nextModules, ctx)
       if (!transition.ok) {
         console.error("Failed to flush module before deactivation", transition.error)

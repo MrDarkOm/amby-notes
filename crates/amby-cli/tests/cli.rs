@@ -55,6 +55,78 @@ fn uncached_vault_supports_reading_search_links_and_tags_without_writes() {
 }
 
 #[test]
+fn view_formats_a_note_without_changing_its_source() {
+    let vault = tempfile::tempdir().unwrap();
+    let root = vault.path();
+    let original = "\u{feff}---\r\namby-title: Preview\r\n---\r\n# Heading\r\n\r\n- [x] **Done**\r\n\r\n\x1b[31m\u{202e}a\u{200b}\u{0301}";
+    let note = root.join("One.md");
+    fs::write(&note, original).unwrap();
+    let command = || {
+        let mut client = cli(root);
+        client.arg("--vault").arg(root).args(["view", "Preview"]);
+        client
+    };
+    let preview = command().output().unwrap();
+    assert!(preview.status.success());
+    assert_eq!(
+        String::from_utf8(preview.stdout).unwrap(),
+        "▸ Heading\n\n• [✓] Done\n\n�[31m�a�\u{0301}\n"
+    );
+    let envelope = json(command().arg("--json").output().unwrap());
+    assert_eq!(envelope["data"]["content"], original);
+    assert_eq!(fs::read(note).unwrap(), original.as_bytes());
+    assert!(!root.join(".amby").exists());
+}
+
+#[test]
+fn redirected_search_keeps_the_existing_tsv_escapes() {
+    let vault = tempfile::tempdir().unwrap();
+    let root = vault.path();
+    let title = "A 'quote' \"and a backslash\\\" \u{202e}";
+    fs::write(
+        root.join("One.md"),
+        format!(
+            "---\namby-title: '{0}'\n---\nNeedle",
+            title.replace('\'', "''")
+        ),
+    )
+    .unwrap();
+    let output = cli(root)
+        .arg("--vault")
+        .arg(root)
+        .args(["search", "Needle"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert_eq!(
+        output.stdout,
+        format!("One.md\t{}\n", title.escape_debug()).as_bytes()
+    );
+}
+
+#[test]
+fn view_accepts_an_absolute_markdown_path_and_preserves_line_breaks() {
+    let vault = tempfile::tempdir().unwrap();
+    let note = vault.path().join("Light novels.md");
+    fs::write(&note, "First title\nSecond title\n").unwrap();
+    let preview = cli(vault.path()).arg("view").arg(&note).output().unwrap();
+    assert!(preview.status.success());
+    assert_eq!(preview.stdout, b"First title\nSecond title\n");
+
+    let other_vault = tempfile::tempdir().unwrap();
+    let reply = json(
+        cli(vault.path())
+            .arg("--vault")
+            .arg(other_vault.path())
+            .args(["--json", "view"])
+            .arg(note)
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(reply["error"]["code"], "accessDenied");
+}
+
+#[test]
 fn remembered_vaults_and_ambiguity_have_a_machine_readable_contract() {
     let app = tempfile::tempdir().unwrap();
     let vault = tempfile::tempdir().unwrap();
@@ -435,9 +507,10 @@ fn mcp_write_requires_opt_in_and_confines_a_scoped_grant_to_the_folder() {
     );
     // 23 tools plus list_tags, get_properties, four property writes, delete_item, five
     // hygiene and attachment reads, four attachment, order and bulk writes, five note-part,
-    // version and open reads, edit_note, restore_version and delete_database_row. Daily notes
+    // version and open reads, edit_note, restore_version, delete_database_row and
+    // create_database_view. Daily notes
     // are opt-in, so daily_note is not listed.
-    assert_eq!(scoped[0]["result"]["tools"].as_array().unwrap().len(), 49);
+    assert_eq!(scoped[0]["result"]["tools"].as_array().unwrap().len(), 50);
     for reply in &scoped[1..4] {
         assert_eq!(body(reply)["error"], "accessDenied");
     }
@@ -465,6 +538,7 @@ fn mcp_write_requires_opt_in_and_confines_a_scoped_grant_to_the_folder() {
 
 fn structural_command(root: &Path, args: &[&str]) -> (Option<i32>, Value) {
     let output = cli(root)
+        .env("AMBY_LOCK_WAIT_MS", "100")
         .arg("--vault")
         .arg(root)
         .arg("--json")
@@ -547,8 +621,9 @@ fn an_open_vault_allows_preview_and_blocks_structural_writes() {
     let root = vault.path().canonicalize().unwrap();
     fs::write(root.join("Original.md"), "Body").unwrap();
     let context = amby_core::vault_context::VaultContext::default();
-    context.reserve_desktop(&root).unwrap();
-    context.reserve_desktop(&root).unwrap();
+    let first_lease = context.reserve_desktop(&root).unwrap();
+    let second_lease = context.reserve_desktop(&root).unwrap();
+    assert!(std::sync::Arc::ptr_eq(&first_lease, &second_lease));
 
     structural_success(&root, &["rename", "Original.md", "original", "--dry-run"]);
     for args in [&["rename", "Original.md", "original"][..], &["recover"][..]] {
@@ -556,7 +631,7 @@ fn an_open_vault_allows_preview_and_blocks_structural_writes() {
         assert_eq!(code, Some(7), "{body}");
         assert_eq!(body["error"]["code"], "vaultBusy");
     }
-    drop(context);
+    drop((first_lease, second_lease, context));
     structural_success(&root, &["rename", "Original.md", "original"]);
     assert!(fs::read_dir(&root)
         .unwrap()

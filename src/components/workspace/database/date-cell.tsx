@@ -12,6 +12,7 @@ interface DateCellProps {
   /** The stored value of the cell, if any. */
   value: Record<string, unknown> | null
   compact?: boolean
+  placeholder?: string
   pending: boolean
   error?: string | null
   onCommit: (valueJson?: string) => Promise<void>
@@ -21,7 +22,15 @@ interface DateCellProps {
  * A Date value shown in the property's own format (date format, 12/24 hour time);
  * pressing it opens the browser's date (or date and time) field.
  */
-export function DateCell({ property, value, compact, pending, error, onCommit }: DateCellProps) {
+export function DateCell({
+  property,
+  value,
+  compact,
+  placeholder,
+  pending,
+  error,
+  onCommit,
+}: DateCellProps) {
   const { i18n } = useTranslation()
   const display = React.useMemo(() => dateDisplayOf(property.configJson), [property.configJson])
   const start = typeof value?.start === "string" ? value.start : ""
@@ -98,8 +107,8 @@ export function DateCell({ property, value, compact, pending, error, onCommit }:
       aria-label={property.name}
       className={cn(
         "flex h-full w-full min-w-0 cursor-pointer items-center rounded-md text-left outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60",
-        compact ? "min-h-7 px-1 text-xs" : "px-2 text-sm",
-        !text && "text-muted-foreground",
+        compact ? "min-h-7 px-1.5 text-[13px]" : "px-2 text-sm",
+        !text && (placeholder ? "text-muted-foreground/45" : "text-muted-foreground"),
         error && noticeTextClass("warning"),
       )}
       onClick={(event) => {
@@ -108,7 +117,7 @@ export function DateCell({ property, value, compact, pending, error, onCommit }:
       }}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <span className="truncate">{text || "—"}</span>
+      <span className="truncate">{text || placeholder || "—"}</span>
     </button>
   )
 }

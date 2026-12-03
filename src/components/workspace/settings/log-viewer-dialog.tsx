@@ -810,7 +810,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                         top: 0,
                         left: 0,
                         width: "100%",
-                        transform: `translateY(${row.start}px)`,
+                        transform: `translateY(${Math.round(row.start)}px)`,
                       }}
                     >
                       <EventRow

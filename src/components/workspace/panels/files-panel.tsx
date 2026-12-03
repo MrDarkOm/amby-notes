@@ -26,6 +26,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -55,7 +56,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import type { TreeItem } from "@/lib/storage"
+import { databaseKindsSupported, type DatabaseKind, type TreeItem } from "@/lib/storage"
 import { useTreeFileDrop } from "../tree/use-tree-file-drop"
 import { useCreativeNavStore } from "../creative/creative-nav-store"
 import { SidebarTree } from "../sidebar-tree"
@@ -84,10 +85,13 @@ import {
 import { useSettingsStore } from "../use-settings-store"
 import { useViewStateStore } from "../use-view-state-store"
 import { NewItemModal } from "../new-item-modal"
+import { DatabaseKindList } from "../database-kind-list"
+import { nameAfterKindChange } from "../database-kinds"
 import { useNoteModulesStore } from "../note-modules/note-modules-store"
 import type { PanelRenderProps } from "../panel-registry"
 import { collectFavoriteItems } from "./favorites-items"
 import { FavoritesSection } from "./favorites-section"
+import { pushWorkspaceUndoAction } from "../file-actions/undo-operation"
 import { PanelHeader, PanelSearch } from "./panel-header"
 import { PanelSectionHeading } from "./panel-section"
 
@@ -227,6 +231,9 @@ export function FilesPanel(props: PanelRenderProps) {
   const [databaseDialogOpen, setDatabaseDialogOpen] = React.useState(false)
   const [databaseParentId, setDatabaseParentId] = React.useState<string | null>(null)
   const [databaseName, setDatabaseName] = React.useState("")
+  const [databaseKind, setDatabaseKind] = React.useState<DatabaseKind>("empty")
+  // The choice is offered only where the storage can make a ready database.
+  const kindsOffered = databaseKindsSupported()
   const [databaseNameError, setDatabaseNameError] = React.useState(false)
   const [databaseCreateFailed, setDatabaseCreateFailed] = React.useState(false)
   const closedTreeIds = useViewStateStore((s) => s.closedTreeIds)
@@ -317,6 +324,7 @@ export function FilesPanel(props: PanelRenderProps) {
     }
     setDatabaseParentId(parentId)
     setDatabaseName(t("defaults.untitled"))
+    setDatabaseKind("empty")
     setDatabaseNameError(false)
     setDatabaseCreateFailed(false)
     setDatabaseDialogOpen(true)
@@ -331,7 +339,7 @@ export function FilesPanel(props: PanelRenderProps) {
     }
     setDatabaseCreateFailed(false)
     try {
-      await onNewDatabase?.(databaseParentId, name)
+      await onNewDatabase?.(databaseParentId, name, databaseKind)
     } catch (error) {
       // The dialog stays open with an inline error next to the action (notice rules).
       logger.warn("database.create_failed", { errorType: errorType(error) })
@@ -339,6 +347,12 @@ export function FilesPanel(props: PanelRenderProps) {
       return
     }
     setDatabaseDialogOpen(false)
+  }
+
+  function handleDatabaseKindChange(kind: DatabaseKind) {
+    setDatabaseName(nameAfterKindChange(databaseName, databaseKind, kind, t))
+    setDatabaseKind(kind)
+    setDatabaseCreateFailed(false)
   }
 
   function handleToggleFolders() {
@@ -354,7 +368,11 @@ export function FilesPanel(props: PanelRenderProps) {
       if (sortKey !== "manual") return
       const reorderedTree = reorderTreeItems(sortedTreeItems, sourceIds, targetId, position)
       if (reorderedTree === sortedTreeItems) return
+      const previousOrder = collectManualTreeOrder(sortedTreeItems)
       setManualOrder(collectManualTreeOrder(reorderedTree))
+      pushWorkspaceUndoAction(() => {
+        setManualOrder(previousOrder)
+      })
     },
     [sortKey, sortedTreeItems],
   )
@@ -513,6 +531,7 @@ export function FilesPanel(props: PanelRenderProps) {
             items={favoriteItems}
             selectedId={selectedId}
             onSelect={onSelect}
+            onOpenInNewTab={onOpenInNewTab}
             onToggleFavorite={onToggleFavorite}
           />
           <PanelSectionHeading title={t("filesPanel.sectionFiles")} />
@@ -777,9 +796,18 @@ export function FilesPanel(props: PanelRenderProps) {
         <DialogContent className="max-w-sm border-border bg-background text-foreground">
           <DialogHeader>
             <DialogTitle>{t("newItem.databaseTitle")}</DialogTitle>
-            <DialogDescription>{t("newItem.databaseDescription")}</DialogDescription>
+            <DialogDescription>
+              {t(
+                kindsOffered
+                  ? "newItem.databaseDescription"
+                  : "newItem.databaseDescriptionNameOnly",
+              )}
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateDatabase} className="space-y-4">
+            {kindsOffered && (
+              <DatabaseKindList value={databaseKind} onChange={handleDatabaseKindChange} />
+            )}
             <div className="space-y-2">
               <label htmlFor="new-database-name" className="text-sm font-medium">
                 {t("newItem.databaseName")}
@@ -806,9 +834,11 @@ export function FilesPanel(props: PanelRenderProps) {
               )}
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDatabaseDialogOpen(false)}>
-                {t("newItem.cancel")}
-              </Button>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">
+                  {t("newItem.cancel")}
+                </Button>
+              </DialogClose>
               <Button type="submit">{t("newItem.createDatabase")}</Button>
             </DialogFooter>
           </form>

@@ -13,14 +13,19 @@ import { type PropertyMutation, cellKey } from "../database/use-property-mutatio
 import { DatabasePropertyRow, PropertyRow } from "./info-database-rows"
 import { FrontmatterPropertyRow } from "./info-frontmatter-rows"
 import * as React from "react"
-import { Plus } from "lucide-react"
+import { ChevronDown, Eye, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Reorder } from "motion/react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { PropertyEditor } from "./property-editor"
 import { databasePropertyIconKey } from "../database/property-icon"
+import { useDatabasePropertyActions } from "../database/use-database-property-actions"
+import { PropertyTypeIcon } from "../database/property-type-icon"
+import { IconValue } from "../icon-value"
+import { usePanelHiddenProperties, usePanelMenuWidth } from "./use-panel-hidden-properties"
 import { Button } from "@/components/ui/button"
 import { PanelHeader } from "./panel-header"
+import { errorType, logger } from "@/lib/logger"
 import { PropertyDormantList } from "./property-dormant-list"
 
 interface InfoPanelBodyProps {
@@ -135,6 +140,89 @@ export function InfoPanelBody({
   invalidateDatabaseHosts,
 }: InfoPanelBodyProps) {
   const { t } = useTranslation()
+  const panelRef = React.useRef<HTMLDivElement>(null)
+  const menuWidth = usePanelMenuWidth(panelRef)
+  const [noteDbSchemaBusy, setNoteDbSchemaBusy] = React.useState(false)
+  const [noteDbSchemaError, setNoteDbSchemaError] = React.useState<string | null>(null)
+  const [insertBeforePropertyId, setInsertBeforePropertyId] = React.useState<string | undefined>(
+    undefined,
+  )
+  const { hiddenIds, hideProperty, showProperty } = usePanelHiddenProperties(
+    noteDatabaseContext?.databaseId ?? null,
+  )
+  const noteDatabaseSummary = React.useMemo<DatabaseSummary | undefined>(() => {
+    if (!noteDatabaseContext) return undefined
+    const fromCatalog = databases.find(
+      (candidate) => candidate.databaseId === noteDatabaseContext.databaseId,
+    )
+    if (fromCatalog) {
+      return {
+        ...fromCatalog,
+        manifestRevision: noteDatabaseContext.manifestRevision,
+        properties: noteDatabaseContext.properties,
+      }
+    }
+    return {
+      databaseId: noteDatabaseContext.databaseId,
+      title: currentDatabaseName ?? noteDatabaseContext.databaseId,
+      icon: null,
+      attachedNoteId: null,
+      manifestRevision: noteDatabaseContext.manifestRevision,
+      locked: noteDatabaseContext.locked,
+      properties: noteDatabaseContext.properties,
+      views: [],
+      templates: [],
+      diagnostics: [],
+    }
+  }, [currentDatabaseName, databases, noteDatabaseContext])
+  const refreshNoteDatabaseContext = React.useCallback(async () => {
+    if (!noteDatabaseContext) return
+    // Best-effort refresh after schema edits; keep the current panel snapshot if the note moved or closed.
+    const refreshed = await getDatabaseNoteContext(noteDatabaseContext.row.noteId).catch(
+      (error) => {
+        logger.warn("database.refresh.failed", { errorType: errorType(error) })
+        return null
+      },
+    )
+    if (refreshed) setNoteDatabaseContext(refreshed)
+    invalidateDatabaseHosts()
+  }, [invalidateDatabaseHosts, noteDatabaseContext, setNoteDatabaseContext])
+  const { persistPropertyType, renderPropertySettings } = useDatabasePropertyActions({
+    databaseId: noteDatabaseContext?.databaseId ?? "",
+    title: currentDatabaseName ?? noteDatabaseContext?.databaseId ?? "",
+    vaultGeneration: noteDatabaseContext?.vaultGeneration ?? null,
+    database: noteDatabaseSummary,
+    databases,
+    mutationBusy: noteDbSchemaBusy,
+    setMutationBusy: setNoteDbSchemaBusy,
+    setMutationError: setNoteDbSchemaError,
+    onCatalogChanged: refreshDatabaseCatalog,
+    retry: refreshNoteDatabaseContext,
+    isDatabaseLocked: Boolean(noteDatabaseContext?.locked ?? true),
+  })
+  const visibleNoteDatabaseProperties = orderedNoteDatabaseProperties.filter(
+    (property) => !hiddenIds.has(property.propertyId),
+  )
+  const hiddenNoteDatabaseProperties = orderedNoteDatabaseProperties.filter((property) =>
+    hiddenIds.has(property.propertyId),
+  )
+  const visibleNoteDatabaseOrder = visibleNoteDatabaseProperties.map(
+    (property) => property.propertyId,
+  )
+  const handleReorderVisibleNoteDatabase = React.useCallback(
+    (nextVisibleIds: string[]) => {
+      const hiddenTail = hiddenNoteDatabaseProperties.map((property) => property.propertyId)
+      noteDatabaseOrder.reorder([...nextVisibleIds, ...hiddenTail])
+    },
+    [hiddenNoteDatabaseProperties, noteDatabaseOrder],
+  )
+  const openInsertDatabasePropertyEditor = React.useCallback(
+    (beforePropertyId?: string) => {
+      setInsertBeforePropertyId(beforePropertyId)
+      openPropertyEditor()
+    },
+    [openPropertyEditor],
+  )
   // Where the properties are changed by name (З60), the editor sends only the fields the person
   // changed in the form, each as its own narrow command; the form is compared with the property as
   // it was when the editor opened, never with what a row drew earlier.
@@ -166,13 +254,13 @@ export function InfoPanelBody({
     }
   }
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div ref={panelRef} className="flex h-full min-h-0 flex-col">
       <PanelHeader
         title={t("infoPanel.properties")}
         count={
           nonDatabaseFrontmatterProperties.length +
           nonDuplicateCustomProperties.length +
-          orderedNoteDatabaseProperties.length
+          visibleNoteDatabaseProperties.length
         }
         actions={
           !properties.frontmatter.parseError ? (
@@ -181,7 +269,7 @@ export function InfoPanelBody({
               size="icon-sm"
               title={t("infoPanel.addProperty")}
               aria-label={t("infoPanel.addProperty")}
-              onClick={openPropertyEditor}
+              onClick={() => openInsertDatabasePropertyEditor(undefined)}
             >
               <Plus className="size-4" />
             </Button>
@@ -190,73 +278,96 @@ export function InfoPanelBody({
       />
       <ScrollArea className="flex-1">
         <div className="space-y-5 px-4 pb-4">
-          {propertyError && <NoticeLine text={propertyError} />}
+          {(propertyError || noteDbSchemaError) && (
+            <NoticeLine text={propertyError || noteDbSchemaError || ""} />
+          )}
           <PropertyDormantList noteId={properties.id} />
           {hasNoteProperties ? (
             <section>
               <div className="space-y-0.5">
-                {noteDatabaseContext && orderedNoteDatabaseProperties.length > 0 && (
+                {noteDatabaseContext && visibleNoteDatabaseProperties.length > 0 && (
                   <Reorder.Group
                     as="div"
                     axis="y"
-                    values={noteDatabaseOrder.order}
-                    onReorder={noteDatabaseOrder.reorder}
+                    values={visibleNoteDatabaseOrder}
+                    onReorder={handleReorderVisibleNoteDatabase}
                     role="list"
                     className="space-y-0.5"
                   >
-                    {orderedNoteDatabaseProperties.map((property, propertyIndex) => (
-                      <DatabasePropertyRow
-                        key={property.propertyId}
-                        property={property}
-                        context={noteDatabaseContext}
-                        pending={propertyMutation.pendingCells.size > 0}
-                        error={
-                          propertyMutation.cellErrors[
-                            cellKey(noteDatabaseContext.row.noteId, property.propertyId)
-                          ]
-                        }
-                        databases={databases}
-                        onOpenNote={onSelect}
-                        onCreateRelationRow={createDatabaseRelationRow}
-                        onCommit={(valueJson) => commitDatabaseProperty(property, valueJson)}
-                        onRename={(name) => renameNoteDatabaseProperty(property, name)}
-                        onDelete={() => deleteNoteDatabaseProperty(property)}
-                        iconValue={
-                          iconOverrides[
-                            databasePropertyIconKey(
-                              noteDatabaseContext.databaseId,
-                              property.propertyId,
+                    {visibleNoteDatabaseProperties.map((property, propertyIndex) => {
+                      const fullIndex = orderedNoteDatabaseProperties.findIndex(
+                        (candidate) => candidate.propertyId === property.propertyId,
+                      )
+                      const nextProperty =
+                        fullIndex >= 0 ? orderedNoteDatabaseProperties[fullIndex + 1] : undefined
+                      return (
+                        <DatabasePropertyRow
+                          key={property.propertyId}
+                          property={property}
+                          context={noteDatabaseContext}
+                          pending={propertyMutation.pendingCells.size > 0}
+                          error={
+                            propertyMutation.cellErrors[
+                              cellKey(noteDatabaseContext.row.noteId, property.propertyId)
+                            ]
+                          }
+                          databases={databases}
+                          menuWidth={menuWidth}
+                          onOpenNote={onSelect}
+                          onCreateRelationRow={createDatabaseRelationRow}
+                          onCommit={(valueJson) => commitDatabaseProperty(property, valueJson)}
+                          onRename={(name) => renameNoteDatabaseProperty(property, name)}
+                          onChangeType={(nextType) =>
+                            persistPropertyType(property.propertyId, nextType)
+                          }
+                          settingsEditor={renderPropertySettings(property)}
+                          onHide={() => hideProperty(property.propertyId)}
+                          onInsertAbove={() =>
+                            openInsertDatabasePropertyEditor(property.propertyId)
+                          }
+                          onInsertBelow={() =>
+                            openInsertDatabasePropertyEditor(nextProperty?.propertyId)
+                          }
+                          onDelete={() => deleteNoteDatabaseProperty(property)}
+                          iconValue={
+                            iconOverrides[
+                              databasePropertyIconKey(
+                                noteDatabaseContext.databaseId,
+                                property.propertyId,
+                              )
+                            ]
+                          }
+                          onIconChange={(icon) =>
+                            setIcon(
+                              databasePropertyIconKey(
+                                noteDatabaseContext.databaseId,
+                                property.propertyId,
+                              ),
+                              icon,
                             )
-                          ]
-                        }
-                        onIconChange={(icon) =>
-                          setIcon(
-                            databasePropertyIconKey(
-                              noteDatabaseContext.databaseId,
-                              property.propertyId,
-                            ),
-                            icon,
-                          )
-                        }
-                        dragging={noteDatabaseOrder.draggingId === property.propertyId}
-                        disabled={noteDatabaseContext.locked || propertyOrderBusy}
-                        onDragStart={() => noteDatabaseOrder.startDrag(property.propertyId)}
-                        onDragEnd={noteDatabaseOrder.endDrag}
-                        onKeyDown={(event) => {
-                          if (event.key === "ArrowUp" && propertyIndex > 0) {
-                            event.preventDefault()
-                            noteDatabaseOrder.moveWithKeyboard(property.propertyId, -1)
                           }
-                          if (
-                            event.key === "ArrowDown" &&
-                            propertyIndex < orderedNoteDatabaseProperties.length - 1
-                          ) {
-                            event.preventDefault()
-                            noteDatabaseOrder.moveWithKeyboard(property.propertyId, 1)
+                          dragging={noteDatabaseOrder.draggingId === property.propertyId}
+                          disabled={
+                            noteDatabaseContext.locked || propertyOrderBusy || noteDbSchemaBusy
                           }
-                        }}
-                      />
-                    ))}
+                          onDragStart={() => noteDatabaseOrder.startDrag(property.propertyId)}
+                          onDragEnd={noteDatabaseOrder.endDrag}
+                          onKeyDown={(event) => {
+                            if (event.key === "ArrowUp" && propertyIndex > 0) {
+                              event.preventDefault()
+                              noteDatabaseOrder.moveWithKeyboard(property.propertyId, -1)
+                            }
+                            if (
+                              event.key === "ArrowDown" &&
+                              propertyIndex < visibleNoteDatabaseProperties.length - 1
+                            ) {
+                              event.preventDefault()
+                              noteDatabaseOrder.moveWithKeyboard(property.propertyId, 1)
+                            }
+                          }}
+                        />
+                      )
+                    })}
                   </Reorder.Group>
                 )}
                 {nonDatabaseFrontmatterProperties.length > 0 && (
@@ -438,13 +549,53 @@ export function InfoPanelBody({
           {!properties.frontmatter.parseError && (
             <button
               type="button"
-              className="flex items-start gap-2 px-1.5 py-1 text-left text-xs text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-2 px-1.5 py-1 text-left text-xs text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
               title={t("infoPanel.addProperty")}
-              onClick={openPropertyEditor}
+              onClick={() => openInsertDatabasePropertyEditor(undefined)}
             >
-              <Plus className="mt-0.5 size-3.5 shrink-0" />
+              <Plus className="size-3.5 shrink-0" />
               {t(hasNoteProperties ? "infoPanel.addProperty" : "infoPanel.addFirstProperty")}
             </button>
+          )}
+          {noteDatabaseContext && hiddenNoteDatabaseProperties.length > 0 && (
+            <details className="group/hidden border-t border-border/50 pt-2">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                <span>
+                  {t("infoPanel.hiddenProperties")} ({hiddenNoteDatabaseProperties.length})
+                </span>
+                <ChevronDown className="size-3.5 -rotate-90 group-open/hidden:rotate-0" />
+              </summary>
+              <div className="mt-1 space-y-0.5">
+                {hiddenNoteDatabaseProperties.map((property) => {
+                  const iconValue =
+                    iconOverrides[
+                      databasePropertyIconKey(noteDatabaseContext.databaseId, property.propertyId)
+                    ]
+                  return (
+                    <div
+                      key={property.propertyId}
+                      className="flex min-h-7 items-center gap-2 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent/50"
+                    >
+                      <IconValue
+                        value={iconValue && iconValue !== "◆" ? iconValue : undefined}
+                        fallback={<PropertyTypeIcon type={property.propertyType} />}
+                        className="size-3.5 shrink-0"
+                      />
+                      <span className="min-w-0 flex-1 truncate">{property.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => showProperty(property.propertyId)}
+                        title={t("infoPanel.showProperty")}
+                        aria-label={t("infoPanel.showProperty")}
+                        className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                      >
+                        <Eye className="size-3.5" />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            </details>
           )}
         </div>
       </ScrollArea>
@@ -452,7 +603,10 @@ export function InfoPanelBody({
       <PropertyEditor
         property={editingProperty}
         open={propertyEditorOpen}
-        onOpenChange={setPropertyEditorOpen}
+        onOpenChange={(open) => {
+          setPropertyEditorOpen(open)
+          if (!open) setInsertBeforePropertyId(undefined)
+        }}
         databaseContext={
           noteDatabaseContext && !noteDatabaseContext.locked
             ? {
@@ -474,6 +628,7 @@ export function InfoPanelBody({
                   expectedManifestRevision: noteDatabaseContext.manifestRevision,
                   name: property.name.trim(),
                   propertyType: property.propertyType,
+                  beforePropertyId: insertBeforePropertyId,
                 })
                 if (property.icon) {
                   setIcon(

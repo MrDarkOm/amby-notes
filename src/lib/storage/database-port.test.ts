@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  agentGuideSupported,
   getDatabaseModuleState,
   listDatabases,
   setDatabaseModuleEnabled,
@@ -23,6 +24,15 @@ describe("database port skeleton", () => {
       await expect(listDatabases()).resolves.toEqual([])
       const projection: ProjectionVersion | null = (await getDatabaseModuleState()).projection
       expect(projection).toBeNull()
+    } finally {
+      setStorageAdapter(null)
+    }
+  })
+
+  it("offers no instructions for agents in the browser fallback", () => {
+    setStorageAdapter(new WebAdapter())
+    try {
+      expect(agentGuideSupported()).toBe(false)
     } finally {
       setStorageAdapter(null)
     }

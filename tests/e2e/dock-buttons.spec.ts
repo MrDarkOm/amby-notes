@@ -66,7 +66,11 @@ test("each dock zone switches off only its own buttons, never settings", async (
   await expect(dockButton(page, "search")).toHaveCount(0)
   const settings = dockButton(page, "settings")
   await expect(settings).toBeVisible()
-  // After keyboard input, the Settings button shows the app's focus ring.
+  // Escape alone must not leave a stray colored focus ring; Tab navigation activates it.
+  await settings.focus()
+  await expect(settings).toBeFocused()
+  await expect(settings).toHaveCSS("outline-style", "none")
+  await page.keyboard.press("Tab")
   await settings.focus()
   await expect(settings).toBeFocused()
   await expect(settings).toHaveCSS("outline-style", "solid")

@@ -1,19 +1,28 @@
+use crate::help::{self, Arity, CommandSpec, Flag, FlagSpec};
 use amby_core::note_edit::EditKind;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
 pub enum Command {
-    Help,
+    Help(Option<&'static CommandSpec>),
     Version,
     VaultList,
     VaultUse(PathBuf),
+    VaultCurrent,
+    Doctor,
     List(String),
     Cat(String),
+    View(String),
+    Outline(String),
+    Section { note: String, heading: String },
+    History(History),
     Search(Option<String>),
     Links { note: String, incoming: bool },
     Tags,
     Open(String),
     Edit { kind: EditKind, note: String },
+    InteractiveEdit(String),
+    Patch(String),
     Rename { path: String, name: String },
     Move { path: String, folder: String },
     Archive(String),
@@ -21,6 +30,7 @@ pub enum Command {
     Restore(String),
     Recover,
     Mcp,
+    Completions(crate::completions::Shell),
     Delete(String),
     Prop(Prop),
     Orphans,
@@ -31,6 +41,67 @@ pub enum Command {
     Bulk(Bulk),
     Templates,
     Daily { append: bool },
+    Db(Db),
+}
+
+pub enum History {
+    List { note: String },
+    Show { note: String, id: String },
+    Restore { note: String, id: String },
+}
+
+/// `amby db`: any database by name.
+pub enum Db {
+    List,
+    Show(String),
+    /// The instructions for an agent that works in the database.
+    Guide(String),
+    /// The text of a row's note.
+    Cat {
+        database: String,
+        row: String,
+    },
+    /// Formatted Markdown view of a row's note.
+    View {
+        database: String,
+        row: String,
+    },
+    /// Text added to the end of a row's note (stdin or `--file`).
+    Append {
+        database: String,
+        row: String,
+    },
+    Rows(String),
+    New {
+        database: String,
+        title: String,
+    },
+    /// A database in a folder (`.` is the vault root).
+    Create {
+        parent: String,
+        name: String,
+    },
+    /// A view of a database.
+    ViewAdd {
+        database: String,
+        name: String,
+    },
+    Set {
+        database: String,
+        row: String,
+        name: String,
+        values: Vec<String>,
+    },
+    Delete {
+        database: String,
+        row: String,
+    },
+    Link {
+        database: String,
+        row: String,
+        name: String,
+        targets: Vec<String>,
+    },
 }
 
 pub enum Bulk {
@@ -73,6 +144,11 @@ pub enum WriteAccess {
 pub struct Options {
     pub vault: Option<PathBuf>,
     pub json: bool,
+    pub lang: Option<String>,
+    pub props: bool,
+    /// `view`: print instead of opening the viewer, or scroll it with the wheel.
+    pub plain: bool,
+    pub mouse: bool,
     pub file: Option<PathBuf>,
     pub dry_run: bool,
     pub write_access: Option<WriteAccess>,
@@ -95,209 +171,513 @@ pub struct Options {
     pub template: Option<String>,
     /// `daily`: the day, `YYYY-MM-DD`.
     pub date: Option<String>,
+    /// `db rows`: `NAME=VALUE` or `NAME!=VALUE` conditions and `NAME[:desc]` orders.
+    pub conditions: Vec<String>,
+    pub sorts: Vec<String>,
+    /// `db new`: `NAME=VALUE` values, and permission to repeat a title.
+    pub sets: Vec<String>,
+    pub duplicate: bool,
+    /// `db set`: the value the cell must hold now (several for a multi-select).
+    pub expected: Vec<String>,
+    /// `db set`: more `NAME=VALUE` cells of the row, written with it.
+    pub also: Vec<String>,
+    /// `db set` and `db append`: `NAME=VALUE` cells of the row that must hold these values now.
+    pub only_if: Vec<String>,
+    /// `db create`: what the database starts with (`empty` or `task-board`).
+    pub kind: Option<String>,
+    /// `db view add`: the layout, and the property that splits the view into columns.
+    pub layout: Option<String>,
+    pub group: Option<String>,
+    /// `section`: 1-based occurrence of a repeated heading.
+    pub occurrence: Option<usize>,
+    /// `patch`: exact body fragment to replace, replacement text, and replace-all switch.
+    pub old: Option<String>,
+    pub new: Option<String>,
+    pub all: bool,
+}
+
+#[derive(Debug)]
+enum Problem {
+    UnknownFlag(String),
+    MissingFlagValue(&'static str),
+    UnexpectedFlagValue(&'static str),
+    InvalidFlagValue(&'static str),
+    DuplicateFlag(&'static str),
+    UnsupportedFlagForCommand(&'static str),
+    UnknownCommand(String),
+    WrongArity,
+    MissingSearchFilter,
+    MissingBulkFilter,
+    BulkConfirmation,
+    FileWithTemplate,
+    FileWithValue,
+    FileWithNew,
+    MissingOld,
+    InvalidArguments,
+}
+
+pub struct ParseError {
+    problem: Problem,
+    target: Option<&'static CommandSpec>,
+}
+
+impl ParseError {
+    pub fn code(&self) -> &'static str {
+        match self.problem {
+            Problem::InvalidArguments => "invalidArguments",
+            _ => "usage",
+        }
+    }
+
+    pub fn details(&self) -> serde_json::Map<String, serde_json::Value> {
+        use serde_json::json;
+        use Problem::*;
+        let (reason, flag) = match &self.problem {
+            UnknownFlag(flag) => ("unknownFlag", Some(flag.as_str())),
+            MissingFlagValue(flag) => ("missingFlagValue", Some(*flag)),
+            UnexpectedFlagValue(flag) => ("unexpectedFlagValue", Some(*flag)),
+            InvalidFlagValue(flag) => ("invalidFlagValue", Some(*flag)),
+            DuplicateFlag(flag) => ("duplicateFlag", Some(*flag)),
+            UnsupportedFlagForCommand(flag) => ("unsupportedFlagForCommand", Some(*flag)),
+            UnknownCommand(_) => ("unknownCommand", None),
+            WrongArity | MissingSearchFilter => ("wrongArity", None),
+            MissingBulkFilter | BulkConfirmation => ("missingRequiredFlag", None),
+            FileWithTemplate => ("conflictingFlags", None),
+            FileWithValue => ("conflictingArguments", Some("--file")),
+            FileWithNew => ("conflictingFlags", Some("--file")),
+            MissingOld => ("missingRequiredFlag", Some("--old")),
+            InvalidArguments => return serde_json::Map::new(),
+        };
+        let mut detail = serde_json::Map::from_iter([
+            ("reason".to_owned(), json!(reason)),
+            (
+                "command".to_owned(),
+                json!(self.target.map(|target| target.path)),
+            ),
+            ("help".to_owned(), json!(self.help_command())),
+        ]);
+        if let Some(flag) = flag {
+            detail.insert("flag".to_owned(), json!(flag));
+        }
+        if let UnknownCommand(word) = &self.problem {
+            detail.insert("word".to_owned(), json!(word));
+        }
+        if let Some(suggestion) = self.suggestion() {
+            detail.insert("suggestion".to_owned(), json!(suggestion));
+        }
+        detail
+    }
+
+    pub fn message(&self, ru: bool) -> Option<String> {
+        use Problem::*;
+        let (english, russian) = match &self.problem {
+            UnknownFlag(flag) => {
+                let flag = crate::terminal_field::stderr_field(flag);
+                (
+                    format!("Unknown option '{flag}'."),
+                    format!("Неизвестный параметр «{flag}»."),
+                )
+            }
+            MissingFlagValue(flag) => (
+                format!("Option '{flag}' needs a value."),
+                format!("Укажите значение параметра «{flag}»."),
+            ),
+            UnexpectedFlagValue(flag) => (
+                format!("Option '{flag}' takes no value."),
+                format!("Параметр «{flag}» не принимает значение."),
+            ),
+            InvalidFlagValue(flag) => {
+                let value = help::flag(flag).map_or("", |spec| {
+                    if spec.id == Flag::Limit {
+                        "1–1000"
+                    } else {
+                        spec.value
+                    }
+                });
+                (
+                    format!("Invalid value for '{flag}'. Expected {value}."),
+                    format!("Недопустимое значение параметра «{flag}». Ожидается {value}."),
+                )
+            }
+            DuplicateFlag(flag) => (
+                format!("Option '{flag}' can only be used once."),
+                format!("Параметр «{flag}» можно указать только один раз."),
+            ),
+            UnsupportedFlagForCommand(flag) => (
+                format!("Option '{flag}' is unavailable for this command."),
+                format!("Эта команда не поддерживает параметр «{flag}»."),
+            ),
+            UnknownCommand(word) => {
+                let word = crate::terminal_field::stderr_field(word);
+                (
+                    format!("Unknown command '{word}'."),
+                    format!("Неизвестная команда «{word}»."),
+                )
+            }
+            WrongArity => (
+                "Wrong number of arguments.".to_owned(),
+                "Неверное количество аргументов.".to_owned(),
+            ),
+            MissingSearchFilter => (
+                "Give search a query or a filter.".to_owned(),
+                "Задайте поисковый запрос или фильтр.".to_owned(),
+            ),
+            MissingBulkFilter => (
+                "Give the bulk edit a filter.".to_owned(),
+                "Укажите фильтр для массового изменения.".to_owned(),
+            ),
+            BulkConfirmation => (
+                "Give the bulk edit either --dry-run or --yes.".to_owned(),
+                "Укажите один флаг для массового изменения: --dry-run или --yes.".to_owned(),
+            ),
+            FileWithTemplate => (
+                "Use either --file or --template.".to_owned(),
+                "Укажите один параметр: --file или --template.".to_owned(),
+            ),
+            FileWithValue => (
+                "Use either --file or a positional cell value.".to_owned(),
+                "Укажите либо --file, либо значение ячейки в аргументе.".to_owned(),
+            ),
+            FileWithNew => (
+                "Use either --new or --file.".to_owned(),
+                "Укажите один параметр: --new или --file.".to_owned(),
+            ),
+            MissingOld => (
+                "Give patch an exact fragment with --old.".to_owned(),
+                "Укажите заменяемый фрагмент через --old.".to_owned(),
+            ),
+            InvalidArguments => return None,
+        };
+        let help = self.help_command();
+        let mut message = if ru {
+            format!("{russian} Выполните «{help}».")
+        } else {
+            format!("{english} Run '{help}'.")
+        };
+        if let Some(suggestion) = self.suggestion() {
+            if ru {
+                message.push_str(&format!(" Возможно, имелось в виду «{suggestion}»?"));
+            } else {
+                message.push_str(&format!(" Did you mean '{suggestion}'?"));
+            }
+        }
+        Some(message)
+    }
+
+    fn help_command(&self) -> String {
+        match self.target {
+            Some(target) => format!("amby {} --help", target.path),
+            None => "amby --help".to_owned(),
+        }
+    }
+
+    fn suggestion(&self) -> Option<&'static str> {
+        match &self.problem {
+            Problem::UnknownFlag(flag) => closest(
+                flag.trim_start_matches('-'),
+                help::FLAGS
+                    .iter()
+                    .filter(|flag| help::allows(self.target, flag.id))
+                    .map(|flag| (flag.name.trim_start_matches('-'), flag.name)),
+            ),
+            Problem::UnknownCommand(word) => closest(
+                word,
+                help::children(self.target.map_or("", |target| target.path)).map(|command| {
+                    let name = command.path.rsplit(' ').next().unwrap_or(command.path);
+                    (name, command.path)
+                }),
+            ),
+            _ => None,
+        }
+    }
+}
+
+fn closest(
+    input: &str,
+    candidates: impl Iterator<Item = (&'static str, &'static str)>,
+) -> Option<&'static str> {
+    fn one_edit(a: &[u8], b: &[u8]) -> bool {
+        let start = a.iter().zip(b).take_while(|(a, b)| a == b).count();
+        let (a, b) = (&a[start..], &b[start..]);
+        match (a, b) {
+            ([], []) => true,
+            ([a, b, rest_a @ ..], [c, d, rest_b @ ..]) if a == d && b == c && rest_a == rest_b => {
+                true
+            }
+            ([_first, rest @ ..], _) if rest == b => true,
+            (_, [_first, rest @ ..]) if a == rest => true,
+            ([_first, rest_a @ ..], [_second, rest_b @ ..]) => rest_a == rest_b,
+            _ => false,
+        }
+    }
+
+    let mut matches =
+        candidates.filter(|(candidate, _)| one_edit(input.as_bytes(), candidate.as_bytes()));
+    let (_, suggestion) = matches.next()?;
+    matches.next().is_none().then_some(suggestion)
 }
 
 impl Options {
-    fn has_search_filters(&self) -> bool {
-        !self.tags.is_empty()
-            || !self.properties.is_empty()
-            || self.folder.is_some()
-            || self.limit.is_some()
+    fn apply(&mut self, flag: &FlagSpec, value: Option<OsString>) -> Result<(), Problem> {
+        use Flag::*;
+        let invalid = || Problem::InvalidFlagValue(flag.name);
+        match flag.id {
+            Vault | File => {
+                let path = value
+                    .filter(|value| !value.is_empty())
+                    .ok_or_else(invalid)?
+                    .into();
+                if flag.id == Vault {
+                    self.vault = Some(path);
+                } else {
+                    self.file = Some(path);
+                }
+            }
+            Json => self.json = true,
+            Props => self.props = true,
+            Plain => self.plain = true,
+            Mouse => self.mouse = true,
+            DryRun => self.dry_run = true,
+            Yes => self.yes = true,
+            NoLink => self.no_link = true,
+            Duplicate => self.duplicate = true,
+            All => self.all = true,
+            AllowWrite => {
+                self.write_access = Some(match value {
+                    None => WriteAccess::Vault,
+                    Some(folder) => WriteAccess::Folder(
+                        folder
+                            .into_string()
+                            .ok()
+                            .filter(|folder| !folder.is_empty())
+                            .ok_or_else(invalid)?,
+                    ),
+                });
+            }
+            Help | Version => {}
+            _ => {
+                let value = value
+                    .and_then(|value| value.into_string().ok())
+                    .ok_or_else(invalid)?;
+                match flag.id {
+                    Lang if crate::language::Language::from_flag(&value).is_some() => {
+                        self.lang = Some(value)
+                    }
+                    Tag if !value.is_empty() => self.tags.push(value),
+                    Property if !value.is_empty() => self.properties.push(value),
+                    Folder => self.folder = Some(value),
+                    Limit => {
+                        self.limit = Some(
+                            value
+                                .parse()
+                                .ok()
+                                .filter(|n| (1..=1000).contains(n))
+                                .ok_or_else(invalid)?,
+                        );
+                    }
+                    Type => self.property_type = Some(value),
+                    Icon => self.icon = Some(value),
+                    Settings => self.settings = Some(value),
+                    Query if !value.trim().is_empty() => self.query = Some(value),
+                    Name => self.name = Some(value),
+                    Template if !value.trim().is_empty() => self.template = Some(value),
+                    Date => self.date = Some(value),
+                    Where => self.conditions.push(value),
+                    Sort => self.sorts.push(value),
+                    Set => self.sets.push(value),
+                    If => self.expected.push(value),
+                    Also => self.also.push(value),
+                    OnlyIf => self.only_if.push(value),
+                    Kind if matches!(value.as_str(), "empty" | "task-board") => {
+                        self.kind = Some(value)
+                    }
+                    Layout => self.layout = Some(value),
+                    Group if !value.trim().is_empty() => self.group = Some(value),
+                    Occurrence => {
+                        self.occurrence =
+                            Some(value.parse().ok().filter(|n| *n >= 1).ok_or_else(invalid)?);
+                    }
+                    Old if !value.is_empty() => self.old = Some(value),
+                    New => self.new = Some(value),
+                    _ => return Err(invalid()),
+                }
+            }
+        }
+        Ok(())
     }
 
-    /// Every option given fits the command.
-    fn fit(&self, command: &Command) -> bool {
-        use Command as C;
-        let search = matches!(command, C::Search(_));
-        let listing = matches!(command, C::Orphans | C::Unresolved);
-        let bulk = matches!(command, C::Bulk(_));
-        let daily = matches!(command, C::Daily { .. });
-        let filters = !self.tags.is_empty() || !self.properties.is_empty();
-        let new = matches!(
-            command,
-            C::Edit {
+    fn validate_combination(&self, command: &Command) -> Result<(), Problem> {
+        let filters = !self.tags.is_empty() || !self.properties.is_empty() || self.folder.is_some();
+        match command {
+            Command::Edit {
                 kind: EditKind::New,
                 ..
+            } if self.file.is_some() && self.template.is_some() => Err(Problem::FileWithTemplate),
+            Command::Db(Db::Set { values, .. }) if self.file.is_some() && !values.is_empty() => {
+                Err(Problem::FileWithValue)
             }
-        );
-        if self.file.is_some() && !matches!(command, C::Edit { .. } | C::Daily { append: true }) {
-            return false;
+            Command::Search(None) if !filters && self.limit.is_none() => {
+                Err(Problem::MissingSearchFilter)
+            }
+            Command::Bulk(_) if self.dry_run == self.yes => Err(Problem::BulkConfirmation),
+            Command::Bulk(_) if !filters && self.query.is_none() => Err(Problem::MissingBulkFilter),
+            Command::Patch(_) if self.old.is_none() => Err(Problem::MissingOld),
+            Command::Patch(_) if self.new.is_some() && self.file.is_some() => {
+                Err(Problem::FileWithNew)
+            }
+            _ => Ok(()),
         }
-        // A template is the content of the new note, so it does not mix with --file.
-        if self.template.is_some() && (!(new || daily) || new && self.file.is_some()) {
-            return false;
-        }
-        if self.date.is_some() && !daily {
-            return false;
-        }
-        if self.dry_run
-            && !matches!(
-                command,
-                C::Edit { .. }
-                    | C::Rename { .. }
-                    | C::Move { .. }
-                    | C::Archive(_)
-                    | C::Restore(_)
-                    | C::Delete(_)
-                    | C::Bulk(_)
-                    | C::Daily { .. }
-            )
-        {
-            return false;
-        }
-        if self.write_access.is_some() && !matches!(command, C::Mcp) {
-            return false;
-        }
-        if filters && !(search || bulk) {
-            return false;
-        }
-        if self.folder.is_some() && !(search || listing || bulk || daily) {
-            return false;
-        }
-        if self.limit.is_some() && !(search || listing) {
-            return false;
-        }
-        if matches!(command, C::Search(None)) && !self.has_search_filters() {
-            return false;
-        }
-        if self.query.is_some() && !bulk || self.yes && !bulk {
-            return false;
-        }
-        // A bulk edit names its notes and says whether it is a preview or the real run.
-        if bulk
-            && (self.dry_run == self.yes
-                || !filters && self.folder.is_none() && self.query.is_none())
-        {
-            return false;
-        }
-        if self.property_type.is_some()
-            && !matches!(
-                command,
-                C::Prop(Prop::Set { .. } | Prop::Style { .. }) | C::Bulk(Bulk::Set { .. })
-            )
-        {
-            return false;
-        }
-        if (self.icon.is_some() || self.settings.is_some())
-            && !matches!(command, C::Prop(Prop::Style { .. }))
-        {
-            return false;
-        }
-        if (self.name.is_some() || self.no_link) && !matches!(command, C::Attach { .. }) {
-            return false;
-        }
-        true
     }
 }
 
-pub fn parse(args: impl IntoIterator<Item = OsString>) -> (Options, Result<Command, &'static str>) {
+fn flag_value(
+    flag: &FlagSpec,
+    inline: Option<&OsStr>,
+    args: &mut std::iter::Peekable<impl Iterator<Item = OsString>>,
+) -> Result<Option<OsString>, Problem> {
+    if let Some(value) = inline {
+        return match flag.arity {
+            Arity::Switch => Err(Problem::UnexpectedFlagValue(flag.name)),
+            _ => Ok(Some(value.into())),
+        };
+    }
+    match flag.arity {
+        Arity::Switch | Arity::OptionalInline => Ok(None),
+        Arity::Once | Arity::Last | Arity::Many => {
+            let present = args.peek().is_some_and(|next| {
+                let encoded = next.as_encoded_bytes();
+                if matches!(flag.id, Flag::File | Flag::Vault) {
+                    !encoded.starts_with(b"-")
+                } else {
+                    !encoded.starts_with(b"--")
+                }
+            });
+            if present {
+                Ok(args.next())
+            } else {
+                Err(Problem::MissingFlagValue(flag.name))
+            }
+        }
+    }
+}
+
+pub fn parse(args: impl IntoIterator<Item = OsString>) -> (Options, Result<Command, ParseError>) {
     let mut options = Options::default();
     let mut args = args.into_iter().peekable();
     let mut positional = Vec::new();
     let mut positional_only = false;
-    let mut help = false;
-    let mut invalid = false;
+    let mut wants_help = false;
+    let mut seen: Vec<&FlagSpec> = Vec::new();
+    let mut problem = None;
     while let Some(arg) = args.next() {
-        match (positional_only, arg.to_str()) {
-            (false, Some("--")) => positional_only = true,
-            (false, Some("--json")) => options.json = true,
-            (false, Some("--dry-run")) => options.dry_run = true,
-            (false, Some("--allow-write")) if options.write_access.is_none() => {
-                options.write_access = Some(WriteAccess::Vault);
+        let encoded = arg.as_encoded_bytes();
+        if positional_only || encoded == b"-" || !encoded.starts_with(b"-") {
+            positional.push(arg);
+            continue;
+        }
+        if arg == "--" {
+            positional_only = true;
+            continue;
+        }
+        let (name, inline) = match encoded.iter().position(|byte| *byte == b'=') {
+            // SAFETY: Both slices come from this OsString and split at the ASCII "="
+            // substring, which is an encoding boundary even for non-Unicode paths.
+            Some(separator) => unsafe {
+                (
+                    OsStr::from_encoded_bytes_unchecked(&encoded[..separator]),
+                    Some(OsStr::from_encoded_bytes_unchecked(
+                        &encoded[separator + 1..],
+                    )),
+                )
+            },
+            None => (arg.as_os_str(), None),
+        };
+        let Some(name) = name.to_str() else {
+            problem.get_or_insert(Problem::InvalidArguments);
+            continue;
+        };
+        let Some(flag) = help::flag(name) else {
+            problem.get_or_insert_with(|| Problem::UnknownFlag(name.to_owned()));
+            continue;
+        };
+        let repeated = matches!(flag.arity, Arity::Once | Arity::OptionalInline)
+            && seen.iter().any(|previous| previous.id == flag.id);
+        seen.push(flag);
+        let result = flag_value(flag, inline, &mut args).and_then(|value| {
+            if repeated {
+                return Err(Problem::DuplicateFlag(flag.name));
             }
-            (false, Some(arg)) if arg.starts_with("--allow-write=") => {
-                let folder = &arg["--allow-write=".len()..];
-                if folder.is_empty() || options.write_access.is_some() {
-                    invalid = true;
-                } else {
-                    options.write_access = Some(WriteAccess::Folder(folder.to_owned()));
-                }
+            match flag.id {
+                Flag::Help => wants_help = true,
+                Flag::Version => positional.push("version".into()),
+                _ => {}
             }
-            (false, Some("--yes")) => options.yes = true,
-            (false, Some("--no-link")) => options.no_link = true,
-            (
-                false,
-                Some(
-                    flag @ ("--tag" | "--property" | "--folder" | "--limit" | "--type" | "--icon"
-                    | "--settings" | "--query" | "--name" | "--template" | "--date"),
-                ),
-            ) => {
-                let Some(value) = args.next().and_then(|value| value.into_string().ok()) else {
-                    invalid = true;
-                    continue;
-                };
-                let once = |slot: &mut Option<String>, invalid: &mut bool| {
-                    if slot.replace(value.clone()).is_some() {
-                        *invalid = true;
-                    }
-                };
-                match flag {
-                    "--tag" if !value.is_empty() => options.tags.push(value),
-                    "--property" if !value.is_empty() => options.properties.push(value),
-                    "--folder" => once(&mut options.folder, &mut invalid),
-                    "--limit" => match value.parse::<usize>() {
-                        Ok(limit) if (1..=1000).contains(&limit) && options.limit.is_none() => {
-                            options.limit = Some(limit)
-                        }
-                        _ => invalid = true,
-                    },
-                    "--type" => once(&mut options.property_type, &mut invalid),
-                    "--icon" => once(&mut options.icon, &mut invalid),
-                    "--settings" => once(&mut options.settings, &mut invalid),
-                    "--query" if !value.trim().is_empty() => once(&mut options.query, &mut invalid),
-                    "--name" => once(&mut options.name, &mut invalid),
-                    "--template" if !value.trim().is_empty() => {
-                        once(&mut options.template, &mut invalid)
-                    }
-                    "--date" => once(&mut options.date, &mut invalid),
-                    _ => invalid = true,
-                }
-            }
-            (false, Some("--file")) => {
-                if args.peek().is_some_and(|next| {
-                    !next.is_empty() && !next.to_string_lossy().starts_with('-')
-                }) {
-                    options.file = args.next().map(PathBuf::from);
-                } else {
-                    invalid = true;
-                }
-            }
-            (false, Some("--vault")) => {
-                if args.peek().is_some_and(|next| {
-                    !next.is_empty() && !next.to_string_lossy().starts_with('-')
-                }) {
-                    options.vault = args.next().map(PathBuf::from);
-                } else {
-                    invalid = true;
-                }
-            }
-            (false, Some(arg)) if arg.starts_with("--vault=") => {
-                if arg.len() == "--vault=".len() {
-                    invalid = true;
-                } else {
-                    options.vault = Some(arg["--vault=".len()..].into());
-                }
-            }
-            (false, Some("--help" | "-h")) => help = true,
-            (false, Some("--version" | "-V")) => positional.push("version".into()),
-            (false, Some(arg)) if arg.starts_with('-') => invalid = true,
-            _ => positional.push(arg),
+            options.apply(flag, value)
+        });
+        if let Err(issue) = result {
+            // Keep scanning so a later --json selects the error envelope.
+            problem.get_or_insert(issue);
         }
     }
-    let command = if invalid {
-        Err("usage")
-    } else if help {
-        Ok(Command::Help)
+
+    let help_verb = positional.first().is_some_and(|word| word == "help");
+    let topic = if help_verb {
+        &positional[1..]
     } else {
-        parse_command(&positional).and_then(|command| {
-            if options.fit(&command) {
-                Ok(command)
-            } else {
-                Err("usage")
-            }
-        })
+        &positional
     };
+    let target = match topic {
+        // With only two operands, "add" can be the database name.
+        [db, view, add, _]
+            if !wants_help && !help_verb && db == "db" && view == "view" && add == "add" =>
+        {
+            help::context(&topic[..2])
+        }
+        _ => help::context(topic),
+    };
+    let command = finish_parse(
+        &options, topic, target, wants_help, help_verb, &seen, problem,
+    )
+    .map_err(|problem| ParseError { problem, target });
     (options, command)
+}
+
+fn finish_parse(
+    options: &Options,
+    topic: &[OsString],
+    target: Option<&'static CommandSpec>,
+    wants_help: bool,
+    help_verb: bool,
+    seen: &[&FlagSpec],
+    problem: Option<Problem>,
+) -> Result<Command, Problem> {
+    if let Some(problem) = problem {
+        return Err(problem);
+    }
+    let depth = target.map_or(0, |command| command.path.split_whitespace().count());
+    let unknown_word = topic
+        .get(depth)
+        .filter(|_| help_verb || target.is_none_or(|command| command.arguments.is_none()));
+    if let Some(word) = unknown_word {
+        return Err(Problem::UnknownCommand(
+            word.to_str().ok_or(Problem::InvalidArguments)?.to_owned(),
+        ));
+    }
+    if help_verb || wants_help {
+        return Ok(Command::Help(target));
+    }
+    if let Some(flag) = seen.iter().find(|flag| !help::allows(target, flag.id)) {
+        return Err(Problem::UnsupportedFlagForCommand(flag.name));
+    }
+    let command = parse_command(topic).map_err(|code| {
+        if code == "invalidArguments" {
+            Problem::InvalidArguments
+        } else {
+            Problem::WrongArity
+        }
+    })?;
+    options.validate_combination(&command)?;
+    Ok(command)
 }
 
 fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
@@ -311,12 +691,31 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 .map(|arg| arg.to_str().ok_or("invalidArguments"))
                 .collect::<Result<_, _>>()?;
             match words.as_slice() {
-                [] | ["help"] => Ok(Help),
+                [] => Ok(Help(None)),
                 ["version"] => Ok(Version),
                 ["vault", "list"] => Ok(VaultList),
+                ["vault", "current"] => Ok(VaultCurrent),
+                ["doctor"] => Ok(Doctor),
                 ["ls"] => Ok(List(String::new())),
                 ["ls", _] => Ok(List(text(&args[1])?)),
                 ["cat", _] => Ok(Cat(text(&args[1])?)),
+                ["view", _] => Ok(View(text(&args[1])?)),
+                ["outline", note] => Ok(Outline((*note).into())),
+                ["section", note, heading] => Ok(Section {
+                    note: (*note).into(),
+                    heading: (*heading).into(),
+                }),
+                ["history", "list", note] => Ok(History(self::History::List {
+                    note: (*note).into(),
+                })),
+                ["history", "show", note, id] => Ok(History(self::History::Show {
+                    note: (*note).into(),
+                    id: (*id).into(),
+                })),
+                ["history", "restore", note, id] => Ok(History(self::History::Restore {
+                    note: (*note).into(),
+                    id: (*id).into(),
+                })),
                 ["search"] => Ok(Search(None)),
                 ["search", _] => Ok(Search(Some(text(&args[1])?))),
                 [direction @ ("links" | "backlinks"), _] => Ok(Links {
@@ -337,6 +736,8 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                     kind: EditKind::Write,
                     note: (*note).to_owned(),
                 }),
+                ["edit", note] => Ok(InteractiveEdit((*note).to_owned())),
+                ["patch", note] => Ok(Patch((*note).to_owned())),
                 ["rename", path, name] => Ok(Rename {
                     path: (*path).into(),
                     name: (*name).into(),
@@ -393,7 +794,54 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 ["templates"] => Ok(Templates),
                 ["daily"] => Ok(Daily { append: false }),
                 ["daily", "append"] => Ok(Daily { append: true }),
+                ["db", "list"] => Ok(Db(self::Db::List)),
+                ["db", "show", database] => Ok(Db(self::Db::Show((*database).into()))),
+                ["db", "guide", database] => Ok(Db(self::Db::Guide((*database).into()))),
+                ["db", "cat", database, row] => Ok(Db(self::Db::Cat {
+                    database: (*database).into(),
+                    row: (*row).into(),
+                })),
+                ["db", "append", database, row] => Ok(Db(self::Db::Append {
+                    database: (*database).into(),
+                    row: (*row).into(),
+                })),
+                ["db", "rows", database] => Ok(Db(self::Db::Rows((*database).into()))),
+                ["db", "new", database, title] => Ok(Db(self::Db::New {
+                    database: (*database).into(),
+                    title: (*title).into(),
+                })),
+                ["db", "create", parent, name] => Ok(Db(self::Db::Create {
+                    parent: (*parent).into(),
+                    name: (*name).into(),
+                })),
+                ["db", "view", "add", database, name] => Ok(Db(self::Db::ViewAdd {
+                    database: (*database).into(),
+                    name: (*name).into(),
+                })),
+                ["db", "view", database, row] => Ok(Db(self::Db::View {
+                    database: (*database).into(),
+                    row: (*row).into(),
+                })),
+                ["db", "set", database, row, name, values @ ..] => Ok(Db(self::Db::Set {
+                    database: (*database).into(),
+                    row: (*row).into(),
+                    name: (*name).into(),
+                    values: values.iter().map(|value| (*value).to_owned()).collect(),
+                })),
+                ["db", "delete", database, row] => Ok(Db(self::Db::Delete {
+                    database: (*database).into(),
+                    row: (*row).into(),
+                })),
+                ["db", "link", database, row, name, targets @ ..] => Ok(Db(self::Db::Link {
+                    database: (*database).into(),
+                    row: (*row).into(),
+                    name: (*name).into(),
+                    targets: targets.iter().map(|target| (*target).to_owned()).collect(),
+                })),
                 ["mcp"] => Ok(Mcp),
+                ["completions", shell] => crate::completions::Shell::parse(shell)
+                    .map(Completions)
+                    .ok_or("usage"),
                 _ => Err("usage"),
             }
         }

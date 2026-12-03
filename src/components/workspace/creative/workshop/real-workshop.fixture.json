@@ -117,6 +117,10 @@
             ],
             "type": "relation"
           },
+          "ID:prop:status:ID:db:arcs": {
+            "optionId": "ID:option:status:ID:db:arcs:0",
+            "type": "status"
+          },
           "ID:prop:stories:arcs": {
             "targetNoteIds": [
               "ID:card:Дом"
@@ -130,7 +134,12 @@
         "noteId": "ID:note:Месть",
         "relativePath": "Saga/Арки/Месть.md",
         "title": "Месть",
-        "values": {}
+        "values": {
+          "ID:prop:status:ID:db:arcs": {
+            "optionId": "ID:option:status:ID:db:arcs:0",
+            "type": "status"
+          }
+        }
       }
     ],
     "ID:db:characters": [
@@ -287,6 +296,10 @@
         "relativePath": "Saga/Истории/Дом/Дом.md",
         "title": "Дом",
         "values": {
+          "ID:prop:status:ID:db:stories": {
+            "optionId": "ID:option:status:ID:db:stories:0",
+            "type": "status"
+          },
           "ID:prop:universe:stories": {
             "targetNoteIds": [
               "ID:note:Мир"
@@ -301,6 +314,10 @@
         "relativePath": "Saga/Истории/Лес/Лес.md",
         "title": "Лес",
         "values": {
+          "ID:prop:status:ID:db:stories": {
+            "optionId": "ID:option:status:ID:db:stories:0",
+            "type": "status"
+          },
           "ID:prop:universe:stories": {
             "targetNoteIds": [
               "ID:note:Мир"
@@ -314,7 +331,12 @@
         "noteId": "ID:card:Одна",
         "relativePath": "Saga/Истории/Одна/Одна.md",
         "title": "Одна",
-        "values": {}
+        "values": {
+          "ID:prop:status:ID:db:stories": {
+            "optionId": "ID:option:status:ID:db:stories:0",
+            "type": "status"
+          }
+        }
       }
     ],
     "ID:db:text:Дом": [
@@ -354,6 +376,10 @@
               "ID:note:Книга"
             ],
             "type": "relation"
+          },
+          "ID:prop:text:Дом:status": {
+            "optionId": "ID:option:status::0",
+            "type": "status"
           }
         }
       },
@@ -393,6 +419,10 @@
               "ID:note:Книга"
             ],
             "type": "relation"
+          },
+          "ID:prop:text:Дом:status": {
+            "optionId": "ID:option:status::0",
+            "type": "status"
           }
         }
       },
@@ -413,6 +443,10 @@
           "ID:prop:text:Дом:order": {
             "type": "text",
             "value": "a0"
+          },
+          "ID:prop:text:Дом:status": {
+            "optionId": "ID:option:status::0",
+            "type": "status"
           }
         }
       }
@@ -447,6 +481,10 @@
           "ID:prop:text:Лес:order": {
             "type": "text",
             "value": "a0"
+          },
+          "ID:prop:text:Лес:status": {
+            "optionId": "ID:option:status::0",
+            "type": "status"
           }
         }
       }

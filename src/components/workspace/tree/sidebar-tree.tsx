@@ -26,6 +26,9 @@ import { renameFailureText } from "../file-actions/rename-outcome"
 import { TreeMessage } from "./tree-message"
 import { TreeScrollbar } from "./tree-scrollbar"
 
+/** Enough to fill a tall viewport; rows below it are not seen while the animation runs. */
+const MAX_ANIMATED_ROWS = 24
+
 export function SidebarTree({
   items,
   selectedId,
@@ -88,6 +91,13 @@ export function SidebarTree({
   const closedIds = useViewStateStore((s) => s.closedTreeIds)
   const toggleOpen = useViewStateStore((s) => s.toggleTreeItem)
   const rainbowTree = useSettingsStore((s) => s.prefs.rainbowTree)
+  // Rows to animate after a folder toggle: the ones that appeared, or the ones that moved up.
+  const [folderMotion, setFolderMotion] = React.useState<{
+    kind: "expand" | "collapse"
+    ids: Map<string, number>
+  } | null>(null)
+  const itemsRef = React.useRef(items)
+  itemsRef.current = items
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const [renameHint, setRenameHint] = React.useState<{
     id: string
@@ -95,6 +105,11 @@ export function SidebarTree({
     text: string
   } | null>(null)
   const [keyboardFocusId, setKeyboardFocusId] = React.useState<string | null>(selectedId)
+  // Only explicit keyboard navigation (`focusRow`) should scroll and move DOM focus to a row.
+  // Collapsing or expanding a folder with the mouse replaces `flatRows` while `keyboardFocusId`
+  // still points to a previously focused item off-screen; scrolling on every `flatRows` change
+  // would yank the tree viewport back down to that item.
+  const pendingKeyboardFocusIdRef = React.useRef<string | null>(null)
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() =>
     selectedId ? new Set([selectedId]) : new Set(),
   )
@@ -116,6 +131,37 @@ export function SidebarTree({
   )
   const flatRowsRef = React.useRef(flatRows)
   flatRowsRef.current = flatRows
+
+  React.useEffect(() => {
+    if (!folderMotion) return
+    // A row scrolled into view later must not play the animation again.
+    const timer = window.setTimeout(() => setFolderMotion(null), 240)
+    return () => window.clearTimeout(timer)
+  }, [folderMotion])
+
+  // Stable on purpose: rows are memoized, and a new callback on every tree change would
+  // re-render all of them.
+  const handleToggleOpen = React.useCallback(
+    (id: string) => {
+      const closed = useViewStateStore.getState().closedTreeIds
+      const opening = closed.has(id)
+      const nextClosed = new Set(closed)
+      if (opening) nextClosed.delete(id)
+      else nextClosed.add(id)
+      toggleOpen(id)
+
+      const rows = flattenVisible(itemsRef.current, nextClosed)
+      const folderIndex = rows.findIndex((row) => row.item.id === id)
+      if (folderIndex === -1) return
+      const ids = new Map<string, number>()
+      for (let i = folderIndex + 1; i < rows.length && ids.size < MAX_ANIMATED_ROWS; i += 1) {
+        if (opening && rows[i].level <= rows[folderIndex].level) break
+        ids.set(rows[i].item.id, ids.size)
+      }
+      setFolderMotion({ kind: opening ? "expand" : "collapse", ids })
+    },
+    [toggleOpen],
+  )
 
   // ── Virtualizer ─────────────────────────────────────────────────────────────
   const scrollRef = React.useRef<HTMLDivElement>(null)
@@ -184,18 +230,19 @@ export function SidebarTree({
       // Notes with their own folder still open as notes; click, Enter and Space agree.
       const picked = currentRows[currentIndex]?.item
       if (useSettingsStore.getState().prefs.files.folderClickToggles && picked?.type === "folder") {
-        if (treeItemHasChildren(picked)) toggleOpen(id)
+        if (treeItemHasChildren(picked)) handleToggleOpen(id)
         return
       }
       stableOnSelect(id)
     },
-    [stableOnSelect, toggleOpen],
+    [handleToggleOpen, stableOnSelect],
   )
 
   const handleKeyboardSelect = React.useCallback((id: string) => handleSelect(id), [handleSelect])
 
   const focusRow = React.useCallback(
     (id: string) => {
+      pendingKeyboardFocusIdRef.current = id
       setKeyboardFocusId(id)
       const index = flatRows.findIndex((row) => row.item.id === id)
       if (index !== -1) virtualizer.scrollToIndex(index, { align: "auto" })
@@ -208,22 +255,30 @@ export function SidebarTree({
     // frame is essential for nested creation: focusing the parent row after
     // the input mounts would blur it and immediately commit the default name.
     if (!keyboardFocusId || editingId) return
+    if (pendingKeyboardFocusIdRef.current !== keyboardFocusId) return
     const ownsFocus = () => {
       const active = document.activeElement
       return !active || active === document.body || scrollRef.current?.contains(active)
     }
     // Saved metadata replaces flatRows too. Only restore a row's focus while
     // the tree owns it; an editor or another panel may now be receiving input.
-    if (!ownsFocus()) return
+    if (!ownsFocus()) {
+      pendingKeyboardFocusIdRef.current = null
+      return
+    }
     const index = flatRows.findIndex((row) => row.item.id === keyboardFocusId)
-    if (index === -1) return
+    if (index === -1) {
+      pendingKeyboardFocusIdRef.current = null
+      return
+    }
+    pendingKeyboardFocusIdRef.current = null
     virtualizer.scrollToIndex(index, { align: "auto" })
     const frame = requestAnimationFrame(() => {
       if (!ownsFocus()) return
       const row = Array.from(
         scrollRef.current?.querySelectorAll<HTMLElement>("[data-tree-item-id]") ?? [],
       ).find((element) => element.dataset.treeItemId === keyboardFocusId)
-      row?.focus()
+      row?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
   }, [editingId, flatRows, keyboardFocusId, virtualizer])
@@ -232,7 +287,7 @@ export function SidebarTree({
     items,
     flatRows,
     closedIds,
-    toggleOpen,
+    toggleOpen: handleToggleOpen,
     selectedId,
     selectedIds,
     keyboardFocusId,
@@ -290,7 +345,6 @@ export function SidebarTree({
   )
 
   const totalSize = virtualizer.getTotalSize()
-  const handleToggleOpen = React.useCallback((id: string) => toggleOpen(id), [toggleOpen])
   const handleStartEdit = React.useCallback((id: string) => setEditingId(id), [])
   const handleContextMenuSelect = React.useCallback(
     (id: string) => {
@@ -342,6 +396,9 @@ export function SidebarTree({
               rainbowTree && row.branchIndex !== null
                 ? treeBranchGradientColor(row.branchIndex, rootBranchCount)
                 : undefined
+            const motionOrder = folderMotion?.ids.get(row.item.id)
+            const expanding = motionOrder !== undefined && folderMotion?.kind === "expand"
+            const collapsing = motionOrder !== undefined && folderMotion?.kind === "collapse"
             return (
               <div
                 key={virtualRow.key}
@@ -356,57 +413,71 @@ export function SidebarTree({
                     top: 0,
                     left: 0,
                     right: 0,
-                    transform: `translateY(${virtualRow.start}px)`,
+                    transform: `translateY(${Math.round(virtualRow.start)}px)`,
                     padding: "0 0 1px",
                     "--tree-level": row.level,
                     ...(treeBranchColor ? { "--tree-branch-color": treeBranchColor } : {}),
+                    ...(editingId === row.item.id ? { zIndex: 30 } : {}),
                   } as React.CSSProperties
                 }
               >
-                <TreeNode
-                  item={row.item}
-                  level={row.level}
-                  isOpen={!closedIds.has(row.item.id)}
-                  onToggleOpen={handleToggleOpen}
-                  isEditing={editingId === row.item.id}
-                  renameHint={renameHint?.id === row.item.id ? renameHint : null}
-                  onStartEdit={handleStartEdit}
-                  onFinishEdit={handleFinishEdit}
-                  selectedIds={selectedIds}
-                  isKeyboardFocused={keyboardFocusId === row.item.id}
-                  onKeyboardFocus={setKeyboardFocusId}
-                  onSelect={handleSelect}
-                  onDelete={stableOnDelete}
-                  onDeleteMany={stableOnDeleteMany}
-                  onNewFile={stableOnNewFile}
-                  onNewFolder={stableOnNewFolder}
-                  onNewSketch={stableOnNewSketch}
-                  onNewDatabase={stableOnNewDatabase}
-                  onAttachCanvas={stableOnAttachCanvas}
-                  onAttachSketch={stableOnAttachSketch}
-                  onOpenInNewTab={stableOnOpenInNewTab}
-                  onOpenSplitRight={stableOnOpenSplitRight}
-                  onOpenSplitDown={stableOnOpenSplitDown}
-                  onOpenInNewWindow={stableOnOpenInNewWindow}
-                  onCloneFile={stableOnCloneFile}
-                  onConvertFolderToNote={stableOnConvertFolderToNote}
-                  onOpenInExplorer={stableOnOpenInExplorer}
-                  onSetIcon={stableOnSetIcon}
-                  onContextMenuSelect={handleContextMenuSelect}
-                  onPtrDragStart={onPtrDragStart}
-                  isPtrDragSource={ptrDragSourceIds.has(row.item.id)}
-                  isPtrDragTarget={
-                    ptrDrag?.targetId === row.item.id && ptrDrag.dropPosition === null
-                  }
-                  favorites={favorites}
-                  onToggleFavorite={stableOnToggleFavorite}
-                  onAttachLayer={stableOnAttachLayer}
-                  supernotesEnabled={supernotesEnabled}
-                  canCreateDatabaseLayer={canCreateDatabaseLayer}
-                  linkedLayersByDoc={linkedLayersByDoc}
-                  canvasEnabled={canvasEnabled}
-                  sketchEnabled={sketchEnabled}
-                />
+                <motion.div
+                  initial={expanding ? { opacity: 0, y: -6 } : false}
+                  // Keyframes, because the virtualizer reuses this element for another row.
+                  animate={{
+                    opacity: expanding ? [0, 1] : 1,
+                    y: expanding ? [-6, 0] : collapsing ? [8, 0] : 0,
+                  }}
+                  transition={{
+                    ...motionTransitions.enter,
+                    delay: expanding ? Math.min(motionOrder * 0.01, 0.06) : 0,
+                  }}
+                >
+                  <TreeNode
+                    item={row.item}
+                    level={row.level}
+                    isOpen={!closedIds.has(row.item.id)}
+                    onToggleOpen={handleToggleOpen}
+                    isEditing={editingId === row.item.id}
+                    renameHint={renameHint?.id === row.item.id ? renameHint : null}
+                    onStartEdit={handleStartEdit}
+                    onFinishEdit={handleFinishEdit}
+                    selectedIds={selectedIds}
+                    isKeyboardFocused={keyboardFocusId === row.item.id}
+                    onKeyboardFocus={setKeyboardFocusId}
+                    onSelect={handleSelect}
+                    onDelete={stableOnDelete}
+                    onDeleteMany={stableOnDeleteMany}
+                    onNewFile={stableOnNewFile}
+                    onNewFolder={stableOnNewFolder}
+                    onNewSketch={stableOnNewSketch}
+                    onNewDatabase={stableOnNewDatabase}
+                    onAttachCanvas={stableOnAttachCanvas}
+                    onAttachSketch={stableOnAttachSketch}
+                    onOpenInNewTab={stableOnOpenInNewTab}
+                    onOpenSplitRight={stableOnOpenSplitRight}
+                    onOpenSplitDown={stableOnOpenSplitDown}
+                    onOpenInNewWindow={stableOnOpenInNewWindow}
+                    onCloneFile={stableOnCloneFile}
+                    onConvertFolderToNote={stableOnConvertFolderToNote}
+                    onOpenInExplorer={stableOnOpenInExplorer}
+                    onSetIcon={stableOnSetIcon}
+                    onContextMenuSelect={handleContextMenuSelect}
+                    onPtrDragStart={onPtrDragStart}
+                    isPtrDragSource={ptrDragSourceIds.has(row.item.id)}
+                    isPtrDragTarget={
+                      ptrDrag?.targetId === row.item.id && ptrDrag.dropPosition === null
+                    }
+                    favorites={favorites}
+                    onToggleFavorite={stableOnToggleFavorite}
+                    onAttachLayer={stableOnAttachLayer}
+                    supernotesEnabled={supernotesEnabled}
+                    canCreateDatabaseLayer={canCreateDatabaseLayer}
+                    linkedLayersByDoc={linkedLayersByDoc}
+                    canvasEnabled={canvasEnabled}
+                    sketchEnabled={sketchEnabled}
+                  />
+                </motion.div>
                 {ptrDrag?.targetId === row.item.id &&
                   ptrDrag.dropPosition !== null &&
                   ptrDrag.dropPosition !== "end" && (

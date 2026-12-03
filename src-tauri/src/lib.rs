@@ -47,6 +47,8 @@ mod tree_patch_tests;
 mod note_modules_tests;
 
 #[cfg(test)]
+mod database_row_undo_tests;
+#[cfg(test)]
 mod undo_tests;
 
 use amby_core::{
@@ -219,6 +221,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::database::rebuild_database_projection,
         commands::database::refresh_database_change,
         commands::database::create_database,
+        commands::database::create_database_of_kind,
+        commands::database::get_database_agent_guide,
         commands::database::create_database_property,
         commands::database::change_database_property_type,
         commands::database::delete_database_property,
@@ -390,7 +394,10 @@ pub fn run() {
             if let Err(error) = show_and_focus_main_window(app) {
                 tracing::warn!(event = "restore_window_failed", error = %error);
             }
-        }))
+        }));
+    #[cfg(target_os = "windows")]
+    let result = result.plugin(state::webview_accelerators_plugin());
+    let result = result
         .manage(vault_context::VaultContext::new())
         .manage(WatcherState::new())
         .manage(path_grants::PathGrants::default())

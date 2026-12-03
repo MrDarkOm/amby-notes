@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -101,9 +102,9 @@ export function DatabaseViewDialog({
         )}
         {mutationError && <RenameHint text={mutationError} />}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("common.cancel")}
-          </Button>
+          <DialogClose asChild>
+            <Button variant="outline">{t("common.cancel")}</Button>
+          </DialogClose>
           <Button disabled={!viewName.trim() || mutationBusy} onClick={() => void onSave()}>
             {mode === "create" ? t("common.create") : t("common.save")}
           </Button>
@@ -153,9 +154,9 @@ export function DatabaseRowDialog({
         />
         {mutationError && <RenameHint text={mutationError} />}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("common.cancel")}
-          </Button>
+          <DialogClose asChild>
+            <Button variant="outline">{t("common.cancel")}</Button>
+          </DialogClose>
           <Button disabled={!rowTitle.trim() || mutationBusy} onClick={() => void onCreate()}>
             {t("common.create")}
           </Button>
@@ -389,9 +390,9 @@ export function DatabasePropertyDialog({
         )}
         {mutationError && <RenameHint text={mutationError} />}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("common.cancel")}
-          </Button>
+          <DialogClose asChild>
+            <Button variant="outline">{t("common.cancel")}</Button>
+          </DialogClose>
           <Button
             disabled={
               !propertyName.trim() ||

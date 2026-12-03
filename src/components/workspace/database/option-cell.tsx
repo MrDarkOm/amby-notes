@@ -29,6 +29,7 @@ interface OptionCellProps {
   compact?: boolean
   /** Chips may take several lines; otherwise they stay on one line and are clipped. */
   wrap?: boolean
+  placeholder?: string
   pending: boolean
   error?: string | null
   onCommit: (valueJson?: string) => Promise<void>
@@ -52,6 +53,7 @@ export function OptionCell({
   value,
   compact,
   wrap = true,
+  placeholder,
   pending,
   error,
   onCommit,
@@ -71,7 +73,10 @@ export function OptionCell({
     return typeof value?.optionId === "string" && value.optionId ? [value.optionId] : []
   }, [multi, value])
 
+  // A Status that has options is never empty: it cannot be cleared here (the backend refuses too).
+  const required = property.propertyType === "status" && property.options.length > 0
   const commit = (next: string[]) => {
+    if (required && next.length === 0) return
     if (multi) {
       void onCommit(
         next.length ? JSON.stringify({ type: "multiSelect", optionIds: next }) : undefined,
@@ -170,7 +175,15 @@ export function OptionCell({
           onClick={(event) => event.stopPropagation()}
         >
           {selected.length === 0 ? (
-            <span className="text-xs text-muted-foreground">—</span>
+            <span
+              className={cn(
+                placeholder
+                  ? "text-[13px] text-muted-foreground/45"
+                  : "text-xs text-muted-foreground",
+              )}
+            >
+              {placeholder || "—"}
+            </span>
           ) : (
             selected.map((id) => <StatusBadge key={id} chip={chipFor(property, id)} />)
           )}
@@ -304,7 +317,7 @@ export function OptionCell({
           )
         })()}
         {listError && <NoticeLine text={listError} className="px-2 py-1" />}
-        {selected.length > 0 && (
+        {selected.length > 0 && !required && (
           <button
             type="button"
             className="mt-0.5 w-full rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent"

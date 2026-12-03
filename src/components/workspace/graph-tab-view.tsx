@@ -878,8 +878,11 @@ export function GraphTabView({
         const target = clickTargets.get(drag.nodeId)
         if (target?.kind === "tag") onTagClick?.(target.tag)
         else if (target?.kind === "item") {
-          if ((e.metaKey || e.ctrlKey) && onOpenInNewTab) onOpenInNewTab(target.id)
-          else onSelect(target.id)
+          if ((e.button === 1 || e.metaKey || e.ctrlKey) && onOpenInNewTab) {
+            onOpenInNewTab(target.id)
+          } else {
+            onSelect(target.id)
+          }
         }
       }
       dragStateRef.current = null

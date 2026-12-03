@@ -23,6 +23,7 @@ pub const VERSION: u32 = 1;
 const REQUEST_BYTES: usize = 64 * 1024;
 const RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
+const CLOSE_WAIT: Duration = Duration::from_secs(1);
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(300);
 
 #[derive(Serialize, Deserialize)]
@@ -51,6 +52,11 @@ pub enum Action {
         path: String,
     },
     Recover,
+    Status,
+    RestoreVersion {
+        path: String,
+        id: String,
+    },
     Tool {
         grant: String,
         request: crate::vault_tools::Mutation,
@@ -64,7 +70,9 @@ impl Action {
             Self::Move { path, folder } => Operation::Move { path, folder },
             Self::Archive { path } => Operation::Archive { path },
             Self::Restore { path } => Operation::Restore { path },
-            Self::Recover | Self::Tool { .. } => return None,
+            Self::Recover | Self::Status | Self::RestoreVersion { .. } | Self::Tool { .. } => {
+                return None
+            }
         })
     }
 }
@@ -98,6 +106,11 @@ pub struct Response {
 pub enum Payload {
     Mutation(Outcome),
     Recovery(bool),
+    Status {
+        #[serde(rename = "holdsLease")]
+        holds_lease: bool,
+    },
+    RestoreVersion(serde_json::Value),
     Tool(serde_json::Value),
 }
 
@@ -152,13 +165,15 @@ pub async fn write_response(
         .map_err(io::Error::other)?;
     }
     timeout(FRAME_TIMEOUT, write_frame(stream, &bytes)).await??;
-    // Keep the server endpoint alive until the client has read the reply.
-    // This also makes named-pipe response delivery independent of close timing.
-    let _ = timeout(FRAME_TIMEOUT, stream.read_u8()).await;
+    // Keep the server endpoint alive briefly so the client finishes draining
+    // the reply before the pipe closes, without stalling a subsequent status
+    // check for a full FRAME_TIMEOUT if the peer lingers.
+    let _ = timeout(CLOSE_WAIT, stream.read_u8()).await;
     Ok(())
 }
 
 pub async fn dispatch(profile: &Path, request: Request) -> Result<Payload, String> {
+    let status = matches!(request.action, Action::Status);
     let data = serde_json::to_vec(&request).map_err(|_| "invalidArguments")?;
     if data.len() > REQUEST_BYTES {
         return Err("invalidArguments".into());
@@ -173,12 +188,27 @@ pub async fn dispatch(profile: &Path, request: Request) -> Result<Payload, Strin
         .await
         .map_err(|_| "desktopRequestInterrupted")?
         .map_err(|_| "desktopRequestInterrupted")?;
-    let response: Response = timeout(RESPONSE_TIMEOUT, read_frame(&mut stream, RESPONSE_BYTES))
+    let response_timeout = if status {
+        FRAME_TIMEOUT
+    } else {
+        RESPONSE_TIMEOUT
+    };
+    let response: Response = timeout(response_timeout, read_frame(&mut stream, RESPONSE_BYTES))
         .await
         .map_err(|_| "desktopRequestInterrupted")?
         .map_err(|_| "desktopRequestInterrupted")?;
+    drop(stream);
+    // On Windows, mio keeps the named-pipe handle alive until the IOCP driver
+    // drains the cancelled overlapped read. One zero-duration turn releases it
+    // before a current-thread caller parks its runtime.
+    #[cfg(windows)]
+    tokio::time::sleep(Duration::ZERO).await;
     if response.version != VERSION {
-        return Err("desktopRequestInterrupted".into());
+        return Err(if status {
+            "desktopProtocolVersion".into()
+        } else {
+            "desktopRequestInterrupted".into()
+        });
     }
     response.result
 }
@@ -202,14 +232,19 @@ mod tests {
         std::fs::create_dir(&profile).unwrap();
         let mut listener = Listener::bind(profile.as_path()).unwrap();
         let server = tokio::spawn(async move {
-            for _ in 0..2 {
+            for step in 0..3 {
                 let mut stream = listener.accept().await.expect("accept pipe");
                 let request = read_request(&mut stream).await.unwrap();
                 let result = match request {
+                    Ok(req) if matches!(req.action, Action::Status) => {
+                        Ok(Payload::Status { holds_lease: true })
+                    }
                     Ok(_) => Err("vaultNotActive".to_owned()),
                     Err(code) => Err(code.to_owned()),
                 };
-                write_response(&mut stream, result).await.unwrap();
+                write_response(&mut stream, result)
+                    .await
+                    .unwrap_or_else(|e| panic!("write_response step {step}: {e}"));
             }
         });
         for (version, expected) in [
@@ -231,8 +266,89 @@ mod tests {
                 result.err().unwrap_or_default()
             );
         }
+        let status = dispatch(
+            profile.as_path(),
+            Request {
+                version: VERSION,
+                vault: profile.as_path().to_owned(),
+                action: Action::Status,
+            },
+        )
+        .await;
+        assert!(
+            matches!(status, Ok(Payload::Status { holds_lease: true })),
+            "expected Ok(Payload::Status {{ holds_lease: true }}), got {:?}",
+            status.err()
+        );
         server.await.unwrap();
         std::fs::remove_dir(&profile).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn parked_current_thread_client_does_not_stall_next_status() {
+        let profile =
+            std::env::temp_dir().join(format!("amby-pipe-park-{}", ulid::Ulid::generate()));
+        std::fs::create_dir(&profile).unwrap();
+        let mut listener = Listener::bind(profile.as_path()).unwrap();
+        let server = tokio::spawn(async move {
+            for _ in 0..2 {
+                let mut stream = listener.accept().await.expect("accept pipe");
+                let result = match read_request(&mut stream).await.unwrap() {
+                    Ok(req) if matches!(req.action, Action::Status) => {
+                        Ok(Payload::Status { holds_lease: true })
+                    }
+                    Ok(_) => Err("vaultNotActive".to_owned()),
+                    Err(code) => Err(code.to_owned()),
+                };
+                write_response(&mut stream, result).await.unwrap();
+            }
+        });
+        let client_profile = profile.clone();
+        let elapsed = tokio::task::spawn_blocking(move || {
+            let parked = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            let err = parked
+                .block_on(dispatch(
+                    client_profile.as_path(),
+                    Request {
+                        version: VERSION + 1,
+                        vault: client_profile.clone(),
+                        action: Action::Recover,
+                    },
+                ))
+                .err();
+            assert_eq!(err.as_deref(), Some("desktopProtocolVersion"));
+            // Keep `parked` alive without polling it again while a fresh client
+            // asks for Action::Status.
+            let started = std::time::Instant::now();
+            let fresh = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            let status = fresh.block_on(dispatch(
+                client_profile.as_path(),
+                Request {
+                    version: VERSION,
+                    vault: client_profile.clone(),
+                    action: Action::Status,
+                },
+            ));
+            let elapsed = started.elapsed();
+            assert!(matches!(status, Ok(Payload::Status { holds_lease: true })));
+            drop(parked);
+            elapsed
+        })
+        .await
+        .unwrap();
+        server.await.unwrap();
+        std::fs::remove_dir(&profile).unwrap();
+        assert!(
+            elapsed < Duration::from_secs(2),
+            "status stalled for {elapsed:?} behind parked current-thread client"
+        );
     }
 
     #[tokio::test]

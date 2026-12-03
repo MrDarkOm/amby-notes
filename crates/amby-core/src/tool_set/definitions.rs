@@ -68,15 +68,16 @@ type DomainTool = (
 pub const DOMAIN_READS: [DomainTool; 7] = [
     ("list_archive", "List up to 100 restorable entries, using paths relative to the vault's archive.", &[], None),
     ("list_databases", "List up to 100 databases using their durable IDs.", &[], Some(Module::Databases)),
-    ("read_database", "Read a database's properties, types, options and manifest revision.", &["databaseId"], Some(Module::Databases)),
-    ("query_database", "Query rows with values, stable IDs and raw revisions. Supports title search and cursor paging.", &["databaseId"], Some(Module::Databases)),
+    ("read_database", "Read the properties, types, options and manifest revision of a database given by ID or name.", &["databaseId"], Some(Module::Databases)),
+    ("query_database", "Query rows of a database given by ID or name. Each row has its title, short handle, raw revision and display: values by property name. Filter with where, order with sort, search titles, and page with cursor.", &["databaseId"], Some(Module::Databases)),
     ("list_workshops", "List up to 100 creative workshops.", &[], Some(Module::Creative)),
     ("read_workshop", "Read a workshop's sections, stories and revision.", &["workshopId"], Some(Module::Creative)),
     ("read_story", "Read a story's text levels, formats, property IDs and database ID.", &["storyId"], Some(Module::Creative)),
 ];
 
-pub const DOMAIN_WRITES: [DomainTool; 14] = [
-    ("create_database", "Create an empty standalone database in an existing folder. Use . for the vault root.", &["parent", "name"], Some(Module::Databases)),
+pub const DOMAIN_WRITES: [DomainTool; 15] = [
+    ("create_database", "Create a standalone database in an existing folder. Use . for the vault root. kind is empty (the default) or taskBoard: a ready task board with Status (To Do, In Progress, Review, Done), Assignee, Labels, Depends on / Blocks, Session, a Board view grouped by Status, a Table view and a task template.", &["parent", "name"], Some(Module::Databases)),
+    ("create_database_view", "Add a view to a database given by ID or name, using the current database revision. A board or gallery is grouped by a Select or Status property given by name.", &["databaseId", "name", "layout", "expectedRevision"], Some(Module::Databases)),
     ("create_database_row", "Create a blank row in a database.", &["databaseId", "title"], Some(Module::Databases)),
     ("delete_database_row", "Move a database row's note to the system trash, where the user can restore it. Use dryRun to list what would be removed.", &["databaseId", "noteId"], Some(Module::Databases)),
     ("rename_database", "Rename a database's display title using its current manifest revision.", &["databaseId", "name", "expectedRevision"], Some(Module::Databases)),
@@ -84,7 +85,7 @@ pub const DOMAIN_WRITES: [DomainTool; 14] = [
     ("add_database_property", "Create a scalar or choice property using the current database revision.", &["databaseId", "name", "propertyType", "expectedRevision"], Some(Module::Databases)),
     ("create_database_relation", "Create a reciprocal relation between two databases using both manifest revisions.", &["databaseId", "targetDatabaseId", "name", "inverseName", "expectedRevision", "expectedTargetRevision", "operationId"], Some(Module::Databases)),
     ("set_database_relation", "Replace a row's relation targets, or clear it with an empty array. Previews include added and removed inverse records.", &["databaseId", "noteId", "propertyId", "targetNoteIds", "expectedRevision", "operationId"], Some(Module::Databases)),
-    ("set_database_value", "Set a typed value on a row, or clear it with null. Requires the current raw row revision.", &["databaseId", "noteId", "propertyId", "expectedRevision", "operationId", "value"], Some(Module::Databases)),
+    ("set_database_value", "Set a value on a row, or clear it with null. Databases, properties and rows may be given by ID or by name. Give expectedValue (the value the cell holds now) or expectedRevision. An option the property does not have is refused with the list of its options.", &["databaseId", "noteId", "propertyId", "value"], Some(Module::Databases)),
     ("create_workshop", "Create a workshop and its starter databases in an existing folder. Use . for the vault root.", &["parent", "name", "operationId"], Some(Module::Creative)),
     ("create_story", "Create a story and its attached text database in a workshop.", &["workshopId", "title", "operationId"], Some(Module::Creative)),
     ("update_workshop", "Set a workshop's name, tags, or both using its current revision.", &["workshopId", "expectedRevision", "operationId"], Some(Module::Creative)),
@@ -97,15 +98,40 @@ pub fn domain_definition(name: &str, description: &str, fields: &[&str], read_on
     let properties = &mut tool["inputSchema"]["properties"];
     match name {
         "query_database" => {
+            let plain = ["string", "number", "boolean", "array", "null"];
+            properties["where"] = json!({
+                "type":"array","maxItems":20,
+                "description":"Conditions that must all hold. An option the property does not have is an error.",
+                "items":{"type":"object","additionalProperties":false,"required":["property","value"],"properties":{
+                    "property":{"type":"string","minLength":1,"maxLength":1024},
+                    "operator":{"enum":["equals","notEquals"],"default":"equals"},
+                    "value":{"type":plain,"description":"A plain value; null is an empty cell. A list property must contain the value; a relation is given by the title of the related row."}
+                }}
+            });
+            properties["sort"] = json!({
+                "type":"array","maxItems":8,
+                "items":{"type":"object","additionalProperties":false,"required":["property"],"properties":{
+                    "property":{"type":"string","minLength":1,"maxLength":1024,"description":"A property name, or title."},
+                    "direction":{"enum":["asc","desc"],"default":"asc"}
+                }}
+            });
             properties["search"] = json!({"type":"string","maxLength":1024});
             properties["cursor"] = json!({"type":"string","maxLength":1024});
             properties["limit"] = json!({"type":"integer","minimum":1,"maximum":100,"default":25});
         }
         "set_database_value" => {
+            let plain = ["object", "string", "number", "boolean", "array", "null"];
             properties["value"] = json!({
-                "type":["object","null"],
-                "description":"A scalar or choice value object from query_database, or null to clear. Use set_database_relation for Relation values."
+                "type":plain,
+                "description":"A plain value (an option name, a list of option names, text, a number, a flag, a date), a value object from query_database, or null to clear. Use set_database_relation for Relation values."
             });
+            properties["expectedValue"] = json!({
+                "type":plain,
+                "description":"The plain value the cell must hold now, or null for an empty cell; otherwise valueChanged is returned with the current value and nothing is written."
+            });
+            for key in ["expectedRevision", "operationId"] {
+                properties[key] = json!({"type":"string","minLength":1,"maxLength":1024});
+            }
         }
         "create_database_relation" => {
             properties["maxItems"] =
@@ -128,6 +154,18 @@ pub fn domain_definition(name: &str, description: &str, fields: &[&str], read_on
             properties["parentNoteId"] = json!({"type":"string","minLength":1,"maxLength":1024});
             properties["formatId"] = json!({"type":"string","minLength":1,"maxLength":1024});
             properties["orderKey"] = json!({"type":"string","pattern":"^[0-9A-Za-z]{1,64}$"});
+        }
+        "create_database" => {
+            properties["kind"] = json!({"enum":["empty","taskBoard"],"default":"empty","description":"What the database starts with."});
+            properties["labels"] = json!({
+                "type":"object","maxProperties":32,
+                "description":"Names for a taskBoard in the language of the person: property:status, status:todo, status:inProgress, status:review, status:done, property:assignee, assignee:agent, assignee:owner, property:labels, property:dependsOn, property:blocks, property:session, view:board, view:table, template:task, heading:description, heading:criteria, heading:notes, item:criterion (the text of the first acceptance criterion). Missing keys use the English names.",
+                "additionalProperties":{"type":"string","minLength":1,"maxLength":100}
+            });
+        }
+        "create_database_view" => {
+            properties["layout"] = json!({"enum":["table","board","list","gallery","chart"]});
+            properties["group"] = json!({"type":"string","minLength":1,"maxLength":1024,"description":"A Select or Status property, by name or ID, that splits the view into columns."});
         }
         "add_database_property" => {
             properties["propertyType"] = json!({"enum":["text","number","checkbox","date","url","select","multiSelect","status"]});

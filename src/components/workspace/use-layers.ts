@@ -6,9 +6,17 @@ import { confirmations } from "@/lib/confirmations"
 import { useViewStateStore, type EditorLayer } from "./use-view-state-store"
 import { useDocStore, type Document } from "./use-doc-store"
 import type { TreeItem } from "./sidebar-tree"
-import type { FsMutationResult, LayerKind, LayerResult, NoteProperties } from "@/lib/storage"
+import type {
+  DatabaseKind,
+  FsMutationResult,
+  LayerKind,
+  LayerResult,
+  NoteProperties,
+} from "@/lib/storage"
+import { kindLabels } from "./database-kinds"
 import {
   createDatabase,
+  createDatabaseOfKind,
   createLayer,
   unlinkLayer,
   deleteLayer,
@@ -431,7 +439,7 @@ export function useLayers({
   )
 
   const handleNewDatabase = React.useCallback(
-    async (parentId: string | null, name: string) => {
+    async (parentId: string | null, name: string, kind: DatabaseKind = "empty") => {
       if (!vault || !databasesEnabled || backendGeneration === null) return
       const parent = parentId ? findFileOrFolder(treeItems, parentId) : null
       let parentPath = vault
@@ -442,12 +450,22 @@ export function useLayers({
           parentPath = wsPathDir(parent.path) || vault
         }
       }
-      const created = await createDatabase({
-        expectedGeneration: backendGeneration,
-        mode: "standalone",
-        parentPath,
-        name,
-      })
+      // A ready database is made in one write, with its parts named in the interface language.
+      const created =
+        kind === "empty"
+          ? await createDatabase({
+              expectedGeneration: backendGeneration,
+              mode: "standalone",
+              parentPath,
+              name,
+            })
+          : await createDatabaseOfKind({
+              expectedGeneration: backendGeneration,
+              parentPath,
+              name,
+              kind,
+              labels: kindLabels(kind, i18n.t.bind(i18n)),
+            })
       await refreshTreePaths([created.manifestPath])
       await refreshDatabaseCatalog?.()
       onOpenDatabase?.(created.databaseId, created.title)

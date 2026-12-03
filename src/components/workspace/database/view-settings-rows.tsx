@@ -65,14 +65,16 @@ export function Section({ divider, children }: { divider?: boolean; children: Re
   )
 }
 
-/** A choice in a list page: a label, an optional description and a check on the chosen one. */
+/** A choice in a list page: an optional icon, label, description and a check on the chosen one. */
 export function ChoiceRow({
+  icon,
   label,
   description,
   selected,
   disabled,
   onClick,
 }: {
+  icon?: React.ReactNode
   label: string
   description?: string
   selected: boolean
@@ -91,6 +93,11 @@ export function ChoiceRow({
         selected && "bg-primary/10",
       )}
     >
+      {icon !== undefined && (
+        <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
+          {icon}
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px]">{label}</span>
         {description && (

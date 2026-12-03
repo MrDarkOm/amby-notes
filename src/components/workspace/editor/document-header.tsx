@@ -1,4 +1,4 @@
-import { useMemo, type ComponentType, type ReactElement } from "react"
+import { useMemo, type ComponentType, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, Database, FileText, LayoutGrid, PenLine } from "lucide-react"
 
@@ -53,6 +53,10 @@ export interface DocumentHeaderProps {
   canGoForward?: boolean
   isFocusMode?: boolean
   hideNavigation?: boolean
+  showHistory?: boolean
+  headerLeftControls?: ReactNode
+  headerTrailingControls?: ReactNode
+  compactFocusChrome?: boolean
   onToggleFocusMode?: () => void
   focusTabs?: HeaderTab[]
   activeTabKey?: string
@@ -90,9 +94,9 @@ export interface DocumentHeaderProps {
   onRequestMove?: () => void
   onRequestMerge?: () => void
   onCopyPath: (kind: "app" | "vault" | "absolute") => void
-  onExportPdf: () => void
   onExportCsv?: () => void
   onExportSqlite?: () => void
+  onCopyAgentGuide?: () => void
   onExportImage?: (format: "png" | "jpg") => void
   onShowInExplorer?: () => void
   onRequestRename?: () => void
@@ -116,6 +120,10 @@ export function DocumentHeader({
   canGoForward = false,
   isFocusMode = false,
   hideNavigation = false,
+  showHistory = true,
+  headerLeftControls,
+  headerTrailingControls,
+  compactFocusChrome = false,
   onToggleFocusMode,
   focusTabs = [],
   activeTabKey,
@@ -153,9 +161,9 @@ export function DocumentHeader({
   onRequestMove,
   onRequestMerge,
   onCopyPath,
-  onExportPdf,
   onExportCsv,
   onExportSqlite,
+  onCopyAgentGuide,
   onExportImage,
   onShowInExplorer,
   onRequestRename,
@@ -284,9 +292,9 @@ export function DocumentHeader({
     onRequestMove,
     onRequestMerge,
     onCopyPath,
-    onExportPdf,
     onExportCsv,
     onExportSqlite,
+    onCopyAgentGuide,
     onExportImage,
     onShowInExplorer,
     onRequestRename,
@@ -430,6 +438,9 @@ export function DocumentHeader({
     <PageHeaderBar
       crumbs={crumbs}
       fallbackTitle={docId || docTitle ? docTitle : undefined}
+      showHistory={showHistory}
+      leftControls={headerLeftControls}
+      compactFocusChrome={compactFocusChrome}
       onBack={onBack}
       onForward={onForward}
       canGoBack={canGoBack}
@@ -447,6 +458,7 @@ export function DocumentHeader({
         onCloseAllTabs: onFocusCloseAllTabs,
       }}
       leadingActions={(size) => layerSwitcher(size.isUltraNarrow)}
+      trailingActions={headerTrailingControls}
       menu={{ groups: menuGroups, open: moreActionsOpen, onOpenChange: onMoreActionsOpenChange }}
     />
   )

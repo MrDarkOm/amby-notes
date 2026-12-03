@@ -743,6 +743,9 @@ fn manual_order_plan(order: Option<&[String]>) -> Result<Option<SortPlan>, Query
     }))
 }
 
+/// Sorts a stored value that is no option of its property after every option.
+const UNKNOWN_OPTION_RANK: i64 = 1_000_000;
+
 fn sort_plan(
     conn: &Connection,
     database_id: &str,
@@ -805,18 +808,25 @@ fn sort_plan(
                     ));
                 }
             };
-            let expression = if matches!(property_type.as_str(), "select" | "status") {
-                format!("CAST({alias}.{column} AS BLOB)")
+            let value_join = format!(
+                "LEFT JOIN db_values {alias} ON {alias}.database_id = m.database_id AND {alias}.note_id = m.note_id AND {alias}.property_id = ?"
+            );
+            let (expression, join_sql) = if matches!(property_type.as_str(), "select" | "status") {
+                // The order the options have in the property, not that of their random IDs.
+                // A value that is no option comes after them, before the empty cells.
+                let rank = format!("{alias}_rank");
+                (
+                        format!(
+                            "CASE WHEN {alias}.{column} IS NULL THEN NULL ELSE COALESCE({rank}.pos, {UNKNOWN_OPTION_RANK}) END"
+                        ),
+                        format!(
+                            "{value_join} LEFT JOIN (SELECT p.database_id, p.property_id, json_extract(o.value, '$.id') AS option_id, MIN(o.key) AS pos FROM db_properties p, json_each(p.config_json, '$.options') o WHERE p.property_type IN ('select', 'status') GROUP BY 1, 2, 3) {rank} ON {rank}.database_id = {alias}.database_id AND {rank}.property_id = {alias}.property_id AND {rank}.option_id = {alias}.{column}"
+                        ),
+                    )
             } else {
-                format!("{alias}.{column}")
+                (format!("{alias}.{column}"), value_join)
             };
-            (
-                expression,
-                format!(
-                    "LEFT JOIN db_values {alias} ON {alias}.database_id = m.database_id AND {alias}.note_id = m.note_id AND {alias}.property_id = ?"
-                ),
-                Some(property_id.clone()),
-            )
+            (expression, join_sql, Some(property_id.clone()))
         }
     };
     Ok(SortPlan {

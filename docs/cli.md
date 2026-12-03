@@ -35,12 +35,34 @@ cargo install --locked --path crates/amby-cli
 
 ## Commands
 
+`amby --help` or `amby help` opens the command index. Use
+`amby db --help`, `amby db set --help`, or `amby help search` for the
+arguments, options, and examples of a group or command. Use `--lang en` or
+`--lang ru` to choose the help and diagnostic language for that invocation.
+Interactive help uses color when supported. Set a nonempty `NO_COLOR` to
+disable it. Redirected and JSON help use plain text.
+
+Value-taking options accept `--flag VALUE` and `--flag=VALUE`. Use the latter
+for a value that starts with `--`, such as `--tag=--work`. A standalone
+`--` ends option parsing so the rest of the arguments are passed literally.
+Repeatable options are marked in command help. If you give `--vault` or
+`--file` more than once, the last path wins. MCP write access uses
+`--allow-write` for the whole vault or `--allow-write=FOLDER` for one folder.
+
 ```sh
 amby --vault /path/to/vault ls
 amby vault list
 amby vault use /path/to/vault
+amby vault current
+amby doctor --json
 amby ls Projects
 amby cat 'Projects/Meeting.md'
+amby view 'Projects/Meeting.md'
+amby view 'D:\Vault\Amby\Light novels.md'
+amby outline 'Projects/Meeting.md'
+amby section 'Projects/Meeting.md' 'Plan' | amby view -
+amby history list 'Meeting'
+amby history restore 'Meeting' 01JC0000000000000000000001 --dry-run
 amby search --json 'meeting agenda'
 amby search --tag work --property status=active --folder Projects
 amby links 'Meeting'
@@ -49,12 +71,54 @@ amby tags
 amby open 'Projects/Meeting.md'
 amby templates
 amby daily
+amby db list
+amby db rows Tasks --where "Status=To Do"
 ```
 
 Vault selection uses `--vault`, then `AMBY_VAULT`, then the CLI default from
 `vault use`, then the last vault recorded by the desktop app. `vault use` writes
 only the CLI preference in the desktop's per-user app data directory. Set
 `AMBY_APP_DATA_DIR` to use a separate settings directory, for example in tests.
+
+`vault current` prints just the resolved absolute vault path and a newline.
+Redirected output gives the path literally for shell scripts. Terminal output
+escapes invisible controls. With `--json`, read the path from `data.vault`.
+On Windows the path has no `\\?\` prefix (for example `C:\Notes`), so `cd` works
+in `cmd` and PowerShell; `vault use` and `doctor` print it the same way. A path
+that only works in the long form (260 characters or more, a trailing dot or
+space, or a device name) keeps the prefix.
+
+`doctor` reports the resolved vault, its selection source, the local desktop
+connection, enabled modules, index snapshot health and pending structural
+recovery. It checks the current state without creating a lease, rebuilding the
+index or resuming recovery. The JSON fields are:
+
+- `vault` and `source`, with `flag`, `environment`, `cliDefault`, or
+  `desktopLastOpened` identifying the selection.
+- `desktop.reachable`, `desktop.protocol` (`match`, `mismatch`, or `unknown`)
+  and `desktop.holdsLease`, which is null when status could not be confirmed.
+  An older desktop may be reachable while its protocol status is unknown.
+- `modules` with `databases`, `templates`, `daily`, `bundles` (Supernotes)
+  and `creative`. An unreadable workspace config gives null for each state.
+- `indexSnapshot` as `fresh` when the current snapshot can be used or
+  `fallback` when reads must use the vault files.
+- `pendingRecovery` as true when a structural journal exists, false when
+  absent, or null when its location cannot be inspected.
+
+`history list NOTE [--limit N]`, `history show NOTE VERSION` and
+`history restore NOTE VERSION [--dry-run]` browse and restore saved note
+versions. `list` and `show` are strictly read-only: they read committed history
+(including legacy per-file metadata) without creating locks, migrating
+manifests or touching unfinished journals. `list` prints the version ID, creation
+time, reason and size; redirected output gives the time in Unix milliseconds,
+a terminal shows it as a local `YYYY-MM-DD HH:MM`. `show` prints the version's exact
+UTF-8 bytes; `--json` returns `id`, `path` and `content`. Both `show` and
+`restore` verify that `VERSION` belongs to `NOTE` and return `notFound`
+otherwise. `restore` snapshots the current note first so the restore itself can
+be undone, preserves exact snapshot bytes, refuses while a structural operation
+is unfinished, and delegates through local IPC when desktop Amby holds the
+vault lease. An older desktop refusal stays final with `olderDesktop: true` and
+a compatibility hint.
 
 Use a vault-relative Markdown path, a note title, or an `amby-id` to name a note.
 An exact path disambiguates duplicate titles and IDs. The title is the Amby
@@ -73,6 +137,77 @@ so `статус` finds `Статус`. `--folder` keeps the notes inside one vi
 folder, and `--limit` caps the results (50 by default). A search needs a query or a
 filter.
 
+`view NOTE|- [--props] [--plain] [--mouse]` opens a full-screen, read-only Markdown viewer in an interactive
+terminal. Use the arrow keys or `j`/`k` to scroll, Page Up/Page Down or `b`/Space
+to page, Ctrl+U/Ctrl+D to move by half a page, and Home/End or `g`/`G` to jump
+to the start/end. Press `/` and enter a case-sensitive query to find and highlight
+text. Use `n`/`N` to move between matches. Ctrl+X, `q` or Escape exits, with
+`й` and Ctrl+Ч available on a Russian keyboard. The footer shows the visible
+line range and progress through the note.
+It accepts the same vault references as `cat`, an absolute Markdown path, or `-`
+to render UTF-8 Markdown from stdin (for example `amby section NOTE HEADING | amby view -`).
+An absolute path or `-` works without selecting a vault. If you pass `--vault` with
+an absolute path, the file must be visible inside that vault.
+`--props` shows frontmatter as an indented YAML block above the body.
+`--plain` prints the formatted note to the terminal (with colors) instead of
+opening the viewer. `--mouse` lets the mouse wheel scroll the viewer three lines
+per notch; it is off by default because capturing the mouse stops the terminal
+from selecting and copying text. Both switches only affect the interactive
+viewer, so redirected output is the same with or without them.
+Redirected output and `TERM=dumb` produce plain formatted text. Formatted output,
+including redirected `view`, replaces invisible Unicode format controls in the
+body with `�`. The interactive title escapes them visibly. A nonempty
+`NO_COLOR` disables Markdown colors. `--json` returns note metadata and source. For a
+standalone file the path is absolute (or `"-"` for stdin) and the ID is null if the file has no
+trusted Amby ID.
+
+`outline NOTE` lists ATX headings (`#`–`######`) outside frontmatter and fenced
+code blocks with 1-based line numbers (`line<TAB>### Heading` in text mode, or
+`path`, `headings`, `total` and `lines` in `--json`). A note without headings
+prints nothing when redirected and `No headings.` on a terminal. `section NOTE HEADING [--occurrence N]`
+prints the exact Markdown text of one heading section up to the next heading of
+the same or a higher level (case-insensitive, leading `#` optional). Both are
+strictly read-only and share `amby-core`'s rules with MCP (`get_outline` /
+`read_section`). A missing heading returns `headingNotFound` (exit 3); a repeated
+heading without `--occurrence N` returns `headingNotUnique` (exit 4).
+
+Tab-separated output keeps the same debug escapes for quotes, backslashes,
+control characters and nonprinting Unicode when redirected. On a terminal,
+single quotes, double quotes and backslashes are printed literally. Controls
+such as tabs, newlines and bidirectional markers inside fields stay escaped.
+Refusal details on stderr (options, candidates, current values) follow the same
+rule: readable on a terminal, escaped when stderr is redirected.
+When stdout is an interactive terminal (and `--json` is not set), `db rows`,
+`db show`, `prop list`, `info`, and `search` align their columns to the terminal
+width and lightly style headers and status pills (respecting `NO_COLOR` and
+`TERM=dumb`). Other commands with tab-separated output, such as `doctor`,
+`history list`, `outline`, `links` and `tags`, line up their columns with spaces
+on a terminal. Commands that print text verbatim (`cat`, `section`,
+`history show`, `db cat`, `db guide`, `completions`) never change it. Redirected
+or piped output always keeps the exact tab-separated format.
+
+## Shell completions
+
+Generate static completion scripts for commands, subcommands, and options from
+the CLI's command metadata:
+
+```sh
+# PowerShell (5.1 and 7+)
+amby completions powershell | Out-String | Invoke-Expression
+
+# Zsh
+eval "$(amby completions zsh)"
+
+# Bash
+eval "$(amby completions bash)"
+
+# Fish
+amby completions fish > ~/.config/fish/completions/amby.fish
+```
+
+`completions` does not require a vault. With `--json`, it returns `shell` and
+`script`.
+
 `open` asks the desktop app to navigate to the note through its regular vault
 activation and save flow. The CLI reports successful dispatch. Set
 `AMBY_DESKTOP_BIN` to the executable path for development builds. Installed
@@ -86,25 +221,44 @@ printf '# Meeting notes\n' | amby new 'Projects/Meeting'
 printf 'Decisions\n' | amby append 'Projects/Meeting.md'
 amby write 'Projects/Meeting.md' --file new-body.md --dry-run
 amby write 'Projects/Meeting.md' --file new-body.md
+amby edit 'Projects/Meeting.md'
+amby patch 'Projects/Meeting.md' --old 'Draft' --new 'Final' --dry-run
+amby patch 'Projects/Meeting.md' --old 'TODO' --new 'DONE' --all
 ```
 
-All three commands take UTF-8 from stdin or `--file`. A new note takes a
+`new`, `append` and `write` take UTF-8 from stdin or `--file`. A new note takes a
 vault-relative path in an existing folder, adds `.md` when needed, and creates
 a new `amby-id`. It fails if that path already exists or if the supplied source
-has an `amby-id`. Use `append` or `write` with a path, title, or ID for an
+has an `amby-id`. Use `append`, `write`, `edit` or `patch` with a path, title, or ID for an
 existing note. `append` begins on a new line when the source ends without one.
 `write` replaces the Markdown body and expects input without a frontmatter
 header. A complete existing envelope and BOM are kept byte for byte. Inserted
 lines use the original body’s line-ending convention, or the envelope’s
 convention when the body has no line endings.
 
+`edit NOTE [--dry-run]` opens the note's Markdown body in `$VISUAL` (or `$EDITOR`
+when `VISUAL` is unset) using a temporary `.md` file, then commits through the
+same writer as `write`: untouched frontmatter and BOM stay byte-identical, no-op
+edits write nothing and take no snapshot, non-zero editor exits abort without
+writing (`editorFailed`), and concurrent edits on disk are refused with
+`revisionConflict` (exit 6).
+
+`patch NOTE --old TEXT [--new TEXT | --file PATH] [--all] [--dry-run]` replaces
+an exact body fragment (never frontmatter) using the same rules as MCP
+`edit_note`. When neither `--new` nor `--file` is passed, replacement text is
+read from stdin. An empty `--new=` deletes the matched fragment. Line endings
+follow the note's own convention. Missing fragments return `textNotFound`
+(exit 3); multiple matches require `--all` or return `textNotUnique` (exit 4).
+`--json` adds `replacements` alongside the standard edit fields.
+
 A changed existing note gets a byte-exact history snapshot before publication,
 including when automatic history is disabled. CLI snapshots carry `cli-edit`.
 A no-op creates no snapshot. `--dry-run` prints a unified diff and creates
 neither notes nor metadata. A new note’s confirmed write generates its own ID.
 When desktop Amby is open, an edit from the CLI arrives as an external change.
-The normal conflict flow protects unsaved edits. A conflicting write returns
-`revisionConflict` so the caller can read the latest bytes and retry.
+The normal conflict flow protects unsaved edits. A conflicting `write` returns
+`revisionConflict` so the caller can read the latest bytes and retry; `append`
+[repeats itself](#several-commands-at-once).
 
 ## Templates and daily notes
 
@@ -173,6 +327,167 @@ accepts value edits and deletions in its header (no ID is added) but not styling
 renames, which are keyed by the ID. A vault whose properties Amby has not yet
 migrated is read-only until the desktop opens it once. When desktop Amby has the
 vault open, property writes run in the app, which refreshes its properties panel.
+
+On a row of a database, a property of that database takes only values it accepts: an
+option is matched in any case and stored by its name, and one the property does not have
+returns `unknownOption` with the list, writing nothing. `--type` does not skip the check.
+Such an edit does not need the property groups, so it works in a vault the desktop has
+not opened yet. Other notes and other properties are not checked.
+
+## Databases
+
+```sh
+amby db list
+amby db show Tasks
+amby db guide Tasks
+amby db cat Tasks 3f9a1c
+amby db view Tasks 3f9a1c --props
+amby db append Tasks 3f9a1c --file progress.txt
+amby db rows Tasks --where "Status!=Done" --where "Labels=characters" --sort "Status" --limit 100
+amby db new Tasks "Fix the helmet" --set "Status=To Do" --set "Labels=characters" --set "Labels=props"
+amby db new Tasks "Fix the helmet" --template "Bug" --dry-run
+amby db set Tasks "Fix the helmet" Status "In Progress" --if "To Do"
+amby db set Tasks "Fix the helmet" Status "In Progress" --if "To Do" --also "Session=agent-7"
+amby db append Tasks 3f9a1c --file progress.txt --only-if "Session=agent-7"
+amby db set Tasks "Fix the helmet" Labels characters props
+amby db set Tasks "Fix the helmet" Session
+amby db link Tasks "Fix the helmet" Epic "Launch"
+amby db link Tasks "Fix the helmet" "Depends on" "Miner work clothes" 3f9a1c
+amby db create . Tasks --kind task-board
+amby db create Projects Notes --dry-run
+amby db view add Tasks "By person" --layout board --group Assignee
+```
+
+These commands work on any database of the vault, in a vault the desktop has never opened,
+and use double quotes, which work the same in sh, PowerShell and cmd. They need the Databases
+module (Settings → Modules); without it every one of them returns `moduleDisabled`. Each
+checks what it is given before it writes, and a refusal changes nothing.
+
+`db create PARENT NAME [--kind empty|task-board]` makes a database in a folder (`.` is the vault
+root; the folder must exist and `NAME` must be free). `task-board` is the ready board of
+[MCP](mcp.md#ready-databases-and-views) with its English names; `--kind` other than these two is a
+usage error (exit 2). `db view add DB NAME [--layout table|board|list|gallery|chart] [--group NAME]`
+adds a view (`table` by default); a group that is not a Select or Status property is `invalidGroup`
+(exit 2) and an unknown one `propertyNotFound` (3). Both take `--dry-run`, print one line
+(`name`, folder or layout, ID) and need the Databases module.
+
+Names are looked up in one place for the CLI, MCP and the AI panel. A database (`DB`) is its
+ID, its title in any case, or its folder (`./Tasks` for the folder from the vault root, when
+two databases share a title). A row (`ROW`) is its ID, its path, its title in any case, or its
+short handle: the last 6 characters of its ID, which `rows` prints first and which a rename
+keeps. A property (`NAME`) is its ID or name in any case. An option is its ID, name or former
+name in any case and script. Several matches are an error that lists the candidates
+(`ambiguousNote`, `ambiguousDatabase`, `ambiguousProperty`).
+
+- `list` prints each database's title, folder and ID. `show DB` prints its properties with
+  their types and options; a relation's target is part of the `--json` output.
+- `guide DB` prints instructions for an agent that works in the database: plain Markdown under 40
+  lines, in English whatever the language of the names, which are quoted as they are. It is the text
+  of "Copy instructions for an agent" in the app (one function in `amby-core`) and is meant to be
+  pasted into a project's `AGENTS.md`. It is a read: nothing is written. The commands in it name the
+  database by its ID and a row by `HANDLE` (so in a wrong vault every command fails with `notFound`, and no note of the
+  same title elsewhere is reached; only `db new` takes a `"TITLE"`), and the vault only by its folder name (`--vault PATH` or `AMBY_VAULT` chooses it;
+  no path of the machine is in the text). The workflow is the Status property that groups the first
+  board view that groups by one, else the only Status property; its roles come from the groups of
+  its options (first to do is the start, first in progress is working, the last in progress is
+  review when it differs, the done group is never set by the agent). A role that does not exist drops
+  its lines; a database without a workflow gets the general commands (`rows`, `set --if`, `append`,
+  `new`). A name a shell or the `NAME=VALUE` grammar could misread (a quote, backtick, `$`, `\`,
+  `%`, `!`, `=`, `:`, a leading `-` or space, a control character, over 60 characters, or one that
+  another name equals in any case) is given by its ID in the commands. `--json` has `databaseId`,
+  `name`, `path` and `text`. It takes no other option.
+- `cat DB ROW` prints the text of a row's note and `append DB ROW [--file PATH] [--dry-run]` adds stdin
+  or the file to its end. `ROW` is named as in `set` (ID, path, title, handle; the same refusals and
+  candidates). They resolve the row to its path and ID once, then run the same code as `amby cat` and
+  `amby append` (the retry after a conflict, the diff of `--dry-run`, `--json`, the exit codes), and
+  the write is refused with `notFound` if the note at that path no longer has that ID. Use `--file`
+  with a UTF-8 file: Windows PowerShell 5.1 pipes non-ASCII text to a program as `?`.
+- `view DB ROW [--props] [--plain] [--mouse]` opens the same row note in the Markdown viewer. It uses
+  the same row selection, interactive keys, formatted redirect and `--json`
+  source output as `view NOTE`.
+- `rows DB` prints one row per line: the handle, the title and then a `NAME=value` field for each
+  filled cell, all tab-separated and escaped like the other commands (a list is `a, b`).
+  `--where "NAME=VALUE"` and `--where "NAME!=VALUE"` filter, and every condition must hold; a
+  multi-select repeated as `--where "Labels=a" --where "Labels=b"` needs both. A condition is split
+  at its first `=` (at `!=` when the `!` comes right before it), so a value may contain `=`.
+  A name with an `=` is given by its ID. `NAME=` with nothing after it means an empty cell and
+  `NAME!=` a filled one. An option that does not exist is an error, not an empty list, and
+  `!=` is refused for a multi-select and a relation. `--sort "NAME"` or `--sort "NAME:desc"`
+  orders (by `title` too); options sort in their own order. `--limit N` is 50 by default and
+  at most 1000; the command follows the pages itself. When more rows match, the text ends with a
+  line starting with `#` that says so, and `--json` has `"truncated": true` with `totalCount`.
+  `--json` returns `database`, `rows` (with `noteId`, `handle`, `title`, `path`, `revision`,
+  `display` and `values`), `totalCount` and `truncated`.
+- `new DB TITLE` writes the row and all its values as one file, so the row never exists half
+  set. A value of `--set "NAME=VALUE"` is plain: an option name, a number, `true` or `false`, a
+  date or text. A Multi-select repeats `--set` to add values; any other type must be given once.
+  The database's default options and its default template apply, `--template NAME` picks a
+  template by name (the exact name first, then any case; an unknown or ambiguous name lists the
+  names), and `--set` wins over both. `--set "NAME="` leaves a cell empty, also where there is a
+  default. A relation is not set here: the error points to `db link`. A bad value, an unknown
+  property or template creates nothing. A title the database already has (trimmed, any case, any
+  script) returns `rowExists` with the existing row's handle and path, so a retry after a lost
+  answer does not make a second row; `--duplicate` creates another. The check and the creation
+  happen under one hold of the vault, so six identical commands at once create one row. Unlike
+  `new` for a note, the output is the new row's handle, title and values; `--json` has `path`,
+  `noteId` and `revision` too.
+- `set DB ROW NAME [VALUE]...` changes one cell. No value clears it; several values are only for a
+  multi-select. Without `--if` the command reads the cell first and writes only if it still holds
+  what it read, so a change by someone else in between is `valueChanged`, never overwritten.
+  `--if "OLD"` writes only when the cell holds `OLD` now, so two agents cannot both take one task;
+  `--if ""` means an empty cell, and for a multi-select repeat it (`--if a --if b`, in any order).
+  The refusal carries `property` and `current`. `--json` returns `from`, `to` and the row.
+- `set DB ROW NAME --file PATH` takes one value from a UTF-8 file. For example,
+  `amby db set Tasks "Fix the helmet" Details --file details.txt` stores multiline
+  text without relying on the shell to pass it as an argument. An optional UTF-8 BOM
+  is treated as an encoding marker. The value uses the usual property type and
+  guards. The encoded mutation must fit within 32 KiB.
+- `set ... --also "NAME=VALUE"` (repeatable) writes more plain values of the same row in the same single
+  publication, all or nothing, under the same hold of the vault; a relation is `relationValue`, a property
+  given twice `repeatedProperty`, a wrong option `unknownOption`. `--only-if "NAME=VALUE"` (repeatable,
+  `NAME=` means an empty cell) on `set` and `append` adds guards on other cells of the row: unless every
+  one holds now, the command is refused with `valueChanged` (the property and what it holds), an option
+  that does not exist is `unknownOption`, and nothing is written. For `set` the guard is compared under
+  the lease like `--if`; for `append` it is compared with the exact text the commit verifies, again on
+  every retry. They are usage errors on any other command. Used together they bind a taken task to the
+  agent that took it (`--also "Session=AGENT"`, then `--only-if "Session=AGENT"`): a catch for
+  mistakes, not access control, since a command without `--only-if` is not checked and a person's
+  plain change in the app is not limited. With either option the request is sent as the mutation kind
+  `setDatabaseCells`, so an older desktop refuses it unread instead of ignoring a guard.
+- `link DB ROW NAME [TARGET]...` replaces the targets of a relation, in both directions and with
+  the same journal as the app. Each `TARGET` is a row of the related database. No target unlinks.
+  A relation's maximum is respected (`tooManyRelationTargets`), and a row that changed since the
+  command read it is `revisionConflict`, not forced.
+- `delete DB ROW [--dry-run]` moves the row's note to the system trash. The
+  command resolves the database and row before writing, then uses their IDs
+  through the same checks as MCP. `--dry-run` lists the affected paths.
+  `--json` returns `path`, `affectedPaths`, `destination` and `dryRun`.
+  If the open desktop refuses the request as unreadable, the CLI reports its
+  error and a compatibility hint. It sends the deletion only once.
+- `--dry-run` (for `new`, `set`, `link` and `delete`) writes nothing, not even service files, and prints what
+  would happen with the same refusals as the real run. Its `new` line has `-` instead of a handle.
+
+A stored value the property cannot read completely (a list in a Status, `[1, 2]` or a repeated item in a Multi-select, a date mapping with a part that is not text, `1.50` in a Text, `three` in a Number, a mapping in a
+Select) is never an empty cell. `rows` shows it as it is written. `set` without `--if` refuses it with
+`unreadableValue` and the raw `current`; a plain value is replaced by naming it (`--if three`), and a
+list or mapping is fixed in Amby. `--if ""` and MCP `expectedValue: null` never match it
+(`valueChanged`). `prop set`, `bulk set` and MCP `set_property` on a database row still replace a plain
+unreadable value but refuse an unreadable list or mapping with `unreadableValue`. A property whose name
+is reserved (`amby-...`) or is not a header key cannot be written by `new` or `set`
+(`unwritableProperty`); set it in Amby. A title that starts with `-` needs `--` before it:
+`amby db new Tasks -- "-dash"`.
+
+A Status that has options is never empty: clearing it (`db set ... Status` with no value, `--also "Status="`, `db new --set "Status="`, `prop set` or `prop delete` of it on a database row, `bulk` property edits) is refused with `statusRequired`, exit code 2, naming the property and the `default` option a row without a value reads as; nothing is written. A row without a stored Status reads as that default everywhere (`db rows`, `--where`, `--sort`, `--if`, `--only-if`) and its file is not rewritten. `db new` writes the default once when nothing else gives the value.
+
+A refusal says what to do: `unknownOption` has `property` and `options`, `propertyNotFound` has
+`properties`, `unknownTemplate` and `ambiguousTemplate` have `templates`, `valueChanged` has
+`property` and `current`, `rowExists` has `existing` (`noteId`, `handle`, `title`, `path`),
+`ambiguousNote` and `ambiguousDatabase` have `candidates`. The same lines are on stderr in
+readable text, in English or Russian; the first line ends with the stable code in brackets
+(`The cell does not hold the value you expected. ... [valueChanged]`), so what the guide and these
+documents say about a code can be found. JSON and exit codes are unchanged, and no tool of Amby parses
+this text. Put `--` before a value that starts with `-`.
+Writes wait for the vault like the other commands ([Several commands at once](#several-commands-at-once)).
 
 ## Links, orphans and note info
 
@@ -253,6 +568,20 @@ to that app instance through a [local connection](cli-ipc.md) for the same
 user and profile. If Amby holds the lease for a vault that is no longer active,
 switch to that vault or close the app before running a structural write.
 
+## Several commands at once
+
+Several people, scripts and agents can work in one vault. A command that needs the
+vault's lease (structural operations, `delete`, `prop`, `bulk`, database and workshop
+tools) waits up to 10 seconds for the command before it, then returns `vaultBusy`.
+`AMBY_LOCK_WAIT_MS` changes the wait; `0` does not wait. A bulk edit waits once, not
+for every note. While the lease is taken, the CLI also asks the desktop, which may hold
+it; a desktop with another vault open does not end the wait. A request whose answer was
+lost is never sent again. If the desktop answers that it cannot read a request (`invalidArguments`, `desktopProtocolVersion`: an older Amby with another vault open), a `db set` (it always carries its guard, also with `--also` or `--only-if`) and a `db new` without `--duplicate` are asked again while the lease is taken, and nothing else is ([local protocol](cli-ipc.md#older-desktop)).
+
+`append` adds its text again after a concurrent change, within the same time, because
+nothing was published. `write` returns `revisionConflict`: it would replace text it was
+not written against.
+
 `delete` moves a note, bundle or folder to the operating system's trash, where it
 can be restored. A note inside a bundle takes the whole bundle. `delete --dry-run`
 lists the item and the notes it would remove. The CLI never deletes permanently: if
@@ -290,6 +619,14 @@ reports every one.
 
 `--json` emits one object on stdout. A success has `data`. An error has a stable
 `error.code` and a list of relative `error.candidates` when the note is ambiguous.
+Help returns its plain text in `data.usage` and gives the selected group or
+command in `data.command` when applicable.
+
+Parser refusals use exit code 2 and `error.code: "usage"`. The error includes
+`reason` (for example `missingFlagValue`, `duplicateFlag`, or `wrongArity`),
+`command`, and the invocation to get `help`. It includes the offending `flag`
+or command `word` when applicable, plus a `suggestion` for a close typo.
+`unknownOption` also has `error.property` and `error.options`; the other [database](#databases) refusals have the detail they list.
 
 ```json
 {
@@ -299,22 +636,40 @@ reports every one.
 }
 ```
 
-| Exit | Meaning                                               |
-| ---- | ----------------------------------------------------- |
-| 0    | Success                                               |
-| 1    | Read, preferences, desktop dispatch or output failure |
-| 2    | Invalid invocation or missing vault                   |
-| 3    | Vault, note, folder or property absent                |
-| 4    | More than one note or header key matches              |
-| 5    | The requested path is outside the visible vault       |
-| 6    | Path collision or conflicting edit                    |
-| 7    | Vault is busy or automatic recovery could not finish  |
-| 8    | A bulk edit ran, but some notes failed                |
+| Exit | Meaning                                                                   |
+| ---- | ------------------------------------------------------------------------- |
+| 0    | Success                                                                   |
+| 1    | Read, preferences, desktop dispatch or output failure                     |
+| 2    | Invalid invocation, missing vault or a value that does not fit            |
+| 3    | Vault, note, row, database, template, property, heading or text absent    |
+| 4    | More than one note, row, database, template, key, heading or text matches |
+| 5    | The requested path is outside the visible vault                           |
+| 6    | Path collision, existing row title, changed value or conflicting edit     |
+| 7    | Vault is busy or automatic recovery could not finish                      |
+| 8    | A bulk edit ran, but some notes failed                                    |
 
 Without `--json`, `cat` emits the original UTF-8 bytes, including the BOM, line
 endings and any final newline. Other commands emit human-readable text.
-Terminal help and errors support English and Russian through the locale
-environment.
+
+### CLI language
+
+Terminal help, errors and viewer hints support English and Russian. The CLI
+uses the first available source in this order.
+
+1. The global `--lang en|ru` option, for example `amby --lang ru --help`.
+2. The `AMBY_LANG` environment variable set to `en` or `ru`.
+3. Session overrides `LC_ALL` then `LC_MESSAGES`.
+4. The desktop interface preference `prefs.language` in the app-data
+   `settings.json`.
+5. The `LANG` environment variable.
+6. On Windows, the user interface language, then the regional locale if the
+   interface language is unsupported.
+7. English.
+
+Empty POSIX locale variables are skipped. A non-empty POSIX locale such as `C`
+or `de_DE` selects English. An invalid `AMBY_LANG` or an unavailable desktop
+preference lets resolution continue. CLI language selection never writes
+desktop settings.
 
 ## MCP
 

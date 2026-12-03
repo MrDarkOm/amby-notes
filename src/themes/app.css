@@ -21,104 +21,6 @@
   user-select: none;
 }
 
-.amby-pdf-export-root {
-  position: fixed;
-  top: 0;
-  left: -100000px;
-  width: 794px;
-  --amby-pdf-scale: 1;
-  padding: 64px 72px;
-  color-scheme: light;
-  color: #1a1a1a;
-  background: #ffffff;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
-  --background: 0 0% 100%;
-  --foreground: 240 10% 3.9%;
-  --muted: 240 4.8% 95.9%;
-  --muted-foreground: 240 3.8% 46.1%;
-  --border: 240 5.9% 90%;
-  --note-surface: #ffffff;
-  --editor-bg: #ffffff;
-  --editor-fg: #1a1a1a;
-  --editor-heading: #111111;
-  --editor-heading-h2: #1f1f23;
-  --editor-heading-h3: #2e2e35;
-  --editor-heading-h4: #3f3f46;
-  --editor-heading-muted: #52525b;
-  --editor-strong: #111111;
-  --editor-em: #52525b;
-  --editor-del: #71717a;
-  --code-bg: #f4f4f5;
-  --code-fg: #6d28d9;
-  --code-border: #e4e4e7;
-  --pre-bg: #fafafa;
-  --pre-border: #e4e4e7;
-  --pre-fg: #18181b;
-  --blockquote-fg: #374151;
-  --rule-color: #d4d4d8;
-  --table-header-bg: #f4f4f5;
-  --table-header-fg: #1f1f23;
-  --table-border: #d4d4d8;
-  --table-cell-border: #e4e4e7;
-  --table-row-even: #fafafa;
-}
-
-.amby-pdf-export-title {
-  margin: 0 0 1.5rem;
-  color: #111111;
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
-}
-
-@media print {
-  @page {
-    margin: 18mm;
-  }
-
-  body.amby-exporting-pdf > :not(.amby-pdf-export-root--active) {
-    display: none !important;
-  }
-
-  html,
-  body {
-    overflow: visible !important;
-    color: #1a1a1a !important;
-    background: #ffffff !important;
-  }
-
-  .amby-pdf-export-root {
-    position: static;
-    display: block;
-    width: auto;
-    padding: 0;
-    zoom: var(--amby-pdf-scale);
-  }
-
-  .amby-pdf-export-root .amby-tiptap {
-    min-height: 0;
-    padding-bottom: 0;
-  }
-
-  .amby-pdf-export-root pre,
-  .amby-pdf-export-root blockquote,
-  .amby-pdf-export-root table,
-  .amby-pdf-export-root img {
-    break-inside: avoid;
-  }
-
-  .amby-pdf-export-root h1,
-  .amby-pdf-export-root h2,
-  .amby-pdf-export-root h3,
-  .amby-pdf-export-root h4,
-  .amby-pdf-export-root h5,
-  .amby-pdf-export-root h6 {
-    break-after: avoid;
-  }
-}
-
 /* Where a dragged database row or card would land. */
 .database-row-drop-before {
   box-shadow: inset 0 2px 0 hsl(var(--primary)) !important;
@@ -3301,7 +3203,7 @@ body:has(header [data-pane-edge-aligned] > div:first-child > [data-active-tab]:f
   outline: none;
 }
 
-.amby-tab-item:focus-visible {
+html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
   box-shadow: 0 0 0 2px hsl(var(--ring));
 }
 
@@ -3364,19 +3266,21 @@ body:has(header [data-pane-edge-aligned] > div:first-child > [data-active-tab]:f
 /* In dark themes the rail sits on a lighter workspace. Make the selected
    button read as a pressed surface instead of letting it blend into the rail. */
 html.dark .amby-activity-button:hover:not([data-active="true"]) {
+  border-color: transparent;
   background: color-mix(in srgb, var(--note-surface) 80%, #000);
 }
 
 html.dark .amby-activity-button[data-active="true"] {
+  border-color: transparent;
   color: color-mix(in srgb, hsl(var(--foreground)) 58%, hsl(var(--muted-foreground)));
   background: color-mix(in srgb, var(--note-surface) 80%, #000);
   box-shadow:
-    inset 0 2px 4px rgb(0 0 0 / 46%),
-    inset 0 -1px 0 rgb(255 255 255 / 10%),
-    0 0 0 1px rgb(0 0 0 / 24%);
+    inset 0 1px 2px rgb(0 0 0 / 38%),
+    inset 0 0 0 1px rgb(255 255 255 / 6%);
 }
 
 html.dark .amby-activity-button[data-active="true"]:hover {
+  border-color: transparent;
   color: color-mix(in srgb, hsl(var(--foreground)) 64%, hsl(var(--muted-foreground)));
   background: color-mix(in srgb, var(--note-surface) 94%, #fff);
 }
@@ -3832,10 +3736,31 @@ body {
   outline: none;
 }
 
-/* Keyboard focus on a control without its own focus style gets the accent ring, so the
-   dock, tabs and toolbars show where focus is. Mouse clicks do not match :focus-visible.
-   Zero specificity: any component `outline-none` / ring class still wins. */
-:where(button, a[href], summary, [role="button"], [role="tab"], [role="switch"]):focus-visible {
+/* Suppress colored focus outlines/rings on interactive controls unless the user explicitly
+   navigated with Tab (`data-keyboard-nav="true"`). Chromium/WebView2 otherwise matches
+   `:focus-visible` after typing, Escape, or programmatic focus restoration on menu close. */
+html:not([data-keyboard-nav="true"])
+  :where(
+    button,
+    a[href],
+    summary,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="treeitem"],
+    [role="menuitem"],
+    [role="option"],
+    [data-slot="scroll-area-viewport"],
+    [tabindex]:not(input):not(textarea):not([contenteditable="true"])
+  ):is(:focus, :focus-visible) {
+  outline: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+/* Tab-driven keyboard focus on a control without its own focus style gets the accent ring,
+   so the dock, tabs and toolbars clearly show focus during keyboard navigation. */
+html[data-keyboard-nav="true"]
+  :where(button, a[href], summary, [role="button"], [role="tab"], [role="switch"]):focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 1px;
 }
@@ -5332,8 +5257,6 @@ button.amby-creative-gallery-create-card:hover {
   background: hsl(var(--foreground) / 0.35);
 }
 
-/* Sync: the sheet with the recovery code. Hidden on screen. While the page is printed the
-   recovery step puts `sync-printing` on <html>, and then only this sheet is shown. */
 /* The comparison of two versions of a note (sync conflicts): the note is drawn read only, the blocks
    that differ are marked. */
 .compare-note .ProseMirror {
@@ -5360,43 +5283,6 @@ button.amby-creative-gallery-create-card:hover {
 /* The stripe and the tint of a card come from its level (notices/notice-level.tsx), not from whether it
    opens the stack by itself. */
 
-.sync-print-sheet {
-  display: none;
-}
-
-@media print {
-  html.sync-printing body * {
-    visibility: hidden;
-  }
-
-  html.sync-printing .sync-print-sheet,
-  html.sync-printing .sync-print-sheet * {
-    visibility: visible;
-  }
-
-  html.sync-printing .sync-print-sheet {
-    display: block;
-    position: fixed;
-    inset: 0;
-    padding: 24mm 20mm;
-    background: #fff;
-    color: #000;
-  }
-
-  html.sync-printing .sync-print-sheet h1 {
-    margin: 0 0 8mm;
-    font-size: 20pt;
-  }
-
-  html.sync-printing .sync-print-sheet .sync-print-code {
-    margin: 10mm 0;
-    font-family: var(--font-mono);
-    font-size: 18pt;
-    letter-spacing: 0.08em;
-    word-break: break-all;
-  }
-}
-
 .amby-activity-button[data-sync-state] {
   --amby-sync-color: hsl(var(--muted-foreground));
 }
@@ -5420,11 +5306,13 @@ button.amby-creative-gallery-create-card:hover {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--amby-sync-color);
-  opacity: 0.8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  color: var(--amby-sync-color);
+  opacity: 0.85;
   pointer-events: none;
 }
 .amby-sync-badge[data-sync-state="checking"] {
@@ -6993,4 +6881,28 @@ button.amby-creative-gallery-create-card:hover {
   color: var(--editor-placeholder, hsl(var(--muted-foreground)));
   cursor: text;
   user-select: none;
+}
+
+/* Database side & center peek: GPU-composited containment and shadow; motion lives in motion/react. */
+.amby-peek-side {
+  contain: layout paint style;
+  will-change: transform;
+  box-shadow: -6px 0 18px rgba(0, 0, 0, 0.18);
+}
+
+.amby-peek-side[data-closing="true"] {
+  pointer-events: none;
+}
+
+.amby-peek-center {
+  contain: layout paint style;
+  will-change: transform, opacity;
+}
+
+.amby-peek-center[data-closing="true"] {
+  pointer-events: none;
+}
+
+.amby-peek-backdrop[data-closing="true"] {
+  pointer-events: none;
 }
