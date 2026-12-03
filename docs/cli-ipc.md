@@ -67,6 +67,24 @@ journal was resumed and `false` when there was no structural journal. An error
 uses `{"Err":"code"}` in the result. The CLI converts these frames to its usual
 [command output and exit codes](cli.md#json-and-exit-codes).
 
+The additive read-only `status` action reports whether the desktop holds a
+lease for the requested canonical vault. It returns
+`{"Ok":{"kind":"status","value":{"holdsLease":true}}}` when the existing
+desktop reservation is held, and false otherwise, including with no open
+vault. The request creates no reservation and performs no recovery. Its
+response timeout is five seconds. An older desktop can return
+`invalidArguments`; `amby doctor` reports that endpoint as reachable with
+unknown protocol status.
+
+The additive `restoreVersion` action carries `path` (vault-relative) and `id`
+(version ULID) for `amby history restore`. The desktop verifies that the
+snapshot belongs to `path`, snapshots the current bytes first, writes the
+restored bytes atomically, refreshes the index without assigning IDs and
+returns `{"Ok":{"kind":"restoreVersion","value":{...}}}`. Because restoring a
+version is not repeatable after an unread answer, an older desktop refusal
+(`invalidArguments` or `desktopProtocolVersion`) stays final with a
+compatibility hint (`olderDesktop: true` in `--json`).
+
 `vaultNotActive` means nothing was executed, so the CLI may ask again, at most once a
 second, while it [waits for the lease](cli.md#several-commands-at-once); when the wait
 ends it reports `vaultBusy`. After any other answer, or none, it does not ask again.

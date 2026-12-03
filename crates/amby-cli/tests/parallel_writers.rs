@@ -41,6 +41,7 @@ fn run(vault: &Vault, wait_ms: u64, args: &[&str], input: &str) -> Output {
         .env("AMBY_APP_DATA_DIR", &vault.home)
         .env("AMBY_LOCK_WAIT_MS", wait_ms.to_string())
         .env("LANG", "en_US.UTF-8")
+        .env_remove("AMBY_LANG")
         .env_remove("LC_ALL")
         .env_remove("LC_MESSAGES")
         .args(["--json", "--vault"])

@@ -162,6 +162,7 @@ fn read_legacy_metadata(root: &Path) -> Vec<SnapshotMetadata> {
     };
     entries
         .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
         .filter(|entry| {
             entry
                 .path()
@@ -248,39 +249,54 @@ fn write_manifest(root: &Path, manifest: &HistoryManifest) -> Result<(), String>
     )
 }
 
-fn read_or_migrate_manifest(root: &Path) -> Result<HistoryManifest, String> {
+fn read_manifest(root: &Path) -> Result<Option<HistoryManifest>, String> {
     match fs::read(manifest_path(root)) {
         Ok(raw) => {
             let manifest: HistoryManifest = serde_json::from_slice(&raw)
                 .map_err(|error| format!("History manifest is corrupted: {error}"))?;
             validate_manifest(&manifest)?;
-            Ok(manifest)
+            Ok(Some(manifest))
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            if !root.exists() {
-                return Ok(HistoryManifest::default());
-            }
-            // Versions written before DATA-01 stored one JSON document per
-            // snapshot. Scan it once, then make subsequent reads O(1) with
-            // respect to metadata files.
-            let mut snapshots = read_legacy_metadata(root)
-                .into_iter()
-                .filter(|metadata| {
-                    validate_metadata(metadata).is_ok()
-                        && snapshot_data_path(root, &metadata.id).is_file()
-                })
-                .collect::<Vec<_>>();
-            snapshots.sort_by_key(|snapshot| snapshot.created_at_ms);
-            snapshots.dedup_by(|left, right| left.id == right.id);
-            let manifest = HistoryManifest {
-                version: HISTORY_FORMAT_VERSION,
-                snapshots,
-            };
-            write_manifest(root, &manifest)?;
-            Ok(manifest)
-        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.to_string()),
     }
+}
+
+fn legacy_manifest(root: &Path) -> HistoryManifest {
+    let mut snapshots = read_legacy_metadata(root)
+        .into_iter()
+        .filter(|metadata| {
+            validate_metadata(metadata).is_ok() && snapshot_data_path(root, &metadata.id).is_file()
+        })
+        .collect::<Vec<_>>();
+    snapshots.sort_by_key(|snapshot| snapshot.created_at_ms);
+    snapshots.dedup_by(|left, right| left.id == right.id);
+    HistoryManifest {
+        version: HISTORY_FORMAT_VERSION,
+        snapshots,
+    }
+}
+
+fn read_or_migrate_manifest(root: &Path) -> Result<HistoryManifest, String> {
+    if let Some(manifest) = read_manifest(root)? {
+        return Ok(manifest);
+    }
+    if !root.exists() {
+        return Ok(HistoryManifest::default());
+    }
+    // Older versions stored one JSON document per snapshot. Persist the
+    // import so later reads do not need to scan every metadata file.
+    let manifest = legacy_manifest(root);
+    write_manifest(root, &manifest)?;
+    Ok(manifest)
+}
+
+/// Read committed history without creating locks, migrating data or repairing journals.
+fn manifest_read_only(vault: &Path) -> Result<HistoryManifest, String> {
+    let file = format!(".amby/{HISTORY_DIR}/{MANIFEST_FILE}");
+    let path = crate::paths::confine_rel_no_symlinks(vault, &file)?;
+    let root = path.parent().ok_or("History path is unavailable")?;
+    Ok(read_manifest(root)?.unwrap_or_else(|| legacy_manifest(root)))
 }
 
 fn recover_interrupted_cleanup(root: &Path, manifest: &HistoryManifest) -> Result<(), String> {
@@ -807,6 +823,18 @@ fn snapshot_before_write_with_id(
 pub fn list_snapshots(vault: &Path, source: &Path) -> Result<Vec<SnapshotEntry>, String> {
     let relative = source_relative(vault, source)?;
     let (_lock, manifest) = open_history(vault)?;
+    Ok(snapshots_for_source(manifest, &relative))
+}
+
+pub(crate) fn list_snapshots_read_only(
+    vault: &Path,
+    source: &Path,
+) -> Result<Vec<SnapshotEntry>, String> {
+    let relative = source_relative(vault, source)?;
+    Ok(snapshots_for_source(manifest_read_only(vault)?, &relative))
+}
+
+fn snapshots_for_source(manifest: HistoryManifest, relative: &str) -> Vec<SnapshotEntry> {
     let mut snapshots = manifest
         .snapshots
         .into_iter()
@@ -814,7 +842,21 @@ pub fn list_snapshots(vault: &Path, source: &Path) -> Result<Vec<SnapshotEntry>,
         .map(SnapshotEntry::from)
         .collect::<Vec<_>>();
     snapshots.sort_by_key(|snapshot| std::cmp::Reverse(snapshot.created_at_ms));
-    Ok(snapshots)
+    snapshots
+}
+
+pub(crate) fn read_note_snapshot(vault: &Path, source: &Path, id: &str) -> Result<Vec<u8>, String> {
+    let relative = source_relative(vault, source)?;
+    let metadata = manifest_read_only(vault)?
+        .snapshots
+        .into_iter()
+        .find(|snapshot| snapshot.id == id && snapshot.source_path == relative)
+        .ok_or("Snapshot does not belong to this note")?;
+    let file = format!(".amby/{HISTORY_DIR}/{id}.snapshot");
+    let path = crate::paths::confine_rel_no_symlinks(vault, &file)?;
+    let bytes = fs::read(path).map_err(|error| error.to_string())?;
+    validate_snapshot_bytes(&metadata, &bytes)?;
+    Ok(bytes)
 }
 
 /// Amby renamed or moved these files: their versions follow them (CORE-03). History is kept by the

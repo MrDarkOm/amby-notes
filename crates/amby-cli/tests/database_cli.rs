@@ -23,6 +23,127 @@ struct Board {
     epics: String,
 }
 
+#[test]
+fn db_view_formats_the_resolved_row_and_can_show_properties() {
+    let board = Board::new();
+    let path = board.vault.root.join("Tasks/Read me.md");
+    let content = format!(
+        "\u{feff}---\r\namby-id: {}\r\ncustom: value\r\n---\r\n# Read me\r\n",
+        ulid(48)
+    );
+    fs::write(&path, &content).unwrap();
+    let view = board.vault.run(&["db", "view", "Tasks", "Read me"]);
+    assert!(view.status.success(), "{view:?}");
+    assert_eq!(view.stdout, "▸ Read me\n".as_bytes());
+    let view = board
+        .vault
+        .run(&["db", "view", "Tasks", "Read me", "--props"]);
+    assert!(view.status.success(), "{view:?}");
+    let properties = String::from_utf8(view.stdout).unwrap();
+    assert!(
+        properties.ends_with("    custom: value\n\n▸ Read me\n"),
+        "{properties}"
+    );
+    let envelope = board
+        .vault
+        .ok(&["db", "view", "Tasks", "Read me", "--props"]);
+    assert_eq!(envelope["content"], content);
+    assert_eq!(fs::read(path).unwrap(), content.as_bytes());
+}
+
+#[test]
+fn db_delete_previews_by_handle_and_refuses_ambiguous_titles() {
+    let board = Board::new();
+    board.row(49, "Same", &[]);
+    let second = board.vault.root.join("Tasks/Second.md");
+    fs::write(
+        &second,
+        format!("---\namby-id: {}\n---\n# Same\n", ulid(50)),
+    )
+    .unwrap();
+    let before = snapshot(&board.vault.root);
+    let handle = board.vault.ok(&["db", "rows", "Tasks"])["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["path"] == "Tasks/Same.md")
+        .unwrap()["handle"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (exit, refused) = board.vault.json(&["db", "delete", "Tasks", "Same"]);
+    assert_eq!(exit, Some(4), "{refused}");
+    assert_eq!(refused["error"]["code"], "ambiguousNote");
+    assert_eq!(refused["error"]["candidates"].as_array().unwrap().len(), 2);
+
+    let data = board
+        .vault
+        .ok(&["db", "delete", "Tasks", &handle, "--dry-run"]);
+    assert_eq!(data["path"], "Tasks/Same.md");
+    assert_eq!(data["destination"], "systemTrash");
+    assert_eq!(data["dryRun"], true);
+    assert_eq!(data["affectedPaths"], json!(["Tasks/Same.md"]));
+    let localized = board
+        .vault
+        .run(&["db", "delete", "Tasks", &handle, "--dry-run", "--lang=ru"]);
+    assert!(localized.status.success(), "{localized:?}");
+    assert!(String::from_utf8_lossy(&localized.stdout).contains("системную корзину"));
+    assert_eq!(snapshot(&board.vault.root), before);
+}
+
+#[test]
+fn db_set_reads_a_utf8_file_as_one_guarded_value() {
+    let board = Board::new();
+    board.row(51, "Entry", &["Session: previous", "unknown: [keep, me]"]);
+    let value = "Первый текст\r\nline two = value\r\n";
+    let path = board.vault.home.join("value with spaces.txt");
+    fs::write(&path, format!("\u{feff}{value}")).unwrap();
+    let mut args = vec!["db", "set", "Tasks", "Entry", "Session", "--file"];
+    args.push(path.to_str().unwrap());
+    let before = board.file("Entry");
+
+    let mut preview = args.clone();
+    preview.extend(["--dry-run", "--if", "previous"]);
+    let data = board.vault.ok(&preview);
+    assert_eq!(data["from"], "previous");
+    assert_eq!(data["to"], value);
+    assert_eq!(data["dryRun"], true);
+    assert_eq!(board.file("Entry"), before);
+
+    let mut conflict = args.clone();
+    conflict.extend(["--if", "unexpected"]);
+    assert_eq!(
+        board.vault.error(&conflict),
+        (Some(6), "valueChanged".into())
+    );
+    assert_eq!(board.file("Entry"), before);
+    let mut conflicting_input = args.clone();
+    conflicting_input.push("extra value");
+    let (exit, misuse) = board.vault.json(&conflicting_input);
+    assert_eq!(exit, Some(2), "{misuse}");
+    assert_eq!(misuse["error"]["reason"], "conflictingArguments");
+
+    let data = board.vault.ok(&args);
+    assert_eq!(data["to"], value);
+    assert_eq!(data["dryRun"], false);
+    assert!(board.file("Entry").contains("unknown: [keep, me]"));
+    let rows = board.vault.ok(&["db", "rows", "Tasks"]);
+    let row = rows["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["title"] == "Entry")
+        .unwrap();
+    assert_eq!(row["display"]["Session"], value);
+
+    let written = board.file("Entry");
+    fs::write(&path, [0xff]).unwrap();
+    assert_eq!(board.vault.error(&args).1, "invalidEncoding");
+    fs::write(&path, "\\\"".repeat(12 * 1024)).unwrap();
+    assert_eq!(board.vault.error(&preview).1, "operationTooLarge");
+    assert_eq!(board.file("Entry"), written);
+}
+
 fn ulid(number: usize) -> String {
     format!("01JD{number:022}")
 }
@@ -263,21 +384,21 @@ impl Board {
 #[test]
 fn the_help_lists_the_database_commands() {
     let board = Board::new();
-    let help = String::from_utf8(board.vault.run(&["--help"]).stdout).unwrap();
+    let help = String::from_utf8(board.vault.run(&["db", "--help"]).stdout).unwrap();
     for command in [
-        "db list",
-        "db show",
-        "db rows",
-        "db new",
-        "db set",
-        "db link",
-        "--where",
-        "--sort",
-        "--set",
-        "--if",
-        "--duplicate",
+        "db list", "db show", "db rows", "db new", "db set", "db link",
     ] {
         assert!(help.contains(command), "{command} in {help}");
+    }
+    for (command, flags) in [
+        ("rows", &["--where", "--sort"][..]),
+        ("new", &["--set", "--duplicate"][..]),
+        ("set", &["--if"][..]),
+    ] {
+        let help = String::from_utf8(board.vault.run(&["db", command, "--help"]).stdout).unwrap();
+        for flag in flags {
+            assert!(help.contains(flag), "{flag} in {help}");
+        }
     }
 }
 
@@ -1377,6 +1498,7 @@ fn set_without_if_is_guarded_by_the_value_it_has_just_read() {
                 .env("AMBY_APP_DATA_DIR", &board.vault.home)
                 .env("AMBY_LOCK_WAIT_MS", "20000")
                 .env("LANG", "en_US.UTF-8")
+                .env_remove("AMBY_LANG")
                 .env_remove("LC_ALL")
                 .env_remove("LC_MESSAGES")
                 .args(["--json", "--vault"])
@@ -1514,6 +1636,7 @@ fn messages_come_in_russian_too() {
     let output = Command::new(env!("CARGO_BIN_EXE_amby"))
         .env("AMBY_APP_DATA_DIR", &board.vault.home)
         .env("LANG", "ru_RU.UTF-8")
+        .env_remove("AMBY_LANG")
         .env_remove("LC_ALL")
         .env_remove("LC_MESSAGES")
         .arg("--vault")
@@ -1546,6 +1669,7 @@ fn messages_come_in_russian_too() {
         let output = Command::new(env!("CARGO_BIN_EXE_amby"))
             .env("AMBY_APP_DATA_DIR", &board.vault.home)
             .env("LANG", "ru_RU.UTF-8")
+            .env_remove("AMBY_LANG")
             .env_remove("LC_ALL")
             .env_remove("LC_MESSAGES")
             .arg("--vault")
@@ -1735,6 +1859,7 @@ fn link_refuses_a_row_that_changed_instead_of_forcing_it() {
                 .env("AMBY_APP_DATA_DIR", &board.vault.home)
                 .env("AMBY_LOCK_WAIT_MS", "20000")
                 .env("LANG", "en_US.UTF-8")
+                .env_remove("AMBY_LANG")
                 .env_remove("LC_ALL")
                 .env_remove("LC_MESSAGES")
                 .args(["--json", "--vault"])
@@ -2196,6 +2321,7 @@ fn a_database_list_that_is_cut_says_so_in_both_languages() {
     let output = Command::new(env!("CARGO_BIN_EXE_amby"))
         .env("AMBY_APP_DATA_DIR", &board.vault.home)
         .env("LANG", "ru_RU.UTF-8")
+        .env_remove("AMBY_LANG")
         .env_remove("LC_ALL")
         .env_remove("LC_MESSAGES")
         .arg("--vault")

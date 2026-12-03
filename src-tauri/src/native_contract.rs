@@ -207,15 +207,9 @@ fn spawn_cli_write_probe(root: std::path::PathBuf, binary: std::ffi::OsString) {
                             )));
                         }
                     }
-                    for args in [
-                        &["rename", "CLI external.md", "CLI renamed"][..],
-                        &["move", "CLI renamed.md", "Destination"][..],
-                        &["archive", "Destination/CLI renamed.md"][..],
-                        &["restore", "Destination/CLI renamed.md"][..],
-                        &["recover"][..],
-                    ] {
+                    let cli = |args: &[&str]| -> std::io::Result<serde_json::Value> {
                         let output = Command::new(&binary)
-                            .env("AMBY_APP_DATA_DIR", root.join(".app-data"))
+                            .env("AMBY_APP_DATA_DIR", &profile)
                             .arg("--vault")
                             .arg(&vault)
                             .arg("--json")
@@ -227,6 +221,75 @@ fn spawn_cli_write_probe(root: std::path::PathBuf, binary: std::ffi::OsString) {
                                 String::from_utf8_lossy(&output.stdout)
                             )));
                         }
+                        let reply: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+                        if reply["schemaVersion"] != 1 || reply["ok"] != true {
+                            return Err(std::io::Error::other(format!(
+                                "Unexpected CLI {args:?} reply: {reply}"
+                            )));
+                        }
+                        Ok(reply["data"].clone())
+                    };
+                    let diagnosis = cli(&["doctor"])?;
+                    if diagnosis["source"] != "flag"
+                        || diagnosis["desktop"]["reachable"] != true
+                        || diagnosis["desktop"]["protocol"] != "match"
+                        || diagnosis["desktop"]["holdsLease"] != true
+                    {
+                        return Err(std::io::Error::other(format!(
+                            "Expected doctor to see the active desktop lease: {diagnosis}"
+                        )));
+                    }
+                    for args in [
+                        &["rename", "CLI external.md", "CLI renamed"][..],
+                        &["move", "CLI renamed.md", "Destination"][..],
+                        &["archive", "Destination/CLI renamed.md"][..],
+                        &["restore", "Destination/CLI renamed.md"][..],
+                        &["recover"][..],
+                    ] {
+                        cli(args)?;
+                    }
+                    let note = "Destination/CLI history.md";
+                    let note_path = vault.join(note);
+                    let history_id = ulid::Ulid::generate().to_string();
+                    let previous = format!(
+                        "\u{feff}---\r\namby-id: {history_id}\r\n---\r\n# Native version\r\n"
+                    );
+                    let current = format!(
+                        "\u{feff}---\r\namby-id: {history_id}\r\n---\r\n# Native current\r\n"
+                    );
+                    fs::write(&note_path, previous.as_bytes())?;
+                    let version = amby_core::history::snapshot_before_write(
+                        &vault,
+                        &note_path,
+                        current.as_bytes(),
+                        amby_core::history::CLI_EDIT_REASON,
+                    )
+                    .map_err(std::io::Error::other)?
+                    .ok_or_else(|| std::io::Error::other("Missing history fixture snapshot"))?;
+                    fs::write(&note_path, current.as_bytes())?;
+                    let preview = cli(&["history", "restore", note, &version, "--dry-run"])?;
+                    if preview["dryRun"] != true
+                        || preview["changed"] != true
+                        || fs::read(&note_path)? != current.as_bytes()
+                    {
+                        return Err(std::io::Error::other(format!(
+                            "Expected a read-only history restore preview: {preview}"
+                        )));
+                    }
+                    let restored = cli(&["history", "restore", note, &version])?;
+                    let versions = cli(&["history", "list", note])?;
+                    let safety_id = versions["versions"][0]["id"]
+                        .as_str()
+                        .ok_or_else(|| std::io::Error::other("Missing restore safety snapshot"))?;
+                    let safety = cli(&["history", "show", note, safety_id])?;
+                    if restored["restored"] != true
+                        || safety_id == version
+                        || fs::read(&note_path)? != previous.as_bytes()
+                        || safety["content"].as_str() != Some(current.as_str())
+                    {
+                        return Err(std::io::Error::other(format!(
+                            "Expected a delegated, reversible history restore: {restored}"
+                        )));
                     }
                     let call_tool = |grant: &str, name: &str, arguments: serde_json::Value| {
                         let mut child = Command::new(&binary)
@@ -428,6 +491,38 @@ fn spawn_cli_write_probe(root: std::path::PathBuf, binary: std::ffi::OsString) {
                     if order.is_empty() || order != names {
                         return Err(std::io::Error::other(format!(
                             "Expected a delegated property order: {ordered}"
+                        )));
+                    }
+                    let disposable_title = "Native disposable row";
+                    let disposable_database = "MCP Tasks Renamed";
+                    let disposable_row = scoped(
+                        "create_database_row",
+                        serde_json::json!({
+                            "databaseId":database["databaseId"],"title":disposable_title
+                        }),
+                    )?;
+                    let disposable_path = disposable_row["path"]
+                        .as_str()
+                        .ok_or_else(|| std::io::Error::other("No disposable row path"))?;
+                    let preview = cli(&[
+                        "db",
+                        "delete",
+                        disposable_database,
+                        disposable_title,
+                        "--dry-run",
+                    ])?;
+                    if preview["dryRun"] != true || !vault.join(disposable_path).is_file() {
+                        return Err(std::io::Error::other(format!(
+                            "Expected a read-only row deletion preview: {preview}"
+                        )));
+                    }
+                    let deleted = cli(&["db", "delete", disposable_database, disposable_title])?;
+                    if deleted["path"] != disposable_path
+                        || deleted["destination"] != "systemTrash"
+                        || vault.join(disposable_path).exists()
+                    {
+                        return Err(std::io::Error::other(format!(
+                            "Expected a delegated row deletion: {deleted}"
                         )));
                     }
                     // Deletion runs inside the app as well: the note goes to the system trash

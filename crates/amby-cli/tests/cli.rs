@@ -58,7 +58,7 @@ fn uncached_vault_supports_reading_search_links_and_tags_without_writes() {
 fn view_formats_a_note_without_changing_its_source() {
     let vault = tempfile::tempdir().unwrap();
     let root = vault.path();
-    let original = "\u{feff}---\r\namby-title: Preview\r\n---\r\n# Heading\r\n\r\n- [x] **Done**\r\n\r\n\x1b[31m";
+    let original = "\u{feff}---\r\namby-title: Preview\r\n---\r\n# Heading\r\n\r\n- [x] **Done**\r\n\r\n\x1b[31m\u{202e}a\u{200b}\u{0301}";
     let note = root.join("One.md");
     fs::write(&note, original).unwrap();
     let command = || {
@@ -70,12 +70,38 @@ fn view_formats_a_note_without_changing_its_source() {
     assert!(preview.status.success());
     assert_eq!(
         String::from_utf8(preview.stdout).unwrap(),
-        "▸ Heading\n\n• [✓] Done\n\n�[31m\n"
+        "▸ Heading\n\n• [✓] Done\n\n�[31m�a�\u{0301}\n"
     );
     let envelope = json(command().arg("--json").output().unwrap());
     assert_eq!(envelope["data"]["content"], original);
     assert_eq!(fs::read(note).unwrap(), original.as_bytes());
     assert!(!root.join(".amby").exists());
+}
+
+#[test]
+fn redirected_search_keeps_the_existing_tsv_escapes() {
+    let vault = tempfile::tempdir().unwrap();
+    let root = vault.path();
+    let title = "A 'quote' \"and a backslash\\\" \u{202e}";
+    fs::write(
+        root.join("One.md"),
+        format!(
+            "---\namby-title: '{0}'\n---\nNeedle",
+            title.replace('\'', "''")
+        ),
+    )
+    .unwrap();
+    let output = cli(root)
+        .arg("--vault")
+        .arg(root)
+        .args(["search", "Needle"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert_eq!(
+        output.stdout,
+        format!("One.md\t{}\n", title.escape_debug()).as_bytes()
+    );
 }
 
 #[test]

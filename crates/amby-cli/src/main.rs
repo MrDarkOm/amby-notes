@@ -3,12 +3,17 @@ mod busy;
 mod config;
 mod daily;
 mod db;
+mod doctor;
 mod edit;
+mod help;
+mod history;
+mod language;
 mod launch;
 mod mcp;
 mod mcp_extra;
 mod mcp_notes;
 mod mcp_tools;
+mod terminal_field;
 mod terminal_markdown;
 mod terminal_viewer;
 
@@ -28,6 +33,7 @@ use amby_core::vault_tools::{self, properties, Mutation};
 use serde_json::{json, Value};
 
 use args::{Command, Options};
+use terminal_field::stdout_field;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -203,6 +209,14 @@ impl Error {
             "historyFailed" => (
                 "Could not save a history snapshot.",
                 "Не удалось сохранить снимок истории.",
+            ),
+            "historyUnavailable" => (
+                "Could not access note history.",
+                "Не удалось обратиться к истории заметки.",
+            ),
+            "resultTooLarge" => (
+                "The saved version is too large to show.",
+                "Сохранённая версия слишком велика для просмотра.",
             ),
             "unknownOption" => (
                 "The property has no such option. Choose one of these:",
@@ -414,31 +428,6 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         }
     }
     let root = match command {
-        Help => {
-            let heading = if ru {
-                "Использование"
-            } else {
-                "Usage"
-            };
-            let text = format!(
-                "{heading}: amby [--vault PATH] [--json] COMMAND\n\
-                \n  vault list | vault use PATH\n  ls [FOLDER]\n  cat NOTE | view NOTE\n  search [QUERY] [--tag TAG]... [--property NAME[=VALUE]]... [--folder FOLDER] [--limit N]\n\
-                \x20 links NOTE | backlinks NOTE\n  tags\n  open NOTE\n  new PATH | append NOTE | write NOTE [--file PATH] [--dry-run]\n\
-                \x20 prop list NOTE\n  prop set NOTE NAME [VALUE]... [--type TYPE]\n  prop style NOTE NAME [--type TYPE] [--icon ICON] [--settings JSON]\n\
-                \x20 prop rename NOTE NAME NEW_NAME | prop delete NOTE NAME | prop order NOTE NAME...\n\
-                \x20 info NOTE | orphans [--folder FOLDER] | unresolved [--folder FOLDER]\n\
-                \x20 attachments NOTE | attach NOTE FILE [--name NAME] [--no-link]\n\
-                \x20 bulk set NAME [VALUE]... | bulk move FOLDER  FILTERS (--dry-run | --yes)\n  rename PATH NAME | move PATH FOLDER\n  archive PATH | archive list | restore PATH\n\
-                \x20 delete PATH [--dry-run]\n  recover\n  mcp [--allow-write[=FOLDER]]\n\
-                \x20 templates | new PATH --template NAME [--dry-run]\n\
-                \x20 daily [append] [--date YYYY-MM-DD] [--folder FOLDER] [--template NAME] [--file PATH] [--dry-run]\n\
-                \x20 db list | db show DB | db guide DB | db cat DB ROW\n  db append DB ROW [--file PATH] [--only-if NAME=VALUE]... [--dry-run]\n  db rows DB [--where NAME=VALUE | NAME!=VALUE]... [--sort NAME[:desc]]... [--limit N]\n\
-                \x20 db new DB TITLE [--set NAME=VALUE]... [--template NAME] [--duplicate] [--dry-run]\n\
-                \x20 db set DB ROW NAME [VALUE]... [--if OLD]... [--also NAME=VALUE]... [--only-if NAME=VALUE]... [--dry-run]\n  db link DB ROW NAME [TARGET]... [--dry-run]\n\
-                \x20 db create PARENT NAME [--kind task-board] [--dry-run]\n  db view add DB NAME [--layout table|board|list|gallery|chart] [--group NAME] [--dry-run]\n"
-            );
-            return Ok(Output::new(json!({ "usage": text }), text));
-        }
         Version => {
             return Ok(Output::new(
                 json!({ "version": VERSION }),
@@ -446,6 +435,17 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             ))
         }
         VaultList => return Ok(vault_list(options)),
+        VaultCurrent => {
+            let root = selected_root(options)?;
+            let path = root.to_string_lossy();
+            let text = if io::stdout().is_terminal() {
+                format!("{}\n", terminal_field::sanitize_terminal_field(&path))
+            } else {
+                format!("{path}\n")
+            };
+            return Ok(Output::new(json!({ "vault": root }), text));
+        }
+        Doctor => return doctor::run(options, ru),
         VaultUse(path) => {
             let root = config::vault_path(&path)?;
             config::remember(&root)?;
@@ -454,11 +454,14 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
                 format!("{}\n", root.display()),
             ));
         }
-        Mcp => return Err("usage".into()),
+        Help(_) | Mcp => return Err("usage".into()),
         _ => selected_root(options)?,
     };
     if let Db(command) = command {
         return db::run(&root, command, options, ru);
+    }
+    if let History(command) = command {
+        return history::run(&root, command, options, ru);
     }
     if let List(folder) = command {
         let folder = folder.replace('\\', "/");
@@ -466,11 +469,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         let text = entries
             .iter()
             .map(|(name, is_dir)| {
-                format!(
-                    "{}{}\n",
-                    name.escape_debug(),
-                    if *is_dir { "/" } else { "" }
-                )
+                format!("{}{}\n", stdout_field(name), if *is_dir { "/" } else { "" })
             })
             .collect();
         let entries: Vec<_> = entries.into_iter().map(|(name, is_dir)| {
@@ -501,7 +500,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         let text = result
             .diff
             .clone()
-            .unwrap_or_else(|| format!("{}\n", result.path.escape_debug()));
+            .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
         return Ok(Output::new(json!(result), text));
     }
     if let Delete(path) = &command {
@@ -513,12 +512,12 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         };
         let mut text = format!(
             "{}\n",
-            result["path"].as_str().unwrap_or_default().escape_debug()
+            stdout_field(result["path"].as_str().unwrap_or_default())
         );
         for path in result["affectedPaths"].as_array().into_iter().flatten() {
             text.push_str(&format!(
                 "  {}\n",
-                path.as_str().unwrap_or_default().escape_debug()
+                stdout_field(path.as_str().unwrap_or_default())
             ));
         }
         return Ok(Output::new(result, text));
@@ -535,7 +534,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             .map(|template| {
                 format!(
                     "{}\n",
-                    template["name"].as_str().unwrap_or_default().escape_debug()
+                    stdout_field(template["name"].as_str().unwrap_or_default())
                 )
             })
             .collect();
@@ -563,7 +562,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             || {
                 format!(
                     "{}\n",
-                    result["path"].as_str().unwrap_or_default().escape_debug()
+                    stdout_field(result["path"].as_str().unwrap_or_default())
                 )
             },
             str::to_owned,
@@ -599,7 +598,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         )?;
         let text = format!(
             "{}\n",
-            result["path"].as_str().unwrap_or_default().escape_debug()
+            stdout_field(result["path"].as_str().unwrap_or_default())
         );
         return Ok(Output::new(result, text));
     }
@@ -612,7 +611,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             let entries = structural::archive_list(&root)?;
             let text = entries
                 .iter()
-                .map(|entry| format!("{}\n", entry.id.escape_debug()))
+                .map(|entry| format!("{}\n", stdout_field(&entry.id)))
                 .collect();
             return Ok(Output::new(json!({ "entries": entries }), text));
         }
@@ -645,14 +644,14 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
     )?;
     let mut text = format!(
         "{} → {}\n",
-        result.source.escape_debug(),
-        result.destination.escape_debug()
+        stdout_field(&result.source),
+        stdout_field(&result.destination)
     );
     text.extend(
         result
             .rewritten_paths
             .iter()
-            .map(|path| format!("  {}\n", path.escape_debug())),
+            .map(|path| format!("  {}\n", stdout_field(path))),
     );
     Ok(Output::new(json!(result), text))
 }
@@ -760,7 +759,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                     .map(|note| {
                         format!(
                             "{}\n",
-                            note["path"].as_str().unwrap_or_default().escape_debug()
+                            stdout_field(note["path"].as_str().unwrap_or_default())
                         )
                     })
                     .collect()
@@ -772,8 +771,8 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                     .map(|link| {
                         format!(
                             "{}\t[[{}]]\n",
-                            link["source"].as_str().unwrap_or_default().escape_debug(),
-                            link["target"].as_str().unwrap_or_default().escape_debug()
+                            stdout_field(link["source"].as_str().unwrap_or_default()),
+                            stdout_field(link["target"].as_str().unwrap_or_default())
                         )
                     })
                     .collect()
@@ -785,7 +784,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
             let info = vault.info(&note)?;
             let text = format!(
                 "{}\nid\t{}\nsize\t{}\nwords\t{}\ntags\t{}\nlinks\t{} out, {} in, {} unresolved\nproperties\t{}\nattachments\t{} ({} missing)\n",
-                info["path"].as_str().unwrap_or_default().escape_debug(),
+                stdout_field(info["path"].as_str().unwrap_or_default()),
                 info["noteId"].as_str().unwrap_or("-"),
                 info["size"],
                 info["words"],
@@ -810,7 +809,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                 .map(|item| {
                     format!(
                         "{}\t{}{}\n",
-                        item.path.escape_debug(),
+                        stdout_field(&item.path),
                         item.kind,
                         if item.exists { "" } else { "\tmissing" }
                     )
@@ -828,8 +827,8 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                 let path = relative(root, &hit.note.path)?;
                 text.push_str(&format!(
                     "{}\t{}\n",
-                    path.escape_debug(),
-                    hit.note.title.escape_debug()
+                    stdout_field(&path),
+                    stdout_field(&hit.note.title)
                 ));
                 results.push(
                     json!({ "path": path, "title": hit.note.title, "id": hit.note.id,
@@ -850,7 +849,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                     .transpose()?;
                 text.push_str(&format!(
                     "{}\n",
-                    path.as_deref().unwrap_or(&link.target).escape_debug()
+                    stdout_field(path.as_deref().unwrap_or(&link.target))
                 ));
                 results.push(json!({ "path": path, "id": link.other.as_ref().map(|note| &note.id),
                     "title": link.other.as_ref().map(|note| &note.title), "target": link.target, "label": link.label }));
@@ -864,7 +863,7 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
             let tags = vault.tags()?;
             let text = tags
                 .iter()
-                .map(|entry| format!("#{}\t{}\n", entry.tag.escape_debug(), entry.notes.len()))
+                .map(|entry| format!("#{}\t{}\n", stdout_field(&entry.tag), entry.notes.len()))
                 .collect();
             let tags = tags
                 .into_iter()
@@ -971,9 +970,9 @@ fn properties_text(listing: &Value) -> String {
             };
             format!(
                 "{}\t{}\t{}\n",
-                property["name"].as_str().unwrap_or_default().escape_debug(),
+                stdout_field(property["name"].as_str().unwrap_or_default()),
                 property["type"].as_str().unwrap_or_default(),
-                value.escape_debug()
+                stdout_field(&value)
             )
         })
         .collect()
@@ -1098,11 +1097,7 @@ fn run_bulk(root: &Path, op: args::Bulk, options: &Options) -> Result<Output, Er
         .map_err(|code| Error::from(known_code(&code)))?;
     let mut text = String::new();
     for note in result["notes"].as_array().into_iter().flatten() {
-        let path = note["path"]
-            .as_str()
-            .unwrap_or_default()
-            .escape_debug()
-            .to_string();
+        let path = stdout_field(note["path"].as_str().unwrap_or_default()).to_string();
         match note["error"].as_str() {
             Some(error) => text.push_str(&format!("{path}\t{error}\n")),
             None => text.push_str(&format!("{path}\n")),
@@ -1215,12 +1210,20 @@ fn write_json(out: &mut impl Write, value: Value) -> io::Result<()> {
 
 fn main() -> ExitCode {
     let (options, command) = args::parse(env::args_os().skip(1));
-    let ru = ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .into_iter()
-        .find_map(|key| env::var(key).ok().filter(|locale| !locale.is_empty()))
-        .is_some_and(|locale| locale.split(['_', '-', '.']).next() == Some("ru"));
+    let ru = language::resolve(options.lang.as_deref()).is_russian();
+    let parse_message = command.as_ref().err().and_then(|error| error.message(ru));
+    let help_terminal = (matches!(&command, Ok(Command::Help(_)))
+        && !options.json
+        && io::stdout().is_terminal()
+        && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
+        && env::var_os("TERM").is_none_or(|value| value != "dumb"))
+    .then(terminal_markdown::TerminalColor::enable)
+    .flatten();
     let is_mcp = matches!(command, Ok(Command::Mcp));
-    let is_view = matches!(command, Ok(Command::View(_)));
+    let is_view = matches!(
+        command,
+        Ok(Command::View(_) | Command::Db(args::Db::View { .. }))
+    );
     let result = match command {
         Ok(Command::Mcp) => selected_root(&options)
             .map_err(Error::from)
@@ -1234,8 +1237,25 @@ fn main() -> ExitCode {
                 .map(|()| Output::new(Value::Null, String::new()))
                 .map_err(Error::from)
             }),
+        Ok(Command::Help(target)) => {
+            let usage = help::render(target, ru, false);
+            let text = if help_terminal.is_some() {
+                help::render(target, ru, true)
+            } else {
+                usage.clone()
+            };
+            let mut data = json!({ "usage": usage });
+            if let Some(target) = target {
+                data["command"] = json!(target.path);
+            }
+            Ok(Output::new(data, text))
+        }
         Ok(command) => run(command, &options, ru),
-        Err(code) => Err(code.into()),
+        Err(parse_error) => {
+            let mut error = Error::from(parse_error.code());
+            error.detail = parse_error.details();
+            Err(error)
+        }
     };
     let mut out = io::stdout().lock();
     match result {
@@ -1254,10 +1274,14 @@ fn main() -> ExitCode {
                     .flatten();
                 let color = terminal.is_some()
                     && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
-                let rendered = terminal_markdown::render(&reply.text, color);
+                let props_title =
+                    options
+                        .props
+                        .then_some(if ru { "Свойства" } else { "Properties" });
+                let rendered = terminal_markdown::render(&reply.text, color, props_title);
                 if interactive {
                     let title = reply.data["note"]["title"].as_str().unwrap_or_default();
-                    terminal_viewer::open(&mut out, title, &rendered, ru)
+                    terminal_viewer::open(&mut out, title, &rendered, ru, terminal.is_some())
                 } else {
                     out.write_all(rendered.as_bytes())
                 }
@@ -1286,7 +1310,10 @@ fn main() -> ExitCode {
             } else {
                 let mut err = io::stderr().lock();
                 // The stable code follows the sentence, so what a guide or a script says about a code can be found.
-                let _ = writeln!(err, "{} [{}]", error.message(ru), error.code);
+                let message = parse_message
+                    .as_deref()
+                    .unwrap_or_else(|| error.message(ru));
+                let _ = writeln!(err, "{message} [{}]", error.code);
                 print_detail(&mut err, &error, ru);
             }
             ExitCode::from(error.exit_code())

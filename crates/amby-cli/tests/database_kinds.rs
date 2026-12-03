@@ -504,16 +504,20 @@ fn manifest_views(vault: &Vault) -> usize {
 #[test]
 fn the_help_and_the_russian_messages_cover_the_new_commands() {
     let vault = vault(false);
-    let help = String::from_utf8(vault.run(&["--help"]).stdout).unwrap();
-    for text in [
-        "db create",
-        "--kind",
-        "task-board",
-        "db view add",
-        "--layout",
-        "--group",
+    for (args, terms) in [
+        (
+            &["db", "create", "--help"][..],
+            &["db create", "--kind", "task-board"][..],
+        ),
+        (
+            &["db", "view", "add", "--help"][..],
+            &["db view add", "--layout", "--group"][..],
+        ),
     ] {
-        assert!(help.contains(text), "{text} in {help}");
+        let help = String::from_utf8(vault.run(args).stdout).unwrap();
+        for term in terms {
+            assert!(help.contains(term), "{term} in {help}");
+        }
     }
     vault.ok(&["db", "create", ".", "Tasks", "--kind", "task-board"]);
     let russian = |args: &[&str]| -> String {
@@ -521,6 +525,7 @@ fn the_help_and_the_russian_messages_cover_the_new_commands() {
             .env("AMBY_APP_DATA_DIR", &vault.home)
             .env_remove("AMBY_VAULT")
             .env("LANG", "ru_RU.UTF-8")
+            .env_remove("AMBY_LANG")
             .env_remove("LC_ALL")
             .env_remove("LC_MESSAGES")
             .arg("--vault")

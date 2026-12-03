@@ -130,6 +130,7 @@ impl Shell {
             .env("AMBY_VAULT", &vault.root)
             .env("AMBY_APP_DATA_DIR", &vault.home)
             .env("LANG", "en_US.UTF-8")
+            .env_remove("AMBY_LANG")
             .env_remove("LC_ALL")
             .env_remove("LC_MESSAGES")
             .output()
@@ -471,7 +472,7 @@ fn a_database_without_status_and_a_status_that_groups_nothing_get_a_valid_guide(
 #[test]
 fn the_help_lists_the_guide() {
     let vault = vault(false);
-    let help = String::from_utf8(vault.run(&["--help"]).stdout).unwrap();
+    let help = String::from_utf8(vault.run(&["db", "--help"]).stdout).unwrap();
     assert!(help.contains("db guide DB"), "{help}");
 }
 
@@ -640,6 +641,7 @@ fn a_text_error_shows_its_stable_code_after_the_sentence_and_nothing_else_change
     let russian = Command::new(env!("CARGO_BIN_EXE_amby"))
         .env("AMBY_APP_DATA_DIR", &vault.home)
         .env("LANG", "ru_RU.UTF-8")
+        .env_remove("AMBY_LANG")
         .env_remove("LC_ALL")
         .env_remove("LC_MESSAGES")
         .arg("--vault")
@@ -657,7 +659,7 @@ fn a_text_error_shows_its_stable_code_after_the_sentence_and_nothing_else_change
     let usage = vault.run(&["db", "guide"]);
     assert!(String::from_utf8(usage.stderr)
         .unwrap()
-        .starts_with("Invalid command. Run amby --help. [usage]\n"));
+        .starts_with("Wrong number of arguments. Run 'amby db guide --help'. [usage]\n"));
     // The JSON error and the exit code are as they were: the code is a field, the text has none.
     let (code, error) = vault.error(&["db", "rows", "Nope"]);
     assert_eq!((code, error.as_str()), (Some(3), "notFound"));

@@ -11,6 +11,8 @@ use amby_core::vault_tools::{self, Mutation};
 use serde_json::{json, Value};
 use vault_tools::modules::Modules;
 
+pub const MAX_MUTATION_BYTES: usize = 32 * 1024;
+
 /// A refused tool call: its stable code and what it leaves to choose from.
 pub struct Failure {
     code: String,
@@ -96,12 +98,17 @@ pub fn execute_explained(root: &Path, grant: &str, request: Mutation) -> Result<
     execute(root, grant, request).map_err(|code| Failure::explained(root, code, &copy))
 }
 
-pub fn execute(root: &Path, grant: &str, request: Mutation) -> Result<Value, String> {
-    // Use the same input ceiling locally and through desktop IPC.
+/// Use the same input ceiling locally and through desktop IPC.
+pub fn encode_mutation(request: &Mutation) -> Result<Vec<u8>, &'static str> {
     let bytes = serde_json::to_vec(&request).map_err(|_| "invalidArguments")?;
-    if bytes.len() > 32 * 1024 {
-        return Err("operationTooLarge".into());
+    if bytes.len() > MAX_MUTATION_BYTES {
+        return Err("operationTooLarge");
     }
+    Ok(bytes)
+}
+
+pub fn execute(root: &Path, grant: &str, request: Mutation) -> Result<Value, String> {
+    let bytes = encode_mutation(&request)?;
     let repeatable = request.repeatable_after_unread();
     // Set once the desktop has said that it could not read the request: later tries are repeats.
     let retried = std::cell::Cell::new(false);

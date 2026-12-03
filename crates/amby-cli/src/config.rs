@@ -52,7 +52,22 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
     if data.len() as u64 > MAX_CONFIG_BYTES {
         return None;
     }
-    serde_json::from_slice(&data).ok()
+    serde_json::from_slice(data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&data)).ok()
+}
+
+pub fn desktop_language() -> Option<String> {
+    #[derive(Deserialize)]
+    struct Settings {
+        prefs: Preferences,
+    }
+
+    #[derive(Deserialize)]
+    struct Preferences {
+        language: String,
+    }
+
+    let settings: Settings = read_json(&app_data().ok()?.join("settings.json"))?;
+    Some(settings.prefs.language)
 }
 
 pub fn workspaces() -> Workspaces {
@@ -72,20 +87,40 @@ pub fn vault_path(path: &Path) -> Result<PathBuf, &'static str> {
 }
 
 pub fn selected(options: &Options, workspaces: &Workspaces) -> Option<PathBuf> {
+    selection(options, workspaces).map(|(path, _)| path)
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum VaultSource {
+    Flag,
+    Environment,
+    CliDefault,
+    DesktopLastOpened,
+}
+
+pub fn selection(options: &Options, workspaces: &Workspaces) -> Option<(PathBuf, VaultSource)> {
     options
         .vault
         .clone()
+        .map(|path| (path, VaultSource::Flag))
         .or_else(|| {
             env::var_os("AMBY_VAULT")
                 .filter(|value| !value.is_empty())
                 .map(PathBuf::from)
+                .map(|path| (path, VaultSource::Environment))
         })
         .or_else(|| {
             let file = app_data().ok()?.join("cli.json");
             let choice: Choice = read_json(&file)?;
-            (choice.schema_version == 1).then_some(choice.vault)
+            (choice.schema_version == 1).then_some((choice.vault, VaultSource::CliDefault))
         })
-        .or_else(|| workspaces.last_opened.clone())
+        .or_else(|| {
+            workspaces
+                .last_opened
+                .clone()
+                .map(|path| (path, VaultSource::DesktopLastOpened))
+        })
 }
 
 pub fn remember(path: &Path) -> Result<(), &'static str> {

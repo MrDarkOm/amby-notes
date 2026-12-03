@@ -3,6 +3,7 @@
 //! of a value, are in `amby_core::vault_tools`, the same ones the MCP tools use.
 
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -17,6 +18,7 @@ use serde_json::{json, Map, Value};
 use crate::args::{Command, Db, Options};
 use crate::edit;
 use crate::mcp_tools::{self, Failure};
+use crate::terminal_field::stdout_field;
 use crate::{known_code, Error, Output};
 
 /// The rows `db rows` lists when `--limit` is not given.
@@ -120,10 +122,7 @@ fn line(handle: &str, title: &str, values: Option<&Map<String, Value>>) -> Strin
     for (name, value) in values.into_iter().flatten() {
         fields.push(format!("{name}={}", plain(value)));
     }
-    let fields: Vec<_> = fields
-        .iter()
-        .map(|field| field.escape_debug().to_string())
-        .collect();
+    let fields: Vec<_> = fields.iter().map(|field| stdout_field(field)).collect();
     format!("{}\n", fields.join("\t"))
 }
 
@@ -140,8 +139,8 @@ fn list(root: &Path, ru: bool) -> Result<Output, Error> {
     for found in data["databases"].as_array().into_iter().flatten() {
         text.push_str(&format!(
             "{}\t{}\t{}\n",
-            found["name"].as_str().unwrap_or_default().escape_debug(),
-            found["path"].as_str().unwrap_or_default().escape_debug(),
+            stdout_field(found["name"].as_str().unwrap_or_default()),
+            stdout_field(found["path"].as_str().unwrap_or_default()),
             found["databaseId"].as_str().unwrap_or_default()
         ));
     }
@@ -164,14 +163,8 @@ fn show(root: &Path, name: &str) -> Result<Output, Error> {
         database::read(root, name).map_err(|code| read_failed(root, code, name, &Query::all(1)))?;
     let mut text = format!(
         "{}\t{}{}\n",
-        data["database"]["name"]
-            .as_str()
-            .unwrap_or_default()
-            .escape_debug(),
-        data["database"]["path"]
-            .as_str()
-            .unwrap_or_default()
-            .escape_debug(),
+        stdout_field(data["database"]["name"].as_str().unwrap_or_default()),
+        stdout_field(data["database"]["path"].as_str().unwrap_or_default()),
         if data["locked"] == true {
             "\tlocked"
         } else {
@@ -192,10 +185,7 @@ fn show(root: &Path, name: &str) -> Result<Output, Error> {
         if !options.is_empty() {
             fields.push(options.join(", "));
         }
-        let fields: Vec<_> = fields
-            .iter()
-            .map(|field| field.escape_debug().to_string())
-            .collect();
+        let fields: Vec<_> = fields.iter().map(|field| stdout_field(field)).collect();
         text.push_str(&format!("{}\n", fields.join("\t")));
     }
     Ok(Output::new(data, text))
@@ -226,7 +216,7 @@ fn guards(entries: &[String]) -> Result<Vec<(String, Value)>, Error> {
 }
 
 /// The note a row is, named as `db set` names it; the refusals and their candidates are those of `set`.
-fn row_note(root: &Path, database: &str, row: &str) -> Result<(String, String), Error> {
+fn row_note(root: &Path, database: &str, row: &str) -> Result<database_values::RowNote, Error> {
     database_values::row_note(root, database, row).map_err(|code| {
         match set_request(database, row, "", &Value::Null, None) {
             Ok(request) => refused(root, code, &Mutation::SetDatabaseValue(request)),
@@ -235,13 +225,13 @@ fn row_note(root: &Path, database: &str, row: &str) -> Result<(String, String), 
     })
 }
 
-/// `amby cat` on the note of a row. The row is resolved to its path once; `cat` then reads that
+/// Read the note of a row for `db cat` or `db view`. The row is resolved to its path once; the CLI reads that
 /// path, and the note it finds must carry the ID the row has.
 fn cat(root: &Path, database: &str, row: &str, options: &Options) -> Result<Output, Error> {
-    let (id, path) = row_note(root, database, row)?;
+    let note = row_note(root, database, row)?;
     let vault = ReadVault::open(root)?;
-    let output = crate::run_read(Command::Cat(path), &vault, options)?;
-    if output.data["note"]["id"] != id.as_str() {
+    let output = crate::run_read(Command::Cat(note.path), &vault, options)?;
+    if output.data["note"]["id"] != note.note_id.as_str() {
         return Err(Error::from("notFound"));
     }
     Ok(output)
@@ -250,7 +240,9 @@ fn cat(root: &Path, database: &str, row: &str, options: &Options) -> Result<Outp
 /// `amby append` on the note of a row: the existing append, on the path and with the ID of the
 /// resolved row, so it can never write into another note.
 fn append(root: &Path, database: &str, row: &str, options: &Options) -> Result<Output, Error> {
-    let (id, path) = row_note(root, database, row)?;
+    let database_values::RowNote {
+        note_id: id, path, ..
+    } = row_note(root, database, row)?;
     let only_if = guards(&options.only_if)?;
     let content = edit::read_input(options.file.as_deref())?;
     // Every cell of `--only-if` must hold now, in the very text the append is committed against.
@@ -284,7 +276,7 @@ fn append(root: &Path, database: &str, row: &str, options: &Options) -> Result<O
     let text = result
         .diff
         .clone()
-        .unwrap_or_else(|| format!("{}\n", result.path.escape_debug()));
+        .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
     Ok(Output::new(json!(result), text))
 }
 
@@ -374,7 +366,10 @@ fn set(
     values: &[String],
     options: &Options,
 ) -> Result<Output, Error> {
-    let value = cell(values);
+    let value = match options.file.as_deref() {
+        Some(path) => set_file_value(path)?,
+        None => cell(values),
+    };
     // Read the cell, and refuse whatever is wrong with the row, the property and the value.
     let first = set_request(database, row, name, &value, None)?;
     let peeked = match database_values::peek_value(root, "", &first, options.expected.is_empty()) {
@@ -410,6 +405,9 @@ fn set(
     };
     let mut data = peeked;
     if options.dry_run {
+        if options.file.is_some() {
+            mcp_tools::encode_mutation(&request)?;
+        }
         data = vault_tools::preview(root, "", &request)
             .map_err(|code| refused(root, code, &request))?;
     } else {
@@ -445,6 +443,73 @@ fn set(
     Ok(Output::new(data, text))
 }
 
+fn set_file_value(path: &Path) -> Result<Value, Error> {
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .and_then(|file| {
+            file.take(mcp_tools::MAX_MUTATION_BYTES as u64 + 1)
+                .read_to_end(&mut bytes)
+        })
+        .map_err(|_| "unavailable")?;
+    if bytes.len() > mcp_tools::MAX_MUTATION_BYTES {
+        return Err("operationTooLarge".into());
+    }
+    let text = String::from_utf8(bytes).map_err(|_| "invalidEncoding")?;
+    Ok(match text.strip_prefix('\u{feff}') {
+        Some(text) => Value::String(text.to_owned()),
+        None => Value::String(text),
+    })
+}
+
+fn delete(
+    root: &Path,
+    database: &str,
+    row: &str,
+    options: &Options,
+    ru: bool,
+) -> Result<Output, Error> {
+    let note = row_note(root, database, row)?;
+    let request = Mutation::DeleteDatabaseRow {
+        database_id: note.database_id,
+        note_id: note.note_id,
+    };
+    let mut data = if options.dry_run {
+        vault_tools::preview(root, "", &request).map_err(|code| refused(root, code, &request))?
+    } else {
+        mcp_tools::execute_explained(root, "", request).map_err(|failure| {
+            let mut error = failed(failure);
+            if matches!(error.code, "invalidArguments" | "desktopProtocolVersion") {
+                error.detail.insert("olderDesktop".into(), json!(true));
+                let hint = if ru {
+                    "Открытый Amby, возможно, старше этой команды. Обновите или перезапустите его."
+                } else {
+                    "The open Amby may be older than this command. Update or restart it."
+                };
+                error.detail.insert("hint".into(), json!(hint));
+            }
+            error
+        })?
+    };
+    data["dryRun"] = json!(options.dry_run);
+    let description = match (options.dry_run, ru) {
+        (true, false) => "Would move to the system trash",
+        (false, false) => "Moved to the system trash",
+        (true, true) => "Будет перемещено в системную корзину",
+        (false, true) => "Перемещено в системную корзину",
+    };
+    let path = stdout_field(data["path"].as_str().unwrap_or(&note.path));
+    let mut text = format!("{description}: {path}\n");
+    for path in data["affectedPaths"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        text.push_str(&format!("  {}\n", stdout_field(path)));
+    }
+    Ok(Output::new(data, text))
+}
+
 /// A database in a folder: empty, or a ready kind.
 fn create_database(
     root: &Path,
@@ -464,8 +529,8 @@ fn create_database(
     };
     let text = format!(
         "{}\t{}\t{}\n",
-        data["name"].as_str().unwrap_or_default().escape_debug(),
-        data["path"].as_str().unwrap_or_default().escape_debug(),
+        stdout_field(data["name"].as_str().unwrap_or_default()),
+        stdout_field(data["path"].as_str().unwrap_or_default()),
         data["databaseId"].as_str().unwrap_or("-")
     );
     Ok(Output::new(data, text))
@@ -498,7 +563,7 @@ fn add_view(root: &Path, database: &str, name: &str, options: &Options) -> Resul
     };
     let text = format!(
         "{}\t{}\t{}\n",
-        data["name"].as_str().unwrap_or_default().escape_debug(),
+        stdout_field(data["name"].as_str().unwrap_or_default()),
         data["layout"].as_str().unwrap_or_default(),
         data["viewId"].as_str().unwrap_or("-")
     );
@@ -579,7 +644,9 @@ fn dispatch(root: &Path, command: Db, options: &Options, ru: bool) -> Result<Out
         Db::List => list(root, ru),
         Db::Show(name) => show(root, &name),
         Db::Guide(name) => guide(root, &name),
-        Db::Cat { database, row } => cat(root, &database, &row, options),
+        Db::Cat { database, row } | Db::View { database, row } => {
+            cat(root, &database, &row, options)
+        }
         Db::Append { database, row } => append(root, &database, &row, options),
         Db::Rows(name) => rows(root, &name, options, ru),
         Db::New { database, title } => create(root, &database, &title, options),
@@ -591,6 +658,7 @@ fn dispatch(root: &Path, command: Db, options: &Options, ru: bool) -> Result<Out
             name,
             values,
         } => set(root, (&database, &row, &name), &values, options),
+        Db::Delete { database, row } => delete(root, &database, &row, options, ru),
         Db::Link {
             database,
             row,

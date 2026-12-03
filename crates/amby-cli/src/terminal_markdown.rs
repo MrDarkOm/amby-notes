@@ -2,6 +2,8 @@ use std::fmt::Write as _;
 
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
+use crate::terminal_field::is_format_control;
+
 const HEADING: &str = "\x1b[1;36m";
 const ACCENT: &str = "\x1b[36m";
 const CODE: &str = "\x1b[33m";
@@ -56,7 +58,7 @@ impl Drop for TerminalColor {
     }
 }
 
-pub fn render(source: &str, color: bool) -> String {
+pub fn render(source: &str, color: bool, props_title: Option<&str>) -> String {
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_TASKLISTS
         | Options::ENABLE_STRIKETHROUGH
@@ -77,10 +79,28 @@ pub fn render(source: &str, color: bool) -> String {
     while let Some(event) = events.next() {
         match event {
             Event::Start(Tag::MetadataBlock(kind)) => {
+                if let Some(title) = props_title {
+                    view.styles.push(HEADING);
+                    view.text(title);
+                    view.styles.pop();
+                    view.line_break();
+                    view.code_block = true;
+                }
                 for event in events.by_ref() {
-                    if event == Event::End(TagEnd::MetadataBlock(kind)) {
-                        break;
+                    match event {
+                        Event::End(TagEnd::MetadataBlock(end)) if kind == end => break,
+                        Event::Text(text) if props_title.is_some() => {
+                            for line in text.lines() {
+                                view.text(line);
+                                view.text("\n");
+                            }
+                        }
+                        _ => {}
                     }
+                }
+                if props_title.is_some() {
+                    view.code_block = false;
+                    view.block_break();
                 }
             }
             Event::Start(tag) => view.start(tag),
@@ -229,7 +249,8 @@ impl View {
                 }
                 // Markdown may contain terminal control characters, including decoded entities.
                 self.output.extend(content.chars().map(|character| {
-                    if character.is_control() && character != '\t' {
+                    if (character.is_control() && character != '\t') || is_format_control(character)
+                    {
                         '�'
                     } else {
                         character
@@ -266,7 +287,7 @@ mod tests {
 
     #[test]
     fn renders_nested_styles_and_keeps_note_controls_out_of_the_terminal() {
-        let output = render("# A **bold** title\n\n`&#27;` &#27;\n", true);
+        let output = render("# A **bold** title\n\n`&#27;` &#27;\n", true, None);
         assert!(output.contains(&format!("{HEADING}\x1b[1mbold{RESET}")));
         assert!(output.contains(&format!("{HEADING} title{RESET}")));
         assert!(output.ends_with("&#27;\x1b[0m �\n"));

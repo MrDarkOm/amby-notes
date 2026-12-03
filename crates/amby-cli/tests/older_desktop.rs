@@ -35,6 +35,7 @@ fn cli(vault: &Vault, wait_ms: u64, lang: &str, args: &[&str]) -> Output {
         .env("AMBY_APP_DATA_DIR", &vault.home)
         .env("AMBY_LOCK_WAIT_MS", wait_ms.to_string())
         .env("LANG", lang)
+        .env_remove("AMBY_LANG")
         .env_remove("LC_ALL")
         .env_remove("LC_MESSAGES")
         .arg("--vault")
@@ -121,6 +122,111 @@ fn release(lease: &mut Option<impl Sized>, started: Instant, after: Duration) {
 
 fn row(vault: &Vault) -> String {
     vault.read("Tasks/Row.md")
+}
+
+#[test]
+fn unread_db_delete_refusal_is_final_and_leaves_the_row_in_place() {
+    for (code, lang) in [
+        ("invalidArguments", "en_US.UTF-8"),
+        ("desktopProtocolVersion", "ru_RU.UTF-8"),
+    ] {
+        let vault = board();
+        let before = row(&vault);
+        let _lease = amby_core::structural::try_lease(&vault.root).unwrap();
+        let ((json, plain), asked) = desktop(
+            &vault,
+            |_| Some(code),
+            || {
+                (
+                    cli(
+                        &vault,
+                        2_500,
+                        lang,
+                        &["--json", "db", "delete", "Tasks", "Row"],
+                    ),
+                    cli(&vault, 2_500, lang, &["db", "delete", "Tasks", "Row"]),
+                )
+            },
+        );
+        assert_eq!(asked, 2, "one request per invocation");
+        let reply = reply(&json);
+        assert_eq!(reply["error"]["code"], code, "{reply}");
+        assert_eq!(reply["error"]["olderDesktop"], true);
+        assert!(!plain.status.success());
+        let message = String::from_utf8_lossy(&plain.stderr);
+        assert!(message.contains(&format!("[{code}]")), "{message}");
+        let hint = if lang.starts_with("ru") {
+            "старше этой команды"
+        } else {
+            "older than this command"
+        };
+        assert!(message.contains(hint), "{message}");
+        assert_eq!(row(&vault), before);
+    }
+}
+
+#[test]
+fn unread_history_restore_refusal_is_final_and_leaves_the_note_unchanged() {
+    for (code, lang) in [
+        ("invalidArguments", "en_US.UTF-8"),
+        ("desktopProtocolVersion", "ru_RU.UTF-8"),
+    ] {
+        let vault = vault(false);
+        let note_path = vault.root.join("Projects/Meeting.md");
+        let before = "# Meeting\n\nOriginal\n";
+        let current = "# Meeting\n\nCurrent\n";
+        fs::write(&note_path, before).unwrap();
+        let version = amby_core::history::snapshot_before_write(
+            &vault.root,
+            &note_path,
+            current.as_bytes(),
+            amby_core::history::CLI_EDIT_REASON,
+        )
+        .unwrap()
+        .unwrap();
+        fs::write(&note_path, current).unwrap();
+        let _lease = amby_core::structural::try_lease(&vault.root).unwrap();
+        let ((json, plain), asked) = desktop(
+            &vault,
+            |_| Some(code),
+            || {
+                (
+                    cli(
+                        &vault,
+                        2_500,
+                        lang,
+                        &[
+                            "--json",
+                            "history",
+                            "restore",
+                            "Projects/Meeting.md",
+                            &version,
+                        ],
+                    ),
+                    cli(
+                        &vault,
+                        2_500,
+                        lang,
+                        &["history", "restore", "Projects/Meeting.md", &version],
+                    ),
+                )
+            },
+        );
+        assert_eq!(asked, 2, "one request per invocation");
+        let reply = reply(&json);
+        assert_eq!(reply["error"]["code"], code, "{reply}");
+        assert_eq!(reply["error"]["olderDesktop"], true);
+        assert!(!plain.status.success());
+        let message = String::from_utf8_lossy(&plain.stderr);
+        assert!(message.contains(&format!("[{code}]")), "{message}");
+        let hint = if lang.starts_with("ru") {
+            "старше этой команды"
+        } else {
+            "older than this command"
+        };
+        assert!(message.contains(hint), "{message}");
+        assert_eq!(vault.read("Projects/Meeting.md"), current);
+    }
 }
 
 #[test]

@@ -1063,16 +1063,26 @@ fn explain_cells(root: &Path, code: &str, request: &super::SetCells) -> Option<V
     None
 }
 
-/// The note a row is, given by ID, title, path or handle: its ID and vault-relative path. The ID
-/// is what a caller checks again before it writes, so a row can never turn into another note.
+pub struct RowNote {
+    pub database_id: String,
+    pub note_id: String,
+    pub path: String,
+}
+
+/// The note a row is, given by ID, title, path or handle. Mutating callers recheck the resolved
+/// identities before writing, so a reused database name or path cannot select another row.
 pub fn row_note(
     root: &Path,
     database_input: &str,
     row_input: &str,
-) -> Result<(String, String), &'static str> {
+) -> Result<RowNote, &'static str> {
     let found = database(root, database_input)?;
     let (id, path) = row(root, &found, row_input)?;
-    Ok((id, relative(root, &path)?))
+    Ok(RowNote {
+        database_id: found.database_id,
+        note_id: id,
+        path: relative(root, &path)?,
+    })
 }
 
 /// The raw revision of a row given by ID, title, path or handle.

@@ -2,7 +2,15 @@
 
 ## New
 
-- **Read formatted notes in the terminal.** `amby view NOTE` opens a full-screen Markdown viewer with scrolling and accepts absolute file paths.
+- **Get help for a specific CLI command.** Run `amby db set --help` or `amby help search` for options and examples in English or Russian. Usage errors name the option or argument at fault and suggest close matches. Options that take values accept both `--flag value` and `--flag=value`.
+
+- **Read and search notes in the terminal.** `amby view NOTE` and `amby db view DB ROW` open the Markdown viewer with in-note search, a position indicator, and Latin and Cyrillic navigation keys. `--props` includes frontmatter, and `amby view` accepts absolute file paths.
+
+- **Check the CLI's vault selection.** `amby vault current` prints the resolved path for scripts. `amby doctor` checks how the vault was selected, whether Amby is reachable and holds its lease, the enabled modules, and whether the vault will use an index snapshot or needs structural recovery.
+
+- **Browse and restore note history from the terminal.** `amby history list NOTE`, `amby history show NOTE VERSION`, and `amby history restore NOTE VERSION [--dry-run]` inspect saved snapshots read-only, verify that the version belongs to the note, snapshot current text before restoring, and delegate to desktop Amby when it holds the vault lease.
+
+- **Delete database rows and set long text from the terminal.** `amby db delete DB ROW` moves the row to the system trash and supports `--dry-run`. `amby db set --file` reads a cell value from a UTF-8 file and uses the existing guards.
 
 - **Agents name things instead of IDs.** `set_database_value` takes the names of a database, row, property and option, plain values, and `expectedValue`, so only one agent can take a task.
 - **Agents read rows by names.** `query_database` filters (`where`) and orders (`sort`) by property names, shows values as a person reads them, and gives every row a short handle.
@@ -13,6 +21,9 @@
 - **"Copy instructions for an agent".** The "⋯" menu of a database copies a short guide (under 40 lines, to paste into a project's `AGENTS.md`) with the exact commands for this database: list work, take a task, record progress, hand it over for review, and what to do on each error. `amby db guide DATABASE` prints the same text. On a task board the guide binds a taken task to the agent that took it, so an agent whose take was refused cannot add to or hand over another agent's task. A refusal in the terminal now ends its first line with the stable code, for example `[valueChanged]`. The guide uses new `amby db cat` and `amby db append` (a task is named by its handle, so a note of the same title elsewhere is never touched). It never changes the vault.
 
 ## Fixed
+
+- **Safer, more readable CLI output.** Quotes and backslashes print literally in terminal result fields, while redirected TSV keeps its existing escapes. Formatted Markdown now visibly replaces invisible format controls, including when `amby view` is redirected.
+- **The CLI follows your language.** Help, errors and viewer hints use `--lang`, then `AMBY_LANG`, `LC_ALL` or `LC_MESSAGES`, the desktop interface setting, `LANG`, the Windows user language, or English, in that order.
 
 - **Databases longer than one page can be read over MCP.** The second page of `query_database` always answered `staleCursor`.
 - **Sorting by Select or Status follows the order of the options**, in the app and over MCP, instead of an order nobody chose.
@@ -56,6 +67,8 @@
 
 ## For developers
 
+- Added a staged CLI audit and Help/ergonomics improvement roadmap in `docs/audit/cli-audit-2026-12-02.md` (linked from `docs/MAP.md`).
+- The native storage contract now checks CLI diagnostics (`doctor`), version restores (`history restore`), and database row deletion (`db delete`) while the desktop holds the vault lease. Local IPC adds read-only `status` and `restoreVersion` actions (`docs/cli-ipc.md`), handles `status` without waiting on `mutation_gate`, bounds server close-wait (`CLOSE_WAIT = 1s`), and drains the Windows named-pipe IOCP cancel packet before returning from `dispatch`. Also fixed `scan::should_descend` to allow dot-prefixed vault roots at depth 0 and `VaultContext::holds_desktop_lease` to match canonicalized Windows paths.
 - `VaultContext::reserve_desktop` returns a reference-counted lease (`Arc<File>`) tracked via weak references; switching vaults stops the previous sync session and replaces `active_desktop_lease` so inactive vaults are unlocked once in-flight sync work ends. `SyncRuntime::enable` checks its epoch before writing the link or starting a session.
 - Windows builds register `state::webview_accelerators_plugin` (`ICoreWebView2Settings3::SetAreBrowserAcceleratorKeysEnabled(false)`) in both the desktop app and the native contract harness.
 - Windows test fixes: `database_session` uses a real empty file instead of `/dev/null`, `sync::backup_tests` falls back to an NTFS directory junction when unprivileged symlink creation returns `1314`, and `emoji-resolver.test.ts` raises the timeout for hashing all Noto Emoji SVGs.

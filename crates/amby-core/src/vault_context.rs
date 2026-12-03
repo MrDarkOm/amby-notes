@@ -194,6 +194,20 @@ impl VaultContext {
         self.active_desktop_lease.lock_or_recover().clone()
     }
 
+    /// Observe an active or in-flight reservation without opening the lock file.
+    pub fn holds_desktop_lease(&self, root: &Path) -> bool {
+        let leases = self.desktop_leases.lock_or_recover();
+        let active = |path: &Path| {
+            leases
+                .get(path)
+                .is_some_and(|lease| lease.strong_count() > 0)
+        };
+        active(root)
+            || root
+                .canonicalize()
+                .is_ok_and(|canonical| active(&canonical))
+    }
+
     fn canonical_vault(candidate: &str) -> Result<PathBuf, String> {
         let root = Path::new(candidate)
             .canonicalize()
@@ -724,6 +738,8 @@ mod tests {
         context
             .activate(second.to_str().unwrap(), |_| Ok(()), |_, _| ())
             .unwrap();
+        assert!(!context.holds_desktop_lease(&first));
+        assert!(context.holds_desktop_lease(&second));
         assert!(
             crate::structural::try_lease(&first).is_ok(),
             "switching away must release the previous vault's lease"
@@ -749,8 +765,10 @@ mod tests {
         context
             .activate(first.to_str().unwrap(), |_| Ok(()), |_, _| ())
             .unwrap();
+        assert!(context.holds_desktop_lease(&second));
         assert!(crate::structural::try_lease(&second).is_err());
         drop(in_flight);
+        assert!(!context.holds_desktop_lease(&second));
         assert!(crate::structural::try_lease(&second).is_ok());
     }
 }

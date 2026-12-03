@@ -17,7 +17,7 @@ pub const MAX_VERSIONS: usize = 50;
 /// The largest version text returned whole.
 pub const MAX_VERSION_BYTES: usize = 256 * 1024;
 
-fn valid_id(id: &str) -> Result<(), &'static str> {
+pub fn validate_id(id: &str) -> Result<(), &'static str> {
     id.parse::<ulid::Ulid>()
         .map(|_| ())
         .map_err(|_| "invalidArguments")
@@ -27,24 +27,24 @@ pub fn list(root: &Path, relative: &str) -> Result<Value, &'static str> {
     let relative = relative.replace('\\', "/");
     let path = visible_note(root, &relative)?;
     let versions = history::list_snapshots(root, &path).map_err(|_| "historyFailed")?;
+    Ok(listing(&relative, versions, MAX_VERSIONS))
+}
+
+pub fn list_read_only(root: &Path, relative: &str, limit: usize) -> Result<Value, &'static str> {
+    let path = visible_note(root, relative)?;
+    let versions =
+        history::list_snapshots_read_only(root, &path).map_err(|_| "historyUnavailable")?;
+    Ok(listing(relative, versions, limit))
+}
+
+fn listing(relative: &str, versions: Vec<history::SnapshotEntry>, limit: usize) -> Value {
     let total = versions.len();
-    let versions: Vec<Value> = versions
-        .into_iter()
-        .take(MAX_VERSIONS)
-        .map(|entry| {
-            json!({
-                "id": entry.id,
-                "createdAtMs": entry.created_at_ms,
-                "reason": entry.reason,
-                "sizeBytes": entry.size_bytes,
-            })
-        })
-        .collect();
-    Ok(json!({ "path": relative, "versions": versions, "total": total }))
+    let versions: Vec<_> = versions.into_iter().take(limit).collect();
+    json!({ "path": relative, "versions": versions, "total": total })
 }
 
 pub fn read(root: &Path, id: &str) -> Result<Value, &'static str> {
-    valid_id(id)?;
+    validate_id(id)?;
     let snapshot = history::read_snapshot_text(root, id).map_err(|_| "notFound")?;
     visible_note(root, &snapshot.source_path)?;
     if snapshot.content.len() > MAX_VERSION_BYTES {
@@ -53,10 +53,51 @@ pub fn read(root: &Path, id: &str) -> Result<Value, &'static str> {
     Ok(json!({ "id": id, "path": snapshot.source_path, "content": snapshot.content }))
 }
 
+pub fn read_for_note(root: &Path, relative: &str, id: &str) -> Result<Value, &'static str> {
+    let prepared = prepare_for_note(root, relative, id)?;
+    if prepared.bytes.len() > MAX_VERSION_BYTES {
+        return Err("resultTooLarge");
+    }
+    let content = String::from_utf8(prepared.bytes).map_err(|_| "invalidEncoding")?;
+    Ok(json!({ "id": id, "path": relative, "content": content }))
+}
+
+fn prepare_for_note(
+    root: &Path,
+    relative: &str,
+    id: &str,
+) -> Result<history::PreparedSnapshotRestore, &'static str> {
+    validate_id(id)?;
+    let path = visible_note(root, relative)?;
+    let bytes = history::read_note_snapshot(root, &path, id).map_err(|_| "notFound")?;
+    Ok(history::PreparedSnapshotRestore { path, bytes })
+}
+
+/// The caller holds the vault lease or the active desktop's mutation gate for a real restore.
+pub fn restore_for_note(
+    root: &Path,
+    relative: &str,
+    id: &str,
+    dry_run: bool,
+) -> Result<Value, &'static str> {
+    let prepared = prepare_for_note(root, relative, id)?;
+    restore_prepared(root, root, id, dry_run, prepared)
+}
+
 /// Put a version back as the note's text. `scope` is the canonical write folder.
 pub fn restore(root: &Path, scope: &Path, id: &str, dry_run: bool) -> Result<Value, &'static str> {
-    valid_id(id)?;
+    validate_id(id)?;
     let prepared = history::prepare_snapshot_restore(root, id).map_err(|_| "notFound")?;
+    restore_prepared(root, scope, id, dry_run, prepared)
+}
+
+fn restore_prepared(
+    root: &Path,
+    scope: &Path,
+    id: &str,
+    dry_run: bool,
+    prepared: history::PreparedSnapshotRestore,
+) -> Result<Value, &'static str> {
     let relative = prepared
         .path
         .strip_prefix(root)
