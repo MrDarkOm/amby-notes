@@ -323,7 +323,18 @@ impl<W: Write> Drop for Screen<'_, W> {
         if self.1 {
             let _ = execute!(self.0, DisableMouseCapture);
         }
-        let _ = execute!(self.0, Show, LeaveAlternateScreen);
+        // Some terminals ignore the alternate screen and draw the viewer over the
+        // shell. Clearing first leaves them a clean prompt instead of note text that
+        // later short lines would only partly overwrite; elsewhere it clears only
+        // the alternate screen, which is discarded anyway.
+        let _ = execute!(
+            self.0,
+            SetAttribute(Attribute::Reset),
+            Clear(ClearType::All),
+            MoveTo(0, 0),
+            Show,
+            LeaveAlternateScreen
+        );
         let _ = terminal::disable_raw_mode();
     }
 }

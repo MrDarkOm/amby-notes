@@ -1315,6 +1315,21 @@ fn print_detail(err: &mut impl Write, error: &Error, ru: bool) {
     }
 }
 
+/// Commands whose terminal text may be lined up in columns. Commands that print
+/// note text, a guide or a script verbatim keep their exact bytes.
+fn aligns_tab_columns(command: &Command) -> bool {
+    !matches!(
+        command,
+        Command::Cat(_)
+            | Command::Section { .. }
+            | Command::History(args::History::Show { .. })
+            | Command::Db(args::Db::Cat { .. } | args::Db::Guide(_))
+            | Command::Completions(_)
+            | Command::Help(_)
+            | Command::Mcp
+    )
+}
+
 fn write_json(out: &mut impl Write, value: Value) -> io::Result<()> {
     serde_json::to_writer(&mut *out, &value)?;
     out.write_all(b"\n")
@@ -1340,6 +1355,7 @@ fn main() -> ExitCode {
         .as_ref()
         .ok()
         .and_then(terminal_table::TableKind::for_command);
+    let align_columns = command.as_ref().is_ok_and(aligns_tab_columns);
     let result = match command {
         Ok(Command::Mcp) => selected_root(&options)
             .map_err(Error::from)
@@ -1423,7 +1439,11 @@ fn main() -> ExitCode {
                 );
                 out.write_all(rendered.as_bytes())
             } else {
-                out.write_all(reply.text.as_bytes())
+                if align_columns && out.is_terminal() {
+                    out.write_all(terminal_table::align_tab_columns(&reply.text).as_bytes())
+                } else {
+                    out.write_all(reply.text.as_bytes())
+                }
             };
             if written.is_ok() {
                 ExitCode::from(reply.exit)

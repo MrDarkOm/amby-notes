@@ -605,10 +605,53 @@ pub fn render_search(data: &Value, width: usize, color: bool, ru: bool) -> Strin
     render_table(&headers, &rows, &[16, 12], width, color)
 }
 
+/// Line up the tab-separated text of other commands (`doctor`, `history list`,
+/// `outline`, `links`, `tags`…) on a terminal. Fields are already escaped, so a tab
+/// always separates columns. A line's last field is never padded, and lines without
+/// tabs stay as they are.
+pub fn align_tab_columns(text: &str) -> String {
+    const GAP: usize = 2;
+    let mut widths: Vec<usize> = Vec::new();
+    for line in text.lines() {
+        let fields: Vec<&str> = line.split('\t').collect();
+        for (index, field) in fields.iter().enumerate().take(fields.len() - 1) {
+            if widths.len() <= index {
+                widths.push(0);
+            }
+            widths[index] = widths[index].max(field.width());
+        }
+    }
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let (line, end) = line
+            .strip_suffix('\n')
+            .map_or((line, ""), |line| (line, "\n"));
+        let fields: Vec<&str> = line.split('\t').collect();
+        for (index, field) in fields.iter().enumerate() {
+            out.push_str(field);
+            if index + 1 < fields.len() {
+                out.push_str(&" ".repeat(widths[index] - field.width() + GAP));
+            }
+        }
+        out.push_str(end);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn tab_columns_align_by_display_width_and_keep_lines_without_tabs() {
+        let text = "Хранилище\tD:\\Vault\nИсточник выбора\tamby vault use\nfree text\n\nid\t2026\tcli-edit\n";
+        assert_eq!(
+            align_tab_columns(text),
+            "Хранилище        D:\\Vault\nИсточник выбора  amby vault use\nfree text\n\nid               2026  cli-edit\n"
+        );
+        assert_eq!(align_tab_columns("a\tb"), "a  b");
+    }
 
     #[test]
     fn db_rows_aligns_at_80_and_120_columns_and_respects_no_color() {

@@ -177,8 +177,11 @@ rule: readable on a terminal, escaped when stderr is redirected.
 When stdout is an interactive terminal (and `--json` is not set), `db rows`,
 `db show`, `prop list`, `info`, and `search` align their columns to the terminal
 width and lightly style headers and status pills (respecting `NO_COLOR` and
-`TERM=dumb`). Redirected or piped output always keeps the exact tab-separated
-format.
+`TERM=dumb`). Other commands with tab-separated output, such as `doctor`,
+`history list`, `outline`, `links` and `tags`, line up their columns with spaces
+on a terminal. Commands that print text verbatim (`cat`, `section`,
+`history show`, `db cat`, `db guide`, `completions`) never change it. Redirected
+or piped output always keeps the exact tab-separated format.
 
 ## Shell completions
 

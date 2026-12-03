@@ -745,6 +745,9 @@ fn leaf(command: &CommandSpec, ru: bool, color: bool) -> String {
     out
 }
 
+/// Width of the command column in `amby --help`; summaries start after it.
+const COMMAND_COLUMN: usize = 41;
+
 fn overview(ru: bool, color: bool) -> String {
     let heading = localized(
         (
@@ -767,8 +770,8 @@ fn overview(ru: bool, color: bool) -> String {
             ("Vault", "Хранилище"),
             Group::Vault,
             (
-                "Select or check a vault, or open a note",
-                "Выбор и проверка хранилища, открытие заметки",
+                "Choose and check a vault, open notes",
+                "Выбор и проверка хранилища",
             ),
         ),
         (
@@ -791,7 +794,7 @@ fn overview(ru: bool, color: bool) -> String {
             Group::RecoverFiles,
             (
                 "Trash, recover, or edit in bulk",
-                "Удаление, восстановление и массовые изменения",
+                "Корзина и массовые изменения",
             ),
         ),
         (
@@ -806,24 +809,24 @@ fn overview(ru: bool, color: bool) -> String {
             ("", ""),
             Group::Attachments,
             (
-                "Find unlinked notes and manage attachments",
-                "Поиск заметок без ссылок и управление вложениями",
+                "Orphans, broken links, attachments",
+                "Сироты, битые ссылки, вложения",
             ),
         ),
         (
-            ("Databases", "Базы данных"),
+            ("Databases & integrations", "Базы данных и интеграции"),
             Group::Databases,
             (
-                "Manage databases and rows (amby db --help)",
-                "Базы данных и строки (amby db --help)",
+                "Databases and rows (amby db --help)",
+                "Базы и строки (amby db --help)",
             ),
         ),
         (
-            ("Integrations", "Интеграции"),
+            ("", ""),
             Group::Integrations,
             (
-                "Serve MCP tools or generate shell completions",
-                "Инструменты MCP и автодополнение для оболочек",
+                "MCP server and shell completions",
+                "MCP-сервер и автодополнение",
             ),
         ),
     ];
@@ -831,23 +834,44 @@ fn overview(ru: bool, color: bool) -> String {
         if !heading.0.is_empty() {
             let _ = writeln!(out, "{}", accent(localized(heading, ru), color));
         }
-        let commands = COMMANDS
+        // Wrap a long command list inside its column so every summary starts at
+        // the same place and each line fits 80 columns.
+        let names: Vec<_> = COMMANDS
             .iter()
             .filter(|command| command.group == Some(group))
             .map(|command| command.path)
-            .collect::<Vec<_>>()
-            .join(", ");
-        let _ = writeln!(
-            out,
-            "  {}{} {}",
-            accent(&commands, color),
-            " ".repeat(41_usize.saturating_sub(commands.len())),
-            localized(summary, ru)
-        );
+            .collect();
+        let mut lines = vec![String::new()];
+        for (index, name) in names.iter().enumerate() {
+            let item = if index + 1 < names.len() {
+                format!("{name},")
+            } else {
+                (*name).to_owned()
+            };
+            let last = lines.len() - 1;
+            if !lines[last].is_empty() && lines[last].len() + 1 + item.len() > COMMAND_COLUMN {
+                lines.push(item);
+            } else {
+                if !lines[last].is_empty() {
+                    lines[last].push(' ');
+                }
+                lines[last].push_str(&item);
+            }
+        }
+        for (index, commands) in lines.iter().enumerate() {
+            let summary = if index == 0 {
+                localized(summary, ru)
+            } else {
+                ""
+            };
+            let padding = " ".repeat(COMMAND_COLUMN.saturating_sub(commands.len()));
+            let line = format!("  {}{padding} {summary}", accent(commands, color));
+            let _ = writeln!(out, "{}", line.trim_end());
+        }
     }
     let _ = writeln!(
         out,
-        "\n{}",
+        "{}",
         accent(localized(("Global options", "Общие параметры"), ru), color)
     );
     for flag in FLAGS.iter().filter(|flag| GLOBAL_FLAGS.contains(&flag.id)) {
@@ -860,16 +884,18 @@ fn overview(ru: bool, color: bool) -> String {
     }
     let _ = writeln!(
         out,
-        "{}: AMBY_VAULT, AMBY_LOCK_WAIT_MS, AMBY_APP_DATA_DIR, AMBY_DESKTOP_BIN, AMBY_LANG, VISUAL, EDITOR, NO_COLOR",
+        "{}: AMBY_VAULT, AMBY_LANG, AMBY_LOCK_WAIT_MS, NO_COLOR,\n  AMBY_APP_DATA_DIR, AMBY_DESKTOP_BIN, VISUAL, EDITOR",
         accent(localized(("Environment", "Переменные среды"), ru), color)
     );
+    // Two short lines instead of one long one, so an 80-column terminal does not
+    // break a word in the middle.
     let _ = writeln!(
         out,
         "{}",
         localized(
             (
-                "Exit codes: 0 success, 1 error, 2 usage, 3 missing, 4 ambiguous, 5 denied, 6 conflict, 7 busy, 8 partial.",
-                "Коды выхода: 0 успех, 1 ошибка, 2 синтаксис, 3 не найдено, 4 неоднозначность, 5 отказ, 6 конфликт, 7 занято, 8 выполнено частично."
+                "Exit codes: 0 success, 1 error, 2 usage, 3 missing, 4 ambiguous,\n  5 denied, 6 conflict, 7 busy, 8 partial.",
+                "Коды выхода: 0 успех, 1 ошибка, 2 синтаксис, 3 не найдено, 4 неоднозначность,\n  5 отказ, 6 конфликт, 7 занято, 8 выполнено частично."
             ),
             ru
         )
