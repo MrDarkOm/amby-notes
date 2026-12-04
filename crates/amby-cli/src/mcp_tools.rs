@@ -162,7 +162,8 @@ pub fn domain_write(
         Modules::require(root, *module)?;
     }
     let optional: &[&str] = match name {
-        "add_database_property" => &["options"],
+        "add_database_property" => &["options", "dryRun"],
+        "add_database_option" => &["color", "group", "dryRun"],
         "create_database" => &["kind", "labels"],
         "create_database_view" => &["group"],
         "update_workshop" => &["name", "tags"],
@@ -188,6 +189,7 @@ pub fn domain_write(
         "parentNoteId",
         "formatId",
         "group",
+        "color",
         "expectedRevision",
         "operationId",
     ] {
@@ -217,6 +219,7 @@ pub fn domain_write(
         "rename_database" => "renameDatabase",
         "rename_database_property" => "renameDatabaseProperty",
         "add_database_property" => "addDatabaseProperty",
+        "add_database_option" => "addDatabaseOption",
         "set_database_value" => "setDatabaseValue",
         "create_database_relation" => "createDatabaseRelation",
         "set_database_relation" => "setDatabaseRelation",

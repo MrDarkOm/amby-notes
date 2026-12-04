@@ -73,6 +73,8 @@ pub enum Mutation {
         #[serde(default)]
         options: Vec<String>,
     },
+    /// One more option of a Select, Multi-select or Status property; see [`database::NewOption`].
+    AddDatabaseOption(database::NewOption),
     RenameDatabase {
         database_id: String,
         name: String,
@@ -238,6 +240,7 @@ impl Mutation {
             | Self::CreateDatabaseView(_)
             | Self::DeleteDatabaseRow { .. }
             | Self::AddDatabaseProperty { .. }
+            | Self::AddDatabaseOption(_)
             | Self::SetDatabaseValue(_)
             | Self::SetDatabaseCells(_)
             | Self::RenameDatabase { .. }
@@ -278,6 +281,7 @@ impl Mutation {
             | Self::CreateDatabaseRow { .. }
             | Self::CreateDatabaseView(_)
             | Self::AddDatabaseProperty { .. }
+            | Self::AddDatabaseOption(_)
             | Self::RenameDatabase { .. }
             | Self::RenameDatabaseProperty { .. }
             | Self::CreateDatabaseRelation(_)
@@ -530,6 +534,9 @@ pub fn execute(
                     ..Default::default()
                 },
             ),
+            Mutation::AddDatabaseOption(request) => {
+                database::add_option(root, &scope, watcher, request)
+            }
             Mutation::RenameDatabase {
                 database_id,
                 name,
@@ -666,6 +673,34 @@ pub fn preview(root: &Path, grant: &str, request: &Mutation) -> Result<Value, &'
         modules::Modules::require(root, modules::Module::Databases)?;
         structural::ensure_clean_for_text_edit(root)?;
         return database::preview_create_view(root, &scope, request);
+    }
+    if let Mutation::AddDatabaseProperty {
+        database_id,
+        name,
+        property_type,
+        expected_revision,
+        options,
+    } = request
+    {
+        modules::Modules::require(root, modules::Module::Databases)?;
+        structural::ensure_clean_for_text_edit(root)?;
+        return database::preview_add_property(
+            root,
+            &scope,
+            &crate::database::mutations::CreateDatabasePropertyRequest {
+                database_id: database_id.clone(),
+                expected_manifest_revision: expected_revision.clone(),
+                property_type: property_type.clone(),
+                name: name.clone(),
+                options: options.clone(),
+                ..Default::default()
+            },
+        );
+    }
+    if let Mutation::AddDatabaseOption(request) = request {
+        modules::Modules::require(root, modules::Module::Databases)?;
+        structural::ensure_clean_for_text_edit(root)?;
+        return database::preview_add_option(root, &scope, request);
     }
     if let Mutation::SetDatabaseValue(request) = request {
         modules::Modules::require(root, modules::Module::Databases)?;

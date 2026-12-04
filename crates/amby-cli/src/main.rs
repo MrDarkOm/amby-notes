@@ -67,12 +67,12 @@ impl Error {
         match self.code {
             "usage" | "invalidArguments" | "vaultRequired" => 2,
             "vaultNotFound" | "notFound" | "propertyNotFound" | "unknownTemplate"
-            | "headingNotFound" | "textNotFound" => 3,
+            | "headingNotFound" | "textNotFound" | "itemNotFound" => 3,
             "ambiguousNote" | "ambiguousProperty" | "ambiguousDatabase" | "ambiguousTemplate"
             | "headingNotUnique" | "textNotUnique" => 4,
             "accessDenied" | "outsideWriteScope" => 5,
             "alreadyExists" | "revisionConflict" | "mutationConflict" | "rowExists"
-            | "valueChanged" | "unreadableValue" => 6,
+            | "valueChanged" | "unreadableValue" | "propertyExists" | "optionExists" => 6,
             "vaultBusy" | "vaultNotActive" | "recoveryRequired" => 7,
             "invalidEncoding"
             | "invalidFrontmatter"
@@ -86,13 +86,29 @@ impl Error {
             | "tooManyRelationTargets"
             | "unwritableProperty"
             | "statusRequired"
+            | "invalidTitle"
             | "invalidGroup" => 2,
             _ => 1,
         }
     }
 
     fn message(&self, ru: bool) -> &'static str {
+        let listed = |key: &str| {
+            self.detail
+                .get(key)
+                .and_then(Value::as_array)
+                .is_some_and(|items| !items.is_empty())
+        };
         let (english, russian) = match self.code {
+            // A property without options has nothing to choose from: say how to add one.
+            "unknownOption" if self.detail.get("options").is_some() && !listed("options") => (
+                "This property has no options yet. Add one with: amby db option add DATABASE PROPERTY NAME",
+                "У этого свойства пока нет вариантов. Добавьте вариант командой: amby db option add БАЗА СВОЙСТВО ИМЯ",
+            ),
+            "invalidTitle" => (
+                "A row title is also a file name, so it cannot contain the characters below. Use a dash or another word instead, for example \"Fix - the helmet\" instead of \"Fix: the helmet\".",
+                "Заголовок строки — это имя файла, поэтому в нём нельзя использовать символы ниже. Замените их тире или другим словом, например «Починить - шлем» вместо «Починить: шлем».",
+            ),
             "usage" => (
                 "Invalid command. Run amby --help.",
                 "Неверная команда. Выполните amby --help.",
@@ -131,8 +147,20 @@ impl Error {
                 "Найдено несколько баз данных. Укажите папку с ./ (например ./Tasks) или ID:",
             ),
             "valueChanged" => (
-                "The cell does not hold the value you expected. Read the row again with amby db rows and decide:",
-                "В ячейке не то значение, которое вы ожидали. Прочитайте строку снова командой amby db rows и решите:",
+                "The cell does not hold the value you expected, so nothing was written. Its current value is shown below; read the row again with amby db rows and decide whether to repeat the change.",
+                "В ячейке не то значение, которое вы ожидали, поэтому ничего не записано. Текущее значение показано ниже; прочитайте строку снова командой amby db rows и решите, повторять ли изменение.",
+            ),
+            "propertyExists" => (
+                "The database already has a field with that name.",
+                "В базе данных уже есть поле с таким именем.",
+            ),
+            "optionExists" => (
+                "The property already has an option with that name.",
+                "У свойства уже есть вариант с таким именем.",
+            ),
+            "itemNotFound" => (
+                "The section has no checklist item with that number. Items are counted from 1 within the section.",
+                "В разделе нет пункта чек-листа с таким номером. Пункты нумеруются с 1 внутри раздела.",
             ),
             "rowExists" => (
                 "A row with this title already exists. Work with that row, or add --duplicate to create another one:",
@@ -384,6 +412,14 @@ fn choose_note(vault: &ReadVault, reference: &str) -> Result<IndexedNote, Error>
     {
         return Ok(note.clone());
     }
+    // The same path without its `.md` (an exact path always wins, above).
+    let with_extension = format!("{target}.md");
+    if let Some(note) = notes
+        .iter()
+        .find(|note| relative(root, &note.path).is_ok_and(|path| path == with_extension))
+    {
+        return Ok(note.clone());
+    }
     if target.contains('/') || target.starts_with('.') {
         // Preserve an exact visible title containing '/' when present, but
         // reject path-like input naming a service or escaping the vault.
@@ -556,6 +592,11 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
         return Ok(Output::new(json!(result), text));
     }
+    if let Section { note, heading } = &command {
+        if options.edits_section() {
+            return run_section_edit(&root, note, heading, options);
+        }
+    }
     if let Patch(note) = command {
         let path = if visible_note(&root, &note.replace('\\', "/")).is_ok() {
             note
@@ -717,17 +758,79 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         },
         false,
     )?;
-    let mut text = format!(
-        "{} → {}\n",
-        stdout_field(&result.source),
-        stdout_field(&result.destination)
-    );
+    // An archived item is named by its path inside the archive: say where it really is.
+    let (from, to) = match &command {
+        Archive(_) => (
+            result.source.clone(),
+            format!(".amby/archive/{}", result.destination),
+        ),
+        Restore(_) => (
+            format!(".amby/archive/{}", result.source),
+            result.destination.clone(),
+        ),
+        _ => (result.source.clone(), result.destination.clone()),
+    };
+    let mut text = format!("{} → {}\n", stdout_field(&from), stdout_field(&to));
     text.extend(
         result
             .rewritten_paths
             .iter()
             .map(|path| format!("  {}\n", stdout_field(path))),
     );
+    Ok(Output::new(json!(result), text))
+}
+
+/// The vault-relative path of the note a command names: a path with or without `.md`, a title or
+/// an ID.
+fn note_path(root: &Path, note: &str) -> Result<String, Error> {
+    let note = note.replace('\\', "/");
+    if visible_note(root, &note).is_ok() {
+        return Ok(note);
+    }
+    Ok(relative(
+        root,
+        &choose_note(&ReadVault::open(root)?, &note)?.path,
+    )?)
+}
+
+/// `amby section NOTE HEADING` with `--append`, `--replace`, `--check` or `--uncheck`.
+fn run_section_edit(
+    root: &Path,
+    note: &str,
+    heading: &str,
+    options: &Options,
+) -> Result<Output, Error> {
+    use amby_core::note_section_edit::SectionEdit;
+    let path = note_path(root, note)?;
+    // The text is the value, or `-` for `--file` or stdin.
+    let text = match options.append.as_deref().or(options.replace.as_deref()) {
+        Some("-") => edit::read_input(options.file.as_deref())?,
+        Some(text) => text.to_owned(),
+        None => String::new(),
+    };
+    let section = if options.append.is_some() {
+        SectionEdit::Append(&text)
+    } else if options.replace.is_some() {
+        SectionEdit::Replace(&text)
+    } else {
+        SectionEdit::Items {
+            check: &options.check,
+            uncheck: &options.uncheck,
+        }
+    };
+    let edit = amby_core::note_edit::Edit::prepare_section(
+        root,
+        &path,
+        None,
+        heading,
+        options.occurrence,
+        &section,
+    )?;
+    let result = edit::finish(&edit, root, None, options.dry_run, false)?;
+    let text = result
+        .diff
+        .clone()
+        .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
     Ok(Output::new(json!(result), text))
 }
 
@@ -1076,6 +1179,10 @@ fn known_code(code: &str) -> &'static str {
         "unreadableValue",
         "unwritableProperty",
         "statusRequired",
+        "propertyExists",
+        "optionExists",
+        "invalidTitle",
+        "itemNotFound",
     ];
     CODES
         .iter()
@@ -1255,6 +1362,17 @@ fn print_detail(err: &mut impl Write, error: &Error, ru: bool) {
             err,
             "  {}: {names}",
             stderr_field(property.unwrap_or_default())
+        );
+    }
+    if let Some(characters) = list("characters") {
+        let _ = writeln!(
+            err,
+            "  {}: {characters}",
+            if ru {
+                "Недопустимые символы"
+            } else {
+                "Not allowed"
+            }
         );
     }
     if let Some(names) = list("properties") {

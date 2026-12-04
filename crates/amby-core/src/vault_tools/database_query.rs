@@ -242,12 +242,53 @@ fn keep_cursors(conn: &Connection, database: &DiscoveredDatabase) -> Result<(), 
     }
 }
 
-/// The title of a related row, or its ID when it is gone or out of reach.
+/// The titles of archived notes by ID, read from the archive once and only when a relation points
+/// to a row that is not in the vault any more.
+struct Archived<'a> {
+    root: &'a Path,
+    titles: Option<std::collections::HashMap<String, String>>,
+}
+
+impl<'a> Archived<'a> {
+    fn new(root: &'a Path) -> Self {
+        Self { root, titles: None }
+    }
+
+    fn title(&mut self, id: &str) -> Option<String> {
+        let root = self.root;
+        self.titles
+            .get_or_insert_with(|| {
+                let archive = crate::archive::archive_root(root);
+                crate::archive::list(root)
+                    .into_iter()
+                    .filter(|entry| entry.original_path.ends_with(".md"))
+                    .filter_map(|entry| {
+                        let text =
+                            std::fs::read_to_string(archive.join(&entry.original_path)).ok()?;
+                        let id = crate::frontmatter::parse_markdown(&text)
+                            .note_id()?
+                            .to_owned();
+                        let title = crate::vault::scan::title_for_markdown(
+                            Path::new(&entry.original_path),
+                            &text,
+                        );
+                        Some((id, title))
+                    })
+                    .collect()
+            })
+            .get(id)
+            .cloned()
+    }
+}
+
+/// The title of a related row; the title it had when it was archived; or its ID when it is gone
+/// or out of reach.
 fn title(
     conn: &Connection,
     database: &DiscoveredDatabase,
     id: &str,
     whole_vault: bool,
+    archived: &mut Archived<'_>,
 ) -> Result<String, &'static str> {
     let found = conn
         .query_row(
@@ -257,7 +298,9 @@ fn title(
         )
         .optional()
         .map_err(|_| "unavailable")?;
-    Ok(found.unwrap_or_else(|| id.to_owned()))
+    Ok(found
+        .or_else(|| whole_vault.then(|| archived.title(id)).flatten())
+        .unwrap_or_else(|| id.to_owned()))
 }
 
 /// The values of a row by property name, as a person reads them. Empty cells are left out.
@@ -267,6 +310,7 @@ fn display(
     all: &[PropertyDefinition],
     stored: &Value,
     whole_vault: bool,
+    archived: &mut Archived<'_>,
 ) -> Result<Map<String, Value>, &'static str> {
     let mut display = Map::new();
     for property in all {
@@ -285,7 +329,7 @@ fn display(
             } => {
                 let titles = target_note_ids
                     .iter()
-                    .map(|id| title(conn, database, id, whole_vault))
+                    .map(|id| title(conn, database, id, whole_vault, archived))
                     .collect::<Result<Vec<_>, _>>()?;
                 if titles.is_empty() {
                     Value::Null
@@ -393,9 +437,17 @@ fn page(
     let result =
         crate::database::query::query_database(conn, &request).map_err(|error| error.code)?;
     let mut rows = Vec::with_capacity(result.rows.len());
+    let mut archived = Archived::new(root);
     for row in result.rows {
         let stored = serde_json::from_str::<Value>(&row.values_json).unwrap_or(Value::Null);
-        let mut display = display(conn, database, all, &stored, query.whole_vault)?;
+        let mut display = display(
+            conn,
+            database,
+            all,
+            &stored,
+            query.whole_vault,
+            &mut archived,
+        )?;
         show_unreadable(root, all, &row.relative_path, &mut display);
         rows.push(json!({
             "noteId": row.note_id,

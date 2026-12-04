@@ -157,6 +157,25 @@ fn initial_value(
     })
 }
 
+/// The characters a file name cannot hold, which a row title becomes.
+const FORBIDDEN_IN_TITLES: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
+
+/// A title that cannot be a file name because of characters it holds: `invalidTitle` with those
+/// characters, in order of appearance. Another reason (empty, too long, a leading or trailing dot,
+/// a reserved name) stays `invalidArguments`.
+fn invalid_title(title: &str) -> Refusal {
+    let mut found: Vec<String> = Vec::new();
+    for ch in title.chars().filter(|ch| FORBIDDEN_IN_TITLES.contains(ch)) {
+        if !found.contains(&ch.to_string()) {
+            found.push(ch.to_string());
+        }
+    }
+    if found.is_empty() {
+        return "invalidArguments".into();
+    }
+    Refusal::with("invalidTitle", json!({"characters": found}))
+}
+
 fn plan(root: &Path, scope: &Path, new: &NewRow) -> Result<Plan, Refusal> {
     let database = match find_database(root, &new.database_id)? {
         Found::One(database) => database,
@@ -170,7 +189,7 @@ fn plan(root: &Path, scope: &Path, new: &NewRow) -> Result<Plan, Refusal> {
     };
     writable_database(root, scope, &database.database_id)?;
     let title = crate::project::names::normalize_entry_name("title", &new.title)
-        .map_err(|_| "invalidArguments")?;
+        .map_err(|_| invalid_title(&new.title))?;
     let all = values::properties(&database)?;
 
     let mut groups: Vec<(&PropertyDefinition, Vec<&Value>)> = Vec::new();

@@ -75,7 +75,7 @@ pub const DOMAIN_READS: [DomainTool; 7] = [
     ("read_story", "Read a story's text levels, formats, property IDs and database ID.", &["storyId"], Some(Module::Creative)),
 ];
 
-pub const DOMAIN_WRITES: [DomainTool; 15] = [
+pub const DOMAIN_WRITES: [DomainTool; 16] = [
     ("create_database", "Create a standalone database in an existing folder. Use . for the vault root. kind is empty (the default) or taskBoard: a ready task board with Status (To Do, In Progress, Review, Done), Assignee, Labels, Depends on / Blocks, Session, a Board view grouped by Status, a Table view and a task template.", &["parent", "name"], Some(Module::Databases)),
     ("create_database_view", "Add a view to a database given by ID or name, using the current database revision. A board or gallery is grouped by a Select or Status property given by name.", &["databaseId", "name", "layout", "expectedRevision"], Some(Module::Databases)),
     ("create_database_row", "Create a blank row in a database.", &["databaseId", "title"], Some(Module::Databases)),
@@ -83,6 +83,7 @@ pub const DOMAIN_WRITES: [DomainTool; 15] = [
     ("rename_database", "Rename a database's display title using its current manifest revision.", &["databaseId", "name", "expectedRevision"], Some(Module::Databases)),
     ("rename_database_property", "Rename a property label while retaining its storage key and values.", &["databaseId", "propertyId", "name", "expectedRevision"], Some(Module::Databases)),
     ("add_database_property", "Create a scalar or choice property using the current database revision.", &["databaseId", "name", "propertyType", "expectedRevision"], Some(Module::Databases)),
+    ("add_database_option", "Add one option to a select, multi-select or status property given by ID or name, using the current database revision. Existing options and stored values are unchanged. Add an option only when the person asked for it: a value that is not an option is refused so that typos are caught.", &["databaseId", "propertyId", "name", "expectedRevision"], Some(Module::Databases)),
     ("create_database_relation", "Create a reciprocal relation between two databases using both manifest revisions.", &["databaseId", "targetDatabaseId", "name", "inverseName", "expectedRevision", "expectedTargetRevision", "operationId"], Some(Module::Databases)),
     ("set_database_relation", "Replace a row's relation targets, or clear it with an empty array. Previews include added and removed inverse records.", &["databaseId", "noteId", "propertyId", "targetNoteIds", "expectedRevision", "operationId"], Some(Module::Databases)),
     ("set_database_value", "Set a value on a row, or clear it with null. Databases, properties and rows may be given by ID or by name. Give expectedValue (the value the cell holds now) or expectedRevision. An option the property does not have is refused with the list of its options.", &["databaseId", "noteId", "propertyId", "value"], Some(Module::Databases)),
@@ -167,10 +168,16 @@ pub fn domain_definition(name: &str, description: &str, fields: &[&str], read_on
             properties["layout"] = json!({"enum":["table","board","list","gallery","chart"]});
             properties["group"] = json!({"type":"string","minLength":1,"maxLength":1024,"description":"A Select or Status property, by name or ID, that splits the view into columns."});
         }
+        "add_database_option" => {
+            properties["color"] = json!({"type":"string","pattern":"^#[0-9A-Fa-f]{6}$","description":"A #rrggbb colour. Without it the least used colour of the app's palette is chosen."});
+            properties["group"] = json!({"enum":["notStarted","inProgress","done"],"description":"Status only: the group of the new option (notStarted by default)."});
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the option without changing the vault."});
+        }
         "add_database_property" => {
             properties["propertyType"] = json!({"enum":["text","number","checkbox","date","url","select","multiSelect","status"]});
             properties["options"] =
                 json!({"type":"array","items":{"type":"string","maxLength":1024},"maxItems":100});
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the property without changing the vault."});
         }
         _ => {}
     }

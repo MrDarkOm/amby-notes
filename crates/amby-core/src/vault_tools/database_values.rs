@@ -167,7 +167,46 @@ fn find_row(
             return Ok(Found::of(matches));
         }
     }
-    Ok(Found::None)
+    // Last, the short key: the value of the database's Key property, exactly, then in any case.
+    let all = properties(database)?;
+    let Some(key) = key_property(&all) else {
+        return Ok(Found::None);
+    };
+    let wanted = input.trim();
+    let keys: Vec<(&Row, String)> = rows
+        .iter()
+        .filter_map(|row| {
+            let text = fs::read_to_string(root.join(&row.path)).ok()?;
+            match stored(&text, key).value()? {
+                PropertyValue::Text { value, .. } => Some((row, value.trim().to_owned())),
+                _ => None,
+            }
+        })
+        .collect();
+    let found = |matches: &dyn Fn(&str) -> bool| -> Vec<(String, String)> {
+        keys.iter()
+            .filter(|(_, value)| !value.is_empty() && matches(value))
+            .map(|(row, _)| (row.id.clone(), row.path.clone()))
+            .collect()
+    };
+    let exact = found(&|value| value == wanted);
+    if !exact.is_empty() {
+        return Ok(Found::of(exact));
+    }
+    Ok(Found::of(found(&|value| same(value, wanted))))
+}
+
+/// The property that gives a row a short key (`TASK-124`) to be named by: the first Text property
+/// called `Key` or `Ключ`, in any case (docs/cli.md, "Databases").
+pub const KEY_PROPERTY_NAMES: [&str; 2] = ["Key", "Ключ"];
+
+pub(super) fn key_property(all: &[PropertyDefinition]) -> Option<&PropertyDefinition> {
+    all.iter().find(|property| {
+        property.kind() == "text"
+            && property
+                .name()
+                .is_some_and(|name| KEY_PROPERTY_NAMES.iter().any(|key| same(name, key)))
+    })
 }
 
 pub(super) fn row(

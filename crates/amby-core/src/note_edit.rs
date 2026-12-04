@@ -152,6 +152,33 @@ impl Edit {
         ))
     }
 
+    /// An edit of one heading section (see [`crate::note_section_edit`]); the rest of the note,
+    /// its header, BOM and line endings stay as they were read.
+    pub fn prepare_section(
+        root: &Path,
+        relative: &str,
+        scope: Option<&Path>,
+        heading: &str,
+        occurrence: Option<usize>,
+        edit: &crate::note_section_edit::SectionEdit<'_>,
+    ) -> Result<Self, &'static str> {
+        let relative = relative.replace('\\', "/");
+        let path = edit_path(root, &relative, scope)?;
+        let source = match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_file() => read_source(&path)?,
+            Ok(_) => return Err("accessDenied"),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Err("notFound"),
+            Err(_) => return Err("unavailable"),
+        };
+        let after = crate::note_section_edit::apply(&source, heading, occurrence, edit)?;
+        Ok(Self {
+            relative,
+            path,
+            before: Some(source),
+            after,
+        })
+    }
+
     pub fn path(&self) -> &str {
         &self.relative
     }

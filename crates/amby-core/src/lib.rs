@@ -17,6 +17,7 @@ pub mod mcp;
 pub mod model;
 pub mod note_edit;
 pub mod note_outline;
+pub mod note_section_edit;
 pub mod note_templates;
 pub mod note_versions;
 pub mod paths;

@@ -181,6 +181,14 @@ Perfect compatibility with every Obsidian feature is not a 1.0 requirement. Owne
 
 </details>
 
+## ⌨️ Command line and AI assistants
+
+The desktop app ships with `amby`, a command-line tool for searching, editing and scripting your vault,
+and an MCP server that lets an AI assistant read (and, if you allow it, edit) your notes. Everything
+is recoverable: edits keep versions, deletes go to the trash.
+
+Guide: [English](docs/guide/cli.md) · [Русский](docs/guide/cli.ru.md)
+
 ---
 
 ## 🛠 Development

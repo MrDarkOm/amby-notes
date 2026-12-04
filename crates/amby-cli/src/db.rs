@@ -570,6 +570,141 @@ fn add_view(root: &Path, database: &str, name: &str, options: &Options) -> Resul
     Ok(Output::new(data, text))
 }
 
+/// The type of a new field as the command line spells it (`multi-select`, `multiselect`, …).
+fn field_type(text: &str, ru: bool) -> Result<&'static str, Error> {
+    let compact: String = text
+        .chars()
+        .filter(|ch| !matches!(ch, '-' | '_' | ' '))
+        .collect::<String>()
+        .to_lowercase();
+    Ok(match compact.as_str() {
+        "text" => "text",
+        "number" => "number",
+        "checkbox" => "checkbox",
+        "date" => "date",
+        "url" => "url",
+        "select" => "select",
+        "multiselect" => "multiSelect",
+        "status" => "status",
+        _ => {
+            let hint = if ru {
+                "Типы: text, number, checkbox, date, url, select, multi-select, status."
+            } else {
+                "Types: text, number, checkbox, date, url, select, multi-select, status."
+            };
+            return Err(with_hint("unsupportedProperty", hint));
+        }
+    })
+}
+
+fn with_hint(code: &'static str, hint: &str) -> Error {
+    let mut error = Error::from(code);
+    error.detail.insert("hint".into(), json!(hint));
+    error
+}
+
+/// The ID and the manifest revision of a database named by the command line; the schema change is
+/// checked against that revision, so a change in between is refused, not overwritten.
+fn schema_target(root: &Path, database: &str) -> Result<(String, String), Error> {
+    let data = database::read(root, database)
+        .map_err(|code| read_failed(root, code, database, &Query::all(1)))?;
+    let text = |key: &str| {
+        data["database"][key]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    Ok((text("databaseId"), text("revision")))
+}
+
+fn run_schema(root: &Path, request: &Mutation, options: &Options) -> Result<Value, Error> {
+    if options.dry_run {
+        vault_tools::preview(root, "", request).map_err(|code| refused(root, code, request))
+    } else {
+        mcp_tools::execute_explained(root, "", copy_of(request)?).map_err(failed)
+    }
+}
+
+fn copy_of(request: &Mutation) -> Result<Mutation, Error> {
+    serde_json::to_value(request)
+        .and_then(serde_json::from_value)
+        .map_err(|_| Error::from("invalidArguments"))
+}
+
+fn field_add(
+    root: &Path,
+    database: &str,
+    name: &str,
+    options: &Options,
+    ru: bool,
+) -> Result<Output, Error> {
+    let kind = field_type(options.property_type.as_deref().unwrap_or_default(), ru)?;
+    if !options.choices.is_empty() && !matches!(kind, "select" | "multiSelect" | "status") {
+        let hint = if ru {
+            "--option подходит только для select, multi-select и status."
+        } else {
+            "--option applies only to select, multi-select and status fields."
+        };
+        return Err(with_hint("unsupportedProperty", hint));
+    }
+    let (id, revision) = schema_target(root, database)?;
+    let request: Mutation = serde_json::from_value(json!({
+        "kind": "addDatabaseProperty", "databaseId": id, "name": name, "propertyType": kind,
+        "expectedRevision": revision, "options": options.choices
+    }))
+    .map_err(|_| "invalidArguments")?;
+    let data = run_schema(root, &request, options)?;
+    let text = format!(
+        "{}\t{}\t{}\n",
+        stdout_field(data["name"].as_str().unwrap_or_default()),
+        data["propertyType"].as_str().unwrap_or_default(),
+        data["propertyId"].as_str().unwrap_or("-")
+    );
+    Ok(Output::new(data, text))
+}
+
+fn option_add(
+    root: &Path,
+    (database, property, name): (&str, &str, &str),
+    options: &Options,
+) -> Result<Output, Error> {
+    let (id, revision) = schema_target(root, database)?;
+    let mut request = json!({
+        "kind": "addDatabaseOption", "databaseId": id, "propertyId": property, "name": name,
+        "expectedRevision": revision
+    });
+    if let Some(color) = &options.color {
+        request["color"] = json!(color);
+    }
+    if let Some(group) = &options.group {
+        request["group"] = json!(group);
+    }
+    let request: Mutation = serde_json::from_value(request).map_err(|_| "invalidArguments")?;
+    let mut data = run_schema(root, &request, options).map_err(|mut error| {
+        if error.code == "propertyNotFound" {
+            if let Ok(all) = database::read(root, database) {
+                let names: Vec<_> = all["properties"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|property| property["name"].as_str())
+                    .collect();
+                error.detail.insert("properties".into(), json!(names));
+            }
+        }
+        error
+    })?;
+    data["property"] = json!(property);
+    let option = &data["option"];
+    let text = format!(
+        "{}\t{}\t{}\n",
+        stdout_field(property),
+        stdout_field(option["name"].as_str().unwrap_or_default()),
+        option["color"].as_str().unwrap_or_default()
+    );
+    Ok(Output::new(data, text))
+}
+
 /// An operation ID that differs between commands.
 fn operation_id() -> String {
     let now = SystemTime::now()
@@ -652,6 +787,12 @@ fn dispatch(root: &Path, command: Db, options: &Options, ru: bool) -> Result<Out
         Db::New { database, title } => create(root, &database, &title, options),
         Db::Create { parent, name } => create_database(root, &parent, &name, options),
         Db::ViewAdd { database, name } => add_view(root, &database, &name, options),
+        Db::FieldAdd { database, name } => field_add(root, &database, &name, options, ru),
+        Db::OptionAdd {
+            database,
+            property,
+            name,
+        } => option_add(root, (&database, &property, &name), options),
         Db::Set {
             database,
             row,

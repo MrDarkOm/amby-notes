@@ -1,9 +1,14 @@
 # Amby MCP tools
 
+> For setup instructions and example prompts, see the [CLI and MCP user guide](guide/cli.md#7-use-amby-from-an-ai-assistant-mcp). This file is the technical contract.
+
 Run `amby --vault /path/to/vault mcp` as a local stdio MCP server. The process
 selects one vault at startup. The default grant is read-only. Use
 `--allow-write` for the visible vault or `--allow-write=Projects/` to grant
-writes under an existing folder. Reads cover the visible vault in both modes.
+writes under an existing folder. Reads cover the visible vault in both modes. A
+read-only server does not offer the write tools at all: they are missing from
+`tools/list`, and a call to one is refused, so an assistant connected without
+`--allow-write` cannot see or use them.
 Standard output is reserved for JSON-RPC. Tool calls return text containing JSON
 for compatibility and provide `structuredContent` for newer negotiated MCP
 versions.
@@ -49,7 +54,8 @@ versions.
 | `create_database_row`                   | `databaseId`, `title`                                                                                                                        |
 | `rename_database`                       | `databaseId`, `name`, `expectedRevision`                                                                                                     |
 | `rename_database_property`              | `databaseId`, `propertyId`, `name`, `expectedRevision`                                                                                       |
-| `add_database_property`                 | `databaseId`, `name`, `propertyType`, `expectedRevision` and optional `options`                                                              |
+| `add_database_property`                 | `databaseId`, `name`, `propertyType`, `expectedRevision` and optional `options`, `dryRun`                                                    |
+| `add_database_option`                   | `databaseId`, `propertyId`, `name`, `expectedRevision` and optional `color` (`#rrggbb`), `group` (Status only), `dryRun`                     |
 | `set_database_value`                    | `databaseId`, `noteId`, `propertyId`, `value`, one of `expectedValue`, `expectedRevision`, and optional `operationId`                        |
 | `create_database_relation`              | `databaseId`, `targetDatabaseId`, `name`, `inverseName`, `expectedRevision`, `expectedTargetRevision`, `operationId` and optional `maxItems` |
 | `set_database_relation`                 | `databaseId`, `noteId`, `propertyId`, `targetNoteIds`, `expectedRevision`, `operationId` and optional `dryRun`                               |
@@ -229,7 +235,7 @@ can be missed or repeated.
 
 `set_database_value` takes names as well as IDs. `databaseId` is an ID, a title in any
 case or a folder (`./Tasks` starts at the vault root). `noteId` is an ID, a path, a
-title in any case or the last six characters of the ID. `propertyId` is an ID or a name
+title in any case, the last six characters of the ID or, when the database has a text property named `Key` (or `Ключ`), the value of that property ([short keys](cli.md#databases)). `propertyId` is an ID or a name
 in any case. Several matches return `ambiguousDatabase`, `ambiguousNote` (both with
 `candidates`) or `ambiguousProperty`; an unknown property returns `propertyNotFound`
 with `properties`. `read_database` and `query_database` name a database in the same way;
@@ -244,7 +250,9 @@ and is stored by its current name. An option the property does not have is refus
 { "error": "unknownOption", "property": "Status", "options": ["To Do", "Done"] }
 ```
 
-Nothing is written then, and no option is created. A value of another type returns
+Nothing is written then, and no option is created. `add_database_option` is the explicit way to
+add one (the same code as `amby db option add`); add an option only when the person asked for it,
+never to get past this error. A value of another type returns
 `invalidValue`. Values already stored that match no option stay as they are.
 `set_property`, `bulk_set_property` and `amby prop set` check the choice, number,
 checkbox, date, text and URL properties of a row's database in the same way.
@@ -333,7 +341,7 @@ as `cursor` to continue. Catalogs return up to 100 entries and mark truncation.
 Complex writes use a bounded request and a bounded affected-path preview.
 Clients should inspect the tool error field. Common codes include
 `accessDenied`, `outsideWriteScope`, `revisionConflict`, `operationIdReused`,
-`vaultNotActive`, `recoveryRequired` and `desktopRequestInterrupted`.
+`vaultNotActive`, `recoveryRequired` and `desktopRequestInterrupted`. A schema change adds `propertyExists` (a property with that name, in any case) and `optionExists`.
 
 Operations that take the vault's lease wait up to 10 seconds for another command
 and then return `vaultBusy` ([waiting](cli.md#several-commands-at-once)).

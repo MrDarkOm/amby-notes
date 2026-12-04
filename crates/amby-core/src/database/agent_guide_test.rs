@@ -728,3 +728,27 @@ fn the_session_labels_are_the_ones_the_app_names_the_property_with() {
         Some("Session")
     );
 }
+
+#[test]
+fn the_guide_says_when_an_option_may_be_added_and_when_a_key_names_a_row() {
+    let text = render("Notes", &english());
+    assert_clean(&text);
+    assert!(
+        spans(&text).contains(&r#"amby db option add DB1 "PROPERTY" "NAME""#.to_owned()),
+        "{text}"
+    );
+    assert!(text.contains("only when the person asked for it"), "{text}");
+    assert!(!text.contains("Only the owner adds options"), "{text}");
+    // Without a Key field the guide says nothing about keys.
+    assert!(!text.contains("names the row too"), "{text}");
+
+    let mut keyed = english();
+    let key: PropertyDefinition = serde_json::from_value(text_property("p-key", "key")).unwrap();
+    keyed.properties.push(key);
+    let text = render("Notes", &keyed);
+    assert_clean(&text);
+    assert!(
+        text.contains("the value of the `key` field (for example its task key) names the row too"),
+        "{text}"
+    );
+}

@@ -382,7 +382,20 @@ pub fn render(vault_name: &str, manifest: &DatabaseManifest) -> String {
             "List rows: `amby db rows {id}`; each line is handle, title, values (`--where \"NAME=VALUE\"` filters, `--limit N` for more)."
         )),
     }
-    steps.push(format!("Read a task: `amby db cat {id} HANDLE`."));
+    // A row is also named by the value of its Key field, when the database has one.
+    let key = all.iter().find(|p| {
+        p.text
+            && crate::vault_tools::database_values::KEY_PROPERTY_NAMES
+                .iter()
+                .any(|name| p.name.trim().to_lowercase() == name.to_lowercase())
+    });
+    let by_key = key.map_or_else(String::new, |key| {
+        format!(
+            " Wherever a command takes HANDLE, the value of the {} field (for example its task key) names the row too.",
+            span(&key.name)
+        )
+    });
+    steps.push(format!("Read a task: `amby db cat {id} HANDLE`.{by_key}"));
     match (&reference, start, working) {
         (Some(property), Some(start), Some(working)) => steps.push(format!(
             "Take a task, only if it is still free, before changing anything; continue only if this succeeded: `amby db set {id} HANDLE {} {} --if {}{also}`.",
@@ -442,7 +455,14 @@ pub fn render(vault_name: &str, manifest: &DatabaseManifest) -> String {
             "",
             "If a command fails, read the reply (it lists the valid names) and act on its code:",
             "- `valueChanged`: someone changed the cell first; never force it. If it answers your take, append or hand-over, the task is not yours (any more): stop. Otherwise read the rows again.",
-            "- `unknownOption`, `propertyNotFound`, `unknownTemplate`: use a name from the reply. Only the owner adds options.",
+        ]
+        .map(str::to_owned),
+    );
+    lines.push(format!(
+        "- `unknownOption`, `propertyNotFound`, `unknownTemplate`: use a name from the reply. A misspelled value is refused on purpose, so never add an option to make the error go away. Add one (`amby db option add {id} \"PROPERTY\" \"NAME\"`) only when the person asked for it."
+    ));
+    lines.extend(
+        [
             "- `rowExists`: a row with that title exists (the reply shows its handle). Use it; `--duplicate` only if the owner asked.",
             "- `ambiguousNote`, `ambiguousDatabase`, `ambiguousProperty`: name it by the handle, path or ID from the candidates.",
             "- `vaultBusy`: another command holds the vault. Wait a few seconds and repeat once.",

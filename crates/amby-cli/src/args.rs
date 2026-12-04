@@ -86,6 +86,17 @@ pub enum Db {
         database: String,
         name: String,
     },
+    /// A field (property) of a database.
+    FieldAdd {
+        database: String,
+        name: String,
+    },
+    /// An option of a select, multi-select or status field.
+    OptionAdd {
+        database: String,
+        property: String,
+        name: String,
+    },
     Set {
         database: String,
         row: String,
@@ -194,6 +205,15 @@ pub struct Options {
     pub old: Option<String>,
     pub new: Option<String>,
     pub all: bool,
+    /// `db field add`: the options of a select, multi-select or status field.
+    pub choices: Vec<String>,
+    /// `db option add`: the colour of the new option (`--group` gives a Status option its group).
+    pub color: Option<String>,
+    /// `section`: text to add, text to replace the body with, and checklist items to tick or untick.
+    pub append: Option<String>,
+    pub replace: Option<String>,
+    pub check: Vec<usize>,
+    pub uncheck: Vec<usize>,
 }
 
 #[derive(Debug)]
@@ -213,6 +233,9 @@ enum Problem {
     FileWithValue,
     FileWithNew,
     MissingOld,
+    MissingFieldType,
+    SectionConflict,
+    SectionFile,
     InvalidArguments,
 }
 
@@ -246,6 +269,9 @@ impl ParseError {
             FileWithValue => ("conflictingArguments", Some("--file")),
             FileWithNew => ("conflictingFlags", Some("--file")),
             MissingOld => ("missingRequiredFlag", Some("--old")),
+            MissingFieldType => ("missingRequiredFlag", Some("--type")),
+            SectionConflict => ("conflictingFlags", None),
+            SectionFile => ("conflictingFlags", Some("--file")),
             InvalidArguments => return serde_json::Map::new(),
         };
         let mut detail = serde_json::Map::from_iter([
@@ -345,6 +371,19 @@ impl ParseError {
             MissingOld => (
                 "Give patch an exact fragment with --old.".to_owned(),
                 "Укажите заменяемый фрагмент через --old.".to_owned(),
+            ),
+            MissingFieldType => (
+                "Give the field a type with --type.".to_owned(),
+                "Укажите тип поля через --type.".to_owned(),
+            ),
+            SectionConflict => (
+                "Use one of --append, --replace, or --check/--uncheck.".to_owned(),
+                "Укажите что-то одно: --append, --replace или --check/--uncheck.".to_owned(),
+            ),
+            SectionFile => (
+                "--file needs --append - or --replace - to say where its text goes.".to_owned(),
+                "--file нужен вместе с --append - или --replace -: так видно, куда вставить текст."
+                    .to_owned(),
             ),
             InvalidArguments => return None,
         };
@@ -499,6 +538,18 @@ impl Options {
                     }
                     Old if !value.is_empty() => self.old = Some(value),
                     New => self.new = Some(value),
+                    Choice if !value.trim().is_empty() => self.choices.push(value),
+                    Color if !value.trim().is_empty() => self.color = Some(value),
+                    Append => self.append = Some(value),
+                    Replace => self.replace = Some(value),
+                    Check | Uncheck => {
+                        let number = value.parse().ok().filter(|n| *n >= 1).ok_or_else(invalid)?;
+                        if flag.id == Check {
+                            self.check.push(number);
+                        } else {
+                            self.uncheck.push(number);
+                        }
+                    }
                     _ => return Err(invalid()),
                 }
             }
@@ -521,11 +572,40 @@ impl Options {
             }
             Command::Bulk(_) if self.dry_run == self.yes => Err(Problem::BulkConfirmation),
             Command::Bulk(_) if !filters && self.query.is_none() => Err(Problem::MissingBulkFilter),
+            Command::Db(Db::FieldAdd { .. }) if self.property_type.is_none() => {
+                Err(Problem::MissingFieldType)
+            }
+            Command::Section { .. } => self.validate_section(),
             Command::Patch(_) if self.old.is_none() => Err(Problem::MissingOld),
             Command::Patch(_) if self.new.is_some() && self.file.is_some() => {
                 Err(Problem::FileWithNew)
             }
             _ => Ok(()),
+        }
+    }
+}
+
+impl Options {
+    /// Whether `section` was told to edit instead of read.
+    pub fn edits_section(&self) -> bool {
+        self.append.is_some()
+            || self.replace.is_some()
+            || !self.check.is_empty()
+            || !self.uncheck.is_empty()
+    }
+
+    /// `section` reads unless it is told to edit; one kind of edit at a time, and `--file` only
+    /// where an edit says its text comes from there.
+    fn validate_section(&self) -> Result<(), Problem> {
+        let items = !self.check.is_empty() || !self.uncheck.is_empty();
+        let kinds = [self.append.is_some(), self.replace.is_some(), items];
+        if kinds.iter().filter(|kind| **kind).count() > 1 {
+            return Err(Problem::SectionConflict);
+        }
+        let text = self.append.as_deref().or(self.replace.as_deref());
+        match (&self.file, text) {
+            (Some(_), Some("-")) | (None, _) => Ok(()),
+            (Some(_), _) => Err(Problem::SectionFile),
         }
     }
 }
@@ -816,6 +896,15 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 })),
                 ["db", "view", "add", database, name] => Ok(Db(self::Db::ViewAdd {
                     database: (*database).into(),
+                    name: (*name).into(),
+                })),
+                ["db", "field", "add", database, name] => Ok(Db(self::Db::FieldAdd {
+                    database: (*database).into(),
+                    name: (*name).into(),
+                })),
+                ["db", "option", "add", database, property, name] => Ok(Db(self::Db::OptionAdd {
+                    database: (*database).into(),
+                    property: (*property).into(),
                     name: (*name).into(),
                 })),
                 ["db", "view", database, row] => Ok(Db(self::Db::View {
