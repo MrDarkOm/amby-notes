@@ -301,6 +301,16 @@ pub fn notes_write_definitions() -> Vec<Value> {
             "replaceAll":{"type":"boolean"},
             "dryRun":{"type":"boolean","description":"Return a diff without writing."}
         }), &["path","oldText","newText"]), false, false),
+        tool("edit_section", "Edit one section of a note by its heading, without copying text: append lines at the end of the section, replace its body, or tick and untick its checklist items by their 1-based position. Prefer it over edit_note for task and checklist sections. Give exactly one of append or replace, or check and/or uncheck. A section runs to the next heading of the same or a higher level, subsections included; headings are matched without case (use occurrence when several are equal). A ticked item stays as it is. The header (frontmatter) is not edited here. The previous text stays in the note's history.", schema(json!({
+            "path":path_field(),
+            "heading":{"type":"string","minLength":1,"maxLength":1024},
+            "occurrence":{"type":"integer","minimum":1,"maximum":1000},
+            "append":{"type":"string","description":"Lines to add after the last line of the section."},
+            "replace":{"type":"string","description":"The new body under the heading."},
+            "check":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"integer","minimum":1},"description":"Positions of checklist items to tick."},
+            "uncheck":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"integer","minimum":1},"description":"Positions of checklist items to untick."},
+            "dryRun":{"type":"boolean","description":"Return a diff without writing."}
+        }), &["path","heading"]), false, false),
         tool("restore_version", "Put an earlier version back as the note's text. The current text is kept as a new version first, so the restore can be undone the same way.", schema(json!({
             "id":id_field(),
             "dryRun":{"type":"boolean","description":"Check the version without writing."}

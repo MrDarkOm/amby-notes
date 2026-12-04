@@ -507,10 +507,10 @@ fn mcp_write_requires_opt_in_and_confines_a_scoped_grant_to_the_folder() {
     );
     // 23 tools plus list_tags, get_properties, four property writes, delete_item, five
     // hygiene and attachment reads, four attachment, order and bulk writes, five note-part,
-    // version and open reads, edit_note, restore_version, delete_database_row and
+    // version and open reads, edit_note, edit_section, restore_version, delete_database_row and
     // create_database_view, add_database_option. Daily notes
     // are opt-in, so daily_note is not listed.
-    assert_eq!(scoped[0]["result"]["tools"].as_array().unwrap().len(), 51);
+    assert_eq!(scoped[0]["result"]["tools"].as_array().unwrap().len(), 52);
     for reply in &scoped[1..4] {
         assert_eq!(body(reply)["error"], "accessDenied");
     }

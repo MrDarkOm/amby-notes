@@ -20,7 +20,7 @@ exit codes, vault selection and MCP configuration.
 - Tool schemas and the shared read dispatch live in `amby-core` ([tool_set](../amby-core/src/tool_set/mod.rs)); the desktop AI panel uses the same definitions. The CLI files below re-export them and keep the dispatch that needs the CLI (writes, local desktop IPC, `open_in_amby`).
 - [mcp_tools.rs](src/mcp_tools.rs) dispatches scoped operations, including property and deletion tools. See the [MCP tools contract](../../docs/mcp.md).
 - [mcp_extra.rs](src/mcp_extra.rs) holds the hygiene, attachment, template, daily-note, property order and bulk tools and the prompts.
-- [mcp_notes.rs](src/mcp_notes.rs) holds `edit_note`, `restore_version` and `open_in_amby`; the outline, section and version reads are `tool_set::note_read`.
+- [mcp_notes.rs](src/mcp_notes.rs) holds `edit_note`, `edit_section` (via `Edit::prepare_section`), `restore_version` and `open_in_amby`; the outline, section and version reads are `tool_set::note_read`.
 - [mcp.rs](src/mcp.rs) carries the shared JSON-RPC tools over bounded stdio frames, serves notes as resources and reports changes of subscribed notes.
 - [launch.rs](src/launch.rs) dispatches a note path to the [desktop argv handler](../../src-tauri/src/cli_open.rs).
 - The [read-only core catalog](../amby-core/src/index/read_only.rs) owns snapshot validation and the disk fallback.

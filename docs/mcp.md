@@ -37,6 +37,7 @@ versions.
 | `new_note`, `append_note`, `write_note` | `path`, `content` and optional `dryRun`                                                                                                      |
 | `new_note_from_template`                | `path`, `template` and optional `dryRun`                                                                                                     |
 | `daily_note`                            | Optional `date` (`YYYY-MM-DD`), `folder`, `template`, `append`, `dryRun`                                                                     |
+| `edit_section`                          | `path`, `heading` and optional `occurrence`, one of `append`, `replace`, `check`/`uncheck` (lists of positions), and optional `dryRun`       |
 | `rename_item`                           | `path`, `name` (a new stem for a file) and optional `dryRun`                                                                                 |
 | `move_item`                             | `path`, `folder` (an existing directory or `.`) and optional `dryRun`                                                                        |
 | `archive_item`, `restore_item`          | `path` and optional `dryRun`                                                                                                                 |
@@ -135,6 +136,20 @@ note. `dryRun` returns a unified diff; the result has `replacements`. Like
 `write_note`, it needs a grant that contains the note, keeps the previous text as
 an `ai-edit` version, and refuses with `revisionConflict` if the note changed
 between reading and publishing.
+
+`edit_section` edits one section by its heading instead of by copied text; prefer
+it for task and checklist sections. It takes `path`, `heading` and optional
+`occurrence`, plus exactly one of `append` (lines added after the section's last
+line) or `replace` (the new body under the heading), or `check` and/or `uncheck`
+(lists of 1-based checklist positions in the section; nested items count, code
+blocks do not; an item that is already ticked, even as `[X]`, stays as it is).
+Anything else is `invalidArguments`. A section runs to the next heading of the same
+or a higher level, subsections included. Errors are `headingNotFound`,
+`headingNotUnique` (use `occurrence`) and `itemNotFound`. Only the changed bytes
+are written, so the header, BOM and line endings stay. It is gated, previewed
+(`dryRun`, a unified diff), versioned (`ai-edit`) and conflict-checked like
+`edit_note`, and is a write tool: a read-only server does not offer it, and a
+folder grant limits it to notes in that folder.
 
 `get_outline` lists a note's ATX headings with `level`, `text` and 1-based `line`
 (headings in fenced code and in the header are skipped). `read_section` returns

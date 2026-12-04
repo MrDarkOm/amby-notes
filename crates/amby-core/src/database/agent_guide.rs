@@ -285,7 +285,7 @@ pub fn render(vault_name: &str, manifest: &DatabaseManifest) -> String {
         format!(
             "Commands need the vault `{vault}` (its folder name): pass `--vault PATH` or set `AMBY_VAULT`. Every command below names the database by its ID `{id}` and a row by its handle (the first column of the `db rows` output), so in a wrong vault it fails with `notFound` instead of touching a same-named database or note."
         ),
-        "Run one command at a time and check its exit code (0 = done). An empty list with exit 0 means no matching rows. Read the whole note: the task can be anywhere in it. Edit or tick the criteria only when the task asks. A relative `--file` path is resolved from the current folder. Do not chain the take with later steps in one script: stop at the first refusal.".to_owned(),
+        "Run one command at a time and check its exit code (0 = done). An empty list with exit 0 means no matching rows. Read the whole note: the task can be anywhere in it. Edit or tick the criteria only when the task asks (`amby section NOTE HEADING --check N`, or the MCP tool `edit_section`). A relative `--file` path is resolved from the current folder. Do not chain the take with later steps in one script: stop at the first refusal.".to_owned(),
         String::new(),
     ];
 

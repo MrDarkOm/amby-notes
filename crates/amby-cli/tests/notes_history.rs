@@ -255,3 +255,192 @@ fn n7_a_subscribed_note_reports_its_change_and_an_unsubscribed_one_does_not() {
     drop(input);
     assert!(child.wait().unwrap_or_else(|e| panic!("{e}")).success());
 }
+
+const TASK: &str = "\u{feff}---\r\namby-id: 01JC0000000000000000000009\r\n---\r\n# Task\r\n\r\n## Acceptance criteria\r\n\r\n- [ ] one\r\n- [X] two\r\n\r\n## Notes\r\n\r\nold\r\n";
+
+fn task_vault() -> Vault {
+    let vault = vault(true);
+    fs::write(vault.root.join("Projects/Task.md"), TASK).unwrap_or_else(|error| panic!("{error}"));
+    vault
+}
+
+#[test]
+fn n6_edit_section_is_a_write_tool_hidden_without_a_grant() {
+    let vault = task_vault();
+    assert!(!vault.tool_names(None).contains(&"edit_section".to_owned()));
+    assert!(vault.tool_names(WRITE).contains(&"edit_section".to_owned()));
+    let refused = vault.tool(
+        None,
+        "edit_section",
+        json!({"path":"Projects/Task.md","heading":"Notes","append":"x"}),
+    );
+    assert!(refused["error"].is_string(), "{refused}");
+    assert_eq!(vault.read("Projects/Task.md"), TASK);
+}
+
+#[test]
+fn n7_edit_section_appends_replaces_and_ticks_keeping_bom_and_crlf() {
+    let vault = task_vault();
+    let snapshots = vault.snapshots();
+    let ticked = vault.tool(
+        WRITE,
+        "edit_section",
+        json!({"path":"Projects/Task.md","heading":"acceptance criteria","check":[1,2]}),
+    );
+    assert_eq!(ticked["changed"], true, "{ticked}");
+    assert!(ticked["snapshotId"].is_string(), "{ticked}");
+    // `[X]` stays as it was; only the unchecked item changes.
+    assert_eq!(
+        vault.read("Projects/Task.md"),
+        TASK.replace("- [ ] one", "- [x] one")
+    );
+    assert_eq!(vault.snapshots(), snapshots + 1);
+    let versions = vault.tool(WRITE, "list_versions", json!({"path":"Projects/Task.md"}));
+    assert_eq!(versions["versions"][0]["reason"], "ai-edit", "{versions}");
+
+    let unticked = vault.tool(
+        PROJECTS,
+        "edit_section",
+        json!({"path":"Projects/Task.md","heading":"Acceptance criteria","uncheck":[1],"check":[2]}),
+    );
+    assert_eq!(unticked["changed"], true, "{unticked}");
+    assert!(vault
+        .read("Projects/Task.md")
+        .contains("- [ ] one\r\n- [X] two"));
+
+    let appended = vault.tool(
+        WRITE,
+        "edit_section",
+        json!({"path":"Projects/Task.md","heading":"Notes","append":"more"}),
+    );
+    assert_eq!(appended["changed"], true, "{appended}");
+    assert!(vault
+        .read("Projects/Task.md")
+        .ends_with("## Notes\r\n\r\nold\r\nmore\r\n"));
+    let replaced = vault.tool(
+        WRITE,
+        "edit_section",
+        json!({"path":"Projects/Task.md","heading":"Notes","replace":"fresh\nlines"}),
+    );
+    assert_eq!(replaced["changed"], true, "{replaced}");
+    let text = vault.read("Projects/Task.md");
+    assert!(
+        text.ends_with("## Notes\r\n\r\nfresh\r\nlines\r\n"),
+        "{text:?}"
+    );
+    assert!(text.starts_with("\u{feff}---\r\namby-id:"));
+
+    // The same state again changes nothing and takes no snapshot.
+    let count = vault.snapshots();
+    let again = vault.tool(
+        WRITE,
+        "edit_section",
+        json!({"path":"Projects/Task.md","heading":"Acceptance criteria","uncheck":[1]}),
+    );
+    assert_eq!(again["changed"], false, "{again}");
+    assert_eq!(vault.snapshots(), count);
+}
+
+#[test]
+fn n8_edit_section_previews_without_writing() {
+    let vault = task_vault();
+    let snapshots = vault.snapshots();
+    let preview = vault.tool(
+        WRITE,
+        "edit_section",
+        json!({"path":"Projects/Task.md","heading":"Notes","append":"- fresh","dryRun":true}),
+    );
+    assert_eq!(preview["dryRun"], true, "{preview}");
+    assert!(
+        preview["diff"]
+            .as_str()
+            .is_some_and(|diff| diff.contains("+- fresh")),
+        "{preview}"
+    );
+    assert_eq!(vault.read("Projects/Task.md"), TASK);
+    assert_eq!(vault.snapshots(), snapshots);
+}
+
+#[test]
+fn n9_edit_section_refuses_clearly() {
+    let vault = task_vault();
+    fs::write(vault.root.join("Projects/Twice.md"), "## A\n1\n## A\n2\n")
+        .unwrap_or_else(|error| panic!("{error}"));
+    for (path, extra, code) in [
+        (
+            "Projects/Task.md",
+            json!({"heading":"Nope","append":"x"}),
+            "headingNotFound",
+        ),
+        (
+            "Projects/Task.md",
+            json!({"heading":"Notes","check":[1]}),
+            "itemNotFound",
+        ),
+        (
+            "Projects/Task.md",
+            json!({"heading":"Acceptance criteria","check":[3]}),
+            "itemNotFound",
+        ),
+        (
+            "Projects/Twice.md",
+            json!({"heading":"A","append":"x"}),
+            "headingNotUnique",
+        ),
+        (
+            "Projects/Task.md",
+            json!({"heading":"Notes"}),
+            "invalidArguments",
+        ),
+        (
+            "Projects/Task.md",
+            json!({"heading":"Notes","append":"x","replace":"y"}),
+            "invalidArguments",
+        ),
+        (
+            "Projects/Task.md",
+            json!({"heading":"Notes","append":"x","check":[1]}),
+            "invalidArguments",
+        ),
+        (
+            "Projects/Task.md",
+            json!({"heading":"Notes","check":[0]}),
+            "invalidArguments",
+        ),
+        (
+            "Projects/Task.md",
+            json!({"heading":"Notes","check":[]}),
+            "invalidArguments",
+        ),
+        (
+            "Projects/Gone.md",
+            json!({"heading":"Notes","append":"x"}),
+            "notFound",
+        ),
+    ] {
+        let mut arguments = extra;
+        arguments["path"] = json!(path);
+        let refused = vault.tool(WRITE, "edit_section", arguments.clone());
+        assert_eq!(refused["error"], code, "{arguments}: {refused}");
+    }
+    assert_eq!(vault.read("Projects/Task.md"), TASK);
+    let second = vault.tool(
+        WRITE,
+        "edit_section",
+        json!({"path":"Projects/Twice.md","heading":"A","occurrence":2,"append":"x"}),
+    );
+    assert_eq!(second["changed"], true, "{second}");
+    assert_eq!(vault.read("Projects/Twice.md"), "## A\n1\n## A\n2\nx\n");
+}
+
+#[test]
+fn n10_edit_section_stays_inside_a_folder_grant() {
+    let vault = task_vault();
+    let outside = vault.tool(
+        Some("--allow-write=Daily"),
+        "edit_section",
+        json!({"path":"Projects/Task.md","heading":"Notes","append":"x"}),
+    );
+    assert_eq!(outside["error"], "accessDenied", "{outside}");
+    assert_eq!(vault.read("Projects/Task.md"), TASK);
+}
