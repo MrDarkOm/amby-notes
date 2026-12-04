@@ -445,6 +445,19 @@ pub fn serve(
     .map_err(|_| "unavailable")
 }
 
+/// Every tool `tools/list` returns to a session with a vault-wide write grant and every module
+/// enabled (the parity test of [`crate::parity`]).
+#[cfg(test)]
+pub fn all_tools(root: &Path) -> Vec<Value> {
+    VaultHost {
+        root: root.to_owned(),
+        write_root: Some(root.to_owned()),
+        grant: Some(String::new()),
+        subscriptions: Arc::default(),
+    }
+    .tools()
+}
+
 fn serve_frames(
     host: VaultHost,
     mut input: impl BufRead,

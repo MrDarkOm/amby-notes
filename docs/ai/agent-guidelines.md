@@ -112,6 +112,10 @@ Anything that tells the person about an error, a warning, a conflict, an event o
 
 Consult `docs/vault-format.md` and `docs/markdown-compatibility.md` before changing persistence, indexing, frontmatter, editor serialization, rename/move behavior, history, or trash semantics.
 
+## CLI and MCP parity
+
+The CLI and MCP offer the same capabilities. When adding or changing a CLI command or flag (`crates/amby-cli/src/help.rs`) or an MCP tool (`tool_set`, `mcp*.rs`), add the counterpart on the other surface, or record an exception with a reason or a known gap in `crates/amby-cli/src/parity.rs`. `cargo test -p amby-cli parity` fails with the exact row to add. See [the CLI contract](../cli.md#parity).
+
 ## Testing Guidelines
 
 Vitest runs `src/**/*.test.{ts,tsx}` and `tests/**/*.test.{ts,tsx}` in a Node environment by default; component tests opt into `happy-dom`. See `vitest.config.ts`. Add focused colocated tests for stores, mutations, parsers/serializers, queues, themes, and other pure logic. Rust unit tests live beside their modules and should cover filesystem success, failure, collision, rollback, and recovery paths.

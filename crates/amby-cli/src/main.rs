@@ -14,6 +14,8 @@ mod mcp;
 mod mcp_extra;
 mod mcp_notes;
 mod mcp_tools;
+#[cfg(test)]
+mod parity;
 mod terminal_field;
 mod terminal_markdown;
 mod terminal_table;

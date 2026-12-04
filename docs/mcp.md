@@ -365,3 +365,10 @@ When desktop Amby owns the lease, complex operations use the
 tool's grant again before publishing. Simple note edits retain the existing
 external-edit workflow. An interrupted request with an unconfirmed result is
 never automatically executed twice.
+
+## Parity
+
+Every MCP tool has a CLI counterpart, or an entry with its reason in the
+[CLI/MCP parity table](../crates/amby-cli/src/parity.rs). A test fails when a tool is
+added to `tools/list` without a row, or a row names a tool that no longer exists. See
+[Parity in the CLI contract](cli.md#parity) for the rule.

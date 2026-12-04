@@ -742,6 +742,21 @@ or `de_DE` selects English. An invalid `AMBY_LANG` or an unavailable desktop
 preference lets resolution continue. CLI language selection never writes
 desktop settings.
 
+## Parity
+
+The CLI and MCP offer the same capabilities. Most logic is shared in `amby-core`,
+but the surfaces are declared separately, so a table keeps them in step:
+`crates/amby-cli/src/parity.rs` maps every CLI command and capability flag to the
+MCP tool (or tool argument) that provides it, for example `section --append` to
+`edit_section.append`. A unit test (`cargo test -p amby-cli parity`) compares the
+table with the real command metadata in `help.rs` and with what `tools/list`
+returns to a session with a vault-wide write grant, and fails with the row to add.
+
+Every new command, flag or tool goes to both surfaces, or into the table as an
+exception with a reason (a terminal viewer, a prompt, a protocol feature), or as a
+known gap that should be closed later. Never leave it unlisted. The same rule is in
+the [MCP contract](mcp.md#parity).
+
 ## MCP
 
 **Settings → General → Command line** shows Claude Code, Codex, Cursor and
