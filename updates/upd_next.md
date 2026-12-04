@@ -1,5 +1,9 @@
 # Amby — Next version
 
+## Settings
+
+- New Debug switch "System context menu": shows the system menu (Inspect, Copy, Reload) where Amby has no menu of its own. Amby's own menus still replace it; the switch is off by default and applies in every window without a restart.
+
 ## Command line
 
 - `amby db field add DB NAME --type TYPE [--option NAME]...` adds a field (text, number, checkbox, date, url, select, multi-select or status) to a database, and `amby db option add DB PROPERTY NAME [--color] [--group]` adds one option to a select, multi-select or status field. Both take `--dry-run` and `--json`. A value that is not an option is still refused, so a typo never becomes an option; agents are told to add options only when asked.

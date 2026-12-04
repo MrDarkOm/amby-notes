@@ -149,6 +149,9 @@ const ru = {
       logToFileHint: "Сохранять журнал событий на диске в файле amby-debug.jsonl",
       logToFileBrowserHint: "Запись в файл доступна только в настольном приложении",
       nativeOnly: "Доступно только в настольном приложении",
+      systemContextMenu: "Системное контекстное меню",
+      systemContextMenuHint:
+        "Показывать системное меню (Inspect, копирование, перезагрузка) там, где у Amby нет своего меню.",
       openDevTools: "Открыть DevTools",
       openDevToolsHint: "Открыть окно инструментов разработчика",
       viewLogs: "Просмотр логов",
@@ -4997,6 +5000,9 @@ const en: LocaleShape<typeof ru> = {
       logToFileHint: "Save the event log to amby-debug.jsonl on disk",
       logToFileBrowserHint: "File logging is available only in the desktop app",
       nativeOnly: "Available only in the desktop app",
+      systemContextMenu: "System context menu",
+      systemContextMenuHint:
+        "Show the system menu (Inspect, Copy, Reload) where Amby has no menu of its own.",
       openDevTools: "Open DevTools",
       openDevToolsHint: "Open browser engine developer tools window",
       viewLogs: "View logs",

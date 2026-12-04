@@ -387,6 +387,8 @@ export interface AppPreferences {
   favoritesInTree: boolean
   /** Bookmarks also get a tab of their own on the dock (needs the favorites module). */
   favoritesPanel: boolean
+  /** Debug: show the system (webview) context menu where Amby has no menu of its own. */
+  systemContextMenu: boolean
   density: Density
   tooltipDelayMs: number
   language: Language
@@ -411,6 +413,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   autoRevealFile: false,
   favoritesInTree: true,
   favoritesPanel: false,
+  systemContextMenu: false,
   density: "comfortable",
   tooltipDelayMs: 1000,
   language: "ru",
@@ -494,6 +497,7 @@ export function normalizeAppPreferences(
     autoRevealFile: typeof d.autoRevealFile === "boolean" ? d.autoRevealFile : false,
     favoritesInTree: typeof d.favoritesInTree === "boolean" ? d.favoritesInTree : true,
     favoritesPanel: typeof d.favoritesPanel === "boolean" ? d.favoritesPanel : false,
+    systemContextMenu: typeof d.systemContextMenu === "boolean" ? d.systemContextMenu : false,
     density: oneOf<Density>(d.density, ["comfortable", "compact"], DEFAULT_PREFS.density),
     tooltipDelayMs,
     language: oneOf<Language>(

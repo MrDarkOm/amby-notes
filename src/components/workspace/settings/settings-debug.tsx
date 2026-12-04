@@ -116,6 +116,20 @@ export function DebugSettings() {
         </div>
       </Row>
 
+      <Row
+        label={t("settings.debug.systemContextMenu")}
+        hint={t("settings.debug.systemContextMenuHint")}
+      >
+        <Switch
+          checked={prefs.systemContextMenu}
+          onCheckedChange={(systemContextMenu) =>
+            void setPrefs({ systemContextMenu }).catch(() =>
+              setActionError(t("settings.debug.configFailed")),
+            )
+          }
+        />
+      </Row>
+
       {isTauri() && (
         <Row label={t("settings.debug.devtoolsTitle")} hint={t("settings.debug.openDevToolsHint")}>
           <Button

@@ -8,6 +8,7 @@ import "./themes/app.css"
 import { initFocusModality } from "./lib/focus-modality"
 import { errorType, initBackendLogListener, logger, syncBackendLogs } from "./lib/logger"
 import { isTauri } from "./lib/storage"
+import { installContextMenuGuard } from "./lib/context-menu-guard"
 
 initFocusModality()
 
@@ -19,9 +20,7 @@ window.addEventListener("unhandledrejection", (event) => {
   logger.error("unhandled_promise_rejection", { errorType: errorType(event.reason) })
 })
 
-window.addEventListener("contextmenu", (event) => {
-  event.preventDefault()
-})
+installContextMenuGuard()
 
 logger.info("frontend_started", { runtime: isTauri() ? "desktop" : "browser" })
 void initBackendLogListener().then(() => syncBackendLogs())
