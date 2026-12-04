@@ -17,3 +17,8 @@
 - "Create" moved from beside the tree's search to the window's header, right beside the left panel's toggle (the same pen icon as a new AI chat); it opens the global "Create" dialog directly without opening the files panel (with folder/canvas/sketch/database tiles in a single row and Creative Workshop creation tiles below—including a "Reference item" dropdown—when the workshop is enabled), and right-clicking it opens a context menu to create a note, template, daily note, folder, canvas, sketch or database directly. With the panel closed the first tab no longer cuts the page's rounded corner.
 - Reworked tree item and bookmark star press feedback to use GPU-composited Motion icon scaling and an instant pressed row surface instead of layout-reflowing CSS `font-size`/`padding` transitions, added a snappy favorite toggle pop, and stopped bookmark toggles from re-rendering unrelated tree rows.
 - Locked the header tab strip 1:1 to the left panel's moving edge during expand/collapse (`useClampedPanelLength`), smoothly animated the main panel's top-left corner radius and the first active tab's concave foot in sync with panel progress (`--amby-edge-join`), removed inner panel scaling and unused per-row `motion.button` wrappers, tightened global Motion timings, and warm-mounted the files panel on idle so opening it no longer stutters.
+
+## Maintenance
+
+- Dependencies updated within their ranges to clear the production audit (cross-spawn, DOMPurify, ws and the lint tooling).
+- The parallel-writers CLI test lets each MCP session wait up to 60 s for the vault, so a slow CI runner no longer fails it.
