@@ -60,6 +60,7 @@ interface UsePanelRenderPropsParams {
   canvasEnabled: boolean
   sketchEnabled: boolean
   favoritesEnabled: boolean
+  creativeEnabled: boolean
   openDatabaseTab: (databaseId: string, title: string, inNewTab?: boolean) => void
   openCreativeTab: (projectId: string, sectionId?: string, inNewTab?: boolean) => void
   refreshAfterCreativeWrite: () => Promise<void>
@@ -149,6 +150,7 @@ export function usePanelRenderProps({
   canvasEnabled,
   sketchEnabled,
   favoritesEnabled,
+  creativeEnabled,
   openDatabaseTab,
   openCreativeTab,
   refreshAfterCreativeWrite,
@@ -220,6 +222,7 @@ export function usePanelRenderProps({
       canvasEnabled,
       sketchEnabled,
       favoritesEnabled,
+      creativeEnabled,
       onOpenDatabase: openDatabaseTab,
       onOpenCreativeProject: openCreativeTab,
       onCreativeChanged: refreshAfterCreativeWrite,
@@ -332,6 +335,7 @@ export function usePanelRenderProps({
       canvasEnabled,
       sketchEnabled,
       favoritesEnabled,
+      creativeEnabled,
       openDatabaseTab,
       openCreativeTab,
       refreshAfterCreativeWrite,

@@ -1,47 +1,89 @@
 "use client"
 
-import { ChevronRight } from "lucide-react"
+import type * as React from "react"
+import { ChevronRight, Settings2 } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
 import { treeRowInsetStyle } from "../tree/tree-metrics"
+import { usePanelSectionFrame } from "./panel-section-frame"
 
-const headingClassName =
+export const panelSectionHeadingClassName =
   "amby-density-inline-padding-left flex w-full items-center gap-1 py-1 pr-2 text-left text-[12px] font-medium text-muted-foreground"
 
 /**
- * The heading of a section of a panel list (bookmarks, files, and later ones). Its text stands
+ * The heading of a section of a panel list (bookmarks, files, the workshop). Its text stands
  * where the tree's icons stand. With `onToggle` it folds the section, showing the arrow only
- * while it is hovered or focused.
+ * while it is hovered or focused. `actions` are small buttons at the right end, shown while the
+ * heading is hovered or one of them has focus. In the file panel's list (`PanelSectionFrame`) the
+ * heading itself drags the section, and a right click offers the panel's settings.
  */
 export function PanelSectionHeading({
   title,
   open,
   onToggle,
+  actions,
 }: {
   title: string
   open?: boolean
   onToggle?: () => void
+  actions?: React.ReactNode
 }) {
-  if (!onToggle) {
-    return (
-      <div style={treeRowInsetStyle()} className={headingClassName}>
-        {title}
-      </div>
-    )
-  }
-  return (
+  const { t } = useTranslation()
+  const frame = usePanelSectionFrame()
+  const label = onToggle ? (
     <button
       type="button"
       aria-expanded={open}
       onClick={onToggle}
+      onPointerDown={frame?.onDragStart}
       style={treeRowInsetStyle()}
-      className={`${headingClassName} group rounded hover:text-foreground`}
+      className={`${panelSectionHeadingClassName} group rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
     >
-      <span>{title}</span>
+      <span className="truncate">{title}</span>
       <ChevronRight
-        className={`size-3 opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100 ${
+        className={`size-3 shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 ${
           open ? "rotate-90" : ""
         }`}
       />
     </button>
+  ) : (
+    <div
+      style={treeRowInsetStyle()}
+      onPointerDown={frame?.onDragStart}
+      className={panelSectionHeadingClassName}
+    >
+      {title}
+    </div>
+  )
+  if (!actions && !frame) return label
+
+  const heading = (
+    // The actions cover the heading's right end only while shown, so the title keeps its width.
+    <div data-panel-section={frame?.id} className="group/section relative min-w-0">
+      {label}
+      {actions && (
+        <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center rounded bg-[var(--panel-bg)] opacity-0 focus-within:pointer-events-auto focus-within:opacity-100 group-hover/section:pointer-events-auto group-hover/section:opacity-100">
+          {actions}
+        </div>
+      )}
+    </div>
+  )
+  if (!frame?.onOpenSettings) return heading
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{heading}</ContextMenuTrigger>
+      <ContextMenuContent className="w-56 border-border bg-popover text-foreground">
+        <ContextMenuItem className="text-[13px]" onSelect={frame.onOpenSettings}>
+          <Settings2 className="size-3.5 text-muted-foreground" />
+          {t("filesPanel.settings")}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   )
 }

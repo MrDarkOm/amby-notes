@@ -67,7 +67,6 @@ const MotionRowButton = React.forwardRef<
   return (
     <motion.button
       ref={ref}
-      whileHover={{ x: 2 }}
       whileTap={{ scale: 0.99 }}
       transition={motionTransitions.fast}
       {...props}
@@ -76,14 +75,7 @@ const MotionRowButton = React.forwardRef<
 })
 
 function MotionSwatchButton(props: React.ComponentProps<typeof motion.button>) {
-  return (
-    <motion.button
-      whileHover={{ scale: 1.1, opacity: 0.85 }}
-      whileTap={{ scale: 0.95 }}
-      transition={motionTransitions.fast}
-      {...props}
-    />
-  )
+  return <motion.button whileTap={{ scale: 0.95 }} transition={motionTransitions.fast} {...props} />
 }
 
 interface Props {

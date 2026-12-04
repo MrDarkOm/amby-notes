@@ -8,9 +8,9 @@ and arrive through [project-port.ts](../../../lib/storage/project-port.ts). The 
 
 | Concern                                 | Owner                                                                                                          |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Module registration (panel `creative`)  | [creative-module.tsx](creative-module.tsx)                                                                     |
+| Module registration (dock action)       | [creative-module.tsx](creative-module.tsx)                                                                     |
 | Catalog state and lifecycle             | [project-store.ts](project-store.ts), [use-project-controller.ts](use-project-controller.ts)                   |
-| Panel: header, search "+", body states  | [creative-panel.tsx](creative-panel.tsx)                                                                       |
+| File-panel section, body states         | [creative-panel.tsx](creative-panel.tsx)                                                                       |
 | Which marker is the workshop (setting)  | [workshop-location.ts](workshop-location.ts) (pure), `project-store.ts` (`rawCatalog`, `setPlace`)             |
 | No workshop: initialize                 | [workshop-init-screen.tsx](workshop-init-screen.tsx)                                                           |
 | Missing parts: model, hook, notice      | `workshop-gaps.ts`, `use-complete-workshop.ts`, `complete-workshop-notice.tsx`                                 |
@@ -57,8 +57,9 @@ author chose is kept. The orchestration hands the result to the file panel as `f
 vault's own tree passes through. With `showInTree` off the folders are left out of that tree only; nothing is written. The
 workshop's folder carries `statusIcon`; selecting it opens that workshop's page.
 
-**Workshop panel.** One column under the one search (`search-results.tsx` replaces it while it has
-text; session state). Top: one card, universe over story (`story-header.tsx`, `workshop/scope-bar.tsx`; the story is "All stories" or one, ending with "New story";
+**Workshop section** of `FilesPanel`; dock opens the desk (`openWorkshop`), old
+callers use `showWorkshopSection`. The panel's search feeds `useCreativeNavStore.search`
+(`search-results.tsx`). Top: tree rows, universe over story (`story-header.tsx`, `workshop/scope-bar.tsx`; the story is "All stories" or one, ending with "New story";
 `storyFilter`). Then "Story" with three folding
 parts: _text_ is the whole text as one tree from `buildTextTree`, every page once (a page without a
 parent or a level is a root), with the level icon and word count (`use-text-stats.ts`) on each row, the

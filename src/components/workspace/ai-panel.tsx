@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { ArrowLeft, MessagesSquare, Settings2, SquarePen } from "lucide-react"
+import { ArrowLeft, MessageSquarePlus, MessagesSquare, Settings2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -665,7 +665,7 @@ export function AiPanel({
                 setScreen("chat")
               }}
             >
-              <SquarePen className="size-4" />
+              <MessageSquarePlus className="size-4" />
             </Button>
             <Button
               variant="ghost"

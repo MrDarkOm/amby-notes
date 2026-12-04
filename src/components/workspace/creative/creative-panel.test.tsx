@@ -295,6 +295,7 @@ describe("CreativePanel", () => {
       storyFilter: "hills",
       dataNonce: 0,
       search: "",
+      sectionOpen: true,
       pageRequest: null,
       entityRequest: null,
       createRequest: null,
@@ -954,7 +955,8 @@ describe("CreativePanel", () => {
       render(<CreativePanel {...props()} />)
       await title(/Борис/)
       fireEvent.click(screen.getByRole("button", { name: /Свернуть: Персонажи/ }))
-      expect(screen.queryByRole("button", { name: /Борис/ })).toBeNull()
+      // The list folds shut by its height before it leaves.
+      await waitFor(() => expect(screen.queryByRole("button", { name: /Борис/ })).toBeNull())
     })
 
     it("opens a page", async () => {
@@ -1046,40 +1048,35 @@ describe("CreativePanel", () => {
       )
     })
 
-    it("has one search above everything that looks through every list at once", async () => {
+    it("looks through every list at once for the file panel's search", async () => {
       render(<CreativePanel {...props()} />)
-      const search = screen.getByRole("textbox", { name: "Поиск" })
-      const selector = screen.getByRole("combobox", { name: "История" })
-      // Above the story list and the world, not under them.
-      expect(
-        search.compareDocumentPosition(selector) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy()
+      // The section has no search box of its own: the file panel's one feeds it.
+      expect(screen.queryByRole("textbox", { name: "Поиск" })).toBeNull()
+      const search = (value: string) => act(() => useCreativeNavStore.getState().setSearch(value))
 
       // It finds a page under the category it belongs to...
-      fireEvent.change(search, { target: { value: "зоя" } })
+      search("зоя")
       expect(await title(/Зоя/)).toBeTruthy()
       expect(screen.getByText("Персонажи", { selector: "h3 span" })).toBeTruthy()
 
       // ...and the pages of a story's text.
-      fireEvent.change(search, { target: { value: "перв" } })
+      search("перв")
       expect(await title(/Книга первая/)).toBeTruthy()
       expect(screen.getByRole("button", { name: /Глава первая/ })).toBeTruthy()
       expect(screen.getByText("Истории", { selector: "h3 span" })).toBeTruthy()
       // Anchors and notes are searched too.
-      fireEvent.change(search, { target: { value: "наставн" } })
+      search("наставн")
       expect(await title(/Гибель наставника/)).toBeTruthy()
 
       // Cleared, the story and its parts come back.
-      fireEvent.change(search, { target: { value: "" } })
+      search("")
       await waitFor(() => expect(selectedText("История")).toContain("MoleHills"))
     })
 
     it("says so when nothing is found", async () => {
       render(<CreativePanel {...props()} />)
       await title(/Борис/)
-      fireEvent.change(screen.getByRole("textbox", { name: "Поиск" }), {
-        target: { value: "нет такого" },
-      })
+      act(() => useCreativeNavStore.getState().setSearch("нет такого"))
       expect(await screen.findByText("Ничего не найдено.")).toBeTruthy()
     })
   })
@@ -1316,15 +1313,15 @@ describe("CreativePanel", () => {
     expect(screen.queryByText(/У истории нет раздела/u)).toBeNull()
   })
 
-  it("names the workshop once, as the title of the panel", async () => {
+  it("heads the section once, without the workshop's own name", async () => {
     const named = workshopSummary("w", { name: "Мастерская", path: "Мастерская" })
     named.sections = [section("stories", { role: "stories", name: "Истории", databaseId: "db_s" })]
     act(() => useProjectStore.getState().setCatalog(catalog([named])))
     render(<CreativePanel {...props()} />)
 
-    // The word is the title of the panel and nothing else: neither card repeats it.
-    expect(screen.getAllByText("Мастерская")).toHaveLength(1)
-    expect(screen.queryByText("Творческая мастерская")).toBeNull()
+    // The section's heading names it; neither the heading nor a card repeats the folder's name.
+    expect(screen.getAllByText("Творческая мастерская")).toHaveLength(1)
+    expect(screen.queryByText("Мастерская")).toBeNull()
     // With no story the top card is the prompt that offers the first one.
     expect(screen.getByRole("button", { name: /Создать первую историю/ })).toBeTruthy()
     expect(screen.getByRole("combobox", { name: "Вселенная" })).toBeTruthy()
@@ -1337,7 +1334,8 @@ describe("CreativePanel", () => {
     render(<CreativePanel {...props()} />)
     expect(screen.queryByRole("button", { name: "Сменить мастерскую" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Выбрать мастерскую" })).toBeNull()
-    expect(screen.queryByText("Творческая мастерская")).toBeNull()
+    // Only the section's heading.
+    expect(screen.getAllByText("Творческая мастерская")).toHaveLength(1)
     expect(screen.queryByText("Рассказ")).toBeNull()
   })
 

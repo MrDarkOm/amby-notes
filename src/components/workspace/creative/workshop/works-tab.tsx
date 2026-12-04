@@ -1103,7 +1103,7 @@ export function WorksTab({
         universe={universe}
         onOpenScope={handleOpenScope}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1.5 pb-3">
         {status === "error" && (
           <p role="alert" className="px-2 py-3 text-xs text-destructive">
             {t("creative.workshop.loadFailed")}

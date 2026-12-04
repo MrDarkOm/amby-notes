@@ -43,7 +43,8 @@ import {
 import type { TreeItem } from "../sidebar-tree"
 import { DossierFrame } from "../creative/dossier/dossier-frame"
 import { CreativeNoteTrail } from "../creative/note-trail-header"
-import { useCreativeNavStore } from "../creative/creative-nav-store"
+import { showWorkshopSection, useCreativeNavStore } from "../creative/creative-nav-store"
+import { useProjectStore } from "../creative/project-store"
 import type { DatabaseRowActions } from "../database/use-row-menu"
 import { ModuleRequiredFallback } from "../editor/module-required-fallback"
 import type { DatabaseSummary } from "@/lib/storage/database-types"
@@ -368,14 +369,18 @@ export function usePaneEditorProps({
         databasesEnabled && creativeEnabled
           ? {
               onNewStory: () => {
-                activatePanelAnywhere("creative")
+                showWorkshopSection(activatePanelAnywhere)
                 useCreativeNavStore.getState().requestCreate("story")
               },
               onNewUniverse: () => {
-                activatePanelAnywhere("creative")
+                showWorkshopSection(activatePanelAnywhere)
                 useCreativeNavStore.getState().requestCreate("universe")
               },
-              onOpenWorkshop: () => activatePanelAnywhere("creative"),
+              onOpenWorkshop: () => {
+                const workshopId = useProjectStore.getState().catalog?.workshops[0]?.workshopId
+                if (workshopId) stableOpenCreativeTab(workshopId)
+                else showWorkshopSection(activatePanelAnywhere)
+              },
             }
           : undefined,
       onNewDatabase: () =>
@@ -547,7 +552,7 @@ export function usePaneEditorProps({
       databaseBody:
         canRenderLayer && doc && attachedDatabase ? (
           databasesEnabled ? (
-            <React.Suspense fallback={<LazyEditorFallback />}>
+            <React.Suspense fallback={<LazyEditorFallback bare />}>
               <DatabaseWorkspace
                 databaseId={attachedDatabase.databaseId}
                 title={attachedDatabase.title}

@@ -3,12 +3,12 @@ import {
   BookOpen,
   Database,
   Feather,
+  FileText,
   FolderOpen,
   Globe2,
   LayoutGrid,
   PenLine,
   Search,
-  SquarePen,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { formatShortcut } from "../keyboard-shortcuts"
@@ -78,7 +78,7 @@ export function EmptyTab({
       actions.push({
         id: "note",
         label: t("docEditor.empty.newNote"),
-        icon: SquarePen,
+        icon: FileText,
         shortcut: shortcuts.newNote,
         run: onNewNote,
       })

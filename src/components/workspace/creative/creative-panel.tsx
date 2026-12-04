@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Feather,
   Loader2,
+  Plus,
   Settings,
   StickyNote,
 } from "lucide-react"
@@ -15,7 +16,7 @@ import { MotionSpinner } from "@/lib/motion"
 import { createWorkshopEntity, type ProjectDiagnostic, type WorkshopSummary } from "@/lib/storage"
 import type { PanelRenderProps } from "../panel-registry"
 import { useDatabaseStore } from "../database/database-store"
-import { PanelHeader } from "../panels/panel-header"
+import { PanelSectionHeading } from "../panels/panel-section"
 import { type ChooserExtra, type CreateChoice, useChooserOptions } from "./chooser-options"
 import { CompleteWorkshopNotice } from "./complete-workshop-notice"
 import { CreateChooserDialog } from "./create-chooser-dialog"
@@ -88,7 +89,7 @@ function DiagnosticsNotice({ diagnostics }: { diagnostics: ProjectDiagnostic[] }
   )
 }
 
-export function CreativePanel({
+function CreativePanelView({
   databaseRuntimeEnabled,
   vault,
   selectedId,
@@ -101,7 +102,11 @@ export function CreativePanel({
   onOpenCreativeProject,
   onCreativeChanged,
   onOpenSettings,
-}: PanelRenderProps) {
+  whole = false,
+}: PanelRenderProps & {
+  /** The workshop fills the file panel alone: always unfolded, its heading only holds the actions. */
+  whole?: boolean
+}) {
   const { t } = useTranslation()
   const status = useProjectStore((state) => state.status)
   const catalog = useProjectStore((state) => state.catalog)
@@ -112,6 +117,7 @@ export function CreativePanel({
   const universeFilter = useCreativeNavStore((state) => state.universeFilter)
   const bumpData = useCreativeNavStore((state) => state.bumpData)
   const createRequest = useCreativeNavStore((state) => state.createRequest)
+  const choiceRequest = useCreativeNavStore((state) => state.choiceRequest)
   const [newProject, setNewProject] = React.useState<NewProjectRequest | null>(null)
   const [chooserOpen, setChooserOpen] = React.useState(false)
   const [sectionRequest, setSectionRequest] = React.useState<{
@@ -198,13 +204,15 @@ export function CreativePanel({
     remember(patch)
   }
 
-  // "Create a story / a universe" asked for from the empty tab.
+  // "Create a story / a universe / chooser" asked for from the empty tab or the window header.
   React.useEffect(() => {
     if (!createRequest || !catalog) return
     useCreativeNavStore.getState().clearCreateRequest()
     // Without a workshop there is nothing to make a story in: the panel offers to initialize.
     if (!workshop) return
-    if (createRequest === "universe") {
+    if (createRequest === "chooser") {
+      if (!workshop.readOnly) setChooserOpen(true)
+    } else if (createRequest === "universe") {
       setNewProject({ workshop, kind: "universe" })
     } else {
       setNewProject({ workshop, kind: "story" })
@@ -362,55 +370,97 @@ export function CreativePanel({
     }
   }
 
-  const pickCreate = (choice: CreateChoice) => {
-    setChooserOpen(false)
-    if (choice.startsWith("entity:")) {
-      useCreativeNavStore.getState().requestEntity(choice.slice("entity:".length))
-    } else if (choice === "anchor" || choice === "note") {
-      useCreativeNavStore.getState().requestEntity(choice === "anchor" ? "anchors" : "notes")
-    } else if (choice === "page") {
-      useCreativeNavStore.getState().requestPage(selectedStory?.storyId ?? null)
-    } else if (choice === "section") {
-      if (workshop) setSectionFor(workshop)
-    } else if (choice === "story") {
-      setNewProject({ workshop, kind: "story" })
-    } else if (choice === "universe") {
-      setNewProject({ workshop, kind: "universe" })
-    }
-  }
+  const pickCreate = React.useCallback(
+    (choice: CreateChoice) => {
+      setChooserOpen(false)
+      if (choice.startsWith("entity:")) {
+        useCreativeNavStore.getState().requestEntity(choice.slice("entity:".length))
+      } else if (choice === "anchor" || choice === "note") {
+        useCreativeNavStore.getState().requestEntity(choice === "anchor" ? "anchors" : "notes")
+      } else if (choice === "page") {
+        useCreativeNavStore.getState().requestPage(selectedStory?.storyId ?? null)
+      } else if (choice === "section") {
+        if (workshop) setSectionFor(workshop)
+      } else if (choice === "story") {
+        setNewProject({ workshop, kind: "story" })
+      } else if (choice === "universe") {
+        setNewProject({ workshop, kind: "universe" })
+      }
+    },
+    [selectedStory?.storyId, workshop],
+  )
 
-  const settingsButton = onOpenSettings ? (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      title={t("activityBar.creativeSettings")}
-      aria-label={t("activityBar.creativeSettings")}
-      onClick={() => onOpenSettings({ section: "modules", moduleId: "creative" })}
-    >
-      <Settings className="size-4" />
-    </Button>
-  ) : undefined
-  // The workshop's own page (every section, the whole workshop) is reached from its title.
+  React.useEffect(() => {
+    const published = workshop && !workshop.readOnly ? chooserOptions : []
+    useCreativeNavStore.getState().setChooserOptions(published)
+    return () => {
+      useCreativeNavStore.getState().setChooserOptions([])
+    }
+  }, [chooserOptions, workshop])
+
+  React.useEffect(() => {
+    if (!choiceRequest || !catalog || !workshop || workshop.readOnly) return
+    useCreativeNavStore.getState().clearChoiceRequest()
+    pickCreate(choiceRequest)
+  }, [catalog, choiceRequest, pickCreate, workshop])
+
+  const sectionOpen = useCreativeNavStore((state) => state.sectionOpen)
+  const setSectionOpen = useCreativeNavStore((state) => state.setSectionOpen)
+  // A search looks through the workshop too, so its results show even in a folded section.
+  const searching = useCreativeNavStore((state) => state.search.trim() !== "")
+  const shown = whole || sectionOpen || searching
+  const revealSectionId = useCreativeNavStore((state) => state.revealSectionId)
+  const sectionRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (revealSectionId > 0) sectionRef.current?.scrollIntoView?.({ block: "nearest" })
+  }, [revealSectionId])
+
+  const actionClassName = "size-6 text-muted-foreground hover:bg-accent hover:text-foreground"
+  // The heading of the section in the file panel: create, open the workshop's desk, settings.
   const header = (
-    <PanelHeader
-      title={t("panels.creative")}
+    <PanelSectionHeading
+      title={t("filesPanel.sectionWorkshop")}
+      open={shown}
+      onToggle={whole ? undefined : () => setSectionOpen(!shown)}
       actions={
-        workshop || settingsButton ? (
-          <>
-            {workshop && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title={t("creative.workshop.openWorkshop")}
-                aria-label={t("creative.workshop.openWorkshop")}
-                onClick={() => openProject(workshop.workshopId)}
-              >
-                <ExternalLink className="size-4" />
-              </Button>
-            )}
-            {settingsButton}
-          </>
-        ) : undefined
+        <>
+          {workshop && !workshop.readOnly && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={actionClassName}
+              title={t("creative.panel.create")}
+              aria-label={t("creative.panel.create")}
+              onClick={() => setChooserOpen(true)}
+            >
+              <Plus className="size-3.5" />
+            </Button>
+          )}
+          {workshop && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={actionClassName}
+              title={t("creative.workshop.openWorkshop")}
+              aria-label={t("creative.workshop.openWorkshop")}
+              onClick={() => openProject(workshop.workshopId)}
+            >
+              <ExternalLink className="size-3.5" />
+            </Button>
+          )}
+          {onOpenSettings && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={actionClassName}
+              title={t("activityBar.creativeSettings")}
+              aria-label={t("activityBar.creativeSettings")}
+              onClick={() => onOpenSettings({ section: "modules", moduleId: "creative" })}
+            >
+              <Settings className="size-3.5" />
+            </Button>
+          )}
+        </>
       }
     />
   )
@@ -507,7 +557,6 @@ export function CreativePanel({
           fileActions={{ onMoveItem, onCreativeChanged }}
           createOptions={chooserOptions}
           onCreate={pickCreate}
-          onOpenCreate={() => setChooserOpen(true)}
           universe={{
             universes,
             selectedUniverseId: scopeId,
@@ -522,9 +571,15 @@ export function CreativePanel({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div
+      ref={sectionRef}
+      data-help-target="workshop"
+      className={shown ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex shrink-0 flex-col"}
+    >
       {header}
-      {body}
+      {/* Folded, the body is hidden, not unmounted: its lists keep what they read, so the
+          section opens at once instead of filling in its anchors and pages again. */}
+      <div className={shown ? "flex min-h-0 flex-1 flex-col" : "hidden"}>{body}</div>
       <CreateChooserDialog
         open={chooserOpen}
         onClose={() => setChooserOpen(false)}
@@ -577,3 +632,9 @@ export function CreativePanel({
     </div>
   )
 }
+
+/**
+ * Memoized: the file panel re-renders when its other sections fold or its search types, and the
+ * workshop's lists need not follow.
+ */
+export const CreativePanel = React.memo(CreativePanelView)

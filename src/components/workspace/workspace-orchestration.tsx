@@ -79,6 +79,7 @@ import type { TreeItem } from "./sidebar-tree"
 import { useDatabaseController } from "./database/use-database-controller"
 import { useProjectController } from "./creative/use-project-controller"
 import { refreshAfterWorkshopMove, useProjectStore } from "./creative/project-store"
+import { showWorkshopSection } from "./creative/creative-nav-store"
 import { useCollectionFolderSelect } from "./creative/use-collection-folder-select"
 import { useCreativeTreeItems } from "./creative/use-creative-tree-items"
 import { resolveProjectTarget } from "./creative/project-tree-model"
@@ -493,6 +494,11 @@ export function WorkspaceOrchestration() {
     openSettings,
     openHelp: () => useOverlaysStore.getState().setHelpOpen(true),
     openDailyNote: () => void handleOpenDailyNote(),
+    openWorkshop: () => {
+      const workshopId = useProjectStore.getState().catalog?.workshops[0]?.workshopId
+      if (workshopId) openCreativeTab(workshopId)
+      else showWorkshopSection(activatePanelAnywhere)
+    },
   }
 
   const {
@@ -1317,7 +1323,7 @@ export function WorkspaceOrchestration() {
   // The folder of a universe opens the workshop on it; everything else selects as usual.
   const itemById = React.useCallback((id: string) => treeItemById.get(id), [treeItemById])
   const showCreativePanel = React.useCallback(
-    () => activatePanelAnywhere("creative"),
+    () => showWorkshopSection(activatePanelAnywhere),
     [activatePanelAnywhere],
   )
   // Shown as icons next to "Create a new note" in the Spotlight window.
@@ -1391,6 +1397,7 @@ export function WorkspaceOrchestration() {
     canvasEnabled,
     sketchEnabled,
     favoritesEnabled,
+    creativeEnabled,
     openDatabaseTab,
     openCreativeTab,
     refreshAfterCreativeWrite,

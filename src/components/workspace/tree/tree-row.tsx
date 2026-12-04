@@ -1,10 +1,10 @@
 "use client"
 
+import { pressHold } from "@/lib/press-hold"
 import { treeRowInset } from "./tree-metrics"
 import { fileManagerPlace } from "../show-in-file-manager"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { motion } from "motion/react"
 import {
   AppWindow,
   Archive,
@@ -28,7 +28,6 @@ import {
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { motionTransitions } from "@/lib/motion-config"
 import { countFolderContents } from "../folder-view-utils"
 import { EmojiPickerPanel } from "../tiptap/EmojiPickerPanel"
 import {
@@ -172,6 +171,15 @@ export const TreeNode = React.memo(
     }
 
     function handlePointerDown(e: React.PointerEvent) {
+      if (e.button === 0 && !isEditing) {
+        const star = (e.target as Element).closest('[data-tree-file-status][role="button"]')
+        if (star) {
+          pressHold(star, "icon")
+        } else if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
+          const row = (e.currentTarget as Element).closest(".amby-tree-row") ?? e.currentTarget
+          pressHold(row, "row")
+        }
+      }
       if (e.button !== 0 || isEditing || item.bundleMember) return
       onPtrDragStart(item.id, item.name, item.path ?? item.id, e.clientX, e.clientY)
     }
@@ -602,29 +610,21 @@ export const TreeNode = React.memo(
     const folderIconNode = hasChildren ? (
       <span className="amby-tree-folder-icon relative inline-flex size-4 shrink-0 items-center justify-center">
         <TreeItemIcon item={item} className={mainIconClassName} />
-        <motion.button
+        <button
           type="button"
           className="amby-tree-folder-toggle absolute inset-0 z-10 flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           aria-label={isOpen ? t("tree.collapse") : t("tree.expand")}
           title={isOpen ? t("tree.collapse") : t("tree.expand")}
           onPointerDown={(event) => event.stopPropagation()}
-          whileHover={{ scale: 1.15 }}
-          whileTap={{ scale: 0.85 }}
-          transition={motionTransitions.fast}
           onClick={(event) => {
             event.stopPropagation()
             onToggleOpen(item.id)
           }}
         >
-          <motion.span
-            className="flex"
-            initial={false}
-            animate={{ rotate: isOpen ? 90 : 0 }}
-            transition={motionTransitions.default}
-          >
+          <span className={cn("flex", isOpen && "rotate-90")}>
             <ChevronRight className="size-3" />
-          </motion.span>
-        </motion.button>
+          </span>
+        </button>
       </span>
     ) : null
 
@@ -680,7 +680,7 @@ export const TreeNode = React.memo(
                       {statusNode}
                     </div>
                   ) : (
-                    <motion.button
+                    <button
                       type="button"
                       draggable={false}
                       data-tree-item-id={item.id}
@@ -693,13 +693,11 @@ export const TreeNode = React.memo(
                       onPointerDown={handlePointerDown}
                       onClick={(event) => onSelect(item.id, event)}
                       className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                      whileTap={{ scale: 0.985 }}
-                      transition={motionTransitions.fast}
                       {...selectedAttr}
                     >
                       {nameNode}
                       {statusNode}
-                    </motion.button>
+                    </button>
                   )}
                 </div>
               </ContextMenuTrigger>
@@ -747,7 +745,8 @@ export const TreeNode = React.memo(
                   {statusNode}
                 </div>
               ) : (
-                <motion.button
+                <button
+                  type="button"
                   draggable={false}
                   data-tree-item-id={item.id}
                   role="treeitem"
@@ -766,14 +765,12 @@ export const TreeNode = React.memo(
                       "--amby-density-padding-left": `${paddingLeft}px`,
                     } as React.CSSProperties
                   }
-                  whileTap={{ scale: 0.985 }}
-                  transition={motionTransitions.fast}
                   {...selectedAttr}
                 >
                   <TreeItemIcon item={item} className={mainIconClassName} />
                   {nameNode}
                   {statusNode}
-                </motion.button>
+                </button>
               )}
             </div>
           </ContextMenuTrigger>
@@ -816,7 +813,8 @@ export const TreeNode = React.memo(
     prev.onPtrDragStart === next.onPtrDragStart &&
     prev.isPtrDragSource === next.isPtrDragSource &&
     prev.isPtrDragTarget === next.isPtrDragTarget &&
-    prev.favorites === next.favorites &&
+    (prev.favorites === next.favorites ||
+      Boolean(prev.favorites?.has(prev.item.id)) === Boolean(next.favorites?.has(next.item.id))) &&
     prev.onToggleFavorite === next.onToggleFavorite &&
     prev.linkedLayersByDoc === next.linkedLayersByDoc &&
     prev.onAttachLayer === next.onAttachLayer &&

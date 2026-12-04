@@ -2,8 +2,7 @@ import * as React from "react"
 import { ChevronRight, Plus, type LucideIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
-import { motion } from "motion/react"
-import { motionTransitions } from "@/lib/motion-config"
+import { Fold } from "@/components/ui/fold"
 import { treeIndent } from "./tree-indent"
 
 interface AccordionProps {
@@ -62,14 +61,9 @@ export function Accordion({
               aria-hidden="true"
               className="amby-tree-folder-toggle absolute inset-0 flex items-center justify-center text-muted-foreground"
             >
-              <motion.span
-                className="flex"
-                initial={false}
-                animate={{ rotate: open ? 90 : 0 }}
-                transition={motionTransitions.default}
-              >
+              <span className={open ? "flex rotate-90" : "flex"}>
                 <ChevronRight className="size-3" />
-              </motion.span>
+              </span>
             </span>
           </span>
           <span className="min-w-0 truncate">{label}</span>
@@ -91,7 +85,7 @@ export function Accordion({
           </Button>
         )}
       </div>
-      {open && <div>{children}</div>}
+      <Fold open={open}>{children}</Fold>
     </section>
   )
 }

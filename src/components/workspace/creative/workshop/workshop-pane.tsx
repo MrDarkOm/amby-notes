@@ -1,8 +1,6 @@
 import { sectionDisplayName } from "../project-labels"
 import * as React from "react"
-import { Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
   createTextPage,
   type CreatedTextPage,
@@ -19,7 +17,6 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
-import { PanelSearch } from "../../panels/panel-header"
 import { groupChooserOptions, type ChooserOption, type CreateChoice } from "../chooser-options"
 import { useDatabaseStore } from "../../database/database-store"
 import { useCreativeNavStore } from "../creative-nav-store"
@@ -118,8 +115,6 @@ interface WorkshopPaneProps {
   /** The menu of the empty space: what can be created from here, the "Create" button's list. */
   createOptions: ChooserOption[]
   onCreate: (choice: CreateChoice) => void
-  /** Opens the "Create" chooser: the button beside the search. */
-  onOpenCreate: () => void
   /** The universes the bar at the top chooses among: they set the scope of the lists. */
   universe?: UniverseSwitch | null
 }
@@ -144,7 +139,6 @@ export function WorkshopPane({
   fileActions,
   createOptions,
   onCreate,
-  onOpenCreate,
   universe = null,
 }: WorkshopPaneProps) {
   const { t } = useTranslation()
@@ -892,38 +886,20 @@ export function WorkshopPane({
   return (
     <ItemActionsContext.Provider value={actions}>
       <div className="flex min-h-0 flex-1 flex-col">
-        <PanelSearch
-          value={search}
-          onChange={setSearch}
-          placeholder={t("creative.workshop.search")}
-          ariaLabel={t("creative.workshop.search")}
-          trailing={
-            scope.workshop.readOnly ? undefined : (
-              <Button
-                variant="outline"
-                size="icon-sm"
-                className="shrink-0"
-                title={t("creative.panel.create")}
-                aria-label={t("creative.panel.create")}
-                onClick={onOpenCreate}
-              >
-                <Plus className="size-4" />
-              </Button>
-            )
-          }
-        />
         <ContextMenu>
           <ContextMenuTrigger asChild>
             <div className="flex min-h-0 flex-1 flex-col">
               {searching ? (
-                <SearchResults
-                  groups={searchGroups}
-                  projectName={() => scope.workshop?.name ?? ""}
-                  status={data.status}
-                  error={data.error}
-                  onOpen={onOpenNote}
-                  onOpenStory={onOpenProject}
-                />
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1.5">
+                  <SearchResults
+                    groups={searchGroups}
+                    projectName={() => scope.workshop?.name ?? ""}
+                    status={data.status}
+                    error={data.error}
+                    onOpen={onOpenNote}
+                    onOpenStory={onOpenProject}
+                  />
+                </div>
               ) : (
                 <WorksTab
                   workshop={scope.workshop}

@@ -67,13 +67,24 @@ export function DocumentTitle({
     // The width changes with the pane and with controls beside the title (note pages switch).
     if (typeof ResizeObserver === "undefined") return
     let width = field.clientWidth
+    let settle = 0
     const observer = new ResizeObserver(() => {
       if (field.clientWidth === width) return
       width = field.clientWidth
-      fit()
+      // Fitting collapses the field and lays the whole note out twice, so it is not done on every
+      // frame while a side panel moves the pane's width: a title that no longer fits grows at once
+      // (read without collapsing), and the exact fit follows when the width has settled.
+      if (field.scrollHeight > field.clientHeight) {
+        field.style.height = `${Math.max(field.scrollHeight, 32)}px`
+      }
+      window.clearTimeout(settle)
+      settle = window.setTimeout(fit, 120)
     })
     observer.observe(field)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(settle)
+    }
   }, [titleValue])
 
   /**
@@ -157,7 +168,6 @@ export function DocumentTitle({
               <motion.button
                 type="button"
                 className="text-3xl leading-none focus:outline-none"
-                whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.96 }}
                 transition={motionTransitions.default}
                 title={t("docEditor.changeIcon")}
@@ -177,7 +187,6 @@ export function DocumentTitle({
               <motion.button
                 type="button"
                 className="amby-page-emoji-add flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none"
-                whileHover={{ scale: 1.06 }}
                 whileTap={{ scale: 0.96 }}
                 transition={motionTransitions.default}
                 title={t("docEditor.changeIcon")}

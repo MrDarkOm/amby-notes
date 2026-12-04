@@ -141,6 +141,8 @@ export interface PanelRenderProps {
   sketchEnabled?: boolean
   /** Shows the bookmarks block above the file tree. */
   favoritesEnabled?: boolean
+  /** Shows the creative workshop as a section of the file panel, under the file tree. */
+  creativeEnabled?: boolean
   onOpenDatabase?: (databaseId: string, title: string, inNewTab?: boolean) => void
   /** Opens a creative project's page, optionally on one of its sections. */
   onOpenCreativeProject?: (projectId: string, sectionId?: string) => void
@@ -188,6 +190,8 @@ export interface ActionContext {
   openHelp?: () => void
   /** Daily notes: opens today's note, creating it when missing. */
   openDailyNote?: () => void
+  /** Creative workshop: opens the workshop's desk; with none yet, shows its section in the file panel. */
+  openWorkshop?: () => void
 }
 
 export interface PanelDef {

@@ -134,6 +134,8 @@ export interface SidebarTreeProps {
   sketchEnabled?: boolean
   /** Open the folders around the selected item and scroll to it whenever it changes. */
   autoReveal?: boolean
+  /** Told the full height of the rows, so a panel can size the tree to them instead of filling. */
+  onContentHeightChange?: (height: number) => void
 }
 
 export type FlatRow = { item: TreeItem; level: number; branchIndex: number | null }

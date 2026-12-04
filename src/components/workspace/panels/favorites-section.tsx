@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next"
 import type { TreeItem } from "@/lib/storage"
 import { TreeItemIcon, TreeItemStatusIcon } from "../tree/tree-icons"
 import { treeRowInsetStyle } from "../tree/tree-metrics"
+import { Fold } from "@/components/ui/fold"
+import { pressHold } from "@/lib/press-hold"
 import { PanelSectionHeading } from "./panel-section"
 
 const FAVORITES_SECTION_STORAGE_KEY = "amby:favorites-section-open"
@@ -52,7 +54,7 @@ export function FavoritesSection({
   return (
     <div data-help-target="favorites" className="shrink-0 pb-3">
       <PanelSectionHeading title={t("panels.favorites")} open={open} onToggle={toggle} />
-      {open && (
+      <Fold open={open}>
         <ul className="max-h-40 overflow-y-auto">
           {items.map((item) => (
             <li
@@ -62,6 +64,12 @@ export function FavoritesSection({
                 item.id === selectedId ? "bg-accent" : ""
               }`}
               onClick={() => onSelect(item.id)}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return
+                const star = (event.target as Element).closest("button")
+                if (star) pressHold(star, "icon")
+                else pressHold(event.currentTarget, "row")
+              }}
               onMouseDown={(event) => {
                 if (event.button === 1 && onOpenInNewTab) event.preventDefault()
               }}
@@ -72,8 +80,10 @@ export function FavoritesSection({
                 onOpenInNewTab(item.id)
               }}
             >
-              <TreeItemIcon item={item} className="text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate text-foreground">{item.name}</span>
+              <TreeItemIcon item={item} className="amby-tree-main-icon text-muted-foreground" />
+              <span data-press-name="" className="min-w-0 flex-1 truncate text-foreground">
+                {item.name}
+              </span>
               <button
                 type="button"
                 aria-label={t("favoritesPanel.removeBookmark")}
@@ -88,7 +98,7 @@ export function FavoritesSection({
             </li>
           ))}
         </ul>
-      )}
+      </Fold>
     </div>
   )
 }

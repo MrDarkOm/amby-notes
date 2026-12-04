@@ -30,9 +30,9 @@ hooks and surfaces (pane renderers, layouts, dock, splits: [orchestration/](orch
 
 Templates and daily notes: [note-modules/](note-modules/), [use-note-module-actions.ts](file-actions/use-note-module-actions.ts).
 
-A crashed tab or panel is isolated by [surface-error-boundary.tsx](surface-error-boundary.tsx) (used by [panel-host.tsx](panel-host.tsx), `SurfaceSuspense`).
+Crash isolation: [surface-error-boundary.tsx](surface-error-boundary.tsx) (in `panel-host.tsx`, `SurfaceSuspense`).
 
-AI provider definitions and versioned connection domain: [providers.ts](ai/providers.ts), [connections.ts](ai/connections.ts); [connections-manager.tsx](ai/connections-manager.tsx) owns connection editing, catalog choices and the shared card for the Codex and Claude Code CLI methods (status, install guidance, sign-in/out; `cliProviderId` maps a method to its wire provider).
+AI provider definitions and versioned connection domain: [providers.ts](ai/providers.ts), [connections.ts](ai/connections.ts); [connections-manager.tsx](ai/connections-manager.tsx) owns connection editing, catalog choices and the shared CLI-method card (Codex, Claude Code: status, install, sign-in; `cliProviderId` maps a method to its wire provider).
 
 AI conversations: [ai-panel.tsx](ai-panel.tsx) composes the panel;
 [ai/](ai/) owns the conversation store, context budget, history list, safe
@@ -41,13 +41,14 @@ Markdown and the calm-document views ([message-view.tsx](ai/message-view.tsx),
 [provider-icon.tsx](ai/provider-icon.tsx), [empty-chat.tsx](ai/empty-chat.tsx)). Proposal cards: [proposal-cards.tsx](ai/proposal-cards.tsx). The [storage boundary](../../lib/storage/MAP.md) persists chats and
 consent; Rust owns the read-only tool loop and vault authorization.
 
-Archive: [archive-panel.tsx](panels/archive-panel.tsx) lists `.amby/archive/` (`listArchive`, К6) and owns actions and errors;
-[archive-model.ts](panels/archive-model.ts) owns display labels and local-calendar grouping.
-[archive-preview.tsx](panels/archive-preview.tsx) reads archived text and browses directories in a read-only dialog through storage, with stale-result cancellation.
+Archive: [archive-panel.tsx](panels/archive-panel.tsx) lists `.amby/archive/` (`listArchive`, К6), owns actions and errors;
+[archive-model.ts](panels/archive-model.ts): labels, local-calendar grouping. [archive-preview.tsx](panels/archive-preview.tsx): read-only preview through storage, drops stale results.
+
+Panel sections: [store](panels/panel-sections-store.ts), [drag](panels/panel-section-frame.tsx), [setup](panels/panel-settings-view.tsx).
 
 Interface help: [help-modal.tsx](help-modal.tsx) composes the modal map;
 [help-targets.ts](help-targets.ts) registers action anchors,
-[use-help-targets.ts](use-help-targets.ts) measures only visible controls in the active pane,
+[use-help-targets.ts](use-help-targets.ts) measures visible controls of the active pane,
 [help-overlay-layout.ts](help-overlay-layout.ts) owns clipping and leaders, and
 [help-shortcuts.tsx](help-shortcuts.tsx) reads configured bindings. Anchors are `data-help-target`;
 visuals live in [app.css](../../themes/app.css).

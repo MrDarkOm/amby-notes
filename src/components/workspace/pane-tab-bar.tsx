@@ -173,7 +173,6 @@ export function PaneTabBar({
           onOpenPlusModal()
         }}
         className={HEADER_ICON_BTN}
-        whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.92 }}
         transition={motionTransitions.fast}
       >
@@ -189,7 +188,6 @@ export function PaneTabBar({
               type="button"
               title={t("tabs.tabMenu")}
               className={HEADER_ICON_BTN}
-              whileHover={{ scale: 1.08 }}
               whileTap={{ scale: 0.92 }}
               transition={motionTransitions.fast}
             >

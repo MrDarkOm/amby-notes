@@ -87,8 +87,9 @@ export interface UsePresets {
 
 const sanitizeSide = (saved: Record<Side, PanelId | null>): Record<Side, PanelId | null> => {
   // "search" is no longer a panel (now a spotlight action) — sanitize stale state.
+  // "creative" is no longer a panel either: its lists are a section of the file panel.
   const fix = (v: PanelId | null, fallback: PanelId): PanelId | null =>
-    (v as string) === "search" ? fallback : v
+    (v as string) === "search" ? fallback : v === "creative" ? "files" : v
   return { left: fix(saved.left, "files"), right: fix(saved.right, "info") }
 }
 

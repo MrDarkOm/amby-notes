@@ -11,6 +11,10 @@ interface PanelHostProps {
   activeId: PanelId | null
   props: PanelRenderProps
   flush?: boolean
+  /** True while the surrounding side panel is collapsed; pauses hidden panel updates. */
+  hidden?: boolean
+  /** Panels to warm-mount in the background after startup so their first open does not stutter. */
+  preloadIds?: readonly PanelId[]
 }
 
 interface PanelSlotProps {
@@ -39,7 +43,14 @@ const PanelContent = React.memo(
 )
 
 /** Thin wrapper around the active PanelDef.render. Provides shared chrome. */
-export function PanelHost({ side, activeId, props, flush = false }: PanelHostProps) {
+export function PanelHost({
+  side,
+  activeId,
+  props,
+  flush = false,
+  hidden = false,
+  preloadIds,
+}: PanelHostProps) {
   const { t } = useTranslation()
   // Keep panels mounted after their first visit. History and properties both
   // own async data and scrollable content; remounting them on every activity
@@ -49,6 +60,26 @@ export function PanelHost({ side, activeId, props, flush = false }: PanelHostPro
     if (!activeId) return
     setVisitedIds((current) => (current.includes(activeId) ? current : [...current, activeId]))
   }, [activeId])
+
+  // Warm-mount requested panels (e.g. "files") once the initial note paint is idle so opening the
+  // files section for the first time does not freeze on tree + workshop mount.
+  React.useEffect(() => {
+    if (!preloadIds || preloadIds.length === 0) return
+    const missing = preloadIds.filter((id) => !visitedIds.includes(id))
+    if (missing.length === 0) return
+    const warm = () => {
+      setVisitedIds((current) => {
+        const toAdd = preloadIds.filter((id) => !current.includes(id))
+        return toAdd.length > 0 ? [...current, ...toAdd] : current
+      })
+    }
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 600 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const timer = globalThis.setTimeout(warm, 120)
+    return () => globalThis.clearTimeout(timer)
+  }, [preloadIds, visitedIds])
 
   const visibleIds = new Set(visitedIds)
   if (activeId) visibleIds.add(activeId)
@@ -65,9 +96,9 @@ export function PanelHost({ side, activeId, props, flush = false }: PanelHostPro
       }`}
     >
       <div className="amby-panel-host relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-border/80">
-        {activeId && cachedDefs.length > 0 ? (
+        {cachedDefs.length > 0 ? (
           cachedDefs.map((definition) => {
-            const active = definition.id === activeId
+            const active = !hidden && definition.id === activeId
             return (
               <div
                 key={definition.id}

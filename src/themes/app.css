@@ -3178,8 +3178,13 @@ amby-emoji-picker {
 
 /* ── Activity bar buttons (left/right vertical rails) ────────────────────── */
 
-/* Allow the tab's small bridge to cross the header edge while keeping long tab rows clipped. */
-[data-pane-tab-bar],
+/* Allow the tab's small bridge and first-tab concave foot to cross the header edge
+   while keeping long tab rows clipped. */
+[data-pane-tab-bar] {
+  overflow: visible;
+  clip-path: inset(0 0 -2px -0.625rem);
+}
+
 [data-pane-tab-bar] > div:first-child {
   overflow: visible;
   clip-path: inset(0 0 -2px 0);
@@ -3189,10 +3194,10 @@ amby-emoji-picker {
   z-index: 2;
 }
 
-/* At a pane's left edge the selected first tab and the surface share one border. */
-body:has(header [data-pane-edge-aligned] > div:first-child > [data-active-tab]:first-child)
-  .amby-workspace-frame:not([data-split])
-  .amby-workspace-surface,
+/* In split panes the first selected tab shares the pane's top-left border.
+   In single-pane mode `workspace-normal-layout.tsx` drives `border-top-left-radius` directly on
+   `.amby-workspace-surface` from `leftPanel.progress` so opening/closing does not trigger a
+   root-level style recalculation. */
 [data-pane-id]:has(> [data-pane-edge-aligned] > div:first-child > [data-active-tab]:first-child)
   .amby-workspace-surface {
   border-top-left-radius: 0;
@@ -3209,7 +3214,7 @@ html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
 
 /* The selected tab grows into the document below, with shallow concave feet. */
 [data-active-tab] > .amby-active-tab-surface {
-  bottom: -2px;
+  bottom: -1px;
 }
 
 .amby-active-tab-surface {
@@ -3222,24 +3227,43 @@ html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
 .amby-active-tab-surface::after {
   position: absolute;
   bottom: 0;
-  width: 0.5rem;
+  width: calc(0.5rem + 1px);
   height: 0.5rem;
   content: "";
   pointer-events: none;
 }
 
 .amby-active-tab-surface::before {
-  left: -0.5rem;
-  background: radial-gradient(circle at top left, transparent 0.45rem, var(--note-surface) 0.5rem);
+  left: calc(-0.5rem - 1px);
+  transform-origin: right bottom;
+  background: radial-gradient(
+    circle at 0 0,
+    transparent calc(0.5rem - 0.75px),
+    hsl(var(--border) / 0.8) 0.5rem,
+    var(--note-surface) calc(0.5rem + 0.75px)
+  );
 }
 
-[data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab-surface::before {
+header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab-surface::before {
+  opacity: calc(1 - var(--amby-edge-join, 1));
+  transform: scaleX(calc(1 - var(--amby-edge-join, 1)));
+}
+
+[data-pane-id]
+  [data-pane-edge-aligned]
+  [data-tab-item-key]:first-child
+  .amby-active-tab-surface::before {
   opacity: 0;
 }
 
 .amby-active-tab-surface::after {
-  right: -0.5rem;
-  background: radial-gradient(circle at top right, transparent 0.45rem, var(--note-surface) 0.5rem);
+  right: calc(-0.5rem - 1px);
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent calc(0.5rem - 0.75px),
+    hsl(var(--border) / 0.8) 0.5rem,
+    var(--note-surface) calc(0.5rem + 0.75px)
+  );
 }
 
 .amby-activity-button[data-dragging="true"] {
@@ -3777,6 +3801,11 @@ html[data-rainbow-tree="true"]
   .amby-tree-virtual-row[data-tree-branch]
   .amby-tree-row[data-tree-selected="true"] {
   background-color: color-mix(in srgb, var(--tree-branch-color) 16%, transparent);
+}
+
+/* Tactile pressed surface for tree/favorites rows (paired with GPU icon scale in press-hold.ts). */
+.amby-tree-row--pressed {
+  background-color: hsl(var(--accent));
 }
 
 .amby-tree-folder-toggle {

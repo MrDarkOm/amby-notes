@@ -28,7 +28,6 @@ function ColorButton({
       type="button"
       title={title}
       className="size-5 rounded border border-border focus:outline-none focus:ring-1 focus:ring-foreground/30"
-      whileHover={{ scale: 1.1 }}
       whileTap={{ scale: 0.94 }}
       transition={motionTransitions.fast}
       style={{ backgroundColor: color }}

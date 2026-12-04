@@ -408,7 +408,6 @@ export function ActivityBar({
             ? "border-border/70 bg-[var(--note-surface)] text-foreground shadow-inner font-medium"
             : "border-transparent hover:border-border/40 hover:bg-[var(--note-surface)] hover:text-foreground hover:shadow-xs",
         )}
-        whileHover={{ scale: 1.04 }}
         whileTap={{ scale: 0.88, y: 1 }}
         transition={motionTransitions.fast}
       >

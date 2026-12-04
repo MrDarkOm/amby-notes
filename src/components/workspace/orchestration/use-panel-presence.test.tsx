@@ -3,7 +3,9 @@ import { renderHook, waitFor } from "@testing-library/react"
 import { useMotionValue } from "motion/react"
 import { describe, expect, it } from "vitest"
 import {
+  panelClampedLength,
   panelLength,
+  useClampedPanelLength,
   useEdgeProgress,
   usePanelLength,
   usePanelPresence,
@@ -92,6 +94,23 @@ describe("panel lengths", () => {
     expect(result.current.get()).toBe("calc(0px + 1 * (300px - 0px))")
     rerender({ open: "420px" })
     expect(result.current.get()).toBe("calc(0px + 1 * (420px - 0px))")
+  })
+
+  it("locks clamped lengths 1:1 to the panel edge once past the floor", () => {
+    expect(panelClampedLength(0.5, "36px", "300px")).toBe("max(36px, calc(0.5 * 300px))")
+    expect(panelClampedLength(0.5, "72px", "300px", "(48px - 80px)")).toBe(
+      "max(72px, calc(0.5 * 300px + (48px - 80px)))",
+    )
+    const { result, rerender } = renderHook(
+      ({ open }) => {
+        const progress = useMotionValue(0.5)
+        return useClampedPanelLength(progress, "36px", open)
+      },
+      { initialProps: { open: "300px" } },
+    )
+    expect(result.current.get()).toBe("max(36px, calc(0.5 * 300px))")
+    rerender({ open: "420px" })
+    expect(result.current.get()).toBe("max(36px, calc(0.5 * 420px))")
   })
 
   it("jump with the open flag when the layout gives no progress", () => {

@@ -5,9 +5,17 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { AnimatePresence, motion, type MotionValue } from "motion/react"
 import {
+  Calendar,
   Columns2,
+  Database,
+  FileText,
+  Files,
+  FolderPlus,
+  LayoutGrid,
+  PenLine,
   Rows2,
   ChevronDown,
+  SquarePen,
   FolderOpen,
   Maximize2,
   Minimize2,
@@ -47,7 +55,13 @@ import { IconValue } from "./icon-value"
 import { isRichIconValue } from "./icon-values"
 import { KNOWN_ICONS } from "./tree/tree-types"
 import { handleDragStart } from "./editor/document-header-utils"
-import { useEdgeProgress, usePanelLength } from "./orchestration/use-panel-presence"
+import {
+  useClampedPanelLength,
+  useEdgeProgress,
+  usePanelLength,
+} from "./orchestration/use-panel-presence"
+import { usePanelSectionsStore } from "./panels/panel-sections-store"
+import { useNoteModulesStore } from "./note-modules/note-modules-store"
 import { beginTabPointerDown } from "./pane-dnd"
 import {
   DropdownMenu,
@@ -274,6 +288,12 @@ interface HeaderTabsProps {
   rightPanelProgress?: MotionValue<number>
   /** Where native window controls live. Defaults to platform + Tauri detection. */
   windowControlsSide?: WindowControlsSide
+  /** Enabled item types for the header "Create" button's right-click context menu. */
+  createMenuCapabilities?: {
+    canvasEnabled?: boolean
+    sketchEnabled?: boolean
+    canCreateDatabase?: boolean
+  }
 }
 
 // Keep the title-bar controls aligned with the activity rails.
@@ -283,6 +303,9 @@ const ACTIVITY_BAR_WIDTH = "var(--amby-dock-width, 48px)"
 const MACOS_TRAFFIC_LIGHTS_WIDTH = 80
 // Clears the 32px left-sidebar toggle at left-[80px] plus a 4px breathing gap.
 const MACOS_LEFT_TOGGLE_CLEARANCE = 36
+// The "Create" button opens the left header column, right beside the left panel's toggle whether the
+// panel is open or closed; the column never folds narrower than it.
+const CREATE_SLOT = 36
 // Windows/Linux places the three 48px window buttons on the right, with the
 // right-sidebar toggle immediately to their left when the right panel is enabled.
 const WINDOW_CONTROLS_BASE_WIDTH = 144
@@ -377,8 +400,8 @@ export function TabItem({
       key={tab.key}
       data-tab-item-key={tab.key}
       data-active-tab={isSelected || undefined}
-      initial={{ opacity: 0, scale: 0.9, y: -2 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
+      initial={{ opacity: 0, scale: 0.96 }}
+      animate={{ opacity: 1, scale: 1 }}
       // A closing tab folds its width away in the normal flow, so its neighbours slide over at
       // once and stay in the flow; nothing is lifted out with absolute positioning.
       exit={{
@@ -388,9 +411,9 @@ export function TabItem({
         paddingLeft: 0,
         paddingRight: 0,
         marginRight: -4,
-        transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
+        transition: motionTransitions.default,
       }}
-      transition={motionTransitions.reorder}
+      transition={motionTransitions.fast}
       role="tab"
       aria-selected={isSelected}
       tabIndex={isTabStop ? 0 : -1}
@@ -445,9 +468,9 @@ export function TabItem({
     >
       {isSelected && (
         <motion.div
-          initial={{ scaleY: 0.08 }}
-          animate={{ scaleY: 1 }}
-          transition={motionTransition({ duration: 0.34, ease: [0.22, 1, 0.36, 1] })}
+          initial={{ scaleY: 0.35, opacity: 0.6 }}
+          animate={{ scaleY: 1, opacity: 1 }}
+          transition={motionTransition(motionTransitions.fast)}
           style={{ originY: 1 }}
           className={cn(
             "amby-active-tab-surface absolute inset-0 border",
@@ -486,7 +509,6 @@ export function TabItem({
                 onTabClose(tab.key)
               }}
               className="relative z-10 flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              whileHover={{ scale: 1.15 }}
               whileTap={{ scale: 0.9 }}
               animate={{
                 opacity: isSelected ? 1 : isHovered ? 1 : 0,
@@ -582,8 +604,14 @@ export function HeaderTabs({
   leftPanelProgress,
   rightPanelProgress,
   windowControlsSide,
+  createMenuCapabilities,
 }: HeaderTabsProps) {
   const { t } = useTranslation()
+  const templatesEnabled = useNoteModulesStore((state) => state.templatesEnabled)
+  const openDaily = useNoteModulesStore((state) => state.openDaily)
+  const canCreateCanvas = createMenuCapabilities?.canvasEnabled ?? true
+  const canCreateSketch = createMenuCapabilities?.sketchEnabled ?? true
+  const canCreateDatabase = createMenuCapabilities?.canCreateDatabase ?? false
   const controlsSide = windowControlsSide ?? detectWindowControlsSide()
   const hideCenterStrip = isSplit && hideCenterTabsWhenSplit
   const hasSelectedTab = tabs.some((tab) => tab.key === activeTabKey)
@@ -598,15 +626,15 @@ export function HeaderTabs({
   // variables from overriding the 0 fallback.
   const leftShiftsHeader = isLeftDockPinned && leftTreeWidth > 0
   const rightShiftsHeader = rightPinned && rightPanelWidth > 0
-  const leftHeaderClosed = controlsSide === "left" ? `${MACOS_LEFT_TOGGLE_CLEARANCE}px` : "0px"
-  const leftHeaderOpen =
-    controlsSide === "left"
-      ? leftShiftsHeader
-        ? `max(${MACOS_LEFT_TOGGLE_CLEARANCE}px, calc(var(--amby-left-panel-width, ${leftTreeWidth}px) + ${ACTIVITY_BAR_WIDTH} - ${MACOS_TRAFFIC_LIGHTS_WIDTH}px))`
-        : `${MACOS_LEFT_TOGGLE_CLEARANCE}px`
-      : leftShiftsHeader
-        ? `var(--amby-left-panel-width, ${leftTreeWidth}px)`
-        : "0px"
+  const leftHeaderClosed =
+    controlsSide === "left" ? `${MACOS_LEFT_TOGGLE_CLEARANCE + CREATE_SLOT}px` : `${CREATE_SLOT}px`
+  const leftHeaderOpenWidth = leftShiftsHeader
+    ? `var(--amby-left-panel-width, ${leftTreeWidth}px)`
+    : "0px"
+  const leftHeaderOffset =
+    controlsSide === "left" && leftShiftsHeader
+      ? `(${ACTIVITY_BAR_WIDTH} - ${MACOS_TRAFFIC_LIGHTS_WIDTH}px)`
+      : "0px"
   // The header columns follow the progress of the side panels they line up with
   // (orchestration/use-panel-presence.ts): Motion moves it, the lengths are calc()s of it.
   const edgeControlsWidth =
@@ -620,7 +648,14 @@ export function HeaderTabs({
     rightPanelProgress,
     Boolean(rightPanelEnabled && isRightSidebarOpen),
   )
-  const leftHeaderWidth = usePanelLength(leftProgress, leftHeaderClosed, leftHeaderOpen)
+  // Clamping at `leftHeaderClosed` keeps the tabs parked beside the Create button until the
+  // opening left panel reaches them, then locks the tab edge 1:1 to the panel divider.
+  const leftHeaderWidth = useClampedPanelLength(
+    leftProgress,
+    leftHeaderClosed,
+    leftHeaderOpenWidth,
+    leftHeaderOffset,
+  )
   const rightHeaderInset = usePanelLength(
     rightProgress,
     edgeControlsWidth,
@@ -718,7 +753,6 @@ export function HeaderTabs({
       onMouseDown={(e) => e.stopPropagation()}
       title={isLeftSidebarOpen ? t("tabs.closeLeftSidebar") : t("tabs.openLeftSidebar")}
       className={HEADER_ICON_BTN}
-      whileHover={{ scale: 1.08 }}
       whileTap={{ scale: 0.92 }}
       transition={motionTransitions.fast}
     >
@@ -742,7 +776,6 @@ export function HeaderTabs({
       onMouseDown={(e) => e.stopPropagation()}
       title={isRightSidebarOpen ? t("tabs.closeRightSidebar") : t("tabs.openRightSidebar")}
       className={HEADER_ICON_BTN}
-      whileHover={{ scale: 1.08 }}
       whileTap={{ scale: 0.92 }}
       transition={motionTransitions.fast}
     >
@@ -770,7 +803,6 @@ export function HeaderTabs({
             type="button"
             title={t("tabs.tabMenu")}
             className={HEADER_ICON_BTN}
-            whileHover={{ scale: 1.08 }}
             whileTap={{ scale: 0.92 }}
             transition={motionTransitions.fast}
           >
@@ -834,10 +866,100 @@ export function HeaderTabs({
       <motion.div
         className="pointer-events-auto flex shrink-0 items-center overflow-hidden bg-background"
         style={{ width: leftHeaderWidth }}
-        aria-hidden={!isLeftSidebarOpen || undefined}
         onMouseDown={handleDragStart}
       >
-        <div className="flex min-w-0 flex-1 items-center px-3">
+        {/* "Create", first in the column: right beside the left panel's toggle, open or closed
+            (on macOS past the toggle, which stands over the column's start). */}
+        <div
+          className="flex shrink-0 justify-start"
+          style={{
+            width: CREATE_SLOT,
+            marginLeft: controlsSide === "left" ? MACOS_LEFT_TOGGLE_CLEARANCE : 0,
+          }}
+        >
+          <ContextMenu>
+            <ContextMenuTrigger asChild>
+              <motion.button
+                type="button"
+                title={t("filesPanel.create")}
+                aria-label={t("filesPanel.create")}
+                className={HEADER_ICON_BTN}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => {
+                  usePanelSectionsStore.getState().requestCreate("dialog")
+                }}
+              >
+                <SquarePen className="size-4" />
+              </motion.button>
+            </ContextMenuTrigger>
+            <ContextMenuContent className="w-56 border-border bg-popover text-foreground">
+              <ContextMenuItem
+                className="flex items-center gap-2 text-[13px]"
+                onSelect={() => usePanelSectionsStore.getState().requestCreate("note")}
+              >
+                <FileText className="size-3.5 text-muted-foreground" />
+                {t("newItem.note")}
+              </ContextMenuItem>
+              {templatesEnabled && (
+                <ContextMenuItem
+                  className="flex items-center gap-2 text-[13px]"
+                  onSelect={() => usePanelSectionsStore.getState().requestCreate("template")}
+                >
+                  <Files className="size-3.5 text-muted-foreground" />
+                  {t("newItem.template")}
+                </ContextMenuItem>
+              )}
+              {openDaily && (
+                <ContextMenuItem
+                  className="flex items-center gap-2 text-[13px]"
+                  onSelect={() => usePanelSectionsStore.getState().requestCreate("daily")}
+                >
+                  <Calendar className="size-3.5 text-muted-foreground" />
+                  {t("newItem.daily")}
+                </ContextMenuItem>
+              )}
+              <ContextMenuSeparator />
+              <ContextMenuItem
+                className="flex items-center gap-2 text-[13px]"
+                onSelect={() => usePanelSectionsStore.getState().requestCreate("folder")}
+              >
+                <FolderPlus className="size-3.5 text-muted-foreground" />
+                {t("newItem.folder")}
+              </ContextMenuItem>
+              {canCreateCanvas && (
+                <ContextMenuItem
+                  className="flex items-center gap-2 text-[13px]"
+                  onSelect={() => usePanelSectionsStore.getState().requestCreate("canvas")}
+                >
+                  <LayoutGrid className="size-3.5 text-muted-foreground" />
+                  {t("newItem.canvas")}
+                </ContextMenuItem>
+              )}
+              {canCreateSketch && (
+                <ContextMenuItem
+                  className="flex items-center gap-2 text-[13px]"
+                  onSelect={() => usePanelSectionsStore.getState().requestCreate("sketch")}
+                >
+                  <PenLine className="size-3.5 text-muted-foreground" />
+                  {t("newItem.sketch")}
+                </ContextMenuItem>
+              )}
+              {canCreateDatabase && (
+                <ContextMenuItem
+                  className="flex items-center gap-2 text-[13px]"
+                  onSelect={() => usePanelSectionsStore.getState().requestCreate("database")}
+                >
+                  <Database className="size-3.5 text-muted-foreground" />
+                  {t("newItem.database")}
+                </ContextMenuItem>
+              )}
+            </ContextMenuContent>
+          </ContextMenu>
+        </div>
+        <div
+          className="flex min-w-0 flex-1 items-center overflow-hidden pl-1"
+          aria-hidden={!isLeftSidebarOpen || undefined}
+        >
           {showWorkspacePicker && (
             <WorkspacePicker
               vaults={vaults}
@@ -851,7 +973,6 @@ export function HeaderTabs({
                 title={t("vaultPicker.vaults")}
                 className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left outline-none hover:bg-accent"
                 onMouseDown={(e) => e.stopPropagation()}
-                whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 transition={motionTransitions.fast}
               >
@@ -878,12 +999,10 @@ export function HeaderTabs({
       ) : (
         <div
           data-pane-tab-bar={paneId}
-          data-pane-edge-aligned={
-            isLeftDockPinned &&
-            (controlsSide !== "left" || (isLeftSidebarOpen && leftTreeWidth > 0))
-              ? true
-              : undefined
-          }
+          // When the left dock is pinned, `--amby-edge-join` (driven by leftPanel.progress on the
+          // workspace root) smoothly morphs the main surface's top-left corner and the first tab's
+          // concave foot between rounded (panel closed, 0) and flush (panel open, 1).
+          data-pane-edge-aligned={isLeftDockPinned && leftTreeWidth > 0 ? true : undefined}
           className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1 pl-0 pr-1"
         >
           <TabList className="flex h-full min-w-0 max-w-full shrink items-center gap-1 overflow-hidden px-2 -mx-2">
@@ -922,7 +1041,6 @@ export function HeaderTabs({
             data-spotlight-origin="new-tab"
             onClick={onOpenPlusModal}
             className={HEADER_ICON_BTN}
-            whileHover={{ scale: 1.08 }}
             whileTap={{ scale: 0.92 }}
             transition={motionTransitions.fast}
           >

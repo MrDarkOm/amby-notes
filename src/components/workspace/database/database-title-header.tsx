@@ -52,7 +52,6 @@ export function DatabaseTitleHeader({
           ref={iconTriggerRef}
           type="button"
           className="text-3xl leading-none focus:outline-none dark:text-foreground"
-          whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.96 }}
           transition={motionTransitions.default}
           title={t("databaseWorkspace.changeIcon")}

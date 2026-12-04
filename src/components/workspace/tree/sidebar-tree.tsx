@@ -26,10 +26,7 @@ import { renameFailureText } from "../file-actions/rename-outcome"
 import { TreeMessage } from "./tree-message"
 import { TreeScrollbar } from "./tree-scrollbar"
 
-/** Enough to fill a tall viewport; rows below it are not seen while the animation runs. */
-const MAX_ANIMATED_ROWS = 24
-
-export function SidebarTree({
+function SidebarTreeView({
   items,
   selectedId,
   onSelect,
@@ -63,6 +60,7 @@ export function SidebarTree({
   canvasEnabled,
   sketchEnabled,
   autoReveal = false,
+  onContentHeightChange,
 }: SidebarTreeProps) {
   const { t } = useTranslation()
   // Handlers reach the memoized rows with a fixed identity, so a workspace render (a tab
@@ -91,13 +89,6 @@ export function SidebarTree({
   const closedIds = useViewStateStore((s) => s.closedTreeIds)
   const toggleOpen = useViewStateStore((s) => s.toggleTreeItem)
   const rainbowTree = useSettingsStore((s) => s.prefs.rainbowTree)
-  // Rows to animate after a folder toggle: the ones that appeared, or the ones that moved up.
-  const [folderMotion, setFolderMotion] = React.useState<{
-    kind: "expand" | "collapse"
-    ids: Map<string, number>
-  } | null>(null)
-  const itemsRef = React.useRef(items)
-  itemsRef.current = items
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const [renameHint, setRenameHint] = React.useState<{
     id: string
@@ -132,36 +123,10 @@ export function SidebarTree({
   const flatRowsRef = React.useRef(flatRows)
   flatRowsRef.current = flatRows
 
-  React.useEffect(() => {
-    if (!folderMotion) return
-    // A row scrolled into view later must not play the animation again.
-    const timer = window.setTimeout(() => setFolderMotion(null), 240)
-    return () => window.clearTimeout(timer)
-  }, [folderMotion])
-
   // Stable on purpose: rows are memoized, and a new callback on every tree change would
-  // re-render all of them.
-  const handleToggleOpen = React.useCallback(
-    (id: string) => {
-      const closed = useViewStateStore.getState().closedTreeIds
-      const opening = closed.has(id)
-      const nextClosed = new Set(closed)
-      if (opening) nextClosed.delete(id)
-      else nextClosed.add(id)
-      toggleOpen(id)
-
-      const rows = flattenVisible(itemsRef.current, nextClosed)
-      const folderIndex = rows.findIndex((row) => row.item.id === id)
-      if (folderIndex === -1) return
-      const ids = new Map<string, number>()
-      for (let i = folderIndex + 1; i < rows.length && ids.size < MAX_ANIMATED_ROWS; i += 1) {
-        if (opening && rows[i].level <= rows[folderIndex].level) break
-        ids.set(rows[i].item.id, ids.size)
-      }
-      setFolderMotion({ kind: opening ? "expand" : "collapse", ids })
-    },
-    [toggleOpen],
-  )
+  // re-render all of them. A toggle is one store update and nothing else: the rows appear in
+  // place, without an animation that would blur them on Windows and re-render every row twice.
+  const handleToggleOpen = toggleOpen
 
   // ── Virtualizer ─────────────────────────────────────────────────────────────
   const scrollRef = React.useRef<HTMLDivElement>(null)
@@ -170,6 +135,9 @@ export function SidebarTree({
     count: flatRows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 29,
+    // Keyed by item, not by index: folding a folder shifts the rows below it, and with index keys
+    // every shifted row would be handed another item and re-render.
+    getItemKey: React.useCallback((index: number) => flatRows[index]?.item.id ?? index, [flatRows]),
     overscan: 6,
   })
 
@@ -345,6 +313,9 @@ export function SidebarTree({
   )
 
   const totalSize = virtualizer.getTotalSize()
+  React.useEffect(() => {
+    onContentHeightChange?.(totalSize)
+  }, [onContentHeightChange, totalSize])
   const handleStartEdit = React.useCallback((id: string) => setEditingId(id), [])
   const handleContextMenuSelect = React.useCallback(
     (id: string) => {
@@ -396,9 +367,6 @@ export function SidebarTree({
               rainbowTree && row.branchIndex !== null
                 ? treeBranchGradientColor(row.branchIndex, rootBranchCount)
                 : undefined
-            const motionOrder = folderMotion?.ids.get(row.item.id)
-            const expanding = motionOrder !== undefined && folderMotion?.kind === "expand"
-            const collapsing = motionOrder !== undefined && folderMotion?.kind === "collapse"
             return (
               <div
                 key={virtualRow.key}
@@ -421,18 +389,7 @@ export function SidebarTree({
                   } as React.CSSProperties
                 }
               >
-                <motion.div
-                  initial={expanding ? { opacity: 0, y: -6 } : false}
-                  // Keyframes, because the virtualizer reuses this element for another row.
-                  animate={{
-                    opacity: expanding ? [0, 1] : 1,
-                    y: expanding ? [-6, 0] : collapsing ? [8, 0] : 0,
-                  }}
-                  transition={{
-                    ...motionTransitions.enter,
-                    delay: expanding ? Math.min(motionOrder * 0.01, 0.06) : 0,
-                  }}
-                >
+                <div>
                   <TreeNode
                     item={row.item}
                     level={row.level}
@@ -477,7 +434,7 @@ export function SidebarTree({
                     canvasEnabled={canvasEnabled}
                     sketchEnabled={sketchEnabled}
                   />
-                </motion.div>
+                </div>
                 {ptrDrag?.targetId === row.item.id &&
                   ptrDrag.dropPosition !== null &&
                   ptrDrag.dropPosition !== "end" && (
@@ -544,3 +501,10 @@ export function SidebarTree({
     </div>
   )
 }
+
+/**
+ * Memoized: a panel around the tree re-renders when one of its sections folds, and the tree's rows
+ * need not follow. The tree keeps its callbacks stable itself, so the panel's must only not change
+ * on such a render.
+ */
+export const SidebarTree = React.memo(SidebarTreeView)

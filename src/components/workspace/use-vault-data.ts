@@ -138,7 +138,6 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
   const lockedFileIds = useViewStateStore((s) => s.lockedFileIds)
   const iconOverrides = useViewStateStore((s) => s.iconOverrides)
   const primaryLayers = useViewStateStore((s) => s.primaryLayers)
-  const closedTreeIds = useViewStateStore((s) => s.closedTreeIds)
   const { hydrateFromSession } = useViewStateStore.getState()
 
   const [treeItems, setTreeItemsState] = React.useState<TreeItem[]>([])
@@ -634,12 +633,15 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
 
   // Debounced session persistence (tabs + favorites + view-modes + content widths + database labels + locked + icons).
   // Gated on sessionHydratedRef so loadVault's hydration doesn't echo back.
+  // The folded folders are read when saving, not subscribed to: folding one must not re-render
+  // the whole workspace. Their own subscription below saves them through the same writer.
+  const saveSessionRef = React.useRef<(() => void) | null>(null)
   React.useEffect(() => {
     if (!ownsPersistence || !vault || !sessionHydratedRef.current) return
     const docTabs = tabs.filter((t) => t.kind === "document")
     const entries = docTabs.map((t) => ({ fileId: t.fileId, title: t.title }))
     const active = docTabs.find((t) => t.key === activeTabKey)
-    const timer = setTimeout(() => {
+    const save = () =>
       saveSession({
         schemaVersion: SESSION_SCHEMA_VERSION,
         tabs: entries,
@@ -652,10 +654,14 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
         nestedNotesPlacements,
         locked: [...lockedFileIds],
         icons: iconOverrides,
-        closedTreeIds: [...closedTreeIds],
+        closedTreeIds: [...useViewStateStore.getState().closedTreeIds],
       })
-    }, 400)
-    return () => clearTimeout(timer)
+    saveSessionRef.current = save
+    const timer = setTimeout(save, 400)
+    return () => {
+      clearTimeout(timer)
+      saveSessionRef.current = null
+    }
   }, [
     vault,
     tabs,
@@ -668,9 +674,20 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     nestedNotesPlacements,
     lockedFileIds,
     iconOverrides,
-    closedTreeIds,
     ownsPersistence,
   ])
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const unsubscribe = useViewStateStore.subscribe((state, previous) => {
+      if (state.closedTreeIds === previous.closedTreeIds) return
+      clearTimeout(timer)
+      timer = setTimeout(() => saveSessionRef.current?.(), 400)
+    })
+    return () => {
+      unsubscribe()
+      clearTimeout(timer)
+    }
+  }, [])
 
   // The Rust watcher is process-wide. Only the main window owns its lifecycle;
   // detached note windows subscribe to the same emitted events below.

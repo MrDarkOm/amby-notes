@@ -5,6 +5,7 @@ import type { StorySummary } from "@/lib/storage"
 import { WHOLE_WORKSHOP } from "../creative-scope-storage"
 import { ScopeBar, type ScopeSegment } from "./scope-bar"
 import type { UniverseItem } from "./workshop-model"
+import { treeIndent } from "./tree-indent"
 
 const ALL = "all"
 /** The universe list's own first item: what no universe holds. It is never a universe's ID. */
@@ -145,7 +146,7 @@ export function StoryHeader({
   // With no story in the scope there is nothing to choose: the bar offers the first one.
   if (stories.length === 0) {
     return (
-      <div className="shrink-0 px-3 pb-2">
+      <div className="shrink-0 px-1.5 pb-1">
         <ScopeBar
           universe={universeSegment}
           story={null}
@@ -160,19 +161,20 @@ export function StoryHeader({
       <button
         type="button"
         onClick={() => onOpenNote(resume.noteId)}
+        style={{ paddingLeft: treeIndent(1) }}
         disabled={resume.active}
         aria-hidden={resume.active || undefined}
         title={t("creative.workshop.resume", { name: resume.title })}
         aria-label={t("creative.workshop.resume", { name: resume.title })}
         className={cn(
-          "flex w-full items-center gap-2 px-2.5 py-1 text-left text-xs hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+          "amby-tree-row flex w-full min-w-0 items-center gap-1.5 rounded py-1 pr-1 text-left text-[13px] hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
           resume.active && "invisible",
         )}
       >
-        <Play aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
-        <span className="min-w-0 flex-1 break-words">{resume.title}</span>
+        <Play aria-hidden="true" className="size-4 shrink-0 text-primary" />
+        <span className="min-w-0 flex-1 truncate">{resume.title}</span>
         {resume.when && (
-          <span className="shrink-0 whitespace-nowrap text-[10px] text-muted-foreground">
+          <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">
             {resume.when}
           </span>
         )}
@@ -180,7 +182,7 @@ export function StoryHeader({
     ) : null
 
   return (
-    <div className="shrink-0 px-3 pb-2">
+    <div className="shrink-0 px-1.5 pb-1">
       <ScopeBar
         universe={universeSegment}
         story={{
