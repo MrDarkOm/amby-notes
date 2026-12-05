@@ -671,6 +671,7 @@ A common clean-up: find notes with broken links and mark them (see [Scripting](#
 
 ```sh
 amby attachments "Reading list"                # files the note refers to
+amby attachments read assets/agenda.txt        # print one attachment by its path
 amby attach "Reading list" ~/Downloads/report.pdf
 amby attach "Reading list" ~/Pictures/chart.png --name "Q3 chart.png" --no-link
 ```
@@ -678,6 +679,16 @@ amby attach "Reading list" ~/Pictures/chart.png --name "Q3 chart.png" --no-link
 ```text
 assets/file_01M91BEHBPXEP69HT0ETMMA765.txt
 ```
+
+```text
+Agenda
+- budget
+```
+
+`attachments read PATH` prints a text file as text. A binary file (a PDF, an image) is written as its
+exact bytes when you redirect the output (`amby attachments read assets/chart.png > chart.png`) or pass
+`--raw`; in a terminal it prints one line (path, type, size, kind) instead of filling the screen. An
+image may be up to 10 MiB and any other file up to 128 KiB. `--json` returns the file as base64.
 
 `attach` copies the file into the vault's assets folder under a new unique name, appends a link
 (images are embedded) and leaves the original where it is. `--no-link` copies only. Files over 100 MB
@@ -765,6 +776,25 @@ The cell does not hold the value you expected, so nothing was written. Its curre
 The exit code is 6. This is how two people (or two agents) avoid taking the same task. Without `--if`,
 `db set` still refuses to overwrite a cell someone changed after it was read.
 
+To take a task for an agent in one step, write the agent's name in the same write and check it later:
+
+```sh
+amby db set Tasks "Write the spec" Status Review --if "In Progress" --also "Session=agent-7" --dry-run
+amby db set Tasks "Write the spec" Status Review --if "In Progress" --also "Session=agent-7"
+amby db set Tasks "Write the spec" Status Done --if Review --only-if "Session=agent-9"
+```
+
+```text
+54c6j9	Write the spec	Session=agent-7	Status=Review
+The cell does not hold the value you expected, so nothing was written. ... [valueChanged]
+  Session is now: agent-7
+```
+
+`--also` writes more cells of the same row in the same single write (all or nothing); `--only-if`
+refuses the change unless other cells hold the values you name (`db append` takes it too). The MCP
+tools `set_database_value` (`also`, `onlyIf`, `dryRun`) and `append_note` (`database`, `onlyIf`) do the
+same.
+
 More cell edits:
 
 ```sh
@@ -785,6 +815,25 @@ amby db field add Tasks Area --type select --option Web --option API --dry-run
 ```text
 Estimate	number	01M91DXGBFHAXW2G4B8MPT2PJK
 ```
+
+To rename a field's label, or the database's own title, and to relate two databases:
+
+```sh
+amby db field rename Tasks Estimate "Story points"
+amby db rename Tasks Backlog
+amby db relation add Backlog Epics Epic Backlog --single
+```
+
+```text
+Story points	01M91NBJPX850NH36KVGXBJVSM
+Backlog	Tasks	01M91NBJPM8V0V0P8ZPZA6TWVF
+Epic	01M91NBKE008VPRRG181AZ40GN	01M91NBKEH0EF91TE4XX1C4GD1
+```
+
+A field rename keeps the stored values; a database rename keeps its folder and ID (the examples after
+this one still call the database Tasks). `db relation add
+DB TARGET NAME INVERSE` creates the relation field in `DB` and its pair in `TARGET`; `--single` lets it
+hold one row. Link rows with `db link`.
 
 Types: `text`, `number`, `checkbox`, `date`, `url`, `select`, `multi-select`, `status`. A name the
 database already has is `propertyExists` (exit 6). A value that is not an option is still refused, so a
@@ -1278,22 +1327,22 @@ On Windows use the full path to `amby.exe` and escape backslashes in JSON:
 
 ### What the assistant can do
 
-A read-only server offers 21 tools; adding a write grant adds roughly 30 more. (Database tools appear
+A read-only server offers 22 tools; adding a write grant adds roughly 30 more. (Database tools appear
 only while the Databases module is on; workshop tools also need the Creative module.)
 
-| Purpose               | Tools                                                                                                                                                                                                                                                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Find and read         | `search_notes`, `list_folder`, `read_note`, `get_outline`, `read_section`, `get_note_info`, `list_tags`                                                                                                                                                                                                                               |
-| Links and hygiene     | `get_links`, `find_orphans`, `list_unresolved_links`                                                                                                                                                                                                                                                                                  |
-| Properties            | `get_properties` (read); `set_property`, `set_property_appearance`, `rename_property`, `delete_property`, `reorder_properties` (write)                                                                                                                                                                                                |
-| Attachments           | `list_attachments`, `read_attachment` (read); `add_attachment` (write)                                                                                                                                                                                                                                                                |
-| Templates and daily   | `list_templates` (read); `new_note_from_template`, `daily_note` (write)                                                                                                                                                                                                                                                               |
-| Create and edit notes | `new_note`, `append_note`, `write_note`, `edit_note` (exact fragment replace), `edit_section` (append, replace or tick items in one section by its heading)                                                                                                                                                                           |
-| Organize              | `rename_item`, `move_item`, `archive_item`, `restore_item`, `delete_item` (to the trash), `bulk_set_property`, `bulk_move`; `list_archive` (read)                                                                                                                                                                                     |
-| History               | `list_versions`, `read_version` (read); `restore_version` (write)                                                                                                                                                                                                                                                                     |
-| Databases             | `list_databases`, `read_database`, `query_database` (read); `create_database`, `create_database_view`, `create_database_row`, `set_database_value`, `add_database_property`, `add_database_option`, `create_database_relation`, `set_database_relation`, `rename_database`, `rename_database_property`, `delete_database_row` (write) |
-| Creative workshop     | `list_workshops`, `read_workshop`, `read_story` (read); `create_workshop`, `create_story`, `create_text_page`, `create_workshop_section`, `update_workshop` (write)                                                                                                                                                                   |
-| Open in the app       | `open_in_amby` (shows a note in the desktop app; changes nothing)                                                                                                                                                                                                                                                                     |
+| Purpose               | Tools                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Find and read         | `search_notes`, `list_folder`, `read_note`, `get_outline`, `read_section`, `get_note_info`, `list_tags`                                                                                                                                                                                                                                                      |
+| Links and hygiene     | `get_links`, `find_orphans`, `list_unresolved_links`                                                                                                                                                                                                                                                                                                         |
+| Properties            | `get_properties` (read); `set_property`, `set_property_appearance`, `rename_property`, `delete_property`, `reorder_properties` (write)                                                                                                                                                                                                                       |
+| Attachments           | `list_attachments`, `read_attachment` (read); `add_attachment` (write)                                                                                                                                                                                                                                                                                       |
+| Templates and daily   | `list_templates` (read); `new_note_from_template`, `daily_note` (write)                                                                                                                                                                                                                                                                                      |
+| Create and edit notes | `new_note`, `append_note`, `write_note`, `edit_note` (exact fragment replace), `edit_section` (append, replace or tick items in one section by its heading)                                                                                                                                                                                                  |
+| Organize              | `rename_item`, `move_item`, `archive_item`, `restore_item`, `delete_item` (to the trash), `bulk_set_property`, `bulk_move`; `list_archive` (read); `recover_operations` (write)                                                                                                                                                                              |
+| History               | `list_versions`, `read_version` (read); `restore_version` (write)                                                                                                                                                                                                                                                                                            |
+| Databases             | `list_databases`, `read_database`, `read_database_guide`, `query_database` (read); `create_database`, `create_database_view`, `create_database_row`, `set_database_value`, `add_database_property`, `add_database_option`, `create_database_relation`, `set_database_relation`, `rename_database`, `rename_database_property`, `delete_database_row` (write) |
+| Creative workshop     | `list_workshops`, `read_workshop`, `read_story` (read); `create_workshop`, `create_story`, `create_text_page`, `create_workshop_section`, `update_workshop` (write)                                                                                                                                                                                          |
+| Open in the app       | `open_in_amby` (shows a note in the desktop app; changes nothing)                                                                                                                                                                                                                                                                                            |
 
 Besides tools, the server lists every note as a resource (`amby://vault/<path>`) and offers four ready
 prompts: `summarize_tag`, `tidy_folder`, `fix_broken_links` and `review_orphans`. Argument details
@@ -1434,6 +1483,7 @@ Global options: `--vault PATH`, `--json`, `--lang en|ru`, `-h/--help`, `-V/--ver
 | `daily` / `daily append`                      | Open, create or add to a day's note                                   | `amby daily --date 2026-11-20`                          |
 | `prop list/set/style/rename/order/delete`     | Work with properties                                                  | `amby prop set Alpha status paused`                     |
 | `attachments NOTE` / `attach NOTE FILE`       | List or add attachments                                               | `amby attach Alpha report.pdf`                          |
+| `attachments read PATH`                       | Print one attachment (`--raw` for bytes)                              | `amby attachments read assets/agenda.txt`               |
 | `bulk set` / `bulk move`                      | Change many notes (`--dry-run` or `--yes`)                            | `amby bulk set status done --tag 2025 --yes`            |
 | `rename` / `move`                             | Rename or move, with link updates                                     | `amby rename "A/Old.md" New`                            |
 | `archive` / `archive list` / `restore`        | Archive and bring back                                                | `amby archive "Inbox/Old.md"`                           |
@@ -1446,6 +1496,8 @@ Global options: `--vault PATH`, `--json`, `--lang en|ru`, `-h/--help`, `-V/--ver
 | `db cat` / `db view` / `db append`            | Read or extend a row's note                                           | `amby db cat Tasks Spec`                                |
 | `db create` / `db view add`                   | New database / new view                                               | `amby db create . Tasks --kind task-board`              |
 | `db field add` / `db option add`              | New field / new option of a choice field                              | `amby db option add Tasks Status Blocked`               |
+| `db rename` / `db field rename`               | Rename a database / a field                                           | `amby db rename Tasks Backlog`                          |
+| `db relation add`                             | Relate two databases (`--single`)                                     | `amby db relation add Tasks Epics Epic Tasks`           |
 | `open NOTE`                                   | Ask the desktop app to open a note                                    | `amby open "Project Alpha"`                             |
 | `completions SHELL`                           | Shell completion script                                               | `eval "$(amby completions zsh)"`                        |
 | `mcp [--allow-write[=FOLDER]]`                | Run the MCP server                                                    | `amby --vault ~/Notes mcp --allow-write=Projects/`      |

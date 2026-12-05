@@ -14,17 +14,32 @@ pub enum Command {
     Cat(String),
     View(String),
     Outline(String),
-    Section { note: String, heading: String },
+    Section {
+        note: String,
+        heading: String,
+    },
     History(History),
     Search(Option<String>),
-    Links { note: String, incoming: bool },
+    Links {
+        note: String,
+        incoming: bool,
+    },
     Tags,
     Open(String),
-    Edit { kind: EditKind, note: String },
+    Edit {
+        kind: EditKind,
+        note: String,
+    },
     InteractiveEdit(String),
     Patch(String),
-    Rename { path: String, name: String },
-    Move { path: String, folder: String },
+    Rename {
+        path: String,
+        name: String,
+    },
+    Move {
+        path: String,
+        folder: String,
+    },
     Archive(String),
     ArchiveList,
     Restore(String),
@@ -37,10 +52,17 @@ pub enum Command {
     Unresolved,
     Info(String),
     Attachments(String),
-    Attach { note: String, file: PathBuf },
+    /// An attachment read whole, by its vault-relative path.
+    AttachmentRead(String),
+    Attach {
+        note: String,
+        file: PathBuf,
+    },
     Bulk(Bulk),
     Templates,
-    Daily { append: bool },
+    Daily {
+        append: bool,
+    },
     Db(Db),
 }
 
@@ -85,6 +107,24 @@ pub enum Db {
     ViewAdd {
         database: String,
         name: String,
+    },
+    /// A database's title.
+    Rename {
+        database: String,
+        name: String,
+    },
+    /// A field's label.
+    FieldRename {
+        database: String,
+        property: String,
+        name: String,
+    },
+    /// A relation field and its inverse between two databases.
+    RelationAdd {
+        database: String,
+        target: String,
+        name: String,
+        inverse: String,
     },
     /// A field (property) of a database.
     FieldAdd {
@@ -178,6 +218,10 @@ pub struct Options {
     /// `attach`.
     pub name: Option<String>,
     pub no_link: bool,
+    /// `attachments read`: write the bytes as they are.
+    pub raw: bool,
+    /// `db relation add`: at most one target row.
+    pub single: bool,
     /// `new` and `daily`: the template to start from.
     pub template: Option<String>,
     /// `daily`: the day, `YYYY-MM-DD`.
@@ -479,6 +523,8 @@ impl Options {
             DryRun => self.dry_run = true,
             Yes => self.yes = true,
             NoLink => self.no_link = true,
+            Raw => self.raw = true,
+            Single => self.single = true,
             Duplicate => self.duplicate = true,
             All => self.all = true,
             AllowWrite => {
@@ -834,6 +880,7 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 ["orphans"] => Ok(Orphans),
                 ["unresolved"] => Ok(Unresolved),
                 ["info", note] => Ok(Info((*note).into())),
+                ["attachments", "read", path] => Ok(AttachmentRead((*path).into())),
                 ["attachments", note] => Ok(Attachments((*note).into())),
                 ["attach", note, _] => Ok(Attach {
                     note: (*note).into(),
@@ -898,6 +945,25 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                     database: (*database).into(),
                     name: (*name).into(),
                 })),
+                ["db", "rename", database, name] => Ok(Db(self::Db::Rename {
+                    database: (*database).into(),
+                    name: (*name).into(),
+                })),
+                ["db", "field", "rename", database, property, name] => {
+                    Ok(Db(self::Db::FieldRename {
+                        database: (*database).into(),
+                        property: (*property).into(),
+                        name: (*name).into(),
+                    }))
+                }
+                ["db", "relation", "add", database, target, name, inverse] => {
+                    Ok(Db(self::Db::RelationAdd {
+                        database: (*database).into(),
+                        target: (*target).into(),
+                        name: (*name).into(),
+                        inverse: (*inverse).into(),
+                    }))
+                }
                 ["db", "field", "add", database, name] => Ok(Db(self::Db::FieldAdd {
                     database: (*database).into(),
                     name: (*name).into(),

@@ -36,6 +36,10 @@ impl Failure {
         }
     }
 
+    pub fn with_detail(code: String, detail: serde_json::Map<String, Value>) -> Self {
+        Self { code, detail }
+    }
+
     pub fn into_parts(self) -> (String, serde_json::Map<String, Value>) {
         (self.code, self.detail)
     }
@@ -164,12 +168,20 @@ pub fn domain_write(
     let optional: &[&str] = match name {
         "add_database_property" => &["options", "dryRun"],
         "add_database_option" => &["color", "group", "dryRun"],
-        "create_database" => &["kind", "labels"],
-        "create_database_view" => &["group"],
+        "create_database" => &["kind", "labels", "dryRun"],
+        "create_database_view" => &["group", "dryRun"],
+        "create_database_row" => &["values", "template", "duplicate", "dryRun"],
         "update_workshop" => &["name", "tags"],
         "create_text_page" => &["parentNoteId", "formatId"],
         "create_database_relation" => &["maxItems"],
-        "set_database_value" => &["expectedRevision", "expectedValue", "operationId"],
+        "set_database_value" => &[
+            "expectedRevision",
+            "expectedValue",
+            "operationId",
+            "also",
+            "onlyIf",
+            "dryRun",
+        ],
         "set_database_relation" | "delete_database_row" => &["dryRun"],
         _ => &[],
     };
@@ -190,6 +202,7 @@ pub fn domain_write(
         "formatId",
         "group",
         "color",
+        "template",
         "expectedRevision",
         "operationId",
     ] {
@@ -211,16 +224,28 @@ pub fn domain_write(
             return Err("invalidArguments".into());
         }
     }
+    // Lists of `{property, value}` cells; their shape is checked when the request is read.
+    for field in ["values", "also", "onlyIf"] {
+        if let Some(cells) = arguments.get(field) {
+            if !cells
+                .as_array()
+                .is_some_and(|items| items.len() <= vault_tools::MAX_ITEMS)
+            {
+                return Err("invalidArguments".into());
+            }
+        }
+    }
     let kind = match name {
         "create_database" => "createDatabase",
         "create_database_view" => "createDatabaseView",
-        "create_database_row" => "createDatabaseRow",
+        // The one request `amby db new` sends: values, a template and the title check.
+        "create_database_row" => "createDatabaseRowWith",
         "delete_database_row" => "deleteDatabaseRow",
         "rename_database" => "renameDatabase",
         "rename_database_property" => "renameDatabaseProperty",
         "add_database_property" => "addDatabaseProperty",
         "add_database_option" => "addDatabaseOption",
-        "set_database_value" => "setDatabaseValue",
+        "set_database_value" => set_value_kind(arguments)?,
         "create_database_relation" => "createDatabaseRelation",
         "set_database_relation" => "setDatabaseRelation",
         "create_workshop" => "createWorkshop",
@@ -244,13 +269,38 @@ pub fn domain_write(
             request["databaseKind"] = database_kind;
         }
     }
+    // A row is made unique by default, as by `amby db new`; `duplicate` allows a repeated title.
+    if name == "create_database_row" {
+        let duplicate = request
+            .as_object_mut()
+            .and_then(|object| object.remove("duplicate"))
+            .map_or(Ok(false), |value| value.as_bool().ok_or("invalidArguments"))?;
+        request["unique"] = (!duplicate).into();
+    }
     request["kind"] = kind.into();
     let request = serde_json::from_value(request).map_err(|_| "invalidArguments")?;
     if dry_run {
-        vault_tools::preview(root, grant, &request).map_err(Failure::from)
+        vault_tools::preview(root, grant, &request)
+            .map_err(|code| Failure::explained(root, code.to_owned(), &request))
     } else {
         execute_explained(root, grant, request)
     }
+}
+
+/// `set_database_value` is a plain value change, or, with `also` or `onlyIf`, the several-cell
+/// change of `amby db set --also/--only-if`, which is always guarded by the value of its first cell
+/// (the kinds have different fields, so a guard can never be dropped on the way).
+fn set_value_kind(arguments: &Value) -> Result<&'static str, Failure> {
+    if arguments.get("also").is_none() && arguments.get("onlyIf").is_none() {
+        return Ok("setDatabaseValue");
+    }
+    if arguments.get("expectedValue").is_none()
+        || arguments.get("expectedRevision").is_some()
+        || arguments.get("operationId").is_some()
+    {
+        return Err("invalidArguments".into());
+    }
+    Ok("setDatabaseCells")
 }
 
 pub fn property_call(

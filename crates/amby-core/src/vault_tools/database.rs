@@ -529,7 +529,12 @@ pub fn rename(
     request: &crate::database::mutations::RenameDatabaseRequest,
 ) -> Result<Published, &'static str> {
     let database = writable_database(root, scope, &request.database_id)?;
-    let result = crate::database::mutations::rename_database(root, watcher, request)
+    // The database was given by ID or by name; the engine takes the ID.
+    let request = crate::database::mutations::RenameDatabaseRequest {
+        database_id: database.database_id.clone(),
+        ..request.clone()
+    };
+    let result = crate::database::mutations::rename_database(root, watcher, &request)
         .map_err(domain_error)?;
     Ok(Published::one(
         json!({
@@ -546,8 +551,16 @@ pub fn rename_property(
     watcher: &SelfWriteTracker,
     request: &crate::database::mutations::RenameDatabasePropertyRequest,
 ) -> Result<Published, &'static str> {
-    let database = writable_database(root, scope, &request.database_id)?;
-    let result = crate::database::mutations::rename_database_property(root, watcher, request)
+    let (database, parsed, _) = schema(root, scope, &request.database_id)?;
+    // The database and the property were given by ID or by name; the engine takes the IDs.
+    let property =
+        super::database_values::find_property(&parsed.value.properties, &request.property_id)?;
+    let request = crate::database::mutations::RenameDatabasePropertyRequest {
+        database_id: database.database_id.clone(),
+        property_id: property.id().ok_or("unsupportedProperty")?.to_owned(),
+        ..request.clone()
+    };
+    let result = crate::database::mutations::rename_database_property(root, watcher, &request)
         .map_err(domain_error)?;
     Ok(Published::one(
         json!({

@@ -34,6 +34,7 @@ use amby_core::note_edit::EditKind;
 use amby_core::structural::{self, Operation};
 use amby_core::vault::scan::normalize_rel_path;
 use amby_core::vault_tools::{self, properties, Mutation};
+use base64::Engine as _;
 use serde_json::{json, Value};
 
 use args::{Command, Options};
@@ -357,6 +358,10 @@ impl Error {
                 "The filter finds more than 200 notes. Narrow it.",
                 "Фильтр находит больше 200 заметок. Сузьте его.",
             ),
+            "notAnAttachment" => (
+                "A note is not an attachment. Read it with amby cat.",
+                "Заметка не является вложением. Прочитайте её командой amby cat.",
+            ),
             "attachmentTooLarge" => (
                 "The file is larger than the attachment limit.",
                 "Файл больше допустимого размера вложения.",
@@ -380,6 +385,8 @@ struct Output {
     text: String,
     /// Non-zero when the command ran but some of its items failed.
     exit: u8,
+    /// Bytes written instead of `text` (an attachment that is not text), unless `--json`.
+    raw: Option<Vec<u8>>,
 }
 
 impl Output {
@@ -388,6 +395,7 @@ impl Output {
             data,
             text,
             exit: 0,
+            raw: None,
         }
     }
 }
@@ -734,14 +742,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             return Ok(Output::new(json!({ "entries": entries }), text));
         }
         Recover => {
-            let recovered = busy::run::<_, Error>(
-                || structural::recover(&root),
-                || match request_desktop(&root, Action::Recover)? {
-                    Payload::Recovery(recovered) => Ok(recovered),
-                    _ => Err("desktopRequestInterrupted".into()),
-                },
-                false,
-            )?;
+            let recovered = recover_vault(&root)?;
             let text = match (ru, recovered) {
                 (true, true) => "Операция восстановлена.\n",
                 (false, true) => "Operation recovered.\n",
@@ -884,6 +885,19 @@ fn read_stdin_note() -> Result<Output, Error> {
         json!({ "note": { "id": note.note_id(), "title": title, "path": "-" }, "content": content }),
         content,
     ))
+}
+
+/// Finishes an interrupted structural operation: under the vault's lease, or by asking the
+/// desktop that holds it. The one implementation of `amby recover` and of `recover_operations`.
+fn recover_vault(root: &Path) -> Result<bool, Error> {
+    busy::run::<_, Error>(
+        || structural::recover(root),
+        || match request_desktop(root, Action::Recover)? {
+            Payload::Recovery(recovered) => Ok(recovered),
+            _ => Err("desktopRequestInterrupted".into()),
+        },
+        false,
+    )
 }
 
 fn request_desktop(root: &Path, action: Action) -> Result<Payload, Error> {
@@ -1032,6 +1046,37 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                 info["attachments"]["missing"],
             );
             Ok(Output::new(info, text))
+        }
+        Command::AttachmentRead(path) => {
+            let read = vault_tools::attachments::read(root, &path)?;
+            let data = json!({
+                "path": read.path, "mimeType": read.mime_type, "size": read.size, "kind": read.kind,
+                "data": base64::engine::general_purpose::STANDARD.encode(&read.bytes)
+            });
+            // Text is shown as text. Another file is written as it is where it cannot hurt a
+            // terminal (a file, a pipe, `--raw`) and described where it could.
+            let text = std::str::from_utf8(&read.bytes)
+                .ok()
+                .filter(|text| !read.image && !text.contains('\0'))
+                .map(str::to_owned);
+            if let Some(text) = text {
+                return Ok(Output::new(data, text));
+            }
+            let output = if options.raw || !terminal_field::stdout_is_terminal() {
+                let mut output = Output::new(data, String::new());
+                output.raw = Some(read.bytes);
+                output
+            } else {
+                let text = format!(
+                    "{}\t{}\t{}\t{}\n",
+                    stdout_field(&read.path),
+                    read.mime_type,
+                    read.size,
+                    read.kind
+                );
+                Output::new(data, text)
+            };
+            Ok(output)
         }
         Command::Attachments(reference) => {
             let note = choose_note(vault, &reference)?;
@@ -1529,6 +1574,8 @@ fn main() -> ExitCode {
                     &mut out,
                     json!({ "schemaVersion": 1, "ok": true, "data": reply.data }),
                 )
+            } else if let Some(raw) = &reply.raw {
+                out.write_all(raw)
             } else if is_view {
                 let tty_out =
                     out.is_terminal() && env::var_os("TERM").is_none_or(|value| value != "dumb");

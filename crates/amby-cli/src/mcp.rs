@@ -70,6 +70,38 @@ impl VaultHost {
     }
 }
 
+impl VaultHost {
+    /// `append_note` on the note of a database row, guarded by cells of that row: the text of
+    /// `amby db append --only-if`, from the same function.
+    fn append_guarded(&self, arguments: &Value) -> Result<Value, mcp_tools::Failure> {
+        let scope = self.write_root.as_deref().ok_or("accessDenied")?;
+        let (path, content, dry_run) = edit_args(arguments)?;
+        let database = mcp_tools::argument(arguments, "database")?;
+        let cells: Vec<amby_core::vault_tools::database_new::NewValue> = arguments
+            .get("onlyIf")
+            .cloned()
+            .and_then(|cells| serde_json::from_value(cells).ok())
+            .filter(|cells: &Vec<_>| !cells.is_empty() && cells.len() <= 100)
+            .ok_or("invalidArguments")?;
+        let guards: Vec<(String, Value)> = cells
+            .into_iter()
+            .map(|cell| (cell.property, cell.value))
+            .collect();
+        amby_core::vault_tools::modules::Modules::require(
+            &self.root,
+            amby_core::vault_tools::modules::Module::Databases,
+        )?;
+        let result = crate::db::append_to_row(
+            &self.root,
+            Some(scope),
+            (database, path),
+            &guards,
+            (content, dry_run, true),
+        )?;
+        Ok(json!(result))
+    }
+}
+
 impl ToolHost for VaultHost {
     fn tools(&self) -> Vec<Value> {
         let mut tools = amby_core::ai_tools::mcp_definitions(true);
@@ -126,16 +158,26 @@ impl ToolHost for VaultHost {
                         mcp_tools::property_definition(name, description, fields)
                     }),
             );
-            tools.extend(WRITE_TOOLS.iter().map(|(name, description, kind)| json!({
-                "name": name,
-                "description": description,
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {"path": {"type": "string"}, "content": {"type": "string"}, "dryRun": {"type": "boolean"}},
-                    "required": ["path", "content"]
-                },
-                "annotations": {"readOnlyHint": false, "openWorldHint": false, "destructiveHint": *kind == EditKind::Write}
-            })));
+            tools.extend(WRITE_TOOLS.iter().map(|(name, description, kind)| {
+                let mut properties = json!({"path": {"type": "string"}, "content": {"type": "string"}, "dryRun": {"type": "boolean"}});
+                if *name == "append_note" {
+                    properties["database"] = json!({"type": "string", "minLength": 1, "maxLength": 1024, "description": "The database (ID or name) the note is a row of; required with onlyIf."});
+                    properties["onlyIf"] = json!({
+                        "type": "array", "minItems": 1, "maxItems": 100,
+                        "description": "Cells of the row that must hold these plain values now (null is an empty cell); otherwise valueChanged is returned with the property and what it holds, and nothing is appended. Requires database.",
+                        "items": {"type": "object", "additionalProperties": false, "required": ["property", "value"], "properties": {
+                            "property": {"type": "string", "minLength": 1, "maxLength": 1024},
+                            "value": {"type": ["string", "number", "boolean", "array", "null"], "items": {"type": ["string", "number", "boolean"]}}
+                        }}
+                    });
+                }
+                json!({
+                    "name": name,
+                    "description": description,
+                    "inputSchema": {"type": "object", "properties": properties, "required": ["path", "content"]},
+                    "annotations": {"readOnlyHint": false, "openWorldHint": false, "destructiveHint": *kind == EditKind::Write}
+                })
+            }));
         }
         tools
     }
@@ -144,6 +186,14 @@ impl ToolHost for VaultHost {
         // A long-running server sees edits and deletions on its next request.
         if !self.root.canonicalize().is_ok_and(|path| path == self.root) {
             return json!({ "error": "vaultNotFound" });
+        }
+        if name == "append_note"
+            && self.write_root.is_some()
+            && (arguments.get("database").is_some() || arguments.get("onlyIf").is_some())
+        {
+            return self
+                .append_guarded(arguments)
+                .unwrap_or_else(mcp_tools::Failure::into_json);
         }
         if let Some((_, _, kind)) = WRITE_TOOLS.iter().find(|(tool, _, _)| *tool == name) {
             return match self.write(*kind, arguments) {

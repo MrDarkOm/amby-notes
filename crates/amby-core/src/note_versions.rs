@@ -24,10 +24,15 @@ pub fn validate_id(id: &str) -> Result<(), &'static str> {
 }
 
 pub fn list(root: &Path, relative: &str) -> Result<Value, &'static str> {
+    list_limited(root, relative, MAX_VERSIONS)
+}
+
+/// [`list`] with at most `limit` versions, newest first; `total` is the count history keeps.
+pub fn list_limited(root: &Path, relative: &str, limit: usize) -> Result<Value, &'static str> {
     let relative = relative.replace('\\', "/");
     let path = visible_note(root, &relative)?;
     let versions = history::list_snapshots(root, &path).map_err(|_| "historyFailed")?;
-    Ok(listing(&relative, versions, MAX_VERSIONS))
+    Ok(listing(&relative, versions, limit))
 }
 
 pub fn list_read_only(root: &Path, relative: &str, limit: usize) -> Result<Value, &'static str> {

@@ -63,7 +63,11 @@ action, and `vaultNotActive` for an inactive or different vault.
 ```
 
 Recovery returns `{"Ok":{"kind":"recovery","value":true}}` when a structural
-journal was resumed and `false` when there was no structural journal. An error
+journal was resumed and `false` when there was no structural journal. The MCP tool
+`recover_operations` sends the same action, from the same function as `amby recover`. The MCP tools
+`create_database_row` and `set_database_value` (with `also` or `onlyIf`) send the same mutations as
+`amby db new` (`createDatabaseRowWith`) and `amby db set` (`setDatabaseCells`), so the repeat rules
+below apply to them unchanged. An error
 uses `{"Err":"code"}` in the result. The CLI converts these frames to its usual
 [command output and exit codes](cli.md#json-and-exit-codes).
 

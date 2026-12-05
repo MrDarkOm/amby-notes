@@ -10,11 +10,6 @@ use serde_json::{json, Value};
 
 use crate::mcp_tools::{self, argument, validate_fields, BulkOp};
 
-/// Images up to this size come back as MCP image content.
-const MAX_IMAGE_BYTES: u64 = 10 * 1024 * 1024;
-/// Other files come back as base64 inside the JSON result, which must stay small.
-const MAX_INLINE_BYTES: u64 = 128 * 1024;
-
 pub fn is_read(name: &str) -> bool {
     matches!(
         name,
@@ -36,6 +31,7 @@ pub fn is_write(name: &str) -> bool {
             | "bulk_move"
             | "daily_note"
             | "new_note_from_template"
+            | "recover_operations"
     )
 }
 
@@ -90,31 +86,12 @@ pub fn read(root: &Path, name: &str, arguments: &Value) -> Result<Value, &'stati
         }
         "read_attachment" => {
             validate_fields(arguments, &["path"], &[])?;
-            let path = argument(arguments, "path")?.replace('\\', "/");
-            let file = attachments::visible_attachment(root, &path)?;
-            if file.extension().is_some_and(|ext| {
-                ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown")
-            }) {
-                return Err("notAnAttachment");
-            }
-            let size = std::fs::metadata(&file).map_err(|_| "unavailable")?.len();
-            let mime = attachments::mime_of(&path);
-            let image = attachments::kind_of(&path) == "image" && mime != "image/svg+xml";
-            if size
-                > if image {
-                    MAX_IMAGE_BYTES
-                } else {
-                    MAX_INLINE_BYTES
-                }
-            {
-                return Err("resultTooLarge");
-            }
-            let bytes = std::fs::read(&file).map_err(|_| "unavailable")?;
-            let data = base64::engine::general_purpose::STANDARD.encode(bytes);
-            let mut result = json!({"path": path, "mimeType": mime, "size": size, "kind": attachments::kind_of(&path)});
-            if image {
+            let read = attachments::read(root, argument(arguments, "path")?)?;
+            let data = base64::engine::general_purpose::STANDARD.encode(&read.bytes);
+            let mut result = json!({"path": read.path, "mimeType": read.mime_type, "size": read.size, "kind": read.kind});
+            if read.image {
                 result[amby_core::mcp::EXTRA_CONTENT] =
-                    json!([{"type":"image","data":data,"mimeType":mime}]);
+                    json!([{"type":"image","data":data,"mimeType":read.mime_type}]);
             } else {
                 result["data"] = json!(data);
             }
@@ -141,6 +118,15 @@ pub fn write(
         Some(value) => value.as_str().map(Some).ok_or("invalidArguments"),
     };
     match name {
+        "recover_operations" => {
+            validate_fields(arguments, &[], &[])?;
+            // A journal may name items anywhere in the vault: a folder grant is not enough.
+            if !grant.is_empty() {
+                return Err("outsideWriteScope".into());
+            }
+            let recovered = crate::recover_vault(root).map_err(|error| error.code.to_owned())?;
+            Ok(json!({ "recovered": recovered }))
+        }
         "new_note_from_template" => {
             validate_fields(arguments, &["path", "template"], &["dryRun"])?;
             let result = crate::daily::new_from_template(

@@ -982,11 +982,18 @@ fn a_title_that_exists_is_refused_with_the_row_unless_duplicate() {
         .ok(&["db", "new", "Tasks", "Dup", "--duplicate"]);
     assert_eq!(second["path"], "Tasks/Dup 2.md", "{second}");
     assert_ne!(second["noteId"], first["noteId"]);
-    // The tool for agents keeps creating without asking.
-    let mcp = board.vault.tool(
+    // The tool for agents refuses a repeated title like the command and creates another one only
+    // when `duplicate` says so (the tool made duplicates silently before the parity change).
+    let refused = board.vault.tool(
         WRITE,
         "create_database_row",
         json!({"databaseId":board.tasks,"title":"Dup"}),
+    );
+    assert_eq!(refused["error"], "rowExists", "{refused}");
+    let mcp = board.vault.tool(
+        WRITE,
+        "create_database_row",
+        json!({"databaseId":board.tasks,"title":"Dup","duplicate":true}),
     );
     assert!(mcp.get("error").is_none(), "{mcp}");
     // A second row of the title makes the title ambiguous for a row lookup.
@@ -2032,7 +2039,7 @@ fn a_plain_request_of_the_old_tool_still_works_with_no_new_fields() {
     let refused = board.vault.tool(
         WRITE,
         "create_database_row",
-        json!({"databaseId":board.tasks,"title":"Old way","values":[]}),
+        json!({"databaseId":board.tasks,"title":"Old way 2","values":"Status=Done"}),
     );
     assert_eq!(refused["error"], "invalidArguments", "{refused}");
 }

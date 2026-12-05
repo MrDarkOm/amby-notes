@@ -15,56 +15,59 @@ versions.
 
 ## Tools
 
-| Tool                                    | Arguments                                                                                                                                    |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `search_notes`                          | Optional `query`, `tags`, `properties` (`[{name, value?}]`), `folder`, `limit`; at least a query or a filter                                 |
-| `list_folder`                           | `path`                                                                                                                                       |
-| `list_tags`                             | None                                                                                                                                         |
-| `read_note`                             | `id` (a note ID or a vault-relative path) and optional `offset`, `maxChars`                                                                  |
-| `get_links`                             | `id` (a note ID or a vault-relative path)                                                                                                    |
-| `get_properties`                        | `path`                                                                                                                                       |
-| `find_orphans`, `list_unresolved_links` | Optional `folder`, `limit`                                                                                                                   |
-| `get_note_info`, `list_attachments`     | `id` (a note ID or a vault-relative path)                                                                                                    |
-| `read_attachment`                       | `path`                                                                                                                                       |
-| `list_templates`                        | None                                                                                                                                         |
-| `list_archive`                          | None                                                                                                                                         |
-| `list_databases`                        | None                                                                                                                                         |
-| `read_database`                         | `databaseId`                                                                                                                                 |
-| `query_database`                        | `databaseId` and optional `search`, `where`, `sort`, `limit`, `cursor`                                                                       |
-| `list_workshops`                        | None                                                                                                                                         |
-| `read_workshop`                         | `workshopId`                                                                                                                                 |
-| `read_story`                            | `storyId`                                                                                                                                    |
-| `new_note`, `append_note`, `write_note` | `path`, `content` and optional `dryRun`                                                                                                      |
-| `new_note_from_template`                | `path`, `template` and optional `dryRun`                                                                                                     |
-| `daily_note`                            | Optional `date` (`YYYY-MM-DD`), `folder`, `template`, `append`, `dryRun`                                                                     |
-| `edit_section`                          | `path`, `heading` and optional `occurrence`, one of `append`, `replace`, `check`/`uncheck` (lists of positions), and optional `dryRun`       |
-| `rename_item`                           | `path`, `name` (a new stem for a file) and optional `dryRun`                                                                                 |
-| `move_item`                             | `path`, `folder` (an existing directory or `.`) and optional `dryRun`                                                                        |
-| `archive_item`, `restore_item`          | `path` and optional `dryRun`                                                                                                                 |
-| `delete_item`                           | `path` and optional `dryRun`                                                                                                                 |
-| `set_property`                          | `path`, `name`, `value` (string, number, flag, list of scalars or `null`) and optional `type`                                                |
-| `set_property_appearance`               | `path`, `name` and at least one of `type`, `icon`, `settings` (`{options, default, colors}`)                                                 |
-| `rename_property`                       | `path`, `name`, `newName`                                                                                                                    |
-| `delete_property`                       | `path`, `name`                                                                                                                               |
-| `reorder_properties`                    | `path`, `names`                                                                                                                              |
-| `add_attachment`                        | `path` (the note), `name`, `data` (base64) and optional `link`                                                                               |
-| `bulk_set_property`                     | `filter`, `name`, `value` and optional `type`, `dryRun`                                                                                      |
-| `bulk_move`                             | `filter`, `folder` and optional `dryRun`                                                                                                     |
-| `create_database`                       | `parent`, `name` and optional `kind`, `labels`                                                                                               |
-| `create_database_view`                  | `databaseId`, `name`, `layout`, `expectedRevision` and optional `group`                                                                      |
-| `create_database_row`                   | `databaseId`, `title`                                                                                                                        |
-| `rename_database`                       | `databaseId`, `name`, `expectedRevision`                                                                                                     |
-| `rename_database_property`              | `databaseId`, `propertyId`, `name`, `expectedRevision`                                                                                       |
-| `add_database_property`                 | `databaseId`, `name`, `propertyType`, `expectedRevision` and optional `options`, `dryRun`                                                    |
-| `add_database_option`                   | `databaseId`, `propertyId`, `name`, `expectedRevision` and optional `color` (`#rrggbb`), `group` (Status only), `dryRun`                     |
-| `set_database_value`                    | `databaseId`, `noteId`, `propertyId`, `value`, one of `expectedValue`, `expectedRevision`, and optional `operationId`                        |
-| `create_database_relation`              | `databaseId`, `targetDatabaseId`, `name`, `inverseName`, `expectedRevision`, `expectedTargetRevision`, `operationId` and optional `maxItems` |
-| `set_database_relation`                 | `databaseId`, `noteId`, `propertyId`, `targetNoteIds`, `expectedRevision`, `operationId` and optional `dryRun`                               |
-| `create_workshop`                       | `parent`, `name`, `operationId`                                                                                                              |
-| `create_story`                          | `workshopId`, `title`, `operationId`                                                                                                         |
-| `update_workshop`                       | `workshopId`, `expectedRevision`, `operationId` and at least one of `name`, `tags`                                                           |
-| `create_text_page`                      | `storyId`, `title`, `levelId`, `orderKey` and optional `parentNoteId`, `formatId`                                                            |
-| `create_workshop_section`               | `workshopId`, `name`, `expectedRevision`, `operationId`                                                                                      |
+| Tool                                    | Arguments                                                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search_notes`                          | Optional `query`, `tags`, `properties` (`[{name, value?}]`), `folder`, `limit`; at least a query or a filter                                      |
+| `list_folder`                           | `path`                                                                                                                                            |
+| `list_tags`                             | None                                                                                                                                              |
+| `read_note`                             | `id` (a note ID or a vault-relative path) and optional `offset`, `maxChars`                                                                       |
+| `get_links`                             | `id` (a note ID or a vault-relative path)                                                                                                         |
+| `get_properties`                        | `path`                                                                                                                                            |
+| `find_orphans`, `list_unresolved_links` | Optional `folder`, `limit`                                                                                                                        |
+| `get_note_info`, `list_attachments`     | `id` (a note ID or a vault-relative path)                                                                                                         |
+| `list_versions`                         | `path` and optional `limit` (1–1000, 50 when omitted)                                                                                             |
+| `read_attachment`                       | `path`                                                                                                                                            |
+| `list_templates`                        | None                                                                                                                                              |
+| `list_archive`                          | None                                                                                                                                              |
+| `list_databases`                        | None                                                                                                                                              |
+| `read_database`                         | `databaseId`                                                                                                                                      |
+| `read_database_guide`                   | `databaseId`                                                                                                                                      |
+| `query_database`                        | `databaseId` and optional `search`, `where`, `sort`, `limit`, `cursor`                                                                            |
+| `list_workshops`                        | None                                                                                                                                              |
+| `read_workshop`                         | `workshopId`                                                                                                                                      |
+| `read_story`                            | `storyId`                                                                                                                                         |
+| `new_note`, `append_note`, `write_note` | `path`, `content` and optional `dryRun`; `append_note` also takes `database` with `onlyIf` (cells of the row that must hold)                      |
+| `new_note_from_template`                | `path`, `template` and optional `dryRun`                                                                                                          |
+| `daily_note`                            | Optional `date` (`YYYY-MM-DD`), `folder`, `template`, `append`, `dryRun`                                                                          |
+| `edit_section`                          | `path`, `heading` and optional `occurrence`, one of `append`, `replace`, `check`/`uncheck` (lists of positions), and optional `dryRun`            |
+| `rename_item`                           | `path`, `name` (a new stem for a file) and optional `dryRun`                                                                                      |
+| `move_item`                             | `path`, `folder` (an existing directory or `.`) and optional `dryRun`                                                                             |
+| `archive_item`, `restore_item`          | `path` and optional `dryRun`                                                                                                                      |
+| `delete_item`                           | `path` and optional `dryRun`                                                                                                                      |
+| `set_property`                          | `path`, `name`, `value` (string, number, flag, list of scalars or `null`) and optional `type`                                                     |
+| `set_property_appearance`               | `path`, `name` and at least one of `type`, `icon`, `settings` (`{options, default, colors}`)                                                      |
+| `rename_property`                       | `path`, `name`, `newName`                                                                                                                         |
+| `delete_property`                       | `path`, `name`                                                                                                                                    |
+| `reorder_properties`                    | `path`, `names`                                                                                                                                   |
+| `recover_operations`                    | None                                                                                                                                              |
+| `add_attachment`                        | `path` (the note), `name`, `data` (base64) and optional `link`                                                                                    |
+| `bulk_set_property`                     | `filter`, `name`, `value` and optional `type`, `dryRun`                                                                                           |
+| `bulk_move`                             | `filter`, `folder` and optional `dryRun`                                                                                                          |
+| `create_database`                       | `parent`, `name` and optional `kind`, `labels`, `dryRun`                                                                                          |
+| `create_database_view`                  | `databaseId`, `name`, `layout`, `expectedRevision` and optional `group`, `dryRun`                                                                 |
+| `create_database_row`                   | `databaseId`, `title` and optional `values`, `template`, `duplicate`, `dryRun`                                                                    |
+| `rename_database`                       | `databaseId`, `name`, `expectedRevision`                                                                                                          |
+| `rename_database_property`              | `databaseId`, `propertyId`, `name`, `expectedRevision`                                                                                            |
+| `add_database_property`                 | `databaseId`, `name`, `propertyType`, `expectedRevision` and optional `options`, `dryRun`                                                         |
+| `add_database_option`                   | `databaseId`, `propertyId`, `name`, `expectedRevision` and optional `color` (`#rrggbb`), `group` (Status only), `dryRun`                          |
+| `set_database_value`                    | `databaseId`, `noteId`, `propertyId`, `value`, one of `expectedValue`, `expectedRevision`, and optional `operationId`, `also`, `onlyIf`, `dryRun` |
+| `create_database_relation`              | `databaseId`, `targetDatabaseId`, `name`, `inverseName`, `expectedRevision`, `expectedTargetRevision`, `operationId` and optional `maxItems`      |
+| `set_database_relation`                 | `databaseId`, `noteId`, `propertyId`, `targetNoteIds`, `expectedRevision`, `operationId` and optional `dryRun`                                    |
+| `create_workshop`                       | `parent`, `name`, `operationId`                                                                                                                   |
+| `create_story`                          | `workshopId`, `title`, `operationId`                                                                                                              |
+| `update_workshop`                       | `workshopId`, `expectedRevision`, `operationId` and at least one of `name`, `tags`                                                                |
+| `create_text_page`                      | `storyId`, `title`, `levelId`, `orderKey` and optional `parentNoteId`, `formatId`                                                                 |
+| `create_workshop_section`               | `workshopId`, `name`, `expectedRevision`, `operationId`                                                                                           |
 
 `read_note` and `get_links` take a note ID from `search_notes` or `list_folder`, or
 a vault-relative path. Note results carry `id`, `title` and `path`; search results
@@ -77,8 +80,10 @@ workshop tool results include stable IDs. `read_database` returns the manifest
 revision, and `query_database` returns a raw revision for each row. Use the
 revisions returned by the read tools when making conditional writes.
 
-Database renames update the display name in the manifest. Property renames
-keep the key used by stored values. Workshop updates change the name and tags
+Database renames update the display name in the manifest (`amby db rename`). Property renames
+(`amby db field rename`) keep the key used by stored values; `databaseId` may be a name here and
+`propertyId` a name or ID. `create_database_relation` is `amby db relation add` (`maxItems: 1` is
+`--single`). Workshop updates change the name and tags
 in the workshop marker. To create a manuscript page, use the level and format
 IDs from `read_story`. An `orderKey` contains 1–64 ASCII letters or digits and
 controls the page order within its parent.
@@ -159,12 +164,21 @@ without case; equal headings need `occurrence` (`headingNotUnique` otherwise).
 
 ## Versions
 
-`list_versions` lists up to 50 versions history keeps of a note, newest first,
+`list_versions` lists up to 50 versions history keeps of a note (`limit`, 1–1000, asks for fewer, as `amby history list --limit`), newest first,
 with `id`, `createdAtMs`, `reason` (`ai-edit`, `cli-edit`, `restore`, …) and
 `sizeBytes`; `total` counts all. `read_version` returns a version's text, up to
 256 KiB. `restore_version` puts a version back as the note's text after keeping
 the current text as a `restore` version, so a restore can itself be undone. It
 needs a grant that contains the note; `dryRun` reports `changed` without writing.
+
+## Recovery
+
+`recover_operations` is `amby recover`: it finishes an interrupted rename, move, archive or restore from the
+journal and returns `recovered` (`false` when there was none). Like every structural write it needs a
+write grant, and because a journal may name items anywhere in the vault it needs the whole vault
+(`--allow-write` without a folder; a folder grant is `outsideWriteScope`). It waits for the vault's lease
+and, when desktop Amby holds it, asks the app over the [local IPC endpoint](cli-ipc.md) (`vaultBusy` when
+none serves the vault).
 
 ## Opening in Amby
 
@@ -247,6 +261,25 @@ properties: when one changes, the answer is `staleCursor`. Rows changed between 
 can be missed or repeated.
 
 ## Database values
+
+`set_database_value` takes the same guards as `amby db set`. `also` (a list of `{property, value}`)
+writes further cells of the row in the same single write, all or nothing, and `onlyIf` (a list of
+`{property, value}`; `null` is an empty cell) refuses the whole change with `valueChanged`
+(`property`, `current`) unless every one of those cells holds its value now. Both need
+`expectedValue` (the value of the main cell now): `expectedRevision` and `operationId` cannot be
+combined with them (`invalidArguments`), so that a guard is never dropped. `dryRun` checks the change
+with the same refusals and writes nothing. `append_note` takes the same `onlyIf` together with
+`database` (the database the note is a row of, by ID or name): the cells are compared with the exact
+text the append is committed against (`amby db append --only-if`). Both are one function with the CLI.
+
+`create_database_row` is `amby db new`: `values` (a list of `{property, value}`, as `--set`; a bad option
+is `unknownOption`, a relation `relationValue`), `template` (a name; the database's default one when
+omitted) and `dryRun`. **A title the database already has (trimmed, any case) is refused with `rowExists`
+unless `duplicate` is true.** Before this change `create_database_row` made an empty row with the
+database's default options and no title check, so a retry could make a second row; now it makes the row
+of `amby db new`, with the default template applied. `read_database_guide` returns the text of
+`amby db guide` (`databaseId`, `name`, `path`, `text`). `create_database` and `create_database_view`
+take `dryRun` like `db create` and `db view add`.
 
 `set_database_value` takes names as well as IDs. `databaseId` is an ID, a title in any
 case or a folder (`./Tasks` starts at the vault root). `noteId` is an ID, a path, a

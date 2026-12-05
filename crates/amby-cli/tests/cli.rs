@@ -223,8 +223,8 @@ fn stdio_mcp_exposes_read_tools_and_rejects_service_paths() {
     assert_eq!(replies[0]["result"]["protocolVersion"], "2025-11-25");
     let tools = replies[1]["result"]["tools"].as_array().unwrap();
     // 8 read tools plus list_tags, get_properties, five hygiene and attachment reads and
-    // five note-part, version and open reads.
-    assert_eq!(tools.len(), 21);
+    // five note-part, version and open reads, and read_database_guide.
+    assert_eq!(tools.len(), 22);
     assert!(tools
         .iter()
         .all(|tool| tool["annotations"]["readOnlyHint"] == true));
@@ -508,9 +508,9 @@ fn mcp_write_requires_opt_in_and_confines_a_scoped_grant_to_the_folder() {
     // 23 tools plus list_tags, get_properties, four property writes, delete_item, five
     // hygiene and attachment reads, four attachment, order and bulk writes, five note-part,
     // version and open reads, edit_note, edit_section, restore_version, delete_database_row and
-    // create_database_view, add_database_option. Daily notes
-    // are opt-in, so daily_note is not listed.
-    assert_eq!(scoped[0]["result"]["tools"].as_array().unwrap().len(), 52);
+    // create_database_view, add_database_option, read_database_guide and recover_operations.
+    // Daily notes are opt-in, so daily_note is not listed.
+    assert_eq!(scoped[0]["result"]["tools"].as_array().unwrap().len(), 54);
     for reply in &scoped[1..4] {
         assert_eq!(body(reply)["error"], "accessDenied");
     }

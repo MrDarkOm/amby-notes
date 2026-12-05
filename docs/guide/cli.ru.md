@@ -674,6 +674,7 @@ Projects/Alpha.md	[[Budget]]
 
 ```sh
 amby attachments "Reading list"                # файлы, на которые ссылается заметка
+amby attachments read assets/agenda.txt        # вывести одно вложение по его пути
 amby attach "Reading list" ~/Downloads/report.pdf
 amby attach "Reading list" ~/Pictures/chart.png --name "Q3 chart.png" --no-link
 ```
@@ -681,6 +682,17 @@ amby attach "Reading list" ~/Pictures/chart.png --name "Q3 chart.png" --no-link
 ```text
 assets/file_01M91BEHBPXEP69HT0ETMMA765.txt
 ```
+
+```text
+Agenda
+- budget
+```
+
+`attachments read ПУТЬ` выводит текстовый файл как текст. Двоичный файл (PDF, картинка) записывается
+точными байтами, если вывод перенаправлен (`amby attachments read assets/chart.png > chart.png`) или
+указан `--raw`; в терминале вместо этого печатается одна строка (путь, тип, размер, вид), чтобы не
+засорять экран. Картинка может быть до 10 МиБ, любой другой файл — до 128 КиБ. `--json` возвращает файл
+в base64.
 
 `attach` копирует файл в папку вложений хранилища под новым уникальным именем, добавляет в заметку ссылку
 (картинки встраиваются) и оставляет исходный файл на месте. `--no-link` только копирует. Файлы больше
@@ -770,6 +782,25 @@ The cell does not hold the value you expected, so nothing was written. Its curre
 Код выхода 6. Так двое (люди или агенты) не возьмут одну и ту же задачу. Даже без `--if` `db set` не
 перезапишет ячейку, которую кто-то изменил после чтения.
 
+Чтобы за один шаг взять задачу для агента, запишите его имя в той же записи и проверяйте позже:
+
+```sh
+amby db set Tasks "Write the spec" Status Review --if "In Progress" --also "Session=agent-7" --dry-run
+amby db set Tasks "Write the spec" Status Review --if "In Progress" --also "Session=agent-7"
+amby db set Tasks "Write the spec" Status Done --if Review --only-if "Session=agent-9"
+```
+
+```text
+54c6j9	Write the spec	Session=agent-7	Status=Review
+The cell does not hold the value you expected, so nothing was written. ... [valueChanged]
+  Session is now: agent-7
+```
+
+`--also` записывает ещё ячейки той же строки одной записью (всё или ничего); `--only-if` отклоняет
+изменение, если другие ячейки не содержат названных значений (его принимает и `db append`).
+Инструменты MCP `set_database_value` (`also`, `onlyIf`, `dryRun`) и `append_note` (`database`, `onlyIf`)
+делают то же самое.
+
 Ещё правки ячеек:
 
 ```sh
@@ -790,6 +821,25 @@ amby db field add Tasks Area --type select --option Web --option API --dry-run
 ```text
 Estimate	number	01M91DXGBFHAXW2G4B8MPT2PJK
 ```
+
+Чтобы переименовать подпись поля или саму базу и связать две базы:
+
+```sh
+amby db field rename Tasks Estimate "Story points"
+amby db rename Tasks Backlog
+amby db relation add Backlog Epics Epic Backlog --single
+```
+
+```text
+Story points	01M91NBJPX850NH36KVGXBJVSM
+Backlog	Tasks	01M91NBJPM8V0V0P8ZPZA6TWVF
+Epic	01M91NBKE008VPRRG181AZ40GN	01M91NBKEH0EF91TE4XX1C4GD1
+```
+
+Переименование поля сохраняет значения; переименование базы сохраняет папку и ID (в примерах дальше
+база по-прежнему называется Tasks). `db relation add БАЗА ЦЕЛЬ ИМЯ ОБРАТНОЕ_ИМЯ` создаёт поле связи в базе и
+парное поле в целевой базе; `--single` разрешает связывать одну строку. Строки связываются командой
+`db link`.
 
 Типы: `text`, `number`, `checkbox`, `date`, `url`, `select`, `multi-select`, `status`. Если такое имя в
 базе уже есть, будет `propertyExists` (код 6). Значение, которого нет среди вариантов, по-прежнему
@@ -1290,23 +1340,23 @@ claude mcp list
 
 ### Что может ассистент
 
-Сервер только для чтения предлагает 21 инструмент; с разрешением на запись добавляется ещё около 30.
+Сервер только для чтения предлагает 22 инструмента; с разрешением на запись добавляется ещё около 30.
 (Инструменты баз данных появляются, только пока включён модуль «Базы данных»; инструментам мастерской
 нужен ещё модуль «Творческая мастерская».)
 
-| Назначение                | Инструменты                                                                                                                                                                                                                                                                                                                              |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Поиск и чтение            | `search_notes`, `list_folder`, `read_note`, `get_outline`, `read_section`, `get_note_info`, `list_tags`                                                                                                                                                                                                                                  |
-| Ссылки и порядок          | `get_links`, `find_orphans`, `list_unresolved_links`                                                                                                                                                                                                                                                                                     |
-| Свойства                  | `get_properties` (чтение); `set_property`, `set_property_appearance`, `rename_property`, `delete_property`, `reorder_properties` (запись)                                                                                                                                                                                                |
-| Вложения                  | `list_attachments`, `read_attachment` (чтение); `add_attachment` (запись)                                                                                                                                                                                                                                                                |
-| Шаблоны и ежедневные      | `list_templates` (чтение); `new_note_from_template`, `daily_note` (запись)                                                                                                                                                                                                                                                               |
-| Создание и правка заметок | `new_note`, `append_note`, `write_note`, `edit_note` (замена точного фрагмента), `edit_section` (добавить, заменить или отметить пункты в одном разделе по заголовку)                                                                                                                                                                    |
-| Организация               | `rename_item`, `move_item`, `archive_item`, `restore_item`, `delete_item` (в корзину), `bulk_set_property`, `bulk_move`; `list_archive` (чтение)                                                                                                                                                                                         |
-| История                   | `list_versions`, `read_version` (чтение); `restore_version` (запись)                                                                                                                                                                                                                                                                     |
-| Базы данных               | `list_databases`, `read_database`, `query_database` (чтение); `create_database`, `create_database_view`, `create_database_row`, `set_database_value`, `add_database_property`, `add_database_option`, `create_database_relation`, `set_database_relation`, `rename_database`, `rename_database_property`, `delete_database_row` (запись) |
-| Творческая мастерская     | `list_workshops`, `read_workshop`, `read_story` (чтение); `create_workshop`, `create_story`, `create_text_page`, `create_workshop_section`, `update_workshop` (запись)                                                                                                                                                                   |
-| Открыть в приложении      | `open_in_amby` (показывает заметку в приложении; ничего не меняет)                                                                                                                                                                                                                                                                       |
+| Назначение                | Инструменты                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Поиск и чтение            | `search_notes`, `list_folder`, `read_note`, `get_outline`, `read_section`, `get_note_info`, `list_tags`                                                                                                                                                                                                                                                         |
+| Ссылки и порядок          | `get_links`, `find_orphans`, `list_unresolved_links`                                                                                                                                                                                                                                                                                                            |
+| Свойства                  | `get_properties` (чтение); `set_property`, `set_property_appearance`, `rename_property`, `delete_property`, `reorder_properties` (запись)                                                                                                                                                                                                                       |
+| Вложения                  | `list_attachments`, `read_attachment` (чтение); `add_attachment` (запись)                                                                                                                                                                                                                                                                                       |
+| Шаблоны и ежедневные      | `list_templates` (чтение); `new_note_from_template`, `daily_note` (запись)                                                                                                                                                                                                                                                                                      |
+| Создание и правка заметок | `new_note`, `append_note`, `write_note`, `edit_note` (замена точного фрагмента), `edit_section` (добавить, заменить или отметить пункты в одном разделе по заголовку)                                                                                                                                                                                           |
+| Организация               | `rename_item`, `move_item`, `archive_item`, `restore_item`, `delete_item` (в корзину), `bulk_set_property`, `bulk_move`; `list_archive` (чтение); `recover_operations` (запись)                                                                                                                                                                                 |
+| История                   | `list_versions`, `read_version` (чтение); `restore_version` (запись)                                                                                                                                                                                                                                                                                            |
+| Базы данных               | `list_databases`, `read_database`, `read_database_guide`, `query_database` (чтение); `create_database`, `create_database_view`, `create_database_row`, `set_database_value`, `add_database_property`, `add_database_option`, `create_database_relation`, `set_database_relation`, `rename_database`, `rename_database_property`, `delete_database_row` (запись) |
+| Творческая мастерская     | `list_workshops`, `read_workshop`, `read_story` (чтение); `create_workshop`, `create_story`, `create_text_page`, `create_workshop_section`, `update_workshop` (запись)                                                                                                                                                                                          |
+| Открыть в приложении      | `open_in_amby` (показывает заметку в приложении; ничего не меняет)                                                                                                                                                                                                                                                                                              |
 
 Кроме инструментов, сервер показывает каждую заметку как ресурс (`amby://vault/<путь>`) и предлагает
 четыре готовых запроса: `summarize_tag`, `tidy_folder`, `fix_broken_links` и `review_orphans`.
@@ -1454,6 +1504,7 @@ PowerShell 7.
 | `daily` / `daily append`                      | Открыть, создать или дополнить заметку дня                          | `amby daily --date 2026-11-20`                          |
 | `prop list/set/style/rename/order/delete`     | Работа со свойствами                                                | `amby prop set Alpha status paused`                     |
 | `attachments NOTE` / `attach NOTE ФАЙЛ`       | Список или добавление вложений                                      | `amby attach Alpha report.pdf`                          |
+| `attachments read ПУТЬ`                       | Вывести одно вложение (`--raw` — байты)                             | `amby attachments read assets/agenda.txt`               |
 | `bulk set` / `bulk move`                      | Изменить много заметок (`--dry-run` или `--yes`)                    | `amby bulk set status done --tag 2025 --yes`            |
 | `rename` / `move`                             | Переименовать или перенести с обновлением ссылок                    | `amby rename "A/Old.md" New`                            |
 | `archive` / `archive list` / `restore`        | В архив и обратно                                                   | `amby archive "Inbox/Old.md"`                           |
@@ -1466,6 +1517,8 @@ PowerShell 7.
 | `db cat` / `db view` / `db append`            | Прочитать или дополнить заметку строки                              | `amby db cat Tasks Spec`                                |
 | `db create` / `db view add`                   | Новая база / новое представление                                    | `amby db create . Tasks --kind task-board`              |
 | `db field add` / `db option add`              | Новое поле / новый вариант поля выбора                              | `amby db option add Tasks Status Blocked`               |
+| `db rename` / `db field rename`               | Переименовать базу / поле                                           | `amby db rename Tasks Backlog`                          |
+| `db relation add`                             | Связать две базы (`--single`)                                       | `amby db relation add Tasks Epics Epic Tasks`           |
 | `open NOTE`                                   | Попросить приложение открыть заметку                                | `amby open "Project Alpha"`                             |
 | `completions ОБОЛОЧКА`                        | Скрипт автодополнения                                               | `eval "$(amby completions zsh)"`                        |
 | `mcp [--allow-write[=ПАПКА]]`                 | Запустить MCP-сервер                                                | `amby --vault ~/Notes mcp --allow-write=Projects/`      |

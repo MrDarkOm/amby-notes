@@ -389,7 +389,10 @@ amby db link Tasks "Fix the helmet" Epic "Launch"
 amby db link Tasks "Fix the helmet" "Depends on" "Miner work clothes" 3f9a1c
 amby db create . Tasks --kind task-board
 amby db create Projects Notes --dry-run
+amby db rename Tasks Backlog
 amby db field add Tasks Estimate --type number
+amby db field rename Tasks Estimate "Story points"
+amby db relation add Tasks Epics Epic Tasks --single
 amby db field add Tasks Area --type select --option Web --option API
 amby db option add Tasks Status Blocked --group inProgress
 amby db view add Tasks "By person" --layout board --group Assignee
@@ -416,6 +419,15 @@ as not started, the last as done and the others as in progress, like MCP `add_da
 runs the same code. A name the database already has (in any case) is `propertyExists` (exit 6). The
 change is checked against the manifest revision read a moment before, so a change in between is
 `revisionConflict`, not overwritten. The line is name, type and ID.
+
+`db rename DB NAME` changes a database's title (MCP `rename_database`): the folder, the ID and the rows are
+untouched. `db field rename DB PROPERTY NAME` changes a field's label (MCP `rename_database_property`):
+the storage key and the values stay, so an old name that is also the key still finds the field. A taken
+label (in any case) is refused and nothing is written. `db relation add DB TARGET_DB NAME INVERSE_NAME
+[--single]` adds a relation field to `DB` and the matching `INVERSE_NAME` field to `TARGET_DB` in one
+operation (MCP `create_database_relation`; `--single` is `maxItems: 1`). The three read the manifest
+revisions a moment before, so a change in between is `revisionConflict`, and use `--json`, desktop
+delegation and the Databases module like `db field add`. They have no `--dry-run`, like their MCP tools.
 
 `db option add DB PROPERTY NAME [--color #RRGGBB] [--group notStarted|inProgress|done] [--dry-run]`
 adds one option at the end of a select, multi-select or status field. Existing options, their IDs and
@@ -530,6 +542,11 @@ are unique: that stays with the person or the agent that writes them.
   `--json` returns `path`, `affectedPaths`, `destination` and `dryRun`.
   If the open desktop refuses the request as unreadable, the CLI reports its
   error and a compatibility hint. It sends the deletion only once.
+- Every database write that MCP can preview takes `--dry-run`, and so does MCP: `db new` is
+  `create_database_row` with `values`, `template`, `duplicate` and `dryRun`, `db set --also/--only-if` is
+  `set_database_value` with `also`, `onlyIf` and `dryRun`, `db append --only-if` is `append_note` with
+  `database` and `onlyIf`, `db guide` is `read_database_guide`, and `db create` and `db view add` are
+  `create_database` and `create_database_view` with `dryRun` (see [MCP](mcp.md#database-values)).
 - `--dry-run` (for `new`, `set`, `link`, `delete`, `field add` and `option add`) writes nothing, not even service files, and prints what
   would happen with the same refusals as the real run. Its `new` line has `-` instead of a handle.
 
@@ -575,6 +592,8 @@ file is not unresolved. Both take `--folder` and `--limit`.
 
 ```sh
 amby attachments 'Plan'
+amby attachments read 'assets/agenda.txt'
+amby attachments read 'assets/chart.png' --raw > chart.png
 amby attach 'Plan' ~/Downloads/report.pdf
 amby attach 'Plan' ~/Pictures/chart.png --name 'Q3 chart.png' --no-link
 ```
@@ -584,6 +603,14 @@ amby attach 'Plan' ~/Pictures/chart.png --name 'Q3 chart.png' --no-link
 and wiki embeds of files that exist. External URLs are not attachments. Each entry has
 a vault-relative path, a kind (`image`, `pdf`, `audio`, `video` or `file`), whether it
 exists and its size.
+
+`attachments read PATH [--raw]` reads one attachment by its vault-relative path (any visible folder,
+`assets/` included) with the limits of MCP `read_attachment`: an image up to 10 MiB, another file up
+to 128 KiB (`resultTooLarge`), and a Markdown note is `notAnAttachment` (use `cat`). A text file is
+printed as text. Any other file is written as its exact bytes when stdout is a file or a pipe or with
+`--raw`, and in an interactive terminal described in one line (path, MIME type, size, kind) so that
+binary data never reaches the screen. `--json` returns `path`, `mimeType`, `size`, `kind` and the whole
+file as base64 `data` (images too).
 
 `attach` copies a file into the note's assets folder under a new random name, as the
 editor does, and appends a link to the note (an image is embedded). It never replaces
@@ -620,6 +647,9 @@ amby delete 'Planning Notes/Old.md' --dry-run
 amby delete 'Planning Notes/Old.md'
 amby recover
 ```
+
+`recover` and MCP `recover_operations` run the same function (the vault's lease, or the desktop when it
+holds it); `--json` has `recovered`.
 
 Supply vault-relative paths. Rename takes a new stem for a file or a new
 name for a folder. Move takes an existing folder or `.` for the vault root.

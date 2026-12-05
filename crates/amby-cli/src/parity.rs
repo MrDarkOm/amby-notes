@@ -21,6 +21,10 @@ pub enum Kind {
     /// Exists only in MCP on purpose; the text says why.
     McpOnly(&'static str),
     /// The CLI has it and MCP does not yet: a gap to close, not an exception.
+    #[allow(
+        dead_code,
+        reason = "no CLI-only gap is open today; the kind stays for the next one"
+    )]
     CliGap(&'static str),
     /// MCP has it and the CLI does not yet: a gap to close, not an exception.
     McpGap(&'static str),
@@ -56,6 +60,7 @@ const fn mcp_only(mcp: &'static str, reason: &'static str) -> Row {
     }
 }
 
+#[allow(dead_code, reason = "no CLI-only gap is open today")]
 const fn cli_gap(cli: &'static str, what: &'static str) -> Row {
     Row {
         cli: Some(cli),
@@ -190,6 +195,8 @@ pub const ROWS: &[Row] = &[
     both("delete", "delete_item"),
     both("delete --dry-run", "delete_item.dryRun"),
     both("history list", "list_versions"),
+    both("history list --limit", "list_versions.limit"),
+    both("recover", "recover_operations"),
     both("history show", "read_version"),
     both("history restore", "restore_version"),
     both("history restore --dry-run", "restore_version.dryRun"),
@@ -218,6 +225,11 @@ pub const ROWS: &[Row] = &[
     both("prop order", "reorder_properties"),
     // Attachments and bulk edits.
     both("attachments", "list_attachments"),
+    both("attachments read", "read_attachment"),
+    cli_only(
+        "attachments read --raw",
+        "writes the bytes to a terminal; MCP returns base64 data or image content",
+    ),
     both("attach", "add_attachment"),
     both("attach --name", "add_attachment.name"),
     both("attach --no-link", "add_attachment.link"),
@@ -264,55 +276,26 @@ pub const ROWS: &[Row] = &[
     both("db link --dry-run", "set_database_relation.dryRun"),
     both("db delete", "delete_database_row"),
     both("db delete --dry-run", "delete_database_row.dryRun"),
+    both("db rename", "rename_database"),
+    both("db field rename", "rename_database_property"),
+    both("db relation add", "create_database_relation"),
+    both(
+        "db relation add --single",
+        "create_database_relation.maxItems",
+    ),
+    both("db guide", "read_database_guide"),
+    both("db append --only-if", "append_note.onlyIf"),
+    both("db new --set", "create_database_row.values"),
+    both("db new --template", "create_database_row.template"),
+    both("db new --duplicate", "create_database_row.duplicate"),
+    both("db new --dry-run", "create_database_row.dryRun"),
+    both("db create --dry-run", "create_database.dryRun"),
+    both("db view add --dry-run", "create_database_view.dryRun"),
+    both("db set --also", "set_database_value.also"),
+    both("db set --only-if", "set_database_value.onlyIf"),
+    both("db set --dry-run", "set_database_value.dryRun"),
     // Known gaps: capabilities that exist on one surface only and should be closed. Each is
     // listed so the test passes today; a new asymmetry must not be added here without a decision.
-    cli_gap(
-        "recover",
-        "MCP has no tool to finish a pending structural recovery",
-    ),
-    cli_gap("history list --limit", "list_versions takes no limit"),
-    cli_gap(
-        "db guide",
-        "MCP has no tool that returns the database guide for an agent",
-    ),
-    cli_gap("db append --only-if", "append_note has no cell guard"),
-    cli_gap(
-        "db new --set",
-        "create_database_row takes only a title; cells need set_database_value afterwards",
-    ),
-    cli_gap(
-        "db new --template",
-        "create_database_row cannot apply a template",
-    ),
-    cli_gap(
-        "db new --duplicate",
-        "create_database_row has no duplicate-title switch",
-    ),
-    cli_gap("db new --dry-run", "create_database_row has no dryRun"),
-    cli_gap("db create --dry-run", "create_database has no dryRun"),
-    cli_gap(
-        "db view add --dry-run",
-        "create_database_view has no dryRun",
-    ),
-    cli_gap(
-        "db set --also",
-        "set_database_value cannot set a second cell in the same operation",
-    ),
-    cli_gap(
-        "db set --only-if",
-        "set_database_value cannot guard on another cell",
-    ),
-    cli_gap("db set --dry-run", "set_database_value has no dryRun"),
-    mcp_gap(
-        "read_attachment",
-        "the CLI lists and adds attachments but cannot read one",
-    ),
-    mcp_gap("rename_database", "no `amby db rename`"),
-    mcp_gap("rename_database_property", "no `amby db field rename`"),
-    mcp_gap(
-        "create_database_relation",
-        "no `amby db` command creates a relation",
-    ),
     mcp_gap("list_workshops", "no workshop commands in the CLI"),
     mcp_gap("read_workshop", "no workshop commands in the CLI"),
     mcp_gap("read_story", "no workshop commands in the CLI"),

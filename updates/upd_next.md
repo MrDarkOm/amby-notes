@@ -17,6 +17,9 @@
 - `archive` and `restore` print the real archive path instead of the same path twice.
 - The "cell changed" refusal is now a complete sentence in English and Russian.
 - Every command that takes a note accepts a path without `.md`, for example `amby append Inbox/Standup`.
+- New commands: `amby attachments read PATH [--raw]` (prints a text attachment, or the bytes of another file to a pipe or `--raw`, or a description in a terminal; the limits of the MCP tool), `amby db rename DB NAME`, `amby db field rename DB PROPERTY NAME` and `amby db relation add DB TARGET NAME INVERSE [--single]`. All take `--json` and work through desktop Amby when it holds the vault; help and messages are in English and Russian.
+- MCP gets what the CLI already had: `set_database_value` takes `also`, `onlyIf` and `dryRun` (as `db set --also/--only-if/--dry-run`), `append_note` takes `database` with `onlyIf` (as `db append --only-if`), `create_database_row` takes `values`, `template`, `duplicate` and `dryRun` (as `db new`), `create_database` and `create_database_view` take `dryRun`, `list_versions` takes `limit`, and two new tools: `read_database_guide` (the text of `db guide`) and `recover_operations` (as `amby recover`; needs write access to the whole vault). `rename_database` and `rename_database_property` also accept a database or property given by name.
+- Behaviour change for MCP clients: `create_database_row` now refuses a title the database already has (`rowExists`, as `amby db new`) unless `duplicate` is true, and applies the database's default template. It used to make an empty row and allow duplicates.
 
 ## Documentation
 
@@ -27,5 +30,6 @@
 ## Maintenance
 
 - A CLI/MCP parity table (`crates/amby-cli/src/parity.rs`) and a test fail when a command, flag or MCP tool exists on one surface only without a listed reason; known gaps are listed in it.
+- The CLI/MCP parity gaps are closed except the creative workshop tools, which stay listed as gaps; the logic behind each new surface is one function shared with the other (`attachments::read`, `db::append_to_row`, `recover_vault`, the `setDatabaseCells` and `createDatabaseRowWith` mutations). New tests: `crates/amby-cli/tests/parity_gaps.rs`.
 - Dependencies updated within their ranges to clear the production audit (cross-spawn, DOMPurify, ws and the lint tooling).
 - The parallel-writers CLI test lets each MCP session wait up to 60 s for the vault, so a slow CI runner no longer fails it.
