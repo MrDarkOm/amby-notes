@@ -88,6 +88,10 @@ impl WriteSequencer {
             number,
         }
     }
+
+    pub(crate) fn has_pending(&self) -> bool {
+        !self.state.lock_or_recover().is_empty()
+    }
 }
 
 impl WriteTicket {

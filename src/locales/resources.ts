@@ -331,6 +331,46 @@ const ru = {
     },
     about: {
       app: "Amby",
+      startOver: {
+        label: "Начать заново",
+        hint: "Удаляет настройки и локальные данные Amby на этом компьютере, чтобы программа открылась как после первой установки. Ваши хранилища и заметки не затрагиваются.",
+        action: "Начать заново",
+        restartNow: "Перезапустить сейчас",
+        partialFailure:
+          "Некоторые данные не удалось удалить: {{items}}. Остальные очищены, ваши заметки и хранилища не тронуты. Можно перезапустить Amby сейчас или попробовать снова.",
+        relaunchFailed:
+          "Данные Amby очищены, но не удалось перезапустить программу автоматически. Закройте и откройте Amby вручную.",
+        refusals: {
+          busy: "Сейчас выполняется запись или обновление данных. Дождитесь завершения и попробуйте снова.",
+          syncInProgress:
+            "Сейчас идёт синхронизация. Дождитесь окончания прохода синхронизации и попробуйте снова.",
+          unsavedChanges:
+            "В одном из окон есть несохранённые изменения. Сохраните открытые заметки на диск и попробуйте снова.",
+          recoveryDraftExists:
+            "Найдены несохранённые черновики восстановления. Восстановите или отклоните их перед сбросом.",
+          appDataUnavailable:
+            "Не удалось получить доступ к папке данных приложения. Ваши хранилища не тронуты.",
+        },
+        items: {
+          settings: "настройки",
+          workspaces: "список хранилищ",
+          noticeJournal: "журнал уведомлений",
+          cliConfig: "выбор хранилища CLI",
+          logs: "журналы отладки",
+          syncConnection: "подключение синхронизации",
+          syncKeychain: "ключи синхронизации в хранилище системы",
+          aiConnections: "настройки подключений ИИ",
+          aiKeychain: "ключи ИИ в хранилище системы",
+          aiProviderConfig: "вход и настройки провайдеров ИИ",
+          aiProviderHistory: "история сессий провайдеров ИИ",
+          preSyncBackups: "резервные копии перед синхронизацией",
+          cliPath: "команда amby в PATH",
+          mcpClaudeCode: "запись MCP в Claude Code",
+          mcpCodex: "запись MCP в Codex",
+          mcpCursor: "запись MCP в Cursor",
+          mcpAntigravity: "запись MCP в Antigravity",
+        },
+      },
     },
     shortcuts: {
       description:
@@ -613,6 +653,28 @@ const ru = {
       title: "Сбросить все настройки?",
       description: "Настройки вернутся к значениям по умолчанию, заметки не затрагиваются.",
       confirm: "Сбросить",
+    },
+    startOver: {
+      title: "Начать заново?",
+      description:
+        "Amby удалит свои локальные данные вне хранилищ и перезапустится как после чистой установки:",
+      alwaysSettings:
+        "Настройки, список недавних хранилищ, состояние окна, журнал уведомлений, журналы отладки и выбор хранилища CLI.",
+      alwaysIntegrations:
+        "Команду amby из PATH и записи Amby в клиентах MCP (Claude Code, Codex, Cursor, Antigravity).",
+      syncLabel: "Аккаунт синхронизации на этом устройстве",
+      syncHint:
+        "Локальный выход и удаление ключей этого устройства из системного хранилища. Аккаунт на сервере останется.",
+      aiConnectionsLabel: "Подключения ИИ",
+      aiConnectionsHint: "API-ключи, входы, файл ai-connections.json и настройки провайдеров.",
+      aiChatHistoryLabel: "История чатов",
+      aiChatHistoryHint:
+        "Данные сессий провайдеров в папках claude/ и codex/ приложения. Чаты ИИ внутри хранилищ останутся.",
+      backupsLabel: "Резервные копии перед первой синхронизацией",
+      backupsHint: "Копии хранилищ в папке backups/ (удаляются автоматически через 14 дней).",
+      vaultsStay:
+        "Ваши хранилища, заметки, вложения, папки .amby внутри хранилищ и установленные модули останутся на месте.",
+      confirm: "Удалить и перезапустить",
     },
     connectMcpClient: {
       title: "Подключить Amby к {{client}}?",
@@ -5266,6 +5328,46 @@ const en: LocaleShape<typeof ru> = {
     },
     about: {
       app: "Amby",
+      startOver: {
+        label: "Start over",
+        hint: "Removes Amby’s settings and local app data on this computer so the app starts like a fresh install. Your vaults and notes stay untouched.",
+        action: "Start over",
+        restartNow: "Restart now",
+        partialFailure:
+          "Some items could not be removed: {{items}}. Everything else was cleared, and your vaults and notes are untouched. You can restart Amby now or try again.",
+        relaunchFailed:
+          "Amby’s local data was cleared, but the app could not restart automatically. Close and reopen Amby manually.",
+        refusals: {
+          busy: "Another write or update is in progress. Wait for it to finish and try again.",
+          syncInProgress:
+            "Synchronization is currently running. Wait for the sync pass to finish and try again.",
+          unsavedChanges:
+            "At least one window has unsaved changes. Save all open notes to disk and try again.",
+          recoveryDraftExists:
+            "Recovery drafts are waiting. Restore or discard them first before starting over.",
+          appDataUnavailable:
+            "Could not access Amby’s application data folder. Your vaults were not touched.",
+        },
+        items: {
+          settings: "settings",
+          workspaces: "workspace list",
+          noticeJournal: "notice journal",
+          cliConfig: "CLI vault choice",
+          logs: "debug logs",
+          syncConnection: "sync connection",
+          syncKeychain: "sync keys in OS keychain",
+          aiConnections: "AI connections",
+          aiKeychain: "AI keys in OS keychain",
+          aiProviderConfig: "AI provider sign-ins and settings",
+          aiProviderHistory: "AI provider chat history",
+          preSyncBackups: "pre-sync backups",
+          cliPath: "amby command on PATH",
+          mcpClaudeCode: "Claude Code MCP entry",
+          mcpCodex: "Codex MCP entry",
+          mcpCursor: "Cursor MCP entry",
+          mcpAntigravity: "Antigravity MCP entry",
+        },
+      },
     },
     shortcuts: {
       description:
@@ -5544,6 +5646,28 @@ const en: LocaleShape<typeof ru> = {
       title: "Reset all settings?",
       description: "Settings go back to their defaults; your notes are not touched.",
       confirm: "Reset",
+    },
+    startOver: {
+      title: "Start over?",
+      description:
+        "Amby will remove its local data outside your vaults and restart like a fresh install:",
+      alwaysSettings:
+        "Settings and preferences, workspace list, window state, notice journal, logs, and CLI vault selection.",
+      alwaysIntegrations:
+        "The amby command on PATH and Amby’s entries in MCP clients (Claude Code, Codex, Cursor, Antigravity).",
+      syncLabel: "Sync account on this device",
+      syncHint:
+        "Sign out locally and remove this device’s keys from the OS keychain. Your server account stays.",
+      aiConnectionsLabel: "AI connections",
+      aiConnectionsHint: "API keys, sign-ins, ai-connections.json, and provider settings.",
+      aiChatHistoryLabel: "Chat history",
+      aiChatHistoryHint:
+        "Provider session data in Amby’s claude/ and codex/ folders. AI chats inside vaults stay.",
+      backupsLabel: "Backups made before the first sync",
+      backupsHint: "Vault copies in the backups/ folder (auto-deleted after 14 days).",
+      vaultsStay:
+        "Your vaults, notes, attachments, each vault’s .amby folder, and installed modules stay untouched.",
+      confirm: "Remove and restart",
     },
     connectMcpClient: {
       title: "Connect Amby to {{client}}?",

@@ -20,6 +20,7 @@
 ## Settings
 
 - New Debug switch "System context menu": shows the system menu (Inspect, Copy, Reload) where Amby has no menu of its own. Amby's own menus still replace it; the switch is off by default and applies in every window without a restart.
+- New "Start over" action in Settings → About: removes an explicit allow-list of Amby's local data outside vaults (settings, workspace list, notice journal, logs, CLI vault choice, `amby` PATH entry, MCP client entries, selective preference keys, plus optional local sync sign-out, AI connections / provider session data, and pre-sync backups) and restarts like a fresh install. Vault folders, `.amby/` inside vaults, installed modules, and unknown entries are never touched; Start over refuses while sync or writes are busy, recovery drafts exist, or any window has unsaved edits.
 
 ## Command line
 
@@ -61,3 +62,5 @@
 - The AI panel now has every tool the MCP server has, without a second server: the reads (orphans, unresolved links, attachments, templates, the archive, database guides, workshops and stories, and the rest) follow the vault's enabled modules, and every write tool is a proposal card. Nothing is written until you apply a card (or your approval mode does): previews come from the tool's own `dryRun`, and a card is refused as outdated when the files it touched changed meanwhile. Deletions, `recover_operations` and any unknown tool always wait; moves, renames, archive restores, bulk edits and relation or rename changes in databases wait unless you chose the mode without stops; text, property and database content edits apply at once under Automatic. The only MCP tool the panel leaves out is `open_in_amby`.
 - The twelve existing panel tools keep their names, schemas and undo. A card of another tool shows the tool, a diff or a summary and the files it touches; undo exists for `write_note`, `edit_section`, `new_note_from_template` and `daily_note`.
 - `rename_database`, `rename_database_property` and `create_database_relation` now accept `dryRun` (an MCP argument).
+
+- Remove only Amby’s Cursor MCP entry when disconnecting, preserving other servers.

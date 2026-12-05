@@ -13,6 +13,7 @@ pub mod package_manager;
 mod page_info;
 mod path_grants;
 mod shadow_check;
+mod start_over;
 mod state;
 pub mod sync;
 mod system_open;
@@ -292,6 +293,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::mcp_clients::mcp_clients_status,
         commands::mcp_clients::mcp_client_connect,
         commands::mcp_clients::mcp_client_disconnect,
+        commands::start_over::start_over,
         commands::external::fetch_page_info,
         commands::assets::import_asset,
         commands::assets::import_asset_bytes,

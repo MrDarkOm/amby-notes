@@ -1711,6 +1711,14 @@ async mcpClientDisconnect(client: McpClient) : Promise<Result<McpClientStatus, M
     else return { status: "error", error: e  as any };
 }
 },
+async startOver(options: StartOverOptions) : Promise<Result<StartOverReport, StartOverRefusal>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_over", { options }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * The title and the description of the page at a web address, fetched once because the
  * person asked for it. The rules (public addresses only, size, time, plain text) are in
@@ -3341,7 +3349,7 @@ export type McpClientError =
  */
 "clientMissing" | 
 /**
- * Cursor removes servers in its own settings.
+ * Reserved for compatibility with older clients.
  */
 "unsupported" | "failed"
 export type McpClientStatus = { client: McpClient; 
@@ -4123,6 +4131,49 @@ seq: number;
  */
 createdMs: number }
 export type StagedPackageInfo = { stagingId: string; manifest: ModuleManifest; stagingPath: string }
+export type StartOverItemKind = "settings" | "workspaces" | "noticeJournal" | "cliConfig" | "logs" | "syncConnection" | "syncKeychain" | "aiConnections" | "aiKeychain" | "aiProviderConfig" | "aiProviderHistory" | "preSyncBackups" | "cliPath" | "mcpClaudeCode" | "mcpCodex" | "mcpCursor" | "mcpAntigravity"
+export type StartOverItemResult = { item: StartOverItemKind; status: StartOverItemStatus }
+export type StartOverItemStatus = "removed" | "skipped" | "notFound" | "failed"
+export type StartOverOptions = { 
+/**
+ * Sign out locally and delete sync secrets from the OS keychain; server account stays.
+ */
+removeSyncAccount: boolean; 
+/**
+ * Remove AI connections (`ai-connections.json`, `com.ambynotes.ai` keys, provider configs/sign-ins).
+ */
+removeAiConnections: boolean; 
+/**
+ * Remove provider session data in `claude/` and `codex/` inside the app root. Vault-local AI
+ * chats (`.amby/ai/chats`, `consents.json`) are never touched. Ignored when `remove_ai_connections` is false.
+ */
+removeAiChatHistory: boolean; 
+/**
+ * Remove pre-sync backups (`backups/` inside the app root).
+ */
+removePreSyncBackups: boolean }
+export type StartOverRefusal = 
+/**
+ * A vault write, database/project mutation, or app-data write is in progress.
+ */
+"busy" | 
+/**
+ * Encrypted sync is currently running a pass or mutating sync state.
+ */
+"syncInProgress" | 
+/**
+ * An editor in at least one window has unsaved changes that have not been written to disk.
+ */
+"unsavedChanges" | 
+/**
+ * At least one recovery draft exists and must be restored or discarded first.
+ */
+"recoveryDraftExists" | 
+/**
+ * Application data root could not be resolved.
+ */
+"appDataUnavailable"
+export type StartOverReport = { items: StartOverItemResult[]; hadFailures: boolean }
 /**
  * Why synchronisation stopped and waits for the person (Р8, Д60).
  */

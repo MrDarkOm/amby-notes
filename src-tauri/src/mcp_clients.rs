@@ -1,9 +1,8 @@
 //! Connects the open vault to the person's AI clients as an MCP server (`amby mcp`), from Settings.
 //!
-//! Amby never edits another program's configuration file itself: Claude Code, Codex and
-//! Antigravity are asked through their own `mcp add` / `mcp remove` commands, and Cursor through its
-//! install link, which asks the person in Cursor. Their files are only read, to show what is
-//! connected. Each client keeps its own access (read only or with writes).
+//! Claude Code, Codex and Antigravity are asked through their own `mcp add` / `mcp remove`
+//! commands. Cursor is connected through its install link; disconnect removes only Amby's entry
+//! from its configuration. Each client keeps its own access (read only or with writes).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -17,7 +16,7 @@ use specta::Type;
 pub const SERVER_NAME: &str = "amby";
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(30);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum McpClient {
     ClaudeCode,
@@ -57,7 +56,8 @@ pub enum McpClientError {
     NoCli,
     /// The client is not installed.
     ClientMissing,
-    /// Cursor removes servers in its own settings.
+    /// Reserved for compatibility with older clients.
+    #[allow(dead_code)]
     Unsupported,
     Failed,
 }
@@ -333,9 +333,43 @@ pub fn connect(client: McpClient, launch: &Launch) -> Result<McpClientStatus, Mc
     Ok(status(client))
 }
 
+fn remove_cursor_entry(path: &Path) -> Result<(), McpClientError> {
+    let metadata = match std::fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(_) => return Err(McpClientError::Failed),
+    };
+    if !metadata.is_file()
+        || path
+            .parent()
+            .and_then(|parent| std::fs::symlink_metadata(parent).ok())
+            .is_none_or(|metadata| !metadata.is_dir())
+    {
+        return Err(McpClientError::Failed);
+    }
+    let original = std::fs::read(path).map_err(|_| McpClientError::Failed)?;
+    let mut document: Value =
+        serde_json::from_slice(&original).map_err(|_| McpClientError::Failed)?;
+    let object = document.as_object_mut().ok_or(McpClientError::Failed)?;
+    let Some(servers) = object.get_mut("mcpServers") else {
+        return Ok(());
+    };
+    let servers = servers.as_object_mut().ok_or(McpClientError::Failed)?;
+    if servers.remove(SERVER_NAME).is_none() {
+        return Ok(());
+    }
+    let bytes = serde_json::to_vec_pretty(&document).map_err(|_| McpClientError::Failed)?;
+    if std::fs::read(path).map_err(|_| McpClientError::Failed)? != original {
+        return Err(McpClientError::Failed);
+    }
+    amby_core::atomic_fs::atomic_write_bytes(path, &bytes).map_err(|_| McpClientError::Failed)
+}
+
 pub fn disconnect(client: McpClient) -> Result<McpClientStatus, McpClientError> {
     if client == McpClient::Cursor {
-        return Err(McpClientError::Unsupported);
+        let path = cursor_dir().ok_or(McpClientError::Failed)?.join("mcp.json");
+        remove_cursor_entry(&path)?;
+        return Ok(status(client));
     }
     let binary = binary(client).ok_or(McpClientError::ClientMissing)?;
     if status(client).connected && !run(&binary, &remove_args(client))? {
@@ -347,6 +381,24 @@ pub fn disconnect(client: McpClient) -> Result<McpClientStatus, McpClientError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cursor_disconnect_preserves_other_entries_and_refuses_invalid_json() {
+        let root = std::env::temp_dir().join(format!("amby-cursor-{}", ulid::Ulid::generate()));
+        std::fs::create_dir(&root).unwrap();
+        let path = root.join("mcp.json");
+        std::fs::write(&path, r#"{"mcpServers":{"amby":{"command":"amby"},"other":{"command":"other"}},"extra":true}"#).unwrap();
+        remove_cursor_entry(&path).unwrap();
+        let result: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert!(result["mcpServers"].get("amby").is_none());
+        assert_eq!(result["mcpServers"]["other"]["command"], "other");
+        assert_eq!(result["extra"], true);
+        std::fs::write(&path, "invalid").unwrap();
+        assert!(remove_cursor_entry(&path).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "invalid");
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     fn sample() -> Launch {
         launch(

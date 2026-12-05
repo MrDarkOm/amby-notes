@@ -532,6 +532,34 @@ impl SyncService {
         Ok(())
     }
 
+    /// Local-only sign-out of OS keychain secrets (no network calls): drops any pending account
+    /// preparation and deletes the account key and device token entries.
+    pub fn forget_local_secrets(&self) -> Result<bool, SyncError> {
+        *lock(&self.pending) = None;
+        let had_any = self
+            .secrets
+            .get(SECRET_ACCOUNT_KEY)
+            .ok()
+            .flatten()
+            .is_some()
+            || self
+                .secrets
+                .get(SECRET_DEVICE_TOKEN)
+                .ok()
+                .flatten()
+                .is_some();
+        self.secrets.delete(SECRET_ACCOUNT_KEY)?;
+        self.secrets.delete(SECRET_DEVICE_TOKEN)?;
+        Ok(had_any)
+    }
+
+    /// Removes the local sync connection record (`sync-connection.json`) without contacting the server.
+    pub fn clear_local_connection(&self) -> Result<bool, SyncError> {
+        let had_record = self.connection.load()?.is_some();
+        self.connection.clear()?;
+        Ok(had_record)
+    }
+
     /// When the server says this device is not welcome any more, forget it here as well.
     fn forget_if_revoked(&self, error: &ClientError) {
         if matches!(error.code(), "token_revoked" | "unauthorized") {

@@ -248,6 +248,8 @@ search.notes
 session.document_load_failed
 settings.credential_migration_failed
 settings.save_failed
+settings.start_over_flush_failed
+settings.start_over_relaunch_failed
 settings_window.vault_listen_failed
 settings_window_focus_failed
 settings_window_show_failed

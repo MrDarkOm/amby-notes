@@ -143,6 +143,6 @@ mod space_tests;
 #[cfg(test)]
 mod state_db_tests;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 #[cfg(test)]
 mod vault_fs_tests;

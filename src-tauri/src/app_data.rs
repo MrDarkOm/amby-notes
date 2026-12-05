@@ -21,6 +21,14 @@ pub(crate) fn lock_app_data_writes() -> Result<MutexGuard<'static, ()>, String> 
         .map_err(|_| "appDataLockFailed".into())
 }
 
+pub(crate) fn try_lock_app_data_writes() -> Result<Option<MutexGuard<'static, ()>>, String> {
+    match APP_DATA_WRITE_LOCK.try_lock() {
+        Ok(guard) => Ok(Some(guard)),
+        Err(std::sync::TryLockError::WouldBlock) => Ok(None),
+        Err(std::sync::TryLockError::Poisoned(_)) => Err("appDataLockFailed".into()),
+    }
+}
+
 use tauri::Manager;
 
 use crate::frontmatter;
@@ -108,7 +116,7 @@ fn is_hex_name(name: &str, len: usize) -> bool {
 
 /// `settings.json.corrupt-1700000000000.json` is the backup the renderer makes
 /// of a damaged file; the name it is a backup of comes back.
-fn strip_corrupt_backup(rel: &str) -> &str {
+pub(crate) fn strip_corrupt_backup(rel: &str) -> &str {
     if let Some(head) = rel.strip_suffix(".json") {
         if let Some((name, stamp)) = head.rsplit_once(".corrupt-") {
             if !stamp.is_empty() && stamp.bytes().all(|b| b.is_ascii_digit()) {

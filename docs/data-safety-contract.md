@@ -98,3 +98,48 @@ Use isolated synthetic fixtures and controlled failure injection for write,
 snapshot, publication, cache, rollback, and restart boundaries. Test-only
 failure switches must not be enabled in production builds. Record unsupported
 platform checks as unavailable, not passed.
+
+## Start over (Settings → About)
+
+Start over removes only an explicit allow-list of Amby-owned data outside vaults so
+the desktop application starts like a fresh install. Vault folders and everything
+inside them—notes, attachments, databases, `.amby/history/`, `.amby/recovery/`,
+`.amby/workspace.json`, `.amby/sync/`, and `.amby/ai/` (chats and consents)—are
+never touched, even if a vault is located next to or inside the application data
+root. Installed modules (`modules/`, `modules.json`, `module-catalog.json`, and
+their corrupt backups) and any unknown entries in the application data root are
+also preserved.
+
+- **Preconditions:** Start over refuses if any recovery draft exists (in WebView
+  `localStorage` or the active vault's `.amby/recovery/`), if any sync pass or
+  vault/app-data write is in progress, or if any editing window fails to save its
+  buffers to disk (a recovery draft alone is not sufficient). Rust acquires and
+  holds `VaultContext::mutation_gate` from the final cross-window clean check
+  through vault close and allow-list deletion so no window or CLI request writes
+  in between.
+- **Always removed:** `settings.json`, `workspaces.json` (and their corrupt
+  backups), `notice-journal/<16-hex>.json`, `cli.json`, known files in `logs/`,
+  Amby's own `amby` PATH integration (`cli_path.rs`), Amby's entries in MCP client
+  configs (`mcp_clients.rs`: Claude Code, Codex, Cursor, Antigravity), and Amby's
+  known preference keys in WebView `localStorage` (never `localStorage.clear()`,
+  preserving module and unknown keys).
+- **Optional (checkboxes):**
+  - _Sync account on this device_ (default ON): local sign-out only—deletes
+    `sync-connection.json` and `com.ambynotes.sync` OS keychain entries
+    (`credentials`, `account-key`, `device-token`); the server account stays.
+  - _AI connections_ (default ON): deletes `ai-connections.json` (and corrupt
+    backups), referenced `com.ambynotes.ai` OS keychain entries, `claude.lock`,
+    and provider sign-in/config files in `<app_root>/claude/` and
+    `<app_root>/codex/` (with best-effort local CLI logout).
+  - _Chat history_ (nested under _AI connections_, default ON; disabled and
+    unchecked when parent is unchecked): removes only provider session/history
+    files inside `<app_root>/claude/` (`projects/`, `history.jsonl`, `sessions/`,
+    `session-env/`, `transcripts/`, `file-history/`, `todos/`) and
+    `<app_root>/codex/` (`sessions/`, `archived_sessions/`, `history.jsonl`,
+    `sqlite/`, `state_*.sqlite*`, `logs_*.sqlite*`). Vault-local AI chats always
+    stay.
+  - _Backups made before the first sync_ (default OFF): deletes `<app_root>/backups/`
+    only when explicitly checked.
+- **Safety:** Deletion never follows symlinks out of Amby's roots, refuses any
+  path overlapping a known vault, continues past individual item failures, and
+  returns a per-item report without exposing raw OS error text.

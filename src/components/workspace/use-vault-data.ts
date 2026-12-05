@@ -17,7 +17,7 @@ import {
   SESSION_SCHEMA_VERSION,
   WORKSPACES_SCHEMA_VERSION,
 } from "./app-config"
-import { remapRecoveryDraft } from "@/lib/recovery-drafts"
+import { inspectRecoveryQueue, remapRecoveryDraft } from "@/lib/recovery-drafts"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
 import { useAppNoticesStore } from "./notices/use-app-notices-store"
@@ -61,9 +61,11 @@ import {
   flushAutosaveGeneration,
   flushBeforeLeaving,
   hasUnsavedAutosave,
+  inspectAutosaveGeneration,
   mayLeaveAfterFlush,
   waitForInFlightAutosave,
 } from "./autosave/autosave-lifecycle"
+import { flushEditorSerializations } from "./tiptap/editor-serialization-lifecycle"
 import { isUnchangedNoteRevision } from "./external-note-reconciliation"
 import {
   activationMatchesCurrentVault,
@@ -531,14 +533,68 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     return () => document.removeEventListener("visibilitychange", onVisibilityChange)
   }, [])
 
-  // Another window (the update in the settings window) asks every editing window to save before the
-  // program is replaced (SAVE-04): the same flush as the close handler below.
+  // Another window (updates or Start over in the settings window) asks every editing window to
+  // save before the program is replaced or reset (SAVE-04). Updates accept recovery drafts (`safe`),
+  // while Start over requires every edit to reach disk (`flushToDisk`) and re-verifies cleanliness
+  // (`isClean`) while Rust holds `mutation_gate`.
   React.useEffect(() => {
     if (!desktop) return
+    const windowLabel = getCurrentWindow().label
+    const isClean = () => {
+      flushEditorSerializations()
+      const generation = useVaultStore.getState().generation
+      const autosave = inspectAutosaveGeneration(generation)
+      const recovery = inspectRecoveryQueue()
+      const docState = useDocStore.getState()
+      const hasDirtyDoc =
+        docState.unsavedFileIds.size > 0 || Object.keys(docState.externalConflicts).length > 0
+      return (
+        !hasDirtyDoc &&
+        autosave.dirty === 0 &&
+        autosave.scheduled === 0 &&
+        autosave.inFlight === 0 &&
+        autosave.paused === 0 &&
+        recovery.pending === 0 &&
+        recovery.failed === 0
+      )
+    }
+    const flushToDisk = async () => {
+      const generation = useVaultStore.getState().generation
+      const result = await flushBeforeLeaving(generation)
+      if (!result.flushed || !isClean()) return false
+      const currentVault = useVaultStore.getState().vault
+      if (currentVault && ownsWorkspacePersistence(desktop, windowLabel)) {
+        const tabsState = useTabsStore.getState()
+        const viewState = useViewStateStore.getState()
+        const documents = tabsState.tabs.filter((tab) => tab.kind === "document")
+        const active = documents.find((tab) => tab.key === tabsState.activeTabKey)
+        try {
+          await saveSession({
+            schemaVersion: SESSION_SCHEMA_VERSION,
+            tabs: documents.map((tab) => ({ fileId: tab.fileId, title: tab.title })),
+            activeFileId: active?.fileId ?? documents[0]?.fileId ?? "",
+            favorites: [...viewState.favorites],
+            viewModes: viewState.viewModes,
+            primaryLayers: viewState.primaryLayers,
+            contentWidths: viewState.contentWidths,
+            databaseTitleLabels: viewState.databaseTitleLabels,
+            nestedNotesPlacements: viewState.nestedNotesPlacements,
+            locked: [...viewState.lockedFileIds],
+            icons: viewState.iconOverrides,
+            closedTreeIds: [...viewState.closedTreeIds],
+          })
+        } catch (error) {
+          logger.warn("flush_request.failed", { errorType: errorType(error) })
+          return false
+        }
+      }
+      return isClean()
+    }
     return adoptAsyncDisposer(
       answerFlushRequests(
-        getCurrentWindow().label,
+        windowLabel,
         async () => (await flushBeforeLeaving(useVaultStore.getState().generation)).safe,
+        { flushToDisk, isClean },
       ),
       (error) => logger.warn("flush_request.listen_failed", { errorType: errorType(error) }),
     )

@@ -4,7 +4,7 @@
 //! store, the address from the connection record; neither is kept in the vault.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use amby_sync_client::{DeviceToken, ServerUrl, SyncClient};
@@ -73,6 +73,23 @@ pub struct SyncRuntime {
     /// Counts the requests to open, close or switch on a vault: an answer that comes after a
     /// newer request is out of date and changes nothing.
     epoch: AtomicU64,
+    /// Number of in-flight runtime operations (enable, delete_space, activate_with).
+    busy_ops: AtomicUsize,
+}
+
+struct BusyGuard<'a>(&'a AtomicUsize);
+
+impl<'a> BusyGuard<'a> {
+    fn enter(counter: &'a AtomicUsize) -> Self {
+        counter.fetch_add(1, Ordering::SeqCst);
+        Self(counter)
+    }
+}
+
+impl Drop for BusyGuard<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 /// The same address, however it was typed: the case of the scheme and host and a trailing slash
@@ -121,6 +138,7 @@ impl SyncRuntime {
     /// forgotten. A failure leaves the link, switched off, so the action can be repeated. An answer
     /// that comes after another vault or account was taken does not touch the new one.
     pub async fn delete_space(&self, space_id: &str, password: &str) -> Result<(), SyncError> {
+        let _busy = BusyGuard::enter(&self.busy_ops);
         let id = hex_16(space_id).ok_or_else(|| SyncError::new("invalid_space"))?;
         let credentials = self.credentials()?;
         // Ц2, Ц4: the password is checked on this device before anything is stopped, so a wrong one
@@ -224,7 +242,20 @@ impl SyncRuntime {
             inner: Mutex::new(Inner::default()),
             history_cache: Arc::default(),
             epoch: AtomicU64::new(0),
+            busy_ops: AtomicUsize::new(0),
         }
+    }
+
+    /// True while a sync pass, conflict resolution, activation, backup preparation, or space
+    /// deletion is in progress.
+    pub fn is_busy(&self) -> bool {
+        if self.busy_ops.load(Ordering::SeqCst) > 0 {
+            return true;
+        }
+        self.inner()
+            .session
+            .as_ref()
+            .is_some_and(SyncSession::is_busy)
     }
 
     /// A new request about the open vault begins: whatever was started for an older one must not
@@ -568,6 +599,7 @@ impl SyncRuntime {
         vault: &Path,
         target: SpaceTarget,
     ) -> Result<VaultSyncStatus, SyncError> {
+        let _busy = BusyGuard::enter(&self.busy_ops);
         let vault = vault
             .canonicalize()
             .map_err(|_| SyncError::new("storage_error"))?;
@@ -718,6 +750,7 @@ impl SyncRuntime {
         vault: &Path,
         token: u64,
     ) -> Result<VaultSyncStatus, SyncError> {
+        let _busy = BusyGuard::enter(&self.busy_ops);
         if !self.is_current(token) {
             return Ok(VaultSyncStatus::off());
         }

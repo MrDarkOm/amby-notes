@@ -15,6 +15,7 @@ pub mod note_templates;
 pub mod notes;
 pub mod project;
 pub mod properties;
+pub mod start_over;
 pub mod sync;
 pub mod undo;
 pub mod vault;

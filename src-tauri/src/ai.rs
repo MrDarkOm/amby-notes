@@ -80,6 +80,13 @@ impl AiStreamState {
         Ok(receiver)
     }
 
+    pub(crate) fn has_active(&self) -> bool {
+        self.0
+            .lock()
+            .map(|map| map.values().any(|sender| !sender.is_closed()))
+            .unwrap_or(false)
+    }
+
     fn cancel(&self, id: &str) -> Result<bool, String> {
         if id.is_empty() || id.len() > 128 {
             return Ok(false);

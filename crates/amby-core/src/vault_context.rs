@@ -306,6 +306,14 @@ impl VaultContext {
         active.index_health.set(IndexState::RebuildRequired);
         Ok(())
     }
+
+    /// Closes the active vault and drops its desktop lease while the caller already holds
+    /// `mutation_gate`, so no window or CLI write can run between the final flush and close.
+    pub fn close_under_gate(&self, _gate: &std::sync::MutexGuard<'_, ()>) -> Option<PathBuf> {
+        let previous = self.conn.lock_or_recover().take().map(|active| active.root);
+        *self.active_desktop_lease.lock_or_recover() = None;
+        previous
+    }
 }
 
 /// Repair interrupted vault operations before opening or rebuilding the index.
