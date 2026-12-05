@@ -149,13 +149,15 @@ fn write(root: &Path, command: Workshop, options: &Options, ru: bool) -> Result<
     if let Some(args) = args.as_object_mut() {
         args.retain(|_, value| !value.is_null());
     }
-    let data = mcp_tools::domain_write(root, "", tool, &args).map_err(|failure| {
-        let (code, detail) = failure.into_parts();
-        Error {
-            detail,
-            ..Error::from(known_code(&code))
-        }
-    })?;
+    let data =
+        amby_core::tool_set::call_write(&mcp_tools::CliHost { root, grant: "" }, tool, &args)
+            .map_err(|failure| {
+                let (code, detail) = failure.into_parts();
+                Error {
+                    detail,
+                    ..Error::from(known_code(&code))
+                }
+            })?;
     let message = if data["replayed"] == true {
         (
             "Returned the saved operation result.",
