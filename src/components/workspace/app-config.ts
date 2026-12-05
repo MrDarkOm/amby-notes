@@ -49,11 +49,19 @@ import {
 } from "./keyboard-shortcuts"
 import {
   applyProfileToWorkspace,
+  PRESET_MIGRATION_VERSION,
   readWorkspaceModuleConfig,
-  type ProfileId,
+  STANDARD_CATALOG_REVISION,
   type WorkspaceProfileState,
 } from "@/lib/modules"
 import type { DebugConfig } from "@/lib/debug/types"
+import {
+  createOwnPreset,
+  DEFAULT_STARTER_ID,
+  findStarter,
+  STARTER_IDS,
+  type StarterId,
+} from "./starter-presets"
 
 export const WORKSPACES_FILE = "workspaces.json"
 export const SETTINGS_FILE = "settings.json"
@@ -329,6 +337,18 @@ export interface FilePrefs {
   folderClickToggles: boolean
 }
 
+/** The welcome wizard of the first launch and what it chose. */
+export interface OnboardingPrefs {
+  /** The wizard was finished or skipped; it is not shown again. */
+  completed: boolean
+  /** The set of modules a new vault starts from. */
+  starter: StarterId
+  /** The next new folder becomes a vault with `starter` without asking (set by the wizard). */
+  firstVaultPending: boolean
+  /** The wizard connected a sync account: that first vault opens the sync settings once. */
+  syncOfferPending: boolean
+}
+
 export interface StartupPrefs {
   reopenLastVault: boolean
   restoreSession: boolean
@@ -394,6 +414,7 @@ export interface AppPreferences {
   language: Language
   editor: EditorPrefs
   startup: StartupPrefs
+  onboarding: OnboardingPrefs
   files: FilePrefs
   updates: UpdatePrefs
   debug: DebugPrefs
@@ -425,6 +446,13 @@ export const DEFAULT_PREFS: AppPreferences = {
     notePages: "flagged",
   },
   startup: { reopenLastVault: true, restoreSession: true },
+  // A fresh install starts here; settings saved by an older build are read as finished.
+  onboarding: {
+    completed: false,
+    starter: DEFAULT_STARTER_ID,
+    firstVaultPending: false,
+    syncOfferPending: false,
+  },
   files: { deleteMode: "system", folderClickToggles: false },
   updates: { autoUpdate: true, channel: "stable" },
   debug: { ...DEFAULT_DEBUG_PREFS },
@@ -456,6 +484,7 @@ export function normalizeAppPreferences(
   const d = (raw ?? {}) as Partial<AppPreferences>
   const ed = (d.editor ?? {}) as Partial<EditorPrefs>
   const su = (d.startup ?? {}) as Partial<StartupPrefs>
+  const ob = (d.onboarding ?? {}) as Partial<OnboardingPrefs>
   const up = (d.updates ?? {}) as Partial<UpdatePrefs>
   const fi = (d.files ?? {}) as Partial<FilePrefs>
   const dbg = (d.debug ?? {}) as Partial<DebugPrefs>
@@ -519,6 +548,13 @@ export function normalizeAppPreferences(
     startup: {
       reopenLastVault: typeof su.reopenLastVault === "boolean" ? su.reopenLastVault : true,
       restoreSession: typeof su.restoreSession === "boolean" ? su.restoreSession : true,
+    },
+    onboarding: {
+      // Saved settings without the field come from a build before the wizard: not a first launch.
+      completed: typeof ob.completed === "boolean" ? ob.completed : true,
+      starter: oneOf<StarterId>(ob.starter, STARTER_IDS, DEFAULT_STARTER_ID),
+      firstVaultPending: ob.firstVaultPending === true,
+      syncOfferPending: ob.syncOfferPending === true,
     },
     files: {
       deleteMode: oneOf<DeleteModePref>(
@@ -621,6 +657,7 @@ export async function loadSettings(): Promise<GlobalSettings> {
         (v): v is Record<Side, PanelId | null> => !!v && typeof v === "object",
       ),
     }
+    const hasLegacyLayout = Boolean(layout.activePresetId || layout.buttons || layout.activeBySide)
     const settings: GlobalSettings = {
       schemaVersion: SETTINGS_SCHEMA_VERSION,
       panelScope: "global",
@@ -628,12 +665,14 @@ export async function loadSettings(): Promise<GlobalSettings> {
       layout,
       experimental: DEFAULT_EXPERIMENTAL,
       ai: DEFAULT_AI,
-      prefs: DEFAULT_PREFS,
+      prefs: hasLegacyLayout
+        ? { ...DEFAULT_PREFS, onboarding: { ...DEFAULT_PREFS.onboarding, completed: true } }
+        : DEFAULT_PREFS,
       themes: [],
     }
     const stored = await readConnectionsFile()
     if (stored) settings.ai = projectAiConnections(readAiConnections(stored))
-    if (layout.activePresetId || layout.buttons || layout.activeBySide) {
+    if (hasLegacyLayout) {
       const { ai: _ai, ...toSave } = settings
       void _ai
       await saveGlobalJSON(SETTINGS_FILE, toSave)
@@ -802,6 +841,8 @@ export function saveSettingsPatch(
 
 export interface WorkspaceConfig {
   schemaVersion: number
+  /** Set once the vault runs its own preset (versioned marker for `preset-own-v1`). */
+  presetMigrationVersion?: number
   theme: string | null
   customPresets: Preset[]
   /** Used when panelScope === "workspace". */
@@ -824,14 +865,15 @@ function writeGeneration(): number | null {
   return useVaultStore.getState().backendGeneration
 }
 
-let pendingWorkspaceProfile: ProfileId | null = null
+let pendingWorkspaceStarter: StarterId | null = null
 
-export function setPendingWorkspaceProfile(profile: ProfileId | null): void {
-  pendingWorkspaceProfile = profile
+/** The set the next vault without a workspace file is made from (read once, then cleared). */
+export function setPendingWorkspaceStarter(starter: StarterId | null): void {
+  pendingWorkspaceStarter = starter
 }
 
-export function getPendingWorkspaceProfile(): ProfileId | null {
-  return pendingWorkspaceProfile
+export function getPendingWorkspaceStarter(): StarterId | null {
+  return pendingWorkspaceStarter
 }
 
 export async function loadWorkspaceConfig(): Promise<WorkspaceConfig> {
@@ -839,23 +881,26 @@ export async function loadWorkspaceConfig(): Promise<WorkspaceConfig> {
   if (await vaultFileMissing(WORKSPACE_FILE)) {
     // Custom presets were a single global list pre-tier; each vault inherits a copy.
     const customPresets = parseLS<Preset[]>("amby:user-presets:v1", Array.isArray) ?? []
-    const requestedProfile = pendingWorkspaceProfile
-    pendingWorkspaceProfile = null
+    const starter = findStarter(pendingWorkspaceStarter ?? DEFAULT_STARTER_ID)
+    pendingWorkspaceStarter = null
 
-    const baseConfig = requestedProfile
-      ? applyProfileToWorkspace(requestedProfile)
-      : applyProfileToWorkspace("standard")
+    // A new vault runs a preset of its own, made from the chosen set of modules.
+    const baseConfig = applyProfileToWorkspace(starter.profile, {
+      enabledModules: [...starter.modules],
+    })
+    const own = createOwnPreset(baseConfig.enabledModules)
 
     const layout: LayoutConfig = {
       ...EMPTY_LAYOUT,
-      activePresetId: baseConfig.profile.id === "minimal" ? "simple" : "standard",
+      activePresetId: own.id,
       activeModules: baseConfig.enabledModules,
     }
 
     const cfg: WorkspaceConfig = {
       schemaVersion: WORKSPACE_SCHEMA_VERSION,
+      presetMigrationVersion: PRESET_MIGRATION_VERSION,
       theme: null,
-      customPresets,
+      customPresets: [...customPresets, own],
       layout,
       confirmations: { confirmFileDelete: true },
       profile: baseConfig.profile,
@@ -869,6 +914,9 @@ export async function loadWorkspaceConfig(): Promise<WorkspaceConfig> {
   const config = readWorkspaceModuleConfig(d)
   const result: WorkspaceConfig = {
     schemaVersion: typeof d.schemaVersion === "number" ? d.schemaVersion : WORKSPACE_SCHEMA_VERSION,
+    ...(typeof d.presetMigrationVersion === "number"
+      ? { presetMigrationVersion: d.presetMigrationVersion }
+      : {}),
     theme: typeof d.theme === "string" ? d.theme : null,
     customPresets: Array.isArray(d.customPresets) ? d.customPresets : [],
     layout: { ...EMPTY_LAYOUT, ...(d.layout ?? {}) },
@@ -897,7 +945,10 @@ export function saveWorkspaceConfigPatch(patch: Partial<WorkspaceConfig>): Promi
         profile: patch.profile
           ? {
               ...patch.profile,
-              catalogRevision: patch.profile.catalogRevision ?? cur.profile?.catalogRevision,
+              catalogRevision:
+                patch.profile.catalogRevision ??
+                cur.profile?.catalogRevision ??
+                STANDARD_CATALOG_REVISION,
             }
           : cur.profile,
         schemaVersion: WORKSPACE_SCHEMA_VERSION,

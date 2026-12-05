@@ -43,8 +43,6 @@ function formatBytes(bytes: number): string {
 export interface ModulePackageManagerProps {
   moduleId: string
   moduleName: string
-  canDelete?: boolean
-  onAttemptDeleteLocked?: () => void
   onModuleChange?: () => void
   onModuleUninstall?: (moduleId: string) => void
 }
@@ -52,8 +50,6 @@ export interface ModulePackageManagerProps {
 export function ModulePackageManager({
   moduleId,
   moduleName,
-  canDelete = true,
-  onAttemptDeleteLocked,
   onModuleChange,
   onModuleUninstall,
 }: ModulePackageManagerProps) {
@@ -307,13 +303,7 @@ export function ModulePackageManager({
               className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
               disabled={isProcessing || isLoading}
               title={t("settings.modules.packages.uninstall")}
-              onClick={() => {
-                if (canDelete === false) {
-                  onAttemptDeleteLocked?.()
-                } else {
-                  setConfirmDeleteOpen(true)
-                }
-              }}
+              onClick={() => setConfirmDeleteOpen(true)}
             >
               {isProcessing ? <Loader2 className="size-4" /> : <Trash2 className="size-4" />}
             </Button>

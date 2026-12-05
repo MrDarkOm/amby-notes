@@ -19,7 +19,10 @@ import {
   WORKSPACES_SCHEMA_VERSION,
   SETTINGS_SAVE_ERROR_EVENT,
   normalizeAppPreferences,
+  setPendingWorkspaceStarter,
+  getPendingWorkspaceStarter,
 } from "./app-config"
+import { WRITER_MODULES } from "./starter-presets"
 import { readGlobalSettingsResult } from "@/lib/storage"
 import { projectAiConnections } from "./ai/connections"
 
@@ -602,5 +605,65 @@ describe("editor.notePages", () => {
     expect(normalizeAppPreferences({ editor: { notePages: "h2" } }).editor.notePages).toBe(
       "flagged",
     )
+  })
+})
+
+describe("the first launch and new vaults", () => {
+  const store = new Map<string, string>()
+  beforeEach(() => {
+    store.clear()
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+      key: (index: number) => [...store.keys()][index] ?? null,
+      get length() {
+        return store.size
+      },
+      clear: () => store.clear(),
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("shows the welcome wizard on a fresh install only", async () => {
+    expect((await loadSettings()).prefs.onboarding.completed).toBe(false)
+    // Settings written by a build before the wizard: that person is not new.
+    store.set("amby:g:" + SETTINGS_FILE, JSON.stringify({ prefs: { theme: "light" } }))
+    expect((await loadSettings()).prefs.onboarding).toEqual({
+      completed: true,
+      starter: "standard",
+      firstVaultPending: false,
+      syncOfferPending: false,
+    })
+    expect(
+      normalizeAppPreferences({ onboarding: { completed: false, starter: "writer" } }).onboarding,
+    ).toMatchObject({ completed: false, starter: "writer" })
+    expect(normalizeAppPreferences({ onboarding: { starter: "other" } }).onboarding.starter).toBe(
+      "standard",
+    )
+  })
+
+  it("makes a new vault from the chosen set, running a preset of its own with migration marker", async () => {
+    setPendingWorkspaceStarter("writer")
+    const cfg = await loadWorkspaceConfig()
+    expect(getPendingWorkspaceStarter()).toBeNull()
+    expect(cfg.presetMigrationVersion).toBe(1)
+    expect(cfg.profile?.id).toBe("custom")
+    expect(cfg.enabledModules).toEqual(WRITER_MODULES)
+    expect(cfg.customPresets).toHaveLength(1)
+    expect(cfg.layout.activePresetId).toBe(cfg.customPresets[0].id)
+    expect(cfg.customPresets[0]).toMatchObject({ builtin: false, layout: [] })
+    expect(cfg.customPresets[0].activeModules).toContain("creative")
+    // What was written is what is read back.
+    expect((await loadWorkspaceConfig()).layout.activePresetId).toBe(cfg.customPresets[0].id)
+  })
+
+  it("makes a new vault with the standard set when nothing was chosen", async () => {
+    const cfg = await loadWorkspaceConfig()
+    expect(cfg.presetMigrationVersion).toBe(1)
+    expect(cfg.profile?.id).toBe("standard")
+    expect(cfg.layout.activePresetId).toMatch(/^custom-/)
   })
 })

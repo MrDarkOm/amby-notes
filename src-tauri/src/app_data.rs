@@ -89,8 +89,15 @@ const APP_DATA_FILES: &[&str] = &[
     "module-catalog.json",
 ];
 
-/// Names the renderer may use inside `.amby/` (`app-config.ts`, `graph-layout-store.ts`).
-const VAULT_META_FILES: &[&str] = &["workspace.json", "session.json", "graph-layout.json"];
+/// Names the renderer may use inside `.amby/` (`app-config.ts`, `graph-layout-store.ts`,
+/// `preset-migration.ts`).
+const VAULT_META_FILES: &[&str] = &[
+    "workspace.json",
+    "session.json",
+    "graph-layout.json",
+    "migrations/preset-own-v1/backup.json",
+    "migrations/preset-own-v1/outcome.json",
+];
 
 fn is_hex_name(name: &str, len: usize) -> bool {
     name.len() == len
@@ -630,5 +637,19 @@ mod tests {
         assert!(root.join("workspace.json").exists());
         assert!(!root.join("session.json").exists());
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn preset_migration_files_are_explicitly_allowlisted_under_vault_meta() {
+        assert!(vault_meta_name_allowed(
+            "migrations/preset-own-v1/backup.json"
+        ));
+        assert!(vault_meta_name_allowed(
+            "migrations/preset-own-v1/outcome.json"
+        ));
+        assert!(!vault_meta_name_allowed(
+            "migrations/preset-own-v1/other.json"
+        ));
+        assert!(!vault_meta_name_allowed("migrations/../workspace.json"));
     }
 }

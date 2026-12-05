@@ -1,6 +1,6 @@
 # Modules and plugins: plans and audits
 
-Status as of 2026-11-03. The built-in `ModuleHost`, registries and the package manager (Rust, Ed25519 signing) are implemented; execution of installed modules is turned off by a switch, and third-party plugins are not used. Replacing the leaked signing key is a mandatory condition for turning them on: [target/safety-and-platforms.md](target/safety-and-platforms.md).
+Status as of 2026-12-05. The built-in `ModuleHost`, registries and the package manager (Rust, Ed25519 signing) are implemented; execution of installed modules is turned off by a switch, and third-party plugins are not used. Starting sets (Minimal, Standard, Writer), the first-launch welcome wizard, the own-preset workspace model ("My preset"), and the versioned built-in → own preset migration (with read-only preflight, `.amby/migrations/preset-own-v1/` backup/outcome journal, and rollback) are implemented. Replacing the leaked signing key is a mandatory condition for turning on downloaded modules: [target/safety-and-platforms.md](target/safety-and-platforms.md).
 
 | Part                         | What                                 | Status              |
 | ---------------------------- | ------------------------------------ | ------------------- |
@@ -444,6 +444,8 @@ Each stage ends with a separate verifiable result. The next stage does not start
 
 #### MOD-01. Separating installation, enablement, profile and layout
 
+**Status (2026-12-05):** Starting sets (Minimal / Standard / Writer) are decoupled from runtime presets (`src/lib/modules/profiles.ts`, `src/components/workspace/starter-presets.ts`). Every vault runs its own user preset ("My preset") edited directly by module switches; vaults still referencing a built-in preset are automatically migrated on open by `preset-own-v1` (`src/components/workspace/preset-migration.ts`) with a read-only preflight, mandatory `.amby/migrations/preset-own-v1/backup.json`, outcome record, completion detection, idempotence, and rollback.
+
 **When:** after MOD-00, before the package loader.
 
 **Do:**
@@ -474,6 +476,8 @@ Each stage ends with a separate verifiable result. The next stage does not start
 **Result:** the workspace no longer contains special branches for the pilot module, and the host correctly releases its resources.
 
 #### MOD-03. First-run profiles
+
+**Status (2026-12-05):** First-launch onboarding wizard (`src/components/workspace/welcome/welcome-wizard.tsx`) and new-vault starter picker (`src/components/workspace/modules/starter-picker.tsx`, `workspace-profile-modal.tsx`) offer Minimal, Standard and Writer starting sets and create an independent user preset in the new vault; remote catalog downloads and signed remote profile delivery remain deferred with MOD-04.
 
 **When:** once a stable host API exists.
 
@@ -876,6 +880,8 @@ Thus `MOD-09` has not been started at the execution-isolation level. Only a prot
 
 #### 8. Profiles are not first-run profiles
 
+_Update (2026-12-05): Resolved for built-in starting sets._ `ProfileSelector` has been replaced by `StarterPicker` (Minimal, Standard, Writer), used in both the first-launch `WelcomeWizard` and the new-vault `WorkspaceProfileModal`. Built-in presets are no longer shown in the Settings preset list; each vault runs its own editable preset. Remote catalog downloads remain deferred with MOD-04.
+
 `ProfileSelector` is used only inside the modules tab in Settings. `WorkspacePicker` and the add-space flow contain no profile choice.
 
 Clicking «Кастомный» (Custom) in the current profile handler does nothing: only `minimal` and `standard` are handled. There is no transactional installation of the selected set.
@@ -883,6 +889,8 @@ Clicking «Кастомный» (Custom) in the current profile handler does not
 The online/offline fields and sizes are static data. The code does not check the network, does not download a catalog, and does not install missing packages.
 
 #### 9. Migration proceeds without the mandatory backup
+
+_Update (2026-12-05): Resolved for the built-in → own preset migration (`preset-own-v1`)._ `src/components/workspace/preset-migration.ts` runs a read-only preflight, aborts immediately if writing `.amby/migrations/preset-own-v1/backup.json` fails, records versioned progress/outcome in `.amby/migrations/preset-own-v1/outcome.json`, detects completion across restarts, rolls back `workspace.json` to the exact backup bytes on failure, and exports `rollbackPresetMigration`.
 
 `backupWorkspaceConfig` catches the write error and returns an empty string, after which the migration is still considered complete and the new configuration may be saved over the old one.
 

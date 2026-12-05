@@ -19,7 +19,7 @@ export function StartScreen({
   return (
     <div className="flex h-screen flex-col bg-background">
       <EmptyStateHeader />
-      <div className="flex flex-1 items-center justify-center overflow-y-auto px-6 py-8">
+      <div className="flex flex-1 items-center justify-center overflow-y-auto px-5 py-4">
         {loading ? (
           <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
             <MotionSpinner>
@@ -28,7 +28,7 @@ export function StartScreen({
             {t("vaultPicker.loading")}
           </div>
         ) : (
-          <div className="w-full max-w-sm">
+          <div className="w-full max-w-md">
             <VaultManager {...props} />
           </div>
         )}

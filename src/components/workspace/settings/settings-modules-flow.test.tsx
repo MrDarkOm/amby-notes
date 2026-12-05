@@ -64,6 +64,13 @@ beforeEach(async () => {
   mocks.config.mockReset().mockResolvedValue({
     customPresets: [
       { id: "mine", label: "Mine", builtin: false, locked: false, activeModules: [] },
+      {
+        id: "big",
+        label: "Big",
+        builtin: false,
+        locked: false,
+        activeModules: STANDARD_MODULES.map(toShortModuleId),
+      },
     ],
     layout: { activePresetId: "mine" },
     profile: { id: "custom" },
@@ -121,13 +128,16 @@ describe("MOD-06: install dialogs of the module list", () => {
   it("download all installs every missing module of the preset and then applies it", async () => {
     const { onPresetChange } = renderTab()
     await ready()
-    await chooseOption("Module Presets", /Standard/)
+    await chooseOption("Module Presets", /Big/)
     fireEvent.click(await screen.findByRole("button", { name: "Download All" }))
 
-    await waitFor(() => expect(onPresetChange).toHaveBeenCalledWith("standard"))
+    await waitFor(() => expect(onPresetChange).toHaveBeenCalledWith("big"))
     expect(mocks.install.mock.calls.length).toBeGreaterThan(0)
     expect(mocks.save).toHaveBeenCalledWith(
-      expect.objectContaining({ profile: { id: "standard" } }),
+      expect.objectContaining({
+        profile: { id: "custom" },
+        layout: expect.objectContaining({ activePresetId: "big" }),
+      }),
     )
     await waitFor(() => expect(screen.queryByRole("button", { name: "Download All" })).toBeNull())
   })
@@ -135,7 +145,7 @@ describe("MOD-06: install dialogs of the module list", () => {
   it("cancel in the missing-modules dialog applies nothing", async () => {
     const { onPresetChange } = renderTab()
     await ready()
-    await chooseOption("Module Presets", /Standard/)
+    await chooseOption("Module Presets", /Big/)
     await screen.findByRole("button", { name: "Download All" })
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
 
@@ -144,20 +154,31 @@ describe("MOD-06: install dialogs of the module list", () => {
     expect(onPresetChange).not.toHaveBeenCalled()
   })
 
-  it("a built-in preset asks for a custom copy before a module is switched", async () => {
+  it("lists only the person's presets and edits My preset directly without prompts", async () => {
     mocks.config.mockResolvedValue({
       customPresets: [],
       layout: { activePresetId: "standard" },
       profile: { id: "standard" },
     })
-    const { onModuleEnabledChange, onPresetChange } = renderTab({
+    const all = Object.fromEntries(STANDARD_MODULES.map((id) => [toCanonicalModuleId(id), {}]))
+    mocks.registry.mockResolvedValue({ installed: all })
+    const { onModuleEnabledChange } = renderTab({
       activeModules: STANDARD_MODULES.map(toShortModuleId),
     })
     await ready()
+    await waitFor(() =>
+      expect(mocks.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customPresets: [expect.objectContaining({ label: "My preset" })],
+          layout: expect.objectContaining({ activePresetId: expect.stringMatching(/^custom-/) }),
+        }),
+      ),
+    )
+    expect(screen.queryByRole("option", { name: /Standard/ })).toBeNull()
+    // A switch goes straight into the person's preset: no copy is asked for.
     fireEvent.click((await screen.findAllByRole("switch"))[0])
-    fireEvent.click(await screen.findByRole("button", { name: "Create Custom Preset" }))
 
     await waitFor(() => expect(onModuleEnabledChange).toHaveBeenCalledTimes(1))
-    expect(onPresetChange.mock.calls[0][0]).toMatch(/^custom-/)
+    expect(screen.queryByRole("button", { name: "Create Custom Preset" })).toBeNull()
   })
 })

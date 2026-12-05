@@ -1,5 +1,22 @@
 # Amby — Next version
 
+## New
+
+- **Welcome on the first launch.** A short wizard asks for the language, a starting set of modules (Minimal, Standard, or Writer), the theme and accent colour, and offers to sign in to sync. "Skip" on the first step gives the standard modules, the standard theme matching the system, the rose accent and no sync.
+- **Writer starting set.** The creative workshop with databases, templates, history, tags, links and favorites, without the graph, AI or drawing.
+
+## Interface
+
+- The main window keeps its intended title and size on Windows and Linux, and opens in a compact centred window (720×560) before a vault is opened (welcome wizard, loading, and vault picker) on macOS, Windows, and Linux; opening a vault restores the user's window size (1280×800 by default). The line under the header of pre-vault screens is gone.
+
+## Changed
+
+- **Presets are always your own.** Minimal, Standard and Writer are only starting points: a new vault gets "My preset" made from the chosen set, and module switches edit it directly without asking to create a custom copy. Existing vaults on a built-in preset migrate automatically on open with the same modules and layout, backed up under `.amby/migrations/preset-own-v1/` with outcome tracking and rollback. Creating a new preset in Settings can start from the current modules or from one of the starting sets.
+
+## Fixed
+
+- Choosing a preset in Settings could leave some modules in the wrong state because switches ran concurrently; module toggles now run sequentially.
+
 ## Settings
 
 - New Debug switch "System context menu": shows the system menu (Inspect, Copy, Reload) where Amby has no menu of its own. Amby's own menus still replace it; the switch is off by default and applies in every window without a restart.

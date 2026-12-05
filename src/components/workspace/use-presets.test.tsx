@@ -71,16 +71,66 @@ describe("usePresets", () => {
     expect(result.current.activeModules).toEqual(["tags", "creative"])
   })
 
-  it("mirrors the running preset into the vault file", async () => {
+  it("gives a vault that still names a built-in a preset of its own, and mirrors it", async () => {
     vi.mocked(config.loadLayout).mockResolvedValue({ activePresetId: "standard" } as never)
     vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
       customPresets: [],
       layout: {},
       enabledModules: undefined,
     } as never)
-    renderHook(() => usePresets("/vault"))
+    const { result } = renderHook(() => usePresets("/vault"))
+    await waitFor(() => expect(result.current.activePresetId).toMatch(/^custom-\d+$/))
+    const ownId = result.current.activePresetId
+    expect(result.current.presets.map((preset) => preset.id)).toEqual([ownId])
+    expect(result.current.canSaveActive).toBe(true)
+    expect(config.saveWorkspaceConfigPatch).toHaveBeenCalledWith({
+      customPresets: [expect.objectContaining({ id: ownId, layout: [] })],
+    })
     await waitFor(() =>
-      expect(config.saveWorkspaceActivePreset).toHaveBeenCalledWith("standard", expect.any(Array)),
+      expect(config.saveWorkspaceActivePreset).toHaveBeenCalledWith(ownId, expect.any(Array)),
+    )
+    // The dock is the standard one, limited to the modules the vault runs.
+    expect(result.current.activityButtons.map((button) => button.defId)).toContain("tags")
+  })
+
+  it("reuses the person's preset with the same modules instead of making another", async () => {
+    vi.mocked(config.loadLayout).mockResolvedValue({ activePresetId: "standard" } as never)
+    vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+      customPresets: [custom],
+      layout: { activePresetId: "simple" },
+      enabledModules: ["amby.creative", "amby.tags"],
+    } as never)
+    const { result } = renderHook(() => usePresets("/vault"))
+    await waitFor(() => expect(result.current.activePresetId).toBe("custom-1"))
+    expect(config.saveWorkspaceConfigPatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ customPresets: expect.anything() }),
+    )
+  })
+
+  it("updates My preset directly when module switches run, without racing concurrent switches", async () => {
+    vi.mocked(config.loadLayout).mockResolvedValue({ activePresetId: "custom-1" } as never)
+    vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+      customPresets: [custom],
+      layout: { activePresetId: "custom-1" },
+      enabledModules: ["amby.tags", "amby.creative"],
+    } as never)
+    const { result } = renderHook(() => usePresets("/vault"))
+    await waitFor(() => expect(result.current.activePresetId).toBe("custom-1"))
+    await act(async () => {
+      await Promise.all([
+        result.current.setModuleEnabled("links", true, { vault: "/vault" }),
+        result.current.setModuleEnabled("creative", false, { vault: "/vault" }),
+      ])
+    })
+    expect(result.current.activeModules).toEqual(["tags", "links"])
+    expect(result.current.presets[0].activeModules).toEqual(["tags", "links"])
+    expect(config.saveWorkspaceConfigPatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customPresets: [
+          expect.objectContaining({ id: "custom-1", activeModules: ["tags", "links"] }),
+        ],
+        enabledModules: ["amby.tags", "amby.links"],
+      }),
     )
   })
 
@@ -89,7 +139,7 @@ describe("usePresets", () => {
     const workspace = { customPresets: [] as unknown[], layout: {}, enabledModules: undefined }
     vi.mocked(config.loadWorkspaceConfig).mockResolvedValue(workspace as never)
     const { result } = renderHook(() => usePresets("/vault"))
-    await waitFor(() => expect(result.current.activePresetId).toBe("standard"))
+    await waitFor(() => expect(result.current.activePresetId).toMatch(/^custom-\d+$/))
     workspace.customPresets = [custom]
     await act(async () => {
       await result.current.adoptPreset("custom-1")
@@ -117,7 +167,7 @@ describe("usePresets", () => {
       enabledModules: undefined,
     } as never)
     const { result } = renderHook(() => usePresets("/vault"))
-    await waitFor(() => expect(result.current.activePresetId).toBe("standard"))
+    await waitFor(() => expect(result.current.activePresetId).toMatch(/^custom-\d{5,}$/))
     await act(async () => {
       await result.current.switchPreset("custom-1", { vault: "/vault" })
     })

@@ -21,6 +21,13 @@ actions. With the module off, the workspace projects [bundle folders](../../comp
 The [bundle format](../../../docs/bundle-system.md#workspace-module) is shared by the workspace,
 filesystem operations and Creative Studio.
 
+Presets: [use-presets.ts](../../components/workspace/use-presets.ts); a vault always runs a preset of
+its own, made from a starting set (Minimal / Standard / Writer) defined in [profiles.ts](profiles.ts)
+and wrapped by [starter-presets.ts](../../components/workspace/starter-presets.ts). Existing vaults on
+a built-in preset migrate on open through [preset-migration.ts](../../components/workspace/preset-migration.ts)
+with `.amby/migrations/preset-own-v1/` backup, outcome record and rollback. The first-launch wizard
+and new-vault starter flow live in [welcome/](../../components/workspace/welcome/).
+
 A disabled module must not retain active capabilities or duplicate core persistence.
 Keep crash recovery available independently of optional history UI. Validate
 packages at both boundaries; a valid version is not an execution permission.

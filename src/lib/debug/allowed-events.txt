@@ -199,6 +199,12 @@ notices.journal_write_failed
 notices.restore_failed
 notices.snapshot_lookup_failed
 operation.failed
+preset_migration.backup_failed
+preset_migration.blocked
+preset_migration.completed
+preset_migration.failed
+preset_migration.rollback_failed
+preset_migration.rolled_back
 project_change_event_failed
 project_index_rebuild_failed
 project_journal_prune_failed
@@ -394,6 +400,8 @@ window_close.autosave_flush_failed
 window_close.autosave_recovery_retained
 window_close.failed
 window_close.listen_failed
+window_state.compact_failed
+window_state.expand_failed
 window_state.flush_failed
 window_state.read_size_failed
 window_state.resize_listen_failed

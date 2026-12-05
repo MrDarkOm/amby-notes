@@ -2,6 +2,45 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import macosConfig from "../../src-tauri/tauri.macos.conf.json"
+import mainConfig from "../../src-tauri/tauri.conf.json"
+import windowsConfig from "../../src-tauri/tauri.windows.conf.json"
+import linuxConfig from "../../src-tauri/tauri.linux.conf.json"
+import { DEFAULT_PREFS } from "@/components/workspace/app-config"
+import { COMPACT_WINDOW_SIZE } from "@/components/workspace/windows/compact-window"
+
+describe("platform main window configuration", () => {
+  it.each([windowsConfig, linuxConfig])(
+    "preserves the main window when replacing the window list",
+    (config) => {
+      const [{ dataDirectory: _dataDirectory, ...baseWindow }] = mainConfig.app.windows
+      expect(config.app.windows).toEqual([baseWindow])
+      expect(config.app.windows[0]).not.toHaveProperty("dataDirectory")
+    },
+  )
+
+  it.each([
+    ["base", mainConfig],
+    ["macOS", macosConfig],
+    ["Windows", windowsConfig],
+    ["Linux", linuxConfig],
+  ])("uses consistent compact pre-vault window settings on %s", (_platform, config) => {
+    expect(config.app.windows).toHaveLength(1)
+    expect(config.app.windows[0]).toMatchObject({
+      label: "main",
+      title: "Amby",
+      width: COMPACT_WINDOW_SIZE.width,
+      height: COMPACT_WINDOW_SIZE.height,
+      center: true,
+      minWidth: 720,
+      minHeight: 480,
+    })
+  })
+
+  it("keeps 1280x800 as the default expanded main window size", () => {
+    expect(DEFAULT_PREFS.window.width).toBe(1280)
+    expect(DEFAULT_PREFS.window.height).toBe(800)
+  })
+})
 
 describe("macOS bundle signing", () => {
   it("seals the complete local app bundle instead of leaving a linker-only signature", () => {

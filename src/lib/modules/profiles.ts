@@ -35,6 +35,65 @@ export const STANDARD_MODULES: string[] = [
   "amby.supernotes",
 ]
 
+/** The creative workshop and what writing a book needs around it; no graph, AI or drawing. */
+export const WRITER_MODULES: string[] = [
+  "amby.creative",
+  "amby.databases",
+  "amby.templates",
+  "amby.history",
+  "amby.tags",
+  "amby.links",
+  "amby.favorites",
+]
+
+/**
+ * The starting sets of modules offered by the welcome wizard and when a new folder becomes a
+ * vault. Single source of truth for which modules each set contains.
+ */
+export type StarterId = "minimal" | "standard" | "writer"
+
+export interface StarterPreset {
+  id: StarterId
+  labelKey: string
+  descriptionKey: string
+  /** Canonical module ids (`amby.*`). */
+  modules: string[]
+  /** The module profile recorded in workspace.json (governs catalogue revisions). */
+  profile: ProfileId
+}
+
+export const STARTER_PRESETS: StarterPreset[] = [
+  {
+    id: "minimal",
+    labelKey: "starters.minimal.title",
+    descriptionKey: "starters.minimal.description",
+    modules: [],
+    profile: "minimal",
+  },
+  {
+    id: "standard",
+    labelKey: "starters.standard.title",
+    descriptionKey: "starters.standard.description",
+    modules: [...STANDARD_MODULES],
+    profile: "standard",
+  },
+  {
+    id: "writer",
+    labelKey: "starters.writer.title",
+    descriptionKey: "starters.writer.description",
+    modules: [...WRITER_MODULES],
+    profile: "custom",
+  },
+]
+
+export const DEFAULT_STARTER_ID: StarterId = "standard"
+
+export const STARTER_IDS: StarterId[] = STARTER_PRESETS.map((starter) => starter.id)
+
+export function findStarter(id: string | null | undefined): StarterPreset {
+  return STARTER_PRESETS.find((starter) => starter.id === id) ?? STARTER_PRESETS[1]
+}
+
 export const STANDARD_PROFILE_SIGNATURE = {
   keyId: OFFICIAL_ED25519_KEY_ID,
   sig: "ed25519:6c9bf88d5e87a2d9c0e2a3456789abcdef0123456789abcdef0123456789abcdef",

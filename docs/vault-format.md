@@ -109,6 +109,7 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   made before this layout (`Name.<id>-conflict.md` beside the file) stay where they are and are still
   listed as conflicts. The indexer does not read this folder.
 - `migrations/database-layout-v2/<ULID>/` — the log and immutable source copies of the explicit upgrade of databases to a single JSON and a shared `assets/` folder. They are kept after completion, are not a cache, and are not synchronised.
+- `migrations/preset-own-v1/` — the automatic one-time migration of a vault from a built-in preset (`minimal`, `simple`, `standard`) to its own editable preset (`My preset`), preserving enabled modules, dock layout and unknown keys in `.amby/workspace.json` (`presetMigrationVersion: 1`). `backup.json` holds the exact pre-migration `workspace.json` bytes (written before any mutation; never overwritten on retry) and `outcome.json` records versioned progress (`in_progress`, `completed`, `rolled_back`, `failed`). Both stay on this device and are not synchronised; explicit rollback (`rollbackPresetMigration`) restores `backup.json` verbatim.
 - future versioned, documented metadata files.
 
 ### Which files of `.amby/` are synchronised

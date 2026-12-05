@@ -11,6 +11,8 @@ import { toCanonicalModuleId, type ProfileId, type WorkspaceModuleConfig } from 
 
 export { PROFILES, STANDARD_MODULES }
 
+export const PRESET_MIGRATION_VERSION = 1
+
 export const DEFAULT_WORKSPACE_MODULE_CONFIG: WorkspaceModuleConfig = {
   profile: {
     id: "standard",
@@ -83,12 +85,27 @@ export function readWorkspaceModuleConfig(raw: {
   profile?: unknown
   enabledModules?: unknown
   moduleSettings?: unknown
+  presetMigrationVersion?: unknown
 }): WorkspaceModuleConfig {
   const moduleSettings =
     raw.moduleSettings && typeof raw.moduleSettings === "object"
       ? (raw.moduleSettings as Record<string, unknown>)
       : {}
   const profile = raw.profile as { id?: unknown; catalogRevision?: unknown } | null | undefined
+  const migrated = typeof raw.presetMigrationVersion === "number" && raw.presetMigrationVersion >= 1
+  if (migrated && Array.isArray(raw.enabledModules)) {
+    const enabledModules = (raw.enabledModules as string[]).map(toCanonicalModuleId)
+    const rawProfileId = typeof profile?.id === "string" ? (profile.id as ProfileId) : "custom"
+    const saved = typeof profile?.catalogRevision === "string" ? profile.catalogRevision : null
+    return {
+      profile: {
+        id: PROFILES[rawProfileId] ? rawProfileId : "custom",
+        catalogRevision: saved ?? STANDARD_CATALOG_REVISION,
+      },
+      enabledModules,
+      moduleSettings,
+    }
+  }
   if (profile && typeof profile.id === "string" && Array.isArray(raw.enabledModules)) {
     const profileId = profile.id as ProfileId
     const enabledModules = (raw.enabledModules as string[]).map(toCanonicalModuleId)

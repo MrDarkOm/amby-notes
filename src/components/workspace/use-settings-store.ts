@@ -20,12 +20,14 @@ import {
   DEFAULT_EXPERIMENTAL,
   DEFAULT_PREFS,
   loadSettings,
+  loadWorkspaces,
   saveSettingsPatch,
   type AppPreferences,
   type DockPreferences,
   type ExperimentalSettings,
   type WindowPreferences,
 } from "./app-config"
+import { compactWindow, isWindowCompact } from "./windows/compact-window"
 
 interface SettingsStore {
   prefs: AppPreferences
@@ -248,13 +250,26 @@ export function useWindowStatePersistence(enabled: boolean): boolean {
     }
     void (async () => {
       try {
-        const saved = useSettingsStore.getState().prefs.window
+        const { prefs } = useSettingsStore.getState()
+        // No vault will open on its own (first launch, no last vault, or reopening is off): the
+        // window starts small and stays so until a vault opens (see use-compact-window).
+        const reopens =
+          prefs.onboarding.completed &&
+          prefs.startup.reopenLastVault &&
+          Boolean((await loadWorkspaces()).lastOpened)
+        if (!reopens) {
+          await compactWindow()
+          return
+        }
+        const saved = prefs.window
         const currentlyMaximized = await win.isMaximized()
         if (saved.maximized) {
           if (!currentlyMaximized) await win.maximize()
         } else {
           if (currentlyMaximized) await win.unmaximize()
           await win.setSize(new LogicalSize(saved.width, saved.height))
+          // The position is not kept between launches: the window opens in the middle of its screen.
+          await win.center()
         }
       } catch (error) {
         logger.warn("window_state.restore_failed", { errorType: errorType(error) })
@@ -307,33 +322,29 @@ export function useWindowStatePersistence(enabled: boolean): boolean {
       }
     }
 
-    function schedule(patch: Partial<WindowPreferences>) {
-      pending = { ...pending, ...patch }
+    // The size is read when the save is due, not taken from the event: a resize reported late
+    // (after the window left its compact size) must not save a size the window no longer has.
+    function schedule() {
       if (saveTimer) clearTimeout(saveTimer)
       saveTimer = setTimeout(() => {
         saveTimer = undefined
-        const next = pending
-        pending = null
-        if (!disposed && next) void mergeAndPersist(next)
+        if (disposed || isWindowCompact()) return
+        void readCurrentState()
+          .then((current) => {
+            const next = { ...pending, ...current }
+            pending = null
+            if (!disposed && !isWindowCompact()) return mergeAndPersist(next)
+          })
+          .catch((error) =>
+            logger.warn("window_state.read_size_failed", { errorType: errorType(error) }),
+          )
       }, 250)
     }
 
-    const onResized = (event: { payload: { width: number; height: number } }) => {
-      void Promise.all([win.scaleFactor(), win.isMaximized()])
-        .then(([scaleFactor, maximized]) => {
-          if (maximized) {
-            schedule({ maximized: true })
-            return
-          }
-          schedule({
-            width: Math.round(event.payload.width / scaleFactor),
-            height: Math.round(event.payload.height / scaleFactor),
-            maximized: false,
-          })
-        })
-        .catch((error) =>
-          logger.warn("window_state.read_size_failed", { errorType: errorType(error) }),
-        )
+    const onResized = () => {
+      // The compact window of the start screens is not the person's size.
+      if (isWindowCompact()) return
+      schedule()
     }
 
     const cleanupResize = adoptAsyncDisposer(win.onResized(onResized), (error) =>
@@ -345,6 +356,7 @@ export function useWindowStatePersistence(enabled: boolean): boolean {
         clearTimeout(saveTimer)
         saveTimer = undefined
       }
+      if (isWindowCompact()) return
       try {
         const current = await readCurrentState()
         const latest = { ...pending, ...current }

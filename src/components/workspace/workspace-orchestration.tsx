@@ -47,12 +47,13 @@ import { useVaultStore } from "./use-vault-store"
 import type { DocumentViewMode } from "./document-editor"
 import { TemplateNoteDialog } from "./note-modules/template-note-dialog"
 import { useNoteModulesStore } from "./note-modules/note-modules-store"
-import { type WindowPreferences, setPendingWorkspaceProfile } from "./app-config"
+import { type WindowPreferences } from "./app-config"
 import type { HeaderTab } from "./header-tabs"
 import { spotlightCreateActions } from "./spotlight-create-actions"
 import type { HelpContext } from "./help-modal"
 import { WorkspaceProfileModal } from "./modules/workspace-profile-modal"
-import type { ProfileId } from "@/lib/modules"
+import { useNewVaultStarter } from "./welcome/use-new-vault-starter"
+import { useCompactWindow } from "./windows/use-compact-window"
 import { useOpenPanelRequests } from "./panel-navigation"
 import { useCliOpenRequests } from "./windows/use-cli-open-requests"
 import { useOpenNoteRequests } from "./notices/note-open-request"
@@ -877,6 +878,7 @@ export function WorkspaceOrchestration() {
   })
 
   useCliOpenRequests(windowLabel, startupResolved, loadVault, openNotePath)
+  useCompactWindow(vault, startupResolved)
 
   // Embedded database views open pages and databases through the app, not on their own.
   React.useEffect(
@@ -1078,18 +1080,11 @@ export function WorkspaceOrchestration() {
     toggleSidebar,
   ])
 
-  const [pendingVaultPath, setPendingVaultPath] = React.useState<string | null>(null)
-
-  const handleConfirmProfile = React.useCallback(
-    async (profileId: ProfileId) => {
-      if (!pendingVaultPath) return
-      const target = pendingVaultPath
-      setPendingVaultPath(null)
-      setPendingWorkspaceProfile(profileId)
-      await loadVault(target)
-    },
-    [loadVault, pendingVaultPath],
+  const openSyncSettings = React.useCallback(
+    () => openSettings({ section: "sync" }),
+    [openSettings],
   )
+  const newVaultStarter = useNewVaultStarter({ loadVault, vault, openSyncSettings })
 
   const { handleDeleteVault, handleMoveVault, handleOpenVault, handleRenameVault } =
     useVaultActions({
@@ -1097,7 +1092,7 @@ export function WorkspaceOrchestration() {
       setVaults,
       vault,
       vaults,
-      onRequestProfileSelection: (path) => setPendingVaultPath(path),
+      onRequestProfileSelection: newVaultStarter.requestStarter,
       onOpenRestored: () => useOverlaysStore.getState().setSettingsOpen(false),
     })
 
@@ -1535,14 +1530,16 @@ export function WorkspaceOrchestration() {
 
   const workspaceProfileDialog = (
     <WorkspaceProfileModal
-      open={Boolean(pendingVaultPath)}
+      open={Boolean(newVaultStarter.pendingVaultPath)}
       workspaceName={
-        pendingVaultPath
-          ? pendingVaultPath.replace(/\\/g, "/").split("/").filter(Boolean).pop() || undefined
+        newVaultStarter.pendingVaultPath
+          ? newVaultStarter.pendingVaultPath.replace(/\\/g, "/").split("/").filter(Boolean).pop() ||
+            undefined
           : undefined
       }
-      onConfirm={handleConfirmProfile}
-      onCancel={() => setPendingVaultPath(null)}
+      initialStarterId={newVaultStarter.initialStarterId}
+      onConfirm={(starter) => void newVaultStarter.confirmStarter(starter)}
+      onCancel={newVaultStarter.cancelStarter}
     />
   )
 

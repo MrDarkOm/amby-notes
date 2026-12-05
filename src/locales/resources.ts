@@ -358,6 +358,8 @@ const ru = {
       createPreset: "Создать пресет",
       newPresetPrompt: "Название нового пресета",
       newPresetDefaultName: "Мой пресет",
+      newPresetBase: "Начать с",
+      newPresetBaseCurrent: "Модулей, включённых сейчас",
       renamePreset: "Переименовать пресет",
       renamePresetPrompt: "Новое название пресета",
       deletePreset: "Удалить пресет",
@@ -371,13 +373,6 @@ const ru = {
         "Для использования пресета «{{name}}» необходимо загрузить следующие модули:",
       downloadAllAction: "Загрузить все",
       downloadingModulesProgress: "Загрузка модулей ({{current}}/{{total}})…",
-      builtinPresetLockedTitle: "Встроенный пресет",
-      builtinPresetLockedDescription:
-        "В пресетах «Минимальный» и «Стандартный» состав модулей фиксирован. Чтобы настроить модули, создайте свой пресет.",
-      builtinPresetDeleteLockedTitle: "Встроенный пресет",
-      builtinPresetDeleteLockedDescription:
-        "В пресетах «Минимальный» и «Стандартный» состав модулей фиксирован. Чтобы удалить модуль, перейдите в кастомный пресет или создайте новый.",
-      createCustomPresetAction: "Создать свой пресет",
       moduleNotInstalledTitle: "Модуль не установлен",
       moduleNotInstalledDescription:
         "Модуль «{{name}}» не установлен в системе. Хотите загрузить и установить актуальную версию?",
@@ -3445,12 +3440,78 @@ const ru = {
     },
   },
   presets: {
+    own: "Мой пресет",
     nameTitle: "Название пресета",
     nameDescription: "Текущие модули и раскладка панелей сохранятся под этим названием.",
     nameConfirm: "Сохранить",
     simple: "Простой",
     standard: "Стандартный",
     parseError: "Не удалось разобрать файл пресета",
+  },
+  starters: {
+    minimal: {
+      title: "Минимальный",
+      description: "Только заметки, поиск и архив. Модули можно включить позже.",
+    },
+    standard: {
+      title: "Стандартный",
+      description:
+        "Теги, избранное, ссылки и граф, базы данных, история версий, шаблоны, рисунки и ИИ.",
+    },
+    writer: {
+      title: "Писатель",
+      description:
+        "Творческая мастерская для книги: главы, персонажи и сюжет. С базами, шаблонами, историей, тегами и ссылками.",
+    },
+  },
+  welcome: {
+    title: "Добро пожаловать в Amby",
+    stepOf: "Шаг {{current}} из {{total}}",
+    next: "Далее",
+    back: "Назад",
+    skip: "Пропустить",
+    finish: "Начать работу",
+    language: {
+      title: "Выберите язык",
+      description: "Язык интерфейса можно сменить в настройках.",
+      skipHint:
+        "«Пропустить» — стандартный набор модулей, оформление по умолчанию и без синхронизации.",
+    },
+    preset: {
+      title: "С чего начать",
+      description:
+        "Из выбранного набора сделается ваш собственный пресет. Модули можно включать и выключать в настройках.",
+    },
+    appearance: {
+      title: "Оформление",
+      description: "Тема и цвет акцента. Всё меняется в настройках.",
+      theme: "Тема",
+      mode: "Режим",
+      accent: "Цвет акцента",
+      light: "Светлая",
+      dark: "Тёмная",
+      system: "Как в системе",
+      accents: {
+        violet: "Фиолетовый",
+        sky: "Голубой",
+        teal: "Бирюзовый",
+        emerald: "Изумрудный",
+        amber: "Янтарный",
+        rose: "Розовый",
+      },
+    },
+    sync: {
+      title: "Синхронизация",
+      description:
+        "Заметки шифруются на этом компьютере и передаются между устройствами. Сервер не может их прочитать.",
+      later:
+        "Сейчас можно войти в аккаунт или создать его. Синхронизацию хранилища вы включите, когда оно будет открыто.",
+      connect: "Войти или создать аккаунт",
+      connected:
+        "Аккаунт подключён. После открытия хранилища можно будет включить его синхронизацию.",
+      unavailable: "Синхронизация доступна только в приложении для компьютера.",
+      without: "Без синхронизации",
+    },
   },
   profiles: {
     minimal: "Минимум",
@@ -3460,13 +3521,6 @@ const ru = {
       minimal: "Без модулей",
       standard: "Рекомендованный набор",
       custom: "Выберите нужные модули в настройках.",
-    },
-    details: {
-      downloadSize: "Размер загрузки",
-      installedSize: "Размер на диске",
-      permissions: "Разрешения",
-      offlineFallbackNotice:
-        "Офлайн-режим: при отсутствии сети пространство создаётся с доступными модулями.",
     },
     initialSelection: {
       title: "Профиль пространства",
@@ -5239,6 +5293,8 @@ const en: LocaleShape<typeof ru> = {
       createPreset: "Create preset",
       newPresetPrompt: "New preset name",
       newPresetDefaultName: "My Preset",
+      newPresetBase: "Start from",
+      newPresetBaseCurrent: "The modules switched on now",
       renamePreset: "Rename preset",
       renamePresetPrompt: "New preset name",
       deletePreset: "Delete preset",
@@ -5252,13 +5308,6 @@ const en: LocaleShape<typeof ru> = {
         'To use the preset "{{name}}", the following modules need to be downloaded:',
       downloadAllAction: "Download All",
       downloadingModulesProgress: "Downloading modules ({{current}}/{{total}})…",
-      builtinPresetLockedTitle: "Built-in Preset",
-      builtinPresetLockedDescription:
-        'Module sets in "Minimal" and "Standard" presets are fixed. To customize modules, create your own preset.',
-      builtinPresetDeleteLockedTitle: "Built-in Preset",
-      builtinPresetDeleteLockedDescription:
-        'Modules cannot be deleted in "Minimal" and "Standard" presets. To delete a module, switch to a custom preset or create a new one.',
-      createCustomPresetAction: "Create Custom Preset",
       moduleNotInstalledTitle: "Module Not Installed",
       moduleNotInstalledDescription:
         'Module "{{name}}" is not installed. Would you like to download and install the latest version?',
@@ -8289,12 +8338,76 @@ const en: LocaleShape<typeof ru> = {
     },
   },
   presets: {
+    own: "My preset",
     nameTitle: "Preset name",
     nameDescription: "The current modules and panel layout are saved under this name.",
     nameConfirm: "Save",
     simple: "Simple",
     standard: "Standard",
     parseError: "Failed to parse preset file",
+  },
+  starters: {
+    minimal: {
+      title: "Minimal",
+      description: "Just notes, search and the archive. Modules can be switched on later.",
+    },
+    standard: {
+      title: "Standard",
+      description:
+        "Tags, favorites, links and the graph, databases, version history, templates, drawings and AI.",
+    },
+    writer: {
+      title: "Writer",
+      description:
+        "The creative workshop for a book: chapters, characters and plot. With databases, templates, history, tags and links.",
+    },
+  },
+  welcome: {
+    title: "Welcome to Amby",
+    stepOf: "Step {{current}} of {{total}}",
+    next: "Next",
+    back: "Back",
+    skip: "Skip",
+    finish: "Start working",
+    language: {
+      title: "Choose a language",
+      description: "The interface language can be changed in the settings.",
+      skipHint: "“Skip” means the standard modules, the default look and no sync.",
+    },
+    preset: {
+      title: "Where to start",
+      description:
+        "The chosen set becomes a preset of your own. Modules can be switched on and off in the settings.",
+    },
+    appearance: {
+      title: "Appearance",
+      description: "The theme and the accent colour. Everything can be changed in the settings.",
+      theme: "Theme",
+      mode: "Mode",
+      accent: "Accent colour",
+      light: "Light",
+      dark: "Dark",
+      system: "Match the system",
+      accents: {
+        violet: "Violet",
+        sky: "Sky",
+        teal: "Teal",
+        emerald: "Emerald",
+        amber: "Amber",
+        rose: "Rose",
+      },
+    },
+    sync: {
+      title: "Sync",
+      description:
+        "Notes are encrypted on this computer and carried between your devices. The server cannot read them.",
+      later:
+        "You can sign in or create an account now. Sync of a vault is switched on once the vault is open.",
+      connect: "Sign in or create an account",
+      connected: "The account is connected. Once a vault is open, you can switch on its sync.",
+      unavailable: "Sync is available only in the desktop app.",
+      without: "Without sync",
+    },
   },
   profiles: {
     minimal: "Minimal",
@@ -8304,13 +8417,6 @@ const en: LocaleShape<typeof ru> = {
       minimal: "No modules",
       standard: "Recommended set",
       custom: "Choose your modules in settings.",
-    },
-    details: {
-      downloadSize: "Download size",
-      installedSize: "Installed size",
-      permissions: "Permissions",
-      offlineFallbackNotice:
-        "Offline mode: workspace is initialized with available local modules when offline.",
     },
     initialSelection: {
       title: "Workspace profile",

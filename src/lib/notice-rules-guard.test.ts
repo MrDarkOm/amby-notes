@@ -508,7 +508,6 @@ export const PALETTE_BASELINE: Baseline = {
   "src/components/workspace/editor/module-required-fallback.tsx": 1,
   "src/components/workspace/folder-view.tsx": 2,
   "src/components/workspace/models-manager.tsx": 2,
-  "src/components/workspace/modules/profile-selector.tsx": 1,
   "src/components/workspace/panels/databases-panel.tsx": 2,
   "src/components/workspace/settings-dialog.tsx": 1,
   "src/components/workspace/settings/log-viewer-dialog.tsx": 8,

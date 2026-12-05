@@ -55,7 +55,7 @@ export function EmptyStateHeader() {
   }
 
   return (
-    <header className="relative z-50 flex h-10 shrink-0 select-none items-stretch border-b border-border bg-background">
+    <header className="relative z-50 flex h-10 shrink-0 select-none items-stretch bg-background">
       {/* macOS traffic-light spacer */}
       {isMac && <div className="w-20 shrink-0" onMouseDown={handleMouseDown} />}
 

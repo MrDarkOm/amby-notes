@@ -18,7 +18,12 @@ vi.mock("@/components/workspace/use-settings-store", () => ({
   useWindowStatePersistence: () => startup.windowStateReady,
   useSettingsStore: Object.assign(
     (select: (state: unknown) => unknown) =>
-      select({ prefs: { updates: { autoUpdate: startup.autoUpdate, channel: startup.channel } } }),
+      select({
+        prefs: {
+          updates: { autoUpdate: startup.autoUpdate, channel: startup.channel },
+          onboarding: { completed: true },
+        },
+      }),
     { getState: () => ({ prefs: { systemContextMenu: false } }) },
   ),
 }))

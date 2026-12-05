@@ -20,6 +20,7 @@ vi.mock("../app-config", async (importOriginal) => ({
   loadWorkspaceConfig: vi.fn(async () => ({
     customPresets: [
       { id: "mine", label: "Mine", builtin: false, locked: false, activeModules: [] },
+      { id: "big", label: "Big", builtin: false, locked: false, activeModules: ["tags", "links"] },
     ],
     layout: { activePresetId: "mine" },
     profile: { id: "custom" },
@@ -87,7 +88,7 @@ describe("MOD-05: failed install from the module list", () => {
 
   it("download of the modules a preset needs shows the failure text and logs its code", async () => {
     renderTab()
-    await chooseOption("Module Presets", /Standard/)
+    await chooseOption("Module Presets", /Big/)
     fireEvent.click(await screen.findByRole("button", { name: "Download All" }))
 
     const text = installFailureText("STAGING_FAILED")

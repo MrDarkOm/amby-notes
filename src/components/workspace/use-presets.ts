@@ -44,6 +44,9 @@ import {
   isModuleInstalled,
   STANDARD_MODULES,
 } from "@/lib/modules"
+import { ensureOwnPreset } from "./starter-presets"
+import { migrateWorkspacePresetOnOpen } from "./preset-migration"
+import { useVaultStore } from "./use-vault-store"
 
 export interface ImportResult {
   ok: boolean
@@ -109,7 +112,8 @@ export function usePresets(
 
   const [panelScope, setPanelScopeState] = React.useState<PanelScope>("global")
   const [userPresets, setUserPresets] = React.useState<Preset[]>([])
-  const presets = React.useMemo(() => [...BUILTIN_PRESETS, ...userPresets], [userPresets])
+  // Built-ins are only fallbacks: the switcher lists the person's own presets.
+  const presets = userPresets
 
   const [activePresetId, setActivePresetId] = React.useState<string>(() => getPreset(null).id)
   const [activeModules, setActiveModules] = React.useState<string[]>(
@@ -165,36 +169,64 @@ export function usePresets(
     let cancelled = false
     hydratedRef.current = false
     ;(async () => {
+      const globalFallbackLayout =
+        hasVault && panelScope === "global" ? await loadLayout("global", false) : null
+      const migration = hasVault
+        ? await migrateWorkspacePresetOnOpen({
+            fallbackLayout: globalFallbackLayout,
+            generation: useVaultStore.getState().backendGeneration,
+          })
+        : null
       const wsConfig = hasVault ? await loadWorkspaceConfig() : null
-      const userP = wsConfig?.customPresets ?? []
+      const savedPresets = wsConfig?.customPresets ?? []
       const layout = await loadLayout(panelScope, hasVault)
       if (cancelled) return
-      const all = [...BUILTIN_PRESETS, ...userP]
+      const all = [...BUILTIN_PRESETS, ...savedPresets]
       // The vault's file is where the settings window records the choice and where this hook
       // mirrors it, so it wins over the global layout, which may still name an older preset.
       const fromVault = wsConfig?.layout?.activePresetId
-      const activeId =
+      const savedActiveId =
         (fromVault && all.some((p) => p.id === fromVault) ? fromVault : null) ??
         layout.activePresetId ??
         fromVault ??
         DEFAULT_PRESET_ID
-      const preset = all.find((p) => p.id === activeId) ?? getPreset(activeId)
+      const savedPreset = all.find((p) => p.id === savedActiveId) ?? getPreset(savedActiveId)
       const rawStored =
         wsConfig?.enabledModules ??
-        (activeId === "standard"
+        (savedActiveId === "standard"
           ? STANDARD_MODULES.map(toShortModuleId)
-          : activeId === "minimal" || activeId === "simple"
+          : savedActiveId === "minimal" || savedActiveId === "simple"
             ? []
             : Array.isArray(layout.activeModules)
               ? layout.activeModules
-              : preset.activeModules)
+              : savedPreset.activeModules)
       const installedSet = await getInstalledModuleIds()
       const storedModules = rawStored
         .filter((id) => installedSet.has(toCanonicalModuleId(id)))
         .map((id) => (id.startsWith("amby.") ? id.slice(5) : id))
         .filter((id): id is string => typeof id === "string" && availableIds.includes(id))
+      // A vault always runs a preset of the person's own: migrated on open above. If migration
+      // could not run because there was no on-disk file yet (or in mocked tests), fall back
+      // cleanly; if migration failed/rolled back/was blocked, never overwrite workspace.json.
+      const migrationAborted =
+        migration?.status === "failed" ||
+        migration?.status === "rolled_back" ||
+        migration?.status === "blocked"
+      const own =
+        hasVault && !migrationAborted
+          ? ensureOwnPreset(savedActiveId, savedPresets, storedModules, undefined, {
+              layout: layout.buttons ?? [],
+              activeBySide: sanitizeSide(layout.activeBySide ?? savedPreset.activeBySide),
+            })
+          : null
+      const userP = own?.presets ?? savedPresets
+      const activeId = own?.activeId ?? savedActiveId
+      if (own?.created) void saveWorkspaceConfigPatch({ customPresets: userP })
+      const found = userP.find((p) => p.id === activeId) ?? getPreset(activeId)
+      // A preset of the person's own may keep only its modules: it takes the standard dock.
+      const preset = found.layout.length > 0 ? found : { ...found, layout: STANDARD_PRESET.layout }
       setUserPresets(userP)
-      presetsRef.current = all
+      presetsRef.current = [...BUILTIN_PRESETS, ...userP]
       setActivePresetId(activeId)
       activeModulesRef.current = storedModules
       setActiveModules(storedModules)
@@ -308,7 +340,10 @@ export function usePresets(
     [applyPreset, resolve],
   )
 
-  const setModuleEnabled = React.useCallback(
+  // Switches run one after another: each reads the modules the previous one left, so switching
+  // several at once (a preset chosen in the settings window) loses none of them.
+  const toggleChainRef = React.useRef<Promise<unknown>>(Promise.resolve())
+  const setModuleEnabledNow = React.useCallback(
     async (id: string, enabled: boolean, ctx: ModuleContext): Promise<boolean> => {
       const module = findModule(id)
       if (!module || (enabled && !isModuleAvailable(module.id, experimental))) return false
@@ -335,11 +370,24 @@ export function usePresets(
         return false
       }
       const moduleDefIds = new Set([...(module.panels ?? []), ...(module.actions ?? [])])
-      const nextPreset = { ...resolve(presetIdRef.current), activeModules: nextModules }
+      const activeId = presetIdRef.current
+      const nextPreset = { ...resolve(activeId), activeModules: nextModules }
       activeModulesRef.current = nextModules
       setActiveModules(nextModules)
+      const existingUserPresets = presetsRef.current.filter((p) => !p.builtin)
+      const updatesOwnPreset = existingUserPresets.some((p) => p.id === activeId)
+      const updatedUserPresets = updatesOwnPreset
+        ? existingUserPresets.map((p) =>
+            p.id === activeId ? { ...p, activeModules: nextModules.map(toShortModuleId) } : p,
+          )
+        : existingUserPresets
+      if (updatesOwnPreset) {
+        presetsRef.current = [...BUILTIN_PRESETS, ...updatedUserPresets]
+        setUserPresets(updatedUserPresets)
+      }
       if (hasVault) {
         saveWorkspaceConfigPatch({
+          ...(updatesOwnPreset ? { customPresets: updatedUserPresets } : {}),
           enabledModules: nextModules.map(toCanonicalModuleId),
         })
       }
@@ -368,6 +416,16 @@ export function usePresets(
       return true
     },
     [experimental, hasVault, resolve],
+  )
+  const setModuleEnabled = React.useCallback(
+    (id: string, enabled: boolean, ctx: ModuleContext): Promise<boolean> => {
+      const run = () => setModuleEnabledNow(id, enabled, ctx)
+      const next = toggleChainRef.current.then(run, run)
+      // Clean-up only: the caller of this switch gets its failure from `next`; the queue goes on.
+      toggleChainRef.current = next.catch(() => {})
+      return next
+    },
+    [setModuleEnabledNow],
   )
 
   // The settings window chose a preset (or changed one of the user's own): take it as the running
