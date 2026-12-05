@@ -20,6 +20,7 @@ mod terminal_field;
 mod terminal_markdown;
 mod terminal_table;
 mod terminal_viewer;
+mod workshop;
 
 use std::env;
 use std::fs;
@@ -75,7 +76,8 @@ impl Error {
             | "headingNotUnique" | "textNotUnique" => 4,
             "accessDenied" | "outsideWriteScope" => 5,
             "alreadyExists" | "revisionConflict" | "mutationConflict" | "rowExists"
-            | "valueChanged" | "unreadableValue" | "propertyExists" | "optionExists" => 6,
+            | "valueChanged" | "unreadableValue" | "propertyExists" | "optionExists"
+            | "operationIdReused" => 6,
             "vaultBusy" | "vaultNotActive" | "recoveryRequired" => 7,
             "invalidEncoding"
             | "invalidFrontmatter"
@@ -230,8 +232,8 @@ impl Error {
                 "Файл по этому пути уже существует.",
             ),
             "revisionConflict" => (
-                "The note changed during the operation. Read it again and retry.",
-                "Заметка изменилась во время операции. Прочитайте её снова и повторите попытку.",
+                "The item changed during the operation. Read it again and retry.",
+                "Объект изменился во время операции. Прочитайте его снова и повторите попытку.",
             ),
             "invalidEncoding" => (
                 "Input and note must be UTF-8.",
@@ -311,8 +313,8 @@ impl Error {
                 "Amby не подтвердил результат. Проверьте хранилище перед повтором команды.",
             ),
             "mutationConflict" => (
-                "The requested move or rename conflicts with the current vault paths.",
-                "Перенос или переименование конфликтует с текущими путями хранилища.",
+                "The requested change conflicts with an existing path in the vault.",
+                "Изменение конфликтует с существующим путём в хранилище.",
             ),
             "recoveryRequired" => (
                 "Vault recovery is required. Run amby recover.",
@@ -365,6 +367,18 @@ impl Error {
             "attachmentTooLarge" => (
                 "The file is larger than the attachment limit.",
                 "Файл больше допустимого размера вложения.",
+            ),
+            "operationIdReused" => (
+                "This operation ID was used for a different request. Use a fresh ID.",
+                "Этот ID операции уже использован для другого запроса. Укажите новый ID.",
+            ),
+            "rolledBack" => (
+                "The operation failed and its changes were rolled back.",
+                "Операция завершилась ошибкой, её изменения отменены.",
+            ),
+            "textNotConfigured" => (
+                "This story has no text database configured.",
+                "У этой истории не настроена база текстовых страниц.",
             ),
             "moduleDisabled" => (
                 "This module is turned off in the workspace. Turn it on in Amby: Settings → Modules.",
@@ -544,6 +558,9 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
     };
     if let Db(command) = command {
         return db::run(&root, command, options, ru);
+    }
+    if let Workshop(command) = command {
+        return workshop::run(&root, command, options, ru);
     }
     if let History(command) = command {
         return history::run(&root, command, options, ru);
@@ -1223,6 +1240,7 @@ fn known_code(code: &str) -> &'static str {
         "invalidDatabase",
         "operationIdReused",
         "rolledBack",
+        "textNotConfigured",
         "unreadableValue",
         "unwritableProperty",
         "statusRequired",

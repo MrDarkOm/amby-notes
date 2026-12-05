@@ -64,6 +64,18 @@ pub enum Command {
         append: bool,
     },
     Db(Db),
+    Workshop(Workshop),
+}
+
+pub enum Workshop {
+    List,
+    Show(String),
+    ShowStory(String),
+    New { parent: String, name: String },
+    Update(String),
+    AddSection { workshop_id: String, name: String },
+    NewStory { workshop_id: String, title: String },
+    NewPage { story_id: String, title: String },
 }
 
 pub enum History {
@@ -215,7 +227,7 @@ pub struct Options {
     /// `bulk`: a text query, and the confirmation that the edit may run.
     pub query: Option<String>,
     pub yes: bool,
-    /// `attach`.
+    /// `attach` and `workshop update`.
     pub name: Option<String>,
     pub no_link: bool,
     /// `attachments read`: write the bytes as they are.
@@ -258,6 +270,14 @@ pub struct Options {
     pub replace: Option<String>,
     pub check: Vec<usize>,
     pub uncheck: Vec<usize>,
+    /// Workshop write arguments.
+    pub operation_id: Option<String>,
+    pub expected_revision: Option<String>,
+    pub workshop_tags: Option<Vec<String>>,
+    pub level_id: Option<String>,
+    pub order_key: Option<String>,
+    pub parent_note_id: Option<String>,
+    pub format_id: Option<String>,
 }
 
 #[derive(Debug)]
@@ -278,6 +298,8 @@ enum Problem {
     FileWithNew,
     MissingOld,
     MissingFieldType,
+    MissingRequiredFlag(&'static str),
+    MissingWorkshopUpdate,
     SectionConflict,
     SectionFile,
     InvalidArguments,
@@ -314,6 +336,8 @@ impl ParseError {
             FileWithNew => ("conflictingFlags", Some("--file")),
             MissingOld => ("missingRequiredFlag", Some("--old")),
             MissingFieldType => ("missingRequiredFlag", Some("--type")),
+            MissingRequiredFlag(flag) => ("missingRequiredFlag", Some(*flag)),
+            MissingWorkshopUpdate => ("missingRequiredFlag", None),
             SectionConflict => ("conflictingFlags", None),
             SectionFile => ("conflictingFlags", Some("--file")),
             InvalidArguments => return serde_json::Map::new(),
@@ -419,6 +443,14 @@ impl ParseError {
             MissingFieldType => (
                 "Give the field a type with --type.".to_owned(),
                 "Укажите тип поля через --type.".to_owned(),
+            ),
+            MissingRequiredFlag(flag) => (
+                format!("Give this command the required option '{flag}'."),
+                format!("Укажите обязательный параметр «{flag}»."),
+            ),
+            MissingWorkshopUpdate => (
+                "Use --name, --tags, or both.".to_owned(),
+                "Укажите --name, --tags или оба параметра.".to_owned(),
             ),
             SectionConflict => (
                 "Use one of --append, --replace, or --check/--uncheck.".to_owned(),
@@ -565,6 +597,16 @@ impl Options {
                     Settings => self.settings = Some(value),
                     Query if !value.trim().is_empty() => self.query = Some(value),
                     Name => self.name = Some(value),
+                    OperationId if !value.is_empty() => self.operation_id = Some(value),
+                    ExpectedRevision if !value.is_empty() => self.expected_revision = Some(value),
+                    WorkshopTags => {
+                        self.workshop_tags =
+                            Some(serde_json::from_str(&value).map_err(|_| invalid())?);
+                    }
+                    LevelId if !value.is_empty() => self.level_id = Some(value),
+                    OrderKey if !value.is_empty() => self.order_key = Some(value),
+                    ParentNoteId if !value.is_empty() => self.parent_note_id = Some(value),
+                    FormatId if !value.is_empty() => self.format_id = Some(value),
                     Template if !value.trim().is_empty() => self.template = Some(value),
                     Date => self.date = Some(value),
                     Where => self.conditions.push(value),
@@ -603,6 +645,35 @@ impl Options {
         Ok(())
     }
 
+    fn validate_workshop(&self, command: &Workshop) -> Result<(), Problem> {
+        use Workshop::*;
+        let required = |value: &Option<String>, flag| {
+            value
+                .as_ref()
+                .map(|_| ())
+                .ok_or(Problem::MissingRequiredFlag(flag))
+        };
+        match command {
+            New { .. } | NewStory { .. } => required(&self.operation_id, "--operation-id"),
+            Update(_) | AddSection { .. } => {
+                required(&self.expected_revision, "--expected-revision")?;
+                required(&self.operation_id, "--operation-id")?;
+                if matches!(command, Update(_))
+                    && self.name.is_none()
+                    && self.workshop_tags.is_none()
+                {
+                    return Err(Problem::MissingWorkshopUpdate);
+                }
+                Ok(())
+            }
+            NewPage { .. } => {
+                required(&self.level_id, "--level-id")?;
+                required(&self.order_key, "--order-key")
+            }
+            List | Show(_) | ShowStory(_) => Ok(()),
+        }
+    }
+
     fn validate_combination(&self, command: &Command) -> Result<(), Problem> {
         let filters = !self.tags.is_empty() || !self.properties.is_empty() || self.folder.is_some();
         match command {
@@ -621,6 +692,7 @@ impl Options {
             Command::Db(Db::FieldAdd { .. }) if self.property_type.is_none() => {
                 Err(Problem::MissingFieldType)
             }
+            Command::Workshop(command) => self.validate_workshop(command),
             Command::Section { .. } => self.validate_section(),
             Command::Patch(_) if self.old.is_none() => Err(Problem::MissingOld),
             Command::Patch(_) if self.new.is_some() && self.file.is_some() => {
@@ -921,6 +993,30 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 ["templates"] => Ok(Templates),
                 ["daily"] => Ok(Daily { append: false }),
                 ["daily", "append"] => Ok(Daily { append: true }),
+                ["workshop", "list"] => Ok(Workshop(self::Workshop::List)),
+                ["workshop", "show", id] => Ok(Workshop(self::Workshop::Show((*id).into()))),
+                ["workshop", "story", "show", id] => {
+                    Ok(Workshop(self::Workshop::ShowStory((*id).into())))
+                }
+                ["workshop", "new", parent, name] => Ok(Workshop(self::Workshop::New {
+                    parent: (*parent).into(),
+                    name: (*name).into(),
+                })),
+                ["workshop", "update", id] => Ok(Workshop(self::Workshop::Update((*id).into()))),
+                ["workshop", "section", "add", id, name] => {
+                    Ok(Workshop(self::Workshop::AddSection {
+                        workshop_id: (*id).into(),
+                        name: (*name).into(),
+                    }))
+                }
+                ["workshop", "story", "new", id, title] => Ok(Workshop(self::Workshop::NewStory {
+                    workshop_id: (*id).into(),
+                    title: (*title).into(),
+                })),
+                ["workshop", "page", "new", id, title] => Ok(Workshop(self::Workshop::NewPage {
+                    story_id: (*id).into(),
+                    title: (*title).into(),
+                })),
                 ["db", "list"] => Ok(Db(self::Db::List)),
                 ["db", "show", database] => Ok(Db(self::Db::Show((*database).into()))),
                 ["db", "guide", database] => Ok(Db(self::Db::Guide((*database).into()))),

@@ -70,6 +70,7 @@ const fn cli_gap(cli: &'static str, what: &'static str) -> Row {
     }
 }
 
+#[allow(dead_code, reason = "available for future CLI parity gaps")]
 const fn mcp_gap(mcp: &'static str, what: &'static str) -> Row {
     Row {
         cli: None,
@@ -295,16 +296,56 @@ pub const ROWS: &[Row] = &[
     both("db set --also", "set_database_value.also"),
     both("db set --only-if", "set_database_value.onlyIf"),
     both("db set --dry-run", "set_database_value.dryRun"),
-    // Known gaps: capabilities that exist on one surface only and should be closed. Each is
-    // listed so the test passes today; a new asymmetry must not be added here without a decision.
-    mcp_gap("list_workshops", "no workshop commands in the CLI"),
-    mcp_gap("read_workshop", "no workshop commands in the CLI"),
-    mcp_gap("read_story", "no workshop commands in the CLI"),
-    mcp_gap("create_workshop", "no workshop commands in the CLI"),
-    mcp_gap("update_workshop", "no workshop commands in the CLI"),
-    mcp_gap("create_workshop_section", "no workshop commands in the CLI"),
-    mcp_gap("create_story", "no workshop commands in the CLI"),
-    mcp_gap("create_text_page", "no workshop commands in the CLI"),
+    // Workshop commands map the tool and every argument, including positional inputs.
+    both("workshop list", "list_workshops"),
+    both("workshop show", "read_workshop"),
+    both("workshop show", "read_workshop.workshopId"),
+    both("workshop story show", "read_story"),
+    both("workshop story show", "read_story.storyId"),
+    both("workshop new", "create_workshop"),
+    both("workshop new", "create_workshop.parent"),
+    both("workshop new", "create_workshop.name"),
+    both("workshop new --operation-id", "create_workshop.operationId"),
+    both("workshop update", "update_workshop"),
+    both("workshop update", "update_workshop.workshopId"),
+    both(
+        "workshop update --expected-revision",
+        "update_workshop.expectedRevision",
+    ),
+    both(
+        "workshop update --operation-id",
+        "update_workshop.operationId",
+    ),
+    both("workshop update --name", "update_workshop.name"),
+    both("workshop update --tags", "update_workshop.tags"),
+    both("workshop section add", "create_workshop_section"),
+    both("workshop section add", "create_workshop_section.workshopId"),
+    both("workshop section add", "create_workshop_section.name"),
+    both(
+        "workshop section add --expected-revision",
+        "create_workshop_section.expectedRevision",
+    ),
+    both(
+        "workshop section add --operation-id",
+        "create_workshop_section.operationId",
+    ),
+    both("workshop story new", "create_story"),
+    both("workshop story new", "create_story.workshopId"),
+    both("workshop story new", "create_story.title"),
+    both(
+        "workshop story new --operation-id",
+        "create_story.operationId",
+    ),
+    both("workshop page new", "create_text_page"),
+    both("workshop page new", "create_text_page.storyId"),
+    both("workshop page new", "create_text_page.title"),
+    both("workshop page new --level-id", "create_text_page.levelId"),
+    both("workshop page new --order-key", "create_text_page.orderKey"),
+    both(
+        "workshop page new --parent-note-id",
+        "create_text_page.parentNoteId",
+    ),
+    both("workshop page new --format-id", "create_text_page.formatId"),
 ];
 
 #[cfg(test)]
@@ -512,6 +553,33 @@ mod tests {
             "MCP tools, prompts or features missing from the CLI/MCP parity table (docs/mcp.md#parity):\n{}",
             missing.join("\n")
         );
+    }
+
+    #[test]
+    fn workshop_tools_and_all_their_parameters_are_mapped() {
+        let tools: BTreeSet<_> = ROWS
+            .iter()
+            .filter(|row| {
+                row.cli
+                    .is_some_and(|command| command.starts_with("workshop "))
+            })
+            .filter_map(|row| row.mcp)
+            .filter(|reference| !reference.contains('.'))
+            .collect();
+        assert_eq!(tools.len(), 8);
+        for reference in mcp_refs() {
+            let tool = reference.split('.').next().unwrap_or(&reference);
+            if tools.contains(tool) {
+                assert!(
+                    ROWS.iter().any(|row| row.kind == Kind::Mapped
+                        && row.mcp == Some(reference.as_str())
+                        && row
+                            .cli
+                            .is_some_and(|command| command.starts_with("workshop "))),
+                    "No Workshop CLI mapping for {reference}"
+                );
+            }
+        }
     }
 
     #[test]

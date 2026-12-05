@@ -945,6 +945,34 @@ amby db guide Tasks
 - Свойство Status никогда не бывает пустым; очистка отклоняется с `statusRequired`.
 - Заголовок, который начинается с `-`, пишется после `--`: `amby db new Tasks -- "-dash"`.
 
+### Творческая мастерская
+
+Включите модули «Творчество» и «Базы данных» в настройках Amby и выберите хранилище.
+В примере `jq` передаёт идентификаторы и ревизии из одной команды в другую.
+
+```sh
+amby workshop new . World --operation-id world
+WORKSHOP=$(amby workshop list --json | jq -er '.data.workshops[0].workshopId')
+REVISION=$(amby workshop show "$WORKSHOP" --json | jq -er '.data.workshop.revision')
+REVISION=$(amby workshop update "$WORKSHOP" --name Worldbuilding --tags '["draft"]' \
+  --expected-revision "$REVISION" --operation-id details --json | jq -er '.data.revision')
+amby workshop section add "$WORKSHOP" Research \
+  --expected-revision "$REVISION" --operation-id research
+STORY=$(amby workshop story new "$WORKSHOP" Beginning --operation-id beginning --json |
+  jq -er '.data.storyId')
+amby workshop show "$WORKSHOP"
+amby workshop story show "$STORY"
+LEVEL=$(amby workshop story show "$STORY" --json | jq -er '.data.text.levels[0].id')
+amby workshop page new "$STORY" Opening --level-id "$LEVEL" --order-key a0
+```
+
+`workshop show` выводит разделы и истории. `workshop story show` показывает уровни текста по
+порядку и ID форматов. Для вложенной страницы выберите более глубокий уровень в `--level-id`
+и передайте `noteId` родительской страницы в `--parent-note-id`. Чтобы очистить теги, укажите
+`--tags '[]'`. Для каждого нового запроса берите новый ID операции, а при повторе той же
+журналируемой операции используйте исходный ID.
+Все параметры перечислены в [справочнике команд мастерской](../cli.md#creative-workshop).
+
 ### Массовые правки
 
 `bulk` меняет все заметки, которые нашёл фильтр. Фильтры те же, что у `search` (`--tag`, `--property`,

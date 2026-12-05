@@ -574,6 +574,32 @@ documents say about a code can be found. JSON and exit codes are unchanged, and 
 this text. Put `--` before a value that starts with `-`.
 Writes wait for the vault like the other commands ([Several commands at once](#several-commands-at-once)).
 
+## Creative Workshop
+
+Workshop commands require both the Creative and Databases modules. Use the exact IDs returned by
+the matching read commands. All eight commands support `--json` with the usual CLI envelope around
+the shared MCP result.
+
+| Command                                                                                                        | Use                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workshop list`                                                                                                | List workshops with IDs, paths and revisions.                                                                                                             |
+| `workshop show WORKSHOP_ID`                                                                                    | Read a workshop, its current revision, its sections and its stories.                                                                                      |
+| `workshop story show STORY_ID`                                                                                 | Read a story's database ID, ordered text level IDs, format IDs and property IDs.                                                                          |
+| `workshop new PARENT NAME --operation-id ID`                                                                   | Create a workshop and its starter databases. Use `.` for the vault root or name an existing vault-relative folder.                                        |
+| `workshop update WORKSHOP_ID --expected-revision REVISION --operation-id ID [--name NAME] [--tags JSON_ARRAY]` | Change the display name, replace the tags, or do both. Pass a JSON array of strings for tags, or `[]` to clear them.                                      |
+| `workshop section add WORKSHOP_ID NAME --expected-revision REVISION --operation-id ID`                         | Create a custom section and its database.                                                                                                                 |
+| `workshop story new WORKSHOP_ID TITLE --operation-id ID`                                                       | Create a story card and its text database.                                                                                                                |
+| `workshop page new STORY_ID TITLE --level-id ID --order-key KEY [--parent-note-id ID] [--format-id ID]`        | Create a text page at a story level. The order key takes 1–64 ASCII letters or digits. An optional parent must be at a shallower level of the same story. |
+
+Use the revision from `workshop show --json` or the latest write result for a guarded edit.
+After a revision conflict, read the workshop again before changing the request. Each journaled
+write takes an operation ID. Repeat the same request with the same ID to retrieve its saved result
+and use a fresh ID when changing the request. Page creation returns a `noteId` for use as a parent
+and takes effect immediately, so check the story's text database before repeating an unconfirmed
+page creation. Workshop writes take effect when the command succeeds and currently have no
+`--dry-run` option, matching the MCP tools. When desktop Amby holds the vault lease, the CLI
+delegates the same mutation through [local IPC](cli-ipc.md).
+
 ## Links, orphans and note info
 
 ```sh

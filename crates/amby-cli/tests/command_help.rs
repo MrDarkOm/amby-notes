@@ -49,6 +49,7 @@ fn localized_help_resolves_overview_groups_and_commands() {
         "{text}"
     );
     assert!(text.lines().count() <= 30, "{text}");
+    assert!(text.contains("db, workshop"), "{text}");
     assert!(!text.contains("db set DB ROW"), "{text}");
     assert!(!text.contains('\u{1b}'), "{text}");
 
@@ -106,6 +107,12 @@ fn localized_help_resolves_overview_groups_and_commands() {
             vec!["help", "patch", "--lang=ru"],
             "patch",
             "--old TEXT",
+        ),
+        (
+            vec!["workshop", "page", "new", "--help", "--lang=en"],
+            vec!["help", "workshop", "page", "new", "--lang=ru"],
+            "workshop page new",
+            "--level-id ID",
         ),
         (
             vec!["completions", "--help", "--lang=en"],

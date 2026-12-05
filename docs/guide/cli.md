@@ -937,6 +937,33 @@ into a project's `AGENTS.md`.
 - A Status property is never empty; clearing it is refused with `statusRequired`.
 - A title that starts with `-` needs `--`: `amby db new Tasks -- "-dash"`.
 
+### Creative Workshop
+
+Enable Creative and Databases in Amby's module settings and select your vault. This shell example uses
+`jq` to carry the IDs and revisions from one command to the next.
+
+```sh
+amby workshop new . World --operation-id world
+WORKSHOP=$(amby workshop list --json | jq -er '.data.workshops[0].workshopId')
+REVISION=$(amby workshop show "$WORKSHOP" --json | jq -er '.data.workshop.revision')
+REVISION=$(amby workshop update "$WORKSHOP" --name Worldbuilding --tags '["draft"]' \
+  --expected-revision "$REVISION" --operation-id details --json | jq -er '.data.revision')
+amby workshop section add "$WORKSHOP" Research \
+  --expected-revision "$REVISION" --operation-id research
+STORY=$(amby workshop story new "$WORKSHOP" Beginning --operation-id beginning --json |
+  jq -er '.data.storyId')
+amby workshop show "$WORKSHOP"
+amby workshop story show "$STORY"
+LEVEL=$(amby workshop story show "$STORY" --json | jq -er '.data.text.levels[0].id')
+amby workshop page new "$STORY" Opening --level-id "$LEVEL" --order-key a0
+```
+
+`workshop show` lists the sections and stories. `workshop story show` lists text levels in order
+and gives you the format IDs. For a child page, choose a deeper `--level-id` and pass the parent
+page's `noteId` as `--parent-note-id`. To clear the tags, use `--tags '[]'`.
+Use a fresh operation ID for each new request and reuse it only to retry the same journaled write.
+See [all Workshop commands](../cli.md#creative-workshop) for the available options.
+
 ### Bulk edits
 
 `bulk` changes every note a filter finds. Filters are the same as `search` (`--tag`, `--property`,
