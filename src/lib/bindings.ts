@@ -2517,6 +2517,13 @@ export type AiTurnResult = { content: string; steps: ChatStep[]; sources: ChatSo
  */
 export type AppUpdateInfo = { rid: number; currentVersion: string; version: string; body: string | null }
 /**
+ * How the approval mode treats a change: `Content` applies at once under Automatic and
+ * Without stops; `Structural` (moves, renames, archives, bulk and schema changes) only under
+ * Without stops; `Always` waits for the user in every mode (deletions, recovery, anything
+ * unknown).
+ */
+export type ApprovalClass = "content" | "structural" | "always"
+/**
  * The answer to a stop of Р8 (Д60). Each lasts one pass.
  */
 export type ApprovalKind = 
@@ -3693,9 +3700,17 @@ oldVersionWarning: string | null }
 export type PropertyTemplate = { version: number; properties: TemplateEntry[] }
 export type ProposalCard = { id: string; path: string; 
 /**
- * `new`, `append` or `replace`.
+ * `new`, `append`, `replace` and so on; `tool` for a change made by a shared write tool.
  */
-kind: string; diff: string; diffTruncated: boolean; 
+kind: string; 
+/**
+ * The shared write tool of a `tool` card; empty for the other kinds.
+ */
+tool: string; 
+/**
+ * How the approval mode treats the change: applied at once, or only without stops, or never.
+ */
+approval: ApprovalClass; diff: string; diffTruncated: boolean; 
 /**
  * Every file a move, rename, archive or deletion touches; empty for other changes.
  */

@@ -545,6 +545,52 @@ pub fn rename(
     ))
 }
 
+/// What [`rename`] would do, checked as far as that goes without writing: the database, its
+/// revision and the new name.
+pub fn preview_rename(
+    root: &Path,
+    scope: &Path,
+    request: &crate::database::mutations::RenameDatabaseRequest,
+) -> Result<Value, &'static str> {
+    let (database, _, revision) = schema(root, scope, &request.database_id)?;
+    if request.expected_manifest_revision != revision {
+        return Err("revisionConflict");
+    }
+    let name = request.name.trim();
+    if name.is_empty() || name.len() > 1024 {
+        return Err("invalidArguments");
+    }
+    Ok(json!({
+        "dryRun": true, "databaseId": database.database_id, "name": name,
+        "path": database.relative_container_path,
+        "affectedPaths": [relative(root, &database.manifest_path)?]
+    }))
+}
+
+/// What [`rename_property`] would do, checked as far as that goes without writing.
+pub fn preview_rename_property(
+    root: &Path,
+    scope: &Path,
+    request: &crate::database::mutations::RenameDatabasePropertyRequest,
+) -> Result<Value, &'static str> {
+    let (database, parsed, revision) = schema(root, scope, &request.database_id)?;
+    if request.expected_manifest_revision != revision {
+        return Err("revisionConflict");
+    }
+    let property =
+        super::database_values::find_property(&parsed.value.properties, &request.property_id)?;
+    let name = request.name.trim();
+    if name.is_empty() || name.len() > 1024 {
+        return Err("invalidArguments");
+    }
+    Ok(json!({
+        "dryRun": true, "databaseId": database.database_id,
+        "propertyId": property.id().ok_or("unsupportedProperty")?, "name": name,
+        "path": database.relative_container_path,
+        "affectedPaths": [relative(root, &database.manifest_path)?]
+    }))
+}
+
 pub fn rename_property(
     root: &Path,
     scope: &Path,
@@ -634,6 +680,38 @@ pub fn create_relation(
         archive_changed: false,
         properties_changed: false,
     })
+}
+
+/// What [`create_relation`] would do, checked as far as that goes without writing: both
+/// databases, their revisions and the names.
+pub fn preview_create_relation(
+    root: &Path,
+    scope: &Path,
+    request: &super::RelationSchema,
+) -> Result<Value, &'static str> {
+    let (source, _, revision) = schema(root, scope, &request.database_id)?;
+    let (target, _, target_revision) = schema(root, scope, &request.target_database_id)?;
+    if !matches!(request.max_items, None | Some(1)) {
+        return Err("invalidArguments");
+    }
+    if request.expected_revision != revision || request.expected_target_revision != target_revision
+    {
+        return Err("revisionConflict");
+    }
+    for name in [&request.name, &request.inverse_name] {
+        if name.trim().is_empty() || name.len() > 1024 {
+            return Err("invalidArguments");
+        }
+    }
+    let mut affected = vec![relative(root, &source.manifest_path)?];
+    if request.database_id != request.target_database_id {
+        affected.push(relative(root, &target.manifest_path)?);
+    }
+    Ok(json!({
+        "dryRun": true, "databaseId": source.database_id, "targetDatabaseId": target.database_id,
+        "name": request.name.trim(), "inverseName": request.inverse_name.trim(),
+        "affectedPaths": affected
+    }))
 }
 
 /// Replaces the targets of a relation. The database, the row, the property and the targets may be

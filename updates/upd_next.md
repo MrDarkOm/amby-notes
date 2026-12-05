@@ -34,3 +34,12 @@
 - The CLI/MCP parity gaps are closed except the creative workshop tools, which stay listed as gaps; the logic behind each new surface is one function shared with the other (`attachments::read`, `db::append_to_row`, `recover_vault`, the `setDatabaseCells` and `createDatabaseRowWith` mutations). New tests: `crates/amby-cli/tests/parity_gaps.rs`.
 - Dependencies updated within their ranges to clear the production audit (cross-spawn, DOMPurify, ws and the lint tooling).
 - The parallel-writers CLI test lets each MCP session wait up to 60 s for the vault, so a slow CI runner no longer fails it.
+- The write dispatch of the MCP tools moved from the CLI crate into `amby-core` (`tool_set::call_write`), so the CLI, `amby mcp` and the desktop call the same code; the CLI waits for a busy vault through its own `WriteHost`.
+- The parity test now covers a third surface: every MCP tool must be a panel tool or a listed `PANEL_EXCEPTIONS` row, and a new write tool needs a row in the panel's approval table (`ai_proposals/tool.rs`).
+- The panel instructions for Claude Code and Codex name tools generically instead of listing them.
+
+## AI panel and tools
+
+- The AI panel now has every tool the MCP server has, without a second server: the reads (orphans, unresolved links, attachments, templates, the archive, database guides, workshops and stories, and the rest) follow the vault's enabled modules, and every write tool is a proposal card. Nothing is written until you apply a card (or your approval mode does): previews come from the tool's own `dryRun`, and a card is refused as outdated when the files it touched changed meanwhile. Deletions, `recover_operations` and any unknown tool always wait; moves, renames, archive restores, bulk edits and relation or rename changes in databases wait unless you chose the mode without stops; text, property and database content edits apply at once under Automatic. The only MCP tool the panel leaves out is `open_in_amby`.
+- The twelve existing panel tools keep their names, schemas and undo. A card of another tool shows the tool, a diff or a summary and the files it touches; undo exists for `write_note`, `edit_section`, `new_note_from_template` and `daily_note`.
+- `rename_database`, `rename_database_property` and `create_database_relation` now accept `dryRun` (an MCP argument).

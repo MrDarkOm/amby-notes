@@ -1,4 +1,5 @@
-//! The CLI <-> MCP parity table and the test that keeps it true (docs/cli.md#parity).
+//! The CLI <-> MCP parity table and the test that keeps it true (docs/cli.md#parity). The AI
+//! panel is the third surface: every MCP tool is a panel tool or a listed panel exception.
 //!
 //! Every CLI command, every capability flag and every MCP tool (as `tools/list` returns it to a
 //! session with a vault-wide write grant and all modules on) must appear here, either as a pair
@@ -362,6 +363,71 @@ mod tests {
         }
         refs.extend(MCP_PROTOCOL.iter().map(|feature| (*feature).to_owned()));
         refs
+    }
+
+    /// Every tool name `tools/list` returns to a session with a vault-wide write grant.
+    fn mcp_tool_names() -> BTreeSet<String> {
+        mcp_refs()
+            .into_iter()
+            .filter(|reference| !reference.contains('.') && !reference.contains(':'))
+            .filter(|reference| !MCP_PROTOCOL.contains(&reference.as_str()))
+            .collect()
+    }
+
+    /// The tools the desktop AI panel offers a conversation with vault search and writes on.
+    fn panel_tool_names() -> BTreeSet<String> {
+        amby_core::ai_tools::panel_mcp_definitions_with(true, amby_core::ai_tools::Writes::Vault)
+            .iter()
+            .filter_map(|tool| tool["name"].as_str().map(str::to_owned))
+            .collect()
+    }
+
+    #[test]
+    fn every_mcp_tool_is_a_panel_tool_or_a_listed_panel_exception() {
+        let panel = panel_tool_names();
+        let exceptions: BTreeSet<&str> = amby_core::ai_tools::PANEL_EXCEPTIONS
+            .iter()
+            .map(|(name, _)| *name)
+            .collect();
+        let missing: Vec<String> = mcp_tool_names()
+            .into_iter()
+            .filter(|name| !panel.contains(name) && !exceptions.contains(name.as_str()))
+            .map(|name| {
+                format!(
+                    "  MCP `{name}` is not offered by the AI panel: give it a row in \
+                     crates/amby-core/src/ai_proposals/tool.rs POLICIES (a write tool) or make it a \
+                     read the panel can run, or add (\"{name}\", \"<reason>\") to \
+                     amby_core::ai_tools::PANEL_EXCEPTIONS"
+                )
+            })
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "MCP tools missing from the AI panel (docs/ai-harness.md, panel parity):\n{}",
+            missing.join("\n")
+        );
+    }
+
+    #[test]
+    fn the_panel_offers_only_mcp_tools_and_its_exceptions_are_real() {
+        let mcp = mcp_tool_names();
+        let panel = panel_tool_names();
+        let strangers: Vec<&String> = panel.iter().filter(|name| !mcp.contains(*name)).collect();
+        assert!(
+            strangers.is_empty(),
+            "the AI panel offers tools MCP does not: {strangers:?}"
+        );
+        for (name, reason) in amby_core::ai_tools::PANEL_EXCEPTIONS {
+            assert!(mcp.contains(*name), "exception `{name}` is not an MCP tool");
+            assert!(
+                !panel.contains(*name),
+                "exception `{name}` is offered by the panel"
+            );
+            assert!(
+                !reason.trim().is_empty(),
+                "exception `{name}` needs a reason"
+            );
+        }
     }
 
     #[test]

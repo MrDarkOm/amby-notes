@@ -6,13 +6,12 @@ use std::time::{Duration, SystemTime};
 
 use amby_core::index::read_only::{visible_folder, ReadVault};
 use amby_core::mcp::{handle_rpc, ToolHost};
-use amby_core::note_edit::EditKind;
 use serde_json::{json, Value};
 
 const MAX_LINE_BYTES: usize = 1024 * 1024;
 
 use crate::args::WriteAccess;
-use crate::{edit, mcp_tools};
+use crate::mcp_tools;
 
 struct VaultHost {
     root: PathBuf,
@@ -28,54 +27,12 @@ type Subscriptions = Arc<Mutex<BTreeMap<String, Option<(u64, SystemTime)>>>>;
 const MAX_SUBSCRIPTIONS: usize = 100;
 const POLL_INTERVAL: Duration = Duration::from_secs(1);
 
-const WRITE_TOOLS: [(&str, &str, EditKind); 3] = [
-    (
-        "new_note",
-        "Create a Markdown note at a vault-relative path.",
-        EditKind::New,
-    ),
-    (
-        "append_note",
-        "Append Markdown to an existing note at a vault-relative path.",
-        EditKind::Append,
-    ),
-    (
-        "write_note",
-        "Replace a note body at a vault-relative path, retaining frontmatter.",
-        EditKind::Write,
-    ),
-];
-
-fn edit_args(arguments: &Value) -> Result<(&str, &str, bool), &'static str> {
-    let path = arguments
-        .get("path")
-        .and_then(Value::as_str)
-        .filter(|path| !path.is_empty() && path.len() <= 1024)
-        .ok_or("invalidArguments")?;
-    let content = arguments
-        .get("content")
-        .and_then(Value::as_str)
-        .ok_or("invalidArguments")?;
-    let dry_run = arguments
-        .get("dryRun")
-        .map_or(Ok(false), |value| value.as_bool().ok_or("invalidArguments"))?;
-    Ok((path, content, dry_run))
-}
-
-impl VaultHost {
-    fn write(&self, kind: EditKind, arguments: &Value) -> Result<edit::EditResult, &'static str> {
-        let scope = self.write_root.as_deref().ok_or("accessDenied")?;
-        let (path, content, dry_run) = edit_args(arguments)?;
-        edit::execute(&self.root, Some(scope), kind, path, content, dry_run, true)
-    }
-}
-
 impl VaultHost {
     /// `append_note` on the note of a database row, guarded by cells of that row: the text of
     /// `amby db append --only-if`, from the same function.
     fn append_guarded(&self, arguments: &Value) -> Result<Value, mcp_tools::Failure> {
         let scope = self.write_root.as_deref().ok_or("accessDenied")?;
-        let (path, content, dry_run) = edit_args(arguments)?;
+        let (path, content, dry_run) = amby_core::tool_set::text_args(arguments)?;
         let database = mcp_tools::argument(arguments, "database")?;
         let cells: Vec<amby_core::vault_tools::database_new::NewValue> = arguments
             .get("onlyIf")
@@ -130,54 +87,25 @@ impl ToolHost for VaultHost {
                 }),
         );
         if self.write_root.is_some() {
-            tools.extend(
-                mcp_tools::DOMAIN_WRITES
-                    .iter()
-                    .filter(|(_, _, _, module)| module.is_none_or(enabled))
-                    .map(|(name, description, fields, _)| {
-                        mcp_tools::domain_definition(name, description, fields, false)
-                    }),
-            );
-            tools.extend(
-                mcp_tools::STRUCTURAL
-                    .iter()
-                    .map(|(name, description, fields)| {
-                        mcp_tools::definition(name, description, fields, true, false)
-                    }),
-            );
-            tools.extend(amby_core::tool_set::notes_write_definitions());
-            tools.extend(
-                amby_core::tool_set::extra_write_definitions()
-                    .into_iter()
-                    .filter(offered),
-            );
-            tools.extend(
-                mcp_tools::PROPERTY_WRITES
-                    .iter()
-                    .map(|(name, description, fields)| {
-                        mcp_tools::property_definition(name, description, fields)
-                    }),
-            );
-            tools.extend(WRITE_TOOLS.iter().map(|(name, description, kind)| {
-                let mut properties = json!({"path": {"type": "string"}, "content": {"type": "string"}, "dryRun": {"type": "boolean"}});
-                if *name == "append_note" {
-                    properties["database"] = json!({"type": "string", "minLength": 1, "maxLength": 1024, "description": "The database (ID or name) the note is a row of; required with onlyIf."});
-                    properties["onlyIf"] = json!({
-                        "type": "array", "minItems": 1, "maxItems": 100,
-                        "description": "Cells of the row that must hold these plain values now (null is an empty cell); otherwise valueChanged is returned with the property and what it holds, and nothing is appended. Requires database.",
-                        "items": {"type": "object", "additionalProperties": false, "required": ["property", "value"], "properties": {
-                            "property": {"type": "string", "minLength": 1, "maxLength": 1024},
-                            "value": {"type": ["string", "number", "boolean", "array", "null"], "items": {"type": ["string", "number", "boolean"]}}
-                        }}
-                    });
-                }
-                json!({
-                    "name": name,
-                    "description": description,
-                    "inputSchema": {"type": "object", "properties": properties, "required": ["path", "content"]},
-                    "annotations": {"readOnlyHint": false, "openWorldHint": false, "destructiveHint": *kind == EditKind::Write}
-                })
+            tools.extend(amby_core::tool_set::write_definitions(&|module| {
+                module.is_none_or(enabled)
             }));
+            // The database guard of `append_note` needs the CLI's row lookup.
+            for tool in &mut tools {
+                if tool["name"] != "append_note" {
+                    continue;
+                }
+                let properties = &mut tool["inputSchema"]["properties"];
+                properties["database"] = json!({"type": "string", "minLength": 1, "maxLength": 1024, "description": "The database (ID or name) the note is a row of; required with onlyIf."});
+                properties["onlyIf"] = json!({
+                    "type": "array", "minItems": 1, "maxItems": 100,
+                    "description": "Cells of the row that must hold these plain values now (null is an empty cell); otherwise valueChanged is returned with the property and what it holds, and nothing is appended. Requires database.",
+                    "items": {"type": "object", "additionalProperties": false, "required": ["property", "value"], "properties": {
+                        "property": {"type": "string", "minLength": 1, "maxLength": 1024},
+                        "value": {"type": ["string", "number", "boolean", "array", "null"], "items": {"type": ["string", "number", "boolean"]}}
+                    }}
+                });
+            }
         }
         tools
     }
@@ -195,52 +123,23 @@ impl ToolHost for VaultHost {
                 .append_guarded(arguments)
                 .unwrap_or_else(mcp_tools::Failure::into_json);
         }
-        if let Some((_, _, kind)) = WRITE_TOOLS.iter().find(|(tool, _, _)| *tool == name) {
-            return match self.write(*kind, arguments) {
-                Ok(result) => json!(result),
-                Err(code) => json!({"error": code}),
-            };
-        }
-        if mcp_tools::STRUCTURAL
-            .iter()
-            .any(|(tool, _, _)| *tool == name)
-        {
+        if amby_core::tool_set::is_write_tool(name) {
             let Some(grant) = &self.grant else {
                 return json!({"error":"accessDenied"});
             };
-            return mcp_tools::structural_call(&self.root, grant, name, arguments)
-                .unwrap_or_else(|code| json!({"error":code}));
-        }
-        if mcp_tools::PROPERTY_WRITES
-            .iter()
-            .any(|(tool, _, _)| *tool == name)
-        {
-            let Some(grant) = &self.grant else {
-                return json!({"error":"accessDenied"});
+            let host = mcp_tools::CliHost {
+                root: &self.root,
+                grant,
             };
-            return mcp_tools::property_call(&self.root, grant, name, arguments)
+            return amby_core::tool_set::call_write(&host, name, arguments)
                 .unwrap_or_else(mcp_tools::Failure::into_json);
         }
         if crate::mcp_notes::is_read(name) {
             return crate::mcp_notes::read(&self.root, name, arguments)
                 .unwrap_or_else(|code| json!({"error": code}));
         }
-        if crate::mcp_notes::is_write(name) {
-            let Some(scope) = &self.write_root else {
-                return json!({"error":"accessDenied"});
-            };
-            return crate::mcp_notes::write(&self.root, scope, name, arguments)
-                .unwrap_or_else(|code| json!({"error": code}));
-        }
         if crate::mcp_extra::is_read(name) {
             return crate::mcp_extra::read(&self.root, name, arguments)
-                .unwrap_or_else(|code| json!({"error": code}));
-        }
-        if crate::mcp_extra::is_write(name) {
-            let (Some(scope), Some(grant)) = (&self.write_root, &self.grant) else {
-                return json!({"error":"accessDenied"});
-            };
-            return crate::mcp_extra::write(&self.root, scope, grant, name, arguments)
                 .unwrap_or_else(|code| json!({"error": code}));
         }
         if name == "get_properties" {
@@ -253,16 +152,6 @@ impl ToolHost for VaultHost {
             return ReadVault::open(&self.root)
                 .and_then(|vault| vault.properties(&path))
                 .unwrap_or_else(|code| json!({"error": code}));
-        }
-        if mcp_tools::DOMAIN_WRITES
-            .iter()
-            .any(|(tool, _, _, _)| *tool == name)
-        {
-            let Some(grant) = &self.grant else {
-                return json!({"error":"accessDenied"});
-            };
-            return mcp_tools::domain_write(&self.root, grant, name, arguments)
-                .unwrap_or_else(mcp_tools::Failure::into_json);
         }
         if mcp_tools::DOMAIN_READS
             .iter()

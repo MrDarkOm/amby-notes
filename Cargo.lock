@@ -83,6 +83,7 @@ name = "amby-core"
 version = "0.0.0"
 dependencies = [
  "amby-sync-core",
+ "base64 0.22.1",
  "chrono",
  "libc",
  "objc2-foundation",

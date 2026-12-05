@@ -787,6 +787,11 @@ exception with a reason (a terminal viewer, a prompt, a protocol feature), or as
 known gap that should be closed later. Never leave it unlisted. The same rule is in
 the [MCP contract](mcp.md#parity).
 
+The desktop AI panel is a third surface of the same table: every MCP tool must be a panel
+read or write proposal, or a row of `ai_tools::PANEL_EXCEPTIONS` with its reason, and a new
+write tool needs a row in `ai_proposals/tool.rs` `POLICIES` (its approval kind and scope).
+`cargo test -p amby-cli parity` fails on an unlisted asymmetry.
+
 ## MCP
 
 **Settings → General → Command line** shows Claude Code, Codex, Cursor and

@@ -163,6 +163,10 @@ pub fn domain_definition(name: &str, description: &str, fields: &[&str], read_on
         "create_database_relation" => {
             properties["maxItems"] =
                 json!({"type":"integer","enum":[1],"description":"Omit for multiple targets."});
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the relation and show the databases it changes without changing the vault."});
+        }
+        "rename_database" | "rename_database_property" => {
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the new name without changing the vault."});
         }
         "delete_database_row" => {
             properties["dryRun"] = json!({"type":"boolean","description":"Show the affected paths without changing the vault."});

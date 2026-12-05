@@ -410,6 +410,7 @@ export function AiPanel({
                   autoApplies(
                     useProposalStore.getState().modes[chatId] ?? "manual",
                     (payload as ProposalCard).kind,
+                    (payload as ProposalCard).approval,
                   ),
                 )
             }

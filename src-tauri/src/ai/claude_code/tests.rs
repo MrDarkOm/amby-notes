@@ -116,8 +116,8 @@ fn a_hostile_model_name_never_reaches_the_command_line() {
 #[test]
 fn search_tools_are_allowed_only_when_search_is_on() {
     let narrow = allowed_tool_names(false, false);
-    // Database reads by ID stay: they reach only a database in the context.
-    assert_eq!(narrow.len(), 10);
+    // Database reads by ID and attachment lists stay: they reach only what is in the context.
+    assert_eq!(narrow.len(), 12);
     assert_eq!(
         narrow[..2],
         ["mcp__amby__read_note", "mcp__amby__get_links"]
@@ -125,14 +125,24 @@ fn search_tools_are_allowed_only_when_search_is_on() {
     for wide in ["search_notes", "list_folder", "list_tags", "list_databases"] {
         assert!(!narrow.contains(&format!("mcp__amby__{wide}")), "{wide}");
     }
-    assert_eq!(allowed_tool_names(true, false).len(), 14);
-    // With writes on, only the proposal tools join the reads.
+    // With search: every read tool of the shared set but the listed exceptions.
+    assert_eq!(
+        allowed_tool_names(true, false).len(),
+        amby_core::tool_set::read_definitions().len() - amby_core::ai_tools::PANEL_EXCEPTIONS.len()
+    );
+    // With writes on, only the proposal tools join the reads: the typed ones, then every other
+    // shared write tool.
     let extra: Vec<String> = allowed_tool_names(true, true)
         .into_iter()
         .filter(|name| !allowed_tool_names(true, false).contains(name))
         .collect();
+    let generic: Vec<String> = amby_core::ai_proposals::generic_tool_names()
+        .iter()
+        .map(|name| format!("mcp__amby__{name}"))
+        .collect();
+    assert_eq!(extra[12..], generic[..]);
     assert_eq!(
-        extra,
+        extra[..12],
         [
             "mcp__amby__new_note",
             "mcp__amby__append_note",
@@ -157,7 +167,9 @@ fn search_tools_are_allowed_only_when_search_is_on() {
         database,
         [
             "mcp__amby__create_database_row",
-            "mcp__amby__set_database_value"
+            "mcp__amby__set_database_value",
+            // The generic deletion of a row joins them, and always waits for the user.
+            "mcp__amby__delete_database_row"
         ]
     );
     assert!(allowed_tool_names(false, true)

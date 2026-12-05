@@ -112,9 +112,9 @@ Anything that tells the person about an error, a warning, a conflict, an event o
 
 Consult `docs/vault-format.md` and `docs/markdown-compatibility.md` before changing persistence, indexing, frontmatter, editor serialization, rename/move behavior, history, or trash semantics.
 
-## CLI and MCP parity
+## CLI, MCP and AI panel parity
 
-The CLI and MCP offer the same capabilities. When adding or changing a CLI command or flag (`crates/amby-cli/src/help.rs`) or an MCP tool (`tool_set`, `mcp*.rs`), add the counterpart on the other surface, or record an exception with a reason or a known gap in `crates/amby-cli/src/parity.rs`. `cargo test -p amby-cli parity` fails with the exact row to add. See [the CLI contract](../cli.md#parity).
+The CLI, MCP and the desktop AI panel offer the same capabilities. When adding or changing a CLI command or flag (`crates/amby-cli/src/help.rs`) or an MCP tool (`tool_set`, `mcp*.rs`), add the counterpart on the other surface, or record an exception with a reason or a known gap in `crates/amby-cli/src/parity.rs`. `cargo test -p amby-cli parity` fails with the exact row to add. A new MCP write tool also needs a row in `crates/amby-core/src/ai_proposals/tool.rs` `POLICIES` (approval kind: `content`, `structural` or `always`; scope) so the panel offers it as a proposal, or an entry with a reason in `ai_tools::PANEL_EXCEPTIONS`. See [the CLI contract](../cli.md#parity).
 
 ## Testing Guidelines
 

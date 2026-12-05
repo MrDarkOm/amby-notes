@@ -5,7 +5,9 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use amby_core::ai_proposals::{self, Applied, Proposal, ProposalOp, UndoPlan, WriteScope};
+use amby_core::ai_proposals::{
+    self, Applied, ApprovalClass, Proposal, ProposalOp, UndoPlan, WriteScope,
+};
 use amby_core::recycle_bin::DeleteMode;
 use serde::Serialize;
 use serde_json::Value;
@@ -32,8 +34,12 @@ pub enum CardState {
 pub struct ProposalCard {
     pub id: String,
     pub path: String,
-    /// `new`, `append` or `replace`.
+    /// `new`, `append`, `replace` and so on; `tool` for a change made by a shared write tool.
     pub kind: String,
+    /// The shared write tool of a `tool` card; empty for the other kinds.
+    pub tool: String,
+    /// How the approval mode treats the change: applied at once, or only without stops, or never.
+    pub approval: ApprovalClass,
     pub diff: String,
     pub diff_truncated: bool,
     /// Every file a move, rename, archive or deletion touches; empty for other changes.
@@ -70,8 +76,14 @@ impl Entry {
                 ProposalOp::Rename { .. } => "rename",
                 ProposalOp::Archive { .. } => "archive",
                 ProposalOp::Delete { .. } => "delete",
+                ProposalOp::Tool { .. } => "tool",
             }
             .into(),
+            tool: match &self.proposal.op {
+                ProposalOp::Tool { tool, .. } => tool.clone(),
+                _ => String::new(),
+            },
+            approval: self.proposal.op.approval_kind(),
             diff: self.proposal.diff.clone(),
             diff_truncated: self.proposal.diff_truncated,
             affected: self.proposal.affected.clone(),
@@ -213,7 +225,9 @@ fn apply_blocking(
         return Err("noteHasUnsavedEdits");
     }
     let context = app.state::<VaultContext>();
-    let result = if proposal.op.is_engine_change() || proposal.op.is_structural() {
+    let result = if let ProposalOp::Tool { .. } = &proposal.op {
+        apply_tool_blocking(app, &context, generation, &proposal)
+    } else if proposal.op.is_engine_change() || proposal.op.is_structural() {
         // The property and structural engines take the mutation gate themselves, through the
         // same path as the MCP tools, and refresh the index.
         let root = active_root(&context, generation)?;
@@ -243,6 +257,55 @@ fn apply_blocking(
         Err("outdated") => store.set_state(generation, id, CardState::Outdated),
         Err(code) => Err(code),
     }
+}
+
+/// A change made by a shared write tool. One that reaches the vault through change requests runs
+/// them through the desktop's endpoint, which takes the mutation gate itself; any other holds the
+/// gate while it writes, as a text edit does.
+fn apply_tool_blocking(
+    app: &tauri::AppHandle,
+    context: &VaultContext,
+    generation: u64,
+    proposal: &Proposal,
+) -> Result<Applied, &'static str> {
+    if !proposal.op.runs_through_engine() {
+        let _gate = context.mutation_gate.lock_or_recover();
+        let root = active_root(context, generation)?;
+        return ai_proposals::apply_tool(&root, proposal, &|_| Err("unavailable"), &|| {
+            Err("unavailable")
+        });
+    }
+    let root = active_root(context, generation)?;
+    let ask = |action: amby_core::cli_ipc::Action| {
+        crate::cli_structural::handle(
+            app,
+            amby_core::cli_ipc::Request {
+                version: amby_core::cli_ipc::VERSION,
+                vault: root.clone(),
+                action,
+            },
+        )
+    };
+    ai_proposals::apply_tool(
+        &root,
+        proposal,
+        &|mutation| {
+            let request = serde_json::to_value(mutation)
+                .and_then(serde_json::from_value)
+                .map_err(|_| "invalidArguments")?;
+            match ask(amby_core::cli_ipc::Action::Tool {
+                grant: String::new(),
+                request,
+            })? {
+                amby_core::cli_ipc::Payload::Tool(output) => Ok(output),
+                _ => Err("unavailable"),
+            }
+        },
+        &|| match ask(amby_core::cli_ipc::Action::Recover)? {
+            amby_core::cli_ipc::Payload::Recovery(recovered) => Ok(recovered),
+            _ => Err("unavailable"),
+        },
+    )
 }
 
 fn undo_blocking(

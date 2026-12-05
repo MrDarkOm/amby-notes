@@ -405,3 +405,9 @@ Every MCP tool has a CLI counterpart, or an entry with its reason in the
 [CLI/MCP parity table](../crates/amby-cli/src/parity.rs). A test fails when a tool is
 added to `tools/list` without a row, or a row names a tool that no longer exists. See
 [Parity in the CLI contract](cli.md#parity) for the rule.
+
+The desktop AI panel is the third surface: it calls the same shared tool code in process
+(no separate server) and offers every tool here as a read or as a proposal the user applies,
+except the tools listed in `ai_tools::PANEL_EXCEPTIONS` (`open_in_amby`). A test of the
+parity table fails on a tool the panel lacks. See the
+[panel tool plan](road/ai-panel-tools.md#5-every-mcp-tool-in-the-panel-owner-decision-2026-12-05).

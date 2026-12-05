@@ -65,3 +65,51 @@ modes), `npm run rust:test`, strict Clippy, `npm run verify`, native check of th
 in `npm run tauri dev`, an entry in `updates/upd_next.md`.
 
 Text attachments (2026-11-21): the paperclip attaches text files to the next message only; their text goes into that turn's system context as data (`buildAttachedContext`), the chat keeps their names, and nothing is stored. Images and other binary files are not supported.
+
+## 5. Every MCP tool in the panel (owner decision 2026-12-05)
+
+The panel sees and can do everything the MCP server can, without a second server: it calls the
+same code in process, and the approval model is unchanged (every write is a proposal; a
+deletion always waits).
+
+- **One implementation.** The write dispatch moved from the CLI crate to `amby-core`
+  (`tool_set/writes.rs`: `call_write`, with `WriteHost` for how a change reaches the vault; text
+  edits in `tool_set/edit.rs`, templates and daily notes in `tool_set/daily.rs`, hygiene and
+  attachment reads in `tool_set/extra_reads.rs`). The CLI, `amby mcp` and the panel call it.
+- **Reads** are the shared read definitions (`ai_tools::panel_read_definitions`), not a list: a
+  tool is offered when its workspace module is on, and (`read_reach`) inside the context, or only
+  with the search switch. An unknown read needs search. `PANEL_EXCEPTIONS` lists what the panel
+  does not offer, with the reason (`open_in_amby`: it shows a note in the app the panel already
+  lives in).
+- **Writes**: the twelve typed proposal tools keep their names, schemas, undo and tests
+  (`ProposalOp` kinds). Every other shared write tool is a **generic proposal**
+  (`ProposalOp::Tool { tool, arguments }`, `ai_proposals/tool.rs`): creating it runs the shared
+  implementation with `dryRun`, keeps the call and the preview (a diff for text edits; the
+  argument summary and the affected files for others), and stamps the files the preview touched.
+  Applying re-runs the preview, refuses with `outdated` when the stamp changed (or when the
+  tool's own revision guard refuses), then runs the same call for real: change requests through
+  the desktop endpoint (which takes the mutation gate), text tools under the gate the panel holds.
+  The card is the existing one (`kind: "tool"`, `tool`, `approval`).
+- **Tools without `dryRun`**: `add_attachment`, `reorder_properties`, `set_property_appearance`,
+  `create_workshop`, `create_story`, `update_workshop`, `create_text_page`,
+  `create_workshop_section` and `recover_operations` are shown as a summary of their (schema
+  checked) arguments. `rename_database`, `rename_database_property` and
+  `create_database_relation` gained a real `dryRun` in the shared core
+  (`vault_tools::preview`).
+- **Scope**: a tool about one note (`write_note`, `edit_section`, `new_note_from_template`,
+  `reorder_properties`, `set_property_appearance`, `restore_version`) needs that note in the
+  write scope; every other generic tool needs the whole-vault switch and is not offered without it.
+- **Approval kinds** (one table, `ai_proposals/tool.rs` `POLICIES`; a tool not in it, or an
+  unknown one, is `always`):
+
+| Kind         | Under Manual | Under Automatic | Under Without stops | Tools                                                                                                                                                                                                                                                                                                                   |
+| ------------ | ------------ | --------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`    | waits        | at once         | at once             | typed note and property tools, `create_database_row`, `set_database_value`, `write_note`, `edit_section`, `restore_version`, `new_note_from_template`, `daily_note`, `add_attachment`, `reorder_properties`, `set_property_appearance`, database and workshop creation tools, `add_database_*`, `set_database_relation` |
+| `structural` | waits        | waits           | at once             | `move_item`, `rename_item`, `archive_item`, `restore_item`, `bulk_set_property`, `bulk_move`, `rename_database`, `rename_database_property`, `create_database_relation`                                                                                                                                                 |
+| `always`     | waits        | waits           | waits               | `delete_item`, `delete_database_row`, `recover_operations`, anything unlisted                                                                                                                                                                                                                                           |
+
+- **Undo** of a generic card exists for `write_note`, `edit_section`, `new_note_from_template`
+  and `daily_note` (the `ai-edit` version, or the trash for a new note); the other tools keep no
+  inverse, so their card says so and offers none.
+- **Parity**: the panel is the third surface of `crates/amby-cli/src/parity.rs`: every MCP tool
+  is a panel tool or a `PANEL_EXCEPTIONS` row, and the panel offers no tool MCP lacks.

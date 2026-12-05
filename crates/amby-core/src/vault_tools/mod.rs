@@ -702,6 +702,51 @@ pub fn preview(root: &Path, grant: &str, request: &Mutation) -> Result<Value, &'
         structural::ensure_clean_for_text_edit(root)?;
         return database::preview_add_option(root, &scope, request);
     }
+    if let Mutation::RenameDatabase {
+        database_id,
+        name,
+        expected_revision,
+    } = request
+    {
+        modules::Modules::require(root, modules::Module::Databases)?;
+        structural::ensure_clean_for_text_edit(root)?;
+        return database::preview_rename(
+            root,
+            &scope,
+            &crate::database::mutations::RenameDatabaseRequest {
+                expected_generation: 0,
+                database_id: database_id.clone(),
+                name: name.clone(),
+                expected_manifest_revision: expected_revision.clone(),
+            },
+        );
+    }
+    if let Mutation::RenameDatabaseProperty {
+        database_id,
+        property_id,
+        name,
+        expected_revision,
+    } = request
+    {
+        modules::Modules::require(root, modules::Module::Databases)?;
+        structural::ensure_clean_for_text_edit(root)?;
+        return database::preview_rename_property(
+            root,
+            &scope,
+            &crate::database::mutations::RenameDatabasePropertyRequest {
+                expected_generation: 0,
+                database_id: database_id.clone(),
+                property_id: property_id.clone(),
+                name: name.clone(),
+                expected_manifest_revision: expected_revision.clone(),
+            },
+        );
+    }
+    if let Mutation::CreateDatabaseRelation(request) = request {
+        modules::Modules::require(root, modules::Module::Databases)?;
+        structural::ensure_clean_for_text_edit(root)?;
+        return database::preview_create_relation(root, &scope, request);
+    }
     if let Mutation::SetDatabaseValue(request) = request {
         modules::Modules::require(root, modules::Module::Databases)?;
         structural::ensure_clean_for_text_edit(root)?;

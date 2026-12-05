@@ -59,41 +59,97 @@ pub fn definitions(search: bool) -> Vec<(&'static str, &'static str, Value)> {
     defs
 }
 
-/// The panel's read tools that name one note (`path` or `id`); each stays inside the scope.
-const PANEL_NOTE_TOOLS: [&str; 6] = [
-    "get_outline",
-    "read_section",
-    "get_properties",
-    "get_note_info",
-    "list_versions",
-    "read_version",
-];
-/// The panel's vault-wide read tools, offered with the conversation's search switch only.
-const PANEL_WIDE_TOOLS: [&str; 1] = ["list_databases"];
-/// Database reads by ID: any database with search on, or one the user put in the context.
-const PANEL_DATABASE_TOOLS: [&str; 2] = ["read_database", "query_database"];
+/// How far a read tool may see: inside the notes the user put in the context, or (with the
+/// conversation's search switch) anywhere in the vault. A read tool the table does not know is
+/// the wider kind, so it is never offered without search.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadReach {
+    Context,
+    Search,
+}
 
-/// The tools the AI panel offers every provider: the base set, `list_tags` with search, the
-/// note-level reads, and the database reads with search. Definitions come from `tool_set`.
-pub fn panel_mcp_definitions(search: bool) -> Vec<Value> {
-    let mut tools = mcp_definitions(search);
-    let shared = |name: &str| crate::tool_set::definition_of(name);
-    if search {
-        tools.extend(shared("list_tags"));
+pub fn read_reach(name: &str) -> ReadReach {
+    match name {
+        "read_note"
+        | "get_links"
+        | "get_outline"
+        | "read_section"
+        | "get_properties"
+        | "get_note_info"
+        | "list_versions"
+        | "read_version"
+        | "read_database"
+        | "query_database"
+        | "read_database_guide"
+        | "list_attachments" => ReadReach::Context,
+        _ => ReadReach::Search,
     }
-    tools.extend(PANEL_NOTE_TOOLS.iter().filter_map(|name| shared(name)));
-    tools.extend(PANEL_DATABASE_TOOLS.iter().filter_map(|name| shared(name)));
-    if search {
-        tools.extend(PANEL_WIDE_TOOLS.iter().filter_map(|name| shared(name)));
+}
+
+/// MCP tools the panel does not offer, each with the reason.
+pub const PANEL_EXCEPTIONS: &[(&str, &str)] = &[(
+    "open_in_amby",
+    "It shows a note in the desktop app; the panel already lives there, and the answer cites its sources as chips the user opens.",
+)];
+
+/// Whether the write tool has a typed proposal of its own (a narrower schema and an undo that
+/// keeps the typed kinds); every other shared write tool is offered through the generic path.
+pub fn is_typed_write_tool(name: &str) -> bool {
+    PANEL_WRITE_TOOLS.contains(&name)
+}
+
+/// The read tools of the shared set the panel offers: every one but the exceptions, and the
+/// vault-wide ones only with search. `enabled` hides the tools of a switched-off module.
+fn panel_read_definitions(
+    search: bool,
+    enabled: &dyn Fn(Option<crate::vault_tools::modules::Module>) -> bool,
+) -> Vec<Value> {
+    crate::tool_set::read_definitions()
+        .into_iter()
+        .filter(|tool| {
+            let name = tool["name"].as_str().unwrap_or_default();
+            !PANEL_EXCEPTIONS.iter().any(|(skipped, _)| *skipped == name)
+                && (search || read_reach(name) == ReadReach::Context)
+                && enabled(crate::tool_set::read_module_of(name))
+        })
+        .collect()
+}
+
+/// The module filter of a vault: everything is offered when the vault is not known.
+fn module_filter(
+    root: Option<&Path>,
+) -> impl Fn(Option<crate::vault_tools::modules::Module>) -> bool {
+    let modules = root.and_then(|root| crate::vault_tools::modules::Modules::read(root).ok());
+    let known = root.is_some();
+    move |module| match module {
+        None => true,
+        Some(module) => !known || modules.is_some_and(|modules| modules.includes(module)),
+    }
+}
+
+/// The read tools the AI panel offers every provider, built from the shared tool set.
+pub fn panel_mcp_definitions(search: bool) -> Vec<Value> {
+    panel_read_definitions(search, &module_filter(None))
+}
+
+/// Reads plus, when the conversation may write, the proposal tools. `root` names the vault whose
+/// enabled modules decide which tools exist; without it every tool is listed.
+pub fn panel_tool_definitions(root: Option<&Path>, search: bool, writes: Writes) -> Vec<Value> {
+    let enabled = module_filter(root);
+    let mut tools = panel_read_definitions(search, &enabled);
+    if writes != Writes::Off {
+        tools.extend(panel_write_definitions(writes));
+        tools.extend(crate::ai_proposals::tool_definitions(
+            writes == Writes::Vault,
+            &enabled,
+        ));
     }
     tools
 }
 
-/// Reads plus, when the conversation may write, the proposal tools.
+/// Reads plus, when the conversation may write, the proposal tools, for every module.
 pub fn panel_mcp_definitions_with(search: bool, writes: Writes) -> Vec<Value> {
-    let mut tools = panel_mcp_definitions(search);
-    tools.extend(panel_write_definitions(writes));
-    tools
+    panel_tool_definitions(None, search, writes)
 }
 
 /// `panel_mcp_definitions` as (name, description, input schema) for function-call providers.
@@ -236,13 +292,11 @@ impl Approval {
     /// Whether the panel applies this change as soon as it is proposed (with Undo on its card).
     /// A deletion cannot be undone from the card, so it waits in every mode.
     pub fn applies_at_once(self, op: &crate::ai_proposals::ProposalOp) -> bool {
-        use crate::ai_proposals::ProposalOp;
-        match op {
-            ProposalOp::Delete { .. } => false,
-            ProposalOp::Move { .. } | ProposalOp::Rename { .. } | ProposalOp::Archive { .. } => {
-                self == Approval::Turbo
-            }
-            _ => self != Approval::Manual,
+        use crate::ai_proposals::ApprovalClass;
+        match op.approval_kind() {
+            ApprovalClass::Always => false,
+            ApprovalClass::Structural => self == Approval::Turbo,
+            ApprovalClass::Content => self != Approval::Manual,
         }
     }
 }
@@ -257,10 +311,33 @@ pub struct ToolBudget {
     pub approval: Approval,
 }
 
+/// Where the panel may write: the notes of the context chips, their folders, and the whole vault
+/// with the conversation's switch.
+fn write_scope(
+    conn: &Connection,
+    root: &Path,
+    scope: &ToolScope,
+) -> crate::ai_proposals::WriteScope {
+    crate::ai_proposals::WriteScope {
+        vault: scope.writes == Writes::Vault,
+        notes: scope
+            .note_ids
+            .iter()
+            .filter_map(|id| crate::index::note_by_id(conn, root, id).ok())
+            .filter_map(|note| relative_path(root, &note))
+            .collect(),
+        folders: scope.folders.clone(),
+    }
+}
+
 /// A refused tool call. An unknown option lists the ones there are; it is found only after the
 /// note was in reach.
 fn refusal(root: &Path, scope: &ToolScope, code: &str, name: &str, args: &Value) -> Value {
-    if matches!(name, "read_database" | "query_database") && code != "accessDenied" {
+    if matches!(
+        name,
+        "read_database" | "read_database_guide" | "query_database"
+    ) && code != "accessDenied"
+    {
         return crate::tool_set::explain_read(root, code, name, args, scope.search_enabled);
     }
     let mut reply = json!({"error": code});
@@ -293,6 +370,44 @@ impl ToolBudget {
         std::mem::take(&mut self.proposals)
     }
 
+    /// A shared write tool without a typed proposal: the generic path of
+    /// `ai_proposals::propose_tool`. A refusal carries what the tool says about it.
+    fn propose_generic(
+        &mut self,
+        conn: &Connection,
+        root: &Path,
+        scope: &ToolScope,
+        name: &str,
+        args: &Value,
+    ) -> Value {
+        if scope.writes == Writes::Off {
+            return json!({"error": "accessDenied"});
+        }
+        if self.proposed >= PROPOSALS_PER_TURN {
+            return json!({"error": "tooManyProposals"});
+        }
+        let write = write_scope(conn, root, scope);
+        match crate::ai_proposals::propose_tool(root, &write, name, args) {
+            Ok(proposal) => {
+                self.proposed += 1;
+                let reply = if self.approval.applies_at_once(&proposal.op) {
+                    json!({
+                        "status": "applied", "proposalId": proposal.id, "path": proposal.path,
+                        "message": "Applied at once by the user's approval mode (if the note has unsaved edits, as soon as they are saved); the user can undo it from its card when it has an Undo. Do not repeat it."
+                    })
+                } else {
+                    json!({
+                        "status": "pending", "proposalId": proposal.id, "path": proposal.path,
+                        "message": "Proposed; it waits until the user applies it from its card. Do not repeat it."
+                    })
+                };
+                self.proposals.push(proposal);
+                reply
+            }
+            Err(failure) => failure.into_json(),
+        }
+    }
+
     fn propose(
         &mut self,
         conn: &Connection,
@@ -301,24 +416,14 @@ impl ToolBudget {
         name: &str,
         args: &Value,
     ) -> Result<Value, &'static str> {
-        use crate::ai_proposals::{propose, ProposalOp, WriteScope};
+        use crate::ai_proposals::{propose, ProposalOp};
         if scope.writes == Writes::Off {
             return Err("accessDenied");
         }
         if self.proposed >= PROPOSALS_PER_TURN {
             return Err("tooManyProposals");
         }
-        let notes = scope
-            .note_ids
-            .iter()
-            .filter_map(|id| crate::index::note_by_id(conn, root, id).ok())
-            .filter_map(|note| relative_path(root, &note))
-            .collect();
-        let mut write = WriteScope {
-            vault: scope.writes == Writes::Vault,
-            notes,
-            folders: scope.folders.clone(),
-        };
+        let mut write = write_scope(conn, root, scope);
         let text = |key: &str| string_arg(args, key).map(str::to_owned);
         let content = |key: &str| {
             args.get(key)
@@ -480,6 +585,10 @@ impl ToolBudget {
             return json!({"error": "budgetExceeded"});
         }
         self.calls += 1;
+        if crate::ai_proposals::tool_policy_of(name).is_some() {
+            let reply = self.propose_generic(conn, root, scope, name, args);
+            return self.bounded(reply);
+        }
         let outcome = if PANEL_WRITE_TOOLS.contains(&name) {
             self.propose(conn, root, scope, name, args)
         } else {
@@ -489,8 +598,12 @@ impl ToolBudget {
             Ok(value) => value,
             Err(code) => refusal(root, scope, code, name, args),
         };
-        // Reserve space for the citation field added by the turn engine and
-        // for a bounded error result when the remaining budget is exhausted.
+        self.bounded(result)
+    }
+
+    /// The result, or `budgetExceeded` when it no longer fits. Space is reserved for the
+    /// citation field the turn engine adds.
+    fn bounded(&mut self, result: Value) -> Value {
         let size = result.to_string().chars().count().saturating_add(64);
         if self.result_chars.saturating_add(size) > 60_000 {
             self.result_chars = 60_000;
@@ -841,13 +954,39 @@ fn run_tool(
             indexed_note(conn, root, scope, string_arg(&version, "path")?)?;
             Ok(version)
         }
-        "list_databases" => {
+        "list_databases" | "list_archive" | "list_workshops" | "read_workshop" | "read_story" => {
             if !scope.search_enabled {
                 return Err("accessDenied");
             }
             crate::tool_set::domain_read(root, name, args)
         }
-        "read_database" | "query_database" => {
+        "find_orphans" | "list_unresolved_links" | "list_templates" | "read_attachment" => {
+            if !scope.search_enabled {
+                return Err("accessDenied");
+            }
+            let mut result = crate::tool_set::extra_read(root, name, args)?;
+            if let Some(object) = result.as_object_mut() {
+                // An image goes to the model as content in the MCP server; here only its
+                // description is returned, and a file is too large for one answer past 30 KiB.
+                if object.remove(crate::mcp::EXTRA_CONTENT).is_some() {
+                    object.insert("imageOmitted".into(), json!(true));
+                }
+                if object
+                    .get("data")
+                    .and_then(Value::as_str)
+                    .is_some_and(|data| data.len() > 40_000)
+                {
+                    return Err("resultTooLarge");
+                }
+            }
+            Ok(result)
+        }
+        "list_attachments" => {
+            crate::tool_set::validate_fields(args, &["id"], &[])?;
+            let (note, _) = indexed_note(conn, root, scope, string_arg(args, "id")?)?;
+            crate::tool_set::extra_read(root, name, &json!({"id": note.id}))
+        }
+        "read_database" | "read_database_guide" | "query_database" => {
             if !database_in_scope(root, scope, string_arg(args, "databaseId")?) {
                 return Err("accessDenied");
             }
@@ -1068,10 +1207,16 @@ mod tests {
         );
         assert_eq!(list["versions"][0]["reason"], "ai-edit");
         let wide = scoped("folder", true);
-        for name in ["restore_version", "restore_item", "open_in_amby"] {
+        // Writes are off: a write tool answers like a typed one, and a tool the panel does not
+        // have is unknown.
+        for (name, error) in [
+            ("restore_version", "accessDenied"),
+            ("restore_item", "accessDenied"),
+            ("open_in_amby", "unknownTool"),
+        ] {
             assert_eq!(
                 call(&conn, &root, &wide, name, json!({}))["error"],
-                "unknownTool",
+                error,
                 "{name}"
             );
         }
@@ -1486,42 +1631,43 @@ mod tests {
                 .map(|(name, _, _)| name)
                 .collect()
         };
+        // Without search: the reads inside the notes the user chose, found from the shared set.
         assert_eq!(
             names(false),
             [
                 "read_note",
                 "get_links",
+                "get_properties",
                 "get_outline",
                 "read_section",
-                "get_properties",
-                "get_note_info",
                 "list_versions",
                 "read_version",
+                "get_note_info",
+                "list_attachments",
                 "read_database",
+                "read_database_guide",
                 "query_database"
             ]
         );
-        assert_eq!(
-            names(true),
-            [
-                "read_note",
-                "get_links",
-                "search_notes",
-                "list_folder",
-                "list_tags",
-                "get_outline",
-                "read_section",
-                "get_properties",
-                "get_note_info",
-                "list_versions",
-                "read_version",
-                "read_database",
-                "query_database",
-                "list_databases"
-            ]
-        );
+        // With search: every read tool of the shared set but the listed exceptions.
+        let shared: Vec<String> = crate::tool_set::read_definitions()
+            .iter()
+            .filter_map(|tool| tool["name"].as_str().map(str::to_owned))
+            .filter(|name| !PANEL_EXCEPTIONS.iter().any(|(skipped, _)| skipped == name))
+            .collect();
+        assert_eq!(names(true), shared);
+        for wide in [
+            "search_notes",
+            "list_folder",
+            "list_tags",
+            "find_orphans",
+            "list_databases",
+        ] {
+            assert!(names(true).iter().any(|name| name == wide), "{wide}");
+            assert!(!names(false).iter().any(|name| name == wide), "{wide}");
+        }
         let mcp = panel_mcp_definitions(true);
-        assert_eq!(mcp.len(), 14);
+        assert_eq!(mcp.len(), shared.len());
         for tool in &mcp {
             assert_eq!(tool["annotations"]["readOnlyHint"], true);
             assert_eq!(tool["annotations"]["destructiveHint"], false);
@@ -1531,6 +1677,55 @@ mod tests {
             assert_eq!(shared["description"], description);
             assert_eq!(shared["inputSchema"], schema);
         }
+    }
+
+    #[test]
+    fn a_generic_write_tool_creates_a_proposal_and_the_approval_mode_decides_when_it_applies() {
+        let (root, conn) = panel_vault("panel-generic");
+        let scope = ToolScope {
+            writes: Writes::Vault,
+            ..scoped("folder", true)
+        };
+        let args = json!({"path":"folder/a.md","content":"# One\nnew\n"});
+        let before = fs::read(root.join("folder/a.md")).unwrap();
+        for (approval, status) in [
+            (Approval::Manual, "pending"),
+            (Approval::Auto, "applied"),
+            (Approval::Turbo, "applied"),
+        ] {
+            let mut budget = ToolBudget {
+                approval,
+                ..ToolBudget::default()
+            };
+            let reply = budget.execute(&conn, &root, &scope, "write_note", &args);
+            assert_eq!(reply["status"], status, "{approval:?}: {reply}");
+            assert_eq!(budget.take_proposals().len(), 1);
+        }
+        // Nothing was written by proposing.
+        assert_eq!(fs::read(root.join("folder/a.md")).unwrap(), before);
+        // A tool that always waits does so in every mode, and the budget counts it.
+        let mut budget = ToolBudget {
+            approval: Approval::Turbo,
+            ..ToolBudget::default()
+        };
+        let reply = budget.execute(&conn, &root, &scope, "recover_operations", &json!({}));
+        assert_eq!(reply["status"], "pending", "{reply}");
+        // Without the write switch the tool is refused, and so is a note outside the context.
+        let reading = scoped("folder", true);
+        assert_eq!(
+            ToolBudget::default().execute(&conn, &root, &reading, "write_note", &args)["error"],
+            "accessDenied"
+        );
+        let context = ToolScope {
+            writes: Writes::Context,
+            ..scoped("folder", false)
+        };
+        let outside = json!({"path":"b.md","content":"x"});
+        assert_eq!(
+            ToolBudget::default().execute(&conn, &root, &context, "write_note", &outside)["error"],
+            "outsideWriteScope"
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 
     /// docs/road/agent-tasks.md, step 3: a row shows titles of related notes only in reach.
