@@ -752,3 +752,248 @@ fn the_guide_says_when_an_option_may_be_added_and_when_a_key_names_a_row() {
         "{text}"
     );
 }
+
+/// The MCP tool calls shown in the guide: inline code spans of the form `tool_name(...)`.
+fn mcp_spans(text: &str) -> Vec<String> {
+    text.lines()
+        .flat_map(|line| line.split('`').skip(1).step_by(2))
+        .filter(|span| !span.starts_with("amby ") && span.contains('('))
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn an_english_board_includes_matching_mcp_tools() {
+    let text = render("Notes", &english());
+    assert_clean(&text);
+    let calls = mcp_spans(&text);
+    for expected in [
+        r#"read_database_guide(databaseId:"DB1")"#,
+        "edit_section(path, heading, check:[N])",
+        r#"query_database(databaseId:"DB1", where:[{property:"Status", value:"To Do"}])"#,
+        "read_note(id)",
+        r#"set_database_value(databaseId:"DB1", noteId:"HANDLE", propertyId:"Status", value:"In Progress", expectedValue:"To Do")"#,
+        "append_note(path, content)",
+        r#"create_database_row(databaseId:"DB1", title:"TITLE")"#,
+        r#"set_database_value(databaseId:"DB1", noteId:"HANDLE", propertyId:"Status", value:"Review", expectedValue:"In Progress")"#,
+        r#"add_database_option(databaseId:"DB1", propertyId, name, expectedRevision)"#,
+        r#"add_database_property(databaseId:"DB1", name, propertyType, expectedRevision)"#,
+    ] {
+        assert!(calls.contains(&expected.to_owned()), "{expected}:\n{text}");
+    }
+    assert!(
+        calls.iter().all(|c| !c.contains("\"Done\"")),
+        "never sets Done over MCP: {text}"
+    );
+    for needle in [
+        "`expectedValue`",
+        "`dryRun:true`",
+        "`duplicate:true`",
+        "`values:[{property, value}]`",
+        "`template`",
+        "`read_database`",
+    ] {
+        assert!(text.contains(needle), "{needle}:\n{text}");
+    }
+    assert!(!text.contains("also:["), "{text}");
+    assert!(!text.contains("onlyIf"), "{text}");
+}
+
+#[test]
+fn a_session_property_adds_mcp_also_and_only_if_guards() {
+    for name in ["Session", "Сессия"] {
+        let text = render("Notes", &with_session(name));
+        assert_clean(&text);
+        let calls = mcp_spans(&text);
+        assert!(
+            calls.contains(&format!(
+                r#"set_database_value(databaseId:"DB1", noteId:"HANDLE", propertyId:"Status", value:"In Progress", expectedValue:"To Do", also:[{{property:"{name}", value:"AGENT"}}])"#
+            )),
+            "{name}:\n{text}"
+        );
+        assert!(
+            calls.contains(&format!(
+                r#"append_note(path, content, database:"DB1", onlyIf:[{{property:"{name}", value:"AGENT"}}])"#
+            )),
+            "{name}:\n{text}"
+        );
+        assert!(
+            calls.contains(&format!(
+                r#"set_database_value(databaseId:"DB1", noteId:"HANDLE", propertyId:"Status", value:"Review", expectedValue:"In Progress", onlyIf:[{{property:"{name}", value:"AGENT"}}])"#
+            )),
+            "{name}:\n{text}"
+        );
+        assert!(text.contains("(over MCP, `onlyIf`)"), "{text}");
+    }
+    // Doubled session name falls back to its ID in MCP calls too.
+    let mut properties = vec![workflow([
+        "Status",
+        "To Do",
+        "In Progress",
+        "Review",
+        "Done",
+    ])];
+    properties.push(text_property("p-s1", "Session"));
+    properties.push(text_property("p-s2", "session"));
+    let text = render(
+        "V",
+        &manifest("T", properties, vec![board_view("v", "p-status")]),
+    );
+    assert_clean(&text);
+    let calls = mcp_spans(&text);
+    assert!(
+        calls
+            .iter()
+            .any(|c| c.contains(r#"also:[{property:"p-s1", value:"AGENT"}]"#)),
+        "{text}"
+    );
+    assert!(
+        calls
+            .iter()
+            .any(|c| c.contains(r#"database:"DB1", onlyIf:[{property:"p-s1", value:"AGENT"}]"#)),
+        "{text}"
+    );
+}
+
+#[test]
+fn mcp_tools_follow_general_missing_role_russian_and_hostile_variants() {
+    // General database without a workflow.
+    let general = render("Vault", &plain_database());
+    assert_clean(&general);
+    let calls = mcp_spans(&general);
+    assert!(
+        calls.contains(&r#"query_database(databaseId:"DB1")"#.to_owned()),
+        "{general}"
+    );
+    assert!(
+        calls.contains(
+            &r#"set_database_value(databaseId:"DB1", noteId:"HANDLE", propertyId:"NAME", value:"VALUE", expectedValue:"OLD")"#
+                .to_owned()
+        ),
+        "{general}"
+    );
+    assert!(!general.contains("onlyIf"), "{general}");
+
+    // Russian board names stay in MCP calls, never setting Done.
+    let russian = manifest(
+        "Задачи",
+        vec![workflow([
+            "Статус",
+            "К выполнению",
+            "В работе",
+            "На проверке",
+            "Готово",
+        ])],
+        vec![board_view("v-board", "p-status")],
+    );
+    let text = render("Заметки", &russian);
+    assert_clean(&text);
+    let calls = mcp_spans(&text);
+    assert!(calls.contains(
+        &r#"query_database(databaseId:"DB1", where:[{property:"Статус", value:"К выполнению"}])"#
+            .to_owned()
+    ));
+    assert!(calls.contains(
+        &r#"set_database_value(databaseId:"DB1", noteId:"HANDLE", propertyId:"Статус", value:"В работе", expectedValue:"К выполнению")"#
+            .to_owned()
+    ));
+    assert!(calls.contains(
+        &r#"set_database_value(databaseId:"DB1", noteId:"HANDLE", propertyId:"Статус", value:"На проверке", expectedValue:"В работе")"#
+            .to_owned()
+    ));
+    assert!(calls.iter().all(|c| !c.contains("Готово")), "{text}");
+
+    // Hostile names use safe IDs in MCP calls too.
+    let hostile = manifest(
+        "Evil`\n# Heading",
+        vec![property(
+            "status",
+            "p-status",
+            "Sta\"tus`\n# x",
+            vec![
+                option("o-todo", "To=Do", Some("notStarted")),
+                option("o-work", "Work \"now\"", Some("inProgress")),
+                option("o-review", "Check`s", Some("inProgress")),
+                option("o-done", "$Done%", Some("done")),
+            ],
+        )],
+        vec![board_view("v", "p-status")],
+    );
+    let text = render("Vault", &hostile);
+    assert_clean(&text);
+    let calls = mcp_spans(&text);
+    for call in &calls {
+        for bad in ['$', '%', '\\', '!', '\n', '\''] {
+            assert!(!call.contains(bad), "{bad:?} in {call}");
+        }
+    }
+    assert!(
+        calls.contains(
+            &r#"query_database(databaseId:"DB1", where:[{property:"p-status", value:"o-todo"}])"#
+                .to_owned()
+        ),
+        "{text}"
+    );
+    assert!(
+        calls.contains(
+            &r#"set_database_value(databaseId:"DB1", noteId:"HANDLE", propertyId:"p-status", value:"o-work", expectedValue:"o-todo")"#
+                .to_owned()
+        ),
+        "{text}"
+    );
+    assert!(
+        calls.contains(
+            &r#"set_database_value(databaseId:"DB1", noteId:"HANDLE", propertyId:"p-status", value:"o-review", expectedValue:"o-work")"#
+                .to_owned()
+        ),
+        "{text}"
+    );
+    assert!(calls.iter().all(|c| !c.contains("o-done")), "{text}");
+
+    // Missing start role: no where clause, take guards with OLD, review guards with working.
+    let no_start = manifest(
+        "D",
+        vec![property(
+            "status",
+            "p-status",
+            "State",
+            vec![
+                option("a", "Doing", Some("inProgress")),
+                option("b", "Checking", Some("inProgress")),
+            ],
+        )],
+        vec![],
+    );
+    let text = render("V", &no_start);
+    assert_clean(&text);
+    let calls = mcp_spans(&text);
+    assert!(
+        calls.contains(&r#"query_database(databaseId:"DB1")"#.to_owned()),
+        "{text}"
+    );
+    assert!(
+        calls.contains(
+            &r#"set_database_value(databaseId:"DB1", noteId:"HANDLE", propertyId:"State", value:"Doing", expectedValue:"OLD")"#
+                .to_owned()
+        ),
+        "{text}"
+    );
+    assert!(
+        calls.contains(
+            &r#"set_database_value(databaseId:"DB1", noteId:"HANDLE", propertyId:"State", value:"Checking", expectedValue:"Doing")"#
+                .to_owned()
+        ),
+        "{text}"
+    );
+
+    // Truncated choice list points to read_database over MCP too.
+    let many: Vec<_> = (0..6)
+        .map(|n| property("select", &format!("p-{n}"), &format!("P{n}"), vec![]))
+        .collect();
+    let text = render("V", &manifest("Big", many, vec![]));
+    assert_clean(&text);
+    assert!(
+        mcp_spans(&text).contains(&r#"read_database(databaseId:"DB1")"#.to_owned()),
+        "{text}"
+    );
+}
