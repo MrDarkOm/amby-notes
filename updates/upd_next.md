@@ -58,6 +58,7 @@
 - The write dispatch of the MCP tools moved from the CLI crate into `amby-core` (`tool_set::call_write`), so the CLI, `amby mcp` and the desktop call the same code; the CLI waits for a busy vault through its own `WriteHost`.
 - The parity test now covers a third surface: every MCP tool must be a panel tool or a listed `PANEL_EXCEPTIONS` row, and a new write tool needs a row in the panel's approval table (`ai_proposals/tool.rs`).
 - The panel instructions for Claude Code and Codex name tools generically instead of listing them.
+- The native board test verifies that cards with no stored Status count and appear in the default lane without rewriting their notes.
 
 ## AI panel and tools
 
