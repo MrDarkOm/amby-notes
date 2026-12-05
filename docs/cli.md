@@ -292,6 +292,37 @@ The normal conflict flow protects unsaved edits. A conflicting `write` returns
 `revisionConflict` so the caller can read the latest bytes and retry; `append`
 [repeats itself](#several-commands-at-once).
 
+## Workspace modules
+
+`amby modules` opens a checkbox list when both input and output are terminals.
+Use ↑/↓ or j/k to move, Space to toggle and Enter to review the pending
+changes. Press Enter again to save, or Esc or q to cancel. A nonempty
+`NO_COLOR` disables the terminal styling.
+
+When redirected, the command prints tab-separated ID, checkbox, name,
+prerequisites and dependents. `amby modules --json` returns the same
+`modules` data as the MCP and AI panel's `list_modules` tool. Each entry
+contains `id`, `name`, `description`, `enabled`, `requires` and `requiredBy`.
+
+```sh
+amby modules --json
+amby modules enable creative daily --dry-run --json
+amby modules enable creative daily
+amby modules disable databases --with-dependents
+```
+
+Names in either UI language and short or canonical IDs match
+case-insensitively. Enabling Creative Studio also enables Databases.
+Disabling Databases while Creative Studio is selected returns
+`moduleRequired` with its dependent IDs unless you include the dependent
+modules in the command or pass `--with-dependents`. Use `--dry-run` to
+inspect the whole change without writing.
+
+The command changes the running preset in the selected workspace. With
+the workspace open in Amby, it sends the change to the desktop. With the
+workspace closed, an older workspace without the own-preset marker must be
+opened and updated by Amby before the CLI can change it.
+
 ## Templates and daily notes
 
 ```sh

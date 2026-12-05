@@ -65,7 +65,11 @@ impl ToolHost for VaultHost {
         tools.push(amby_core::ai_tools::list_tags_definition());
         tools.push(mcp_tools::get_properties_definition());
         let modules = amby_core::vault_tools::modules::Modules::read(&self.root).ok();
-        let enabled = |module| modules.is_some_and(|modules| modules.includes(module));
+        let enabled = |module| {
+            modules
+                .as_ref()
+                .is_some_and(|modules| modules.includes(module))
+        };
         let offered = |tool: &Value| {
             tool["name"]
                 .as_str()

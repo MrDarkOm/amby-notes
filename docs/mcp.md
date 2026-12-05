@@ -29,6 +29,7 @@ versions.
 | `read_attachment`                       | `path`                                                                                                                                            |
 | `list_templates`                        | None                                                                                                                                              |
 | `list_archive`                          | None                                                                                                                                              |
+| `list_modules`                          | None                                                                                                                                              |
 | `list_databases`                        | None                                                                                                                                              |
 | `read_database`                         | `databaseId`                                                                                                                                      |
 | `read_database_guide`                   | `databaseId`                                                                                                                                      |
@@ -218,6 +219,12 @@ one). The server checks them about once a second and sends
 created again, whoever changed it.
 
 ## Workspace modules
+
+`list_modules` returns the same read-only catalogue as `amby modules --json`,
+including each module's canonical ID, enabled state, prerequisites and
+dependents. It is also available in the desktop AI panel. Ask the person
+before changing their workspace setup. They can do so in Settings → Modules
+or with `amby modules enable/disable`.
 
 Database and workshop tools are listed only while their workspace modules are
 enabled. Workshop tools require both Creative and Databases. A Standard

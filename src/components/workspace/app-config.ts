@@ -16,6 +16,7 @@ import {
   loadVaultJSON,
   saveGlobalJSON,
   saveVaultJSON,
+  settingsRepository,
   vaultFileMissing,
 } from "@/lib/storage"
 import { errorType, logger } from "@/lib/logger"
@@ -51,6 +52,8 @@ import {
   applyProfileToWorkspace,
   PRESET_MIGRATION_VERSION,
   readWorkspaceModuleConfig,
+  toCanonicalModuleId,
+  toShortModuleId,
   STANDARD_CATALOG_REVISION,
   type WorkspaceProfileState,
 } from "@/lib/modules"
@@ -907,10 +910,15 @@ export async function loadWorkspaceConfig(): Promise<WorkspaceConfig> {
       enabledModules: baseConfig.enabledModules,
       moduleSettings: baseConfig.moduleSettings,
     }
-    await saveVaultJSON(WORKSPACE_FILE, cfg, generation)
-    return cfg
+    if (await settingsRepository.compareWriteWorkspaceConfig(null, cfg, generation)) {
+      return cfg
+    }
   }
   const d = await loadVaultJSON<Partial<WorkspaceConfig>>(WORKSPACE_FILE, {})
+  return normalizeWorkspaceConfig(d)
+}
+
+function normalizeWorkspaceConfig(d: Partial<WorkspaceConfig>): WorkspaceConfig {
   const config = readWorkspaceModuleConfig(d)
   const result: WorkspaceConfig = {
     schemaVersion: typeof d.schemaVersion === "number" ? d.schemaVersion : WORKSPACE_SCHEMA_VERSION,
@@ -933,64 +941,102 @@ export async function loadWorkspaceConfig(): Promise<WorkspaceConfig> {
   return result
 }
 
-export function saveWorkspaceConfigPatch(patch: Partial<WorkspaceConfig>): Promise<void> {
+function decodeWorkspaceConfig(raw: string): Partial<WorkspaceConfig> {
+  const value: unknown = JSON.parse(raw.replace(/^\uFEFF/, ""))
+  if (!isRecord(value)) throw new Error("moduleSettingsUnavailable")
+  return value
+}
+
+/** Read-only reload for watcher events, including removal and malformed external edits. */
+export async function readExistingWorkspaceConfig(): Promise<WorkspaceConfig | null> {
+  const raw = await settingsRepository.readVaultRaw(WORKSPACE_FILE)
+  return raw === null ? null : normalizeWorkspaceConfig(decodeWorkspaceConfig(raw))
+}
+
+type WorkspaceConfigPatch = Partial<Omit<WorkspaceConfig, "layout">> & {
+  layout?: Partial<LayoutConfig>
+  moduleSwitch?: { id: string; enabled: boolean }
+}
+
+function queueWorkspaceUpdate(
+  update: (raw: Partial<WorkspaceConfig>) => Partial<WorkspaceConfig>,
+): Promise<void> {
   const generation = writeGeneration()
   const write = async () => {
-    const cur = await loadWorkspaceConfig()
-    await saveVaultJSON(
-      WORKSPACE_FILE,
-      {
-        ...cur,
-        ...patch,
-        profile: patch.profile
-          ? {
-              ...patch.profile,
-              catalogRevision:
-                patch.profile.catalogRevision ??
-                cur.profile?.catalogRevision ??
-                STANDARD_CATALOG_REVISION,
-            }
-          : cur.profile,
-        schemaVersion: WORKSPACE_SCHEMA_VERSION,
-      },
-      generation,
-    )
+    let raw = await settingsRepository.readVaultRaw(WORKSPACE_FILE)
+    if (raw === null) {
+      await loadWorkspaceConfig()
+      raw = await settingsRepository.readVaultRaw(WORKSPACE_FILE)
+    }
+    if (raw === null) throw new Error("mutationConflict")
+    const current = decodeWorkspaceConfig(raw)
+    const next = { ...current, ...update(current), schemaVersion: WORKSPACE_SCHEMA_VERSION }
+    if (!(await settingsRepository.compareWriteWorkspaceConfig(raw, next, generation))) {
+      throw new Error("mutationConflict")
+    }
   }
   const next = workspaceConfigWriteChain.then(write, write)
-  workspaceConfigWriteChain = next.catch((err) => {
-    emitSettingsSaveError(WORKSPACE_FILE, err)
-  })
+  workspaceConfigWriteChain = next.catch((err) => emitSettingsSaveError(WORKSPACE_FILE, err))
   return next
 }
 
-/**
- * Records which preset runs and with which modules in the vault's own file, beside its list of
- * presets. The settings window reads the active preset from there, so what the app runs and what
- * the settings show cannot drift apart. The rest of the layout is left as it is.
- */
+function moduleSwitchPatch(
+  current: Partial<WorkspaceConfig>,
+  switchChange: NonNullable<WorkspaceConfigPatch["moduleSwitch"]>,
+): Partial<WorkspaceConfig> {
+  const saved = readWorkspaceModuleConfig(current).enabledModules
+  const id = toCanonicalModuleId(switchChange.id)
+  const enabledModules = switchChange.enabled
+    ? [...new Set([...saved, id])]
+    : saved.filter((module) => module !== id)
+  const activePresetId = current.layout?.activePresetId
+  return {
+    enabledModules,
+    layout: { ...EMPTY_LAYOUT, ...current.layout, activeModules: enabledModules },
+    ...(current.customPresets
+      ? {
+          customPresets: current.customPresets.map((preset) =>
+            preset.id === activePresetId
+              ? { ...preset, activeModules: enabledModules.map(toShortModuleId) }
+              : preset,
+          ),
+        }
+      : {}),
+  }
+}
+
+export function saveWorkspaceConfigPatch({
+  moduleSwitch,
+  ...patch
+}: WorkspaceConfigPatch): Promise<void> {
+  return queueWorkspaceUpdate((current) => ({
+    ...patch,
+    layout: { ...EMPTY_LAYOUT, ...current.layout, ...patch.layout },
+    ...(patch.profile
+      ? {
+          profile: {
+            ...current.profile,
+            ...patch.profile,
+            catalogRevision:
+              patch.profile.catalogRevision ??
+              current.profile?.catalogRevision ??
+              STANDARD_CATALOG_REVISION,
+          },
+        }
+      : {}),
+    ...(moduleSwitch ? moduleSwitchPatch(current, moduleSwitch) : {}),
+  }))
+}
+
+/** Record the running preset and its switches as part of an explicit preset or module action. */
 export function saveWorkspaceActivePreset(
   activePresetId: string,
   activeModules: string[],
 ): Promise<void> {
-  const generation = writeGeneration()
-  const write = async () => {
-    const cur = await loadWorkspaceConfig()
-    await saveVaultJSON(
-      WORKSPACE_FILE,
-      {
-        ...cur,
-        enabledModules: activeModules,
-        layout: { ...cur.layout, activePresetId, activeModules },
-        schemaVersion: WORKSPACE_SCHEMA_VERSION,
-      },
-      generation,
-    )
-  }
-  const next = workspaceConfigWriteChain.then(write, write)
-  workspaceConfigWriteChain = next.catch((err) => {
-    emitSettingsSaveError(WORKSPACE_FILE, err)
-  })
-  return next
+  return queueWorkspaceUpdate((current) => ({
+    enabledModules: activeModules,
+    layout: { ...EMPTY_LAYOUT, ...current.layout, activePresetId, activeModules },
+  }))
 }
 
 // ── Per-vault: session.json (requires an open vault) ─────────────────────────
@@ -1107,7 +1153,15 @@ export async function saveLayout(
   layout: LayoutConfig,
 ): Promise<void> {
   if (scope === "workspace" && hasVault) {
-    await saveWorkspaceConfigPatch({ layout })
+    // Dock edits never republish module switches from renderer state.
+    await queueWorkspaceUpdate((current) => ({
+      layout: {
+        ...EMPTY_LAYOUT,
+        ...current.layout,
+        buttons: layout.buttons,
+        activeBySide: layout.activeBySide,
+      },
+    }))
     return
   }
   await saveSettingsPatch({ layout })

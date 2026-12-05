@@ -239,6 +239,29 @@ fn spawn_cli_write_probe(root: std::path::PathBuf, binary: std::ffi::OsString) {
                             "Expected doctor to see the active desktop lease: {diagnosis}"
                         )));
                     }
+                    let modules = cli(&["modules", "enable", "daily"])?;
+                    if modules["enabled"] != serde_json::json!(["amby.daily"]) {
+                        return Err(std::io::Error::other(format!(
+                            "Expected module change: {modules}"
+                        )));
+                    }
+                    let workspace = vault.join(".amby/workspace.json");
+                    let mut config: serde_json::Value =
+                        serde_json::from_slice(&fs::read(&workspace)?)?;
+                    if config["opaque"] != 42
+                        || config["customPresets"][0]["activeModules"]
+                            != serde_json::json!(["databases", "creative", "daily"])
+                    {
+                        return Err(std::io::Error::other(format!(
+                            "Expected updated own preset: {config}"
+                        )));
+                    }
+                    config["externalProbe"] = true.into();
+                    amby_core::atomic_fs::atomic_write_bytes(
+                        &workspace,
+                        &serde_json::to_vec(&config)?,
+                    )
+                    .map_err(std::io::Error::other)?;
                     for args in [
                         &["rename", "CLI external.md", "CLI renamed"][..],
                         &["move", "CLI renamed.md", "Destination"][..],

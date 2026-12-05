@@ -44,6 +44,7 @@ import {
 import {
   loadSettings,
   loadWorkspaceConfig,
+  readExistingWorkspaceConfig,
   saveSettingsPatch,
   saveWorkspaceConfigPatch,
   type AiSettings,
@@ -52,6 +53,7 @@ import { ModelsManager } from "../models-manager"
 import { ConnectionsManager } from "../ai/connections-manager"
 import { projectAiConnections, type AiConnectionsSettings } from "../ai/connections"
 import { isModuleAvailable, MODULE_REGISTRY, type ModuleDef } from "../modules"
+import { onWorkspaceConfigChanged } from "../workspace-config-events"
 import { useSettingsStore } from "../use-settings-store"
 import { CreativeSettings } from "../creative/creative-settings"
 import { DailyModuleSettings, TemplatesModuleSettings } from "../note-modules/note-modules-settings"
@@ -433,10 +435,6 @@ export function ModulesTab({
           cfg?.customPresets && Array.isArray(cfg.customPresets) ? cfg.customPresets : []
         const tidy = presetsList.map(dropUnknownPresetModules)
         setCustomPresets(tidy)
-        // Persist the cleaned lists so a preset stops promising modules that no longer exist.
-        if (tidy.some((preset, index) => preset !== presetsList[index])) {
-          void saveWorkspaceConfigPatch({ customPresets: tidy })
-        }
 
         // A vault always runs a preset of the person's own (the main window migrates it on open;
         // this covers a file that still names a built-in when the section opens directly).
@@ -473,8 +471,15 @@ export function ModulesTab({
       // is not touched.
       .catch(() => {})
 
+    const stopReload = onWorkspaceConfigChanged(async () => {
+      const current = await readExistingWorkspaceConfig()
+      if (!mounted || !current) return
+      setCustomPresets(current.customPresets.map(dropUnknownPresetModules))
+      if (current.layout.activePresetId) setActivePresetId(current.layout.activePresetId)
+    })
     return () => {
       mounted = false
+      stopReload()
     }
   }, [])
 
@@ -511,8 +516,6 @@ export function ModulesTab({
 
   const handleApplyActualToggle = async (modId: string, nextEnabled: boolean) => {
     const shortId = toShortModuleId(modId)
-    onModuleEnabledChange(shortId, nextEnabled)
-
     const nextModules = nextEnabled
       ? Array.from(new Set([...activeModules.map(toShortModuleId), shortId]))
       : activeModules.map(toShortModuleId).filter((id) => id !== shortId)
@@ -527,12 +530,20 @@ export function ModulesTab({
           }
         : p,
     )
+    try {
+      await saveWorkspaceConfigPatch({
+        presetMigrationVersion: PRESET_MIGRATION_VERSION,
+        customPresets: updated,
+        enabledModules: nextModules.map(toCanonicalModuleId),
+        layout: { activePresetId, activeModules: nextModules.map(toCanonicalModuleId) },
+        moduleSwitch: { id: shortId, enabled: nextEnabled },
+      })
+    } catch {
+      // The settings repository already reported the conflict or failed save.
+      return
+    }
     setCustomPresets(updated)
-    await saveWorkspaceConfigPatch({
-      presetMigrationVersion: PRESET_MIGRATION_VERSION,
-      customPresets: updated,
-      enabledModules: nextModules.map(toCanonicalModuleId),
-    })
+    onModuleEnabledChange(shortId, nextEnabled)
     onPresetChange?.(activePresetId)
   }
 

@@ -81,7 +81,8 @@ pub fn read_reach(name: &str) -> ReadReach {
         | "read_database"
         | "query_database"
         | "read_database_guide"
-        | "list_attachments" => ReadReach::Context,
+        | "list_attachments"
+        | "list_modules" => ReadReach::Context,
         _ => ReadReach::Search,
     }
 }
@@ -123,7 +124,12 @@ fn module_filter(
     let known = root.is_some();
     move |module| match module {
         None => true,
-        Some(module) => !known || modules.is_some_and(|modules| modules.includes(module)),
+        Some(module) => {
+            !known
+                || modules
+                    .as_ref()
+                    .is_some_and(|modules| modules.includes(module))
+        }
     }
 }
 
@@ -954,6 +960,7 @@ fn run_tool(
             indexed_note(conn, root, scope, string_arg(&version, "path")?)?;
             Ok(version)
         }
+        "list_modules" => crate::tool_set::domain_read(root, name, args),
         "list_databases" | "list_archive" | "list_workshops" | "read_workshop" | "read_story" => {
             if !scope.search_enabled {
                 return Err("accessDenied");
@@ -1631,7 +1638,7 @@ mod tests {
                 .map(|(name, _, _)| name)
                 .collect()
         };
-        // Without search: the reads inside the notes the user chose, found from the shared set.
+        // Without search: contextual reads and workspace module status.
         assert_eq!(
             names(false),
             [
@@ -1644,6 +1651,7 @@ mod tests {
                 "read_version",
                 "get_note_info",
                 "list_attachments",
+                "list_modules",
                 "read_database",
                 "read_database_guide",
                 "query_database"

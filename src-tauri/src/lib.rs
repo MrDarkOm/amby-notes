@@ -306,6 +306,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         app_data::compare_write_app_data,
         app_data::read_vault_meta,
         app_data::write_vault_meta,
+        app_data::compare_write_workspace_config,
         app_data::delete_vault_meta,
         credentials::store_ai_credential,
         credentials::delete_ai_credential,

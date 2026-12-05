@@ -20,6 +20,23 @@ export class SettingsRepository {
     return this.port().compareWriteGlobalRaw(file, expected, contents)
   }
 
+  async compareWriteWorkspaceConfig(
+    expected: string | null,
+    config: unknown,
+    expectedGeneration: number | null,
+  ): Promise<boolean> {
+    let contents = JSON.stringify(config, null, 2)
+    if (expected?.startsWith("\uFEFF")) contents = "\uFEFF" + contents
+    if (expected?.endsWith("\n")) contents += "\n"
+    const crlf = expected?.match(/\r\n/g)?.length ?? 0
+    const lf = expected?.match(/\n/g)?.length ?? 0
+    if (crlf > lf / 2) contents = contents.replace(/\n/g, "\r\n")
+    return (
+      contents === expected ||
+      (await this.port().compareWriteWorkspaceConfig(expected, contents, expectedGeneration))
+    )
+  }
+
   async readVaultRaw(rel: string): Promise<string | null> {
     return this.port().readVaultRaw(rel)
   }
@@ -57,7 +74,7 @@ export class SettingsRepository {
     }
     if (raw === null) return { status: "missing" }
     try {
-      const data = JSON.parse(raw) as T
+      const data = JSON.parse(raw.replace(/^\uFEFF/, "")) as T
       return { status: "found", data }
     } catch (err) {
       return { status: "corrupt", raw, error: String(err) }

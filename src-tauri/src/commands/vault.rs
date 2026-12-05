@@ -333,6 +333,9 @@ pub fn start_vault_watcher(
         // (the self-write records below only keep the renderer from reloading its own saves) and
         // the documented files in `.amby/` (docs/sync-plan.md, Р4, Р10).
         crate::sync::notify_watch_event(&app_handle, &watched_vault, &res);
+        if watcher::workspace_config_changed(&res, &watched_vault, &own_writes, generation) {
+            watcher::emit_workspace_config_changed(&app_handle, generation);
+        }
         let changes = watcher::queue_external_changes(
             res,
             &watched_vault,

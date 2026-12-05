@@ -131,3 +131,19 @@ is final for every request. If the lease is still taken at the deadline, the des
 returned, `--json` has `olderDesktop: true` and the text adds a line that the open Amby may be older
 than the command (English or Russian). No wire format or version changes. One caveat: if someone
 deletes a row that the first try published, between the tries, the repeat makes it again.
+
+## Workspace module changes
+
+`setModules` carries a `change` object with the canonical ID arrays `enable`
+and `disable`, the booleans `withDependents` and `dryRun`, and an optional
+`expectedRevision`. The interactive switcher sends the revision it displayed
+for confirmation. The desktop validates the active canonical vault and applies
+the shared module plan under its mutation gate. The `modules` reply contains
+`enabled`, `disabled`, `dependents` and `dryRun`. The CLI reports a nonempty
+`dependents` array as `moduleRequired`.
+
+If the workspace needs its preset migrated, the desktop requests its ordinary
+renderer migration and waits for the migration journal to finalize before
+applying the change. `workspace:config-changed` carries the vault generation
+to the renderer after a successful change. The filesystem watcher also emits
+the event for external changes to `.amby/workspace.json`.

@@ -24,6 +24,8 @@
 
 ## Command line
 
+- Switch the active workspace’s modules from the terminal, preview dependency changes and see the same switches in Amby, MCP and the AI panel.
+
 - `amby db field add DB NAME --type TYPE [--option NAME]...` adds a field (text, number, checkbox, date, url, select, multi-select or status) to a database, and `amby db option add DB PROPERTY NAME [--color] [--group]` adds one option to a select, multi-select or status field. Both take `--dry-run` and `--json`. A value that is not an option is still refused, so a typo never becomes an option; agents are told to add options only when asked.
 - A row can be named by a short key: give the database a text field called `Key` (or `Ключ`) and use its value wherever a row is named, for example `amby db set Tasks TASK-124 Status Done`. Two equal keys are reported as ambiguous.
 - `amby section NOTE HEADING` can now edit as well as read: `--append`, `--replace`, and `--check N` / `--uncheck N` for checklist items (`--file` or stdin for long text, `--dry-run`, `--occurrence`). Only the changed bytes are written; BOM, header and line endings stay, and a `cli-edit` history version is kept.

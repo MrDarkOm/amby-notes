@@ -45,6 +45,8 @@ const fn both(cli: &'static str, mcp: &'static str) -> Row {
     }
 }
 
+const WORKSPACE_SETUP: &str = "changes the person's workspace setup; agents ask the person";
+
 const fn cli_only(cli: &'static str, reason: &'static str) -> Row {
     Row {
         cli: Some(cli),
@@ -249,6 +251,12 @@ pub const ROWS: &[Row] = &[
     both("bulk move --query", "bulk_move.filter"),
     both("bulk move --dry-run", "bulk_move.dryRun"),
     // Databases.
+    both("modules", "list_modules"),
+    cli_only("modules enable", WORKSPACE_SETUP),
+    cli_only("modules disable", WORKSPACE_SETUP),
+    cli_only("modules enable --dry-run", WORKSPACE_SETUP),
+    cli_only("modules disable --dry-run", WORKSPACE_SETUP),
+    cli_only("modules disable --with-dependents", WORKSPACE_SETUP),
     both("db list", "list_databases"),
     both("db show", "read_database"),
     both("db cat", "read_note"),

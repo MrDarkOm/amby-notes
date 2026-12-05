@@ -10,10 +10,21 @@ vi.mock("./app-config", async (original) => ({
   loadSettings: vi.fn(),
   loadLayout: vi.fn(),
   loadWorkspaceConfig: vi.fn(),
+  readExistingWorkspaceConfig: vi.fn(),
   saveLayout: vi.fn().mockResolvedValue(undefined),
   saveSettingsPatch: vi.fn().mockResolvedValue(undefined),
   saveWorkspaceActivePreset: vi.fn().mockResolvedValue(undefined),
   saveWorkspaceConfigPatch: vi.fn().mockResolvedValue(undefined),
+}))
+let refreshConfig: (() => Promise<void>) | undefined
+vi.mock("./workspace-config-events", () => ({
+  onWorkspaceConfigChanged: (reload: () => Promise<void>) => {
+    refreshConfig = reload
+    return () => {
+      refreshConfig = undefined
+    }
+  },
+  onPresetMigrationRequested: () => () => undefined,
 }))
 vi.mock("@/lib/modules", async (original) => ({
   ...(await original<typeof import("@/lib/modules")>()),
@@ -177,4 +188,38 @@ describe("usePresets", () => {
     expect(ids).not.toContain("databases")
     expect(result.current.activeBySide.left).toBe("files")
   })
+})
+
+it("reloads an externally edited own preset and activates its modules without saving stale state", async () => {
+  vi.mocked(config.loadLayout).mockResolvedValue({
+    activePresetId: "custom-1",
+    buttons: null,
+    activeBySide: null,
+  } as never)
+  vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+    customPresets: [custom],
+    layout: { activePresetId: "custom-1" },
+    enabledModules: ["amby.tags"],
+  } as never)
+  const { result } = renderHook(() => usePresets("/vault"))
+  await waitFor(() => expect(result.current.activeModules).toEqual(["tags"]))
+  const external = { ...custom, label: "Edited", activeModules: ["databases", "creative"] }
+  vi.mocked(config.readExistingWorkspaceConfig).mockResolvedValue({
+    customPresets: [external],
+    layout: { activePresetId: "custom-1" },
+    enabledModules: ["amby.databases", "amby.creative"],
+  } as never)
+  vi.clearAllMocks()
+  await act(async () => await refreshConfig?.())
+  expect(result.current.activeModules).toEqual(["databases", "creative"])
+  expect(result.current.presets[0]).toEqual(external)
+  expect(result.current.activityButtons.map((button) => button.defId)).toContain("databases")
+  expect(result.current.activityButtons.map((button) => button.defId)).not.toContain("tags")
+  expect(modules.moduleHost.syncWithWorkspace).toHaveBeenCalledWith(
+    ["databases", "creative"],
+    "/vault",
+  )
+  expect(config.saveWorkspaceActivePreset).not.toHaveBeenCalled()
+  expect(config.saveWorkspaceConfigPatch).not.toHaveBeenCalled()
+  expect(config.saveLayout).not.toHaveBeenCalled()
 })

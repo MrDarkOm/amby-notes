@@ -286,6 +286,7 @@ pub fn read_vault_meta(
 #[specta::specta]
 pub fn write_vault_meta(
     context: tauri::State<VaultContext>,
+    watcher: tauri::State<crate::watcher::WatcherState>,
     rel: String,
     contents: String,
     expected_generation: Option<u64>,
@@ -297,7 +298,38 @@ pub fn write_vault_meta(
         expected_generation,
         &rel,
         &contents,
+        Some(&watcher),
     )
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn compare_write_workspace_config(
+    context: tauri::State<VaultContext>,
+    watcher: tauri::State<crate::watcher::WatcherState>,
+    expected: Option<String>,
+    contents: String,
+    expected_generation: Option<u64>,
+) -> Result<bool, String> {
+    let _guard = context.mutation_gate.lock_or_recover();
+    refuse_stale_generation(|| context.generation(), expected_generation)?;
+    let root = context.root()?;
+    let path = root.join(".amby/workspace.json");
+    let own_write = watcher.self_writes.prepare_write([(
+        &path,
+        crate::watcher::fingerprint_for_bytes(contents.as_bytes()),
+    )]);
+    let result = amby_core::vault_tools::modules::compare_write_workspace(
+        &root,
+        expected.as_deref(),
+        &contents,
+    );
+    if matches!(result, Ok(true)) {
+        watcher.self_writes.confirm_prepared_write(&own_write);
+    } else {
+        watcher.self_writes.cancel_prepared_write(&own_write);
+    }
+    result.map_err(str::to_owned)
 }
 
 #[tauri::command]
@@ -338,12 +370,26 @@ fn write_vault_meta_under_gate(
     expected_generation: Option<u64>,
     rel: &str,
     contents: &str,
+    watcher: Option<&crate::watcher::WatcherState>,
 ) -> Result<(), String> {
     refuse_unknown(vault_meta_name_allowed(rel))?;
     let _guard = gate.lock_or_recover();
     refuse_stale_generation(current_generation, expected_generation)?;
     let path = paths::confine_rel(&root()?, rel)?;
-    write_all(&path, contents)
+    let Some(watcher) = watcher.filter(|_| rel == "workspace.json") else {
+        return write_all(&path, contents);
+    };
+    let own_write = watcher.self_writes.prepare_write([(
+        &path,
+        crate::watcher::fingerprint_for_bytes(contents.as_bytes()),
+    )]);
+    let result = write_all(&path, contents);
+    if result.is_ok() {
+        watcher.self_writes.confirm_prepared_write(&own_write);
+    } else {
+        watcher.self_writes.cancel_prepared_write(&own_write);
+    }
+    result
 }
 
 fn delete_vault_meta_under_gate(
@@ -515,7 +561,8 @@ mod tests {
             || Ok(1),
             None,
             "notes.db",
-            "x"
+            "x",
+            None,
         )
         .is_err());
         assert!(write_vault_meta_under_gate(
@@ -524,7 +571,8 @@ mod tests {
             || Ok(1),
             None,
             "history/manifest.json",
-            "x"
+            "x",
+            None,
         )
         .is_err());
         assert!(!root.join("notes.db").exists());
@@ -546,6 +594,7 @@ mod tests {
             None,
             "workspace.json",
             "{}",
+            None,
         )
         .unwrap();
         assert_eq!(
@@ -570,6 +619,7 @@ mod tests {
             Some(6),
             "workspace.json",
             "{}",
+            None,
         )
         .unwrap_err();
         assert_eq!(err, "vaultGenerationConflict");
@@ -591,6 +641,7 @@ mod tests {
             Some(7),
             "workspace.json",
             "{}",
+            None,
         )
         .unwrap();
         assert!(root.join("workspace.json").exists());
@@ -615,6 +666,7 @@ mod tests {
                     None,
                     "workspace.json",
                     "{}",
+                    None,
                 )
             })
         };

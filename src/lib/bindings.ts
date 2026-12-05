@@ -1823,6 +1823,14 @@ async writeVaultMeta(rel: string, contents: string, expectedGeneration: number |
     else return { status: "error", error: e  as any };
 }
 },
+async compareWriteWorkspaceConfig(expected: string | null, contents: string, expectedGeneration: number | null) : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("compare_write_workspace_config", { expected, contents, expectedGeneration }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async deleteVaultMeta(rel: string, expectedGeneration: number | null) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_vault_meta", { rel, expectedGeneration }) };

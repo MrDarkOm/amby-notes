@@ -10,6 +10,7 @@ pub enum Command {
     VaultUse(PathBuf),
     VaultCurrent,
     Doctor,
+    Modules(Option<(bool, Vec<String>)>),
     List(String),
     Cat(String),
     View(String),
@@ -214,6 +215,7 @@ pub struct Options {
     pub mouse: bool,
     pub file: Option<PathBuf>,
     pub dry_run: bool,
+    pub with_dependents: bool,
     pub write_access: Option<WriteAccess>,
     /// `search` filters.
     pub tags: Vec<String>,
@@ -553,6 +555,7 @@ impl Options {
             Plain => self.plain = true,
             Mouse => self.mouse = true,
             DryRun => self.dry_run = true,
+            WithDependents => self.with_dependents = true,
             Yes => self.yes = true,
             NoLink => self.no_link = true,
             Raw => self.raw = true,
@@ -894,6 +897,13 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 ["vault", "list"] => Ok(VaultList),
                 ["vault", "current"] => Ok(VaultCurrent),
                 ["doctor"] => Ok(Doctor),
+                ["modules"] => Ok(Modules(None)),
+                ["modules", verb @ ("enable" | "disable"), ids @ ..] if !ids.is_empty() => {
+                    Ok(Modules(Some((
+                        *verb == "enable",
+                        ids.iter().map(|id| (*id).into()).collect(),
+                    ))))
+                }
                 ["ls"] => Ok(List(String::new())),
                 ["ls", _] => Ok(List(text(&args[1])?)),
                 ["cat", _] => Ok(Cat(text(&args[1])?)),

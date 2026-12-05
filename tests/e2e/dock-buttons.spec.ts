@@ -125,3 +125,30 @@ test("refresh shows local status and opens sync settings from its menu", async (
   await page.getByRole("menuitem", { name: ru.activityBar.syncSettings, exact: true }).click()
   await expect(page.getByText(ru.sync.errors.unavailable, { exact: true })).toBeVisible()
 })
+
+test("switching a module updates the dock and survives reopening the workspace", async ({
+  page,
+}) => {
+  await seedVault(page, { Note: "Text\n" })
+  const dailyButton = page.locator('[data-activity-button="daily"]')
+  const dailySwitch = page.getByRole("switch", { name: ru.settings.modules.daily, exact: true })
+  const openModules = async () => {
+    await dockButton(page, "settings").click()
+    await page.getByRole("tab", { name: ru.settings.tabs.modules, exact: true }).click()
+  }
+
+  await expect(dailyButton).toHaveCount(0)
+  await openModules()
+  await expect(dailySwitch).toHaveAttribute("aria-checked", "false")
+  await dailySwitch.click()
+  await expect(dailySwitch).toHaveAttribute("aria-checked", "true")
+  await expect(dailyButton).toHaveCount(1)
+
+  await page.reload()
+  await expect(dailyButton).toBeVisible()
+  await openModules()
+  await expect(dailySwitch).toHaveAttribute("aria-checked", "true")
+  await dailySwitch.click()
+  await expect(dailySwitch).toHaveAttribute("aria-checked", "false")
+  await expect(dailyButton).toHaveCount(0)
+})

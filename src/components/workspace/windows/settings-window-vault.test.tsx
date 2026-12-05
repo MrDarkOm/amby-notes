@@ -64,10 +64,10 @@ describe("the generation the settings window knows", () => {
 describe("a settings-window write is bound to the generation it loaded with", () => {
   it("is refused by the backend after the vault was switched, and carries the new one after the switch", async () => {
     const write = vi
-      .spyOn(commands, "writeVaultMeta")
+      .spyOn(commands, "compareWriteWorkspaceConfig")
       .mockResolvedValueOnce({ status: "error", error: "vaultGenerationConflict" })
-      .mockResolvedValue({ status: "ok", data: null })
-    vi.spyOn(commands, "readVaultMeta").mockResolvedValue({ status: "ok", data: null })
+      .mockResolvedValue({ status: "ok", data: true })
+    vi.spyOn(commands, "readVaultMeta").mockResolvedValue({ status: "ok", data: "{}" })
     acceptSettingsGeneration(3)
     await expect(
       saveWorkspaceConfigPatch({ confirmations: { confirmFileDelete: false } }),

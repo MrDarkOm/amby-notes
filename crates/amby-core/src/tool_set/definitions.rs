@@ -65,8 +65,9 @@ type DomainTool = (
     Option<Module>,
 );
 
-pub const DOMAIN_READS: [DomainTool; 8] = [
+pub const DOMAIN_READS: [DomainTool; 9] = [
     ("list_archive", "List up to 100 restorable entries, using paths relative to the vault's archive.", &[], None),
+    ("list_modules", "List workspace modules and their enabled state and dependencies.", &[], None),
     ("list_databases", "List up to 100 databases using their durable IDs.", &[], Some(Module::Databases)),
     ("read_database", "Read the properties, types, options and manifest revision of a database given by ID or name.", &["databaseId"], Some(Module::Databases)),
     ("read_database_guide", "Read the working instructions for an agent that works in a database given by ID or name: its properties, options, rules and the commands for them. The same text as `amby db guide`.", &["databaseId"], Some(Module::Databases)),

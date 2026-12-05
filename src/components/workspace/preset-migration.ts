@@ -78,6 +78,8 @@ export interface PresetMigrationOptions {
   fallbackLayout?: LayoutConfig | null
   /** Vault generation bound to the open vault (null in contexts without generation tracking). */
   generation?: number | null
+  /** A CLI request can adopt an existing custom preset that predates the marker. */
+  adoptUnmarkedOwnPreset?: boolean
   /** Deterministic timestamp override for tests. */
   now?: number
 }
@@ -199,14 +201,22 @@ export async function preflightPresetMigration(
     if (hasMigratedVersion) {
       return { status: "already_completed", migratedPresetId: savedActiveId }
     }
-    return { status: "not_needed", reason: "already_own_preset", activePresetId: savedActiveId }
+    if (!options.adoptUnmarkedOwnPreset) {
+      return { status: "not_needed", reason: "already_own_preset", activePresetId: savedActiveId }
+    }
   }
 
   // If a previous interrupted attempt already captured the original backup, keep that original
   // backup intact and never overwrite it.
   const existingBackup = await settingsRepository.readVaultRaw(PRESET_MIGRATION_BACKUP_FILE)
 
-  const effectiveModules = resolveEffectiveModules(parsed, savedActiveId)
+  const existingPreset = customPresets.find((preset) => preset.id === savedActiveId)
+  const effectiveModules =
+    runsOwnPreset &&
+    !Array.isArray(parsed.enabledModules) &&
+    !Array.isArray(rawLayout?.activeModules)
+      ? [...new Set((existingPreset?.activeModules ?? []).map(toCanonicalModuleId))]
+      : resolveEffectiveModules(parsed, savedActiveId)
   const fallbackPreset = getPreset(savedActiveId)
   const preservedButtons = Array.isArray(rawLayout?.buttons)
     ? (rawLayout.buttons as ActivityButton[])
@@ -227,9 +237,7 @@ export async function preflightPresetMigration(
     layout: preservedButtons ?? [],
     activeBySide: preservedActiveBySide,
   })
-  if (!own) {
-    return { status: "not_needed", reason: "already_own_preset", activePresetId: savedActiveId }
-  }
+  const target = own ?? { activeId: savedActiveId, presets: customPresets, created: false }
 
   const isMinimal =
     savedActiveId === "minimal" || savedActiveId === "simple" || rawProfile?.id === "minimal"
@@ -249,7 +257,7 @@ export async function preflightPresetMigration(
     ...parsed,
     schemaVersion: typeof parsed.schemaVersion === "number" ? parsed.schemaVersion : 1,
     presetMigrationVersion: PRESET_MIGRATION_VERSION,
-    customPresets: own.presets,
+    customPresets: target.presets,
     enabledModules: effectiveModules,
     profile: {
       ...(rawProfile ?? {}),
@@ -258,7 +266,7 @@ export async function preflightPresetMigration(
     },
     layout: {
       ...(rawLayout ?? {}),
-      activePresetId: own.activeId,
+      activePresetId: target.activeId,
       activeModules: effectiveModules,
       buttons: preservedButtons,
       activeBySide: preservedActiveBySide,
@@ -268,8 +276,8 @@ export async function preflightPresetMigration(
   return {
     status: "ready",
     previousActivePresetId: savedActiveId,
-    migratedPresetId: own.activeId,
-    createdPreset: own.created,
+    migratedPresetId: target.activeId,
+    createdPreset: target.created,
     rawWorkspace,
     hasExistingBackup: existingBackup !== null,
     nextWorkspaceJson: JSON.stringify(nextWorkspace, null, 2),

@@ -6,6 +6,7 @@ exit codes, vault selection and MCP configuration.
 
 - [args.rs](src/args.rs) parses CLI arguments and reports contextual usage errors. [help.rs](src/help.rs) owns the command and option metadata used by validation, typo suggestions, localized help, and [completions.rs](src/completions.rs) (`powershell`, `zsh`, `bash`, `fish`).
 - [config.rs](src/config.rs) reads the desktop vault registry and interface preference, resolves the vault and its selection source, and stores the CLI vault selection separately.
+- [modules.rs](src/modules.rs) lists workspace modules, handles the interactive switcher, and delegates module switches through the desktop lease or to the [shared module planner](../amby-core/src/vault_tools/modules.rs). [cli_modules.rs](tests/cli_modules.rs) covers scripting and delegation.
 - [doctor.rs](src/doctor.rs) reports vault selection, desktop reachability and lease status, enabled modules, index snapshot freshness and pending structural recovery without changing the vault.
 - [history.rs](src/history.rs) lists, reads and restores saved note versions via `amby_core::note_versions`, verifying version ownership and delegating restores over local IPC when desktop Amby holds the vault lease.
 - [language.rs](src/language.rs) resolves English and Russian CLI output from command-line and environment overrides, desktop preferences and the Windows user language.

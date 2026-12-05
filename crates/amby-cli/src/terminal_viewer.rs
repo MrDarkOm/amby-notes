@@ -151,7 +151,7 @@ pub fn open(
     Ok(())
 }
 
-fn control_quit(key: KeyEvent) -> bool {
+pub(crate) fn control_quit(key: KeyEvent) -> bool {
     matches!(key.code, KeyCode::Char('\x18' | '\x03'))
         || (key.modifiers.contains(KeyModifiers::CONTROL)
             && matches!(
@@ -265,11 +265,11 @@ impl Layout {
     }
 }
 
-struct Screen<'a, W: Write>(&'a mut W, bool);
+pub(crate) struct Screen<'a, W: Write>(&'a mut W, bool);
 
 impl<'a, W: Write> Screen<'a, W> {
     /// Mouse capture is opt-in: it takes over the terminal's own text selection.
-    fn enter(out: &'a mut W, mouse: bool) -> io::Result<Self> {
+    pub(crate) fn enter(out: &'a mut W, mouse: bool) -> io::Result<Self> {
         terminal::enable_raw_mode()?;
         let screen = Self(out, mouse);
         execute!(screen.0, EnterAlternateScreen, Hide)?;
@@ -279,7 +279,7 @@ impl<'a, W: Write> Screen<'a, W> {
         Ok(screen)
     }
 
-    fn draw_body<'row>(
+    pub(crate) fn draw_body<'row>(
         &mut self,
         title: &str,
         lines: impl Iterator<Item = &'row str>,
@@ -299,7 +299,17 @@ impl<'a, W: Write> Screen<'a, W> {
         Ok(())
     }
 
-    fn bar(&mut self, row: u16, text: &str, width: usize, styled: bool) -> io::Result<()> {
+    pub(crate) fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+
+    pub(crate) fn bar(
+        &mut self,
+        row: u16,
+        text: &str,
+        width: usize,
+        styled: bool,
+    ) -> io::Result<()> {
         let text = clip(text, width);
         queue!(self.0, MoveTo(0, row))?;
         if styled {

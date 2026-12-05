@@ -269,8 +269,12 @@ export const nativeNoteCases: Array<{
       await adapter.writeVaultRaw(
         "workspace.json",
         JSON.stringify({
+          presetMigrationVersion: 1,
           profile: { id: "custom" },
           enabledModules: ["amby.databases", "amby.creative"],
+          customPresets: [{ id: "mine", activeModules: ["databases", "creative"] }],
+          layout: { activePresetId: "mine", activeModules: ["amby.databases", "amby.creative"] },
+          opaque: 42,
         }),
         generation,
       )
@@ -292,6 +296,14 @@ export const nativeNoteCases: Array<{
       const unlisten = await listen<{ path: string }>("vault-file-changed", (event) => {
         if (event.payload.path === path) changed = true
         if (event.payload.path === movedPath) observedMove = true
+      })
+      let observedModuleChange = false
+      let observedExternalConfig = false
+      const stopConfig = await listen<number>("workspace:config-changed", async (event) => {
+        if (event.payload !== generation) return
+        const config = JSON.parse((await adapter.readVaultRaw("workspace.json")) ?? "{}")
+        if (config.enabledModules?.includes("amby.daily")) observedModuleChange = true
+        if (config.externalProbe === true) observedExternalConfig = true
       })
       try {
         await adapter.writeFile(joinStoragePath(vaultPath, ".amby/cli-native-ready"), "")
@@ -364,6 +376,11 @@ export const nativeNoteCases: Array<{
         }
         check(result === "done", result || "Timed out waiting for the CLI and MCP probe")
         check(observedMove, "The active desktop published the destination change")
+        check(observedModuleChange, "The leased CLI module change reached the native webview")
+        check(
+          observedExternalConfig,
+          "An external workspace config change reached the native webview",
+        )
         const moved = await adapter.readNote(vaultPath, id)
         check(
           moved.content.includes("external CLI edit"),
@@ -379,6 +396,7 @@ export const nativeNoteCases: Array<{
           "Restore cleared the archive entry",
         )
       } finally {
+        stopConfig()
         unlisten()
         await adapter.stopVaultWatcher()
       }

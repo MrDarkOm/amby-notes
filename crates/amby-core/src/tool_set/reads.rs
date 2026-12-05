@@ -97,6 +97,7 @@ pub fn domain_read_within(
             entries.truncate(vault_tools::MAX_ITEMS);
             Ok(json!({"entries":entries, "truncated": truncated}))
         }
+        "list_modules" => Ok(Modules::read(root)?.list()),
         "list_databases" => vault_tools::database::list(root),
         "read_database" => vault_tools::database::read(root, argument(arguments, "databaseId")?),
         "read_database_guide" => {

@@ -284,4 +284,25 @@ describe("preset migration (built-in -> own preset)", () => {
     })
     expect(writeSpy).not.toHaveBeenCalled()
   })
+
+  it("backs up and marks an unversioned own preset when the leased CLI requests it", async () => {
+    const original = JSON.stringify({
+      customPresets: [{ id: "custom-1", label: "Mine", activeModules: ["tags"], layout: [] }],
+      layout: { activePresetId: "custom-1" },
+      enabledModules: ["amby.tags"],
+      extra: { preserve: true },
+    })
+    vaultFiles.set("workspace.json", original)
+    expect(await migrateWorkspacePresetOnOpen({ adoptUnmarkedOwnPreset: true })).toEqual({
+      status: "completed",
+      createdPreset: false,
+      migratedPresetId: "custom-1",
+    })
+    expect(vaultFiles.get(PRESET_MIGRATION_BACKUP_FILE)).toBe(original)
+    expect(JSON.parse(vaultFiles.get("workspace.json")!)).toMatchObject({
+      presetMigrationVersion: PRESET_MIGRATION_VERSION,
+      layout: { activePresetId: "custom-1", activeModules: ["amby.tags"] },
+      extra: { preserve: true },
+    })
+  })
 })

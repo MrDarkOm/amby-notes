@@ -28,6 +28,11 @@ a built-in preset migrate on open through [preset-migration.ts](../../components
 with `.amby/migrations/preset-own-v1/` backup, outcome record and rollback. The first-launch wizard
 and new-vault starter flow live in [welcome/](../../components/workspace/welcome/).
 
+The [CLI catalog](../../../crates/amby-core/src/vault_tools/module-catalog.json) lists the Settings
+modules and their dependencies. [module-catalog.test.ts](module-catalog.test.ts) checks their IDs,
+labels and descriptions against Settings. [workspace-config-events.ts](../../components/workspace/workspace-config-events.ts)
+debounces native workspace config reloads for presets and Settings.
+
 A disabled module must not retain active capabilities or duplicate core persistence.
 Keep crash recovery available independently of optional history UI. Validate
 packages at both boundaries; a valid version is not an execution permission.

@@ -1265,6 +1265,16 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.compareWriteAppData(file, expected, contents))
   }
 
+  async compareWriteWorkspaceConfig(
+    expected: string | null,
+    contents: string,
+    expectedGeneration: number | null,
+  ): Promise<boolean> {
+    return unwrapCommand(
+      commands.compareWriteWorkspaceConfig(expected, contents, expectedGeneration),
+    )
+  }
+
   async readVaultRaw(rel: string): Promise<string | null> {
     return unwrapCommand(commands.readVaultMeta(rel))
   }

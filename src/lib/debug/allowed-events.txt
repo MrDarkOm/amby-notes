@@ -410,6 +410,8 @@ window_state.resize_listen_failed
 window_state.restore_failed
 window_state.save_failed
 workshop_entity_index_update_failed
+workspace_config.migration_request_failed
+workspace_config.reload_failed
 write_note
 write_note.failed
 write_note.started

@@ -540,6 +540,36 @@ editor exits with an error.
 - If someone else changed the note meanwhile, `write` returns `revisionConflict` (exit 6): read it
   again and retry. `append` retries by itself.
 
+### Modules
+
+Run `amby modules` to check the switches in the workspace's active preset.
+
+```text
+Workspace modules — Notes
+> [x] Databases          Table views for notes and their properties.
+  [ ] Creative Studio    (needs Databases)
+  [x] Templates
+  [x] Bundles
+  [ ] Daily notes
+↑↓ move · Space toggle · Enter review · Esc cancel
+```
+
+Use ↑/↓ or j/k to move, Space to toggle, and Enter to review. Press Enter
+again to save, or Esc or q to cancel. If you have the workspace open in
+Amby, Settings and the panels update as well.
+
+```sh
+amby modules --json
+amby modules enable creative daily --dry-run --json
+amby modules enable creative daily
+amby modules disable databases --with-dependents
+```
+
+Creative Studio also switches on Databases. To switch Databases off while
+Creative Studio is on, include Creative Studio or use `--with-dependents`.
+Both localized names and IDs work, for example `"Daily notes"`, `daily`
+or `amby.daily`.
+
 ### Templates and daily notes
 
 Templates are ordinary notes in your templates folder (`Templates/` unless you changed it). Both

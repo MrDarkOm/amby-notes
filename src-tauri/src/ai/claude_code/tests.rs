@@ -116,8 +116,9 @@ fn a_hostile_model_name_never_reaches_the_command_line() {
 #[test]
 fn search_tools_are_allowed_only_when_search_is_on() {
     let narrow = allowed_tool_names(false, false);
-    // Database reads by ID and attachment lists stay: they reach only what is in the context.
-    assert_eq!(narrow.len(), 12);
+    // Context reads and the current workspace's module status stay available.
+    assert_eq!(narrow.len(), 13);
+    assert!(narrow.iter().any(|name| name == "mcp__amby__list_modules"));
     assert_eq!(
         narrow[..2],
         ["mcp__amby__read_note", "mcp__amby__get_links"]

@@ -1171,6 +1171,7 @@ mod tests {
             "read_version",
             "get_note_info",
             "list_attachments",
+            "list_modules",
             "read_database",
             "read_database_guide",
             "query_database",

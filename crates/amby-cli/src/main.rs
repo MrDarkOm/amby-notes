@@ -14,6 +14,7 @@ mod mcp;
 mod mcp_extra;
 mod mcp_notes;
 mod mcp_tools;
+mod modules;
 #[cfg(test)]
 mod parity;
 mod terminal_field;
@@ -69,7 +70,8 @@ impl busy::Coded for Error {
 impl Error {
     fn exit_code(&self) -> u8 {
         match self.code {
-            "usage" | "invalidArguments" | "vaultRequired" => 2,
+            "usage" | "invalidArguments" | "vaultRequired" | "unknownModule" => 2,
+            "moduleRequired" => 6,
             "vaultNotFound" | "notFound" | "propertyNotFound" | "unknownTemplate"
             | "headingNotFound" | "textNotFound" | "itemNotFound" => 3,
             "ambiguousNote" | "ambiguousProperty" | "ambiguousDatabase" | "ambiguousTemplate"
@@ -109,6 +111,23 @@ impl Error {
             "unknownOption" if self.detail.get("options").is_some() && !listed("options") => (
                 "This property has no options yet. Add one with: amby db option add DATABASE PROPERTY NAME",
                 "У этого свойства пока нет вариантов. Добавьте вариант командой: amby db option add БАЗА СВОЙСТВО ИМЯ",
+            ),
+            "unknownModule" => ("Unknown workspace module.", "Неизвестный модуль хранилища."),
+            "moduleRequired" => (
+                "Other enabled modules require this module. Disable them too, or use --with-dependents.",
+                "Этот модуль нужен другим включённым модулям. Выключите их тоже или добавьте --with-dependents.",
+            ),
+            "presetMigrationRequired" => (
+                "Open this workspace in Amby once to update its setup, then try again",
+                "Откройте это хранилище в Amby, чтобы обновить его настройки, и повторите попытку",
+            ),
+            "moduleSettingsUnavailable" => (
+                "Amby could not read or update this workspace's module settings.",
+                "Не удалось прочитать или обновить настройки модулей хранилища.",
+            ),
+            "terminalUnavailable" => (
+                "Could not open the terminal module switcher.",
+                "Не удалось открыть список переключателей модулей в терминале.",
             ),
             "invalidTitle" => (
                 "A row title is also a file name, so it cannot contain the characters below. Use a dash or another word instead, for example \"Fix - the helmet\" instead of \"Fix: the helmet\".",
@@ -559,6 +578,9 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
     if let Db(command) = command {
         return db::run(&root, command, options, ru);
     }
+    if let Modules(command) = command {
+        return modules::run(&root, command, options, ru);
+    }
     if let Workshop(command) = command {
         return workshop::run(&root, command, options, ru);
     }
@@ -938,6 +960,9 @@ fn request_desktop(root: &Path, action: Action) -> Result<Payload, Error> {
                 "mutationConflict" => "mutationConflict",
                 "operationTooLarge" => "operationTooLarge",
                 "recoveryRequired" => "recoveryRequired",
+                "presetMigrationRequired" => "presetMigrationRequired",
+                "moduleSettingsUnavailable" => "moduleSettingsUnavailable",
+                "unknownModule" => "unknownModule",
                 "vaultBusy" => "vaultBusy",
                 "vaultNotActive" => "vaultNotActive",
                 "desktopProtocolVersion" => "desktopProtocolVersion",
