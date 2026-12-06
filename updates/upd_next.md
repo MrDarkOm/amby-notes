@@ -2,6 +2,8 @@
 
 ## Changed
 
+- Settings has a Plugins section and a Plugin Store. The Creative Workshop is available to install and enable from the store. Existing installations are kept. Removing the plugin leaves Workshop files in the vault so they are available again after reinstalling.
+
 - The Creative Workshop is never a section of the file tree. A new setting in the Workshop settings chooses where its lists live: a button in the file panel (the default; the feather button swaps the panel to the workshop and back to the files) or their own panel in the dock.
 - A section heading in the file panel (bookmarks, files) is as tall as a tree row and lights up on hover like one.
 - The workshop's lists, search results and story header are drawn as tree rows. In the file panel the panel's single search looks through files and the workshop.

@@ -380,7 +380,7 @@ describe("CreativePanel", () => {
       // Nothing was made, and the button is there to try again.
       expect(screen.getByRole("button", { name: "Инициализировать" })).toBeTruthy()
       fireEvent.click(screen.getByRole("button", { name: "Настройки" }))
-      expect(onOpenSettings).toHaveBeenCalledWith({ section: "modules", moduleId: "creative" })
+      expect(onOpenSettings).toHaveBeenCalledWith({ section: "plugins", moduleId: "creative" })
     })
 
     it("shows other workshops of the vault by path and does not use them", () => {
@@ -416,7 +416,7 @@ describe("CreativePanel", () => {
     const onOpenSettings = vi.fn()
     render(<CreativePanel {...props({ onOpenSettings })} />)
     fireEvent.click(screen.getByRole("button", { name: "Настройки мастерской" }))
-    expect(onOpenSettings).toHaveBeenCalledWith({ section: "modules", moduleId: "creative" })
+    expect(onOpenSettings).toHaveBeenCalledWith({ section: "plugins", moduleId: "creative" })
   })
 
   describe("works tab", () => {

@@ -49,6 +49,7 @@ const everything = new Set(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(modules.isModuleInstalled).mockResolvedValue(true)
   vi.mocked(config.loadSettings).mockResolvedValue({ panelScope: "global" } as never)
   vi.mocked(modules.getInstalledModuleIds).mockResolvedValue(everything)
 })
@@ -70,6 +71,47 @@ describe("usePresets", () => {
     const { result } = renderHook(() => usePresets("/vault"))
     await waitFor(() => expect(result.current.activePresetId).toBe("custom-1"))
     expect(result.current.activeModules).toEqual(["tags", "creative"])
+  })
+
+  it("keeps an uninstalled Workshop inactive from saved workspace settings and presets", async () => {
+    vi.mocked(modules.getInstalledModuleIds).mockResolvedValue(new Set(["amby.tags"]))
+    vi.mocked(modules.isModuleInstalled).mockImplementation(async (id) => id !== "creative")
+    vi.mocked(config.loadLayout).mockResolvedValue({ activePresetId: "standard" } as never)
+    vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+      customPresets: [custom],
+      layout: { activePresetId: custom.id },
+      enabledModules: ["amby.tags", "amby.creative"],
+    } as never)
+    const { result } = renderHook(() => usePresets("/vault"))
+    await waitFor(() => expect(result.current.activePresetId).toBe(custom.id))
+    expect(result.current.activeModules).toEqual(["tags"])
+    await act(async () => {
+      await result.current.switchPreset(custom.id, { vault: "/vault" })
+      expect(await result.current.setModuleEnabled("creative", true, { vault: "/vault" })).toBe(
+        false,
+      )
+    })
+    expect(result.current.activeModules).toEqual(["tags"])
+    expect(result.current.activityButtons.map(({ defId }) => defId)).not.toContain("creative")
+    expect(modules.moduleHost.syncWithWorkspace).toHaveBeenLastCalledWith(["tags"], "/vault")
+  })
+
+  it("remembers a plugin switch in the active custom preset and preserves other presets", async () => {
+    const other = { ...custom, id: "another" }
+    vi.mocked(config.loadLayout).mockResolvedValue({ activePresetId: "standard" } as never)
+    vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+      customPresets: [custom, other],
+      layout: { activePresetId: custom.id },
+      enabledModules: ["amby.tags", "amby.creative"],
+    } as never)
+    const { result } = renderHook(() => usePresets("/vault"))
+    await waitFor(() => expect(result.current.activePresetId).toBe(custom.id))
+    await act(async () => {
+      await result.current.setModuleEnabled("creative", false, { vault: "/vault" }, true)
+    })
+    expect(config.saveWorkspaceConfigPatch).toHaveBeenCalledWith({
+      customPresets: [{ ...custom, activeModules: ["tags"] }, other],
+    })
   })
 
   it("shows the info panel, not a second file panel, where the right dock held the workshop", async () => {

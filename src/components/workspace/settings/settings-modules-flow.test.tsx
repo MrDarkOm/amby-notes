@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   install: vi.fn(),
   catalog: vi.fn(),
   registry: vi.fn(),
+  installPlugin: vi.fn(),
   save: vi.fn(),
   config: vi.fn(),
 }))
@@ -26,6 +27,7 @@ vi.mock("../app-config", async (importOriginal) => ({
 }))
 vi.mock("@/lib/modules/global-registry", () => ({
   loadGlobalModulesRegistry: mocks.registry,
+  installBundledPlugin: mocks.installPlugin,
 }))
 vi.mock("@/lib/modules/package-manager/catalog", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/modules/package-manager/catalog")>()),
@@ -59,6 +61,7 @@ beforeEach(async () => {
   await i18n.changeLanguage("en")
   mocks.catalog.mockReset().mockResolvedValue(null)
   mocks.install.mockReset().mockResolvedValue({ success: true, moduleId: "x" })
+  mocks.installPlugin.mockReset().mockResolvedValue(true)
   mocks.registry.mockReset().mockResolvedValue({ installed: {} })
   mocks.save.mockReset().mockResolvedValue(undefined)
   mocks.config.mockReset().mockResolvedValue({
@@ -130,6 +133,26 @@ describe("MOD-06: install dialogs of the module list", () => {
       expect.objectContaining({ profile: { id: "standard" } }),
     )
     await waitFor(() => expect(screen.queryByRole("button", { name: "Download All" })).toBeNull())
+  })
+
+  it("offers a local install when a preset needs the Workshop", async () => {
+    mocks.config.mockResolvedValue({
+      customPresets: [
+        { id: "mine", label: "Mine", activeModules: [] },
+        { id: "workshop", label: "Workshop", activeModules: ["creative"] },
+      ],
+      layout: { activePresetId: "mine" },
+      profile: { id: "custom" },
+    })
+    const { onPresetChange, onModuleEnabledChange } = renderTab()
+    await ready()
+    expect(screen.queryByRole("switch", { name: "Creative Studio" })).toBeNull()
+    await chooseOption("Module Presets", /Workshop/)
+    fireEvent.click(await screen.findByRole("button", { name: "Install All" }))
+    await waitFor(() => expect(onPresetChange).toHaveBeenCalledWith("workshop"))
+    expect(mocks.installPlugin).toHaveBeenCalledWith("amby.creative")
+    expect(mocks.install).not.toHaveBeenCalled()
+    expect(onModuleEnabledChange).toHaveBeenCalledWith("creative", true)
   })
 
   it("cancel in the missing-modules dialog applies nothing", async () => {

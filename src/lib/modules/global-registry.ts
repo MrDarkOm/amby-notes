@@ -1,3 +1,5 @@
+import { findModule } from "@/components/workspace/modules"
+import { OFFICIAL_BUILTIN_CATALOG } from "./package-manager/catalog"
 import { globalFileMissing, loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
 import { MODULE_PACKAGE_CONTROLS_ENABLED } from "./package-manager/controls"
 import { errorType, logger } from "@/lib/logger"
@@ -106,14 +108,6 @@ const BUILTIN_MODULES: InstalledModule[] = [
     source: "builtin",
     installedAt: 0,
   },
-  {
-    id: "amby.creative",
-    version: "1.0.0",
-    activeVersion: "1.0.0",
-    signatureStatus: "signed",
-    source: "builtin",
-    installedAt: 0,
-  },
 ]
 
 export function createDefaultGlobalRegistry(): GlobalModulesRegistry {
@@ -128,12 +122,22 @@ export function createDefaultGlobalRegistry(): GlobalModulesRegistry {
   }
 }
 
-let registryWriteChain: Promise<void> = Promise.resolve()
+let registryOperationChain: Promise<unknown> = Promise.resolve()
 
-export async function loadGlobalModulesRegistry(): Promise<GlobalModulesRegistry> {
+function inRegistryOrder<T>(operation: () => Promise<T>): Promise<T> {
+  const next = registryOperationChain.then(operation, operation)
+  registryOperationChain = next
+  return next
+}
+
+export function loadGlobalModulesRegistry(): Promise<GlobalModulesRegistry> {
+  return inRegistryOrder(readGlobalModulesRegistry)
+}
+
+async function readGlobalModulesRegistry(): Promise<GlobalModulesRegistry> {
   if (await globalFileMissing(MODULES_REGISTRY_FILE)) {
     const defaultRegistry = createDefaultGlobalRegistry()
-    await saveGlobalModulesRegistry(defaultRegistry)
+    await writeGlobalModulesRegistry(defaultRegistry)
     return defaultRegistry
   }
 
@@ -188,7 +192,7 @@ export async function loadGlobalModulesRegistry(): Promise<GlobalModulesRegistry
   }
 
   if (missingBuiltinAdded) {
-    void saveGlobalModulesRegistry(registry).catch((error: unknown) => {
+    await writeGlobalModulesRegistry(registry).catch((error: unknown) => {
       // Only the built-in modules that were missing from the file are added back; the next read
       // adds them again, so nothing the person chose is lost.
       logger.warn("modules.registry_save_failed", { errorType: errorType(error) })
@@ -199,18 +203,15 @@ export async function loadGlobalModulesRegistry(): Promise<GlobalModulesRegistry
 }
 
 export function saveGlobalModulesRegistry(registry: GlobalModulesRegistry): Promise<void> {
-  const write = async () => {
-    await saveGlobalJSON(MODULES_REGISTRY_FILE, {
-      schemaVersion: MODULES_REGISTRY_VERSION,
-      installed: registry.installed,
-      uninstalled: registry.uninstalled ?? [],
-    })
-  }
-  const next = registryWriteChain.then(write, write)
-  registryWriteChain = next.catch((err) => {
-    console.error("Failed to save global modules registry:", err)
+  return inRegistryOrder(() => writeGlobalModulesRegistry(registry))
+}
+
+function writeGlobalModulesRegistry(registry: GlobalModulesRegistry): Promise<void> {
+  return saveGlobalJSON(MODULES_REGISTRY_FILE, {
+    schemaVersion: MODULES_REGISTRY_VERSION,
+    installed: registry.installed,
+    uninstalled: registry.uninstalled ?? [],
   })
-  return next
 }
 
 /** Whether the module ships inside the application, so it needs no download to be installed. */
@@ -233,6 +234,44 @@ export async function installBuiltinModule(id: string): Promise<boolean> {
   registry.uninstalled = (registry.uninstalled ?? []).filter((entry) => entry !== canonicalId)
   await saveGlobalModulesRegistry(registry)
   return true
+}
+
+async function setBundledPluginInstalled(id: string, install: boolean): Promise<boolean> {
+  const canonicalId = toCanonicalModuleId(id)
+  const entry = OFFICIAL_BUILTIN_CATALOG.modules[canonicalId]
+  if (!findModule(canonicalId)?.plugin || !entry) return false
+
+  return inRegistryOrder(async () => {
+    const registry = await readGlobalModulesRegistry()
+    const uninstalled = new Set(registry.uninstalled)
+    if (install) {
+      registry.installed[canonicalId] ??= {
+        id: canonicalId,
+        version: entry.latestVersion,
+        activeVersion: entry.latestVersion,
+        signatureStatus: "signed",
+        source: "builtin",
+        installedAt: Date.now(),
+      }
+      uninstalled.delete(canonicalId)
+    } else {
+      delete registry.installed[canonicalId]
+      uninstalled.add(canonicalId)
+    }
+    registry.uninstalled = [...uninstalled]
+    await writeGlobalModulesRegistry(registry)
+    return true
+  })
+}
+
+/** Registers the bundled code without downloading or writing package files. */
+export function installBundledPlugin(id: string): Promise<boolean> {
+  return setBundledPluginInstalled(id, true)
+}
+
+/** Removes the bundled plugin's registration without touching vault files or settings. */
+export function uninstallBundledPlugin(id: string): Promise<boolean> {
+  return setBundledPluginInstalled(id, false)
 }
 
 export async function isModuleInstalled(id: string): Promise<boolean> {

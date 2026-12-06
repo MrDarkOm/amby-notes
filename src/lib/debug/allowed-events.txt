@@ -178,6 +178,8 @@ media_drop.import_failed
 module_host.installed_module_execution_disabled
 module_host.missing_dependency
 modules.install_failed
+modules.plugin_change_failed
+modules.registry_load_failed
 modules.registry_save_failed
 moved_paths_event_failed
 note.read

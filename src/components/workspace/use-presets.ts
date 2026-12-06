@@ -64,8 +64,13 @@ export interface UsePresets {
   /** Whether the active layout is shared globally or per-workspace. */
   panelScope: PanelScope
   setPanelScope: (scope: PanelScope) => void
-  /** Enable or disable one built-in module in the current layout. */
-  setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
+  /** Enable or disable a feature in the current layout, optionally editing the active custom preset. */
+  setModuleEnabled: (
+    id: string,
+    enabled: boolean,
+    ctx: ModuleContext,
+    rememberInPreset?: boolean,
+  ) => Promise<boolean>
   /** The settings window chose this preset: make it the running one without changing modules. */
   adoptPreset: (id: string) => Promise<void>
   /** Hot-swap to another preset: run module lifecycle, then apply its layout. */
@@ -211,6 +216,7 @@ export function usePresets(
               ? layout.activeModules
               : preset.activeModules)
       const installedSet = await getInstalledModuleIds()
+      if (cancelled) return
       const storedModules = rawStored
         .filter((id) => installedSet.has(toCanonicalModuleId(id)))
         .map((id) => (id.startsWith("amby.") ? id.slice(5) : id))
@@ -330,8 +336,19 @@ export function usePresets(
     [applyPreset, resolve],
   )
 
+  const storeUserPresets = React.useCallback((next: Preset[]) => {
+    presetsRef.current = [...BUILTIN_PRESETS, ...next]
+    setUserPresets(next)
+    saveWorkspaceConfigPatch({ customPresets: next })
+  }, [])
+
   const setModuleEnabled = React.useCallback(
-    async (id: string, enabled: boolean, ctx: ModuleContext): Promise<boolean> => {
+    async (
+      id: string,
+      enabled: boolean,
+      ctx: ModuleContext,
+      rememberInPreset = false,
+    ): Promise<boolean> => {
       const module = findModule(id)
       if (!module || (enabled && !isModuleAvailable(module.id, experimental))) return false
       const shortId = module.id
@@ -357,7 +374,21 @@ export function usePresets(
         return false
       }
       const moduleDefIds = new Set([...(module.panels ?? []), ...(module.actions ?? [])])
-      const nextPreset = { ...resolve(presetIdRef.current), activeModules: nextModules }
+      const activePreset = resolve(presetIdRef.current)
+      const nextPreset = { ...activePreset, activeModules: nextModules }
+      if (rememberInPreset && hasVault && !activePreset.builtin && !activePreset.locked) {
+        const savedIds = activePreset.activeModules.map(toShortModuleId)
+        const savedModules = enabled
+          ? [...new Set([...savedIds, shortId])]
+          : savedIds.filter((id) => id !== shortId)
+        storeUserPresets(
+          presetsRef.current
+            .filter((preset) => !preset.builtin)
+            .map((preset) =>
+              preset.id === activePreset.id ? { ...preset, activeModules: savedModules } : preset,
+            ),
+        )
+      }
       activeModulesRef.current = nextModules
       setActiveModules(nextModules)
       if (hasVault) {
@@ -389,7 +420,7 @@ export function usePresets(
       }))
       return true
     },
-    [experimental, hasVault, resolve],
+    [experimental, hasVault, resolve, storeUserPresets],
   )
 
   // The settings window chose a preset (or changed one of the user's own): take it as the running
@@ -452,12 +483,6 @@ export function usePresets(
     )
   }, [activePreset, activeModules, activityButtons, availableIds])
   const canSaveActive = !activePreset.builtin && !activePreset.locked
-
-  const storeUserPresets = React.useCallback((next: Preset[]) => {
-    presetsRef.current = [...BUILTIN_PRESETS, ...next]
-    setUserPresets(next)
-    saveWorkspaceConfigPatch({ customPresets: next })
-  }, [])
 
   const savePresetAs = React.useCallback(
     (label: string) => {

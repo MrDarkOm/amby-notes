@@ -2,29 +2,9 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import {
-  Blocks,
-  Bot,
-  Calendar,
-  Clock3,
-  Cloud,
-  Database,
-  Download,
-  Feather,
-  Files,
-  GitBranch,
-  Layout,
-  Loader2,
-  PenTool,
-  Pencil,
-  Plus,
-  Star,
-  Tags,
-  Trash2,
-} from "lucide-react"
+import { Download, Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Dialog,
   DialogContent,
@@ -33,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { cn } from "@/lib/utils"
 import { reportOperationError } from "@/lib/operation-errors"
 import {
   STANDARD_MODULES,
@@ -53,7 +32,6 @@ import { ConnectionsManager } from "../ai/connections-manager"
 import { projectAiConnections, type AiConnectionsSettings } from "../ai/connections"
 import { isModuleAvailable, MODULE_REGISTRY, type ModuleDef } from "../modules"
 import { useSettingsStore } from "../use-settings-store"
-import { CreativeSettings } from "../creative/creative-settings"
 import { DailyModuleSettings, TemplatesModuleSettings } from "../note-modules/note-modules-settings"
 import { Row } from "./settings-common"
 import { AmbySelect } from "@/components/ui/amby-select"
@@ -64,35 +42,16 @@ import { loadGlobalModulesRegistry } from "@/lib/modules/global-registry"
 import { useModuleInstallFlow } from "./use-module-install-flow"
 import { NoticeLine } from "../notices/notice-line"
 import { isEnterKey } from "@/lib/keyboard"
-import { CompositeNoteIcon } from "@/themes/composite-note-icon"
 
-const MODULE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  tags: Tags,
-  favorites: Star,
-  databases: Database,
-  history: Clock3,
-  links: GitBranch,
-  graph: GitBranch,
-  sync: Cloud,
-  ai: Bot,
-  excalidraw: PenTool,
-  canvas: Layout,
-  supernotes: CompositeNoteIcon,
-  creative: Feather,
-  templates: Files,
-  daily: Calendar,
-}
+import {
+  ModuleSettingsIcon,
+  ModuleMessage,
+  ModuleSettingsLayout,
+  ModuleSettingsList,
+} from "./module-settings-layout"
 
-export function ModuleMessage({ title, description }: { title: string; description: string }) {
-  return (
-    <div className="rounded-lg border border-dashed border-border px-5 py-8 text-center">
-      <p className="text-[13px] font-medium text-foreground">{title}</p>
-      <p className="mx-auto mt-1 max-w-md text-[11px] leading-5 text-muted-foreground">
-        {description}
-      </p>
-    </div>
-  )
-}
+const BUILTIN_MODULES = MODULE_REGISTRY.filter((module) => !module.plugin)
+const MODULE_SETTINGS_ENTRIES = BUILTIN_MODULES.filter((module) => module.id !== "graph")
 
 export function HistorySettings() {
   const { t, i18n } = useTranslation()
@@ -375,7 +334,7 @@ function countCataloguePresetModules(
     ids
       .filter((id) => installed.has(toCanonicalModuleId(id)) && isModuleAvailable(id, experimental))
       .map(toShortModuleId)
-      .filter((id) => id !== "graph"),
+      .filter((id) => MODULE_SETTINGS_ENTRIES.some((module) => module.id === id)),
   )
   return shown.size
 }
@@ -390,9 +349,9 @@ export function ModulesTab({
   const { t } = useTranslation()
   const experimental = useSettingsStore((state) => state.experimental)
   const selected =
-    MODULE_REGISTRY.find(
+    BUILTIN_MODULES.find(
       (module) => module.id === (selectedId === "graph" ? "links" : selectedId),
-    ) ?? MODULE_REGISTRY[0]
+    ) ?? BUILTIN_MODULES[0]
   const graphModule = MODULE_REGISTRY.find((module) => module.id === "graph")
 
   const [activePresetId, setActivePresetId] = React.useState<string>("standard")
@@ -798,6 +757,10 @@ export function ModulesTab({
     setPresetToDelete(null)
   }
 
+  const presetNeedsPlugin = installFlow.pendingPresetTarget?.missingModules.some(
+    (mod) => mod.plugin,
+  )
+
   if (!selected) return null
 
   const isSelectedEnabled = activeModules.some(
@@ -807,186 +770,152 @@ export function ModulesTab({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Main body: Catalogue on left, Details on right */}
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside className="overflow-y-auto border-b border-border p-2 lg:border-b-0 lg:border-r">
-          <div className="mb-1 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            {t("settings.modules.presetsTitle")}
-          </div>
-          <div className="mb-3 flex items-center gap-1 px-1">
-            <AmbySelect
-              className="min-w-0 flex-1"
-              // The whole catalogue column, edge to edge: its width, shifted back over the
-              // column's 8px padding and the select's own 4px inset.
-              listWidth={220}
-              listClassName="-ml-3 max-w-none"
-              aria-label={t("settings.modules.presetsTitle")}
-              value={activePresetId}
-              options={[
-                {
-                  value: "minimal",
-                  label: t("profiles.minimal"),
-                  hint: t("profiles.descriptions.minimal"),
-                },
-                {
-                  value: "standard",
-                  label: t("profiles.standard"),
-                  hint: t("profiles.descriptions.standard"),
-                },
-                ...customPresets.map((preset) => ({
-                  value: preset.id,
-                  label: preset.label || preset.id,
-                  hint: t("settings.modules.modulesCount", {
-                    count: countCataloguePresetModules(
-                      // The open preset is shown as it is switched right now, like the list.
-                      preset.id === activePresetId ? activeModules : preset.activeModules,
-                      installedModuleIds,
-                      experimental,
-                    ),
-                  }),
-                })),
-              ]}
-              onValueChange={(id) => void handleSelectPreset(id)}
-              action={{
-                label: t("settings.modules.createPreset"),
-                icon: <Plus className="size-3.5" />,
-                onSelect: () => {
-                  setNewPresetName("")
-                  setCreatePresetModalOpen(true)
-                },
-              }}
-            />
-            {activeCustomPreset && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPresetToRename(activeCustomPreset)
-                    setRenamePresetName(activeCustomPreset.label || "")
-                    setRenameModalOpen(true)
-                  }}
-                  className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                  title={t("settings.modules.renamePreset")}
-                  aria-label={t("settings.modules.renamePreset")}
-                >
-                  <Pencil className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPresetToDelete(activeCustomPreset)
-                    setDeleteModalOpen(true)
-                  }}
-                  className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  title={t("settings.modules.deletePreset")}
-                  aria-label={t("settings.modules.deletePreset")}
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </>
-            )}
-          </div>
-          <div className="mb-1 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            {t("settings.modules.catalogue")}
-          </div>
-          <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
-            {MODULE_REGISTRY.filter((module) => module.id !== "graph").map((module) => {
-              const Icon = MODULE_ICONS[module.id] ?? Blocks
-              const isEnabled = activeModules.some(
-                (id) => toShortModuleId(id) === toShortModuleId(module.id),
-              )
-              const isAvailable = isModuleAvailable(module.id, experimental)
-
-              return (
-                <div
-                  key={module.id}
-                  className={cn(
-                    "flex items-center gap-1 rounded-md",
-                    selected.id === module.id
-                      ? "bg-accent text-accent-foreground"
-                      : "hover:bg-accent/50",
-                  )}
-                >
+      <ModuleSettingsLayout
+        controls={
+          <>
+            <div className="mb-1 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              {t("settings.modules.presetsTitle")}
+            </div>
+            <div className="mb-3 flex items-center gap-1 px-1">
+              <AmbySelect
+                className="min-w-0 flex-1"
+                // The whole catalogue column, edge to edge: its width, shifted back over the
+                // column's 8px padding and the select's own 4px inset.
+                listWidth={220}
+                listClassName="-ml-3 max-w-none"
+                aria-label={t("settings.modules.presetsTitle")}
+                value={activePresetId}
+                options={[
+                  {
+                    value: "minimal",
+                    label: t("profiles.minimal"),
+                    hint: t("profiles.descriptions.minimal"),
+                  },
+                  {
+                    value: "standard",
+                    label: t("profiles.standard"),
+                    hint: t("profiles.descriptions.standard"),
+                  },
+                  ...customPresets.map((preset) => ({
+                    value: preset.id,
+                    label: preset.label || preset.id,
+                    hint: t("settings.modules.modulesCount", {
+                      count: countCataloguePresetModules(
+                        // The open preset is shown as it is switched right now, like the list.
+                        preset.id === activePresetId ? activeModules : preset.activeModules,
+                        installedModuleIds,
+                        experimental,
+                      ),
+                    }),
+                  })),
+                ]}
+                onValueChange={(id) => void handleSelectPreset(id)}
+                action={{
+                  label: t("settings.modules.createPreset"),
+                  icon: <Plus className="size-3.5" />,
+                  onSelect: () => {
+                    setNewPresetName("")
+                    setCreatePresetModalOpen(true)
+                  },
+                }}
+              />
+              {activeCustomPreset && (
+                <>
                   <button
                     type="button"
-                    onClick={() => onSelectedChange(module.id)}
-                    className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
+                    onClick={() => {
+                      setPresetToRename(activeCustomPreset)
+                      setRenamePresetName(activeCustomPreset.label || "")
+                      setRenameModalOpen(true)
+                    }}
+                    className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                    title={t("settings.modules.renamePreset")}
+                    aria-label={t("settings.modules.renamePreset")}
                   >
-                    <Icon className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-foreground">
-                        {t(module.labelKey)}
-                      </span>
-                    </span>
+                    <Pencil className="size-3.5" />
                   </button>
-                  <Switch
-                    className="mr-2"
-                    checked={isEnabled}
-                    disabled={!isAvailable && !isEnabled}
-                    onCheckedChange={(next) => handleAttemptToggle(module, next)}
-                    aria-label={t(module.labelKey)}
-                  />
-                </div>
-              )
-            })}
-          </div>
-        </aside>
-
-        <section className="flex min-h-0 min-w-0 flex-col">
-          <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
-            <div className="px-4 pb-6 pt-4 sm:px-5">
-              {selected.status === "preview" && !isModuleAvailable(selected.id, experimental) ? (
-                <ModuleMessage
-                  title={t("settings.modules.previewTitle")}
-                  description={t("settings.modules.previewDescription")}
-                />
-              ) : selected.status === "preview" ? (
-                <ModuleMessage
-                  title={t("settings.modules.previewAvailableTitle")}
-                  description={t("settings.modules.previewAvailableDescription")}
-                />
-              ) : !isSelectedEnabled ? (
-                <ModuleMessage
-                  title={t("settings.modules.disabledTitle")}
-                  description={t("settings.modules.disabledDescription")}
-                />
-              ) : selected.id === "links" && graphModule ? (
-                <div className="divide-y divide-border rounded-lg border border-border">
-                  <Row label={t(graphModule.labelKey)} hint={t(graphModule.descriptionKey)}>
-                    <Switch
-                      checked={activeModules.some((id) => toShortModuleId(id) === "graph")}
-                      onCheckedChange={(next) => handleAttemptToggle(graphModule, next)}
-                      aria-label={t(graphModule.labelKey)}
-                    />
-                  </Row>
-                </div>
-              ) : selected.id === "ai" ? (
-                <AiTab />
-              ) : selected.id === "history" ? (
-                <HistorySettings />
-              ) : selected.id === "favorites" ? (
-                <FavoritesSettings />
-              ) : selected.id === "creative" ? (
-                <CreativeSettings />
-              ) : selected.id === "supernotes" ? (
-                <ModuleMessage
-                  title={t(selected.labelKey)}
-                  description={t(selected.descriptionKey)}
-                />
-              ) : selected.id === "templates" ? (
-                <TemplatesModuleSettings />
-              ) : selected.id === "daily" ? (
-                <DailyModuleSettings />
-              ) : (
-                <ModuleMessage
-                  title={t("settings.modules.readyTitle")}
-                  description={t("settings.modules.noSettings")}
-                />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPresetToDelete(activeCustomPreset)
+                      setDeleteModalOpen(true)
+                    }}
+                    className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    title={t("settings.modules.deletePreset")}
+                    aria-label={t("settings.modules.deletePreset")}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </>
               )}
             </div>
-          </ScrollArea>
-
-          {MODULE_PACKAGE_CONTROLS_ENABLED && (
+            <div className="mb-1 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              {t("settings.modules.catalogue")}
+            </div>
+          </>
+        }
+        list={
+          <ModuleSettingsList
+            entries={MODULE_SETTINGS_ENTRIES}
+            activeModules={activeModules}
+            selectedId={selected.id}
+            onSelectedChange={onSelectedChange}
+            onToggle={handleAttemptToggle}
+            experimental={experimental}
+          />
+        }
+        details={
+          <>
+            {selected.status === "preview" && !isModuleAvailable(selected.id, experimental) ? (
+              <ModuleMessage
+                title={t("settings.modules.previewTitle")}
+                description={t("settings.modules.previewDescription")}
+              />
+            ) : selected.status === "preview" ? (
+              <ModuleMessage
+                title={t("settings.modules.previewAvailableTitle")}
+                description={t("settings.modules.previewAvailableDescription")}
+              />
+            ) : !isSelectedEnabled ? (
+              <ModuleMessage
+                title={t("settings.modules.disabledTitle")}
+                description={t("settings.modules.disabledDescription")}
+              />
+            ) : selected.id === "links" && graphModule ? (
+              <div className="divide-y divide-border rounded-lg border border-border">
+                <Row label={t(graphModule.labelKey)} hint={t(graphModule.descriptionKey)}>
+                  <Switch
+                    checked={activeModules.some((id) => toShortModuleId(id) === "graph")}
+                    onCheckedChange={(next) => handleAttemptToggle(graphModule, next)}
+                    aria-label={t(graphModule.labelKey)}
+                  />
+                </Row>
+              </div>
+            ) : selected.id === "ai" ? (
+              <AiTab />
+            ) : selected.id === "history" ? (
+              <HistorySettings />
+            ) : selected.id === "favorites" ? (
+              <FavoritesSettings />
+            ) : selected.id === "supernotes" ? (
+              <ModuleMessage
+                title={t(selected.labelKey)}
+                description={t(selected.descriptionKey)}
+              />
+            ) : selected.id === "templates" ? (
+              <TemplatesModuleSettings />
+            ) : selected.id === "daily" ? (
+              <DailyModuleSettings />
+            ) : (
+              <ModuleMessage
+                title={t("settings.modules.readyTitle")}
+                description={t("settings.modules.noSettings")}
+              />
+            )}
+          </>
+        }
+        footer={
+          MODULE_PACKAGE_CONTROLS_ENABLED && (
             <div className="shrink-0 border-t border-border/60 pb-2 pt-2">
               <ModulePackageManager
                 moduleId={selected.id}
@@ -1038,9 +967,9 @@ export function ModulesTab({
                 }}
               />
             </div>
-          )}
-        </section>
-      </div>
+          )
+        }
+      />
 
       {/* Dialog 0: Built-in Preset Delete Locked Notice */}
       <Dialog open={deleteLockedModalOpen} onOpenChange={setDeleteLockedModalOpen}>
@@ -1228,25 +1157,33 @@ export function ModulesTab({
         <DialogContent className="max-w-md border-border bg-card p-5">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold">
-              {t("settings.modules.presetMissingModulesTitle")}
+              {t(
+                presetNeedsPlugin
+                  ? "settings.plugins.presetMissingTitle"
+                  : "settings.modules.presetMissingModulesTitle",
+              )}
             </DialogTitle>
             <DialogDescription className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              {t("settings.modules.presetMissingModulesDesc", {
-                name: installFlow.pendingPresetTarget?.presetLabel ?? "",
-              })}
+              {t(
+                presetNeedsPlugin
+                  ? "settings.plugins.presetMissingDescription"
+                  : "settings.modules.presetMissingModulesDesc",
+                {
+                  name: installFlow.pendingPresetTarget?.presetLabel ?? "",
+                },
+              )}
             </DialogDescription>
           </DialogHeader>
 
           {/* List of missing modules */}
           <div className="my-3 max-h-56 space-y-1.5 overflow-y-auto rounded-lg border border-border bg-muted/20 p-2">
             {installFlow.pendingPresetTarget?.missingModules.map((mod) => {
-              const Icon = MODULE_ICONS[mod.id] ?? Blocks
               return (
                 <div
                   key={mod.id}
                   className="flex items-center gap-2.5 rounded-md border border-border/50 bg-card/60 px-2.5 py-1.5 text-xs"
                 >
-                  <Icon className="size-4 shrink-0 text-primary" />
+                  <ModuleSettingsIcon id={mod.id} className="size-4 shrink-0 text-primary" />
                   <span className="font-medium text-foreground">{t(mod.labelKey)}</span>
                 </div>
               )
@@ -1258,10 +1195,15 @@ export function ModulesTab({
             <div className="flex items-center gap-2 rounded-md bg-primary/10 px-3 py-2 text-xs text-primary">
               <Loader2 className="size-4 shrink-0" />
               <span>
-                {t("settings.modules.downloadingModulesProgress", {
-                  current: installFlow.downloadProgress.current,
-                  total: installFlow.downloadProgress.total,
-                })}
+                {t(
+                  presetNeedsPlugin
+                    ? "settings.plugins.presetInstallProgress"
+                    : "settings.modules.downloadingModulesProgress",
+                  {
+                    current: installFlow.downloadProgress.current,
+                    total: installFlow.downloadProgress.total,
+                  },
+                )}
               </span>
             </div>
           )}
@@ -1285,12 +1227,24 @@ export function ModulesTab({
               {installFlow.isDownloadingMissing ? (
                 <>
                   <Loader2 className="mr-1.5 size-3.5" />
-                  <span>{t("settings.modules.packages.downloading")}</span>
+                  <span>
+                    {t(
+                      presetNeedsPlugin
+                        ? "settings.plugins.presetInstallAction"
+                        : "settings.modules.packages.downloading",
+                    )}
+                  </span>
                 </>
               ) : (
                 <>
-                  <Download className="mr-1.5 size-3.5" />
-                  <span>{t("settings.modules.downloadAllAction")}</span>
+                  {!presetNeedsPlugin && <Download className="mr-1.5 size-3.5" />}
+                  <span>
+                    {t(
+                      presetNeedsPlugin
+                        ? "settings.plugins.presetInstallAction"
+                        : "settings.modules.downloadAllAction",
+                    )}
+                  </span>
                 </>
               )}
             </Button>

@@ -439,7 +439,7 @@ function CreativePanelView({
               className={actionClassName}
               title={t("activityBar.creativeSettings")}
               aria-label={t("activityBar.creativeSettings")}
-              onClick={() => onOpenSettings({ section: "modules", moduleId: "creative" })}
+              onClick={() => onOpenSettings({ section: "plugins", moduleId: "creative" })}
             >
               <Settings className="size-3.5" />
             </Button>
@@ -494,7 +494,7 @@ function CreativePanelView({
           onInitialized={(created) => afterWrite(created.workshopId)}
           onOpenSettings={
             onOpenSettings
-              ? () => onOpenSettings({ section: "modules", moduleId: "creative" })
+              ? () => onOpenSettings({ section: "plugins", moduleId: "creative" })
               : undefined
           }
         />

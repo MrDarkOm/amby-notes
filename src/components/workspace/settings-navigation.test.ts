@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  SETTINGS_SECTION_IDS,
   settingsLabelKeyForActivityButton,
   settingsTargetForActivityButton,
 } from "./settings-navigation"
@@ -18,6 +19,16 @@ describe("settingsTargetForActivityButton", () => {
       section: "modules",
       moduleId: "graph",
     })
+  })
+
+  it("opens both Workshop controls in Plugins after Modules", () => {
+    expect(SETTINGS_SECTION_IDS[SETTINGS_SECTION_IDS.indexOf("modules") + 1]).toBe("plugins")
+    for (const id of ["creative", "creativeTree"]) {
+      expect(settingsTargetForActivityButton(id)).toEqual({
+        section: "plugins",
+        moduleId: "creative",
+      })
+    }
   })
 
   it("uses a module-specific label when available", () => {

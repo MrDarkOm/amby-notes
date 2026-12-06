@@ -1,0 +1,140 @@
+import type { ComponentType, ReactNode } from "react"
+import { useTranslation } from "react-i18next"
+import {
+  Blocks,
+  Bot,
+  Calendar,
+  Clock3,
+  Cloud,
+  Database,
+  Feather,
+  Files,
+  GitBranch,
+  Layout,
+  PenTool,
+  Star,
+  Tags,
+} from "lucide-react"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Switch } from "@/components/ui/switch"
+import { toShortModuleId } from "@/lib/modules/types"
+import { cn } from "@/lib/utils"
+import { CompositeNoteIcon } from "@/themes/composite-note-icon"
+import { isModuleAvailable, type ModuleDef } from "../modules"
+
+const MODULE_ICONS: Record<string, ComponentType<{ className?: string }>> = {
+  tags: Tags,
+  favorites: Star,
+  databases: Database,
+  history: Clock3,
+  links: GitBranch,
+  graph: GitBranch,
+  sync: Cloud,
+  ai: Bot,
+  excalidraw: PenTool,
+  canvas: Layout,
+  supernotes: CompositeNoteIcon,
+  creative: Feather,
+  templates: Files,
+  daily: Calendar,
+}
+
+export function ModuleSettingsIcon({ id, className }: { id: string; className?: string }) {
+  const Icon = MODULE_ICONS[id] ?? Blocks
+  return <Icon className={className} />
+}
+
+export function ModuleMessage({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="rounded-lg border border-dashed border-border px-5 py-8 text-center">
+      <p className="text-[13px] font-medium text-foreground">{title}</p>
+      <p className="mx-auto mt-1 max-w-md text-[11px] leading-5 text-muted-foreground">
+        {description}
+      </p>
+    </div>
+  )
+}
+
+export function ModuleSettingsLayout({
+  controls,
+  list,
+  details,
+  footer,
+}: {
+  controls: ReactNode
+  list: ReactNode
+  details: ReactNode
+  footer?: ReactNode
+}) {
+  return (
+    <div className="grid min-h-0 flex-1 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <aside className="overflow-y-auto border-b border-border p-2 lg:border-b-0 lg:border-r">
+        {controls}
+        {list}
+      </aside>
+      <section className="flex min-h-0 min-w-0 flex-col">
+        <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
+          <div className="px-4 pb-6 pt-4 sm:px-5">{details}</div>
+        </ScrollArea>
+        {footer}
+      </section>
+    </div>
+  )
+}
+
+export function ModuleSettingsList({
+  entries,
+  activeModules,
+  selectedId,
+  onSelectedChange,
+  onToggle,
+  experimental,
+  busy = false,
+}: {
+  entries: ModuleDef[]
+  activeModules: string[]
+  selectedId: string | undefined
+  onSelectedChange: (id: string) => void
+  onToggle: (module: ModuleDef, enabled: boolean) => void
+  experimental?: Parameters<typeof isModuleAvailable>[1]
+  busy?: boolean
+}) {
+  const { t } = useTranslation()
+  const enabled = new Set(activeModules.map(toShortModuleId))
+  return (
+    <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
+      {entries.map((module) => {
+        const label = t(module.labelKey)
+        const isEnabled = enabled.has(module.id)
+        return (
+          <div
+            key={module.id}
+            className={cn(
+              "flex items-center gap-1 rounded-md",
+              selectedId === module.id ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => onSelectedChange(module.id)}
+              className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
+            >
+              <ModuleSettingsIcon
+                id={module.id}
+                className="size-4 shrink-0 text-muted-foreground"
+              />
+              <span className="truncate text-[13px] text-foreground">{label}</span>
+            </button>
+            <Switch
+              className="mr-2"
+              checked={isEnabled}
+              disabled={busy || (!isEnabled && !isModuleAvailable(module.id, experimental))}
+              onCheckedChange={(next) => onToggle(module, next)}
+              aria-label={label}
+            />
+          </div>
+        )
+      })}
+    </div>
+  )
+}

@@ -1,5 +1,6 @@
 import * as React from "react"
 import { toCanonicalModuleId } from "@/lib/modules"
+import { installBundledPlugin } from "@/lib/modules/global-registry"
 import { installCatalogModule } from "@/lib/modules/package-manager/catalog-install"
 import { reportInstallFailure } from "@/lib/modules/package-manager/install-errors"
 import type { ModuleDef } from "../modules"
@@ -117,6 +118,14 @@ export function useModuleInstallFlow({
         setDownloadProgress({ current: i + 1, total: missingModules.length })
 
         const canonicalId = toCanonicalModuleId(mod.id)
+        if (mod.plugin) {
+          if (!(await installBundledPlugin(canonicalId))) {
+            setInstallError(reportInstallFailure("CATALOG_ERROR"))
+            return
+          }
+          newlyInstalledIds.push(canonicalId)
+          continue
+        }
         const { result } = await installCatalogModule(canonicalId)
         if (!result.success) {
           setInstallError(reportInstallFailure(result.errorCode, result.error))

@@ -14,7 +14,12 @@ Feature UI lives under [workspace](../../components/workspace/MAP.md).
 | Package discovery / validation / install     | [package-manager/catalog.ts](package-manager/catalog.ts), [package-manager/validator.ts](package-manager/validator.ts), [package-manager/installer.ts](package-manager/installer.ts), [package-manager/install-errors.ts](package-manager/install-errors.ts) (code → text of a failed install/rollback/removal)                    |
 | Community runtime / sandbox / revocation     | [community/](community/)                                                                                                                                                                                                                                                                                                           |
 | Native package boundary and disk publication | [commands/modules.rs](../../../src-tauri/src/commands/modules.rs), [package_manager.rs](../../../src-tauri/src/package_manager.rs)                                                                                                                                                                                                 |
-| User settings                                | [settings-modules.tsx](../../components/workspace/settings/settings-modules.tsx), [use-module-install-flow.ts](../../components/workspace/settings/use-module-install-flow.ts) (the download dialogs, progress and failure text), [settings-package-manager.tsx](../../components/workspace/settings/settings-package-manager.tsx) |
+| Module settings                              | [settings-modules.tsx](../../components/workspace/settings/settings-modules.tsx), [use-module-install-flow.ts](../../components/workspace/settings/use-module-install-flow.ts) (the download dialogs, progress and failure text), [settings-package-manager.tsx](../../components/workspace/settings/settings-package-manager.tsx) |
+
+[Workspace feature definitions](../../components/workspace/modules.ts) mark opt-in
+plugins. The global registry restores built-in modules, keeps existing Workshop
+installations and records bundled plugin installs and removals. Presets retain
+their feature IDs and resolve them against installed features at activation.
 
 [Supernotes](../../components/workspace/supernotes-module.ts) controls the user-facing bundle
 actions. With the module off, the workspace projects [bundle folders](../../components/workspace/tree/bundle-folders.ts) and opens existing layers from their file rows.
