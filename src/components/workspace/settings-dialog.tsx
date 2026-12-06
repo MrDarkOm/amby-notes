@@ -581,7 +581,7 @@ export function SettingsDialog({
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("settings.search.placeholder")}
               aria-label={t("settings.search.placeholder")}
-              className="amby-inset-icon-input h-8 bg-card pl-8 text-[12px]"
+              className="amby-inset-icon-input h-8 min-w-0 bg-background pl-8 text-xs dark:bg-background"
             />
           </div>
           {saveError && (
@@ -952,7 +952,10 @@ export function SettingsDialog({
                 </AboutSettings>
               </TabsContent>
 
-              <TabsContent value="modules" className="flex min-h-0 flex-1 flex-col">
+              <TabsContent
+                value="modules"
+                className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+              >
                 <ModulesTab
                   activeModules={activeModules}
                   onModuleEnabledChange={onModuleEnabledChange}
@@ -961,7 +964,10 @@ export function SettingsDialog({
                   onSelectedChange={setSelectedModuleId}
                 />
               </TabsContent>
-              <TabsContent value="plugins" className="flex min-h-0 flex-1 flex-col">
+              <TabsContent
+                value="plugins"
+                className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+              >
                 <PluginsTab
                   activeModules={activeModules}
                   onModuleEnabledChange={onModuleEnabledChange}
