@@ -67,7 +67,7 @@ Backup catalog, verification and native folder-picker restore: [backup-repositor
 
 The `amby` command on PATH (Settings → General): [cli-path-repository.ts](cli-path-repository.ts); connecting AI clients over MCP: [mcp-clients-repository.ts](mcp-clients-repository.ts). Both are exported by `index.ts` and unavailable in the browser.
 
-Start over (Settings → About): [start-over-port.ts](start-over-port.ts) calls the Rust `start_over` command directly (no repository forwarder per IPC-10) and is unavailable in the browser.
+Start over (Settings → About): [start-over-port.ts](start-over-port.ts) calls the Rust `start_over` command directly (no repository forwarder per IPC-10) and is unavailable in the browser. The report carries the resolved profile’s isolation and per-item outcomes. [Settings](../../components/workspace/settings/settings-start-over.tsx) lists system items skipped in isolated profiles, preserves WebView preferences there, and asks the user to reopen the same test profile manually.
 
 AI conversation persistence: [ai-chat-repository.ts](ai-chat-repository.ts) calls
 generation-scoped native commands, refuses browser persistence and uses revisions

@@ -16,6 +16,7 @@ import {
   StartOverRefusalError,
   type StartOverPort,
   type StartOverRefusal,
+  type StartOverReport,
 } from "@/lib/storage/start-over-port"
 import { NoticeLine } from "@/components/workspace/notices/notice-line"
 import { Row } from "./settings-common"
@@ -27,7 +28,7 @@ async function defaultRelaunch(): Promise<void> {
 
 type StartOverFeedback =
   | { kind: "refused"; code: StartOverRefusal }
-  | { kind: "partial"; items: string[] }
+  | { kind: "result"; report: StartOverReport }
   | { kind: "relaunchFailed" }
 
 /**
@@ -91,13 +92,11 @@ export function StartOverSettings({
         removePreSyncBackups: Boolean(selected.preSyncBackups),
       })
 
-      clearKnownAmbyLocalStorageKeys()
+      // An app-data override does not guarantee a separate WebView storage area.
+      if (!report.isolatedProfile) clearKnownAmbyLocalStorageKeys()
 
-      if (report.hadFailures) {
-        const failedLabels = report.items
-          .filter((entry) => entry.status === "failed")
-          .map((entry) => t(`settings.about.startOver.items.${entry.item}`))
-        setFeedback({ kind: "partial", items: failedLabels })
+      if (report.isolatedProfile || report.hadFailures) {
+        setFeedback({ kind: "result", report })
         return
       }
 
@@ -110,16 +109,36 @@ export function StartOverSettings({
     }
   }
 
-  const noticeText =
-    feedback === null
-      ? null
-      : feedback.kind === "refused"
-        ? t(`settings.about.startOver.refusals.${feedback.code}`)
-        : feedback.kind === "relaunchFailed"
-          ? t("settings.about.startOver.relaunchFailed")
-          : t("settings.about.startOver.partialFailure", {
-              items: feedback.items.join(", "),
-            })
+  let noticeText: string | null = null
+  let canRestart = false
+  let testProfileResult = false
+  const isolatedResult = feedback?.kind === "result" && feedback.report.isolatedProfile
+  if (feedback?.kind === "refused") {
+    noticeText = t(`settings.about.startOver.refusals.${feedback.code}`)
+  } else if (feedback?.kind === "relaunchFailed") {
+    noticeText = t("settings.about.startOver.relaunchFailed")
+  } else if (feedback?.kind === "result") {
+    const { report } = feedback
+    const labelsFor = (status: StartOverReport["items"][number]["status"]) =>
+      report.items
+        .filter((entry) => entry.status === status)
+        .map((entry) => t(`settings.about.startOver.items.${entry.item}`))
+        .join(", ")
+
+    if (report.isolatedProfile) {
+      // The process plugin cannot guarantee the profile environment survives a bundle relaunch.
+      testProfileResult = !report.hadFailures
+      const skipped = t("settings.about.startOver.isolatedSkipped", {
+        items: labelsFor("skippedIsolated"),
+      })
+      noticeText = report.hadFailures
+        ? `${t("settings.about.startOver.isolatedPartialFailure", { items: labelsFor("failed") })} ${skipped}`
+        : skipped
+    } else {
+      noticeText = t("settings.about.startOver.partialFailure", { items: labelsFor("failed") })
+      canRestart = true
+    }
+  }
 
   return (
     <Row
@@ -129,8 +148,12 @@ export function StartOverSettings({
           <span>{t("settings.about.startOver.hint")}</span>
           {noticeText ? (
             <div className="mt-1.5 space-y-1.5">
-              <NoticeLine role="alert" text={noticeText} />
-              {feedback?.kind === "partial" ? (
+              <NoticeLine
+                level={testProfileResult ? "info" : "warning"}
+                role={isolatedResult ? undefined : "alert"}
+                text={noticeText}
+              />
+              {canRestart ? (
                 <Button
                   type="button"
                   size="sm"

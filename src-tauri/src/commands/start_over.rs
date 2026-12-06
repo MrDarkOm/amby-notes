@@ -287,10 +287,9 @@ fn start_over_blocking(
         .map(|active| active.root.clone());
     start_over::check_vault_recovery_clear(active_vault.as_deref())?;
 
-    let app_root =
-        crate::app_data::app_root(app).map_err(|_| StartOverRefusal::AppDataUnavailable)?;
-    let log_dir =
-        crate::commands::debug::log_dir(app).map_err(|_| StartOverRefusal::AppDataUnavailable)?;
+    let (app_root, isolated_profile) = crate::app_data::app_root_with_isolation(app)
+        .map_err(|_| StartOverRefusal::AppDataUnavailable)?;
+    let log_dir = super::debug::log_dir_for_root(&app_root, isolated_profile);
 
     // Close the open vault cleanly while still holding `mutation_gate`.
     *watcher.watcher.lock_or_recover() = None;
@@ -311,6 +310,7 @@ fn start_over_blocking(
     let report = start_over::execute_in_roots(
         &app_root,
         &log_dir,
+        isolated_profile,
         protected_active.as_deref(),
         &options,
         &deps,

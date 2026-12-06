@@ -69,6 +69,7 @@ pub enum StartOverItemKind {
 pub enum StartOverItemStatus {
     Removed,
     Skipped,
+    SkippedIsolated,
     NotFound,
     Failed,
 }
@@ -85,6 +86,7 @@ pub struct StartOverItemResult {
 pub struct StartOverReport {
     pub items: Vec<StartOverItemResult>,
     pub had_failures: bool,
+    pub isolated_profile: bool,
 }
 
 pub trait StartOverDeps {
@@ -662,18 +664,38 @@ fn mcp_item_kind(client: McpClient) -> StartOverItemKind {
     }
 }
 
+fn removal_status(result: Result<bool, ()>) -> StartOverItemStatus {
+    match result {
+        Ok(true) => StartOverItemStatus::Removed,
+        Ok(false) => StartOverItemStatus::NotFound,
+        Err(()) => StartOverItemStatus::Failed,
+    }
+}
+
+fn global_cleanup(
+    isolated_profile: bool,
+    remove: impl FnOnce() -> StartOverItemStatus,
+) -> StartOverItemStatus {
+    if isolated_profile {
+        StartOverItemStatus::SkippedIsolated
+    } else {
+        remove()
+    }
+}
+
 /// Runs the explicit allow-list removal against `app_root` and `log_dir`.
 /// Continues past individual failures and returns a per-item report.
 pub fn execute_in_roots(
     app_root: &Path,
     log_dir: &Path,
+    isolated_profile: bool,
     active_vault: Option<&Path>,
     options: &StartOverOptions,
     deps: &dyn StartOverDeps,
 ) -> StartOverReport {
     // Capture known vaults and AI credential IDs BEFORE deleting any config files.
     let known_vaults = collect_known_vaults(app_root, active_vault);
-    let ai_credential_ids = if options.remove_ai_connections {
+    let ai_credential_ids = if options.remove_ai_connections && !isolated_profile {
         collect_ai_credential_ids(app_root)
     } else {
         BTreeSet::new()
@@ -705,20 +727,28 @@ pub fn execute_in_roots(
             Err(()) => StartOverItemStatus::Failed,
         },
     );
+    // Clearing the debug runtime also removes its configured log files. Check the directory
+    // before invoking it so an isolated profile cannot clear logs reached through a symlink.
+    let unsafe_isolated_log_dir = isolated_profile
+        && (ensure_plain_dir_root(app_root).is_err()
+            || ensure_plain_dir_root(log_dir).is_err()
+            || is_protected_vault_path(log_dir, &known_vaults));
     push(
         StartOverItemKind::Logs,
-        remove_logs(log_dir, &known_vaults, deps),
+        if unsafe_isolated_log_dir {
+            StartOverItemStatus::Failed
+        } else {
+            remove_logs(log_dir, &known_vaults, deps)
+        },
     );
 
     // Optional: Sync account on this device (local only)
     if options.remove_sync_account {
         push(
             StartOverItemKind::SyncKeychain,
-            match deps.clear_sync_keychain() {
-                Ok(true) => StartOverItemStatus::Removed,
-                Ok(false) => StartOverItemStatus::NotFound,
-                Err(()) => StartOverItemStatus::Failed,
-            },
+            global_cleanup(isolated_profile, || {
+                removal_status(deps.clear_sync_keychain())
+            }),
         );
         // Check sync-connection.json is not a symlink or protected vault before clearing
         let sync_conn_status =
@@ -761,14 +791,16 @@ pub fn execute_in_roots(
 
     // Optional: AI connections (+ nested provider chat history)
     if options.remove_ai_connections {
-        let mut key_acc = OutcomeAcc::default();
-        for credential_id in &ai_credential_ids {
-            match deps.delete_ai_credential(credential_id) {
-                Ok(()) => key_acc.removed = true,
-                Err(()) => key_acc.failed = true,
-            }
-        }
-        push(StartOverItemKind::AiKeychain, key_acc.finish());
+        push(
+            StartOverItemKind::AiKeychain,
+            global_cleanup(isolated_profile, || {
+                let mut key_acc = OutcomeAcc::default();
+                for credential_id in &ai_credential_ids {
+                    key_acc.record(deps.delete_ai_credential(credential_id).map(|()| true));
+                }
+                key_acc.finish()
+            }),
+        );
         push(
             StartOverItemKind::AiConnections,
             remove_file_and_corrupt_backups(app_root, "ai-connections.json", &known_vaults),
@@ -824,21 +856,17 @@ pub fn execute_in_roots(
     // Always: CLI PATH integration
     push(
         StartOverItemKind::CliPath,
-        match deps.remove_cli_path() {
-            Ok(true) => StartOverItemStatus::Removed,
-            Ok(false) => StartOverItemStatus::NotFound,
-            Err(()) => StartOverItemStatus::Failed,
-        },
+        global_cleanup(isolated_profile, || removal_status(deps.remove_cli_path())),
     );
 
     // Always: MCP client entries
     for client in crate::mcp_clients::CLIENTS {
-        let status = match deps.disconnect_mcp_client(client) {
-            Ok(true) => StartOverItemStatus::Removed,
-            Ok(false) => StartOverItemStatus::NotFound,
-            Err(()) => StartOverItemStatus::Failed,
-        };
-        push(mcp_item_kind(client), status);
+        push(
+            mcp_item_kind(client),
+            global_cleanup(isolated_profile, || {
+                removal_status(deps.disconnect_mcp_client(client))
+            }),
+        );
     }
 
     let had_failures = items
@@ -847,6 +875,7 @@ pub fn execute_in_roots(
     StartOverReport {
         items,
         had_failures,
+        isolated_profile,
     }
 }
 

@@ -72,3 +72,7 @@
 
 - Apply the welcome wizard's starter set to My preset whenever Amby opens a vault without workspace settings. Skipping the wizard uses Standard.
 - Fit the welcome wizard, vault picker and loading screen to the compact window with consistent padding.
+
+## Start over
+
+- In an isolated test profile, Start over cleans the profile’s app files while preserving system PATH, MCP client entries, keychain entries, and WebView preferences. The result lists skipped items and asks you to reopen the same test profile manually.

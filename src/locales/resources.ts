@@ -338,6 +338,9 @@ const ru = {
         restartNow: "Перезапустить сейчас",
         partialFailure:
           "Некоторые данные не удалось удалить: {{items}}. Остальные очищены, ваши заметки и хранилища не тронуты. Можно перезапустить Amby сейчас или попробовать снова.",
+        isolatedSkipped:
+          "Пропущено в тестовом профиле: {{items}}. Настройки веб-представления сохранены. Закройте Amby и снова откройте этот же тестовый профиль.",
+        isolatedPartialFailure: "Некоторые данные тестового профиля не удалось удалить: {{items}}.",
         relaunchFailed:
           "Данные Amby очищены, но не удалось перезапустить программу автоматически. Закройте и откройте Amby вручную.",
         refusals: {
@@ -5329,6 +5332,9 @@ const en: LocaleShape<typeof ru> = {
         restartNow: "Restart now",
         partialFailure:
           "Some items could not be removed: {{items}}. Everything else was cleared, and your vaults and notes are untouched. You can restart Amby now or try again.",
+        isolatedSkipped:
+          "Skipped in this test profile: {{items}}. WebView preferences were kept. Close Amby and reopen this same test profile.",
+        isolatedPartialFailure: "Some test profile items could not be removed: {{items}}.",
         relaunchFailed:
           "Amby’s local data was cleared, but the app could not restart automatically. Close and reopen Amby manually.",
         refusals: {

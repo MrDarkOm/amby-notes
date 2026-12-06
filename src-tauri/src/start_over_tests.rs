@@ -43,6 +43,7 @@ fn write_file(path: &Path, contents: &str) {
 }
 
 struct FakeDeps {
+    global_calls: Mutex<Vec<StartOverItemKind>>,
     sync_secrets: Arc<BundledSecrets<SharedSecrets>>,
     sync_connection: Arc<FileConnectionStore>,
     ai_keys: Mutex<HashMap<String, String>>,
@@ -66,6 +67,7 @@ impl FakeDeps {
         ));
         (
             Self {
+                global_calls: Mutex::new(Vec::new()),
                 sync_secrets: bundled,
                 sync_connection: connection,
                 ai_keys: Mutex::new(HashMap::new()),
@@ -86,6 +88,10 @@ impl FakeDeps {
 
 impl StartOverDeps for FakeDeps {
     fn clear_sync_keychain(&self) -> Result<bool, ()> {
+        self.global_calls
+            .lock()
+            .unwrap()
+            .push(StartOverItemKind::SyncKeychain);
         let had_any = self
             .sync_secrets
             .get(SECRET_ACCOUNT_KEY)
@@ -112,6 +118,10 @@ impl StartOverDeps for FakeDeps {
     }
 
     fn delete_ai_credential(&self, credential_id: &str) -> Result<(), ()> {
+        self.global_calls
+            .lock()
+            .unwrap()
+            .push(StartOverItemKind::AiKeychain);
         if self.fail_ai_keys.lock().unwrap().contains(credential_id) {
             return Err(());
         }
@@ -134,6 +144,10 @@ impl StartOverDeps for FakeDeps {
     }
 
     fn remove_cli_path(&self) -> Result<bool, ()> {
+        self.global_calls
+            .lock()
+            .unwrap()
+            .push(StartOverItemKind::CliPath);
         if self.fail_cli_path {
             Err(())
         } else {
@@ -142,6 +156,10 @@ impl StartOverDeps for FakeDeps {
     }
 
     fn disconnect_mcp_client(&self, client: McpClient) -> Result<bool, ()> {
+        self.global_calls
+            .lock()
+            .unwrap()
+            .push(mcp_item_kind(client));
         if !self.mcp_connected.contains(&client) {
             return Ok(false);
         }
@@ -307,7 +325,7 @@ fn allow_list_deletes_exact_items_keeps_modules_unknowns_and_backups_by_default(
         .unwrap()
         .insert("cred-openai".into(), "sk-secret".into());
 
-    let report = execute_in_roots(&app_root, &log_dir, None, &default_options(), &deps);
+    let report = execute_in_roots(&app_root, &log_dir, false, None, &default_options(), &deps);
     assert!(
         !report.had_failures,
         "unexpected failures: {:?}",
@@ -388,7 +406,7 @@ fn removes_backups_when_explicitly_requested() {
     let mut options = default_options();
     options.remove_pre_sync_backups = true;
 
-    let report = execute_in_roots(&app_root, &log_dir, None, &options, &deps);
+    let report = execute_in_roots(&app_root, &log_dir, false, None, &options, &deps);
     assert!(
         !report.had_failures,
         "unexpected failures: {:?}",
@@ -420,7 +438,7 @@ fn keeps_ai_provider_chat_history_when_sub_checkbox_is_unchecked() {
         remove_ai_chat_history: false,
         remove_pre_sync_backups: false,
     };
-    let report = execute_in_roots(&app_root, &log_dir, None, &options, &deps);
+    let report = execute_in_roots(&app_root, &log_dir, false, None, &options, &deps);
     assert!(
         !report.had_failures,
         "unexpected failures: {:?}",
@@ -471,7 +489,7 @@ fn unchecking_ai_connections_keeps_everything_ai_even_if_chat_history_flag_is_tr
         remove_ai_chat_history: true,
         remove_pre_sync_backups: false,
     };
-    let report = execute_in_roots(&app_root, &log_dir, None, &options, &deps);
+    let report = execute_in_roots(&app_root, &log_dir, false, None, &options, &deps);
     assert!(!report.had_failures);
     assert!(app_root.join("ai-connections.json").exists());
     assert!(deps.ai_keys.lock().unwrap().contains_key("cred-openai"));
@@ -541,7 +559,14 @@ fn never_touches_vault_placed_next_to_or_inside_app_root() {
     let mut options = default_options();
     options.remove_pre_sync_backups = true;
 
-    let report = execute_in_roots(&app_root, &log_dir, Some(&sibling_vault), &options, &deps);
+    let report = execute_in_roots(
+        &app_root,
+        &log_dir,
+        false,
+        Some(&sibling_vault),
+        &options,
+        &deps,
+    );
 
     // Sibling vault and its .amby/ (including AI chats!) are completely intact
     assert_eq!(
@@ -602,7 +627,7 @@ fn does_not_follow_symlinks_out_of_app_root() {
     let mut options = default_options();
     options.remove_pre_sync_backups = true;
 
-    let report = execute_in_roots(&app_root, &log_dir, None, &options, &deps);
+    let report = execute_in_roots(&app_root, &log_dir, false, None, &options, &deps);
 
     // External targets MUST NOT be touched
     assert_eq!(fs::read_to_string(&outside_file).unwrap(), "outside file");
@@ -642,7 +667,7 @@ fn reports_partial_failures_and_continues_removing_other_items() {
     deps.fail_mcp.insert(McpClient::Cursor);
     deps.fail_cli_path = true;
 
-    let report = execute_in_roots(&app_root, &log_dir, None, &default_options(), &deps);
+    let report = execute_in_roots(&app_root, &log_dir, false, None, &default_options(), &deps);
     assert!(report.had_failures);
     assert_eq!(
         item_status(&report, StartOverItemKind::SyncKeychain),
@@ -693,7 +718,7 @@ fn keychain_test_double_deletes_bundled_and_legacy_sync_entries_only_when_checke
     // First run with remove_sync_account = false: everything sync stays
     let mut keep_sync = default_options();
     keep_sync.remove_sync_account = false;
-    let report = execute_in_roots(&app_root, &log_dir, None, &keep_sync, &deps);
+    let report = execute_in_roots(&app_root, &log_dir, false, None, &keep_sync, &deps);
     assert_eq!(
         item_status(&report, StartOverItemKind::SyncKeychain),
         StartOverItemStatus::Skipped
@@ -702,7 +727,7 @@ fn keychain_test_double_deletes_bundled_and_legacy_sync_entries_only_when_checke
     assert!(app_root.join("sync-connection.json").exists());
 
     // Second run with remove_sync_account = true: removes bundle + legacy sync entries, keeps unrelated
-    let report = execute_in_roots(&app_root, &log_dir, None, &default_options(), &deps);
+    let report = execute_in_roots(&app_root, &log_dir, false, None, &default_options(), &deps);
     assert_eq!(
         item_status(&report, StartOverItemKind::SyncKeychain),
         StartOverItemStatus::Removed
@@ -714,6 +739,88 @@ fn keychain_test_double_deletes_bundled_and_legacy_sync_entries_only_when_checke
     assert!(!app_root.join("sync-connection.json").exists());
 
     let _ = fs::remove_dir_all(base);
+}
+
+#[test]
+fn reset_only_calls_global_dependencies_for_the_system_profile() {
+    let global_items = [
+        StartOverItemKind::SyncKeychain,
+        StartOverItemKind::AiKeychain,
+        StartOverItemKind::CliPath,
+        StartOverItemKind::McpClaudeCode,
+        StartOverItemKind::McpCodex,
+        StartOverItemKind::McpCursor,
+        StartOverItemKind::McpAntigravity,
+    ];
+    for isolated in [true, false] {
+        let base = temp_dir("profile");
+        let (app_root, log_dir) = seed_full_app_root(&base);
+        let (deps, _) = FakeDeps::new(&app_root);
+        let report = execute_in_roots(
+            &app_root,
+            &log_dir,
+            isolated,
+            None,
+            &default_options(),
+            &deps,
+        );
+
+        assert_eq!(report.isolated_profile, isolated);
+        let calls = deps.global_calls.lock().unwrap();
+        if isolated {
+            assert!(calls.is_empty(), "isolated global calls: {calls:?}");
+            for item in global_items {
+                assert_eq!(
+                    item_status(&report, item),
+                    StartOverItemStatus::SkippedIsolated
+                );
+            }
+        } else {
+            assert_eq!(calls.as_slice(), global_items);
+            assert_eq!(
+                item_status(&report, StartOverItemKind::CliPath),
+                StartOverItemStatus::Removed
+            );
+        }
+
+        assert!(!report.had_failures);
+        for path in [
+            "settings.json",
+            "sync-connection.json",
+            "ai-connections.json",
+            "claude/.credentials.json",
+            "codex/auth.json",
+        ] {
+            assert!(!app_root.join(path).exists(), "did not remove {path}");
+        }
+        assert_eq!(*deps.provider_logouts.lock().unwrap(), 1);
+        assert!(!log_dir.join("amby-debug.jsonl").exists());
+        fs::remove_dir_all(base).unwrap();
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn isolated_log_cleanup_does_not_call_the_runtime_on_a_linked_directory() {
+    let base = temp_dir("linked-logs");
+    let app_root = base.join("profile");
+    let outside = base.join("outside");
+    let log_file = outside.join("amby-debug.jsonl");
+    write_file(&log_file, "keep");
+    fs::create_dir(&app_root).unwrap();
+    let log_dir = app_root.join("logs");
+    std::os::unix::fs::symlink(&outside, &log_dir).unwrap();
+    let (deps, _) = FakeDeps::new(&app_root);
+
+    let report = execute_in_roots(&app_root, &log_dir, true, None, &default_options(), &deps);
+
+    assert_eq!(
+        item_status(&report, StartOverItemKind::Logs),
+        StartOverItemStatus::Failed
+    );
+    assert!(!*deps.debug_cleared.lock().unwrap());
+    assert_eq!(fs::read_to_string(log_file).unwrap(), "keep");
+    fs::remove_dir_all(base).unwrap();
 }
 
 #[test]

@@ -15,6 +15,7 @@ import { StartOverSettings } from "./settings-start-over"
 const okReport: StartOverReport = {
   items: [{ item: "settings", status: "removed" }],
   hadFailures: false,
+  isolatedProfile: false,
 }
 
 function makePort(
@@ -198,6 +199,7 @@ describe("Settings → About → Start over", () => {
         { item: "mcpCursor", status: "failed" },
       ],
       hadFailures: true,
+      isolatedProfile: false,
     }))
     const relaunch = vi.fn(async () => {})
     render(
@@ -237,5 +239,71 @@ describe("Settings → About → Start over", () => {
     const dialog = await screen.findByRole("alertdialog")
     expect(dialog.textContent).toContain("Начать заново?")
     expect(screen.getByRole("button", { name: "Удалить и перезапустить" })).toBeTruthy()
+  })
+})
+
+describe("Start over in an isolated profile", () => {
+  it.each([
+    {
+      language: "en",
+      failure: "Some test profile items could not be removed: debug logs.",
+      start: "Start over",
+      confirm: "Remove and restart",
+      skipped: "Skipped in this test profile",
+      items:
+        "sync keys in OS keychain, AI keys in OS keychain, amby command on PATH, Claude Code MCP entry, Codex MCP entry, Cursor MCP entry, Antigravity MCP entry",
+      manual: "reopen this same test profile",
+      restart: "Restart now",
+    },
+    {
+      language: "ru",
+      start: "Начать заново",
+      confirm: "Удалить и перезапустить",
+      skipped: "Пропущено в тестовом профиле",
+      items:
+        "ключи синхронизации в хранилище системы, ключи ИИ в хранилище системы, команда amby в PATH, запись MCP в Claude Code, запись MCP в Codex, запись MCP в Cursor, запись MCP в Antigravity",
+      manual: "снова откройте этот же тестовый профиль",
+      restart: "Перезапустить сейчас",
+    },
+  ])("lists skipped system items and asks for a manual restart in $language", async (copy) => {
+    await i18n.changeLanguage(copy.language)
+    localStorage.setItem("amby:theme-mode", "dark")
+    const port = makePort(async () => ({
+      items: [
+        { item: "settings", status: "removed" },
+        { item: "logs", status: copy.failure ? "failed" : "removed" },
+        { item: "syncKeychain", status: "skippedIsolated" },
+        { item: "aiKeychain", status: "skippedIsolated" },
+        { item: "cliPath", status: "skippedIsolated" },
+        { item: "mcpClaudeCode", status: "skippedIsolated" },
+        { item: "mcpCodex", status: "skippedIsolated" },
+        { item: "mcpCursor", status: "skippedIsolated" },
+        { item: "mcpAntigravity", status: "skippedIsolated" },
+        { item: "preSyncBackups", status: "skipped" },
+      ],
+      hadFailures: Boolean(copy.failure),
+      isolatedProfile: true,
+    }))
+    const relaunch = vi.fn(async () => {})
+    render(
+      <>
+        <StartOverSettings port={port} flushToDisk={async () => true} relaunchApp={relaunch} />
+        <ConfirmDialogHost />
+      </>,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: copy.start }))
+    await screen.findByRole("alertdialog")
+    fireEvent.click(screen.getByRole("button", { name: copy.confirm }))
+
+    const notice = await screen.findByTestId("notice-line")
+    expect(notice.textContent).toContain(copy.skipped)
+    expect(notice.textContent).toContain(copy.items)
+    expect(notice.textContent).toContain(copy.manual)
+    if (copy.failure) expect(notice.textContent).toContain(copy.failure)
+    expect(localStorage.getItem("amby:theme-mode")).toBe("dark")
+    expect(screen.getAllByTestId("notice-line")).toHaveLength(1)
+    expect(relaunch).not.toHaveBeenCalled()
+    expect(screen.queryByRole("button", { name: copy.restart })).toBeNull()
   })
 })

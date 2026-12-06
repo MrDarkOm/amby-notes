@@ -4141,7 +4141,7 @@ createdMs: number }
 export type StagedPackageInfo = { stagingId: string; manifest: ModuleManifest; stagingPath: string }
 export type StartOverItemKind = "settings" | "workspaces" | "noticeJournal" | "cliConfig" | "logs" | "syncConnection" | "syncKeychain" | "aiConnections" | "aiKeychain" | "aiProviderConfig" | "aiProviderHistory" | "preSyncBackups" | "cliPath" | "mcpClaudeCode" | "mcpCodex" | "mcpCursor" | "mcpAntigravity"
 export type StartOverItemResult = { item: StartOverItemKind; status: StartOverItemStatus }
-export type StartOverItemStatus = "removed" | "skipped" | "notFound" | "failed"
+export type StartOverItemStatus = "removed" | "skipped" | "skippedIsolated" | "notFound" | "failed"
 export type StartOverOptions = { 
 /**
  * Sign out locally and delete sync secrets from the OS keychain; server account stays.
@@ -4181,7 +4181,7 @@ export type StartOverRefusal =
  * Application data root could not be resolved.
  */
 "appDataUnavailable"
-export type StartOverReport = { items: StartOverItemResult[]; hadFailures: boolean }
+export type StartOverReport = { items: StartOverItemResult[]; hadFailures: boolean; isolatedProfile: boolean }
 /**
  * Why synchronisation stopped and waits for the person (Р8, Д60).
  */

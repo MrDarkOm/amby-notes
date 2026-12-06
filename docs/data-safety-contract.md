@@ -140,6 +140,15 @@ also preserved.
     stay.
   - _Backups made before the first sync_ (default OFF): deletes `<app_root>/backups/`
     only when explicitly checked.
+- **Isolated profiles:** The debug app-data override and both native harnesses
+  run the same file cleanup against their resolved app-data root, including logs
+  within that root. System PATH, MCP entries, and any selected OS keychain items
+  are reported as `skippedIsolated`. Provider CLI logout uses the provider homes
+  inside the resolved root. Start over preserves WebView preferences because the
+  WebView may share its storage with another copy of Amby. The result lists
+  skipped items and asks the user to reopen the same test profile manually.
+  Tauri's automatic bundle relaunch cannot guarantee it carries the profile
+  environment.
 - **Safety:** Deletion never follows symlinks out of Amby's roots, refuses any
   path overlapping a known vault, continues past individual item failures, and
   returns a per-item report without exposing raw OS error text.

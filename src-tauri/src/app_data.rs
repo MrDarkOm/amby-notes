@@ -38,44 +38,53 @@ use crate::vault_context::VaultContext;
 
 /// Root of the global app-data area: `{local_data_dir}/Amby/notes`. Created if missing.
 pub fn app_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    #[cfg(feature = "native-contract")]
-    {
-        let root = app
-            .try_state::<crate::native_contract::NativeAppDataRoot>()
-            .ok_or("Native harness requires isolated app data")?
-            .0
-            .clone();
-        fs::create_dir_all(&root).map_err(|e| e.to_string())?;
-        Ok(root)
-    }
-    #[cfg(not(feature = "native-contract"))]
-    {
-        let root = match debug_app_data_override() {
-            Some(root) => root,
-            None => app
-                .path()
-                .local_data_dir()
-                .map_err(|e| e.to_string())?
-                .join("Amby")
-                .join("notes"),
-        };
-        fs::create_dir_all(&root).map_err(|e| e.to_string())?;
-        Ok(root)
-    }
+    app_root_with_isolation(app).map(|(root, _)| root)
 }
 
-/// A debug build started with `AMBY_APP_DATA_DIR` (the CLI's variable) keeps its workspace list,
-/// settings and AI sign-ins there, so a test copy never opens or changes the owner's vaults. A
-/// release build ignores the variable.
-#[cfg(not(feature = "native-contract"))]
-fn debug_app_data_override() -> Option<PathBuf> {
-    if !cfg!(debug_assertions) {
+/// Resolve the path and its isolation together so callers cannot disagree about the profile.
+pub(crate) fn app_root_with_isolation(app: &tauri::AppHandle) -> Result<(PathBuf, bool), String> {
+    #[cfg(feature = "native-contract")]
+    let override_root = Some(
+        app.try_state::<crate::native_contract::NativeAppDataRoot>()
+            .ok_or("Native harness requires isolated app data")?
+            .0
+            .clone(),
+    );
+    #[cfg(not(feature = "native-contract"))]
+    let override_root = debug_app_data_override(
+        std::env::var_os("AMBY_APP_DATA_DIR"),
+        cfg!(debug_assertions),
+    );
+
+    resolve_app_root(override_root, || {
+        Ok(app
+            .path()
+            .local_data_dir()
+            .map_err(|e| e.to_string())?
+            .join("Amby")
+            .join("notes"))
+    })
+}
+
+fn resolve_app_root(
+    override_root: Option<PathBuf>,
+    default_root: impl FnOnce() -> Result<PathBuf, String>,
+) -> Result<(PathBuf, bool), String> {
+    let (root, isolated) = match override_root {
+        Some(root) => (root, true),
+        None => (default_root()?, false),
+    };
+    fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    Ok((root, isolated))
+}
+
+/// A debug build can redirect its app data via the CLI's variable. Release builds ignore it.
+#[cfg(any(not(feature = "native-contract"), test))]
+fn debug_app_data_override(path: Option<std::ffi::OsString>, debug: bool) -> Option<PathBuf> {
+    if !debug {
         return None;
     }
-    std::env::var_os("AMBY_APP_DATA_DIR")
-        .filter(|path| !path.is_empty())
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
+    path.map(PathBuf::from).filter(|path| path.is_absolute())
 }
 
 /// Root of the per-vault metadata area: `{vault}/.amby`. Created if missing.
@@ -415,18 +424,33 @@ mod tests {
     use super::*;
     use ulid::Ulid;
 
-    #[cfg(not(feature = "native-contract"))]
     #[test]
-    fn a_debug_build_keeps_app_data_where_amby_app_data_dir_points_and_only_there() {
-        // The only test that touches this variable; tests run in a debug build.
+    fn only_a_valid_override_marks_the_resolved_root_as_isolated() {
         let dir = temp_test_dir("override");
-        std::env::set_var("AMBY_APP_DATA_DIR", &dir);
-        assert_eq!(debug_app_data_override(), Some(dir.clone()));
-        std::env::set_var("AMBY_APP_DATA_DIR", "relative/path");
-        assert_eq!(debug_app_data_override(), None);
-        std::env::remove_var("AMBY_APP_DATA_DIR");
-        assert_eq!(debug_app_data_override(), None);
-        fs::remove_dir_all(dir).ok();
+        let debug_path = dir.join("debug");
+        let debug_root = debug_app_data_override(Some(debug_path.clone().into()), true);
+        let harness_root = dir.join("harness").join(".app-data");
+        for (root, expected_path) in [
+            (debug_root, debug_path.clone()),
+            (Some(harness_root.clone()), harness_root),
+        ] {
+            let resolved = resolve_app_root(root, || panic!("override must not use default root"));
+            assert_eq!(resolved.unwrap(), (expected_path.clone(), true));
+            assert!(expected_path.is_dir());
+        }
+
+        let default_path = dir.join("default");
+        for (path, debug) in [
+            (Some(debug_path.into()), false),
+            (Some("relative/path".into()), true),
+            (Some("".into()), true),
+            (None, true),
+        ] {
+            let root = debug_app_data_override(path, debug);
+            let resolved = resolve_app_root(root, || Ok(default_path.clone())).unwrap();
+            assert_eq!(resolved, (default_path.clone(), false));
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     fn temp_test_dir(name: &str) -> PathBuf {
