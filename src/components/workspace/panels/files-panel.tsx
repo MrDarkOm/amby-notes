@@ -102,7 +102,16 @@ import { FavoritesSection } from "./favorites-section"
 import { pushWorkspaceUndoAction } from "../file-actions/undo-operation"
 import { PanelHeader, PanelSearch } from "./panel-header"
 import { PanelSectionHeading, panelSectionHeadingClassName } from "./panel-section"
-import { CreativePanel } from "../creative/creative-panel"
+import { useCreativeSurfacesStore } from "@/lib/modules/host/creative-surfaces"
+import { DEV_CREATIVE_SURFACES } from "@/lib/modules/host/dev-creative-source"
+
+function ResolvedCreativePanel(props: PanelRenderProps) {
+  const CreativePanel =
+    useCreativeSurfacesStore((state) => state.CreativePanel) ??
+    DEV_CREATIVE_SURFACES?.CreativePanel ??
+    null
+  return CreativePanel ? <CreativePanel {...props} /> : null
+}
 import {
   PanelSectionFrameContext,
   useStackDrag,
@@ -804,7 +813,7 @@ export function FilesPanel(props: PanelRenderProps) {
             )}
           </div>
         )}
-        {panelView === "workshop" && <CreativePanel {...props} />}
+        {panelView === "workshop" && <ResolvedCreativePanel {...props} />}
         {/* Hidden, not unmounted, behind another view: the tree keeps its folds and scroll. */}
         <div className={panelView === "tree" ? "relative min-h-0 flex-1" : "hidden"}>
           {/* One scroll for every section: bookmarks and files flow as one long list, none

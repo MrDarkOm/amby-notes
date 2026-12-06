@@ -63,6 +63,15 @@ pub fn get_module_entry_path(app: tauri::AppHandle, module_id: String) -> Result
 
 #[tauri::command]
 #[specta::specta]
+pub fn read_verified_official_module(
+    app: tauri::AppHandle,
+    module_id: String,
+) -> Result<VerifiedOfficialModuleBundle, String> {
+    package_manager::read_verified_official_module(&app, module_id)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn verify_module_signature(
     public_key_hex: String,
     message_hex: String,

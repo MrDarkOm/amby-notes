@@ -276,9 +276,55 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-beta.') }}
           args: --config src-tauri/tauri.cli.conf.json ${{ matrix.args }} --config "${{ steps.release_config.outputs.path }}"
 
-  validate-release-manifest:
-    name: Validate signed release manifest
+  publish-packages:
+    name: Build and upload official plugin packages
     needs: publish
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run version:check
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+      - name: Require official module signing key
+        shell: bash
+        env:
+          AMBY_MODULE_SIGNING_KEY: ${{ secrets.AMBY_MODULE_SIGNING_KEY }}
+        run: |
+          if [ -z "$AMBY_MODULE_SIGNING_KEY" ]; then
+            echo "::error::AMBY_MODULE_SIGNING_KEY secret is required to sign official plugin packages"
+            exit 1
+          fi
+      - name: Build and sign official module packages
+        env:
+          AMBY_MODULE_SIGNING_KEY: ${{ secrets.AMBY_MODULE_SIGNING_KEY }}
+        run: npm run build:modules
+      - name: Verify Creative Workshop package asset
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          app_version="${version%%-beta.*}"
+          asset="dist-modules/amby.creative-${app_version}.amby-pkg"
+          test -s "$asset"
+          node scripts/build-creative-package.mjs --verify "$asset"
+      - name: Upload Creative Workshop package to draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          app_version="${version%%-beta.*}"
+          asset="dist-modules/amby.creative-${app_version}.amby-pkg"
+          gh release upload "$RELEASE_TAG" "$asset" --clobber --repo "$GITHUB_REPOSITORY"
+
+  validate-release-manifest:
+    name: Validate signed release manifest and plugin packages
+    needs: [publish, publish-packages]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -287,17 +333,28 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Download the completed draft manifest
+      - name: Download the completed draft manifest and Creative Workshop package
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.ref_name }}
         shell: bash
         run: |
+          version="${GITHUB_REF_NAME#v}"
+          app_version="${version%%-beta.*}"
           mkdir -p "$RUNNER_TEMP/release-candidate"
           gh release download "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --pattern latest.json \
+            --pattern "amby.creative-${app_version}.amby-pkg" \
             --dir "$RUNNER_TEMP/release-candidate"
+      - name: Verify uploaded Creative Workshop package signature and version
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          app_version="${version%%-beta.*}"
+          asset="$RUNNER_TEMP/release-candidate/amby.creative-${app_version}.amby-pkg"
+          test -s "$asset"
+          node scripts/build-creative-package.mjs --verify "$asset"
       - name: Validate manifest before publishing the release
         env:
           AMBY_RELEASE_TAG: ${{ github.ref_name }}

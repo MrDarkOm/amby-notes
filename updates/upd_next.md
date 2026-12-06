@@ -3,6 +3,7 @@
 ## Changed
 
 - Settings has a Plugins section and a Plugin Store. The Creative Workshop is available to install and enable from the store. Existing installations are kept. Removing the plugin leaves Workshop files in the vault so they are available again after reinstalling.
+- In packaged builds, the Creative Workshop UI is built and signed as an official downloadable `.amby-pkg` package rather than bundled in the main app. Installing from the Plugin Store downloads, verifies (Ed25519 signature, SHA-256 checksums, exact app version), publishes, and loads it through a trusted official `blob:` loader backed by a host shared-module bridge; removing deletes its package files while leaving vault files intact. Safe mode skips plugins, and a load or activation failure posts a warning notice without disrupting the app. Development builds continue loading the Workshop from source.
 
 - The Creative Workshop is never a section of the file tree. A new setting in the Workshop settings chooses where its lists live: a button in the file panel (the default; the feather button swaps the panel to the workshop and back to the files) or their own panel in the dock.
 - A section heading in the file panel (bookmarks, files) is as tall as a tree row and lights up on hover like one.

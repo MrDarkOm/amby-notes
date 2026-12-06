@@ -7,9 +7,21 @@ import { installFailureText } from "@/lib/modules/package-manager/install-errors
 import { MODULE_REGISTRY } from "../modules"
 import { useModuleInstallFlow } from "./use-module-install-flow"
 
-const mocks = vi.hoisted(() => ({ install: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  install: vi.fn(),
+  installBundled: vi.fn(),
+  packaged: false,
+}))
 vi.mock("@/lib/modules/package-manager/catalog-install", () => ({
   installCatalogModule: mocks.install,
+}))
+vi.mock("@/lib/modules/global-registry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/modules/global-registry")>()),
+  installBundledPlugin: mocks.installBundled,
+}))
+vi.mock("@/lib/modules/package-manager/controls", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/modules/package-manager/controls")>()),
+  isPackagedPluginInstall: () => mocks.packaged,
 }))
 
 const [first, second] = MODULE_REGISTRY
@@ -31,7 +43,9 @@ function setup() {
 }
 
 beforeEach(() => {
+  mocks.packaged = false
   mocks.install.mockReset().mockResolvedValue({ result: { success: true }, targetVersion: "1.0.0" })
+  mocks.installBundled.mockReset().mockResolvedValue(true)
   vi.spyOn(logger, "warn").mockImplementation(() => null)
 })
 afterEach(() => {
@@ -136,5 +150,24 @@ describe("useModuleInstallFlow", () => {
     act(() => hook.result.current.flow.onMissingPresetOpenChange(false))
     expect(hook.result.current.flow.missingPresetModalOpen).toBe(false)
     expect(hook.result.current.flow.pendingPresetTarget).toBeNull()
+  })
+
+  it("downloads plugins through installCatalogModule in packaged mode when applying a preset", async () => {
+    mocks.packaged = true
+    const creative = MODULE_REGISTRY.find((m) => m.id === "creative")!
+    const { hook, applyPreset } = setup()
+    act(() =>
+      hook.result.current.flow.askToInstallForPreset({
+        presetId: "workshop",
+        presetLabel: "Workshop",
+        missingModules: [creative],
+      }),
+    )
+    await act(() => hook.result.current.flow.downloadAllMissing())
+
+    expect(mocks.install).toHaveBeenCalledWith("amby.creative")
+    expect(mocks.installBundled).not.toHaveBeenCalled()
+    expect(hook.result.current.flow.isInstalled("creative")).toBe(true)
+    expect(applyPreset).toHaveBeenCalledWith("workshop")
   })
 })

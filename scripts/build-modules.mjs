@@ -11,6 +11,7 @@ import {
   loadSigningKeyHex,
   publicKeyHexFromPrivate,
 } from "./module-signing-key.mjs"
+import { buildCreativePackage, readAppVersion } from "./build-creative-package.mjs"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -402,11 +403,37 @@ async function main() {
     console.log(`   Size:    ${pkgSize} bytes`)
   }
 
+  // Build and sign the real Vite-bundled Creative Workshop official package for this app version.
+  const appVersion = readAppVersion()
+  const creativeBuilt = await buildCreativePackage({
+    outDir: DIST_DIR,
+    appVersion,
+    signingKeyHex,
+    keyId: OFFICIAL_KEY_ID,
+    expectedPublicKeyHex: rustTrustedPublicKeyHex(),
+  })
+  catalog.packages[creativeBuilt.manifest.id] = {
+    id: creativeBuilt.manifest.id,
+    name: creativeBuilt.manifest.name,
+    version: creativeBuilt.manifest.version,
+    filename: creativeBuilt.filename,
+    sha256: creativeBuilt.sha256,
+    sizeBytes: creativeBuilt.downloadSize,
+    installedSizeBytes: creativeBuilt.installedSize,
+    signature: creativeBuilt.manifest.signature,
+  }
+  console.log(`✅ Built ${creativeBuilt.filename} (Vite bundle)`)
+  console.log(`   SHA-256:   ${creativeBuilt.sha256}`)
+  console.log(`   Download:  ${creativeBuilt.downloadSize} bytes`)
+  console.log(`   Installed: ${creativeBuilt.installedSize} bytes`)
+
   const catalogPath = join(DIST_DIR, "catalog.json")
   writeFileSync(catalogPath, JSON.stringify(catalog, null, 2), "utf8")
   console.log(`\n📋 Catalog generated: ${catalogPath}`)
 
-  console.log("\n🎉 All 10 packages built and cryptographically verified successfully.")
+  console.log(
+    `\n🎉 All ${MODULES_TO_BUILD.length + 1} packages built and cryptographically verified successfully.`,
+  )
 }
 
 main().catch((err) => {

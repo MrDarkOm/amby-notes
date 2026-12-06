@@ -40,19 +40,54 @@ Rust staging/verification/atomic publish (`package_manager.rs`), install flow
 
 ## Stages
 
-1. **Plugins section and store UI.** Separate plugin registry; Workshop moves from
-   `MODULE_REGISTRY` to it; Plugins section with list, switches, settings pane, remove action;
-   store dialog with install; installed/enabled state stored globally, presets include
-   plugins. Code is still bundled at this stage, gated by the installed state.
-2. **Shared-module bridge and package build.** Host registry of shared modules; Vite build
-   of `amby.creative` as a package (entry, style, manifest, checksums); signing with the
-   owner's Keychain key; release asset upload in the release workflow.
-3. **Trusted official loader.** Download, verify, publish (existing Rust), blob import,
-   activation through the module host, failure → quarantine with a notice, safe mode skips
-   plugins.
-4. **Migration and removal from the bundle.** Users who had the Workshop on see it in Plugins
-   as "needs download" with one-click install; Workshop files show the "module required"
-   screen with an install button; the Workshop leaves the main bundle.
+1. **Plugins section and store UI — done.** Separate plugin registry; Workshop moves from
+   `MODULE_REGISTRY` to it (`plugin: true`); Plugins section with list, switches, settings pane,
+   remove action; store dialog with install; installed/enabled state stored globally, presets
+   include plugins.
+2. **Shared-module bridge and package build — done.**
+   - Host shared-module registry (`src/lib/modules/host/shared-modules.ts`) exposes React,
+     `react-dom`, `react/jsx-runtime`, UI kit, Zustand stores (including the 4 shared Creative
+     stores), i18n, and `@/…` modules imported by `src/components/workspace/creative/**`, with an
+     AST drift-check test (`shared-modules.test.ts`).
+   - Vite library package builder (`scripts/build-creative-package.mjs`, wired into
+     `scripts/build-modules.mjs` / `npm run build:modules`) bundles `creative-module.tsx` into a
+     signed `amby.creative-<version>.amby-pkg` with `minAppVersion = maxAppVersion = appVersion`,
+     SHA-256 checksums, Ed25519 signature (`loadSigningKeyHex()`), and zero remaining bare imports.
+   - Catalog entry (`src/lib/modules/package-manager/catalog.ts` + `creative-package-meta.json`)
+     points at the current app version's release asset with real measured sizes.
+   - Release workflow (`.github/workflows/release.yml`) builds, verifies, uploads, and re-verifies
+     `amby.creative-<version>.amby-pkg` before publishing a release, failing the release if missing
+     or unsigned.
+3. **Trusted official loader — done.**
+   - `INSTALLED_MODULE_EXECUTION_ENABLED` stays `false`; a narrow allow-listed official path
+     (`TRUSTED_OFFICIAL_RENDERER_MODULES = ["amby.creative"]`, enforced identically in Rust and TS)
+     verifies Ed25519 signature, SHA-256 checksums, `kind === "official"`, allow-list id, and exact
+     app version range in both Rust (`read_verified_official_module`) and TypeScript
+     (`evaluateTrustedOfficialPackageExecution`).
+   - `ModuleHost` reads the verified bundle through Rust, installs the shared-module registry,
+     imports `index.js` from a revoked `blob:` URL (CSP updated to `script-src 'self' blob:` only),
+     activates through the module host, posts one `warning` notice on failure without breaking the
+     app, and skips plugins in safe mode.
+   - In packaged desktop builds, the Plugin Store and preset install flow download, stage, verify,
+     and publish via Rust (`installCatalogModule` / `use-module-install-flow.ts`), and Remove
+     deletes package files via `uninstallModule` while keeping vault files intact; development
+     builds retain source loading and Stage-1 bundled behavior.
+   - Packaged `vite build` excludes all Creative Workshop UI components (`CreativePanel`,
+     `CreativeSettings`, `ProjectPage`, `DossierFrame`, `CreativeNoteTrail`, `CreativeNoteProvider`
+     — 125 modules, ~286 kB removed from the main bundle) via the `dev-creative-source.ts`
+     virtual-stub seam in `vite.config.ts` and `creative-surfaces.ts`.
+4. **Migration and final bundle cleanup — remaining.**
+   - Existing users who had the Workshop enabled from bundled builds (`source: "builtin"`) see it in
+     Plugins as "needs download" with one-click install; Workshop files show the "module required"
+     screen with an install button.
+   - Remove the remaining ~19 small coordination/state helpers still statically imported from
+     `src/components/workspace/creative/` by workspace orchestration (`project-store`,
+     `creative-nav-store`, `creative-placement-store`, `creative-settings-store`,
+     `creative-history`, `project-tree-model`, `section-icons`, `use-project-controller`,
+     `use-collection-folder-select`, `use-creative-tree-items`, `dossier/dossier-model`,
+     `dossier/mention-model`) once those orchestration seams move behind core/plugin contracts.
+   - Owner native smoke check of downloading and loading the officially signed asset from a real
+     release (requires the owner's Keychain signing key).
 
 Each stage: tests first, `updates/upd_next.md`, maps updated, native check for stages 3–4
 (Tauri config/CSP/IPC changes).

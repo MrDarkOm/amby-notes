@@ -1,6 +1,11 @@
 import * as React from "react"
 import { SurfaceErrorBoundary } from "../surface-error-boundary"
 import { MotionSpinner } from "@/lib/motion"
+import {
+  useCreativeSurfacesStore,
+  type CreativeProjectPageProps,
+} from "@/lib/modules/host/creative-surfaces"
+import { DEV_CREATIVE_SURFACES } from "@/lib/modules/host/dev-creative-source"
 
 // Lazy-loaded so @xyflow/react and d3-force are excluded from the initial bundle.
 // They are fetched from their own chunks the first time the user opens a Canvas
@@ -8,9 +13,13 @@ import { MotionSpinner } from "@/lib/motion"
 export const GraphTabView = React.lazy(() =>
   import("../graph-tab-view").then((m) => ({ default: m.GraphTabView })),
 )
-export const ProjectPage = React.lazy(() =>
-  import("../creative/project-page").then((m) => ({ default: m.ProjectPage })),
-)
+export function ProjectPage(props: CreativeProjectPageProps) {
+  const Impl =
+    useCreativeSurfacesStore((state) => state.ProjectPage) ??
+    DEV_CREATIVE_SURFACES?.ProjectPage ??
+    null
+  return Impl ? <Impl {...props} /> : null
+}
 // The rich-text/source editor pulls in Tiptap, CodeMirror, and emoji-mart.
 
 export const DatabaseWorkspace = React.lazy(() =>

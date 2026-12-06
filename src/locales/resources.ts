@@ -357,12 +357,12 @@ const ru = {
       storeMetadata: "{{publisher}} · {{size}}",
       empty: "Пока нет установленных плагинов.",
       install: "Установить",
+      installing: "Установка…",
       installed: "Установлено",
       remove: "Удалить",
       disabledTitle: "Плагин выключен",
       disabledDescription: "Включите плагин, чтобы открыть его настройки.",
       loadFailed: "Не удалось загрузить список плагинов. Откройте раздел снова.",
-      installFailed: "Не удалось установить плагин. Попробуйте снова.",
       enableAfterInstallFailed: "Плагин установлен. Включите его в разделе «Плагины».",
       toggleFailed: "Не удалось изменить состояние плагина. Попробуйте снова.",
       removeFailed: "Не удалось удалить плагин. Попробуйте снова.",
@@ -1989,6 +1989,10 @@ const ru = {
       aiKeyLeft: {
         title: "Старый ключ остался в связке ключей",
         line: "Подключение удалено, а ключ можно убрать из связки ключей вручную.",
+      },
+      pluginFailed: {
+        title: "Не удалось загрузить плагин «{{name}}»",
+        line: "Ваши файлы не затронуты. Попробуйте переустановить плагин в разделе «Настройки → Плагины».",
       },
     },
     tree: {
@@ -5248,12 +5252,12 @@ const en: LocaleShape<typeof ru> = {
       storeMetadata: "{{publisher}} · {{size}}",
       empty: "No plugins installed.",
       install: "Install",
+      installing: "Installing…",
       installed: "Installed",
       remove: "Remove",
       disabledTitle: "Plugin disabled",
       disabledDescription: "Enable the plugin to open its settings.",
       loadFailed: "Could not load the plugins. Reopen this section.",
-      installFailed: "Could not install the plugin. Try again.",
       enableAfterInstallFailed: "The plugin is installed. Enable it in Plugins settings.",
       toggleFailed: "Could not change the plugin state. Try again.",
       removeFailed: "Could not remove the plugin. Try again.",
@@ -6858,6 +6862,10 @@ const en: LocaleShape<typeof ru> = {
       aiKeyLeft: {
         title: "The old key stayed in the keychain",
         line: "The connection is deleted; you can remove the key from the keychain by hand.",
+      },
+      pluginFailed: {
+        title: "Could not load plugin “{{name}}”",
+        line: "Your files are intact. Try reinstalling the plugin in Settings → Plugins.",
       },
     },
     tree: {

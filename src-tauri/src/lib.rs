@@ -357,6 +357,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::modules::uninstall_module_package,
         commands::modules::list_installed_module_packages,
         commands::modules::get_module_entry_path,
+        commands::modules::read_verified_official_module,
         commands::modules::verify_module_signature,
         commands::debug::open_log_folder,
         commands::debug::toggle_devtools,

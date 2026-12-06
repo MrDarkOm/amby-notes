@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { ConfirmDialogHost } from "@/components/confirm-dialog-host"
 import i18n from "@/lib/i18n"
+import { OFFICIAL_BUILTIN_CATALOG } from "@/lib/modules/package-manager/catalog"
 import { installBundledPlugin, isModuleInstalled } from "@/lib/modules/global-registry"
 import { PluginsTab } from "./settings-plugins"
 
@@ -84,7 +85,15 @@ describe("Plugins settings", () => {
     const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
     expect(store.getByText("Creative Studio")).toBeTruthy()
     expect(store.getByText(/Amby/)).toBeTruthy()
-    expect(store.getByText(/300\s?kB/i)).toBeTruthy()
+    const creativeEntry = OFFICIAL_BUILTIN_CATALOG.modules["amby.creative"]
+    const expectedKb = new Intl.NumberFormat("en", {
+      style: "unit",
+      unit: "kilobyte",
+      maximumFractionDigits: 1,
+    }).format(creativeEntry.versions[creativeEntry.latestVersion].downloadSize / 1000)
+    expect(
+      store.getByText(new RegExp(expectedKb.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")),
+    ).toBeTruthy()
     fireEvent.click(store.getByRole("button", { name: "Install" }))
     expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
     expect(await isModuleInstalled("creative")).toBe(true)

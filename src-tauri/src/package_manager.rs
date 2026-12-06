@@ -22,6 +22,11 @@ pub const OFFICIAL_ED25519_KEY_ID: &str = "amby-official-2026-11";
 pub const OFFICIAL_ED25519_PUBLIC_KEY_HEX: &str =
     "84ea52d28bb574f90353409e5046c92000de6a5ecdc95daf983ac0dad26ffcd1";
 
+/// Official installed packages explicitly allow-listed to load into the renderer via
+/// `read_verified_official_module`. Must stay identical to `TRUSTED_OFFICIAL_RENDERER_MODULES`
+/// in `src/lib/modules/host/execution-policy.ts`.
+pub const TRUSTED_OFFICIAL_RENDERER_MODULES: &[&str] = &["amby.creative"];
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
 pub struct ModuleSignature {
     #[serde(rename = "keyId")]
@@ -43,10 +48,21 @@ pub struct ModuleManifest {
     #[serde(rename = "maxAppVersion")]
     pub max_app_version: Option<String>,
     pub entry: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
     pub permissions: Vec<String>,
     pub checksums: BTreeMap<String, String>,
     pub signature: ModuleSignature,
     pub dependencies: Option<BTreeMap<String, String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct VerifiedOfficialModuleBundle {
+    pub manifest: ModuleManifest,
+    #[serde(rename = "entrySource")]
+    pub entry_source: String,
+    #[serde(rename = "styleSource")]
+    pub style_source: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
@@ -123,6 +139,20 @@ fn recover_pending_publish(
     root: &Path,
     module_id: &str,
 ) -> Result<Option<(String, PublishModuleResult)>, String> {
+    recover_pending_publish_with(
+        root,
+        module_id,
+        OFFICIAL_ED25519_KEY_ID,
+        OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+    )
+}
+
+fn recover_pending_publish_with(
+    root: &Path,
+    module_id: &str,
+    trusted_key_id: &str,
+    trusted_public_key_hex: &str,
+) -> Result<Option<(String, PublishModuleResult)>, String> {
     validate_module_id(module_id)?;
     let module_dir = paths::confine_rel_no_symlinks(root, module_id)?;
     if !module_dir.exists() {
@@ -175,7 +205,9 @@ fn recover_pending_publish(
         return Err("Publication target collided with a staged package".into());
     }
     let candidate = if target.exists() { &target } else { &staging };
-    if validate_staged_package(candidate)? != journal.manifest {
+    if validate_staged_package_with(candidate, trusted_key_id, trusted_public_key_hex)?
+        != journal.manifest
+    {
         return Err("Publication files do not match their journal".into());
     }
     if !target.exists() {
@@ -315,6 +347,12 @@ fn validate_manifest_fields(manifest: &ModuleManifest) -> Result<(), String> {
     if manifest.entry == "manifest.json" {
         return Err("Manifest entry cannot be manifest.json".to_string());
     }
+    if let Some(style) = &manifest.style {
+        validate_relative_package_path(style)?;
+        if style == "manifest.json" {
+            return Err("Manifest style cannot be manifest.json".to_string());
+        }
+    }
     if manifest.checksums.is_empty() {
         return Err("Manifest must contain file checksums".to_string());
     }
@@ -362,6 +400,11 @@ fn validate_manifest_files(
             "Manifest entry file is missing: {}",
             manifest.entry
         ));
+    }
+    if let Some(style) = &manifest.style {
+        if !files.contains_key(style) {
+            return Err(format!("Manifest style file is missing: {style}"));
+        }
     }
     for (path, declared_hash) in &manifest.checksums {
         let file_content = files
@@ -565,6 +608,24 @@ fn stage_module_at(
     manifest: ModuleManifest,
     files: BTreeMap<String, String>,
 ) -> Result<StagedPackageInfo, String> {
+    stage_module_at_with(
+        root,
+        staging_id,
+        manifest,
+        files,
+        OFFICIAL_ED25519_KEY_ID,
+        OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+    )
+}
+
+fn stage_module_at_with(
+    root: &Path,
+    staging_id: String,
+    manifest: ModuleManifest,
+    files: BTreeMap<String, String>,
+    trusted_key_id: &str,
+    trusted_public_key_hex: &str,
+) -> Result<StagedPackageInfo, String> {
     // Retain the legacy IPC argument, but never use it to select a directory.
     validate_staging_id(&staging_id)?;
     let staging_id = format!("stage-{}", ulid::Ulid::generate());
@@ -573,7 +634,8 @@ fn stage_module_at(
     ensure_package_kind_allowed(&manifest)?;
 
     // Validate Ed25519 signature before creating any filesystem state.
-    let sig_valid = verify_manifest_signature(&manifest)?;
+    let sig_valid =
+        verify_manifest_signature_with(&manifest, trusted_key_id, trusted_public_key_hex)?;
     if !sig_valid {
         return Err("Invalid or untrusted Ed25519 package signature".to_string());
     }
@@ -750,6 +812,18 @@ fn collect_package_files(
 }
 
 fn validate_staged_package(staging_dir: &Path) -> Result<ModuleManifest, String> {
+    validate_staged_package_with(
+        staging_dir,
+        OFFICIAL_ED25519_KEY_ID,
+        OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+    )
+}
+
+fn validate_staged_package_with(
+    staging_dir: &Path,
+    trusted_key_id: &str,
+    trusted_public_key_hex: &str,
+) -> Result<ModuleManifest, String> {
     let manifest_path = paths::confine_rel_no_symlinks(staging_dir, "manifest.json")?;
     let manifest_metadata = fs::symlink_metadata(&manifest_path).map_err(|e| e.to_string())?;
     if manifest_metadata.file_type().is_symlink() || !manifest_metadata.is_file() {
@@ -760,7 +834,7 @@ fn validate_staged_package(staging_dir: &Path) -> Result<ModuleManifest, String>
         .map_err(|e| format!("Invalid staged package manifest: {e}"))?;
     validate_manifest_fields(&manifest)?;
     ensure_package_kind_allowed(&manifest)?;
-    if !verify_manifest_signature(&manifest)? {
+    if !verify_manifest_signature_with(&manifest, trusted_key_id, trusted_public_key_hex)? {
         return Err("Invalid or untrusted Ed25519 package signature".to_string());
     }
 
@@ -775,6 +849,11 @@ fn validate_staged_package(staging_dir: &Path) -> Result<ModuleManifest, String>
             "Manifest entry file is missing: {}",
             manifest.entry
         ));
+    }
+    if let Some(style) = &manifest.style {
+        if !expected_files.contains(style) {
+            return Err(format!("Manifest style file is missing: {style}"));
+        }
     }
 
     for path in expected_files {
@@ -922,10 +1001,32 @@ fn publish_module_with_writer(
     version: String,
     write_meta: impl FnOnce(&Path, &ModuleVersionsMeta) -> Result<(), String>,
 ) -> Result<PublishModuleResult, String> {
+    publish_module_with_writer_and_trust(
+        root,
+        staging_id,
+        module_id,
+        version,
+        OFFICIAL_ED25519_KEY_ID,
+        OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+        write_meta,
+    )
+}
+
+fn publish_module_with_writer_and_trust(
+    root: &Path,
+    staging_id: String,
+    module_id: String,
+    version: String,
+    trusted_key_id: &str,
+    trusted_public_key_hex: &str,
+    write_meta: impl FnOnce(&Path, &ModuleVersionsMeta) -> Result<(), String>,
+) -> Result<PublishModuleResult, String> {
     validate_staging_id(&staging_id)?;
     validate_module_id(&module_id)?;
     validate_module_version(&version)?;
-    if let Some((recovered_staging_id, recovered)) = recover_pending_publish(root, &module_id)? {
+    if let Some((recovered_staging_id, recovered)) =
+        recover_pending_publish_with(root, &module_id, trusted_key_id, trusted_public_key_hex)?
+    {
         if recovered_staging_id == staging_id && recovered.installed_version == version {
             return Ok(recovered);
         }
@@ -935,7 +1036,8 @@ fn publish_module_with_writer(
     if !staging_dir.is_dir() {
         return Err(format!("Staging directory not found: {staging_id}"));
     }
-    let staged_manifest = validate_staged_package(&staging_dir)?;
+    let staged_manifest =
+        validate_staged_package_with(&staging_dir, trusted_key_id, trusted_public_key_hex)?;
     if staged_manifest.id != module_id || staged_manifest.version != version {
         return Err("Publish arguments do not match the staged package manifest".to_string());
     }
@@ -1141,6 +1243,99 @@ fn get_module_entry_path_at(root: &Path, module_id: String) -> Result<String, St
     Ok(installed_module_at(root, &module_id)?.entry_path)
 }
 
+fn read_verified_package_text(
+    active_dir: &Path,
+    rel_path: &str,
+    expected_hash: &str,
+) -> Result<String, String> {
+    let full_path = paths::confine_rel_no_symlinks(active_dir, rel_path)?;
+    let metadata = fs::symlink_metadata(&full_path).map_err(|e| e.to_string())?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(format!("Package file is not a regular file: {rel_path}"));
+    }
+    let bytes = fs::read(&full_path).map_err(|e| e.to_string())?;
+    let actual_hash = compute_sha256(&bytes);
+    if !actual_hash.eq_ignore_ascii_case(expected_hash) {
+        return Err(format!(
+            "Checksum mismatch for verified file {rel_path}: expected {expected_hash}, got {actual_hash}"
+        ));
+    }
+    String::from_utf8(bytes).map_err(|e| format!("Package file {rel_path} is not valid UTF-8: {e}"))
+}
+
+/// Reads an allow-listed, officially signed installed module bundle directly from the package store.
+/// Never accepts a renderer-supplied path or URL, and never executes community or unlisted modules.
+pub fn read_verified_official_module(
+    app: &tauri::AppHandle,
+    module_id: String,
+) -> Result<VerifiedOfficialModuleBundle, String> {
+    let _guard = PACKAGE_GATE.lock().map_err(|error| error.to_string())?;
+    read_verified_official_module_at(
+        &modules_root(app)?,
+        &module_id,
+        OFFICIAL_ED25519_KEY_ID,
+        OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+    )
+}
+
+fn read_verified_official_module_at(
+    root: &Path,
+    module_id: &str,
+    trusted_key_id: &str,
+    trusted_public_key_hex: &str,
+) -> Result<VerifiedOfficialModuleBundle, String> {
+    validate_module_id(module_id)?;
+    if !TRUSTED_OFFICIAL_RENDERER_MODULES.contains(&module_id) {
+        return Err(format!(
+            "Module {module_id} is not allow-listed for renderer execution"
+        ));
+    }
+    recover_pending_publish_with(root, module_id, trusted_key_id, trusted_public_key_hex)?;
+    let module_dir = paths::confine_rel_no_symlinks(root, module_id)?;
+    let versions_file = paths::confine_rel_no_symlinks(&module_dir, "versions.json")?;
+    let meta = read_versions_meta(&versions_file, &module_dir)?
+        .ok_or_else(|| format!("Module {module_id} is not installed"))?;
+    let active_dir = paths::confine_rel_no_symlinks(&module_dir, &meta.active_version)?;
+    let manifest =
+        validate_staged_package_with(&active_dir, trusted_key_id, trusted_public_key_hex)?;
+    if manifest.kind != "official" {
+        return Err(format!(
+            "Only official packages may load into the renderer: {module_id}"
+        ));
+    }
+    if manifest.id != module_id || manifest.version != meta.active_version {
+        return Err("Installed manifest does not match its module and version".into());
+    }
+    validate_manifest_compatibility(root, &manifest)?;
+
+    let entry_hash = manifest
+        .checksums
+        .get(&manifest.entry)
+        .ok_or_else(|| format!("Manifest checksum missing for entry: {}", manifest.entry))?;
+    let entry_source = read_verified_package_text(&active_dir, &manifest.entry, entry_hash)?;
+
+    let style_source = match &manifest.style {
+        Some(style_rel) => {
+            let style_hash = manifest
+                .checksums
+                .get(style_rel)
+                .ok_or_else(|| format!("Manifest checksum missing for style: {style_rel}"))?;
+            Some(read_verified_package_text(
+                &active_dir,
+                style_rel,
+                style_hash,
+            )?)
+        }
+        None => None,
+    };
+
+    Ok(VerifiedOfficialModuleBundle {
+        manifest,
+        entry_source,
+        style_source,
+    })
+}
+
 fn installed_module_at(root: &Path, module_id: &str) -> Result<InstalledModuleInfo, String> {
     validate_module_id(module_id)?;
     recover_pending_publish(root, module_id)?;
@@ -1229,6 +1424,7 @@ mod tests {
             min_app_version: "0.1.5".into(),
             max_app_version: None,
             entry: "lib/index.js".into(),
+            style: None,
             permissions: vec![],
             checksums: files
                 .iter()
@@ -1897,5 +2093,191 @@ mod tests {
         rollback_module_at(&root.0, "dependent.plugin".into()).unwrap();
         uninstall_module_at(&root.0, "example.plugin".into()).unwrap();
         assert!(get_module_entry_path_at(&root.0, "dependent.plugin".into()).is_err());
+    }
+
+    #[test]
+    fn verified_official_module_reader_enforces_allowlist_kind_signature_checksums_and_version() {
+        let root = Fixture::new();
+        let signer = TestSigner::new();
+        let other = TestSigner::new();
+        let app_version = env!("CARGO_PKG_VERSION").to_string();
+
+        let make_official =
+            |id: &str, min_ver: &str, max_ver: Option<&str>, style: Option<&str>| {
+                let mut files = BTreeMap::from([(
+                    "index.js".to_string(),
+                    "export default { manifest: { id: 'amby.creative' }, activate() {} };"
+                        .to_string(),
+                )]);
+                if let Some(css) = style {
+                    files.insert("style.css".to_string(), css.to_string());
+                }
+                let checksums = files
+                    .iter()
+                    .map(|(path, content)| (path.clone(), compute_sha256(content.as_bytes())))
+                    .collect();
+                let mut manifest = ModuleManifest {
+                    format_version: 1,
+                    id: id.into(),
+                    name: "Creative Studio".into(),
+                    version: app_version.clone(),
+                    publisher: "Amby".into(),
+                    kind: "official".into(),
+                    min_app_version: min_ver.into(),
+                    max_app_version: max_ver.map(str::to_string),
+                    entry: "index.js".into(),
+                    style: style.map(|_| "style.css".to_string()),
+                    permissions: vec!["vault.read".into(), "vault.write".into()],
+                    checksums,
+                    signature: ModuleSignature {
+                        key_id: "test-key".into(),
+                        sig: String::new(),
+                    },
+                    dependencies: None,
+                };
+                let bytes = canonical_manifest_bytes(&manifest).unwrap();
+                manifest.signature.sig = signer.sign(&bytes);
+                (manifest, files)
+            };
+
+        let install_with_signer = |manifest: ModuleManifest, files: BTreeMap<String, String>| {
+            let id = manifest.id.clone();
+            let version = manifest.version.clone();
+            let staged = stage_module_at_with(
+                &root.0,
+                "test".into(),
+                manifest,
+                files,
+                "test-key",
+                &signer.public_hex,
+            )
+            .unwrap();
+            publish_module_with_writer_and_trust(
+                &root.0,
+                staged.staging_id,
+                id,
+                version,
+                "test-key",
+                &signer.public_hex,
+                atomic_write_versions,
+            )
+            .unwrap()
+        };
+
+        // 1. Valid signed official amby.creative with style.css succeeds with its trust anchor
+        let (manifest, files) = make_official(
+            "amby.creative",
+            &app_version,
+            Some(&app_version),
+            Some(".creative { color: inherit; }"),
+        );
+        install_with_signer(manifest, files);
+
+        let bundle = read_verified_official_module_at(
+            &root.0,
+            "amby.creative",
+            "test-key",
+            &signer.public_hex,
+        )
+        .unwrap();
+        assert_eq!(bundle.manifest.id, "amby.creative");
+        assert!(bundle.entry_source.contains("amby.creative"));
+        assert_eq!(
+            bundle.style_source.as_deref(),
+            Some(".creative { color: inherit; }")
+        );
+
+        // 2. Same package is refused against a different key or production trust anchor
+        assert!(read_verified_official_module_at(
+            &root.0,
+            "amby.creative",
+            "test-key",
+            &other.public_hex
+        )
+        .is_err());
+        assert!(read_verified_official_module_at(
+            &root.0,
+            "amby.creative",
+            OFFICIAL_ED25519_KEY_ID,
+            OFFICIAL_ED25519_PUBLIC_KEY_HEX
+        )
+        .is_err());
+
+        // 3. Non-allowlisted official module is refused even with a valid signature
+        let (tags_manifest, tags_files) =
+            make_official("amby.tags", &app_version, Some(&app_version), None);
+        install_with_signer(tags_manifest, tags_files);
+        assert!(read_verified_official_module_at(
+            &root.0,
+            "amby.tags",
+            "test-key",
+            &signer.public_hex
+        )
+        .is_err());
+
+        // 4. Tampered entry file is refused (checksum mismatch)
+        let entry_path = root
+            .0
+            .join("amby.creative")
+            .join(&app_version)
+            .join("index.js");
+        let orig_entry = fs::read_to_string(&entry_path).unwrap();
+        fs::write(&entry_path, "tampered()").unwrap();
+        assert!(read_verified_official_module_at(
+            &root.0,
+            "amby.creative",
+            "test-key",
+            &signer.public_hex
+        )
+        .is_err());
+        fs::write(&entry_path, orig_entry).unwrap();
+
+        // 5. Community package masquerading as amby.creative is refused even when third-party flag is open in tests
+        let community_root = Fixture::new();
+        let (mut comm_manifest, comm_files) = payload("1.0.0");
+        comm_manifest.id = "amby.creative".into();
+        let staged =
+            stage_module_at(&community_root.0, "c".into(), comm_manifest, comm_files).unwrap();
+        publish_module_at(
+            &community_root.0,
+            staged.staging_id,
+            "amby.creative".into(),
+            "1.0.0".into(),
+        )
+        .unwrap();
+        assert!(read_verified_official_module_at(
+            &community_root.0,
+            "amby.creative",
+            "test-key",
+            &signer.public_hex
+        )
+        .is_err());
+
+        // 6. Incompatible app version range is refused on read
+        let bad_ver_manifest_path = root
+            .0
+            .join("amby.creative")
+            .join(&app_version)
+            .join("manifest.json");
+        let (mut bad_ver, _) = make_official(
+            "amby.creative",
+            "99.0.0",
+            Some("99.0.0"),
+            Some(".creative { color: inherit; }"),
+        );
+        let bad_bytes = canonical_manifest_bytes(&bad_ver).unwrap();
+        bad_ver.signature.sig = signer.sign(&bad_bytes);
+        fs::write(
+            &bad_ver_manifest_path,
+            serde_json::to_string_pretty(&bad_ver).unwrap(),
+        )
+        .unwrap();
+        assert!(read_verified_official_module_at(
+            &root.0,
+            "amby.creative",
+            "test-key",
+            &signer.public_hex
+        )
+        .is_err());
     }
 }

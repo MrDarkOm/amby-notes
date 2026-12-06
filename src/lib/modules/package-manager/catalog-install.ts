@@ -1,3 +1,4 @@
+import packageJson from "../../../../package.json"
 import { catalogDownloadUrl, getCatalogModule } from "./catalog"
 import { installFromRemoteUrl } from "./installer"
 import type { InstallResult } from "./types"
@@ -14,6 +15,7 @@ export async function installCatalogModule(
   const targetVersion = catalogEntry?.latestVersion ?? "1.0.0"
   const result = await installFromRemoteUrl(
     catalogDownloadUrl(canonicalId, targetVersion, catalogEntry),
+    packageJson.version,
   )
   return { result, targetVersion }
 }

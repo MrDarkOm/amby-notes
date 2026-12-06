@@ -1,11 +1,19 @@
+import packageJson from "../../../../package.json"
 import { globalFileMissing, loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
 import { toCanonicalModuleId } from "../types"
+import creativePackageMeta from "./creative-package-meta.json"
 import { OFFICIAL_ED25519_KEY_ID } from "./validator"
 import type { CatalogModuleEntry, ModuleCatalog } from "./types"
 
+const APP_VERSION = packageJson.version
+const CREATIVE_RELEASE_TAG =
+  (typeof import.meta !== "undefined" &&
+    (import.meta.env as Record<string, string | undefined> | undefined)?.VITE_AMBY_RELEASE_TAG) ||
+  `v${APP_VERSION}`
+
 export const MODULE_CATALOG_FILE = "module-catalog.json"
-export const CATALOG_REVISION = "2026-11-21"
-/** The release whose assets hold the official module packages. */
+export const CATALOG_REVISION = `2026-12-06-${APP_VERSION}`
+/** The release whose assets hold the legacy official module packages. */
 export const CATALOG_RELEASE_TAG = "v0.1.4"
 
 /**
@@ -38,7 +46,14 @@ function createOfficialEntry(
     | "clipboard.write"
   )[],
   entry = "index.js",
+  options?: {
+    downloadUrl?: string
+    minAppVersion?: string
+    maxAppVersion?: string
+  },
 ): CatalogModuleEntry {
+  const minAppVersion = options?.minAppVersion ?? "0.1.4"
+  const maxAppVersion = options?.maxAppVersion
   return {
     id,
     name,
@@ -48,11 +63,12 @@ function createOfficialEntry(
     versions: {
       [version]: {
         version,
-        downloadUrl: catalogDownloadUrl(id, version),
+        downloadUrl: options?.downloadUrl ?? catalogDownloadUrl(id, version),
         downloadSize,
         installedSize,
         checksum: "sha256:official-verified",
-        minAppVersion: "0.1.4",
+        minAppVersion,
+        ...(maxAppVersion ? { maxAppVersion } : {}),
       },
     },
     manifest: {
@@ -62,7 +78,8 @@ function createOfficialEntry(
       version,
       publisher: "Amby",
       kind: "official",
-      minAppVersion: "0.1.4",
+      minAppVersion,
+      ...(maxAppVersion ? { maxAppVersion } : {}),
       entry,
       permissions,
       data: {
@@ -142,10 +159,16 @@ export const OFFICIAL_BUILTIN_CATALOG: ModuleCatalog = {
     "amby.creative": createOfficialEntry(
       "amby.creative",
       "Creative Studio",
-      "1.0.0",
-      300_000,
-      400_000,
+      APP_VERSION,
+      creativePackageMeta.downloadSize,
+      creativePackageMeta.installedSize,
       ["vault.read", "vault.write"],
+      "index.js",
+      {
+        downloadUrl: `https://github.com/MrDarkOm/amby-notes/releases/download/${CREATIVE_RELEASE_TAG}/amby.creative-${APP_VERSION}.amby-pkg`,
+        minAppVersion: APP_VERSION,
+        maxAppVersion: APP_VERSION,
+      },
     ),
   },
 }

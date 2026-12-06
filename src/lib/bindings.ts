@@ -2340,6 +2340,14 @@ async getModuleEntryPath(moduleId: string) : Promise<Result<string, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async readVerifiedOfficialModule(moduleId: string) : Promise<Result<VerifiedOfficialModuleBundle, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_verified_official_module", { moduleId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async verifyModuleSignature(publicKeyHex: string, messageHex: string, signatureStr: string) : Promise<Result<boolean, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("verify_module_signature", { publicKeyHex, messageHex, signatureStr }) };
@@ -3358,7 +3366,7 @@ write: boolean | null }
  * A value of the old file that differs from the header of the note (З58).
  */
 export type MismatchView = { noteId: string; name: string; fileValue: string; headerValue: string }
-export type ModuleManifest = { formatVersion: number; id: string; name: string; version: string; publisher: string; kind: string; minAppVersion: string; maxAppVersion: string | null; entry: string; permissions: string[]; checksums: Partial<{ [key in string]: string }>; signature: ModuleSignature; dependencies: Partial<{ [key in string]: string }> | null }
+export type ModuleManifest = { formatVersion: number; id: string; name: string; version: string; publisher: string; kind: string; minAppVersion: string; maxAppVersion: string | null; entry: string; style?: string | null; permissions: string[]; checksums: Partial<{ [key in string]: string }>; signature: ModuleSignature; dependencies: Partial<{ [key in string]: string }> | null }
 export type ModuleSignature = { keyId: string; sig: string }
 export type MoveTextPageRequest = { expectedGeneration: number; operationId: string; storyId: string; noteId: string; newParentNoteId?: string | null; orderKey: string; expectedRevision: string }
 export type MovedTextPage = { databaseId: string; noteId: string; parentNoteId: string | null; orderKey: string; revision: string; warnings: string[] }
@@ -4611,6 +4619,7 @@ itemErrors: number;
  * What the last pass did.
  */
 last: PassSummary | null }
+export type VerifiedOfficialModuleBundle = { manifest: ModuleManifest; entrySource: string; styleSource: string | null }
 /**
  * Whose change a version is (И1).
  */

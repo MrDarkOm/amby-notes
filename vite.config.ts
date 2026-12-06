@@ -41,8 +41,51 @@ const vendorChunks: Record<string, string[]> = {
   "vendor-emoji-data": ["@emoji-mart/data"],
 }
 
-export default defineConfig(async () => ({
-  plugins: [react()],
+const DEV_CREATIVE_SOURCE = path.resolve(
+  import.meta.dirname,
+  "src/lib/modules/host/dev-creative-source.ts",
+)
+const PROD_CREATIVE_VIRTUAL_ID = "\0amby-dev-creative-prod-stub"
+
+function excludeDevCreativeInBuild() {
+  return {
+    name: "amby-exclude-dev-creative-in-build",
+    enforce: "pre" as const,
+    resolveId(source: string, importer: string | undefined) {
+      const cleanSource = source.split("?")[0]
+      if (
+        cleanSource === "@/lib/modules/host/dev-creative-source" ||
+        cleanSource === "@/lib/modules/host/dev-creative-source.ts" ||
+        cleanSource === DEV_CREATIVE_SOURCE ||
+        `${cleanSource}.ts` === DEV_CREATIVE_SOURCE
+      ) {
+        return PROD_CREATIVE_VIRTUAL_ID
+      }
+      if (importer && cleanSource.startsWith(".")) {
+        const resolved = path.resolve(path.dirname(importer.split("?")[0]), cleanSource)
+        if (resolved === DEV_CREATIVE_SOURCE || `${resolved}.ts` === DEV_CREATIVE_SOURCE) {
+          return PROD_CREATIVE_VIRTUAL_ID
+        }
+      }
+      return null
+    },
+    load(id: string) {
+      if (id === PROD_CREATIVE_VIRTUAL_ID) {
+        return "export const DEV_CREATIVE_MODULE_DEFINITION = null;\nexport const DEV_CREATIVE_SURFACES = null;\n"
+      }
+      return null
+    },
+  }
+}
+
+export default defineConfig(async ({ command }) => ({
+  plugins: [react(), ...(command === "build" ? [excludeDevCreativeInBuild()] : [])],
+  define: {
+    "import.meta.env.VITE_AMBY_RELEASE_TAG": JSON.stringify(
+      // @ts-expect-error process is a Node.js global
+      process.env.AMBY_RELEASE_TAG ?? "",
+    ),
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

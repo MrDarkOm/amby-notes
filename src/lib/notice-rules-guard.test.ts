@@ -576,7 +576,7 @@ export const CONSOLE_ERROR_BASELINE: Baseline = {
   "src/components/workspace/use-layers.ts": 11,
   "src/components/workspace/use-presets.ts": 2,
   "src/components/workspace/windows/use-note-windows.ts": 1,
-  "src/lib/modules/host/module-host.ts": 4,
+  "src/lib/modules/host/module-host.ts": 3,
   "src/lib/modules/host/registries.ts": 1,
   "src/lib/modules/package-manager/catalog.ts": 1,
   "src/lib/modules/package-manager/installer.ts": 4,

@@ -1,6 +1,21 @@
+import * as React from "react"
 import { Feather, ListTree } from "lucide-react"
 import type { ModuleDefinition } from "@/lib/modules/host"
+import {
+  clearCreativeSurfaces,
+  registerCreativeSurfaces,
+} from "@/lib/modules/host/creative-surfaces"
 import { CreativePanel } from "./creative-panel"
+import { CreativeSettings } from "./creative-settings"
+import { CreativeNoteProvider } from "./dossier/creative-note-provider"
+import { DossierFrame } from "./dossier/dossier-frame"
+import { CreativeNoteTrail } from "./note-trail-header"
+
+// Kept lazy in dev/tests to avoid a startup cycle with `use-settings-store` / `app-config`;
+// the Vite package build (`codeSplitting: false`) inlines it into `index.js`.
+const lazyProjectPage = React.lazy(() =>
+  import("./project-page").then((m) => ({ default: m.ProjectPage })),
+)
 
 /**
  * Two dock buttons of the workshop. "creative" is the action that opens the workshop's desk; it is
@@ -34,7 +49,16 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
       panels: ["creativeTree"],
     },
   },
+  settings: CreativeSettings,
   activate: (api) => {
+    registerCreativeSurfaces({
+      CreativePanel,
+      CreativeSettings,
+      ProjectPage: lazyProjectPage,
+      DossierFrame,
+      CreativeNoteTrail,
+      CreativeNoteProvider,
+    })
     api.commands.register({
       id: "creative",
       labelKey: "panels.creative",
@@ -49,5 +73,8 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
       kind: "view",
       render: (props) => <CreativePanel {...props} />,
     })
+  },
+  deactivate: () => {
+    clearCreativeSurfaces()
   },
 }

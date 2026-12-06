@@ -41,8 +41,8 @@ import {
   wsPathDir,
 } from "../workspace-tree-utils"
 import type { TreeItem } from "../sidebar-tree"
-import { DossierFrame } from "../creative/dossier/dossier-frame"
-import { CreativeNoteTrail } from "../creative/note-trail-header"
+import { useCreativeSurfacesStore } from "@/lib/modules/host/creative-surfaces"
+import { DEV_CREATIVE_SURFACES } from "@/lib/modules/host/dev-creative-source"
 import { showWorkshopSection, useCreativeNavStore } from "../creative/creative-nav-store"
 import { useProjectStore } from "../creative/project-store"
 import type { DatabaseRowActions } from "../database/use-row-menu"
@@ -224,6 +224,14 @@ export function usePaneEditorProps({
   loadDoc,
 }: UsePaneEditorPropsParams) {
   const { t } = useTranslation()
+  const activeDossierFrame =
+    useCreativeSurfacesStore((state) => state.DossierFrame) ??
+    DEV_CREATIVE_SURFACES?.DossierFrame ??
+    null
+  const activeCreativeNoteTrail =
+    useCreativeSurfacesStore((state) => state.CreativeNoteTrail) ??
+    DEV_CREATIVE_SURFACES?.CreativeNoteTrail ??
+    null
   // Build editor props for a given tab. The primary pane (active tab) keeps full
   // functionality; split panes also get independent navigation, editing, view-mode,
   // and autosave.
@@ -546,8 +554,8 @@ export function usePaneEditorProps({
             }
           }
         : undefined,
-      editorFrame: creativeEnabled ? DossierFrame : undefined,
-      noteTrail: creativeEnabled ? CreativeNoteTrail : undefined,
+      editorFrame: creativeEnabled ? (activeDossierFrame ?? undefined) : undefined,
+      noteTrail: creativeEnabled ? (activeCreativeNoteTrail ?? undefined) : undefined,
       onOpenWorkshopPage: creativeEnabled ? stableOpenCreativeTab : undefined,
       databaseBody:
         canRenderLayer && doc && attachedDatabase ? (

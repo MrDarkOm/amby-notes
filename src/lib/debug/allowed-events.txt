@@ -177,6 +177,8 @@ manual_save.failed
 media_drop.import_failed
 module_host.installed_module_execution_disabled
 module_host.missing_dependency
+module_host.official_plugin_load_failed
+module_host.safe_mode_plugin_skipped
 modules.install_failed
 modules.plugin_change_failed
 modules.registry_load_failed

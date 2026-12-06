@@ -1,0 +1,196 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import ts from "typescript"
+import { afterEach, describe, expect, it } from "vitest"
+import { pathToFileURL } from "node:url"
+import packageJson from "../../../../package.json"
+import { SHARED_MODULES, installSharedModulesRegistry } from "../host/shared-modules"
+import { clearCreativeSurfaces, useCreativeSurfacesStore } from "../host/creative-surfaces"
+import type { ModuleDefinition } from "../host/sdk"
+import { OFFICIAL_BUILTIN_CATALOG, catalogDownloadUrl } from "./catalog"
+import {
+  OFFICIAL_TRUST_ANCHOR,
+  validateApiCompatibility,
+  validateChecksums,
+  validateManifest,
+  validateSignature,
+} from "./validator"
+
+interface BuiltCreativePackage {
+  filename: string
+  packagePath: string
+  downloadSize: number
+  installedSize: number
+  sha256: string
+}
+
+const SCRIPTS_DIR = path.resolve(import.meta.dirname, "../../../../scripts")
+
+async function loadBuildHelpers() {
+  const builder = (await import(
+    /* @vite-ignore */ pathToFileURL(path.join(SCRIPTS_DIR, "build-creative-package.mjs")).href
+  )) as {
+    buildCreativePackage: (opts: Record<string, unknown>) => Promise<BuiltCreativePackage>
+    verifyBuiltPackage: (
+      pkgPath: string,
+      opts?: Record<string, unknown>,
+    ) => Promise<{ id: string; version: string }>
+  }
+  const keygen = (await import(
+    /* @vite-ignore */ pathToFileURL(path.join(SCRIPTS_DIR, "module-signing-key.mjs")).href
+  )) as {
+    generateKeyPair: () => { privateKeyHex: string; publicKeyHex: string }
+  }
+  return { ...builder, ...keygen }
+}
+
+const tempDirs: string[] = []
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()
+    if (dir) rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+describe("Creative Workshop package build", () => {
+  it("builds a signed official package with valid manifest, checksums, signature, and no bare imports", async () => {
+    const { buildCreativePackage, verifyBuiltPackage, generateKeyPair } = await loadBuildHelpers()
+    const outDir = mkdtempSync(path.join(tmpdir(), "amby-creative-pkg-"))
+    tempDirs.push(outDir)
+
+    // Ephemeral test key only — never touches the official key.
+    const { privateKeyHex, publicKeyHex } = generateKeyPair()
+    const keyId = "amby-test-ephemeral-build"
+
+    const built = await buildCreativePackage({
+      outDir,
+      signingKeyHex: privateKeyHex,
+      keyId,
+      expectedPublicKeyHex: publicKeyHex,
+      appVersion: packageJson.version,
+    })
+
+    expect(built.filename).toBe(`amby.creative-${packageJson.version}.amby-pkg`)
+    expect(built.downloadSize).toBeGreaterThan(0)
+    expect(built.installedSize).toBeGreaterThan(0)
+
+    const raw = JSON.parse(readFileSync(built.packagePath, "utf8")) as {
+      formatVersion: number
+      manifest: unknown
+      files: Record<string, string>
+    }
+    expect(raw.formatVersion).toBe(1)
+
+    const manifestResult = validateManifest(raw.manifest)
+    expect(manifestResult.valid).toBe(true)
+    const manifest = manifestResult.manifest!
+    expect(manifest.id).toBe("amby.creative")
+    expect(manifest.kind).toBe("official")
+    expect(manifest.publisher).toBe("Amby")
+    expect(manifest.version).toBe(packageJson.version)
+    expect(manifest.minAppVersion).toBe(packageJson.version)
+    expect(manifest.maxAppVersion).toBe(packageJson.version)
+    expect(manifest.entry).toBe("index.js")
+
+    expect(validateApiCompatibility(manifest, packageJson.version).compatible).toBe(true)
+    expect(validateApiCompatibility(manifest, "0.0.1").compatible).toBe(false)
+    expect(validateApiCompatibility(manifest, "99.0.0").compatible).toBe(false)
+
+    expect(await validateChecksums(raw.files, manifest.checksums)).toEqual({ valid: true })
+    expect(await validateSignature(manifest, { keyId, publicKeyHex })).toBe(true)
+    expect(await validateSignature(manifest, OFFICIAL_TRUST_ANCHOR)).toBe(false)
+
+    // Verification helper used by CI release workflow accepts the package for its public key.
+    await expect(
+      verifyBuiltPackage(built.packagePath, {
+        expectedId: "amby.creative",
+        expectedAppVersion: packageJson.version,
+        trustedKeyId: keyId,
+        trustedPublicKeyHex: publicKeyHex,
+      }),
+    ).resolves.toMatchObject({ id: "amby.creative", version: packageJson.version })
+
+    // Emitted index.js has zero remaining ESM import declarations and references only SHARED_MODULES.
+    const indexJs = raw.files["index.js"]
+    expect(typeof indexJs).toBe("string")
+    const sf = ts.createSourceFile(
+      "index.js",
+      indexJs,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.JS,
+    )
+    const remainingImports: string[] = []
+    const sharedCalls: string[] = []
+    const visit = (node: ts.Node) => {
+      if (ts.isImportDeclaration(node)) {
+        remainingImports.push(node.getText(sf))
+      } else if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === "__ambyShared" &&
+        node.arguments[0] &&
+        ts.isStringLiteral(node.arguments[0])
+      ) {
+        sharedCalls.push(node.arguments[0].text)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+    expect(remainingImports).toEqual([])
+    expect(sharedCalls.length).toBeGreaterThan(0)
+    for (const id of sharedCalls) {
+      expect(id in SHARED_MODULES, `missing shared module in host registry: ${id}`).toBe(true)
+    }
+
+    // Catalog download URL matches the built asset filename for the current app version.
+    const entry = OFFICIAL_BUILTIN_CATALOG.modules["amby.creative"]
+    expect(entry.latestVersion).toBe(packageJson.version)
+    const url = catalogDownloadUrl("amby.creative", packageJson.version, entry)
+    expect(url.endsWith(`/${built.filename}`)).toBe(true)
+
+    // Actually import the built ESM bundle against the host shared-module registry and activate it.
+    clearCreativeSurfaces()
+    installSharedModulesRegistry()
+    const dataUrl = `data:text/javascript;base64,${Buffer.from(indexJs, "utf8").toString("base64")}`
+    const loaded = (await import(/* @vite-ignore */ dataUrl)) as {
+      CREATIVE_MODULE_DEFINITION?: ModuleDefinition
+      default?: ModuleDefinition
+    }
+    const def = loaded.CREATIVE_MODULE_DEFINITION ?? loaded.default
+    expect(def).toBeDefined()
+    expect(def?.manifest.id).toBe("amby.creative")
+    expect(typeof def?.activate).toBe("function")
+    expect(typeof def?.settings).toBe("function")
+
+    const registeredPanels: string[] = []
+    const registeredCommands: string[] = []
+    await def!.activate({
+      panels: {
+        register: (p: { id: string }) => {
+          registeredPanels.push(p.id)
+          return () => {}
+        },
+      },
+      commands: {
+        register: (c: { id: string }) => {
+          registeredCommands.push(c.id)
+          return () => {}
+        },
+      },
+    } as never)
+    expect(registeredCommands).toContain("creative")
+    expect(registeredPanels).toContain("creativeTree")
+    expect(useCreativeSurfacesStore.getState().CreativePanel).toBeTruthy()
+    expect(useCreativeSurfacesStore.getState().CreativeSettings).toBeTypeOf("function")
+    expect(useCreativeSurfacesStore.getState().ProjectPage).toBeTruthy()
+    expect(useCreativeSurfacesStore.getState().DossierFrame).toBeTypeOf("function")
+    expect(useCreativeSurfacesStore.getState().CreativeNoteTrail).toBeTypeOf("function")
+    expect(useCreativeSurfacesStore.getState().CreativeNoteProvider).toBeTypeOf("function")
+
+    await def!.deactivate?.()
+    expect(useCreativeSurfacesStore.getState().CreativePanel).toBeNull()
+  }, 60_000)
+})

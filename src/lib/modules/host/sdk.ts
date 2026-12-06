@@ -63,4 +63,6 @@ export interface ModuleDefinition {
   activate: (api: ExtensionApi) => void | Promise<void>
   deactivate?: () => void | Promise<void>
   dispose?: () => void | Promise<void>
+  /** Optional settings component contributed by a plugin, rendered in Settings → Plugins. */
+  settings?: React.ComponentType
 }

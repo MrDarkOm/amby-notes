@@ -2,8 +2,34 @@ import * as React from "react"
 import { toCanonicalModuleId } from "@/lib/modules"
 import { installBundledPlugin } from "@/lib/modules/global-registry"
 import { installCatalogModule } from "@/lib/modules/package-manager/catalog-install"
+import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
 import { reportInstallFailure } from "@/lib/modules/package-manager/install-errors"
 import type { ModuleDef } from "../modules"
+
+export type PluginInstallOutcome = { ok: true } | { ok: false; errorText: string }
+
+/**
+ * Installs a plugin: downloads, verifies, and publishes through the Rust package pipeline in
+ * packaged desktop builds, or registers the local source bundle in development.
+ */
+export async function installPluginPackage(pluginId: string): Promise<PluginInstallOutcome> {
+  const canonicalId = toCanonicalModuleId(pluginId)
+  try {
+    if (isPackagedPluginInstall()) {
+      const { result } = await installCatalogModule(canonicalId)
+      if (!result.success) {
+        return { ok: false, errorText: reportInstallFailure(result.errorCode, result.error) }
+      }
+      return { ok: true }
+    }
+    if (!(await installBundledPlugin(canonicalId))) {
+      return { ok: false, errorText: reportInstallFailure("CATALOG_ERROR") }
+    }
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, errorText: reportInstallFailure(err) }
+  }
+}
 
 export interface PresetInstallTarget {
   presetId: string
@@ -119,8 +145,9 @@ export function useModuleInstallFlow({
 
         const canonicalId = toCanonicalModuleId(mod.id)
         if (mod.plugin) {
-          if (!(await installBundledPlugin(canonicalId))) {
-            setInstallError(reportInstallFailure("CATALOG_ERROR"))
+          const outcome = await installPluginPackage(canonicalId)
+          if (!outcome.ok) {
+            setInstallError(outcome.errorText)
             return
           }
           newlyInstalledIds.push(canonicalId)
