@@ -698,12 +698,69 @@ describe("the first launch and new vaults", () => {
         layout: [],
       })
       expect(config.layout.activePresetId).toBe(own.id)
+      const saved = JSON.parse(store.get(workspaceKey())!)
+      expect(saved.profile.snapshot.modules).toEqual(modules)
+      expect(saved.profile.snapshot).not.toHaveProperty("signature")
       expect(await loadWorkspaceConfig()).toMatchObject({
         customPresets: [own],
         enabledModules: modules,
         layout: config.layout,
       })
     }
+  })
+
+  it("ignores a legacy signature on read and drops it only when replacing the snapshot", async () => {
+    const snapshot = {
+      version: "1.0.0",
+      catalogRevision: "2026-11-21",
+      appliedAt: "2026-11-21T00:00:00.000Z",
+      modules: ["amby.tags"],
+      futureSnapshot: { keep: true },
+    }
+    const signature = {
+      keyId: "amby-official-2026-11",
+      sig: "ed25519:6c9bf88d5e87a2d9c0e2a3456789abcdef0123456789abcdef0123456789abcdef",
+    }
+    const profile = {
+      id: "standard",
+      catalogRevision: snapshot.catalogRevision,
+      snapshot,
+      futureProfile: true,
+    } as const
+    const workspace = {
+      presetMigrationVersion: 1,
+      enabledModules: snapshot.modules,
+      futureWorkspace: true,
+      profile,
+    }
+    store.set(workspaceKey(), JSON.stringify(workspace))
+    const unsigned = await loadWorkspaceConfig()
+    const legacy = JSON.stringify({
+      ...workspace,
+      profile: { ...profile, snapshot: { ...snapshot, signature } },
+    })
+    store.set(workspaceKey(), legacy)
+    expect(await loadWorkspaceConfig()).toEqual(unsigned)
+    expect(unsigned.profile).toEqual({ id: "standard", catalogRevision: snapshot.catalogRevision })
+    expect(unsigned.enabledModules).toEqual(["amby.tags"])
+    expect(store.get(workspaceKey())).toBe(legacy)
+
+    await saveWorkspaceConfigPatch({ theme: "light" })
+    expect(JSON.parse(store.get(workspaceKey())!).profile.snapshot).toEqual({
+      ...snapshot,
+      signature,
+    })
+
+    const replacement = {
+      version: snapshot.version,
+      catalogRevision: snapshot.catalogRevision,
+      appliedAt: "2026-11-22T00:00:00.000Z",
+      modules: snapshot.modules,
+    }
+    await saveWorkspaceConfigPatch({ profile: { id: "standard", snapshot: replacement } })
+    const saved = JSON.parse(store.get(workspaceKey())!)
+    expect(saved).toMatchObject({ ...workspace, theme: "light", profile: { futureProfile: true } })
+    expect(saved.profile.snapshot).toEqual({ ...snapshot, ...replacement })
   })
 
   it("uses the wizard choice when opening starts before its settings save completes", async () => {

@@ -59,14 +59,15 @@ describe("MOD-10: Modular Architecture Mandatory Scenarios (1-18)", () => {
     expect(PROFILES.minimal.metadata.estimatedDownloadSizeBytes).toBe(0)
   })
 
-  it("Scenario 2: 'Standard' profile has signed & versioned snapshot that does not mutate silently", () => {
+  it("Scenario 2: 'Standard' profile has an unsigned, versioned snapshot of its modules", () => {
     const result = applyProfileWithOfflineFallback("standard", undefined, {
       isOnline: true,
       availableModuleIds: ["amby.tags", "amby.favorites", "amby.databases"],
     })
     expect(result.config.profile.id).toBe("standard")
     expect(result.config.profile.snapshot?.version).toBe(PROFILES.standard.metadata.version)
-    expect(result.config.profile.snapshot?.signature?.keyId).toBe(OFFICIAL_ED25519_KEY_ID)
+    expect(result.config.profile.snapshot).not.toHaveProperty("signature")
+    expect(result.config.profile.snapshot?.modules).toEqual(result.config.enabledModules)
     expect(result.config.enabledModules.length).toBeGreaterThan(0)
   })
 

@@ -586,6 +586,37 @@ mod tests {
     }
 
     #[test]
+    fn reads_profile_snapshots_with_or_without_the_legacy_signature() {
+        let mut workspace = json!({
+            "profile": {
+                "id": "standard",
+                "catalogRevision": "2026-11-19",
+                "snapshot": {
+                    "version": "1.0.0",
+                    "catalogRevision": "2026-11-19",
+                    "appliedAt": "2026-11-19T00:00:00.000Z",
+                    "modules": ["amby.databases"]
+                }
+            },
+            "enabledModules": ["databases"]
+        });
+        let unsigned = vault_with(&workspace.to_string());
+        workspace["profile"]["snapshot"]["signature"] = json!({
+            "keyId": "amby-official-2026-11",
+            "sig": "ed25519:6c9bf88d5e87a2d9c0e2a3456789abcdef0123456789abcdef0123456789abcdef"
+        });
+        let legacy = vault_with(&workspace.to_string());
+        let unsigned_modules = Modules::read(&unsigned.0).unwrap();
+        let legacy_modules = Modules::read(&legacy.0).unwrap();
+        assert_eq!(legacy_modules.0, unsigned_modules.0);
+        assert!(legacy_modules.includes(Module::Databases));
+        assert!(legacy_modules.includes(Module::Templates));
+        assert!(legacy_modules.includes(Module::Supernotes));
+        assert!(!legacy_modules.includes(Module::Creative));
+        assert_eq!(read_workspace(&legacy.0).unwrap(), Some(workspace));
+    }
+
+    #[test]
     fn legacy_reader_keeps_the_catalog_revision_and_minimal_rules() {
         let old = vault_with(
             r#"{"profile":{"id":"standard","catalogRevision":"2026-11-19"},"enabledModules":["databases","creative"]}"#,

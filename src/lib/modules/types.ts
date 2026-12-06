@@ -79,10 +79,6 @@ export interface ProfileSnapshot {
   catalogRevision: string
   appliedAt: string
   modules: string[]
-  signature?: {
-    keyId: string
-    sig: string
-  }
 }
 
 export interface ProfileMetadata {
@@ -92,10 +88,6 @@ export interface ProfileMetadata {
   estimatedInstalledSizeBytes: number
   permissions: ModulePermission[]
   dependencies: string[]
-  signature?: {
-    keyId: string
-    sig: string
-  }
 }
 
 export interface ProfileDefinition {

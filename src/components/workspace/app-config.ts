@@ -995,25 +995,31 @@ function moduleSwitchPatch(
 
 export function saveWorkspaceConfigPatch({
   moduleSwitch,
+  profile,
   ...patch
 }: WorkspaceConfigPatch): Promise<void> {
-  return queueWorkspaceUpdate((current) => ({
-    ...patch,
-    layout: { ...EMPTY_LAYOUT, ...current.layout, ...patch.layout },
-    ...(patch.profile
-      ? {
-          profile: {
-            ...current.profile,
-            ...patch.profile,
-            catalogRevision:
-              patch.profile.catalogRevision ??
-              current.profile?.catalogRevision ??
-              STANDARD_CATALOG_REVISION,
-          },
-        }
-      : {}),
-    ...(moduleSwitch ? moduleSwitchPatch(current, moduleSwitch) : {}),
-  }))
+  return queueWorkspaceUpdate((current) => {
+    const next: Partial<WorkspaceConfig> = {
+      ...patch,
+      layout: { ...EMPTY_LAYOUT, ...current.layout, ...patch.layout },
+      ...(moduleSwitch ? moduleSwitchPatch(current, moduleSwitch) : {}),
+    }
+    if (profile) {
+      next.profile = {
+        ...current.profile,
+        ...profile,
+        catalogRevision:
+          profile.catalogRevision ?? current.profile?.catalogRevision ?? STANDARD_CATALOG_REVISION,
+      }
+      if (profile.snapshot) {
+        const snapshot = { ...current.profile?.snapshot, ...profile.snapshot }
+        // Keep unknown snapshot fields and drop only the obsolete placeholder.
+        if ("signature" in snapshot) delete snapshot.signature
+        next.profile.snapshot = snapshot
+      }
+    }
+    return next
+  })
 }
 
 /** Record the running preset and its switches as part of an explicit preset or module action. */

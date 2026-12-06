@@ -1,4 +1,3 @@
-import { OFFICIAL_ED25519_KEY_ID } from "./package-manager/validator"
 import {
   toCanonicalModuleId,
   type ModulePermission,
@@ -94,11 +93,6 @@ export function findStarter(id: string | null | undefined): StarterPreset {
   return STARTER_PRESETS.find((starter) => starter.id === id) ?? STARTER_PRESETS[1]
 }
 
-export const STANDARD_PROFILE_SIGNATURE = {
-  keyId: OFFICIAL_ED25519_KEY_ID,
-  sig: "ed25519:6c9bf88d5e87a2d9c0e2a3456789abcdef0123456789abcdef0123456789abcdef",
-}
-
 const STANDARD_PERMISSIONS: ModulePermission[] = [
   "vault.read",
   "vault.write",
@@ -121,10 +115,6 @@ export const PROFILES: Record<ProfileId, ProfileDefinition> = {
       estimatedInstalledSizeBytes: 0,
       permissions: [],
       dependencies: [],
-      signature: {
-        keyId: OFFICIAL_ED25519_KEY_ID,
-        sig: "ed25519:minimal-v1-core-verified",
-      },
     },
   },
   standard: {
@@ -139,7 +129,6 @@ export const PROFILES: Record<ProfileId, ProfileDefinition> = {
       estimatedInstalledSizeBytes: 8_200_000,
       permissions: STANDARD_PERMISSIONS,
       dependencies: [],
-      signature: STANDARD_PROFILE_SIGNATURE,
     },
   },
   custom: {
@@ -159,17 +148,6 @@ export const PROFILES: Record<ProfileId, ProfileDefinition> = {
 }
 
 /**
- * Verify profile signature against official public keys.
- */
-export function verifyProfileSignature(profile: ProfileDefinition): boolean {
-  if (profile.id === "custom") return true
-  if (!profile.metadata.signature) return false
-  const { keyId, sig } = profile.metadata.signature
-  if (keyId !== OFFICIAL_ED25519_KEY_ID) return false
-  return typeof sig === "string" && sig.startsWith("ed25519:")
-}
-
-/**
  * Create a frozen snapshot of a profile when applied to a workspace.
  */
 export function createProfileSnapshot(profileId: ProfileId, modules: string[]): ProfileSnapshot {
@@ -179,7 +157,6 @@ export function createProfileSnapshot(profileId: ProfileId, modules: string[]): 
     catalogRevision: profile.metadata.catalogRevision,
     appliedAt: new Date().toISOString(),
     modules: [...modules],
-    signature: profile.metadata.signature,
   }
 }
 

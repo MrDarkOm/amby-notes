@@ -28,6 +28,10 @@ a built-in preset migrate on open through [preset-migration.ts](../../components
 with `.amby/migrations/preset-own-v1/` backup, outcome record and rollback. The first-launch wizard
 and new-vault starter flow live in [welcome/](../../components/workspace/welcome/).
 
+Profile snapshots are unsigned. The module config readers ignore legacy snapshot signatures.
+[app-config.ts](../../components/workspace/app-config.ts) drops the legacy field when replacing
+a snapshot and preserves unknown snapshot keys. Reads and unrelated writes leave it on disk.
+
 The [CLI catalog](../../../crates/amby-core/src/vault_tools/module-catalog.json) lists the Settings
 modules and their dependencies. [module-catalog.test.ts](module-catalog.test.ts) checks their IDs,
 labels and descriptions against Settings. [workspace-config-events.ts](../../components/workspace/workspace-config-events.ts)

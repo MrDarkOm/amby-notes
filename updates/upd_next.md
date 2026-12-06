@@ -16,6 +16,7 @@
 ## Fixed
 
 - Choosing a preset in Settings could leave some modules in the wrong state because switches ran concurrently; module toggles now run sequentially.
+- New and replaced workspace profile snapshots omit the old signature placeholder. Existing vaults keep their saved module choices.
 
 ## Settings
 

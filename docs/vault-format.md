@@ -122,6 +122,11 @@ dock layout, other presets and unknown fields. It compares the original
 workspace bytes immediately before atomically replacing the file. The
 desktop reloads external changes without publishing its old switches.
 
+New profile snapshots are unsigned. Readers ignore legacy `profile.snapshot.signature`
+values. When the desktop replaces a snapshot, it drops the legacy signature and
+preserves unknown snapshot fields. Reads and other workspace writes retain the
+stored snapshot.
+
 ### Which files of `.amby/` are synchronised
 
 Every file or folder in `.amby/` states here whether it travels to the other devices. **A new file
