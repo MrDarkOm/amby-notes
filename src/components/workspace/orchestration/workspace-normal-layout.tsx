@@ -103,7 +103,6 @@ interface WorkspaceNormalLayoutProps {
   activeModules: string[]
   setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
   adoptPreset: (id: string) => Promise<void>
-  workspaceProfileDialog: React.JSX.Element
   savePresetAs: (label: string) => void
 }
 
@@ -160,7 +159,6 @@ export function WorkspaceNormalLayout({
   activeModules,
   setModuleEnabled,
   adoptPreset,
-  workspaceProfileDialog,
   savePresetAs,
 }: WorkspaceNormalLayoutProps) {
   // One progress per side, for the pinned panel, its overlay and the header alike.
@@ -484,7 +482,6 @@ export function WorkspaceNormalLayout({
         currentHelpContext={currentHelpContext}
         savePresetAs={savePresetAs}
       />
-      {workspaceProfileDialog}
     </div>
   )
 }

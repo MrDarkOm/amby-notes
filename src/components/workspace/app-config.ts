@@ -346,9 +346,7 @@ export interface OnboardingPrefs {
   completed: boolean
   /** The set of modules a new vault starts from. */
   starter: StarterId
-  /** The next new folder becomes a vault with `starter` without asking (set by the wizard). */
-  firstVaultPending: boolean
-  /** The wizard connected a sync account: that first vault opens the sync settings once. */
+  /** The wizard connected a sync account: the next opened vault shows sync settings once. */
   syncOfferPending: boolean
 }
 
@@ -453,7 +451,6 @@ export const DEFAULT_PREFS: AppPreferences = {
   onboarding: {
     completed: false,
     starter: DEFAULT_STARTER_ID,
-    firstVaultPending: false,
     syncOfferPending: false,
   },
   files: { deleteMode: "system", folderClickToggles: false },
@@ -556,7 +553,6 @@ export function normalizeAppPreferences(
       // Saved settings without the field come from a build before the wizard: not a first launch.
       completed: typeof ob.completed === "boolean" ? ob.completed : true,
       starter: oneOf<StarterId>(ob.starter, STARTER_IDS, DEFAULT_STARTER_ID),
-      firstVaultPending: ob.firstVaultPending === true,
       syncOfferPending: ob.syncOfferPending === true,
     },
     files: {
@@ -868,24 +864,16 @@ function writeGeneration(): number | null {
   return useVaultStore.getState().backendGeneration
 }
 
-let pendingWorkspaceStarter: StarterId | null = null
-
-/** The set the next vault without a workspace file is made from (read once, then cleared). */
-export function setPendingWorkspaceStarter(starter: StarterId | null): void {
-  pendingWorkspaceStarter = starter
-}
-
-export function getPendingWorkspaceStarter(): StarterId | null {
-  return pendingWorkspaceStarter
-}
-
 export async function loadWorkspaceConfig(): Promise<WorkspaceConfig> {
   const generation = writeGeneration()
   if (await vaultFileMissing(WORKSPACE_FILE)) {
     // Custom presets were a single global list pre-tier; each vault inherits a copy.
     const customPresets = parseLS<Preset[]>("amby:user-presets:v1", Array.isArray) ?? []
-    const starter = findStarter(pendingWorkspaceStarter ?? DEFAULT_STARTER_ID)
-    pendingWorkspaceStarter = null
+    // The first open can follow the wizard's optimistic preference update. Wait for its
+    // queued save before reading the starter that all windows share.
+    await settingsWriteChain
+    const settings = await loadGlobalJSON<Partial<GlobalSettings>>(SETTINGS_FILE, {})
+    const starter = findStarter(settings.prefs?.onboarding?.starter)
 
     // A new vault runs a preset of its own, made from the chosen set of modules.
     const baseConfig = applyProfileToWorkspace(starter.profile, {

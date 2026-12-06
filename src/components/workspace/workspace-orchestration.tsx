@@ -51,9 +51,9 @@ import { type WindowPreferences } from "./app-config"
 import type { HeaderTab } from "./header-tabs"
 import { spotlightCreateActions } from "./spotlight-create-actions"
 import type { HelpContext } from "./help-modal"
-import { WorkspaceProfileModal } from "./modules/workspace-profile-modal"
-import { useNewVaultStarter } from "./welcome/use-new-vault-starter"
+import { useVaultSyncOffer } from "./welcome/use-vault-sync-offer"
 import { useCompactWindow } from "./windows/use-compact-window"
+import { MAIN_WINDOW_LABEL } from "./windows/vault-window-lifecycle"
 import { useOpenPanelRequests } from "./panel-navigation"
 import { useCliOpenRequests } from "./windows/use-cli-open-requests"
 import { useOpenNoteRequests } from "./notices/note-open-request"
@@ -1084,7 +1084,7 @@ export function WorkspaceOrchestration() {
     () => openSettings({ section: "sync" }),
     [openSettings],
   )
-  const newVaultStarter = useNewVaultStarter({ loadVault, vault, openSyncSettings })
+  useVaultSyncOffer(windowLabel === MAIN_WINDOW_LABEL ? vault : null, openSyncSettings)
 
   const { handleDeleteVault, handleMoveVault, handleOpenVault, handleRenameVault } =
     useVaultActions({
@@ -1092,7 +1092,6 @@ export function WorkspaceOrchestration() {
       setVaults,
       vault,
       vaults,
-      onRequestProfileSelection: newVaultStarter.requestStarter,
       onOpenRestored: () => useOverlaysStore.getState().setSettingsOpen(false),
     })
 
@@ -1528,26 +1527,11 @@ export function WorkspaceOrchestration() {
       refreshLinkGraph,
     })
 
-  const workspaceProfileDialog = (
-    <WorkspaceProfileModal
-      open={Boolean(newVaultStarter.pendingVaultPath)}
-      workspaceName={
-        newVaultStarter.pendingVaultPath
-          ? newVaultStarter.pendingVaultPath.replace(/\\/g, "/").split("/").filter(Boolean).pop() ||
-            undefined
-          : undefined
-      }
-      initialStarterId={newVaultStarter.initialStarterId}
-      onConfirm={(starter) => void newVaultStarter.confirmStarter(starter)}
-      onCancel={newVaultStarter.cancelStarter}
-    />
-  )
-
   if (!vault) {
     return (
       <WorkspaceLayout
         deleteConfirmationDialog={null}
-        dialogs={workspaceProfileDialog}
+        dialogs={null}
         focusContent={null}
         focusLeftOverlay={null}
         focusRightOverlay={null}
@@ -1626,7 +1610,6 @@ export function WorkspaceOrchestration() {
         handleMoveVault={handleMoveVault}
         activeModules={activeModules}
         adoptPreset={adoptPreset}
-        workspaceProfileDialog={workspaceProfileDialog}
         deleteConfirmationDialog={fileDialogs}
         propertyMigrationDialog={propertyMigrationDialog}
       />
@@ -1690,7 +1673,6 @@ export function WorkspaceOrchestration() {
       activeModules={activeModules}
       setModuleEnabled={setModuleEnabled}
       adoptPreset={adoptPreset}
-      workspaceProfileDialog={workspaceProfileDialog}
       savePresetAs={savePresetAs}
     />
   )

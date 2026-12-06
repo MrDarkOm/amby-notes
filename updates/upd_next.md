@@ -67,3 +67,8 @@
 - `rename_database`, `rename_database_property` and `create_database_relation` now accept `dryRun` (an MCP argument).
 
 - Remove only Amby’s Cursor MCP entry when disconnecting, preserving other servers.
+
+## Welcome and vaults
+
+- Apply the welcome wizard's starter set to My preset whenever Amby opens a vault without workspace settings. Skipping the wizard uses Standard.
+- Fit the welcome wizard, vault picker and loading screen to the compact window with consistent padding.

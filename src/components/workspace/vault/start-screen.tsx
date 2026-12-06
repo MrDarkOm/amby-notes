@@ -19,19 +19,19 @@ export function StartScreen({
   return (
     <div className="flex h-screen flex-col bg-background">
       <EmptyStateHeader />
-      <div className="flex flex-1 items-center justify-center overflow-y-auto px-5 py-4">
-        {loading ? (
-          <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-            <MotionSpinner>
-              <Loader2 className="size-4" aria-hidden />
-            </MotionSpinner>
-            {t("vaultPicker.loading")}
-          </div>
-        ) : (
-          <div className="w-full max-w-md">
+      <div className="amby-startup-content">
+        <main className="amby-startup-panel">
+          {loading ? (
+            <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+              <MotionSpinner>
+                <Loader2 className="size-4" aria-hidden />
+              </MotionSpinner>
+              {t("vaultPicker.loading")}
+            </div>
+          ) : (
             <VaultManager {...props} />
-          </div>
-        )}
+          )}
+        </main>
       </div>
     </div>
   )

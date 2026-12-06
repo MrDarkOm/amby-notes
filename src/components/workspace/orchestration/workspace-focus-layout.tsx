@@ -97,7 +97,6 @@ interface WorkspaceFocusLayoutProps {
   handleMoveVault: (id: string) => Promise<void>
   activeModules: string[]
   adoptPreset: (id: string) => Promise<void>
-  workspaceProfileDialog: React.JSX.Element
   deleteConfirmationDialog: React.ReactNode
   propertyMigrationDialog: React.JSX.Element
 }
@@ -149,7 +148,6 @@ export function WorkspaceFocusLayout({
   handleMoveVault,
   activeModules,
   adoptPreset,
-  workspaceProfileDialog,
   deleteConfirmationDialog,
   propertyMigrationDialog,
 }: WorkspaceFocusLayoutProps) {
@@ -327,7 +325,6 @@ export function WorkspaceFocusLayout({
         adoptPreset={adoptPreset}
         currentHelpContext={currentHelpContext}
       />
-      {workspaceProfileDialog}
       {deleteConfirmationDialog}
       {propertyMigrationDialog}
     </div>

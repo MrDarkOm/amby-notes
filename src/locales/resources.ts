@@ -3584,12 +3584,6 @@ const ru = {
       standard: "Рекомендованный набор",
       custom: "Выберите нужные модули в настройках.",
     },
-    initialSelection: {
-      title: "Профиль пространства",
-      description: "Можно изменить позже в настройках.",
-      confirm: "Создать пространство",
-      cancel: "Отмена",
-    },
   },
   moduleRequired: {
     title: "Для этого файла требуется модуль «{{name}}»",
@@ -8541,12 +8535,6 @@ const en: LocaleShape<typeof ru> = {
       minimal: "No modules",
       standard: "Recommended set",
       custom: "Choose your modules in settings.",
-    },
-    initialSelection: {
-      title: "Workspace profile",
-      description: "You can change this later in settings.",
-      confirm: "Create Workspace",
-      cancel: "Cancel",
     },
   },
   moduleRequired: {

@@ -19,11 +19,10 @@ import {
   WORKSPACES_SCHEMA_VERSION,
   SETTINGS_SAVE_ERROR_EVENT,
   normalizeAppPreferences,
-  setPendingWorkspaceStarter,
-  getPendingWorkspaceStarter,
+  DEFAULT_PREFS,
 } from "./app-config"
-import { WRITER_MODULES } from "./starter-presets"
-import { readGlobalSettingsResult } from "@/lib/storage"
+import { STANDARD_MODULES, toShortModuleId, WRITER_MODULES } from "@/lib/modules"
+import { readGlobalSettingsResult, settingsRepository } from "@/lib/storage"
 import { projectAiConnections } from "./ai/connections"
 
 describe("app-config & settings storage resilience (WP-19)", () => {
@@ -610,12 +609,19 @@ describe("editor.notePages", () => {
 
 describe("the first launch and new vaults", () => {
   const store = new Map<string, string>()
+  // The browser adapter has one vault. Scope its metadata to simulate switching vaults
+  // while keeping the same global settings.
+  let vault: string
+  const keyFor = (key: string) => (key.startsWith("amby:vmeta:") ? vault + ":" + key : key)
+  const workspaceKey = () => keyFor("amby:vmeta:" + WORKSPACE_FILE)
+
   beforeEach(() => {
+    vault = "/first"
     store.clear()
     vi.stubGlobal("localStorage", {
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => store.set(key, value),
-      removeItem: (key: string) => store.delete(key),
+      getItem: (key: string) => store.get(keyFor(key)) ?? null,
+      setItem: (key: string, value: string) => store.set(keyFor(key), value),
+      removeItem: (key: string) => store.delete(keyFor(key)),
       key: (index: number) => [...store.keys()][index] ?? null,
       get length() {
         return store.size
@@ -634,7 +640,6 @@ describe("the first launch and new vaults", () => {
     expect((await loadSettings()).prefs.onboarding).toEqual({
       completed: true,
       starter: "standard",
-      firstVaultPending: false,
       syncOfferPending: false,
     })
     expect(
@@ -645,25 +650,96 @@ describe("the first launch and new vaults", () => {
     )
   })
 
-  it("makes a new vault from the chosen set, running a preset of its own with migration marker", async () => {
-    setPendingWorkspaceStarter("writer")
-    const cfg = await loadWorkspaceConfig()
-    expect(getPendingWorkspaceStarter()).toBeNull()
-    expect(cfg.presetMigrationVersion).toBe(1)
-    expect(cfg.profile?.id).toBe("custom")
-    expect(cfg.enabledModules).toEqual(WRITER_MODULES)
-    expect(cfg.customPresets).toHaveLength(1)
-    expect(cfg.layout.activePresetId).toBe(cfg.customPresets[0].id)
-    expect(cfg.customPresets[0]).toMatchObject({ builtin: false, layout: [] })
-    expect(cfg.customPresets[0].activeModules).toContain("creative")
-    // What was written is what is read back.
-    expect((await loadWorkspaceConfig()).layout.activePresetId).toBe(cfg.customPresets[0].id)
+  it.each([
+    ["writer", WRITER_MODULES, "custom"],
+    ["minimal", [], "minimal"],
+    ["standard", STANDARD_MODULES, "standard"],
+    [undefined, STANDARD_MODULES, "standard"],
+  ])("seeds each new vault from %s", async (starter, modules, profile) => {
+    store.set(
+      "amby:g:" + SETTINGS_FILE,
+      JSON.stringify({
+        prefs: { onboarding: { completed: true, starter } },
+      }),
+    )
+    for (vault of ["/first", "/second"]) {
+      expect(store.has(workspaceKey())).toBe(false)
+      const config = await loadWorkspaceConfig()
+      expect(config).toMatchObject({
+        presetMigrationVersion: 1,
+        profile: { id: profile },
+        enabledModules: modules,
+        layout: { activeModules: modules },
+      })
+      const [own] = config.customPresets
+      expect(config.customPresets).toHaveLength(1)
+      expect(own).toMatchObject({
+        builtin: false,
+        locked: false,
+        activeModules: modules.map(toShortModuleId),
+        layout: [],
+      })
+      expect(config.layout.activePresetId).toBe(own.id)
+      expect(await loadWorkspaceConfig()).toMatchObject({
+        customPresets: [own],
+        enabledModules: modules,
+        layout: config.layout,
+      })
+    }
   })
 
-  it("makes a new vault with the standard set when nothing was chosen", async () => {
-    const cfg = await loadWorkspaceConfig()
-    expect(cfg.presetMigrationVersion).toBe(1)
-    expect(cfg.profile?.id).toBe("standard")
-    expect(cfg.layout.activePresetId).toMatch(/^custom-/)
+  it("uses the wizard choice when opening starts before its settings save completes", async () => {
+    const save = saveSettingsPatch({
+      prefs: {
+        ...DEFAULT_PREFS,
+        onboarding: { completed: true, starter: "writer", syncOfferPending: false },
+      },
+    })
+    const [config] = await Promise.all([loadWorkspaceConfig(), save])
+    expect(config.enabledModules).toEqual(WRITER_MODULES)
+  })
+
+  it("keeps the existing preset when another writer initializes the vault first", async () => {
+    const existing = {
+      layout: { activePresetId: "existing" },
+      customPresets: [{ id: "existing", activeModules: ["tags"], layout: [] }],
+      enabledModules: ["amby.tags"],
+      presetMigrationVersion: 1,
+    }
+    const original = JSON.stringify(existing)
+    const compareWrite = settingsRepository.compareWriteWorkspaceConfig.bind(settingsRepository)
+    const write = vi
+      .spyOn(settingsRepository, "compareWriteWorkspaceConfig")
+      .mockImplementationOnce((expected, config, generation) => {
+        store.set(workspaceKey(), original)
+        return compareWrite(expected, config, generation)
+      })
+    try {
+      expect(await loadWorkspaceConfig()).toMatchObject(existing)
+      expect(store.get(workspaceKey())).toBe(original)
+    } finally {
+      write.mockRestore()
+    }
+  })
+
+  it.each([
+    {
+      layout: { activePresetId: "mine" },
+      customPresets: [{ id: "mine", activeModules: ["tags"], layout: [] }],
+      enabledModules: ["amby.tags"],
+      presetMigrationVersion: 1,
+    },
+    { layout: { activePresetId: "standard" }, customPresets: [] },
+  ])("leaves an existing workspace to its own preset or migration", async (existing) => {
+    store.set(
+      "amby:g:" + SETTINGS_FILE,
+      JSON.stringify({
+        prefs: { onboarding: { completed: true, starter: "minimal" } },
+      }),
+    )
+    const original = JSON.stringify({ ...existing, unknown: true }, null, 2)
+    store.set(workspaceKey(), original)
+    expect(await loadWorkspaceConfig()).toMatchObject(existing)
+    expect(store.get(workspaceKey())).toBe(original)
   })
 })

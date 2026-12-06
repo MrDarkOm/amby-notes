@@ -17,7 +17,7 @@ export interface StarterPickerProps {
   className?: string
 }
 
-/** The starting sets of modules as cards; the welcome wizard and a new vault both use it. */
+/** The starting sets of modules shown as cards in the welcome wizard. */
 export function StarterPicker({ selectedId, onSelect, className }: StarterPickerProps) {
   const { t } = useTranslation()
   return (

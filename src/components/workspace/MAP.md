@@ -64,7 +64,7 @@ Folder selection opens a `folder` tab; derive content from the `TreeItem` tree. 
 The root `sidebar-tree.tsx`, `document-editor.tsx`, `canvas-editor.tsx` and
 `sketch-editor.tsx` are compatibility entry points; follow their re-exports.
 
-Filesystem behavior crosses the [storage boundary](../../lib/storage/MAP.md).
-Tests: [the tests map](../../../tests/MAP.md); browser tests cannot certify native I/O.
+[Vault settings](app-config.ts) seed new vaults from the welcome preference.
+See [storage](../../lib/storage/MAP.md) and [tests](../../../tests/MAP.md).
 
 Backup recovery: [map](backup/MAP.md). Notification centre: [map](notices/MAP.md).

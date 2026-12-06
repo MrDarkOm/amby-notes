@@ -59,8 +59,7 @@ const choiceClass = (selected: boolean) =>
 
 /**
  * The first launch: language, the starting set of modules, the look, and an offer to connect
- * sync. Every choice is a preference; nothing in a vault is touched. The set is used by the first
- * vault the person makes afterwards (see use-new-vault-starter).
+ * sync. The module choice is a preference used whenever Amby initializes a vault.
  */
 export function WelcomeWizard() {
   const { t } = useTranslation()
@@ -85,7 +84,6 @@ export function WelcomeWizard() {
       onboarding: {
         completed: true,
         starter: chosenStarter,
-        firstVaultPending: true,
         syncOfferPending: syncOffer,
       },
     })
@@ -97,7 +95,6 @@ export function WelcomeWizard() {
       onboarding: {
         completed: true,
         starter: WELCOME_DEFAULTS.starter,
-        firstVaultPending: true,
         syncOfferPending: false,
       },
     })
@@ -111,11 +108,8 @@ export function WelcomeWizard() {
   return (
     <div className="flex h-screen flex-col bg-background">
       <EmptyStateHeader />
-      <div className="flex flex-1 items-start justify-center overflow-y-auto px-5 py-3 sm:items-center">
-        <main
-          aria-labelledby="welcome-step-title"
-          className="flex w-full max-w-xl flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm"
-        >
+      <div className="amby-startup-content">
+        <main aria-labelledby="welcome-step-title" className="amby-startup-panel gap-4">
           <header className="flex flex-col gap-1.5">
             <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               {t("welcome.title")} ·{" "}
@@ -253,7 +247,7 @@ export function WelcomeWizard() {
                   {t("welcome.sync.connected")}
                 </p>
               ) : connecting ? (
-                <div className="sync-settings-page max-h-[50vh] overflow-y-auto">
+                <div className="sync-settings-page">
                   <ConnectWizard
                     port={port}
                     onConnected={() => {
@@ -282,7 +276,7 @@ export function WelcomeWizard() {
             </div>
           )}
 
-          <footer className="flex items-center justify-between gap-2 border-t border-border pt-3">
+          <footer className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
             {step === "language" ? (
               <Button variant="ghost" onClick={skip}>
                 {t("welcome.skip")}

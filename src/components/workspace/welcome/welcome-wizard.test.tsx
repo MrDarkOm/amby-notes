@@ -39,6 +39,14 @@ describe("welcome wizard", () => {
     expect(setPrefs).toHaveBeenCalledWith({ theme: "system", accent: "rose" })
   })
 
+  it("uses the full start-screen panel for the wizard and its navigation", () => {
+    render(<WelcomeWizard />)
+    const panel = screen.getByRole("main")
+    expect(panel.classList.contains("amby-startup-panel")).toBe(true)
+    expect(panel.parentElement?.classList.contains("amby-startup-content")).toBe(true)
+    expect(panel.querySelector("footer")?.classList.contains("mt-auto")).toBe(true)
+  })
+
   it("skip finishes immediately with the standard set, system theme, rose accent and no sync", () => {
     render(<WelcomeWizard />)
     fireEvent.click(button("Skip"))
@@ -48,7 +56,6 @@ describe("welcome wizard", () => {
       onboarding: {
         completed: true,
         starter: "standard",
-        firstVaultPending: true,
         syncOfferPending: false,
       },
     })
@@ -85,7 +92,6 @@ describe("welcome wizard", () => {
       onboarding: {
         completed: true,
         starter: "writer",
-        firstVaultPending: true,
         syncOfferPending: false,
       },
     })
@@ -117,7 +123,6 @@ describe("welcome wizard", () => {
       onboarding: {
         completed: true,
         starter: "minimal",
-        firstVaultPending: true,
         syncOfferPending: true,
       },
     })
