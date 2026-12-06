@@ -2,6 +2,9 @@
 //! Credential Manager, Linux Secret Service, service `com.ambynotes.sync`. Not in the settings,
 //! not in the vault. Like [`crate::credentials`], no platform detail is copied into an error.
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
 use zeroize::Zeroizing;
 
 /// The service name of the key store entries (Р5).
@@ -27,6 +30,41 @@ pub trait SecretStore: Send + Sync {
     fn set(&self, name: &str, value: &str) -> Result<(), SecretError>;
     /// Removes `name`; a missing entry is not an error.
     fn delete(&self, name: &str) -> Result<(), SecretError>;
+}
+
+/// Use process-local secrets for an isolated app-data root. The system store is
+/// constructed only for the regular profile.
+pub(crate) fn for_profile<S: SecretStore + 'static>(
+    isolated: bool,
+    system_store: impl FnOnce() -> S,
+) -> Arc<dyn SecretStore> {
+    if isolated {
+        Arc::new(MemorySecrets::default())
+    } else {
+        Arc::new(system_store())
+    }
+}
+
+#[derive(Default)]
+struct MemorySecrets(Mutex<HashMap<String, Zeroizing<String>>>);
+
+impl SecretStore for MemorySecrets {
+    fn get(&self, name: &str) -> Result<Option<String>, SecretError> {
+        let values = self.0.lock().map_err(|_| SecretError)?;
+        Ok(values.get(name).map(|value| value.to_string()))
+    }
+
+    fn set(&self, name: &str, value: &str) -> Result<(), SecretError> {
+        let mut values = self.0.lock().map_err(|_| SecretError)?;
+        values.insert(name.to_owned(), Zeroizing::new(value.to_owned()));
+        Ok(())
+    }
+
+    fn delete(&self, name: &str) -> Result<(), SecretError> {
+        let mut values = self.0.lock().map_err(|_| SecretError)?;
+        values.remove(name);
+        Ok(())
+    }
 }
 
 /// The system key store (`keyring`).
@@ -762,5 +800,63 @@ mod bundled_tests {
         let _: &Option<zeroize::Zeroizing<String>> = &bundle.account_key;
         let _: &Option<zeroize::Zeroizing<String>> = &bundle.device_token;
         let _: zeroize::Zeroizing<String> = bundle.to_json();
+    }
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Default)]
+    struct RecordingStore(Mutex<Vec<&'static str>>);
+
+    impl SecretStore for Arc<RecordingStore> {
+        fn get(&self, _: &str) -> Result<Option<String>, SecretError> {
+            self.0.lock().unwrap().push("read");
+            Ok(None)
+        }
+
+        fn set(&self, _: &str, _: &str) -> Result<(), SecretError> {
+            self.0.lock().unwrap().push("write");
+            Ok(())
+        }
+
+        fn delete(&self, _: &str) -> Result<(), SecretError> {
+            self.0.lock().unwrap().push("delete");
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn isolated_sync_secrets_round_trip_without_accessing_the_system_store() {
+        let system = Arc::new(RecordingStore::default());
+        let isolated = for_profile(true, || BundledSecrets::new(system.clone()));
+        let other_profile = for_profile(true, || BundledSecrets::new(system.clone()));
+        assert_eq!(isolated.get(SECRET_ACCOUNT_KEY).unwrap(), None);
+        isolated
+            .set(SECRET_ACCOUNT_KEY, "test-account-key")
+            .unwrap();
+        isolated.set(SECRET_DEVICE_TOKEN, "test-token").unwrap();
+        assert_eq!(
+            isolated.get(SECRET_ACCOUNT_KEY).unwrap().as_deref(),
+            Some("test-account-key")
+        );
+        assert_eq!(
+            isolated.get(SECRET_DEVICE_TOKEN).unwrap().as_deref(),
+            Some("test-token")
+        );
+        assert_eq!(other_profile.get(SECRET_ACCOUNT_KEY).unwrap(), None);
+        isolated.delete(SECRET_ACCOUNT_KEY).unwrap();
+        isolated.delete(SECRET_DEVICE_TOKEN).unwrap();
+        assert_eq!(isolated.get(SECRET_ACCOUNT_KEY).unwrap(), None);
+        assert_eq!(isolated.get(SECRET_DEVICE_TOKEN).unwrap(), None);
+        assert!(system.0.lock().unwrap().is_empty());
+
+        let normal = for_profile(false, || system.clone());
+        normal.get(SECRET_ACCOUNT_KEY).unwrap();
+        normal.set(SECRET_ACCOUNT_KEY, "normal-key").unwrap();
+        normal.delete(SECRET_ACCOUNT_KEY).unwrap();
+        assert_eq!(*system.0.lock().unwrap(), ["read", "write", "delete"]);
     }
 }

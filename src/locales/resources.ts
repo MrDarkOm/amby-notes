@@ -65,6 +65,7 @@ const ru = {
       updates: "Обновления",
       commandLine: "Командная строка",
     },
+    systemChangesIsolated: "В тестовом профиле нельзя менять PATH и подключения MCP.",
     cliPath: {
       label: "Команда amby в терминале",
       off: "Не подключена: без неё CLI запускается только по полному пути.",
@@ -5059,6 +5060,7 @@ const en: LocaleShape<typeof ru> = {
       updates: "Updates",
       commandLine: "Command line",
     },
+    systemChangesIsolated: "PATH and MCP changes are unavailable in this test profile.",
     cliPath: {
       label: "The amby command in the terminal",
       off: "Not set up: without it the CLI runs only by its full path.",

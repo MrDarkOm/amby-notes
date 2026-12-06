@@ -1,5 +1,11 @@
-import { commands, type CliPathError, type CliPathStatus, type Result } from "../bindings"
-export type { CliPathStatus }
+import {
+  commands,
+  type CliPathError,
+  type CliPathSettingsStatus,
+  type CliPathStatus,
+  type Result,
+} from "../bindings"
+export type { CliPathSettingsStatus, CliPathStatus }
 
 /** A failed change of the `amby` command; the code is turned into text by the interface. */
 export class CliPathOperationError extends Error {
@@ -12,13 +18,13 @@ export class CliPathOperationError extends Error {
 /** Putting the bundled `amby` command on PATH (Settings → General). Absent in the browser. */
 export interface CliPathPort {
   available: boolean
-  status(): Promise<CliPathStatus>
+  status(): Promise<CliPathSettingsStatus>
   install(): Promise<CliPathStatus>
   remove(): Promise<CliPathStatus>
 }
 
-async function call(request: Promise<Result<CliPathStatus, CliPathError>>): Promise<CliPathStatus> {
-  let result: Result<CliPathStatus, CliPathError>
+async function call<T>(request: Promise<Result<T, CliPathError>>): Promise<T> {
+  let result: Result<T, CliPathError>
   try {
     result = await request
   } catch {

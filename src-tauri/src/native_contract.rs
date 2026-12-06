@@ -16,60 +16,6 @@ mod fake_ai;
 
 pub(crate) struct NativeAppDataRoot(pub std::path::PathBuf);
 
-/// The key store of the harness: in memory, so that a check never writes to the key store of the
-/// person who runs it. `AMBY_NATIVE_REAL_KEYCHAIN=1` opts in to the system key store.
-#[derive(Default)]
-struct MemorySecrets(std::sync::Mutex<std::collections::HashMap<String, String>>);
-
-impl crate::sync::secrets::SecretStore for MemorySecrets {
-    fn get(&self, name: &str) -> Result<Option<String>, crate::sync::secrets::SecretError> {
-        Ok(self.0.lock().unwrap().get(name).cloned())
-    }
-
-    fn set(&self, name: &str, value: &str) -> Result<(), crate::sync::secrets::SecretError> {
-        self.0
-            .lock()
-            .unwrap()
-            .insert(name.to_string(), value.to_string());
-        Ok(())
-    }
-
-    fn delete(&self, name: &str) -> Result<(), crate::sync::secrets::SecretError> {
-        self.0.lock().unwrap().remove(name);
-        Ok(())
-    }
-}
-
-/// The sync service and the sync of the open vault in the harness: the record lives in the
-/// isolated app data, the key store in memory unless `AMBY_NATIVE_REAL_KEYCHAIN` asks for the
-/// system one. Both share the same stores, as in the application.
-fn manage_harness_sync(app: &tauri::App, app_data: &std::path::Path) {
-    use crate::sync::connection::{ConnectionStore, FileConnectionStore, CONNECTION_FILE};
-    use crate::sync::secrets::{KeyringStore, SecretStore};
-    let secrets: Arc<dyn SecretStore> = if std::env::var_os("AMBY_NATIVE_REAL_KEYCHAIN").is_some() {
-        Arc::new(crate::sync::secrets::BundledSecrets::new(KeyringStore))
-    } else {
-        Arc::new(MemorySecrets::default())
-    };
-    let connection: Arc<dyn ConnectionStore> =
-        Arc::new(FileConnectionStore::new(app_data.join(CONNECTION_FILE)));
-    app.manage(crate::sync::service::SyncService::new(
-        secrets.clone(),
-        connection.clone(),
-    ));
-    let batch = app.state::<crate::watcher::WatcherState>().batch.clone();
-    app.manage(crate::sync::runtime::SyncRuntime::new(
-        secrets,
-        connection,
-        tauri::async_runtime::handle().inner().clone(),
-        crate::sync::session::Schedule::production(),
-        Arc::new(crate::sync::app_hooks::AppHooks::new(
-            app.handle().clone(),
-            batch,
-        )),
-    ));
-}
-
 /// The pages the contract harness may load (an allow-list: the name comes from the environment).
 fn contract_page() -> &'static str {
     match std::env::var("AMBY_NATIVE_PAGE").as_deref() {
@@ -89,8 +35,7 @@ fn run_native_ui(root: std::path::PathBuf) {
         "Only a profile created by the native UI runner may be used"
     );
     let profile = root.join(".webview");
-    let app_data_root = root.join(".app-data");
-    let mut context = tauri::generate_context!();
+    let mut context = crate::desktop_context();
     // Keep the main configuration for the production restore/recreate path,
     // but use only the disposable WebView profile and create it in setup.
     for window in &mut context.config_mut().app.windows {
@@ -119,7 +64,7 @@ fn run_native_ui(root: std::path::PathBuf) {
         .invoke_handler(crate::specta_builder().invoke_handler())
         .on_menu_event(crate::state::handle_menu_event)
         .setup(move |app| {
-            manage_harness_sync(app, &app_data_root);
+            crate::manage_profile_services(app)?;
             crate::cli_structural::start(app.handle());
             #[cfg(target_os = "macos")]
             app.set_menu(crate::state::app_menu(app.handle())?)?;
@@ -649,10 +594,9 @@ pub fn run_native_contract() {
     } else {
         String::new()
     };
-    let app_data_root = root.join(".app-data");
     let exit_code = Arc::new(AtomicI32::new(1));
     let result_code = exit_code.clone();
-    let mut context = tauri::generate_context!();
+    let mut context = crate::desktop_context();
     context.config_mut().app.windows.clear();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -670,7 +614,7 @@ pub fn run_native_contract() {
         .manage(crate::logging::DebugState(crate::logging::global_runtime()))
         .invoke_handler(crate::specta_builder().invoke_handler())
         .setup(move |app| {
-            manage_harness_sync(app, &app_data_root);
+            crate::manage_profile_services(app)?;
             let debug = crate::logging::global_runtime();
             debug.set_app(app.handle().clone());
             debug

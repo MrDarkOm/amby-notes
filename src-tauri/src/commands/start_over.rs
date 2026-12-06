@@ -113,7 +113,10 @@ impl StartOverDeps for LiveStartOverDeps<'_> {
     }
 
     fn delete_ai_credential(&self, credential_id: &str) -> Result<(), ()> {
-        crate::credentials::delete_credential_entry(credential_id).map_err(|_| ())
+        self.app
+            .state::<crate::credentials::AiCredentials>()
+            .delete(credential_id)
+            .map_err(|_| ())
     }
 
     fn logout_ai_providers(&self, app_root: &Path) -> Result<(), ()> {

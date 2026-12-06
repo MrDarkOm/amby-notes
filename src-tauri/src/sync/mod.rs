@@ -3,8 +3,8 @@
 //!
 //! - [`types`]: what crosses the IPC border (Specta types, `SyncError` with a machine code);
 //! - [`password`]: the length and the strength rule of the password (Р5, `zxcvbn`);
-//! - [`secrets`]: AK and the device token live only in the system key store
-//!   (`com.ambynotes.sync`, like [`crate::credentials`]);
+//! - [`secrets`]: AK and the device token live in the system key store
+//!   (`com.ambynotes.sync`) for regular profiles and in memory for isolated profiles;
 //! - [`connection`]: the server address and the user name in the app data (not a secret);
 //! - [`service`]: the flows — check a server, create an account (the recovery code is confirmed
 //!   before anything is sent), sign in, recover, devices, sign out.

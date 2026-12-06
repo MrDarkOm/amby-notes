@@ -65,7 +65,7 @@ The port asks nothing and shows nothing: questions are [confirm()](../confirm.ts
 
 Backup catalog, verification and native folder-picker restore: [backup-repository.ts](backup-repository.ts), exported by `index.ts`; generated types are in `bindings.ts`. The browser refuses these filesystem operations.
 
-The `amby` command on PATH (Settings → General): [cli-path-repository.ts](cli-path-repository.ts); connecting AI clients over MCP: [mcp-clients-repository.ts](mcp-clients-repository.ts). Both are exported by `index.ts` and unavailable in the browser.
+The `amby` command on PATH (Settings → General): [cli-path-repository.ts](cli-path-repository.ts); connecting AI clients over MCP: [mcp-clients-repository.ts](mcp-clients-repository.ts). Both are exported by `index.ts` and unavailable in the browser. The CLI status response carries the resolved profile flag so [Command line settings](../../components/workspace/settings/settings-cli-path.tsx) can disable both sets of controls and skip MCP status loading in isolated profiles.
 
 Start over (Settings → About): [start-over-port.ts](start-over-port.ts) calls the Rust `start_over` command directly (no repository forwarder per IPC-10) and is unavailable in the browser. The report carries the resolved profile’s isolation and per-item outcomes. [Settings](../../components/workspace/settings/settings-start-over.tsx) lists system items skipped in isolated profiles, preserves WebView preferences there, and asks the user to reopen the same test profile manually.
 

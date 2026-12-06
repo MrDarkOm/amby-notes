@@ -8,8 +8,8 @@ import process from "node:process"
 
 // Native check of the sync connect screen (docs/native-ui-smoke.md, «Синхронизация»; plan Э4).
 // It starts a disposable server container, creates a user, builds the frozen test page and runs
-// the real application window against the container. The key store is in memory unless
-// AMBY_NATIVE_REAL_KEYCHAIN=1. Needs Docker and a built image:
+// the real application window against the container. The key store is in memory.
+// Needs Docker and a built image:
 //   docker build -f sync/server/Dockerfile -t amby-sync-server:smoke sync/
 // The image name can be changed with AMBY_SYNC_IMAGE.
 const resolve = createRequire(import.meta.url).resolve

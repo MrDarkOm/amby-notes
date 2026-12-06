@@ -99,6 +99,18 @@ snapshot, publication, cache, rollback, and restart boundaries. Test-only
 failure switches must not be enabled in production builds. Record unsupported
 platform checks as unavailable, not passed.
 
+## Isolated app-data profiles
+
+A valid absolute debug `AMBY_APP_DATA_DIR` override or a native harness app-data
+root selects an isolated profile. Settings disables changes to the `amby` command
+on PATH and MCP client integrations. Rust refuses these mutations with
+`isolatedProfile` before invoking the platform operations.
+
+AI API keys and sync secrets use separate in-memory stores for the life of the
+app process. They disappear on exit, while connection metadata can remain on
+disk. Sign in again or re-enter an API key after reopening the profile.
+Regular profiles use the existing OS credential services.
+
 ## Start over (Settings → About)
 
 Start over removes only an explicit allow-list of Amby-owned data outside vaults so
@@ -143,7 +155,8 @@ also preserved.
 - **Isolated profiles:** The debug app-data override and both native harnesses
   run the same file cleanup against their resolved app-data root, including logs
   within that root. System PATH, MCP entries, and any selected OS keychain items
-  are reported as `skippedIsolated`. Provider CLI logout uses the provider homes
+  are reported as `skippedIsolated`. In-memory secrets are discarded when the
+  app process exits. Provider CLI logout uses the provider homes
   inside the resolved root. Start over preserves WebView preferences because the
   WebView may share its storage with another copy of Amby. The result lists
   skipped items and asks the user to reopen the same test profile manually.

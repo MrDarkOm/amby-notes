@@ -17,6 +17,7 @@
 
 - Choosing a preset in Settings could leave some modules in the wrong state because switches ran concurrently; module toggles now run sequentially.
 - New and replaced workspace profile snapshots omit the old signature placeholder. Existing vaults keep their saved module choices.
+- Isolated test profiles disable PATH and MCP changes and keep AI API keys and sync secrets in memory. Start over continues to skip system integrations and OS keychain entries. The macOS native test harness builds with one embedded app Info.plist.
 
 ## Settings
 

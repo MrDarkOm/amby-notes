@@ -782,24 +782,19 @@ pub async fn ai_run_turn(
     app: tauri::AppHandle,
     context: tauri::State<'_, VaultContext>,
     state: tauri::State<'_, AiStreamState>,
+    credentials: tauri::State<'_, crate::credentials::AiCredentials>,
     mut request: AiTurnRequest,
 ) -> Result<AiTurnResult, AiChatError> {
     let provider = request.config.provider.clone();
     let fail = |code| error(&provider, code);
     let root = crate::app_data::app_root(&app).map_err(|_| fail(AiErrorCode::RequestFailed))?;
-    let captured_key = super::connections::capture_selected_credential(
+    request.config.api_key = super::connections::capture_selected_credential(
         &root,
+        &credentials,
         &request.config,
         request.supports_tools,
     )
     .map_err(|_| fail(AiErrorCode::InvalidConfiguration))?;
-    request.config.api_key = if !super::is_cli_provider(&request.config.provider)
-        && request.config.credential_id.is_some()
-    {
-        Some(captured_key.unwrap_or_default())
-    } else {
-        captured_key
-    };
     if request.stream_id.len() > 128
         || request.stream_id.is_empty()
         || request.messages.len() > super::MAX_MESSAGES_COUNT

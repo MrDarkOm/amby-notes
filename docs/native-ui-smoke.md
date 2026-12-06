@@ -277,8 +277,9 @@ so that checking renames and deletion does not touch working notes.
    (`assets/`) too.
 3. Computer B: sign in as `anna` with the same password («Войти»). Create an empty test vault `Тест B` (Test B).
 4. (One computer, two vaults.) A second app instance: `npm run tauri dev` with a different data directory
-   (`AMBY_APP_DATA_DIR=/tmp/amby-b`), a different device name at sign-in. The keys in the keychain will be
-   shared with the first instance, so in this mode steps 1–12 are checked, but not step 13.
+   (`AMBY_APP_DATA_DIR=/tmp/amby-b`) and a different device name at sign-in. The second instance holds
+   sync keys in memory. Keep it running for checks that require an active session and sign in again
+   after restarting it.
 5. Open the app logs (Settings → General → Debug) to watch for errors.
 
 **Scenario.**
@@ -332,8 +333,8 @@ so that checking renames and deletion does not touch working notes.
 12. **No network.** Turn off the network on A and save a note. _Expected:_ «Нет связи с сервером. Повторим через N
     с» (No connection to the server. Retrying in N s), the pause grows (5, 10, 20… seconds), the app does not freeze and closes without delay. Turn the network on:
     within a minute everything is «Всё синхронизировано» without pressing anything.
-13. **Restart and turning off.** Close the app on A and open it again: sync continued by itself
-    (without «Включить» (Enable)). «Выключить синхронизацию» (Turn off sync) → «Отмена» (Cancel) changes nothing; «Да, выключить» (Yes, turn off): «Синхронизация
+13. **Restart and turning off.** Close the app on A and open it again. A regular profile resumes
+    sync by itself. An isolated profile resumes after sign-in. «Выключить синхронизацию» (Turn off sync) → «Отмена» (Cancel) changes nothing; «Да, выключить» (Yes, turn off): «Синхронизация
     выключена» (Sync is turned off); an edit of a note on A does not appear on B; «Включить снова» (Enable again) — it appears, and there is no new space on the
     server.
 14. **An unfinished operation.** On A create a database relation so that the operation is interrupted (in the native

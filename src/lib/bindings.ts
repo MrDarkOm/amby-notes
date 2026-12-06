@@ -1663,7 +1663,7 @@ async openWebAddress(address: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async cliPathStatus() : Promise<Result<CliPathStatus, CliPathError>> {
+async cliPathStatus() : Promise<Result<CliPathSettingsStatus, CliPathError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("cli_path_status") };
 } catch (e) {
@@ -2615,7 +2615,8 @@ export type CliOpenNote = { vault: string; path: string }
 /**
  * Stable codes for the interface; never raw OS text.
  */
-export type CliPathError = "unavailable" | "taken" | "failed"
+export type CliPathError = "isolatedProfile" | "unavailable" | "taken" | "failed"
+export type CliPathSettingsStatus = { isolatedProfile: boolean; status: CliPathStatus | null }
 /**
  * Where the `amby` command stands for this person.
  */
@@ -3359,7 +3360,7 @@ export type McpClientError =
 /**
  * Reserved for compatibility with older clients.
  */
-"unsupported" | "failed"
+"unsupported" | "failed" | "isolatedProfile"
 export type McpClientStatus = { client: McpClient; 
 /**
  * The client is installed on this computer.

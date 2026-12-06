@@ -25,6 +25,10 @@ const CLIENT_NAMES: Record<McpClient, string> = {
   antigravity: "Antigravity",
 }
 
+const ISOLATED_CLIENTS: McpClientStatus[] = (Object.keys(CLIENT_NAMES) as McpClient[]).map(
+  (client) => ({ client, found: false, connected: false, vault: null, write: null }),
+)
+
 /** The bundled mark each client is drawn with (see `provider-marks.ts`). */
 const CLIENT_MARKS: Record<McpClient, string> = {
   claudeCode: "claude-code",
@@ -42,13 +46,16 @@ const CLIENT_MARKS: Record<McpClient, string> = {
 export function McpClientsSettings({
   vault,
   port: given,
+  isolationHintId,
 }: {
   vault: string | null
   port?: McpClientsPort
+  isolationHintId?: string
 }) {
   const { t } = useTranslation()
   const port = React.useMemo(() => given ?? resolveMcpClientsPort(), [given])
-  const [clients, setClients] = React.useState<McpClientStatus[] | null>(null)
+  const isolated = isolationHintId !== undefined
+  const [clientStatuses, setClients] = React.useState<McpClientStatus[] | null>(null)
   // The access a client is connected with next; a connected client starts from what it has.
   const [edits, setEdits] = React.useState<Partial<Record<McpClient, boolean>>>({})
   const [busy, setBusy] = React.useState<McpClient | null>(null)
@@ -57,7 +64,7 @@ export function McpClientsSettings({
   const headingId = React.useId()
 
   React.useEffect(() => {
-    if (!port.available) return
+    if (!port.available || isolated) return
     let alive = true
     port.status().then(
       (next) => alive && setClients(next),
@@ -66,8 +73,9 @@ export function McpClientsSettings({
     return () => {
       alive = false
     }
-  }, [port])
+  }, [port, isolated])
 
+  const clients = isolated ? ISOLATED_CLIENTS : clientStatuses
   if (!port.available || !clients) return null
 
   const replace = (next: McpClientStatus) =>
@@ -83,7 +91,13 @@ export function McpClientsSettings({
       return true
     } catch (caught) {
       const code = caught instanceof McpClientOperationError ? caught.code : "failed"
-      setError({ client, text: t(`settings.mcpClients.errors.${code}`) })
+      setError({
+        client,
+        text:
+          code === "isolatedProfile"
+            ? t("settings.systemChangesIsolated")
+            : t(`settings.mcpClients.errors.${code}`),
+      })
       return false
     } finally {
       setBusy(null)
@@ -138,13 +152,20 @@ export function McpClientsSettings({
   }
 
   return (
-    <div role="group" aria-labelledby={headingId} className="settings-row px-4 py-3">
+    <div
+      role="group"
+      aria-labelledby={headingId}
+      aria-describedby={isolationHintId}
+      className="settings-row px-4 py-3"
+    >
       <div id={headingId} className="text-[13px] text-foreground">
         {t("settings.mcpClients.title")}
       </div>
-      <div className="mt-0.5 text-[11px] text-muted-foreground">
-        {t("settings.mcpClients.hint")}
-      </div>
+      {!isolated && (
+        <div className="mt-0.5 text-[11px] text-muted-foreground">
+          {t("settings.mcpClients.hint")}
+        </div>
+      )}
       <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
         {clients.map((item) => {
           const name = CLIENT_NAMES[item.client]
@@ -167,7 +188,7 @@ export function McpClientsSettings({
               data-testid={`mcp-client-tile-${item.client}`}
               className={cn(
                 "flex flex-col items-center rounded-lg border border-border/70 px-2.5 pt-3 pb-2.5 text-center",
-                !item.found && !item.connected && "opacity-60",
+                !isolated && !item.found && !item.connected && "opacity-60",
               )}
             >
               <ProviderIcon
@@ -176,38 +197,40 @@ export function McpClientsSettings({
                 className="size-6"
               />
               <div className="mt-2 text-[13px] font-medium text-foreground">{name}</div>
-              <div
-                data-testid={`mcp-client-${item.client}`}
-                title={item.connected && item.vault ? item.vault : undefined}
-                className="mt-0.5 text-[11px] leading-snug text-muted-foreground"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      state.tone === "on" && "bg-[color:var(--notice-success-fg)]",
-                      state.tone === "other" && "bg-[color:var(--notice-warning-fg)]",
-                      (state.tone === "off" || state.tone === "none") && "bg-muted-foreground/40",
-                    )}
-                  />
-                  {state.text}
-                </span>
-                {state.note && <span className="mt-1 block">{state.note}</span>}
-              </div>
+              {!isolated && (
+                <div
+                  data-testid={`mcp-client-${item.client}`}
+                  title={item.connected && item.vault ? item.vault : undefined}
+                  className="mt-0.5 text-[11px] leading-snug text-muted-foreground"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        state.tone === "on" && "bg-[color:var(--notice-success-fg)]",
+                        state.tone === "other" && "bg-[color:var(--notice-warning-fg)]",
+                        (state.tone === "off" || state.tone === "none") && "bg-muted-foreground/40",
+                      )}
+                    />
+                    {state.text}
+                  </span>
+                  {state.note && <span className="mt-1 block">{state.note}</span>}
+                </div>
+              )}
               {error?.client === item.client && (
                 <div className="mt-1.5 w-full">
                   <NoticeLine role="alert" text={error.text} />
                 </div>
               )}
               <div className="mt-auto flex w-full flex-col items-center gap-2 pt-3">
-                {item.found && (
+                {(isolated || item.found) && (
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     className="h-7 w-full text-[12px] font-normal"
-                    disabled={busy !== null}
+                    disabled={isolated || busy !== null}
                     aria-busy={busy === item.client}
                     aria-label={`${t(action)}: ${name}`}
                     onClick={() =>
@@ -227,7 +250,7 @@ export function McpClientsSettings({
                 <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
                   <Switch
                     checked={write}
-                    disabled={!item.found || busy !== null}
+                    disabled={isolated || !item.found || busy !== null}
                     aria-label={`${t("settings.mcpClients.edits")}: ${name}`}
                     onCheckedChange={(next) => changeEdits(item, next)}
                   />

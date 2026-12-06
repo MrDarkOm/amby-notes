@@ -60,6 +60,7 @@ pub enum McpClientError {
     #[allow(dead_code)]
     Unsupported,
     Failed,
+    IsolatedProfile,
 }
 
 /// What a client runs: the program and its arguments.
