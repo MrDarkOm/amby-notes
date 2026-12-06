@@ -23,6 +23,10 @@ const RUST_PACKAGE_MANAGER_FILE = path.join(ROOT_DIR, "src-tauri/src/package_man
 
 const TRUSTED_PUBLIC_KEY_PLACEHOLDER = "0".repeat(64)
 
+export const PLUGIN_API_VERSION = 1
+const CREATIVE_DESCRIPTION =
+  "Novel and story writing workspace with scenes, dossiers, and plot tools."
+
 export function readAppVersion() {
   return JSON.parse(readFileSync(PACKAGE_JSON_FILE, "utf8")).version
 }
@@ -44,13 +48,15 @@ export function canonicalManifestBytes(manifest) {
     sortedChecksums[k] = manifest.checksums[k]
   }
 
-  const payload = {
-    checksums: sortedChecksums,
-    entry: manifest.entry,
-    formatVersion: manifest.formatVersion,
-    id: manifest.id,
-    kind: manifest.kind,
+  const payload = {}
+  if (manifest.apiVersion !== undefined) {
+    payload.apiVersion = manifest.apiVersion
   }
+  payload.checksums = sortedChecksums
+  payload.entry = manifest.entry
+  payload.formatVersion = manifest.formatVersion
+  payload.id = manifest.id
+  payload.kind = manifest.kind
   if (manifest.maxAppVersion !== undefined) {
     payload.maxAppVersion = manifest.maxAppVersion
   }
@@ -408,6 +414,7 @@ export async function buildCreativePackage({
     version: appVersion,
     publisher: "Amby",
     kind: "official",
+    apiVersion: PLUGIN_API_VERSION,
     minAppVersion: appVersion,
     maxAppVersion: appVersion,
     entry: "index.js",
@@ -453,9 +460,32 @@ export async function buildCreativePackage({
   const downloadSize = Buffer.byteLength(jsonStr, "utf8")
   const sha256 = sha256Hex(jsonStr)
 
+  const repoManifest = {
+    id: "amby.creative",
+    name: "Creative Studio",
+    version: appVersion,
+    minAppVersion: appVersion,
+    maxAppVersion: appVersion,
+    apiVersion: PLUGIN_API_VERSION,
+    author: "Amby",
+    description: CREATIVE_DESCRIPTION,
+  }
+  const manifestPath = path.join(outDir, "manifest.json")
+  writeFileSync(manifestPath, `${JSON.stringify(repoManifest, null, 2)}\n`, "utf8")
+
+  const versionsMap = {
+    [appVersion]: appVersion,
+  }
+  const versionsPath = path.join(outDir, "versions.json")
+  writeFileSync(versionsPath, `${JSON.stringify(versionsMap, null, 2)}\n`, "utf8")
+
   return {
     filename,
     packagePath,
+    manifestPath,
+    versionsPath,
+    repoManifest,
+    versionsMap,
     manifest: signedManifest,
     files,
     sha256,
@@ -495,6 +525,11 @@ export async function verifyBuiltPackage(
   if (manifest.kind !== "official" || manifest.publisher !== "Amby") {
     throw new Error(
       `Package must be an official Amby package (got kind=${manifest.kind}, publisher=${manifest.publisher})`,
+    )
+  }
+  if (manifest.apiVersion !== PLUGIN_API_VERSION) {
+    throw new Error(
+      `Unexpected package apiVersion: expected ${PLUGIN_API_VERSION}, got ${manifest.apiVersion}`,
     )
   }
   if (

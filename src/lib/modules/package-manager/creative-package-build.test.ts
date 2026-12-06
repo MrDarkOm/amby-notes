@@ -100,10 +100,36 @@ describe("Creative Workshop package build", () => {
     expect(manifest.id).toBe("amby.creative")
     expect(manifest.kind).toBe("official")
     expect(manifest.publisher).toBe("Amby")
+    expect(manifest.apiVersion).toBe(1)
     expect(manifest.version).toBe(packageJson.version)
     expect(manifest.minAppVersion).toBe(packageJson.version)
     expect(manifest.maxAppVersion).toBe(packageJson.version)
     expect(manifest.entry).toBe("index.js")
+
+    const repoManifest = JSON.parse(readFileSync(path.join(outDir, "manifest.json"), "utf8")) as {
+      id: string
+      name: string
+      version: string
+      minAppVersion: string
+      maxAppVersion?: string
+      apiVersion: number
+      author: string
+      description: string
+    }
+    expect(repoManifest).toMatchObject({
+      id: "amby.creative",
+      version: packageJson.version,
+      minAppVersion: packageJson.version,
+      maxAppVersion: packageJson.version,
+      apiVersion: 1,
+      author: "Amby",
+    })
+    expect(repoManifest.description.length).toBeGreaterThan(0)
+
+    const versionsJson = JSON.parse(
+      readFileSync(path.join(outDir, "versions.json"), "utf8"),
+    ) as Record<string, string>
+    expect(versionsJson).toEqual({ [packageJson.version]: packageJson.version })
 
     expect(validateApiCompatibility(manifest, packageJson.version).compatible).toBe(true)
     expect(validateApiCompatibility(manifest, "0.0.1").compatible).toBe(false)
@@ -233,7 +259,7 @@ describe("Creative Workshop package build", () => {
 
     const expectedFilename = `amby.creative-${packageJson.version}.amby-pkg`
     const files = readdirSync(outDir).sort()
-    expect(files).toEqual([expectedFilename, "catalog.json"])
+    expect(files).toEqual([expectedFilename, "catalog.json", "manifest.json", "versions.json"])
     expect(Object.keys(result.catalog.packages)).toEqual(["amby.creative"])
   }, 60_000)
 })

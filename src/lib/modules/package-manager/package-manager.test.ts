@@ -68,6 +68,7 @@ describe("MOD-04: Package Manager", () => {
       version: "1.0.0",
       publisher: "Amby",
       kind: "official",
+      apiVersion: 1,
       minAppVersion: "0.1.4",
       entry: validEntry,
       permissions: ["vault.read"],
@@ -309,21 +310,28 @@ describe("MOD-04: Package Manager", () => {
     expect(usage.enabledInWorkspaces).toEqual(["/vault/a"])
   })
 
-  it("installs module from remote URL in web environment", async () => {
-    const manifest = await createValidManifest({ id: "remote.pkg" })
+  it("installs module from an allow-listed GitHub release URL and rejects arbitrary URLs", async () => {
+    const manifest = await createValidManifest({ id: "remote.pkg", version: "1.0.0" })
     const files = { [validEntry]: validContent }
     const pkg = { manifest, files }
 
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => pkg,
-      }),
-    )
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => pkg,
+    })
+    vi.stubGlobal("fetch", fetchMock)
 
     const { installFromRemoteUrl } = await import("../index")
-    const result = await installFromRemoteUrl("https://example.com/remote.pkg.json", "0.1.5")
+
+    const rejected = await installFromRemoteUrl("https://example.com/remote.pkg.json", "0.1.5")
+    expect(rejected.success).toBe(false)
+    expect(rejected.errorCode).toBe("STAGING_FAILED")
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    const result = await installFromRemoteUrl(
+      "https://github.com/MrDarkOm/AmbyNotes-RemotePkg/releases/download/1.0.0/remote.pkg-1.0.0.amby-pkg",
+      "0.1.5",
+    )
     expect(result.success).toBe(true)
     expect(result.moduleId).toBe("remote.pkg")
 

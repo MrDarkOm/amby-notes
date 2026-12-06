@@ -233,4 +233,110 @@ describe("installed module execution policy", () => {
     )
     expect(decision).toEqual({ allowed: false, reason: "invalid_paths" })
   })
+
+  it("accepts a version range (including open maxAppVersion) when apiVersion is supported", async () => {
+    const { manifest, files } = await makeSignedCreative({
+      apiVersion: 1,
+      minAppVersion: "0.1.8",
+      maxAppVersion: undefined,
+    })
+    const decision = await evaluateTrustedOfficialPackageExecution(
+      {
+        moduleId: "amby.creative",
+        manifest,
+        files,
+        currentAppVersion: "0.1.10",
+      },
+      TEST_TRUST_ANCHOR,
+    )
+    expect(decision).toEqual({ allowed: true, manifest })
+
+    const bounded = await makeSignedCreative({
+      apiVersion: 1,
+      minAppVersion: "0.1.8",
+      maxAppVersion: "0.1.12",
+    })
+    expect(
+      await evaluateTrustedOfficialPackageExecution(
+        {
+          moduleId: "amby.creative",
+          manifest: bounded.manifest,
+          files: bounded.files,
+          currentAppVersion: "0.1.10",
+        },
+        TEST_TRUST_ANCHOR,
+      ),
+    ).toEqual({ allowed: true, manifest: bounded.manifest })
+  })
+
+  it("refuses unsupported apiVersion even when app version is in range", async () => {
+    const { manifest, files } = await makeSignedCreative({
+      apiVersion: 2,
+      minAppVersion: "0.1.10",
+      maxAppVersion: "0.1.10",
+    })
+    const decision = await evaluateTrustedOfficialPackageExecution(
+      {
+        moduleId: "amby.creative",
+        manifest,
+        files,
+        currentAppVersion: "0.1.10",
+      },
+      TEST_TRUST_ANCHOR,
+    )
+    expect(decision).toEqual({ allowed: false, reason: "incompatible_app_version" })
+  })
+
+  it("treats packages missing apiVersion as exact-pin legacy only", async () => {
+    const exactLegacy = await makeSignedCreative({
+      apiVersion: undefined,
+      minAppVersion: "0.1.10",
+      maxAppVersion: "0.1.10",
+    })
+    expect(
+      await evaluateTrustedOfficialPackageExecution(
+        {
+          moduleId: "amby.creative",
+          manifest: exactLegacy.manifest,
+          files: exactLegacy.files,
+          currentAppVersion: "0.1.10",
+        },
+        TEST_TRUST_ANCHOR,
+      ),
+    ).toEqual({ allowed: true, manifest: exactLegacy.manifest })
+
+    const openLegacy = await makeSignedCreative({
+      apiVersion: undefined,
+      minAppVersion: "0.1.8",
+      maxAppVersion: undefined,
+    })
+    expect(
+      await evaluateTrustedOfficialPackageExecution(
+        {
+          moduleId: "amby.creative",
+          manifest: openLegacy.manifest,
+          files: openLegacy.files,
+          currentAppVersion: "0.1.10",
+        },
+        TEST_TRUST_ANCHOR,
+      ),
+    ).toEqual({ allowed: false, reason: "incompatible_app_version" })
+
+    const rangeLegacy = await makeSignedCreative({
+      apiVersion: undefined,
+      minAppVersion: "0.1.8",
+      maxAppVersion: "0.1.12",
+    })
+    expect(
+      await evaluateTrustedOfficialPackageExecution(
+        {
+          moduleId: "amby.creative",
+          manifest: rangeLegacy.manifest,
+          files: rangeLegacy.files,
+          currentAppVersion: "0.1.10",
+        },
+        TEST_TRUST_ANCHOR,
+      ),
+    ).toEqual({ allowed: false, reason: "incompatible_app_version" })
+  })
 })

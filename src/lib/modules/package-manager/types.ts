@@ -9,6 +9,7 @@ export interface PackageManifest {
   version: string
   publisher: string
   kind: ModuleKind
+  apiVersion?: number
   minAppVersion: string
   maxAppVersion?: string
   entry: string
@@ -31,6 +32,49 @@ export interface PackageManifest {
     keyId: string
     sig: string
   }
+}
+
+export interface PluginRegistryEntry {
+  id: string
+  name: string
+  author: string
+  description: string
+  repo: string
+}
+
+export interface PluginRepoManifest {
+  id: string
+  name: string
+  version: string
+  minAppVersion: string
+  maxAppVersion?: string
+  apiVersion: number
+  author: string
+  description: string
+}
+
+export type PluginVersionsMap = Record<string, string>
+
+export interface SelectedPluginVersion {
+  version: string
+  minAppVersion: string
+  maxAppVersion?: string
+  apiVersion?: number
+  source: "manifest" | "versions"
+}
+
+export interface ResolvedStorePlugin {
+  entry: PluginRegistryEntry
+  compatibleVersion: SelectedPluginVersion | null
+  downloadUrl: string | null
+  latestManifest: PluginRepoManifest | null
+  offline: boolean
+}
+
+export interface CachedPluginRegistry {
+  schemaVersion: 1
+  fetchedAt: string
+  entries: PluginRegistryEntry[]
 }
 
 export interface CatalogModuleVersion {

@@ -382,6 +382,7 @@ export class ModuleHost {
 
     const normalizedManifest = {
       ...bundle.manifest,
+      apiVersion: bundle.manifest.apiVersion ?? undefined,
       maxAppVersion: bundle.manifest.maxAppVersion ?? undefined,
       style: bundle.manifest.style ?? undefined,
       dependencies: bundle.manifest.dependencies ?? undefined,

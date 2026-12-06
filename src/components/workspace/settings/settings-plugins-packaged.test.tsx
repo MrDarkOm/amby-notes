@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { ConfirmDialogHost } from "@/components/confirm-dialog-host"
 import i18n from "@/lib/i18n"
+import { useAppNoticesStore } from "@/components/workspace/notices/use-app-notices-store"
 import { installFailureText } from "@/lib/modules/package-manager/install-errors"
 import { saveWorkspaceConfigPatch } from "../app-config"
 import { PluginsTab } from "./settings-plugins"
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   loadGlobalModulesRegistry: vi.fn(),
   installBundledPlugin: vi.fn(),
   uninstallBundledPlugin: vi.fn(),
+  loadResolvedStorePlugins: vi.fn(),
 }))
 
 vi.mock("@/lib/modules/package-manager/controls", async (importOriginal) => ({
@@ -23,6 +25,11 @@ vi.mock("@/lib/modules/package-manager/controls", async (importOriginal) => ({
 
 vi.mock("@/lib/modules/package-manager/catalog-install", () => ({
   installCatalogModule: mocks.installCatalogModule,
+}))
+
+vi.mock("@/lib/modules/package-manager/registry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/modules/package-manager/registry")>()),
+  loadResolvedStorePlugins: mocks.loadResolvedStorePlugins,
 }))
 
 vi.mock("@/lib/modules/package-manager/installer", async (importOriginal) => ({
@@ -63,12 +70,32 @@ function renderTab(initial: string[] = []) {
 
 beforeEach(async () => {
   localStorage.clear()
+  useAppNoticesStore.setState({ notices: [] })
   await i18n.changeLanguage("en")
   mocks.installCatalogModule.mockReset()
   mocks.uninstallModule.mockReset()
   mocks.loadGlobalModulesRegistry.mockReset()
   mocks.installBundledPlugin.mockReset()
   mocks.uninstallBundledPlugin.mockReset()
+  mocks.loadResolvedStorePlugins.mockReset()
+  mocks.loadResolvedStorePlugins.mockResolvedValue({
+    source: "snapshot",
+    plugins: [
+      {
+        entry: {
+          id: "amby.creative",
+          name: "Creative Studio",
+          author: "Amby",
+          description: "Workshop",
+          repo: "MrDarkOm/AmbyNotes-CreativeWorkshop",
+        },
+        compatibleVersion: null,
+        downloadUrl: null,
+        latestManifest: null,
+        offline: true,
+      },
+    ],
+  })
 })
 
 afterEach(() => {
@@ -197,5 +224,156 @@ describe("Plugins settings in packaged desktop builds", () => {
 
     await waitFor(() => expect(mocks.installCatalogModule).toHaveBeenCalledWith("amby.creative"))
     expect(change).toHaveBeenCalledWith("creative", true)
+  })
+
+  it("shows Update in the Plugin Store when a newer compatible version exists and updates atomically", async () => {
+    mocks.loadGlobalModulesRegistry.mockResolvedValue({
+      installed: {
+        "amby.creative": {
+          id: "amby.creative",
+          version: "0.1.9",
+          activeVersion: "0.1.9",
+          signatureStatus: "signed",
+          source: "catalog",
+          installedAt: 1,
+        },
+      },
+      uninstalled: [],
+    })
+    const resolvedUpdate = {
+      entry: {
+        id: "amby.creative",
+        name: "Creative Studio",
+        author: "Amby",
+        description: "Workshop",
+        repo: "MrDarkOm/AmbyNotes-CreativeWorkshop",
+      },
+      compatibleVersion: {
+        version: "0.1.10",
+        minAppVersion: "0.1.10",
+        maxAppVersion: "0.1.10",
+        apiVersion: 1,
+        source: "manifest" as const,
+      },
+      downloadUrl:
+        "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.creative-0.1.10.amby-pkg",
+      latestManifest: null,
+      offline: false,
+    }
+    mocks.loadResolvedStorePlugins.mockResolvedValue({
+      source: "remote",
+      plugins: [resolvedUpdate],
+    })
+    mocks.installCatalogModule.mockResolvedValue({
+      result: {
+        success: true,
+        moduleId: "amby.creative",
+        installedVersion: "0.1.10",
+        previousVersion: "0.1.9",
+      },
+      targetVersion: "0.1.10",
+    })
+
+    const change = renderTab(["creative"])
+    await screen.findByRole("switch", { name: "Creative Studio" })
+
+    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
+    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
+    expect(store.getByText(/Amby · v0\.1\.10/)).toBeTruthy()
+
+    const updateBtn = await store.findByRole("button", { name: "Update" })
+    expect(updateBtn).toHaveProperty("disabled", false)
+    fireEvent.click(updateBtn)
+
+    expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
+    expect(mocks.installCatalogModule).toHaveBeenCalledWith("amby.creative", {
+      resolved: resolvedUpdate,
+    })
+    // Updating an already-installed plugin does not toggle its workspace enabled state.
+    expect(change).not.toHaveBeenCalled()
+  })
+
+  it("shows localized error and keeps Update available when an update fails", async () => {
+    mocks.loadGlobalModulesRegistry.mockResolvedValue({
+      installed: {
+        "amby.creative": {
+          id: "amby.creative",
+          version: "0.1.9",
+          activeVersion: "0.1.9",
+          signatureStatus: "signed",
+          source: "catalog",
+          installedAt: 1,
+        },
+      },
+      uninstalled: [],
+    })
+    mocks.loadResolvedStorePlugins.mockResolvedValue({
+      source: "remote",
+      plugins: [
+        {
+          entry: {
+            id: "amby.creative",
+            name: "Creative Studio",
+            author: "Amby",
+            description: "Workshop",
+            repo: "MrDarkOm/AmbyNotes-CreativeWorkshop",
+          },
+          compatibleVersion: {
+            version: "0.1.10",
+            minAppVersion: "0.1.10",
+            apiVersion: 1,
+            source: "manifest",
+          },
+          downloadUrl:
+            "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.creative-0.1.10.amby-pkg",
+          latestManifest: null,
+          offline: false,
+        },
+      ],
+    })
+    mocks.installCatalogModule.mockResolvedValue({
+      result: {
+        success: false,
+        moduleId: "amby.creative",
+        error: "raw backend failure",
+        errorCode: "PUBLISH_FAILED",
+      },
+      targetVersion: "0.1.10",
+    })
+
+    renderTab(["creative"])
+    await screen.findByRole("switch", { name: "Creative Studio" })
+
+    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
+    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
+    fireEvent.click(await store.findByRole("button", { name: "Update" }))
+
+    expect(await store.findByText(installFailureText("PUBLISH_FAILED"))).toBeTruthy()
+    expect(store.queryByText(/raw backend failure/i)).toBeNull()
+    expect(store.getByRole("button", { name: "Update" })).toHaveProperty("disabled", false)
+  })
+
+  it("handles offline registry fallback calmly with no alarming notices and keeps installed plugins working", async () => {
+    mocks.loadGlobalModulesRegistry.mockResolvedValue({
+      installed: {
+        "amby.creative": {
+          id: "amby.creative",
+          version: "0.1.10",
+          activeVersion: "0.1.10",
+          signatureStatus: "signed",
+          source: "catalog",
+          installedAt: 1,
+        },
+      },
+      uninstalled: [],
+    })
+    // Default mock returns offline snapshot; verify no alarming notice is posted.
+    renderTab(["creative"])
+    await screen.findByRole("switch", { name: "Creative Studio" })
+
+    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
+    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
+    expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
+    expect(useAppNoticesStore.getState().notices).toEqual([])
   })
 })

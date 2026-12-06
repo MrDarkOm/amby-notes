@@ -8,6 +8,7 @@ import {
   OFFICIAL_ED25519_KEY_ID,
   OFFICIAL_ED25519_PUBLIC_KEY_HEX,
   OFFICIAL_TRUST_ANCHOR,
+  PLUGIN_API_VERSION,
   isProvisionedPublicKey,
   validateSignature,
   verifyEd25519Signature,
@@ -95,5 +96,12 @@ describe("MOD-01: official signing key trust", () => {
       expect(BUILTIN_MODULE_IDS).not.toContain(canonical)
       expect(rustIds).not.toContain(canonical)
     }
+  })
+
+  it("keeps TypeScript and Rust PLUGIN_API_VERSION aligned", () => {
+    const match = /pub const PLUGIN_API_VERSION:\s*u32\s*=\s*(\d+);/.exec(rustSource)
+    expect(match, "PLUGIN_API_VERSION not found in package_manager.rs").not.toBeNull()
+    expect(Number(match![1])).toBe(PLUGIN_API_VERSION)
+    expect(PLUGIN_API_VERSION).toBe(1)
   })
 })

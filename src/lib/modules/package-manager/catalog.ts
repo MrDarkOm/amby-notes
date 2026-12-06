@@ -1,18 +1,14 @@
 import packageJson from "../../../../package.json"
 import { globalFileMissing, loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
 import { isReservedBuiltinPackageId, toCanonicalModuleId } from "../types"
-import creativePackageMeta from "./creative-package-meta.json"
-import { OFFICIAL_ED25519_KEY_ID } from "./validator"
+import { BUILTIN_PLUGIN_REGISTRY_SNAPSHOT, pluginReleaseDownloadUrl } from "./registry"
+import { OFFICIAL_ED25519_KEY_ID, PLUGIN_API_VERSION } from "./validator"
 import type { CatalogModuleEntry, ModuleCatalog } from "./types"
 
 const APP_VERSION = packageJson.version
-const CREATIVE_RELEASE_TAG =
-  (typeof import.meta !== "undefined" &&
-    (import.meta.env as Record<string, string | undefined> | undefined)?.VITE_AMBY_RELEASE_TAG) ||
-  `v${APP_VERSION}`
 
 export const MODULE_CATALOG_FILE = "module-catalog.json"
-export const CATALOG_REVISION = `2026-12-06-plugins-${APP_VERSION}`
+export const CATALOG_REVISION = `2026-12-07-plugins-${APP_VERSION}`
 
 /**
  * Where a plugin package is fetched from: the address its catalog entry names for that version,
@@ -30,8 +26,6 @@ function createOfficialPluginEntry(
   id: string,
   name: string,
   version: string,
-  downloadSize: number,
-  installedSize: number,
   permissions: (
     | "vault.read"
     | "vault.write"
@@ -58,8 +52,8 @@ function createOfficialPluginEntry(
       [version]: {
         version,
         downloadUrl,
-        downloadSize,
-        installedSize,
+        downloadSize: 0,
+        installedSize: 0,
         checksum: "sha256:official-verified",
         minAppVersion,
         ...(maxAppVersion ? { maxAppVersion } : {}),
@@ -72,6 +66,7 @@ function createOfficialPluginEntry(
       version,
       publisher: "Amby",
       kind: "official",
+      apiVersion: PLUGIN_API_VERSION,
       minAppVersion,
       ...(maxAppVersion ? { maxAppVersion } : {}),
       entry,
@@ -91,21 +86,29 @@ function createOfficialPluginEntry(
   }
 }
 
-/** Official catalog of downloadable plugins (built-in app modules are never packaged). */
+const CREATIVE_SNAPSHOT = BUILTIN_PLUGIN_REGISTRY_SNAPSHOT[0]!
+const CREATIVE_FALLBACK_URL = pluginReleaseDownloadUrl(
+  CREATIVE_SNAPSHOT.repo,
+  CREATIVE_SNAPSHOT.id,
+  APP_VERSION,
+)!
+
+/**
+ * Built-in fallback catalog of downloadable plugins (built-in app modules are never packaged).
+ * Online installs resolve versions and release URLs from the remote plugin registry first.
+ */
 export const OFFICIAL_PLUGIN_CATALOG: ModuleCatalog = {
   catalogRevision: CATALOG_REVISION,
-  lastUpdated: "2026-12-06T00:00:00.000Z",
+  lastUpdated: "2026-12-07T00:00:00.000Z",
   modules: {
     "amby.creative": createOfficialPluginEntry(
-      "amby.creative",
-      "Creative Studio",
+      CREATIVE_SNAPSHOT.id,
+      CREATIVE_SNAPSHOT.name,
       APP_VERSION,
-      creativePackageMeta.downloadSize,
-      creativePackageMeta.installedSize,
       ["vault.read", "vault.write"],
       "index.js",
       {
-        downloadUrl: `https://github.com/MrDarkOm/amby-notes/releases/download/${CREATIVE_RELEASE_TAG}/amby.creative-${APP_VERSION}.amby-pkg`,
+        downloadUrl: CREATIVE_FALLBACK_URL,
         minAppVersion: APP_VERSION,
         maxAppVersion: APP_VERSION,
       },

@@ -5,6 +5,7 @@ import { commands, type ModuleManifest as BindingModuleManifest } from "@/lib/bi
 import { loadGlobalModulesRegistry, saveGlobalModulesRegistry } from "../global-registry"
 import { isReservedBuiltinPackageId, toCanonicalModuleId, type InstalledModule } from "../types"
 import { getCatalogModule } from "./catalog"
+import { isValidReleaseDownloadUrl } from "./registry"
 import type {
   InstallErrorCode,
   InstallResult,
@@ -465,6 +466,15 @@ export async function installFromRemoteUrl(
   url: string,
   currentAppVersion?: string,
 ): Promise<InstallResult> {
+  if (!isValidReleaseDownloadUrl(url)) {
+    return {
+      success: false,
+      moduleId: "unknown",
+      error: "Download URL does not match the allowed GitHub release package URL format",
+      errorCode: "STAGING_FAILED",
+    }
+  }
+
   if (!isTauri()) {
     try {
       const resp = await fetch(url)

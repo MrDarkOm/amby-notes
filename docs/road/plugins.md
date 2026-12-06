@@ -119,6 +119,57 @@ Rust staging/verification/atomic publish (`package_manager.rs`), install flow
    - Added Rust and TypeScript staging refusal for built-in module IDs (`BUILTIN_MODULE_IDS` plus
      retired `amby.sync`), guarded by a cross-layer alignment test and Rust unit tests.
 
+## Obsidian-style distribution (stages 7–9)
+
+Owner decision, 2026-12-07: go all the way to the Obsidian model now. GitHub repositories
+(public, owner account `MrDarkOm`): **`AmbyNotes-Plugins`** — the plugin registry (like
+`obsidianmd/obsidian-releases`); **`AmbyNotes-CreativeWorkshop`** — the Workshop's code and
+releases. Signing stays: every package is Ed25519-signed and verified in Rust (stronger than
+Obsidian's one-time human review). Rust-side Workshop logic (vault format, MCP/CLI tools) stays
+in the app.
+
+7. **Remote registry, per-plugin releases, version ranges — done.**
+   - Registry & repo formats (`PluginRegistryEntry`, `PluginRepoManifest`, `PluginVersionsMap`) in
+     Rust (`package_manager.rs`, Specta-exported) and TypeScript (`package-manager/types.ts`,
+     `package-manager/registry.ts`); unknown fields tolerated.
+   - Narrow Rust networking commands (`fetch_plugin_registry`, `fetch_plugin_manifest`,
+     `fetch_plugin_versions`) enforce a fixed HTTPS allow-list (`raw.githubusercontent.com/<repo>/HEAD/{manifest.json,versions.json}` and `MrDarkOm/AmbyNotes-Plugins/HEAD/plugins.json`), strict `repo` validation (`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`), size caps, timeouts, HTTPS-only GitHub redirects, and JSON validation; `download_remote_package` and TS `installFromRemoteUrl` only accept `https://github.com/<repo>/releases/download/<version>/<id>-<version>.amby-pkg`. CSP `connect-src 'self'` unchanged.
+   - Registry cache persisted in global app data (`plugin-registry-cache.json`) with a built-in
+     offline/first-run snapshot (`amby.creative` → `MrDarkOm/AmbyNotes-CreativeWorkshop`); fetch
+     failures fall back quietly (debug log only, no alarming notices) and never disrupt installed
+     plugins.
+   - Pure version selector (`selectCompatiblePluginVersion`) picks the newest SemVer version
+     (including prereleases like `0.1.10-beta.2`) whose range contains the app version
+     (`manifest.json` first, then `versions.json` for older apps).
+   - Both Rust (`read_verified_official_module` / `validate_manifest_compatibility`) and TypeScript
+     (`validateApiCompatibility` / `evaluateTrustedOfficialPackageExecution`) enforce
+     `PLUGIN_API_VERSION = 1` (guarded by alignment test) with `minAppVersion ≤ app ≤ maxAppVersion`
+     (optional `maxAppVersion`), treating packages missing `apiVersion` as exact-pin legacy only;
+     `apiVersion` is included in `canonicalManifestBytes` when present so tampering invalidates
+     the Ed25519 signature.
+   - `build-creative-package.mjs` writes `apiVersion: 1`, keeps the exact pin
+     (`minAppVersion = maxAppVersion = appVersion`), emits `manifest.json` and `versions.json`
+     alongside `.amby-pkg` in `dist-plugins/`, and drops the static `creative-package-meta.json`
+     size file in favor of showing `author · v<version>` in the store.
+   - Plugin Store UI (`settings-plugins.tsx`) shows **Update** when an installed plugin has a newer
+     compatible version, installing atomically over the existing version (with rollback support and
+     vault files untouched), with all strings localized (`ru` and `en`).
+8. **Public plugin API (`@amby/plugin-api`).** A versioned package (`packages/plugin-api`,
+   `apiVersion` = major) that is the only thing a plugin may import besides React and its own
+   files: storage facade (only the operations plugins need), UI kit, notices/operation errors,
+   i18n with plugin-owned translation bundles (`api.i18n.addResources`), keyboard, utils, theme
+   tokens, logger, motion, plus the existing `ExtensionApi` contribution points and a
+   `@amby/plugin-api/testing` entry. The host provides the runtime through the shared-module
+   registry under that single specifier. A lint/guard test forbids `@/…` imports in plugin code.
+   The Workshop is migrated onto it, its strings move into its own locale bundle, and its pin
+   is relaxed to `minAppVersion` = first app version with that `apiVersion`.
+9. **Workshop moves to `AmbyNotes-CreativeWorkshop`.** Code moved with history; its own
+   `package.json`, build, tests and CI (build → sign with the `AMBY_MODULE_SIGNING_KEY` secret
+   → GitHub Release tagged with the version → update `manifest.json`/`versions.json`). The app
+   repo drops the Workshop sources and the creative package build; dev mode loads the Workshop
+   from a local checkout (env path) or the installed package. The way the plugin repo gets
+   `@amby/plugin-api` (npm, GitHub Packages or git tag) is decided at the start of stage 9.
+
 ## Plugin contribution API (`ExtensionApi`)
 
 Plugins integrate with the host exclusively through registries in `src/lib/modules/host/registries.ts`

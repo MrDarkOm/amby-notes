@@ -2348,6 +2348,30 @@ async readVerifiedOfficialModule(moduleId: string) : Promise<Result<VerifiedOffi
     else return { status: "error", error: e  as any };
 }
 },
+async fetchPluginRegistry() : Promise<Result<PluginRegistryEntry[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fetch_plugin_registry") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async fetchPluginManifest(repo: string) : Promise<Result<PluginRepoManifest, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fetch_plugin_manifest", { repo }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async fetchPluginVersions(repo: string) : Promise<Result<Partial<{ [key in string]: string }>, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fetch_plugin_versions", { repo }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async verifyModuleSignature(publicKeyHex: string, messageHex: string, signatureStr: string) : Promise<Result<boolean, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("verify_module_signature", { publicKeyHex, messageHex, signatureStr }) };
@@ -3366,7 +3390,7 @@ write: boolean | null }
  * A value of the old file that differs from the header of the note (З58).
  */
 export type MismatchView = { noteId: string; name: string; fileValue: string; headerValue: string }
-export type ModuleManifest = { formatVersion: number; id: string; name: string; version: string; publisher: string; kind: string; minAppVersion: string; maxAppVersion: string | null; entry: string; style?: string | null; permissions: string[]; checksums: Partial<{ [key in string]: string }>; signature: ModuleSignature; dependencies: Partial<{ [key in string]: string }> | null }
+export type ModuleManifest = { formatVersion: number; id: string; name: string; version: string; publisher: string; kind: string; apiVersion?: number | null; minAppVersion: string; maxAppVersion: string | null; entry: string; style?: string | null; permissions: string[]; checksums: Partial<{ [key in string]: string }>; signature: ModuleSignature; dependencies: Partial<{ [key in string]: string }> | null }
 export type ModuleSignature = { keyId: string; sig: string }
 export type MoveTextPageRequest = { expectedGeneration: number; operationId: string; storyId: string; noteId: string; newParentNoteId?: string | null; orderKey: string; expectedRevision: string }
 export type MovedTextPage = { databaseId: string; noteId: string; parentNoteId: string | null; orderKey: string; revision: string; warnings: string[] }
@@ -3626,6 +3650,8 @@ export type PlotLinksTarget =
  * The anchors database: it gets the "Arcs" and "Universe" relations.
  */
 "anchors"
+export type PluginRegistryEntry = { id: string; name: string; author: string; description: string; repo: string }
+export type PluginRepoManifest = { id: string; name: string; version: string; minAppVersion: string; maxAppVersion?: string | null; apiVersion: number; author: string; description: string }
 /**
  * The recovery code of a prepared account and the groups the person has to type back.
  */

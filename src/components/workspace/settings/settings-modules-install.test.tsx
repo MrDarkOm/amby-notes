@@ -68,7 +68,10 @@ beforeEach(async () => {
     id: "amby.creative",
     latestVersion: "0.1.10",
     versions: {
-      "0.1.10": { downloadUrl: "https://example.test/amby.creative-0.1.10.amby-pkg" },
+      "0.1.10": {
+        downloadUrl:
+          "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.creative-0.1.10.amby-pkg",
+      },
     },
   })
   mocks.install.mockReset().mockResolvedValue({
