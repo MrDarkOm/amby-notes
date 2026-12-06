@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { collectDocumentBufferUsage } from "./document-buffer-lifecycle"
 import { useTabActions } from "./use-tab-actions"
 import { creativeFileId, creativeTabTarget } from "./creative/creative-history"
 import { useProjectStore } from "./creative/project-store"
 import { catalog, storySummary, workshopSummary } from "./creative/project-fixtures.test-support"
 import i18n from "@/lib/i18n"
+import { moduleHost } from "@/lib/modules/host"
 import { GRAPH_TAB_FILE_ID, useTabsStore, type Tab } from "./use-tabs-store"
 import type { TreeItem } from "./sidebar-tree"
 
@@ -214,6 +215,8 @@ describe("workshop pages in the tab history", () => {
   const treeItems: TreeItem[] = [{ id: "note", path: "/vault/Note.md", name: "Note", type: "file" }]
   beforeEach(async () => {
     await i18n.changeLanguage("ru")
+    await moduleHost.activateModule("amby.databases", "/vault")
+    await moduleHost.activateModule("amby.creative", "/vault")
     useTabsStore.setState({ tabs: [], activeTabKey: "" })
     useProjectStore.getState().setCatalog(
       catalog([
@@ -223,6 +226,9 @@ describe("workshop pages in the tab history", () => {
         }),
       ]),
     )
+  })
+  afterEach(async () => {
+    await moduleHost.deactivateModule("amby.creative")
   })
 
   const target = (projectId: string, sectionId?: string) =>

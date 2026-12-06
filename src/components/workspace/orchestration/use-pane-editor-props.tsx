@@ -13,7 +13,7 @@ import {
 } from "../use-view-state-store"
 import type { NoteLayers } from "@/lib/storage/types"
 import type { PanelId } from "../panel-registry"
-import type { SplitPaneOptions, Tab } from "../use-tabs-store"
+import type { SplitPaneOptions, Tab, TabTarget } from "../use-tabs-store"
 import type { ViewModePref, ContentWidth } from "../app-config"
 import { isLayerDocument, visibleDocumentLayer } from "../layer-documents"
 import * as React from "react"
@@ -41,10 +41,7 @@ import {
   wsPathDir,
 } from "../workspace-tree-utils"
 import type { TreeItem } from "../sidebar-tree"
-import { useCreativeSurfacesStore } from "@/lib/modules/host/creative-surfaces"
-import { DEV_CREATIVE_SURFACES } from "@/lib/modules/host/dev-creative-source"
-import { showWorkshopSection, useCreativeNavStore } from "../creative/creative-nav-store"
-import { useProjectStore } from "../creative/project-store"
+import { useEditorExtensions } from "@/lib/modules/host"
 import type { DatabaseRowActions } from "../database/use-row-menu"
 import { ModuleRequiredFallback } from "../editor/module-required-fallback"
 import type { DatabaseSummary } from "@/lib/storage/database-types"
@@ -83,7 +80,6 @@ interface UsePaneEditorPropsParams {
   handleNewSketchIn: (parentId: string | null) => Promise<void>
   supernotesEnabled: boolean
   databasesEnabled: boolean
-  creativeEnabled: boolean
   activatePanelAnywhere: (panelId: PanelId) => void
   handleNewDatabase: (parentId: string | null, name: string) => Promise<void>
   displayTreeItems: TreeItem[]
@@ -128,7 +124,7 @@ interface UsePaneEditorPropsParams {
   setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
   handleOpenCanvasNote: (file: string) => void
   scrollPositionsRef: React.RefObject<Record<string, number>>
-  stableOpenCreativeTab: (projectId: string, sectionId?: string) => void
+  stableOpenTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   databaseTitleLabels: Record<string, string>
   setDatabaseTitleLabel: (id: string, label: string) => void
   handleRenameDatabaseTab: (tabKey: string, title: string) => void
@@ -166,7 +162,6 @@ export function usePaneEditorProps({
   handleNewSketchIn,
   supernotesEnabled,
   databasesEnabled,
-  creativeEnabled,
   activatePanelAnywhere,
   handleNewDatabase,
   displayTreeItems,
@@ -211,7 +206,7 @@ export function usePaneEditorProps({
   setModuleEnabled,
   handleOpenCanvasNote,
   scrollPositionsRef,
-  stableOpenCreativeTab,
+  stableOpenTab,
   databaseTitleLabels,
   setDatabaseTitleLabel,
   handleRenameDatabaseTab,
@@ -224,14 +219,18 @@ export function usePaneEditorProps({
   loadDoc,
 }: UsePaneEditorPropsParams) {
   const { t } = useTranslation()
-  const activeDossierFrame =
-    useCreativeSurfacesStore((state) => state.DossierFrame) ??
-    DEV_CREATIVE_SURFACES?.DossierFrame ??
-    null
-  const activeCreativeNoteTrail =
-    useCreativeSurfacesStore((state) => state.CreativeNoteTrail) ??
-    DEV_CREATIVE_SURFACES?.CreativeNoteTrail ??
-    null
+  const editorExtensionContributions = useEditorExtensions()
+  const activeEditorFrame =
+    editorExtensionContributions.find((entry) => entry.EditorFrame)?.EditorFrame ?? undefined
+  const activeNoteTrail =
+    editorExtensionContributions.find((entry) => entry.NoteTrail)?.NoteTrail ?? undefined
+  const emptyTabActionContext = React.useMemo(
+    () => ({
+      activatePanel: activatePanelAnywhere,
+      openTab: stableOpenTab,
+    }),
+    [activatePanelAnywhere, stableOpenTab],
+  )
   // Build editor props for a given tab. The primary pane (active tab) keeps full
   // functionality; split panes also get independent navigation, editing, view-mode,
   // and autosave.
@@ -373,24 +372,7 @@ export function usePaneEditorProps({
       onNewFile: () => handleNewFileIn(null),
       onNewCanvas: () => handleNewCanvasIn(null),
       onNewSketch: () => handleNewSketchIn(null),
-      creativeActions:
-        databasesEnabled && creativeEnabled
-          ? {
-              onNewStory: () => {
-                showWorkshopSection(activatePanelAnywhere)
-                useCreativeNavStore.getState().requestCreate("story")
-              },
-              onNewUniverse: () => {
-                showWorkshopSection(activatePanelAnywhere)
-                useCreativeNavStore.getState().requestCreate("universe")
-              },
-              onOpenWorkshop: () => {
-                const workshopId = useProjectStore.getState().catalog?.workshops[0]?.workshopId
-                if (workshopId) stableOpenCreativeTab(workshopId)
-                else showWorkshopSection(activatePanelAnywhere)
-              },
-            }
-          : undefined,
+      emptyTabActionContext,
       onNewDatabase: () =>
         void handleNewDatabase(
           null,
@@ -554,9 +536,9 @@ export function usePaneEditorProps({
             }
           }
         : undefined,
-      editorFrame: creativeEnabled ? (activeDossierFrame ?? undefined) : undefined,
-      noteTrail: creativeEnabled ? (activeCreativeNoteTrail ?? undefined) : undefined,
-      onOpenWorkshopPage: creativeEnabled ? stableOpenCreativeTab : undefined,
+      editorFrame: activeEditorFrame,
+      noteTrail: activeNoteTrail,
+      onOpenTab: stableOpenTab,
       databaseBody:
         canRenderLayer && doc && attachedDatabase ? (
           databasesEnabled ? (

@@ -16,9 +16,13 @@ import { toCanonicalModuleId } from "../types"
 import { CapabilityBroker } from "./capability-broker"
 import {
   CommandContributionRegistry,
+  EditorExtensionRegistry,
   FileHandlerRegistry,
   PanelContributionRegistry,
+  TabKindRegistry,
   TaskContributionRegistry,
+  TreeDecorationRegistry,
+  WorkspaceEventRegistry,
 } from "./registries"
 import { QuarantineManager, SafeModeState, quarantineManager, safeModeState } from "./safe-mode"
 import type { ExtensionApi, ModuleDefinition, ModuleHostContext } from "./sdk"
@@ -34,6 +38,10 @@ export interface ModuleHostOptions {
   panels?: PanelContributionRegistry
   commands?: CommandContributionRegistry
   tasks?: TaskContributionRegistry
+  treeDecorations?: TreeDecorationRegistry
+  tabKinds?: TabKindRegistry
+  editorExtensions?: EditorExtensionRegistry
+  workspaceEvents?: WorkspaceEventRegistry
   quarantine?: QuarantineManager
   safeMode?: SafeModeState
   appVersion?: string
@@ -154,9 +162,13 @@ function sortModulesByDependency(
 
 interface ModuleHostFailedState {
   failed: Record<string, true>
+  definitionsVersion: number
 }
 
-const useModuleHostFailedStore = create<ModuleHostFailedState>(() => ({ failed: {} }))
+const useModuleHostFailedStore = create<ModuleHostFailedState>(() => ({
+  failed: {},
+  definitionsVersion: 0,
+}))
 
 /** Reactive subscription to whether a plugin module failed to load or activate in the singleton host. */
 export function useIsModuleFailed(moduleId: string): boolean {
@@ -164,11 +176,24 @@ export function useIsModuleFailed(moduleId: string): boolean {
   return useModuleHostFailedStore((state) => Boolean(state.failed[canonicalId]))
 }
 
+/** Reactive subscription to a registered module's optional settings component. */
+export function useModuleSettingsComponent(
+  moduleId: string | null,
+): ModuleDefinition["settings"] | null {
+  useModuleHostFailedStore((state) => state.definitionsVersion)
+  if (!moduleId) return null
+  return moduleHost.getModuleDefinition(moduleId)?.settings ?? null
+}
+
 export class ModuleHost {
   public readonly files: FileHandlerRegistry
   public readonly panels: PanelContributionRegistry
   public readonly commands: CommandContributionRegistry
   public readonly tasks: TaskContributionRegistry
+  public readonly treeDecorations: TreeDecorationRegistry
+  public readonly tabKinds: TabKindRegistry
+  public readonly editorExtensions: EditorExtensionRegistry
+  public readonly workspaceEvents: WorkspaceEventRegistry
   public readonly quarantine: QuarantineManager
   public readonly safeMode: SafeModeState
 
@@ -188,6 +213,10 @@ export class ModuleHost {
     this.panels = options?.panels ?? new PanelContributionRegistry()
     this.commands = options?.commands ?? new CommandContributionRegistry()
     this.tasks = options?.tasks ?? new TaskContributionRegistry()
+    this.treeDecorations = options?.treeDecorations ?? new TreeDecorationRegistry()
+    this.tabKinds = options?.tabKinds ?? new TabKindRegistry()
+    this.editorExtensions = options?.editorExtensions ?? new EditorExtensionRegistry()
+    this.workspaceEvents = options?.workspaceEvents ?? new WorkspaceEventRegistry()
     this.quarantine = options?.quarantine ?? quarantineManager
     this.safeMode = options?.safeMode ?? safeModeState
     this.appVersion = options?.appVersion ?? packageJson.version
@@ -232,6 +261,11 @@ export class ModuleHost {
   registerModule(def: ModuleDefinition): void {
     const canonicalId = toCanonicalModuleId(def.manifest.id)
     this.definitions.set(canonicalId, def)
+    if (this === moduleHost) {
+      useModuleHostFailedStore.setState((state) => ({
+        definitionsVersion: state.definitionsVersion + 1,
+      }))
+    }
   }
 
   getModuleDefinition(moduleId: string): ModuleDefinition | undefined {
@@ -269,12 +303,28 @@ export class ModuleHost {
       },
       panels: {
         register: (panel) => this.panels.register(panel, canonicalId),
+        registerFilesView: (view) => this.panels.registerFilesView(view, canonicalId),
+        registerCreateSection: (section) => this.panels.registerCreateSection(section, canonicalId),
+        registerEmptyTabSection: (section) =>
+          this.panels.registerEmptyTabSection(section, canonicalId),
       },
       commands: {
         register: (action) => this.commands.register(action, canonicalId),
       },
       tasks: {
         register: (task) => this.tasks.register(task),
+      },
+      treeDecorations: {
+        register: (provider) => this.treeDecorations.register(provider, canonicalId),
+      },
+      tabKinds: {
+        register: (contribution) => this.tabKinds.register(contribution, canonicalId),
+      },
+      editorExtensions: {
+        register: (contribution) => this.editorExtensions.register(contribution, canonicalId),
+      },
+      workspaceEvents: {
+        onPathsMoved: (listener) => this.workspaceEvents.onPathsMoved(listener, canonicalId),
       },
     }
   }
@@ -488,6 +538,10 @@ export class ModuleHost {
     this.files.unregisterAllForModule(canonicalId)
     this.panels.unregisterAllForModule(canonicalId)
     this.commands.unregisterAllForModule(canonicalId)
+    this.treeDecorations.unregisterAllForModule(canonicalId)
+    this.tabKinds.unregisterAllForModule(canonicalId)
+    this.editorExtensions.unregisterAllForModule(canonicalId)
+    this.workspaceEvents.unregisterAllForModule(canonicalId)
     await this.tasks.stopAllForModule(canonicalId)
 
     this.activeModules.delete(canonicalId)
@@ -510,6 +564,11 @@ export class ModuleHost {
     removeModuleStyle(canonicalId)
     this.clearPluginFailure(canonicalId)
     this.definitions.delete(canonicalId)
+    if (this === moduleHost) {
+      useModuleHostFailedStore.setState((state) => ({
+        definitionsVersion: state.definitionsVersion + 1,
+      }))
+    }
   }
 
   private async preloadOfficialPlugins(canonicalEnabled: Iterable<string>): Promise<void> {
@@ -596,10 +655,17 @@ export class ModuleHost {
     this.panels.clear()
     this.commands.clear()
     this.tasks.clear()
+    this.treeDecorations.clear()
+    this.tabKinds.clear()
+    this.editorExtensions.clear()
+    this.workspaceEvents.clear()
     this.quarantine.clear()
     this.failedModules.clear()
     if (this === moduleHost) {
-      useModuleHostFailedStore.setState({ failed: {} })
+      useModuleHostFailedStore.setState((state) => ({
+        failed: {},
+        definitionsVersion: state.definitionsVersion + 1,
+      }))
     }
     this.currentVault = null
     this.activeContexts.clear()

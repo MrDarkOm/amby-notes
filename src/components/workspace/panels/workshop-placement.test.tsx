@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import i18n from "@/lib/i18n"
+import { moduleHost } from "@/lib/modules/host"
 import type { TreeItem } from "@/lib/storage"
 import type { PanelRenderProps } from "../panel-registry"
 import { showWorkshopSection } from "../creative/creative-nav-store"
@@ -44,13 +45,9 @@ function props(): PanelRenderProps {
 const workshopIn = (root: HTMLElement) => root.querySelector('[data-help-target="workshop"]')
 const FEATHER = "Открыть творческую мастерскую"
 const registered = async (): Promise<PanelDef> => {
-  const { CREATIVE_MODULE_DEFINITION } = await import("../creative/creative-module")
-  const register = vi.fn()
-  CREATIVE_MODULE_DEFINITION.activate({
-    panels: { register },
-    commands: { register: vi.fn() },
-  } as never)
-  return register.mock.calls[0][0] as PanelDef
+  await moduleHost.activateModule("amby.databases", "/vault")
+  await moduleHost.activateModule("amby.creative", "/vault")
+  return moduleHost.panels.getPanel("creativeTree")!
 }
 
 describe("where the workshop lives", () => {
@@ -60,8 +57,13 @@ describe("where the workshop lives", () => {
     config.saved = {}
     useWorkshopPlacementStore.setState({ placement: "button" })
     usePanelSectionsStore.setState({ view: "tree", settingsOpen: false, hidden: [] })
+    await moduleHost.activateModule("amby.databases", "/vault")
+    await moduleHost.activateModule("amby.creative", "/vault")
   })
-  afterEach(cleanup)
+  afterEach(async () => {
+    cleanup()
+    await moduleHost.deactivateModule("amby.creative")
+  })
 
   it("is a button in the file panel for a person who never chose", async () => {
     vi.resetModules()
@@ -149,7 +151,8 @@ describe("where the workshop lives", () => {
     expect(workshopIn(container)).not.toBeNull()
   })
 
-  it("module off: no feather button in either placement, and a stored workshop view shows the tree", () => {
+  it("module off: no feather button in either placement, and a stored workshop view shows the tree", async () => {
+    await moduleHost.deactivateModule("amby.creative")
     for (const placement of ["button", "dock"] as const) {
       useWorkshopPlacementStore.setState({ placement })
       usePanelSectionsStore.setState({ view: "workshop" })

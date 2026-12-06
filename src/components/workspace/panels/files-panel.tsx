@@ -12,7 +12,6 @@ import {
   FileText,
   Files,
   FolderOpen,
-  Feather,
   FolderTree,
   FolderPlus,
   History,
@@ -66,7 +65,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { databaseKindsSupported, type DatabaseKind, type TreeItem } from "@/lib/storage"
 import { useTreeFileDrop } from "../tree/use-tree-file-drop"
-import { useCreativeNavStore } from "../creative/creative-nav-store"
 import { SidebarTree } from "../sidebar-tree"
 import {
   TREE_ORDER_STORAGE_PREFIX,
@@ -102,16 +100,7 @@ import { FavoritesSection } from "./favorites-section"
 import { pushWorkspaceUndoAction } from "../file-actions/undo-operation"
 import { PanelHeader, PanelSearch } from "./panel-header"
 import { PanelSectionHeading, panelSectionHeadingClassName } from "./panel-section"
-import { useCreativeSurfacesStore } from "@/lib/modules/host/creative-surfaces"
-import { DEV_CREATIVE_SURFACES } from "@/lib/modules/host/dev-creative-source"
-
-function ResolvedCreativePanel(props: PanelRenderProps) {
-  const CreativePanel =
-    useCreativeSurfacesStore((state) => state.CreativePanel) ??
-    DEV_CREATIVE_SURFACES?.CreativePanel ??
-    null
-  return CreativePanel ? <CreativePanel {...props} /> : null
-}
+import { moduleHost, useTreeRevealTarget, useVisibleFilesPanelViews } from "@/lib/modules/host"
 import {
   PanelSectionFrameContext,
   useStackDrag,
@@ -119,7 +108,6 @@ import {
 } from "./panel-section-frame"
 import { PanelSettingsView } from "./panel-settings-view"
 import { StackRows } from "./panel-stack-rows"
-import { useWorkshopPlacementStore } from "../creative/creative-placement-store"
 import { TreeMessage } from "../tree/tree-message"
 import { TreeScrollbar } from "../tree/tree-scrollbar"
 import { ROOT_DROP_TARGET } from "../tree/tree-types"
@@ -265,13 +253,10 @@ export function FilesPanel(props: PanelRenderProps) {
     canvasEnabled = true,
     sketchEnabled = true,
     favoritesEnabled = false,
-    creativeEnabled = false,
   } = props
   // A module may present the tree differently here; the other panels keep the vault's own.
   const treeItems = fileTreeItems ?? vaultTreeItems
-  const reveal = useCreativeNavStore((state) =>
-    state.revealedWorkshop?.vault === vault ? state.revealedWorkshop : null,
-  )
+  const reveal = useTreeRevealTarget(vault)
   const canCreateDatabase = Boolean(databaseRuntimeEnabled ?? canCreateDatabaseLayer)
   const [newItemModalOpen, setNewItemModalOpen] = React.useState(false)
   const templatesEnabled = useNoteModulesStore((state) => state.templatesEnabled)
@@ -295,25 +280,25 @@ export function FilesPanel(props: PanelRenderProps) {
     readManualTreeOrder(vault),
   )
   const { key: sortKey, direction: sortDirection } = sortSelection
-  // The workshop is a button of this panel, or has a panel of its own in the dock.
-  const workshopButton = useWorkshopPlacementStore((state) => state.placement === "button")
-  const workshopShown = creativeEnabled && workshopButton
+  // Contributed alternate views of this panel (e.g. a plugin placing its view behind a header button).
+  const contributedViews = useVisibleFilesPanelViews()
   const [search, setSearchState] = React.useState("")
   const query = reveal ? "" : search
-  // One search for the whole panel: it filters the files and looks through the workshop, where the
-  // workshop is a view of this panel (in the dock it is another panel's, and keeps its own).
+  // One search for the whole panel: it filters the files and syncs into any visible contributed view.
   const setSearch = React.useCallback(
     (value: string) => {
       setSearchState(value)
-      if (workshopShown) useCreativeNavStore.getState().setSearch(value)
+      for (const view of contributedViews) {
+        view.onSearchChange?.(value)
+      }
     },
-    [workshopShown],
+    [contributedViews],
   )
-  const workshopSearch = useCreativeNavStore((state) => state.search)
+  const externalSearch = contributedViews.find((view) => view.getSearch)?.getSearch?.()
   React.useEffect(() => {
-    // The workshop clears the search when it starts making something: the files follow.
-    if (workshopSearch === "") setSearchState("")
-  }, [workshopSearch])
+    // A contributed view may clear the search (e.g. when starting creation): the files follow.
+    if (externalSearch === "") setSearchState("")
+  }, [externalSearch])
   const [filesOpen, setFilesOpen] = React.useState(readFilesSectionOpen)
   const toggleFilesOpen = () => {
     setFilesOpen((open) => {
@@ -401,12 +386,14 @@ export function FilesPanel(props: PanelRenderProps) {
   React.useEffect(() => {
     if (reveal) showTree()
   }, [reveal, showTree])
-  // A view that is not available (its module is off, the workshop is in the dock) falls back to the tree.
+  // A view that is not available (its module/plugin is off or moved to the dock) falls back to the tree.
+  const activeContributedView = contributedViews.find((view) => view.id === storedView) ?? null
   const panelView =
-    (storedView === "favorites" && !favoritesEnabled) ||
-    (storedView === "workshop" && !workshopShown)
-      ? "tree"
-      : storedView
+    storedView === "favorites" && favoritesEnabled
+      ? "favorites"
+      : activeContributedView
+        ? activeContributedView.id
+        : "tree"
   const setSettingsOpen = usePanelSectionsStore((state) => state.setSettingsOpen)
   const availableSections = React.useMemo(
     () => sectionOrder.filter((id) => id === "files" || (id === "favorites" && favoritesEnabled)),
@@ -435,8 +422,8 @@ export function FilesPanel(props: PanelRenderProps) {
     ? t("filesPanel.settings")
     : panelView === "favorites"
       ? sectionTitles.favorites
-      : panelView === "workshop"
-        ? t("filesPanel.sectionWorkshop")
+      : activeContributedView
+        ? t(activeContributedView.titleKey)
         : t("panels.files")
   // A section is dragged by its heading. While it moves, the sections are covered by their
   // headings alone, gathered round the one dragged: it stays under the pointer and the others make
@@ -554,9 +541,7 @@ export function FilesPanel(props: PanelRenderProps) {
   const filesExpanded = filesShown
   const handleTreeSelect = React.useCallback(
     (id: string) => {
-      if (useCreativeNavStore.getState().revealedWorkshop?.vault === vault) {
-        useCreativeNavStore.setState({ revealedWorkshop: null })
-      }
+      moduleHost.treeDecorations.clearRevealTarget(vault)
       onSelect(id)
     },
     [onSelect, vault],
@@ -593,30 +578,26 @@ export function FilesPanel(props: PanelRenderProps) {
                 )}
               </Button>
             )}
-            {workshopShown && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-7 text-muted-foreground hover:bg-accent hover:text-white"
-                title={
-                  panelView === "workshop"
-                    ? t("filesPanel.viewFiles")
-                    : t("filesPanel.viewWorkshop")
-                }
-                aria-label={
-                  panelView === "workshop"
-                    ? t("filesPanel.viewFiles")
-                    : t("filesPanel.viewWorkshop")
-                }
-                onClick={() => toggleView("workshop")}
-              >
-                {panelView === "workshop" ? (
-                  <FolderTree className="size-3.5" />
-                ) : (
-                  <Feather className="size-3.5" />
-                )}
-              </Button>
-            )}
+            {contributedViews.map((view) => {
+              const isActive = panelView === view.id
+              const label = t(
+                isActive ? (view.closeLabelKey ?? "filesPanel.viewFiles") : view.openLabelKey,
+              )
+              const Icon = view.icon
+              return (
+                <Button
+                  key={view.id}
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 text-muted-foreground hover:bg-accent hover:text-white"
+                  title={label}
+                  aria-label={label}
+                  onClick={() => toggleView(view.id)}
+                >
+                  {isActive ? <FolderTree className="size-3.5" /> : <Icon className="size-3.5" />}
+                </Button>
+              )
+            })}
             <Button
               variant="ghost"
               size="icon"
@@ -645,7 +626,7 @@ export function FilesPanel(props: PanelRenderProps) {
         <PanelSearch
           value={query}
           onChange={(value) => {
-            if (reveal) useCreativeNavStore.setState({ revealedWorkshop: null })
+            if (reveal) moduleHost.treeDecorations.clearRevealTarget(vault)
             setSearch(value)
           }}
           ariaLabel={t("filesPanel.search")}
@@ -813,7 +794,7 @@ export function FilesPanel(props: PanelRenderProps) {
             )}
           </div>
         )}
-        {panelView === "workshop" && <ResolvedCreativePanel {...props} />}
+        {activeContributedView && activeContributedView.render(props)}
         {/* Hidden, not unmounted, behind another view: the tree keeps its folds and scroll. */}
         <div className={panelView === "tree" ? "relative min-h-0 flex-1" : "hidden"}>
           {/* One scroll for every section: bookmarks and files flow as one long list, none
@@ -1149,7 +1130,6 @@ export function FilesPanel(props: PanelRenderProps) {
         canCreateDatabase={canCreateDatabase}
         canvasEnabled={canvasEnabled}
         sketchEnabled={sketchEnabled}
-        creativeEnabled={creativeEnabled}
       />
 
       <Dialog open={databaseDialogOpen} onOpenChange={setDatabaseDialogOpen}>

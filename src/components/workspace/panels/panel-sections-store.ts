@@ -11,10 +11,10 @@ export const DEFAULT_SECTION_ORDER: readonly PanelSectionId[] = ["favorites", "f
 const LAYOUT_STORAGE_KEY = "amby:files-panel-layout"
 
 /**
- * What the file panel shows: the tree of sections, the bookmarks alone, or the workshop alone
- * (where the workshop is a button of the panel; see `creative-placement-store`).
+ * What the file panel shows: the tree of sections, the bookmarks alone, or a plugin-contributed
+ * alternate view (e.g. `"workshop"`).
  */
-export type FilesPanelView = "tree" | "favorites" | "workshop"
+export type FilesPanelView = "tree" | "favorites" | (string & {})
 
 interface StoredLayout {
   order: PanelSectionId[]
@@ -51,7 +51,7 @@ function readLayout(): StoredLayout {
       order: normalizeSectionOrder(Array.isArray(parsed.order) ? parsed.order : []),
       hidden: Array.isArray(parsed.hidden) ? [...new Set(parsed.hidden.filter(isSectionId))] : [],
       createButton: parsed.createButton !== false,
-      view: parsed.view === "favorites" || parsed.view === "workshop" ? parsed.view : "tree",
+      view: typeof parsed.view === "string" && parsed.view.trim().length > 0 ? parsed.view : "tree",
     }
   } catch {
     return fallback
@@ -118,7 +118,9 @@ interface PanelSectionsState extends StoredLayout {
   /** How many file panels are mounted now: with none, the header opens the left panel first. */
   filesPanelsMounted: number
   setFilesPanelMounted: (mounted: boolean) => void
-  /** The workshop's view of the panel was asked for (a link, the dock button); leaves the settings. */
+  /** Shows a specific view in the file panel (leaves settings). */
+  showView: (view: Exclude<FilesPanelView, "tree">) => void
+  /** Convenience alias kept for callers switching to the `"workshop"` view. */
   revealWorkshop: () => void
   /** The tree was asked for: any other view gives way to it. */
   showTree: () => void
@@ -159,6 +161,10 @@ export const usePanelSectionsStore = create<PanelSectionsState>((set, get) => {
     toggleView: (view) => {
       set({ settingsOpen: false })
       persist({ view: get().view === view ? "tree" : view })
+    },
+    showView: (view) => {
+      set({ settingsOpen: false })
+      persist({ view })
     },
     revealWorkshop: () => {
       set({ settingsOpen: false })

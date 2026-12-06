@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/lib/i18n"
+import { moduleHost } from "@/lib/modules/host"
 import * as storage from "@/lib/storage"
 import { catalog, storySummary, workshopSummary } from "../creative/project-fixtures.test-support"
 import { useProjectStore } from "../creative/project-store"
@@ -11,9 +12,10 @@ import type { DocumentProperties } from "../panel-registry"
 import { InfoPanel } from "./info-panel"
 import { PropertyEditor } from "./property-editor"
 
-afterEach(() => {
+afterEach(async () => {
   cleanup()
   window.localStorage.clear()
+  await moduleHost.deactivateModule("amby.creative")
   useProjectStore.getState().reset()
 })
 
@@ -466,6 +468,8 @@ describe("InfoPanel frontmatter properties", () => {
   })
 
   it("hides the creative format from the note properties without exposing its raw frontmatter", async () => {
+    await moduleHost.activateModule("amby.databases", "/vault")
+    await moduleHost.activateModule("amby.creative", "/vault")
     useProjectStore.getState().setCatalog(
       catalog([
         workshopSummary("w1", {

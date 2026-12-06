@@ -3,7 +3,7 @@ import path from "node:path"
 import * as React from "react"
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
-import { useProjectStore } from "@/components/workspace/creative/project-store"
+import { useDatabaseStore } from "@/components/workspace/database/database-store"
 import {
   SHARED_MODULES,
   SHARED_MODULES_GLOBAL_KEY,
@@ -12,18 +12,6 @@ import {
 
 const SRC_ROOT = path.resolve(import.meta.dirname, "../../..")
 const CREATIVE_ROOT = path.join(SRC_ROOT, "components/workspace/creative")
-
-/**
- * Creative Workshop stores that the host workspace still imports statically until Stage 4.
- * Externalizing them into the shared-module registry guarantees one Zustand store instance
- * shared between the host app and the dynamically loaded `amby.creative` package.
- */
-const SHARED_CREATIVE_STORES = [
-  "@/components/workspace/creative/creative-nav-store",
-  "@/components/workspace/creative/creative-placement-store",
-  "@/components/workspace/creative/creative-settings-store",
-  "@/components/workspace/creative/project-store",
-]
 
 function walkCreativeSources(dir: string): string[] {
   const out: string[] = []
@@ -50,7 +38,7 @@ function normalizeImportSpecifier(file: string, specifier: string): string | nul
 }
 
 function collectCreativeExternalValueImports(): string[] {
-  const specs = new Set<string>(["react/jsx-runtime", ...SHARED_CREATIVE_STORES])
+  const specs = new Set<string>(["react/jsx-runtime"])
 
   for (const file of walkCreativeSources(CREATIVE_ROOT)) {
     const sourceText = readFileSync(file, "utf8")
@@ -108,21 +96,22 @@ function collectCreativeExternalValueImports(): string[] {
 }
 
 describe("host shared-module registry", () => {
-  it("exposes exactly the external value imports of Creative Workshop without drift", () => {
+  it("exposes exactly the external value imports of Creative Workshop without drift and shares no Workshop-owned modules", () => {
     const expected = collectCreativeExternalValueImports()
     const actual = Object.keys(SHARED_MODULES).sort()
     expect(actual).toEqual(expected)
+    expect(actual.filter((id) => id.startsWith("@/components/workspace/creative/"))).toEqual([])
   })
 
   it("exposes the exact same runtime instances as the host app", () => {
     expect(SHARED_MODULES["react"]).toBe(React)
     expect(
       (
-        SHARED_MODULES["@/components/workspace/creative/project-store"] as {
-          useProjectStore: unknown
+        SHARED_MODULES["@/components/workspace/database/database-store"] as {
+          useDatabaseStore: unknown
         }
-      ).useProjectStore,
-    ).toBe(useProjectStore)
+      ).useDatabaseStore,
+    ).toBe(useDatabaseStore)
     for (const [id, mod] of Object.entries(SHARED_MODULES)) {
       expect(mod, `shared module "${id}" should be a non-null namespace object`).toBeTruthy()
       expect(typeof mod, `shared module "${id}" should be an object`).toBe("object")

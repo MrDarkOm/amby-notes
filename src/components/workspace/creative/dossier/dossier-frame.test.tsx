@@ -18,8 +18,8 @@ import { useProjectStore } from "../project-store"
 import { CreativeNoteProvider } from "./creative-note-provider"
 import { DossierFrame } from "./dossier-frame"
 import { useDossierTemplate } from "./use-dossier-template"
-import { EntityNamesContext } from "../../editor/entity-names-context"
-import type { EntityNames } from "../../tiptap/entity-names"
+import { EntityNamesContext } from "./entity-names-context"
+import type { EntityNames } from "./entity-names"
 
 const storage = vi.hoisted(() => ({
   getDatabaseNoteContext: vi.fn(),

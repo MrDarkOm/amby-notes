@@ -21,9 +21,7 @@ import { reportInstallFailure } from "@/lib/modules/package-manager/install-erro
 import { uninstallModule } from "@/lib/modules/package-manager/installer"
 import { toCanonicalModuleId, toShortModuleId } from "@/lib/modules/types"
 import { errorType, logger } from "@/lib/logger"
-import { useCreativeSurfacesStore } from "@/lib/modules/host/creative-surfaces"
-import { DEV_CREATIVE_SURFACES } from "@/lib/modules/host/dev-creative-source"
-import { moduleHost } from "@/lib/modules/host/module-host"
+import { moduleHost, useModuleSettingsComponent } from "@/lib/modules/host/module-host"
 import { loadWorkspaceConfig } from "../app-config"
 import { MODULE_REGISTRY, type ModuleDef } from "../modules"
 import { NoticeLine } from "../notices/notice-line"
@@ -68,30 +66,21 @@ export function PluginsTab({
   const [storeError, setStoreError] = useState("")
   const [storeOpen, setStoreOpen] = useState(false)
   const [loadedSettings, setLoadedSettings] = useState<Record<string, ComponentType>>({})
-  const registeredCreativeSettings = useCreativeSurfacesStore((state) => state.CreativeSettings)
   const entries = PLUGINS.filter((plugin) => {
     const canonicalId = toCanonicalModuleId(plugin.id)
     return installed?.has(canonicalId) || needsDownload.has(canonicalId)
   })
   const selected = entries.find((plugin) => plugin.id === selectedId) ?? entries[0]
   const selectedCanonicalId = selected ? toCanonicalModuleId(selected.id) : null
+  const registeredSettings = useModuleSettingsComponent(selectedCanonicalId)
   const selectedNeedsDownload = Boolean(
     selectedCanonicalId && needsDownload.has(selectedCanonicalId),
   )
   const selectedEnabled =
     !selectedNeedsDownload && activeModules.some((id) => toShortModuleId(id) === selected?.id)
-  const SelectedSettings =
-    selected?.id === "creative"
-      ? (registeredCreativeSettings ??
-        loadedSettings["amby.creative"] ??
-        moduleHost.getModuleDefinition("amby.creative")?.settings ??
-        DEV_CREATIVE_SURFACES?.CreativeSettings ??
-        null)
-      : selectedCanonicalId
-        ? (loadedSettings[selectedCanonicalId] ??
-          moduleHost.getModuleDefinition(selectedCanonicalId)?.settings ??
-          null)
-        : null
+  const SelectedSettings = selectedCanonicalId
+    ? (registeredSettings ?? loadedSettings[selectedCanonicalId] ?? null)
+    : null
 
   useEffect(() => {
     if (!selectedCanonicalId || !selectedEnabled || SelectedSettings) return

@@ -1,6 +1,19 @@
 import type React from "react"
+import type { Extension as CodeMirrorExtension } from "@codemirror/state"
+import type { AnyExtension, Editor as TiptapEditorInstance } from "@tiptap/core"
+import type { TFunction } from "i18next"
+import type { PathChange, TreeItem } from "@/lib/storage"
+import type { EditorFrameProps } from "@/components/workspace/editor/document-body"
+import type { NoteTrailProps } from "@/components/workspace/editor/document-header"
+import type { PageFocusTabs } from "@/components/workspace/page-chrome/page-chrome-types"
+import type {
+  ActionDef,
+  PanelDef,
+  PanelId,
+  PanelRenderProps,
+} from "@/components/workspace/panel-registry"
+import type { Tab, TabKind, TabTarget } from "@/components/workspace/use-tabs-store"
 import type { ModuleManifest, ModulePermission } from "../types"
-import type { PanelDef, ActionDef } from "@/components/workspace/panel-registry"
 
 export const AMBY_SDK_VERSION = "0.1.0"
 
@@ -34,6 +47,201 @@ export interface BackgroundTaskHandle {
   stop: () => void | Promise<void>
 }
 
+// ── Tree decoration contributions ──────────────────────────────────────────────
+
+export interface TreeDecorationContext {
+  vault: string | null
+}
+
+export interface TreeContextMenuItem {
+  id: string
+  label: string
+  icon?: React.ComponentType<{ className?: string }>
+  onSelect: (item: TreeItem) => void
+}
+
+export interface TreeItemDecoration {
+  icon?: string
+  statusIcon?: string
+  label?: string
+  hidden?: boolean
+  /** Lower sortGroup renders earlier among siblings; omitted defaults to 0. */
+  sortGroup?: number
+  extraChildren?: TreeItem[]
+  contextMenuItems?: TreeContextMenuItem[]
+}
+
+export interface TreeItemSelectContext {
+  vault: string | null
+  activatePanel: (panelId: PanelId) => void
+  openTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+}
+
+export interface TreeDecorationProvider {
+  id: string
+  /** Optional reactive subscription so the tree re-computes when provider state changes. */
+  subscribe?: (listener: () => void) => () => void
+  /** Per-item decoration (icon, label, hidden, sortGroup, extraChildren, contextMenuItems). */
+  decorateItem?: (
+    item: TreeItem,
+    ctx: TreeDecorationContext,
+  ) => TreeItemDecoration | null | undefined
+  /** Optional whole-tree transformation pass for indexed providers. */
+  decorateTree?: (items: TreeItem[], ctx: TreeDecorationContext) => TreeItem[]
+  /** Optional tree selection intercept. Return true to consume selection. */
+  onSelectItem?: (item: TreeItem, ctx: TreeItemSelectContext) => boolean
+  /** Optional temporary reveal target (e.g. "Show in tree" revealing a hidden folder). */
+  getRevealTarget?: (vault: string | null) => { folderId: string } | null
+  clearRevealTarget?: (vault: string | null) => void
+}
+
+// ── Panel contributions (files-panel views, create modal, empty tab) ───────────
+
+export interface FilesPanelViewContribution {
+  /** View identifier stored in `panel-sections-store.view`. */
+  id: string
+  /** i18n key for the files-panel header title while this view is active. */
+  titleKey: string
+  /** i18n key for the header toggle button tooltip/label when switching into this view. */
+  openLabelKey: string
+  /** i18n key for the header toggle button tooltip/label when returning to files (default: filesPanel.viewFiles). */
+  closeLabelKey?: string
+  /** Header toggle button icon shown when the view is inactive. */
+  icon: React.ComponentType<{ className?: string }>
+  /** Whether this alternate view and its header button are currently available. */
+  isVisible?: () => boolean
+  /** Optional reactive subscription for visibility or search changes. */
+  subscribe?: (listener: () => void) => () => void
+  /** Syncs the files-panel search bar value into this view. */
+  onSearchChange?: (query: string) => void
+  /** Reads the view's current search string so clearing it also clears the files-panel input. */
+  getSearch?: () => string
+  render: (props: PanelRenderProps) => React.ReactNode
+}
+
+export interface CreateSectionOption {
+  id: string
+  /** Optional `data-new-item` attribute value. */
+  dataId?: string
+  icon: React.ComponentType<{ className?: string }>
+  title: string
+  hint?: string
+  /** When matching a key in `dropdownGroups`, this option collapses into that dropdown tile. */
+  group?: string
+  onSelect: () => void
+}
+
+export interface CreateSectionDropdownGroup {
+  dataId?: string
+  labelKey: string
+  icon: React.ComponentType<{ className?: string }>
+}
+
+export interface CreateSectionProvider {
+  id: string
+  titleKey: string
+  icon: React.ComponentType<{ className?: string }>
+  getOptions: () => CreateSectionOption[]
+  dropdownGroups?: Record<string, CreateSectionDropdownGroup>
+  subscribe?: (listener: () => void) => () => void
+}
+
+export interface EmptyTabActionContext {
+  activatePanel: (panelId: PanelId) => void
+  openTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+}
+
+export interface EmptyTabAction {
+  id: string
+  labelKey: string
+  icon: React.ComponentType<{ className?: string }>
+  run: (ctx: EmptyTabActionContext) => void
+}
+
+export interface EmptyTabSection {
+  id: string
+  titleKey: string
+  actions: EmptyTabAction[]
+}
+
+// ── Tab kind / surface & link handler contributions ────────────────────────────
+
+export interface TabHeaderIcon {
+  icon?: string
+  Icon?: React.ComponentType<{ className?: string }>
+}
+
+export interface TabRenderHost {
+  tab: Tab
+  paneId?: string
+  vault: string | null
+  onBack: () => void
+  onForward: () => void
+  canGoBack: boolean
+  canGoForward: boolean
+  isFocusMode: boolean
+  onToggleFocusMode: () => void
+  focusTabs: Omit<PageFocusTabs, "title">
+  onOpenTarget: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+  onSplitRight: () => void
+  onSplitDown: () => void
+  onRetitleTab: (title: string) => void
+  onOpenNote: (noteId: string) => void
+  onOpenDatabase: (databaseId: string, title: string, inNewTab?: boolean) => void
+  onToggleFavorite: (noteId: string) => void
+  onShowInExplorer: (vaultRelativePath: string) => void
+  activatePanel: (panelId: PanelId) => void
+  refreshWorkspace: () => Promise<void>
+}
+
+export interface TabKindContribution {
+  kind: TabKind
+  /** True when tabs of this kind do not load a note/canvas file from disk. */
+  isVirtual?: boolean
+  /** Resolve a tab history entry `fileId` back to a `TabTarget` for Back/Forward navigation. */
+  resolveHistoryTarget?: (fileId: string, t: TFunction) => TabTarget | null
+  /** Resolve a link or URI handled by this plugin into a `TabTarget`. */
+  resolveLinkTarget?: (target: string, t: TFunction) => TabTarget | null
+  /** Compute header-tab icon metadata for a tab of this kind. */
+  getTabIcon?: (tab: Tab) => TabHeaderIcon | null
+  /** Optional reactive subscription so header tabs refresh when plugin state changes. */
+  subscribe?: (listener: () => void) => () => void
+  render: (host: TabRenderHost) => React.ReactNode
+}
+
+// ── Editor extension & note-side decoration contributions ──────────────────────
+
+export interface NoteProviderProps {
+  noteId: string | null
+  children: React.ReactNode
+}
+
+export interface EditorExtensionContribution {
+  id: string
+  /** Static Tiptap extensions added to the rich-text editor while active. */
+  tiptapExtensions?: AnyExtension[]
+  /** React bridge mounted inside TiptapEditor to attach/detach dynamic ProseMirror plugins. */
+  TiptapPluginBridge?: React.ComponentType<{ editor: TiptapEditorInstance }>
+  /** CodeMirror extensions added to the source editor while active. */
+  codeMirrorExtensions?: CodeMirrorExtension[]
+  /** Optional React context provider wrapping a mounted DocumentEditor. */
+  NoteProvider?: React.ComponentType<NoteProviderProps>
+  /** Optional frame wrapping the note editor body (e.g. dossier header/aside). */
+  EditorFrame?: React.ComponentType<EditorFrameProps>
+  /** Optional breadcrumb trail override for the note header. */
+  NoteTrail?: React.ComponentType<NoteTrailProps>
+  /** Optional database property IDs to hide from the note InfoPanel for a given database. */
+  getHiddenDatabasePropertyIds?: (databaseId: string) => readonly string[]
+  /** Optional reactive subscription for dynamic editor/property metadata changes. */
+  subscribe?: (listener: () => void) => () => void
+}
+
+// ── Workspace event contributions ──────────────────────────────────────────────
+
+export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
+
+// ── Extension API ──────────────────────────────────────────────────────────────
+
 export interface ExtensionApi {
   context: ModuleHostContext
   hasPermission: (permission: ModulePermission) => boolean
@@ -49,12 +257,27 @@ export interface ExtensionApi {
   }
   panels: {
     register: (panel: PanelDef) => () => void
+    registerFilesView: (view: FilesPanelViewContribution) => () => void
+    registerCreateSection: (section: CreateSectionProvider) => () => void
+    registerEmptyTabSection: (section: EmptyTabSection) => () => void
   }
   commands: {
     register: (action: ActionDef) => () => void
   }
   tasks: {
     register: (task: BackgroundTaskHandle) => () => void
+  }
+  treeDecorations: {
+    register: (provider: TreeDecorationProvider) => () => void
+  }
+  tabKinds: {
+    register: (contribution: TabKindContribution) => () => void
+  }
+  editorExtensions: {
+    register: (contribution: EditorExtensionContribution) => () => void
+  }
+  workspaceEvents: {
+    onPathsMoved: (listener: PathsMovedListener) => () => void
   }
 }
 

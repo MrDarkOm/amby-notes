@@ -8,8 +8,8 @@ and arrive through [project-port.ts](../../../lib/storage/project-port.ts). The 
 
 | Concern                                 | Owner                                                                                                          |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Module registration                     | [creative-module.tsx](creative-module.tsx)                                                                     |
-| Catalog state and lifecycle             | [project-store.ts](project-store.ts), [use-project-controller.ts](use-project-controller.ts)                   |
+| Module registration & adapters          | [creative-module.tsx](creative-module.tsx), [creative-module-surfaces.tsx](creative-module-surfaces.tsx)       |
+| Catalog state and lifecycle             | [project-store.ts](project-store.ts), [project-catalog-sync.ts](project-catalog-sync.ts)                       |
 | Workshop panel, body states             | [creative-panel.tsx](creative-panel.tsx)                                                                       |
 | Which marker is the workshop (setting)  | [workshop-location.ts](workshop-location.ts) (pure), `project-store.ts` (`rawCatalog`, `setPlace`)             |
 | No workshop: initialize                 | [workshop-init-screen.tsx](workshop-init-screen.tsx)                                                           |
@@ -41,11 +41,11 @@ none active the panel is `WorkshopInitScreen` ("Initialize"; Rust refuses a fold
 workshop of an earlier stage that lacks bases or links gets the notice "Update workshop" (`workshopGaps`,
 `completeWorkshop`); opening writes nothing. No workshop switch, no "New workshop", no per-part "Create the section".
 
-**Data flow.** `useProjectController` (mounted in `workspace-orchestration.tsx`) reads the
-catalog once the database catalog is ready, re-reads it when the databases change, and calls
-`refreshProjects` after the debounced `project:changed` event. After a write the dialogs
-call `onCreativeChanged` (tree and database catalog) and then the store's `refresh`, and only
-then open the page; the page never opens on an unknown project.
+**Data flow.** `startProjectCatalogSync` (`creative-module.tsx` task) reads the catalog once
+databases are ready and refreshes on database changes, debounced `project:changed`, or
+`workspaceEvents.onPathsMoved`. Dialogs call `onCreativeChanged` and `refresh` before opening pages.
+UI, tree, tab, mention (`dossier/entity-names*.ts`) and property-hiding hooks register via
+`ExtensionApi` and unregister on deactivate.
 
 **Sections are galleries.** A section tab shows a `SectionGallery` (the whole base on the workshop's page, the pages of the
 scope elsewhere); "Open as base" asks the shell (`onOpenDatabase`) for the ordinary database tab. Body of the workshop's page

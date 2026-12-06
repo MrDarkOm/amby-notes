@@ -1,6 +1,5 @@
 import * as React from "react"
-import { useCreativeSurfacesStore } from "@/lib/modules/host/creative-surfaces"
-import { DEV_CREATIVE_SURFACES } from "@/lib/modules/host/dev-creative-source"
+import { useEditorExtensions } from "@/lib/modules/host"
 import { useDocStore } from "../use-doc-store"
 import type { DocumentEditorProps } from "../document-editor"
 import type { HeaderTab } from "../header-tabs"
@@ -93,10 +92,16 @@ const CachedDocumentEditor = React.memo(
       return () => cancelAnimationFrame(frame)
     }, [editorProps.scrollPosition, editorProps.scrollPositionKey, visible])
 
-    const NoteProvider =
-      useCreativeSurfacesStore((state) => state.CreativeNoteProvider) ??
-      DEV_CREATIVE_SURFACES?.CreativeNoteProvider ??
-      null
+    const editorExtensionContributions = useEditorExtensions()
+    const noteProviders = React.useMemo(
+      () =>
+        editorExtensionContributions.flatMap((contribution) =>
+          contribution.NoteProvider
+            ? [{ id: contribution.id, Component: contribution.NoteProvider }]
+            : [],
+        ),
+      [editorExtensionContributions],
+    )
 
     const editorNode = (
       <MemoizedDocumentEditor
@@ -115,17 +120,19 @@ const CachedDocumentEditor = React.memo(
       />
     )
 
+    const noteIdForProviders = editorProps.editorFrame ? (editorProps.document?.id ?? null) : null
+    const wrappedEditor = noteProviders.reduceRight<React.ReactNode>(
+      (acc, { id, Component }) => (
+        <Component key={id} noteId={noteIdForProviders}>
+          {acc}
+        </Component>
+      ),
+      editorNode,
+    )
+
     return (
       <div ref={editorRootRef} className="flex min-h-0 min-w-0 flex-1">
-        {NoteProvider ? (
-          <NoteProvider
-            noteId={editorProps.editorFrame ? (editorProps.document?.id ?? null) : null}
-          >
-            {editorNode}
-          </NoteProvider>
-        ) : (
-          editorNode
-        )}
+        {wrappedEditor}
       </div>
     )
   },

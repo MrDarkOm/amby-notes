@@ -6,8 +6,10 @@ import { afterEach, describe, expect, it } from "vitest"
 import { pathToFileURL } from "node:url"
 import packageJson from "../../../../package.json"
 import { SHARED_MODULES, installSharedModulesRegistry } from "../host/shared-modules"
-import { clearCreativeSurfaces, useCreativeSurfacesStore } from "../host/creative-surfaces"
+import { ModuleHost } from "../host/module-host"
+import { QuarantineManager, SafeModeState } from "../host/safe-mode"
 import type { ModuleDefinition } from "../host/sdk"
+import { DATABASES_MODULE_DEFINITION } from "@/components/workspace/database/database-module"
 import { OFFICIAL_BUILTIN_CATALOG, catalogDownloadUrl } from "./catalog"
 import {
   OFFICIAL_TRUST_ANCHOR,
@@ -151,8 +153,8 @@ describe("Creative Workshop package build", () => {
     const url = catalogDownloadUrl("amby.creative", packageJson.version, entry)
     expect(url.endsWith(`/${built.filename}`)).toBe(true)
 
-    // Actually import the built ESM bundle against the host shared-module registry and activate it.
-    clearCreativeSurfaces()
+    // Actually import the built ESM bundle against the host shared-module registry and activate it
+    // through a real ModuleHost, verifying activation registers contributions and deactivation removes them.
     installSharedModulesRegistry()
     const dataUrl = `data:text/javascript;base64,${Buffer.from(indexJs, "utf8").toString("base64")}`
     const loaded = (await import(/* @vite-ignore */ dataUrl)) as {
@@ -165,32 +167,42 @@ describe("Creative Workshop package build", () => {
     expect(typeof def?.activate).toBe("function")
     expect(typeof def?.settings).toBe("function")
 
-    const registeredPanels: string[] = []
-    const registeredCommands: string[] = []
-    await def!.activate({
-      panels: {
-        register: (p: { id: string }) => {
-          registeredPanels.push(p.id)
-          return () => {}
-        },
-      },
-      commands: {
-        register: (c: { id: string }) => {
-          registeredCommands.push(c.id)
-          return () => {}
-        },
-      },
-    } as never)
-    expect(registeredCommands).toContain("creative")
-    expect(registeredPanels).toContain("creativeTree")
-    expect(useCreativeSurfacesStore.getState().CreativePanel).toBeTruthy()
-    expect(useCreativeSurfacesStore.getState().CreativeSettings).toBeTypeOf("function")
-    expect(useCreativeSurfacesStore.getState().ProjectPage).toBeTruthy()
-    expect(useCreativeSurfacesStore.getState().DossierFrame).toBeTypeOf("function")
-    expect(useCreativeSurfacesStore.getState().CreativeNoteTrail).toBeTypeOf("function")
-    expect(useCreativeSurfacesStore.getState().CreativeNoteProvider).toBeTypeOf("function")
+    const host = new ModuleHost({
+      quarantine: new QuarantineManager(),
+      safeMode: new SafeModeState(),
+    })
+    host.registerModule(DATABASES_MODULE_DEFINITION)
+    host.registerModule(def!)
 
-    await def!.deactivate?.()
-    expect(useCreativeSurfacesStore.getState().CreativePanel).toBeNull()
+    expect(await host.activateModule("amby.databases", "/vault")).toBe(true)
+    expect(await host.activateModule("amby.creative", "/vault")).toBe(true)
+
+    expect(host.commands.getCommand("creative")).toBeDefined()
+    expect(host.panels.getPanel("creativeTree")).toBeDefined()
+    expect(host.panels.getFilesViews().map((v) => v.id)).toContain("workshop")
+    expect(host.panels.getCreateSections().length).toBeGreaterThan(0)
+    expect(host.panels.getEmptyTabSections().length).toBeGreaterThan(0)
+    expect(host.treeDecorations.getProviders().length).toBeGreaterThan(0)
+    expect(host.tabKinds.get("creative")).toBeDefined()
+    expect(host.editorExtensions.getTiptapPluginBridges().length).toBeGreaterThan(0)
+    expect(host.editorExtensions.getEditorFrames().length).toBeGreaterThan(0)
+    expect(host.editorExtensions.getNoteProviders().length).toBeGreaterThan(0)
+    expect(host.editorExtensions.getNoteTrails().length).toBeGreaterThan(0)
+    expect(host.tasks.getActiveTasks().some((t) => t.moduleId === "amby.creative")).toBe(true)
+
+    await host.deactivateModule("amby.creative")
+
+    expect(host.commands.getCommand("creative")).toBeUndefined()
+    expect(host.panels.getPanel("creativeTree")).toBeUndefined()
+    expect(host.panels.getFilesViews()).toEqual([])
+    expect(host.panels.getCreateSections()).toEqual([])
+    expect(host.panels.getEmptyTabSections()).toEqual([])
+    expect(host.treeDecorations.getProviders()).toEqual([])
+    expect(host.tabKinds.get("creative")).toBeUndefined()
+    expect(host.editorExtensions.getTiptapPluginBridges()).toEqual([])
+    expect(host.editorExtensions.getEditorFrames()).toEqual([])
+    expect(host.editorExtensions.getNoteProviders()).toEqual([])
+    expect(host.editorExtensions.getNoteTrails()).toEqual([])
+    expect(host.tasks.getActiveTasks().some((t) => t.moduleId === "amby.creative")).toBe(false)
   }, 60_000)
 })

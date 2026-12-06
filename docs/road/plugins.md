@@ -76,7 +76,7 @@ Rust staging/verification/atomic publish (`package_manager.rs`), install flow
      `CreativeSettings`, `ProjectPage`, `DossierFrame`, `CreativeNoteTrail`, `CreativeNoteProvider`
      — 125 modules, ~286 kB removed from the main bundle) via the `dev-creative-source.ts`
      virtual-stub seam in `vite.config.ts` and `creative-surfaces.ts`.
-4. **Migration and install prompts — done (bundle seam deferred by owner decision).**
+4. **Migration and install prompts — done.**
    - Legacy `amby.creative` (`source: "builtin"`) entries in `modules.json` migrate in packaged
      builds to `needsDownload: true` without losing metadata (unchanged in development builds),
      and workspaces enabling `amby.creative` keep it in `workspace.json` without activating it
@@ -93,15 +93,48 @@ Rust staging/verification/atomic publish (`package_manager.rs`), install flow
      `ModuleRequiredFallback` / `CreativePluginRequiredFallback` with Install or Enable, keeps the
      raw-source toggle and file-preserved guarantee, and leaves vault files as ordinary files and
      folders.
-   - **Deferred to a later stage (owner decision):** the ~19 static coordination/state helpers
-     imported from `src/components/workspace/creative/` (`project-store`, `creative-nav-store`,
-     `creative-placement-store`, `creative-settings-store`, `creative-history`,
-     `project-tree-model`, `section-icons`, `use-project-controller`,
-     `use-collection-folder-select`, `use-creative-tree-items`, `dossier/dossier-model`,
-     `dossier/mention-model`) remain untouched for now and will be separated through contribution
-     points later.
+5. **Contribution-point separation — done.**
+   - Removed every static import of `src/components/workspace/creative/**` from app code outside
+     that folder (except the dev-only loader `src/lib/modules/host/dev-creative-source.ts`, stubbed
+     to `null` in `vite build`, and tests), enforced by `creative-isolation-guard.test.ts`.
+   - Removed the temporary `creative-surfaces.ts` bridge and all 4 Workshop-owned stores from
+     `shared-modules.ts`; Workshop stores now live strictly inside the plugin package.
+   - Moved `entity-names.ts` / `entity-names-context.ts` into the plugin and started catalog sync
+     via an imperative background task (`project-catalog-sync.ts`) on `ModuleHost`.
    - **Remaining release check:** owner native smoke check of downloading and loading the officially
      signed asset from a real release (requires the owner's Keychain signing key).
+
+## Plugin contribution API (`ExtensionApi`)
+
+Plugins integrate with the host exclusively through registries in `src/lib/modules/host/registries.ts`
+(exposed on `ExtensionApi` in `src/lib/modules/host/sdk.ts`, consumed via React hooks in
+`src/lib/modules/host/use-contributions.ts`). `ModuleHost.deactivateModule` unregisters every
+contribution and stops every background task automatically so the app behaves as if the plugin never
+existed:
+
+- **Tree decorations (`api.treeDecorations.register`)**: per-item icon/statusIcon/label/hidden/sortGroup/extraChildren/contextMenuItems,
+  whole-tree projection (`decorateTree`), tree selection intercepts (`onSelectItem`), and temporary
+  folder reveal targets (`getRevealTarget`/`clearRevealTarget`). Default without plugin: plain folders
+  and notes.
+- **Panel contributions (`api.panels`)**: dock panels (`register` with optional `legacyIds`,
+  `isDockVisible`, `subscribeVisibility`), files-panel header buttons and alternate views
+  (`registerFilesView` with search sync), global "New item" dialog sections (`registerCreateSection`),
+  and empty-tab action sections (`registerEmptyTabSection`). Default without plugin: no extra buttons,
+  views, or create sections.
+- **Tab kinds & navigation (`api.tabKinds.register`)**: virtual or custom tab kinds with renderer
+  (`TabRenderHost`), tab-bar icon (`getTabIcon`), tab history Back/Forward resolution
+  (`resolveHistoryTarget`), and link resolution (`resolveLinkTarget`). Default without plugin: files
+  open normally; saved plugin tabs render `ModuleRequiredFallback`.
+- **Editor extensions & note-side decorations (`api.editorExtensions.register`)**: Tiptap extensions,
+  dynamic ProseMirror plugin bridges (`TiptapPluginBridge`), CodeMirror extensions (reconfigured via
+  `Compartment`), note-level React providers (`NoteProvider`), editor frames (`EditorFrame`), header
+  breadcrumb trails (`NoteTrail`), and hidden database property filters (`getHiddenDatabasePropertyIds`).
+  Default without plugin: plain text with no mention extension or dossier chrome.
+- **Commands, tasks & workspace events (`api.commands`, `api.tasks`, `api.workspaceEvents`)**: dock
+  commands with generic `activatePanel`/`openTab`, managed background tasks stopped on deactivate,
+  and vault path-move notifications (`onPathsMoved`).
+- **Settings (`ModuleDefinition.settings`)**: optional settings component rendered reactively in
+  Settings → Plugins.
 
 Each stage: tests first, `updates/upd_next.md`, maps updated, native check for stages 3–4
 (Tauri config/CSP/IPC changes).

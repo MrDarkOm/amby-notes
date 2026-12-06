@@ -4,6 +4,7 @@ import type { ActivityButton, PanelId, Side } from "./panel-registry"
 import {
   BASE_DEF_IDS,
   DEFAULT_MODULE_AVAILABILITY,
+  MODULE_REGISTRY,
   availableModuleIds,
   contributedDefIds,
   findModule,
@@ -12,7 +13,6 @@ import {
   type ModuleAvailability,
 } from "./modules"
 import { transitionModuleLifecycle } from "./module-lifecycle"
-import { useWorkshopPlacementStore, workshopPlacement } from "./creative/creative-placement-store"
 import {
   BUILTIN_PRESETS,
   DEFAULT_PRESET_ID,
@@ -46,6 +46,7 @@ import {
   isModuleInstalled,
   STANDARD_MODULES,
 } from "@/lib/modules"
+import { usePanelContributionsVersion } from "@/lib/modules/host/use-contributions"
 import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
 import {
   dismissPluginDownloadNotice,
@@ -97,18 +98,25 @@ export interface UsePresets {
   resetActivePreset: (ctx: ModuleContext) => Promise<boolean>
 }
 
+const CORE_PANEL_IDS = new Set<string>(["files", "archive", "info", "attachments"])
+const BUILTIN_MODULE_PANEL_IDS = new Set<string>(
+  MODULE_REGISTRY.filter((mod) => !mod.plugin).flatMap((mod) => mod.panels ?? []),
+)
+
 const sanitizeSide = (saved: Record<Side, PanelId | null>): Record<Side, PanelId | null> => {
-  // "search" is no longer a panel (now a spotlight action) — sanitize stale state.
-  // "creative" was the workshop's side panel before it became the desk action; a dock saved with
-  // it open now shows the workshop's tree panel. That panel exists only where the workshop is
-  // placed in the dock. Where it is a button of the file panel, the dock shows the file panel on
-  // the left and the info panel on the right (a file panel there would repeat the left one).
-  const inDock = workshopPlacement() === "dock"
+  // Sanitize stale or hidden panel IDs in saved layouts using the panel contribution registry:
+  // - "search" is no longer a panel (now a spotlight action).
+  // - Registered panels may declare `legacyIds` and dynamic `isDockVisible()`.
+  // - Built-in non-plugin panels are preserved while they activate; unknown/unregistered plugin
+  //   panels fall back to the side's default ("files" on left, "info" on right).
+  const panels = moduleHost?.panels
   const fix = (v: PanelId | null, fallback: PanelId): PanelId | null => {
+    if (v === null) return null
     if ((v as string) === "search") return fallback
-    if ((v as string) === "creative" || v === "creativeTree")
-      return inDock ? "creativeTree" : fallback
-    return v
+    const resolved = panels?.resolvePanelId(v) ?? null
+    if (resolved) return resolved.visible ? resolved.panelId : fallback
+    if (CORE_PANEL_IDS.has(v) || BUILTIN_MODULE_PANEL_IDS.has(v)) return v
+    return fallback
   }
   const left = fix(saved.left, "files")
   const right = fix(saved.right, "info")
@@ -168,14 +176,14 @@ export function usePresets(
     activeBySideRef.current = activeBySide
   }, [activeBySide])
 
-  // The workshop moved out of the dock (its setting changed): a dock showing it shows its usual panel.
-  const workshopPlace = useWorkshopPlacementStore((state) => state.placement)
+  // A contributed panel may leave the dock (e.g. its placement setting changed): sanitize at once.
+  const panelRegistryVersion = usePanelContributionsVersion()
   React.useEffect(() => {
     setActiveBySide((current) => {
       const next = sanitizeSide(current)
       return next.left === current.left && next.right === current.right ? current : next
     })
-  }, [workshopPlace])
+  }, [panelRegistryVersion])
 
   // Suppress persistence until the current (scope, vault) finishes hydrating, so
   // an async load never races a save that would clobber the file with stale state.
@@ -249,8 +257,9 @@ export function usePresets(
           ? mergeMissingButtons(layout.buttons, preset, storedModules)
           : visibleLayout({ ...preset, activeModules: storedModules }),
       )
-      setActiveBySide(sanitizeSide(layout.activeBySide ?? preset.activeBySide))
       await moduleHost.syncWithWorkspace(storedModules, vault)
+      if (cancelled) return
+      setActiveBySide(sanitizeSide(layout.activeBySide ?? preset.activeBySide))
       hydratedRef.current = true
       if (hasVault && isPackagedPluginInstall()) {
         const registryNeedsDownload = await getPluginIdsNeedingDownload()

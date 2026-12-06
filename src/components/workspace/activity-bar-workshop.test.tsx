@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import { moduleHost } from "@/lib/modules/host"
 import { ActivityBar } from "./activity-bar"
-import { CREATIVE_MODULE_DEFINITION } from "./creative/creative-module"
 import { dockShowsButton, useWorkshopPlacementStore } from "./creative/creative-placement-store"
 import type { ActivityButton } from "./panel-registry"
 
@@ -35,25 +34,14 @@ const DESK = "Мастерская"
 const TREE = "Дерево Мастерской"
 
 describe("the workshop's two dock buttons", () => {
-  const unregister: Array<() => void> = []
   beforeEach(async () => {
     await i18n.changeLanguage("ru")
-    CREATIVE_MODULE_DEFINITION.activate({
-      panels: {
-        register: (panel: Parameters<typeof moduleHost.panels.register>[0]) => {
-          unregister.push(moduleHost.panels.register(panel, "creative"))
-        },
-      },
-      commands: {
-        register: (command: Parameters<typeof moduleHost.commands.register>[0]) => {
-          unregister.push(moduleHost.commands.register(command, "creative"))
-        },
-      },
-    } as never)
+    await moduleHost.activateModule("amby.databases", "/vault")
+    await moduleHost.activateModule("amby.creative", "/vault")
   })
-  afterEach(() => {
+  afterEach(async () => {
     cleanup()
-    unregister.splice(0).forEach((undo) => undo())
+    await moduleHost.deactivateModule("amby.creative")
     useWorkshopPlacementStore.setState({ placement: "button" })
   })
 
@@ -92,8 +80,8 @@ describe("the workshop's two dock buttons", () => {
     expect(openWorkshop).toHaveBeenCalled()
   })
 
-  it("module off: neither button is registered", () => {
-    unregister.splice(0).forEach((undo) => undo())
+  it("module off: neither button is registered", async () => {
+    await moduleHost.deactivateModule("amby.creative")
     useWorkshopPlacementStore.setState({ placement: "dock" })
     bar()
     expect(screen.queryByRole("button", { name: DESK })).toBeNull()

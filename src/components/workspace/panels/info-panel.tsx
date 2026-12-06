@@ -14,8 +14,7 @@ import {
 } from "@/lib/storage"
 import type { PanelRenderProps } from "../panel-registry"
 import { createRelationTargetRow, usePropertyMutation } from "../database/use-property-mutation"
-import { textStoryOf } from "../creative/dossier/dossier-model"
-import { useProjectStore } from "../creative/project-store"
+import { useHiddenDatabasePropertyIds } from "@/lib/modules/host"
 import { useDatabaseStore } from "../database/database-store"
 import { useViewStateStore } from "../use-view-state-store"
 import { PanelHeader } from "./panel-header"
@@ -126,10 +125,7 @@ export function InfoPanel({
     noteContextState?.noteId === contextNoteId && noteContextState?.generation === vaultGeneration
       ? noteContextState.context
       : null
-  const creativeCatalog = useProjectStore((state) => state.catalog)
-  const hiddenFormatId = noteDatabaseContext
-    ? textStoryOf(creativeCatalog, noteDatabaseContext.databaseId)?.story.text?.properties.format
-    : null
+  const hiddenPropertyIds = useHiddenDatabasePropertyIds(noteDatabaseContext?.databaseId ?? null)
   const setNoteDatabaseContext = React.useCallback(
     (next: React.SetStateAction<DatabaseNoteContext | null>) => {
       setNoteContextState((previous) => {
@@ -357,11 +353,11 @@ export function InfoPanel({
       const context = noteDatabaseContext
       if (!context || context.locked) return
       const propertyIds = [...visibleIds]
-      const formatIndex = context.properties.findIndex(
-        (property) => property.propertyId === hiddenFormatId,
-      )
-      if (formatIndex !== -1)
-        propertyIds.splice(formatIndex, 0, context.properties[formatIndex].propertyId)
+      context.properties.forEach((property, index) => {
+        if (hiddenPropertyIds.has(property.propertyId)) {
+          propertyIds.splice(Math.min(index, propertyIds.length), 0, property.propertyId)
+        }
+      })
       const propertyById = new Map(
         context.properties.map((property) => [property.propertyId, property]),
       )
@@ -399,7 +395,7 @@ export function InfoPanel({
       }
     },
     [
-      hiddenFormatId,
+      hiddenPropertyIds,
       invalidateDatabaseHosts,
       noteDatabaseContext,
       refreshDatabaseCatalog,
@@ -443,7 +439,7 @@ export function InfoPanel({
 
   const noteDatabaseOrder = useMotionPropertyOrder(
     noteDatabaseContext?.properties
-      .filter((property) => property.propertyId !== hiddenFormatId)
+      .filter((property) => !hiddenPropertyIds.has(property.propertyId))
       .map((property) => property.propertyId) ?? [],
     persistNoteDatabaseOrder,
   )

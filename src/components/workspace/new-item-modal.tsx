@@ -1,11 +1,9 @@
 "use client"
 
 import {
-  BookMarked,
   Calendar,
   ChevronDown,
   Database,
-  Feather,
   FileText,
   Files,
   FolderPlus,
@@ -20,8 +18,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import type { CreateChoice } from "./creative/chooser-options"
-import { useCreativeNavStore } from "./creative/creative-nav-store"
+import { useCreateSections } from "@/lib/modules/host"
 
 interface NewItemModalProps {
   open: boolean
@@ -38,7 +35,6 @@ interface NewItemModalProps {
   canCreateDatabase?: boolean
   canvasEnabled?: boolean
   sketchEnabled?: boolean
-  creativeEnabled?: boolean
 }
 
 const SURFACE =
@@ -61,17 +57,12 @@ export function NewItemModal({
   canCreateDatabase = false,
   canvasEnabled = true,
   sketchEnabled = true,
-  creativeEnabled = false,
 }: NewItemModalProps) {
   const { t } = useTranslation()
-  const creativeOptions = useCreativeNavStore((state) => state.chooserOptions)
+  const createSections = useCreateSections()
   const run = (action: () => void) => {
     onClose()
     action()
-  }
-  const runCreative = (choice: CreateChoice) => {
-    onClose()
-    useCreativeNavStore.getState().requestChoice(choice)
   }
   // What a switched-off module would create is not offered at all.
   const items = [
@@ -107,15 +98,6 @@ export function NewItemModal({
         }
       : null,
   ].filter((kind) => kind !== null)
-
-  const referenceOptions = creativeEnabled
-    ? creativeOptions.filter((option) => option.group === "reference")
-    : []
-  const directCreativeOptions = creativeEnabled
-    ? creativeOptions.filter((option) => option.group !== "reference")
-    : []
-  const creativeTileCount = (referenceOptions.length > 0 ? 1 : 0) + directCreativeOptions.length
-  const creativeColumns = Math.max(1, Math.min(4, creativeTileCount))
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -173,69 +155,93 @@ export function NewItemModal({
             </div>
           )}
 
-          {creativeTileCount > 0 && (
-            <div className="flex flex-col gap-2 border-t border-border/70 pt-3">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Feather className="size-3.5 shrink-0" />
-                <span>{t("filesPanel.sectionWorkshop")}</span>
-              </div>
-              <div
-                className="grid gap-2"
-                style={{ gridTemplateColumns: `repeat(${creativeColumns}, minmax(0, 1fr))` }}
-              >
-                {directCreativeOptions.map(({ value, icon: Icon, title, hint }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-label={title}
-                    title={hint}
-                    data-new-item={`creative:${value}`}
-                    onClick={() => runCreative(value)}
-                    className={TILE}
-                  >
-                    <Icon className="size-4 shrink-0" />
-                    <span className="line-clamp-2 max-w-full text-xs font-medium leading-tight text-foreground">
-                      {title}
-                    </span>
-                  </button>
-                ))}
-                {referenceOptions.length > 0 && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        data-new-item="creative:reference"
-                        title={t("newItem.referenceItem")}
-                        className={TILE}
-                      >
-                        <BookMarked className="size-4 shrink-0" />
-                        <span className="flex max-w-full items-center gap-0.5 text-xs font-medium leading-tight text-foreground">
-                          <span className="line-clamp-2">{t("newItem.referenceItem")}</span>
-                          <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
-                        </span>
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align="end"
-                      className="w-56 border-border bg-popover text-foreground"
+          {createSections.map((section) => {
+            const options = section.getOptions()
+            if (options.length === 0) return null
+            const dropdownGroups = section.dropdownGroups ?? {}
+            const directOptions = options.filter(
+              (option) => !option.group || !(option.group in dropdownGroups),
+            )
+            const groupedEntries = Object.entries(dropdownGroups)
+              .map(([groupKey, meta]) => ({
+                groupKey,
+                meta,
+                items: options.filter((option) => option.group === groupKey),
+              }))
+              .filter((entry) => entry.items.length > 0)
+            const tileCount = directOptions.length + groupedEntries.length
+            if (tileCount === 0) return null
+            const columns = Math.max(1, Math.min(4, tileCount))
+            const SectionIcon = section.icon
+
+            return (
+              <div key={section.id} className="flex flex-col gap-2 border-t border-border/70 pt-3">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <SectionIcon className="size-3.5 shrink-0" />
+                  <span>{t(section.titleKey)}</span>
+                </div>
+                <div
+                  className="grid gap-2"
+                  style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+                >
+                  {directOptions.map(({ id, dataId, icon: Icon, title, hint, onSelect }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-label={title}
+                      title={hint}
+                      data-new-item={dataId ?? `${section.id}:${id}`}
+                      onClick={() => run(onSelect)}
+                      className={TILE}
                     >
-                      {referenceOptions.map(({ value, icon: Icon, title, hint }) => (
-                        <DropdownMenuItem
-                          key={value}
-                          title={hint}
-                          className="flex items-center gap-2 text-[13px]"
-                          onSelect={() => runCreative(value)}
+                      <Icon className="size-4 shrink-0" />
+                      <span className="line-clamp-2 max-w-full text-xs font-medium leading-tight text-foreground">
+                        {title}
+                      </span>
+                    </button>
+                  ))}
+                  {groupedEntries.map(({ groupKey, meta, items: groupItems }) => {
+                    const GroupIcon = meta.icon
+                    const groupLabel = t(meta.labelKey)
+                    return (
+                      <DropdownMenu key={groupKey}>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            data-new-item={meta.dataId ?? `${section.id}:${groupKey}`}
+                            title={groupLabel}
+                            className={TILE}
+                          >
+                            <GroupIcon className="size-4 shrink-0" />
+                            <span className="flex max-w-full items-center gap-0.5 text-xs font-medium leading-tight text-foreground">
+                              <span className="line-clamp-2">{groupLabel}</span>
+                              <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
+                            </span>
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          align="end"
+                          className="w-56 border-border bg-popover text-foreground"
                         >
-                          <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                          <span className="truncate">{title}</span>
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
+                          {groupItems.map(({ id, icon: Icon, title, hint, onSelect }) => (
+                            <DropdownMenuItem
+                              key={id}
+                              title={hint}
+                              className="flex items-center gap-2 text-[13px]"
+                              onSelect={() => run(onSelect)}
+                            >
+                              <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                              <span className="truncate">{title}</span>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            )
+          })}
         </div>
       </DialogContent>
     </Dialog>

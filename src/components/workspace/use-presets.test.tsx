@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { renderHook, waitFor, act } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import "@/lib/i18n"
+import { moduleHost as realModuleHost } from "@/lib/modules/host"
 import { usePresets } from "./use-presets"
 import { useWorkshopPlacementStore } from "./creative/creative-placement-store"
 import * as config from "./app-config"
@@ -16,12 +17,17 @@ vi.mock("./app-config", async (original) => ({
   saveWorkspaceActivePreset: vi.fn().mockResolvedValue(undefined),
   saveWorkspaceConfigPatch: vi.fn().mockResolvedValue(undefined),
 }))
-vi.mock("@/lib/modules", async (original) => ({
-  ...(await original<typeof import("@/lib/modules")>()),
-  getInstalledModuleIds: vi.fn(),
-  isModuleInstalled: vi.fn().mockResolvedValue(true),
-  moduleHost: { syncWithWorkspace: vi.fn().mockResolvedValue(undefined) },
-}))
+vi.mock("@/lib/modules", async (original) => {
+  const actual = await original<typeof import("@/lib/modules")>()
+  return {
+    ...actual,
+    getInstalledModuleIds: vi.fn(),
+    isModuleInstalled: vi.fn().mockResolvedValue(true),
+    moduleHost: Object.assign(Object.create(actual.moduleHost), {
+      syncWithWorkspace: vi.fn().mockResolvedValue(undefined),
+    }),
+  }
+})
 
 import * as modules from "@/lib/modules"
 
@@ -52,6 +58,10 @@ beforeEach(() => {
   vi.mocked(modules.isModuleInstalled).mockResolvedValue(true)
   vi.mocked(config.loadSettings).mockResolvedValue({ panelScope: "global" } as never)
   vi.mocked(modules.getInstalledModuleIds).mockResolvedValue(everything)
+})
+
+afterEach(async () => {
+  await realModuleHost.deactivateModule("amby.creative")
 })
 
 describe("usePresets", () => {
@@ -136,6 +146,8 @@ describe("usePresets", () => {
 
   it('maps a saved "creative" side panel to the tree panel in the dock placement', async () => {
     useWorkshopPlacementStore.setState({ placement: "dock" })
+    await realModuleHost.activateModule("amby.databases", "/vault")
+    await realModuleHost.activateModule("amby.creative", "/vault")
     try {
       vi.mocked(config.loadLayout).mockResolvedValue({
         activePresetId: "standard",
@@ -169,6 +181,8 @@ describe("usePresets", () => {
 
   it("keeps the tree panel in the dock where the workshop lives there", async () => {
     useWorkshopPlacementStore.setState({ placement: "dock" })
+    await realModuleHost.activateModule("amby.databases", "/vault")
+    await realModuleHost.activateModule("amby.creative", "/vault")
     try {
       vi.mocked(config.loadLayout).mockResolvedValue({
         activePresetId: "standard",

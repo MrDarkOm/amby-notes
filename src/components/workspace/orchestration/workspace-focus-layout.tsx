@@ -19,9 +19,7 @@ import {
   CreativePluginRequiredFallback,
   ModuleRequiredFallback,
 } from "../editor/module-required-fallback"
-import { useCreativeSurfacesStore } from "@/lib/modules/host/creative-surfaces"
-import { DEV_CREATIVE_SURFACES } from "@/lib/modules/host/dev-creative-source"
-import { useIsModuleFailed } from "@/lib/modules/host/module-host"
+import { useIsModuleFailed, useTabKind } from "@/lib/modules/host"
 import { motionTransitions } from "@/lib/motion-config"
 import { WorkspaceOverlays } from "./workspace-overlays"
 import { useTabsStore } from "../use-tabs-store"
@@ -45,7 +43,7 @@ interface WorkspaceFocusLayoutProps {
   canGoForward: boolean
   setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
   creativeEnabled: boolean
-  renderCreativeProject: (targetTab?: Tab | null, paneId?: string) => React.JSX.Element | null
+  renderContributedTab: (targetTab?: Tab | null, paneId?: string) => React.ReactNode
   activeFolder: TreeItem | null
   handleNewFileIn: (
     parentId: string | null,
@@ -126,7 +124,7 @@ export function WorkspaceFocusLayout({
   canGoForward,
   setModuleEnabled,
   creativeEnabled,
-  renderCreativeProject,
+  renderContributedTab,
   activeFolder,
   handleNewFileIn,
   handleNewFolderIn,
@@ -163,9 +161,7 @@ export function WorkspaceFocusLayout({
   // What the layout shows depends on the active tab and the open vault; it reads them itself.
   const activeTab = useTabsStore((s) => s.tabs.find((tab) => tab.key === s.activeTabKey) ?? null)
   const vault = useVaultStore((s) => s.vault) ?? ""
-  const hasCreativeProjectPage =
-    useCreativeSurfacesStore((state) => state.ProjectPage !== null) ||
-    Boolean(DEV_CREATIVE_SURFACES?.ProjectPage)
+  const activeContributedTab = useTabKind(activeTab?.kind)
   const creativeFailed = useIsModuleFailed("amby.creative")
   return (
     <div
@@ -210,20 +206,18 @@ export function WorkspaceFocusLayout({
             }}
           />
         )
+      ) : activeContributedTab && activeTab ? (
+        <SurfaceSuspense scope={activeTab.kind} resetKey={activeTab.fileId}>
+          <div
+            className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
+            style={{ boxShadow: "var(--note-surface-shadow)" }}
+          >
+            {renderContributedTab()}
+          </div>
+        </SurfaceSuspense>
       ) : activeTab?.kind === "creative" ? (
         creativeEnabled && !creativeFailed ? (
-          hasCreativeProjectPage ? (
-            <SurfaceSuspense scope="creative" resetKey={activeTab?.fileId}>
-              <div
-                className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
-                style={{ boxShadow: "var(--note-surface-shadow)" }}
-              >
-                {renderCreativeProject()}
-              </div>
-            </SurfaceSuspense>
-          ) : (
-            <LazyEditorFallback />
-          )
+          <LazyEditorFallback />
         ) : (
           <CreativePluginRequiredFallback
             vault={vault}

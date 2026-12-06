@@ -105,7 +105,23 @@ export const useCreativeNavStore = create<CreativeNavState>((set) => ({
   requestCreate: (createRequest) => set({ createRequest }),
   clearCreateRequest: () => set({ createRequest: null }),
   chooserOptions: [],
-  setChooserOptions: (chooserOptions) => set({ chooserOptions }),
+  setChooserOptions: (chooserOptions) =>
+    set((state) => {
+      if (
+        state.chooserOptions.length === chooserOptions.length &&
+        state.chooserOptions.every(
+          (entry, index) =>
+            entry.value === chooserOptions[index].value &&
+            entry.title === chooserOptions[index].title &&
+            entry.hint === chooserOptions[index].hint &&
+            entry.group === chooserOptions[index].group &&
+            entry.icon === chooserOptions[index].icon,
+        )
+      ) {
+        return state
+      }
+      return { chooserOptions }
+    }),
   choiceRequest: null,
   requestChoice: (choiceRequest) => set({ choiceRequest }),
   clearChoiceRequest: () => set({ choiceRequest: null }),

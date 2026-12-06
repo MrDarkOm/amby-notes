@@ -9,8 +9,7 @@ import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 
 import { HeadingHintsContext } from "../editor/heading-hints-context"
 import { headingHintsKey, headingHintsPlugin } from "./heading-hints"
-import { EntityNamesContext } from "../editor/entity-names-context"
-import { entityNamesKey, entityNamesPlugin } from "./entity-names"
+import { moduleHost, useEditorExtensions } from "@/lib/modules/host"
 import { NotePageControls, type NotePagesSource } from "./note-page-controls"
 import { appendMissingHeadings, revealNotePageAt } from "./note-pages"
 import { buildExtensions } from "./extensions"
@@ -206,12 +205,15 @@ export function TiptapEditor({
     callbacksRef.current = { onTagClick, onWikiLinkClick, resolveWikiLinkTarget }
   }, [onTagClick, onWikiLinkClick, resolveWikiLinkTarget])
 
+  const editorExtensionContributions = useEditorExtensions()
   const extensions = React.useMemo(
-    () =>
-      buildExtensions({
+    () => [
+      ...buildExtensions({
         placeholder,
         callbacks: callbacksRef,
       }),
+      ...moduleHost.editorExtensions.getTiptapExtensions(),
+    ],
     // placeholder is effectively static per mount; callbacks flow through the ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -378,16 +380,6 @@ export function TiptapEditor({
       if (!editor.isDestroyed) editor.unregisterPlugin(headingHintsKey)
     }
   }, [editor, headingHints])
-
-  const entityNames = React.useContext(EntityNamesContext)
-  React.useEffect(() => {
-    if (!editor || editor.isDestroyed || !entityNames) return
-    editor.registerPlugin(entityNamesPlugin(entityNames))
-    return () => {
-      if (!editor.isDestroyed) editor.unregisterPlugin(entityNamesKey)
-      entityNames.onHover(null, null)
-    }
-  }, [editor, entityNames])
 
   React.useEffect(() => {
     const onContextMenu = (event: Event) => {
@@ -1007,6 +999,13 @@ export function TiptapEditor({
       )}
       {editor && editable && <InlineSuggestPanel editor={editor} />}
       {editor && editable && !isReadOnly && <TableControls editor={editor} />}
+      {editor &&
+        !editor.isDestroyed &&
+        editorExtensionContributions.map((contribution) =>
+          contribution.TiptapPluginBridge ? (
+            <contribution.TiptapPluginBridge key={contribution.id} editor={editor} />
+          ) : null,
+        )}
       {editor && editable && slashState?.open && slashState.range && slashAnchor && (
         <BlockInsertPanel
           editor={editor}

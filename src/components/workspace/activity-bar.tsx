@@ -51,7 +51,7 @@ import {
 import { type ActivityButton, type ButtonDef, type PanelId, type Side } from "./panel-registry"
 import { findButtonDef, buttonsForSide } from "./panel-definitions"
 import { canHideButton } from "./activity-buttons"
-import { dockShowsButton, useWorkshopPlacementStore } from "./creative/creative-placement-store"
+import { moduleHost, usePanelContributionsVersion } from "@/lib/modules/host"
 import {
   settingsLabelKeyForActivityButton,
   settingsTargetForActivityButton,
@@ -145,11 +145,10 @@ export function ActivityBar({
   const stackOpen = useNoticesStackStore((state) => state.isOpen)
   const [isAutoHideHover, setIsAutoHideHover] = React.useState(false)
   const isExpanded = pinned || autoHideReveal || isAutoHideHover
-  // Where the workshop is a button of the file panel the dock has none: the saved entry stays in
-  // the layout and returns in its place when the workshop moves back to the dock.
-  const workshopPlacement = useWorkshopPlacementStore((state) => state.placement)
+  // Subscribe to panel registry changes (e.g. a plugin toggling whether its panel lives in the dock).
+  usePanelContributionsVersion()
   const sideButtons = buttonsForSide(buttons, side).filter((button) =>
-    dockShowsButton(button.defId, workshopPlacement),
+    moduleHost.panels.isDockVisible(button.defId),
   )
   // Every zone keeps its hidden buttons: its menu lists them so they can be shown again.
   const zoneButtons = (zone: ActivityZone) =>

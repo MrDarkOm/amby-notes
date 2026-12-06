@@ -3,12 +3,15 @@
  *
  * Exposing these namespace objects on one global host object guarantees that a dynamically
  * imported package shares the exact same runtime instances as the host application (one React,
- * one ReactDOM, one i18next, one Zustand store per store, one React Context per context).
+ * one ReactDOM, one i18next, one Zustand store per host store, one ProseMirror runtime).
  *
+ * Workshop-owned stores live strictly inside the plugin package and are NOT shared from the host.
  * `shared-modules.test.ts` checks this map against every non-test external value import in
  * `src/components/workspace/creative/**` so it cannot silently drift.
  */
 import * as m_tauri_event from "@tauri-apps/api/event"
+import * as m_tiptap_pm_state from "@tiptap/pm/state"
+import * as m_tiptap_pm_view from "@tiptap/pm/view"
 import * as m_lucide_react from "lucide-react"
 import * as m_motion_react from "motion/react"
 import * as m_react from "react"
@@ -27,10 +30,6 @@ import * as m_ui_input from "@/components/ui/input"
 import * as m_ui_switch from "@/components/ui/switch"
 
 import * as m_ws_app_config from "@/components/workspace/app-config"
-import * as m_creative_nav_store from "@/components/workspace/creative/creative-nav-store"
-import * as m_creative_placement_store from "@/components/workspace/creative/creative-placement-store"
-import * as m_creative_settings_store from "@/components/workspace/creative/creative-settings-store"
-import * as m_creative_project_store from "@/components/workspace/creative/project-store"
 import * as m_db_cell from "@/components/workspace/database/database-cell"
 import * as m_db_store from "@/components/workspace/database/database-store"
 import * as m_db_icon_picker_button from "@/components/workspace/database/icon-picker-button"
@@ -43,7 +42,6 @@ import * as m_db_property_value from "@/components/workspace/database/property-v
 import * as m_db_row_order from "@/components/workspace/database/row-order"
 import * as m_db_value_format from "@/components/workspace/database/value-format"
 import * as m_db_view_config from "@/components/workspace/database/view-config"
-import * as m_editor_entity_names_ctx from "@/components/workspace/editor/entity-names-context"
 import * as m_editor_heading_hints_ctx from "@/components/workspace/editor/heading-hints-context"
 import * as m_editor_note_pages_ctx from "@/components/workspace/editor/note-pages-context"
 import * as m_ws_icon_value from "@/components/workspace/icon-value"
@@ -66,9 +64,9 @@ import * as m_ws_mutations from "@/components/workspace/workspace-mutations"
 import * as m_ws_tree_utils from "@/components/workspace/workspace-tree-utils"
 
 import * as m_lib_async_disposable from "@/lib/async-disposable"
+import * as m_lib_i18n from "@/lib/i18n"
 import * as m_lib_keyboard from "@/lib/keyboard"
 import * as m_lib_logger from "@/lib/logger"
-import * as m_lib_creative_surfaces from "@/lib/modules/host/creative-surfaces"
 import * as m_lib_motion from "@/lib/motion"
 import * as m_lib_motion_config from "@/lib/motion-config"
 import * as m_lib_operation_errors from "@/lib/operation-errors"
@@ -92,10 +90,6 @@ export const SHARED_MODULES: Readonly<Record<string, Record<string, unknown>>> =
   "@/components/ui/input": m_ui_input,
   "@/components/ui/switch": m_ui_switch,
   "@/components/workspace/app-config": m_ws_app_config,
-  "@/components/workspace/creative/creative-nav-store": m_creative_nav_store,
-  "@/components/workspace/creative/creative-placement-store": m_creative_placement_store,
-  "@/components/workspace/creative/creative-settings-store": m_creative_settings_store,
-  "@/components/workspace/creative/project-store": m_creative_project_store,
   "@/components/workspace/database/database-cell": m_db_cell,
   "@/components/workspace/database/database-store": m_db_store,
   "@/components/workspace/database/icon-picker-button": m_db_icon_picker_button,
@@ -108,7 +102,6 @@ export const SHARED_MODULES: Readonly<Record<string, Record<string, unknown>>> =
   "@/components/workspace/database/row-order": m_db_row_order,
   "@/components/workspace/database/value-format": m_db_value_format,
   "@/components/workspace/database/view-config": m_db_view_config,
-  "@/components/workspace/editor/entity-names-context": m_editor_entity_names_ctx,
   "@/components/workspace/editor/heading-hints-context": m_editor_heading_hints_ctx,
   "@/components/workspace/editor/note-pages-context": m_editor_note_pages_ctx,
   "@/components/workspace/icon-value": m_ws_icon_value,
@@ -130,9 +123,9 @@ export const SHARED_MODULES: Readonly<Record<string, Record<string, unknown>>> =
   "@/components/workspace/workspace-mutations": m_ws_mutations,
   "@/components/workspace/workspace-tree-utils": m_ws_tree_utils,
   "@/lib/async-disposable": m_lib_async_disposable,
+  "@/lib/i18n": m_lib_i18n,
   "@/lib/keyboard": m_lib_keyboard,
   "@/lib/logger": m_lib_logger,
-  "@/lib/modules/host/creative-surfaces": m_lib_creative_surfaces,
   "@/lib/motion": m_lib_motion,
   "@/lib/motion-config": m_lib_motion_config,
   "@/lib/operation-errors": m_lib_operation_errors,
@@ -144,6 +137,8 @@ export const SHARED_MODULES: Readonly<Record<string, Record<string, unknown>>> =
   "@/locales/resources": m_locales_resources,
   "@/themes/palettes": m_themes_palettes,
   "@tauri-apps/api/event": m_tauri_event,
+  "@tiptap/pm/state": m_tiptap_pm_state,
+  "@tiptap/pm/view": m_tiptap_pm_view,
   "lucide-react": m_lucide_react,
   "motion/react": m_motion_react,
   react: m_react,

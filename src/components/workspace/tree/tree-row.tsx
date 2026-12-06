@@ -48,6 +48,8 @@ import { treeItemHasChildren, type AttachableLayer, type TreeNodeProps } from ".
 import { isEnterKey } from "@/lib/keyboard"
 import { useNoteModulesStore } from "../note-modules/note-modules-store"
 import { treeItemLayers } from "../workspace-tree-utils"
+import { useVaultStore } from "../use-vault-store"
+import { useTreeContextMenuItems } from "@/lib/modules/host"
 
 export const TreeNode = React.memo(
   function TreeNode({
@@ -92,6 +94,8 @@ export const TreeNode = React.memo(
     sketchEnabled = true,
   }: TreeNodeProps) {
     const { t } = useTranslation()
+    const vault = useVaultStore((state) => state.vault)
+    const contributedMenuItems = useTreeContextMenuItems(item, vault)
     const templatesEnabled = useNoteModulesStore((state) => state.templatesEnabled)
     const showTemplateDialog = useNoteModulesStore((state) => state.show)
     const [pendingAttach, setPendingAttach] = React.useState<AttachableLayer | null>(null)
@@ -537,6 +541,24 @@ export const TreeNode = React.memo(
               <Trash2 className="size-3.5" />
               {t("tree.delete")}
             </ContextMenuItem>
+          </>
+        )}
+        {!isMultiSelection && contributedMenuItems.length > 0 && (
+          <>
+            <ContextMenuSeparator />
+            {contributedMenuItems.map((entry) => {
+              const Icon = entry.icon
+              return (
+                <ContextMenuItem
+                  key={entry.id}
+                  className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                  onSelect={() => entry.onSelect(item)}
+                >
+                  {Icon && <Icon className="size-3.5 text-muted-foreground" />}
+                  {entry.label}
+                </ContextMenuItem>
+              )
+            })}
           </>
         )}
       </ContextMenuContent>

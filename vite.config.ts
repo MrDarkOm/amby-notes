@@ -71,7 +71,7 @@ function excludeDevCreativeInBuild() {
     },
     load(id: string) {
       if (id === PROD_CREATIVE_VIRTUAL_ID) {
-        return "export const DEV_CREATIVE_MODULE_DEFINITION = null;\nexport const DEV_CREATIVE_SURFACES = null;\n"
+        return "export const DEV_CREATIVE_MODULE_DEFINITION = null;\n"
       }
       return null
     },

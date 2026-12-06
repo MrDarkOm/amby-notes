@@ -40,7 +40,6 @@ export function GlobalCreateDialogs({ props }: { props: PanelRenderProps }) {
     databaseRuntimeEnabled,
     canvasEnabled = true,
     sketchEnabled = true,
-    creativeEnabled = false,
   } = props
 
   const canCreateDatabase = Boolean(databaseRuntimeEnabled ?? canCreateDatabaseLayer)
@@ -159,7 +158,6 @@ export function GlobalCreateDialogs({ props }: { props: PanelRenderProps }) {
         canCreateDatabase={canCreateDatabase}
         canvasEnabled={canvasEnabled}
         sketchEnabled={sketchEnabled}
-        creativeEnabled={creativeEnabled}
       />
 
       <Dialog open={databaseDialogOpen} onOpenChange={setDatabaseDialogOpen}>

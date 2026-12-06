@@ -1,7 +1,7 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
-import { findNameRanges } from "../creative/dossier/mention-model"
+import { findNameRanges } from "./mention-model"
 
 export const entityNamesKey = new PluginKey<DecorationSet>("entityNames")
 

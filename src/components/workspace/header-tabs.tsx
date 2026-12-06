@@ -27,7 +27,6 @@ import {
   Plus,
   Star,
   X,
-  type LucideIcon,
 } from "lucide-react"
 
 export type WindowControlsSide = "left" | "right" | "none"
@@ -85,7 +84,7 @@ export interface HeaderTab {
   title: string
   icon?: string
   /** A vector icon shown instead of `icon`; set when the tab has no emoji of its own. */
-  Icon?: LucideIcon
+  Icon?: React.ComponentType<{ className?: string }>
 }
 
 function tabEmoji(icon?: string) {
