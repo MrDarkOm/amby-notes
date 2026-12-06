@@ -506,7 +506,7 @@ export function normalizeAppPreferences(
   const fontScale = oneOf<FontScale>(d.fontScale, ["sm", "md", "lg"], DEFAULT_PREFS.fontScale)
   return {
     // Migrate pre-prefs `defaultTheme` if no explicit theme was stored yet.
-    theme: isThemeId(migratedTheme) || migratedTheme === "system" ? migratedTheme : "dark",
+    theme: isThemeId(migratedTheme) ? migratedTheme : "dark",
     accent: oneOf<AccentId>(d.accent, ACCENTS, DEFAULT_PREFS.accent),
     fontScale,
     // Settings saved before the percent slider keep the size their three-step value stood for.

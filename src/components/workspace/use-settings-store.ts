@@ -13,6 +13,7 @@ import {
   EDITOR_CONTENT_WIDTH,
   EDITOR_FONT_SIZE,
   THEME_TOKENS,
+  resolveThemePalette,
   themeById,
   type ThemeDefinition,
 } from "@/lib/themes"
@@ -148,7 +149,9 @@ export function useApplyPreferences(): boolean {
   const themes = useSettingsStore((s) => s.themes)
   const hydrated = useSettingsStore((s) => s.hydrated)
   const [applied, setApplied] = React.useState(false)
-  const { setTheme } = useTheme()
+  const { setTheme, systemTheme } = useTheme()
+  const theme = themeById(prefs.theme, themes)
+  const palette = resolveThemePalette(theme, systemTheme)
 
   React.useEffect(() => {
     void useSettingsStore.getState().hydrate()
@@ -186,19 +189,19 @@ export function useApplyPreferences(): boolean {
     root.style.setProperty("--app-font-scale", String(prefs.fontSize / 100))
     root.style.setProperty("--editor-font-size", EDITOR_FONT_SIZE)
     root.style.setProperty("--content-max-width", EDITOR_CONTENT_WIDTH[prefs.editor.contentWidth])
-    const theme = themeById(prefs.theme, themes)
     setTheme(theme.mode)
     root.dataset.ambyTheme = theme.id
     // Remove a previously selected theme before applying the next one. Theme
     // tokens are a strict allow-list, so an imported file cannot affect layout
     // or load remote content through arbitrary CSS.
     for (const token of THEME_TOKENS) root.style.removeProperty(token)
-    for (const [token, value] of Object.entries(theme.tokens)) root.style.setProperty(token, value)
+    for (const [token, value] of Object.entries(palette.tokens))
+      root.style.setProperty(token, value)
     // Keep the early bootstrap in sync so a Vite/Tauri full reload starts in
     // the same light/dark mode instead of exposing an unstyled white canvas.
     try {
       localStorage.setItem("amby:theme-mode", theme.mode)
-      localStorage.setItem("amby:theme-background", theme.tokens["--background"] ?? "")
+      localStorage.setItem("amby:theme-background", palette.tokens["--background"] ?? "")
       localStorage.setItem("theme", theme.mode)
     } catch {
       // Storage can be unavailable in restricted browser contexts.
@@ -211,7 +214,7 @@ export function useApplyPreferences(): boolean {
     return () => {
       cancelled = true
     }
-  }, [hydrated, prefs, setTheme, themes])
+  }, [hydrated, palette, prefs, setTheme, theme])
 
   return hydrated && applied
 }

@@ -94,6 +94,24 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     expect(session.tabs).toEqual([])
   })
 
+  it.each([
+    "light",
+    "dark",
+    "system",
+    "catppuccin-light",
+    "catppuccin",
+    "catppuccin:system",
+    "gruvbox-light",
+    "gruvbox",
+    "gruvbox:system",
+  ])("keeps the saved theme ID %s in global and vault settings", async (theme) => {
+    await saveSettingsPatch({ prefs: { ...DEFAULT_PREFS, theme } })
+    await saveWorkspaceConfigPatch({ theme })
+
+    expect((await loadSettings()).prefs.theme).toBe(theme)
+    expect((await loadWorkspaceConfig()).theme).toBe(theme)
+  })
+
   it("reads the font size in percent, from the earlier three sizes when it is missing", async () => {
     store.set("amby:g:" + SETTINGS_FILE, JSON.stringify({ prefs: { fontScale: "lg" } }))
     expect((await loadSettings()).prefs).toMatchObject({ fontScale: "lg", fontSize: 113 })

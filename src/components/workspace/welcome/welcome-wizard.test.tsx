@@ -79,10 +79,15 @@ describe("welcome wizard", () => {
     expect(setPrefs).toHaveBeenCalledWith({ theme: "dark" })
     fireEvent.click(screen.getByRole("radio", { name: "Teal" }))
     expect(setPrefs).toHaveBeenCalledWith({ accent: "teal" })
-    // Catppuccin has no "match the system" variant: the mode keeps dark.
     fireEvent.click(screen.getByRole("radio", { name: "Catppuccin" }))
     expect(setPrefs).toHaveBeenCalledWith({ theme: "catppuccin" })
-    expect(screen.queryByRole("radio", { name: "Match the system" })).toBeNull()
+    fireEvent.click(screen.getByRole("radio", { name: "Match the system" }))
+    expect(setPrefs).toHaveBeenLastCalledWith({ theme: "catppuccin:system" })
+    fireEvent.click(screen.getByRole("radio", { name: "Material Gruvbox" }))
+    expect(setPrefs).toHaveBeenLastCalledWith({ theme: "gruvbox:system" })
+    expect(
+      screen.getByRole("radio", { name: "Match the system" }).getAttribute("aria-checked"),
+    ).toBe("true")
     fireEvent.click(button("Next"))
 
     expect(screen.getByRole("heading", { name: "Sync" })).toBeTruthy()

@@ -103,7 +103,16 @@ export interface ThemeDefinition {
 }
 
 export interface BuiltinTheme {
-  id: "dark" | "light" | "system" | "catppuccin" | "catppuccin-light" | "gruvbox" | "gruvbox-light"
+  id:
+    | "dark"
+    | "light"
+    | "system"
+    | "catppuccin"
+    | "catppuccin-light"
+    | "catppuccin:system"
+    | "gruvbox"
+    | "gruvbox-light"
+    | "gruvbox:system"
   name: string
   mode: ThemeMode | "system"
   builtin: true
@@ -114,6 +123,8 @@ export const BUILTIN_THEMES: BuiltinTheme[] = [
   { id: "dark", name: "Dark", mode: "dark", builtin: true, tokens: {} },
   { id: "light", name: "Light", mode: "light", builtin: true, tokens: {} },
   { id: "system", name: "System", mode: "system", builtin: true, tokens: {} },
+  { id: "catppuccin:system", name: "Catppuccin", mode: "system", builtin: true, tokens: {} },
+  { id: "gruvbox:system", name: "Material Gruvbox", mode: "system", builtin: true, tokens: {} },
   {
     id: "catppuccin",
     name: "Catppuccin",
@@ -419,8 +430,14 @@ export interface BuiltinThemeFamily {
 /** Built-in palettes grouped by family for the two-level theme picker. */
 export const BUILTIN_THEME_FAMILIES: BuiltinThemeFamily[] = [
   { id: "amby", variants: { light: "light", dark: "dark", system: "system" } },
-  { id: "catppuccin", variants: { light: "catppuccin-light", dark: "catppuccin" } },
-  { id: "gruvbox", variants: { light: "gruvbox-light", dark: "gruvbox" } },
+  {
+    id: "catppuccin",
+    variants: { light: "catppuccin-light", dark: "catppuccin", system: "catppuccin:system" },
+  },
+  {
+    id: "gruvbox",
+    variants: { light: "gruvbox-light", dark: "gruvbox", system: "gruvbox:system" },
+  },
 ]
 
 export function builtinThemeFamilyForId(id: string): BuiltinThemeFamily | undefined {
@@ -439,11 +456,15 @@ export function migrateThemeId(id: string): string {
   return LEGACY_THEME_IDS[id] ?? id
 }
 
-const idPattern = /^[a-z0-9][a-z0-9-]{0,63}$/u
+const portableIdPattern = /^[a-z0-9][a-z0-9-]{0,63}$/u
 const forbiddenCss = /(?:url\s*\(|@import|expression\s*\(|javascript:|[;{}])/iu
 
 export function isThemeId(value: unknown): value is string {
-  return typeof value === "string" && idPattern.test(value)
+  // Family system IDs use a colon so existing portable theme IDs cannot collide.
+  return (
+    typeof value === "string" &&
+    (portableIdPattern.test(value) || BUILTIN_THEMES.some((theme) => theme.id === value))
+  )
 }
 
 function text(value: unknown, max: number): string | undefined {
@@ -459,7 +480,7 @@ export function parseThemeDefinition(raw: unknown): ThemeDefinition | null {
   if (
     input.format !== THEME_FORMAT ||
     input.version !== THEME_VERSION ||
-    !isThemeId(id) ||
+    !portableIdPattern.test(id) ||
     !name ||
     (input.mode !== "light" && input.mode !== "dark") ||
     !input.tokens ||
@@ -499,6 +520,16 @@ export function themeById(
     installed.find((theme) => theme.id === resolvedId) ??
     BUILTIN_THEMES[0]
   )
+}
+
+/** Get the palette to apply while keeping the selected theme ID and mode intact. */
+export function resolveThemePalette(
+  theme: BuiltinTheme | ThemeDefinition,
+  systemMode: ThemeMode | undefined,
+): BuiltinTheme | ThemeDefinition {
+  if (theme.mode !== "system" || !systemMode) return theme
+  const variant = builtinThemeFamilyForId(theme.id)?.variants[systemMode]
+  return BUILTIN_THEMES.find((item) => item.id === variant) ?? theme
 }
 
 /** Never overwrite a built-in or an already imported theme during import. */

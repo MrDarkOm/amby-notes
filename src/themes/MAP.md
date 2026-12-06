@@ -34,6 +34,10 @@ state colour on the circular `.amby-sync-badge` fill inside the arcs in `app.css
 Settings content is centered at a maximum of 760px across sections and search;
 scroll areas reserve a stable gutter and inset their thumbs from panel edges.
 
+Settings and the welcome wizard share the built-in family variants in [index.ts](index.ts).
+[Preference application](../components/workspace/use-settings-store.ts) uses the theme provider's
+system appearance to resolve each system variant to its family's light or dark palette.
+
 Static visual definitions belong here; components consume tokens and only local
 behavior/layout styling. Compact density joins workspace surfaces inside a rounded frame with panel dividers;
 `--amby-dock-width` keeps the activity rail, header and overlays aligned. Themes are validated data, never executable CSS/JS or
