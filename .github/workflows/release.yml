@@ -299,16 +299,16 @@ jobs:
             echo "::error::AMBY_MODULE_SIGNING_KEY secret is required to sign official plugin packages"
             exit 1
           fi
-      - name: Build and sign official module packages
+      - name: Build and sign official plugin packages
         env:
           AMBY_MODULE_SIGNING_KEY: ${{ secrets.AMBY_MODULE_SIGNING_KEY }}
-        run: npm run build:modules
+        run: npm run build:plugins
       - name: Verify Creative Workshop package asset
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
           app_version="${version%%-beta.*}"
-          asset="dist-modules/amby.creative-${app_version}.amby-pkg"
+          asset="dist-plugins/amby.creative-${app_version}.amby-pkg"
           test -s "$asset"
           node scripts/build-creative-package.mjs --verify "$asset"
       - name: Upload Creative Workshop package to draft release
@@ -319,7 +319,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           app_version="${version%%-beta.*}"
-          asset="dist-modules/amby.creative-${app_version}.amby-pkg"
+          asset="dist-plugins/amby.creative-${app_version}.amby-pkg"
           gh release upload "$RELEASE_TAG" "$asset" --clobber --repo "$GITHUB_REPOSITORY"
 
   validate-release-manifest:

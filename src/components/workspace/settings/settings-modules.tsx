@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Download, Loader2, Pencil, Plus, Trash2 } from "lucide-react"
+import { Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import {
@@ -35,8 +35,6 @@ import { useSettingsStore } from "../use-settings-store"
 import { DailyModuleSettings, TemplatesModuleSettings } from "../note-modules/note-modules-settings"
 import { Row } from "./settings-common"
 import { AmbySelect } from "@/components/ui/amby-select"
-import { ModulePackageManager } from "./settings-package-manager"
-import { MODULE_PACKAGE_CONTROLS_ENABLED } from "@/lib/modules/package-manager/controls"
 import type { Preset } from "../presets"
 import { loadGlobalModulesRegistry } from "@/lib/modules/global-registry"
 import { getReadyInstalledModuleIds } from "@/lib/modules/plugin-state"
@@ -322,18 +320,16 @@ function dropUnknownPresetModules(preset: Preset): Preset {
 }
 
 /**
- * Modules of a preset that a person can see and switch in the catalogue: installed and
- * available, without the Graph switch that lives under Links. This matches what applying
- * the preset actually turns on, so the count never promises more than the list shows.
+ * Built-in modules of a preset that a person can see and switch in the catalogue: available,
+ * without the Graph switch that lives under Links.
  */
 function countCataloguePresetModules(
   ids: string[],
-  installed: Set<string>,
   experimental: Parameters<typeof isModuleAvailable>[1],
 ): number {
   const shown = new Set(
     ids
-      .filter((id) => installed.has(toCanonicalModuleId(id)) && isModuleAvailable(id, experimental))
+      .filter((id) => isModuleAvailable(id, experimental))
       .map(toShortModuleId)
       .filter((id) => MODULE_SETTINGS_ENTRIES.some((module) => module.id === id)),
   )
@@ -362,7 +358,6 @@ export function ModulesTab({
 
   // Modal dialog states
   const [lockedModalOpen, setLockedModalOpen] = React.useState(false)
-  const [deleteLockedModalOpen, setDeleteLockedModalOpen] = React.useState(false)
   const [pendingToggle, setPendingToggle] = React.useState<{
     moduleId: string
     targetEnabled: boolean
@@ -539,10 +534,8 @@ export function ModulesTab({
   }
 
   const installFlow = useModuleInstallFlow({
-    installedModuleIds,
     setInstalledModuleIds,
     applyPreset,
-    applyModuleToggle: handleApplyActualToggle,
   })
 
   const handleSelectPreset = async (presetId: string) => {
@@ -575,10 +568,11 @@ export function ModulesTab({
       }
     }
 
+    // Built-in modules are always installed; only plugins named by a preset can need installation.
     const missingDefs = targetCanonicalIds
       .filter((id) => !currentInstalled.has(id))
       .map((id) => MODULE_REGISTRY.find((m) => toCanonicalModuleId(m.id) === id))
-      .filter((m): m is ModuleDef => Boolean(m))
+      .filter((m): m is ModuleDef => Boolean(m?.plugin))
 
     if (missingDefs.length > 0) {
       installFlow.askToInstallForPreset({ presetId, presetLabel, missingModules: missingDefs })
@@ -596,13 +590,7 @@ export function ModulesTab({
       return
     }
 
-    // 2. Guard for uninstalled modules when enabling
-    if (nextEnabled && !installFlow.isInstalled(mod.id)) {
-      installFlow.askToInstall(mod)
-      return
-    }
-
-    // 3. Normal toggle
+    // 2. Normal toggle (built-in modules are always installed)
     void handleApplyActualToggle(mod.id, nextEnabled)
   }
 
@@ -655,45 +643,6 @@ export function ModulesTab({
     onModuleEnabledChange(shortModId, pendingToggle.targetEnabled)
     onPresetChange?.(newPreset.id)
     setPendingToggle(null)
-  }
-
-  const handleCreateCustomForDelete = async () => {
-    setDeleteLockedModalOpen(false)
-
-    const baseModules = (
-      activePresetId === "minimal"
-        ? []
-        : activeModules.length > 0
-          ? activeModules
-          : STANDARD_MODULES
-    ).map(toShortModuleId)
-
-    const newPreset: Preset = {
-      id: `custom-${Date.now()}`,
-      label: t("settings.modules.newPresetDefaultName"),
-      builtin: false,
-      locked: false,
-      activeModules: [...baseModules],
-      layout: [],
-      activeBySide: { left: "files", right: null },
-    }
-
-    const updated = [...customPresets, newPreset]
-    setCustomPresets(updated)
-    setActivePresetId(newPreset.id)
-
-    await saveWorkspaceConfigPatch({
-      customPresets: updated,
-      profile: { id: "custom" as ProfileId },
-      enabledModules: baseModules.map(toCanonicalModuleId),
-      layout: {
-        activePresetId: newPreset.id,
-        activeModules: baseModules.map(toCanonicalModuleId),
-        buttons: null,
-        activeBySide: null,
-      },
-    })
-    onPresetChange?.(newPreset.id)
   }
 
   const handleCreateNewPreset = async () => {
@@ -758,10 +707,6 @@ export function ModulesTab({
     setPresetToDelete(null)
   }
 
-  const presetNeedsPlugin = installFlow.pendingPresetTarget?.missingModules.some(
-    (mod) => mod.plugin,
-  )
-
   if (!selected) return null
 
   const isSelectedEnabled = activeModules.some(
@@ -813,7 +758,6 @@ export function ModulesTab({
                       count: countCataloguePresetModules(
                         // The open preset is shown as it is switched right now, like the list.
                         preset.id === activePresetId ? activeModules : preset.activeModules,
-                        installedModuleIds,
                         experimental,
                       ),
                     })
@@ -961,84 +905,7 @@ export function ModulesTab({
             )}
           </>
         }
-        footer={
-          MODULE_PACKAGE_CONTROLS_ENABLED && (
-            <div className="shrink-0 border-t border-border/60 pb-2 pt-2">
-              <ModulePackageManager
-                moduleId={selected.id}
-                moduleName={t(selected.labelKey)}
-                canDelete={activePresetId !== "minimal" && activePresetId !== "standard"}
-                onAttemptDeleteLocked={() => setDeleteLockedModalOpen(true)}
-                onModuleChange={() => {
-                  void loadGlobalModulesRegistry().then((reg) => {
-                    setInstalledModuleIds(getReadyInstalledModuleIds(reg))
-                  })
-                }}
-                onModuleUninstall={(uninstalledId) => {
-                  const shortId = toShortModuleId(uninstalledId)
-                  const canonicalId = toCanonicalModuleId(uninstalledId)
-
-                  // 1. Immediately disable module in workspace and activeModules
-                  onModuleEnabledChange(shortId, false)
-
-                  // 2. Remove from installedModuleIds
-                  setInstalledModuleIds((prev) => {
-                    const next = new Set(prev)
-                    next.delete(canonicalId)
-                    return next
-                  })
-
-                  // 3. If in a custom preset, also remove this module from preset's activeModules
-                  if (activePresetId !== "minimal" && activePresetId !== "standard") {
-                    setCustomPresets((prev) => {
-                      const updated = prev.map((p) =>
-                        p.id === activePresetId
-                          ? {
-                              ...p,
-                              activeModules: p.activeModules.filter(
-                                (id) => toShortModuleId(id) !== shortId,
-                              ),
-                            }
-                          : p,
-                      )
-                      const nextActive = activeModules
-                        .filter((id) => toShortModuleId(id) !== shortId)
-                        .map(toCanonicalModuleId)
-                      void saveWorkspaceConfigPatch({
-                        customPresets: updated,
-                        enabledModules: nextActive,
-                      })
-                      return updated
-                    })
-                  }
-                }}
-              />
-            </div>
-          )
-        }
       />
-
-      {/* Dialog 0: Built-in Preset Delete Locked Notice */}
-      <Dialog open={deleteLockedModalOpen} onOpenChange={setDeleteLockedModalOpen}>
-        <DialogContent className="max-w-md border-border bg-card p-5">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-semibold">
-              {t("settings.modules.builtinPresetDeleteLockedTitle")}
-            </DialogTitle>
-            <DialogDescription className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              {t("settings.modules.builtinPresetDeleteLockedDescription")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="mt-4 flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setDeleteLockedModalOpen(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button size="sm" onClick={() => void handleCreateCustomForDelete()}>
-              {t("settings.modules.createCustomPresetAction")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Dialog 1: Built-in Preset Locked Notice */}
       <Dialog open={lockedModalOpen} onOpenChange={setLockedModalOpen}>
@@ -1069,41 +936,7 @@ export function ModulesTab({
         </DialogContent>
       </Dialog>
 
-      {/* Dialog 2: Module Not Installed Notice */}
-      <Dialog
-        open={installFlow.notInstalledModalOpen}
-        onOpenChange={installFlow.setNotInstalledModalOpen}
-      >
-        <DialogContent className="max-w-md border-border bg-card p-5">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-semibold">
-              {t("settings.modules.moduleNotInstalledTitle")}
-            </DialogTitle>
-            <DialogDescription className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              {t("settings.modules.moduleNotInstalledDescription", {
-                name: installFlow.pendingInstallModule
-                  ? t(installFlow.pendingInstallModule.labelKey)
-                  : "",
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          {installFlow.installError && <NoticeLine text={installFlow.installError} />}
-          <DialogFooter className="mt-4 flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={installFlow.cancelInstall}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              size="sm"
-              disabled={installFlow.isInstallingPending}
-              onClick={() => void installFlow.downloadAndEnablePending()}
-            >
-              {t("settings.modules.downloadAndEnableAction")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Dialog 3: Create Custom Preset */}
+      {/* Dialog 2: Create Custom Preset */}
       <Dialog open={createPresetModalOpen} onOpenChange={setCreatePresetModalOpen}>
         <DialogContent className="max-w-md border-border bg-card p-5">
           <DialogHeader>
@@ -1196,7 +1029,7 @@ export function ModulesTab({
         </DialogContent>
       </Dialog>
 
-      {/* Dialog 6: Missing Preset Modules Dialog */}
+      {/* Dialog 5: Missing Preset Plugins Dialog */}
       <Dialog
         open={installFlow.missingPresetModalOpen}
         onOpenChange={installFlow.onMissingPresetOpenChange}
@@ -1204,25 +1037,16 @@ export function ModulesTab({
         <DialogContent className="max-w-md border-border bg-card p-5">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold">
-              {t(
-                presetNeedsPlugin
-                  ? "settings.plugins.presetMissingTitle"
-                  : "settings.modules.presetMissingModulesTitle",
-              )}
+              {t("settings.plugins.presetMissingTitle")}
             </DialogTitle>
             <DialogDescription className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              {t(
-                presetNeedsPlugin
-                  ? "settings.plugins.presetMissingDescription"
-                  : "settings.modules.presetMissingModulesDesc",
-                {
-                  name: installFlow.pendingPresetTarget?.presetLabel ?? "",
-                },
-              )}
+              {t("settings.plugins.presetMissingDescription", {
+                name: installFlow.pendingPresetTarget?.presetLabel ?? "",
+              })}
             </DialogDescription>
           </DialogHeader>
 
-          {/* List of missing modules */}
+          {/* List of missing plugins */}
           <div className="my-3 max-h-56 space-y-1.5 overflow-y-auto rounded-lg border border-border bg-muted/20 p-2">
             {installFlow.pendingPresetTarget?.missingModules.map((mod) => {
               return (
@@ -1242,20 +1066,15 @@ export function ModulesTab({
             })}
           </div>
 
-          {/* Download progress if active */}
+          {/* Install progress if active */}
           {installFlow.isDownloadingMissing && installFlow.downloadProgress && (
             <div className="flex items-center gap-2 rounded-md bg-primary/10 px-3 py-2 text-xs text-primary">
               <Loader2 className="size-4 shrink-0" />
               <span>
-                {t(
-                  presetNeedsPlugin
-                    ? "settings.plugins.presetInstallProgress"
-                    : "settings.modules.downloadingModulesProgress",
-                  {
-                    current: installFlow.downloadProgress.current,
-                    total: installFlow.downloadProgress.total,
-                  },
-                )}
+                {t("settings.plugins.presetInstallProgress", {
+                  current: installFlow.downloadProgress.current,
+                  total: installFlow.downloadProgress.total,
+                })}
               </span>
             </div>
           )}
@@ -1279,25 +1098,10 @@ export function ModulesTab({
               {installFlow.isDownloadingMissing ? (
                 <>
                   <Loader2 className="mr-1.5 size-3.5" />
-                  <span>
-                    {t(
-                      presetNeedsPlugin
-                        ? "settings.plugins.presetInstallAction"
-                        : "settings.modules.packages.downloading",
-                    )}
-                  </span>
+                  <span>{t("settings.plugins.presetInstallAction")}</span>
                 </>
               ) : (
-                <>
-                  {!presetNeedsPlugin && <Download className="mr-1.5 size-3.5" />}
-                  <span>
-                    {t(
-                      presetNeedsPlugin
-                        ? "settings.plugins.presetInstallAction"
-                        : "settings.modules.downloadAllAction",
-                    )}
-                  </span>
-                </>
+                <span>{t("settings.plugins.presetInstallAction")}</span>
               )}
             </Button>
           </DialogFooter>

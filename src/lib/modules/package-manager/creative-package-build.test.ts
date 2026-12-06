@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import ts from "typescript"
@@ -10,7 +10,7 @@ import { ModuleHost } from "../host/module-host"
 import { QuarantineManager, SafeModeState } from "../host/safe-mode"
 import type { ModuleDefinition } from "../host/sdk"
 import { DATABASES_MODULE_DEFINITION } from "@/components/workspace/database/database-module"
-import { OFFICIAL_BUILTIN_CATALOG, catalogDownloadUrl } from "./catalog"
+import { OFFICIAL_PLUGIN_CATALOG, catalogDownloadUrl } from "./catalog"
 import {
   OFFICIAL_TRUST_ANCHOR,
   validateApiCompatibility,
@@ -39,12 +39,21 @@ async function loadBuildHelpers() {
       opts?: Record<string, unknown>,
     ) => Promise<{ id: string; version: string }>
   }
+  const pluginsBuilder = (await import(
+    /* @vite-ignore */ pathToFileURL(path.join(SCRIPTS_DIR, "build-plugins.mjs")).href
+  )) as {
+    buildPlugins: (opts: Record<string, unknown>) => Promise<{
+      catalog: { packages: Record<string, unknown> }
+      catalogPath: string
+      built: BuiltCreativePackage[]
+    }>
+  }
   const keygen = (await import(
     /* @vite-ignore */ pathToFileURL(path.join(SCRIPTS_DIR, "module-signing-key.mjs")).href
   )) as {
     generateKeyPair: () => { privateKeyHex: string; publicKeyHex: string }
   }
-  return { ...builder, ...keygen }
+  return { ...builder, ...pluginsBuilder, ...keygen }
 }
 
 const tempDirs: string[] = []
@@ -148,10 +157,10 @@ describe("Creative Workshop package build", () => {
     }
 
     // Catalog download URL matches the built asset filename for the current app version.
-    const entry = OFFICIAL_BUILTIN_CATALOG.modules["amby.creative"]
+    const entry = OFFICIAL_PLUGIN_CATALOG.modules["amby.creative"]
     expect(entry.latestVersion).toBe(packageJson.version)
     const url = catalogDownloadUrl("amby.creative", packageJson.version, entry)
-    expect(url.endsWith(`/${built.filename}`)).toBe(true)
+    expect(url?.endsWith(`/${built.filename}`)).toBe(true)
 
     // Actually import the built ESM bundle against the host shared-module registry and activate it
     // through a real ModuleHost, verifying activation registers contributions and deactivation removes them.
@@ -204,5 +213,27 @@ describe("Creative Workshop package build", () => {
     expect(host.editorExtensions.getNoteProviders()).toEqual([])
     expect(host.editorExtensions.getNoteTrails()).toEqual([])
     expect(host.tasks.getActiveTasks().some((t) => t.moduleId === "amby.creative")).toBe(false)
+  }, 60_000)
+
+  it("buildPlugins outputs only plugin packages and catalog entries (zero built-in modules)", async () => {
+    const { buildPlugins, generateKeyPair } = await loadBuildHelpers()
+    const outDir = mkdtempSync(path.join(tmpdir(), "amby-plugins-build-"))
+    tempDirs.push(outDir)
+
+    const { privateKeyHex, publicKeyHex } = generateKeyPair()
+    const keyId = "amby-test-ephemeral-plugins"
+
+    const result = await buildPlugins({
+      outDir,
+      appVersion: packageJson.version,
+      signingKeyHex: privateKeyHex,
+      keyId,
+      expectedPublicKeyHex: publicKeyHex,
+    })
+
+    const expectedFilename = `amby.creative-${packageJson.version}.amby-pkg`
+    const files = readdirSync(outDir).sort()
+    expect(files).toEqual([expectedFilename, "catalog.json"])
+    expect(Object.keys(result.catalog.packages)).toEqual(["amby.creative"])
   }, 60_000)
 })

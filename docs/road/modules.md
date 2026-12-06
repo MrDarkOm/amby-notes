@@ -1,6 +1,6 @@
 # Modules and plugins: plans and audits
 
-Status as of 2026-11-03. The built-in `ModuleHost`, registries and the package manager (Rust, Ed25519 signing) are implemented; execution of installed modules is turned off by a switch, and third-party plugins are not used. Replacing the leaked signing key is a mandatory condition for turning them on: [target/safety-and-platforms.md](target/safety-and-platforms.md).
+Status as of 2026-12-06: built-in modules (`tags`, `favorites`, `databases`, `history`, `links`, `graph`, `ai`, `excalidraw`, `canvas`, `supernotes`, `templates`, `daily`) ship inside the app and can only be switched on or off—never packaged, downloaded, or removed. Only **plugins** (today: Creative Workshop `amby.creative`, see [plugins.md](plugins.md)) are separate signed `.amby-pkg` packages. The `ModuleHost`, registries, and Rust Ed25519 package manager are implemented; third-party community execution remains disabled (`INSTALLED_MODULE_EXECUTION_ENABLED = false`, `THIRD_PARTY_PACKAGES_ENABLED = false`). Replacing the leaked signing key (`amby-official-2026-11`) is done in code and Keychain: [target/safety-and-platforms.md](target/safety-and-platforms.md).
 
 | Part                         | What                                 | Status              |
 | ---------------------------- | ------------------------------------ | ------------------- |

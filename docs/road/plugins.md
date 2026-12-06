@@ -50,7 +50,7 @@ Rust staging/verification/atomic publish (`package_manager.rs`), install flow
      stores), i18n, and `@/…` modules imported by `src/components/workspace/creative/**`, with an
      AST drift-check test (`shared-modules.test.ts`).
    - Vite library package builder (`scripts/build-creative-package.mjs`, wired into
-     `scripts/build-modules.mjs` / `npm run build:modules`) bundles `creative-module.tsx` into a
+     `scripts/build-plugins.mjs` / `npm run build:plugins`) bundles `creative-module.tsx` into a
      signed `amby.creative-<version>.amby-pkg` with `minAppVersion = maxAppVersion = appVersion`,
      SHA-256 checksums, Ed25519 signature (`loadSigningKeyHex()`), and zero remaining bare imports.
    - Catalog entry (`src/lib/modules/package-manager/catalog.ts` + `creative-package-meta.json`)
@@ -103,6 +103,21 @@ Rust staging/verification/atomic publish (`package_manager.rs`), install flow
      via an imperative background task (`project-catalog-sync.ts`) on `ModuleHost`.
    - **Remaining release check:** owner native smoke check of downloading and loading the officially
      signed asset from a real release (requires the owner's Keychain signing key).
+6. **Only plugins are packages — done.**
+   - Replaced `scripts/build-modules.mjs` (`MODULES_TO_BUILD` placeholders for built-in modules) with
+     `scripts/build-plugins.mjs` (`npm run build:plugins` → `dist-plugins/`), building and signing
+     only downloadable plugin packages (`amby.creative`); updated `.github/workflows/release.yml` and
+     `.gitignore`.
+   - Replaced `OFFICIAL_BUILTIN_CATALOG` and the `CATALOG_RELEASE_TAG = "v0.1.4"` fallback in
+     `package-manager/catalog.ts` with plugin-only `OFFICIAL_PLUGIN_CATALOG` while tolerating and
+     rewriting legacy `module-catalog.json` files without deleting user files.
+   - Removed hidden built-in module package controls (`MODULE_PACKAGE_CONTROLS_ENABLED`,
+     `settings-package-manager.tsx`, `installBuiltinModule`, single-module install dialog paths, and
+     29 unused locale keys). Built-in modules are always installed and cannot be uninstalled; legacy
+     `modules.json` `uninstalled` entries are ignored for built-in modules and still honoured for
+     plugins.
+   - Added Rust and TypeScript staging refusal for built-in module IDs (`BUILTIN_MODULE_IDS` plus
+     retired `amby.sync`), guarded by a cross-layer alignment test and Rust unit tests.
 
 ## Plugin contribution API (`ExtensionApi`)
 

@@ -89,9 +89,10 @@ test("loadSigningKeyHex prefers the environment, then the Keychain, and fails wh
   )
 })
 
-test("no private key is committed in the build script or the validator", () => {
+test("no private key is committed in the build scripts or the validator", () => {
   for (const file of [
-    "scripts/build-modules.mjs",
+    "scripts/build-plugins.mjs",
+    "scripts/build-creative-package.mjs",
     "src/lib/modules/package-manager/validator.ts",
   ]) {
     const text = readFileSync(join(ROOT, file), "utf8")

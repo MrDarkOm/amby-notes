@@ -27,6 +27,45 @@ pub const OFFICIAL_ED25519_PUBLIC_KEY_HEX: &str =
 /// in `src/lib/modules/host/execution-policy.ts`.
 pub const TRUSTED_OFFICIAL_RENDERER_MODULES: &[&str] = &["amby.creative"];
 
+/// Built-in app modules that ship inside Amby and can never be staged or installed as packages.
+/// Must include every built-in module in `BUILTIN_MODULE_IDS` (`src/lib/modules/types.ts`)
+/// plus retired built-in IDs like `amby.sync`.
+pub const BUILTIN_MODULE_IDS: &[&str] = &[
+    "amby.tags",
+    "amby.favorites",
+    "amby.databases",
+    "amby.history",
+    "amby.links",
+    "amby.graph",
+    "amby.sync",
+    "amby.ai",
+    "amby.excalidraw",
+    "amby.canvas",
+    "amby.supernotes",
+    "amby.templates",
+    "amby.daily",
+];
+
+pub fn is_builtin_module_id(module_id: &str) -> bool {
+    if BUILTIN_MODULE_IDS.contains(&module_id) {
+        return true;
+    }
+    if !module_id.contains('.') {
+        let canonical = format!("amby.{module_id}");
+        return BUILTIN_MODULE_IDS.contains(&canonical.as_str());
+    }
+    false
+}
+
+fn ensure_not_builtin_module(module_id: &str) -> Result<(), String> {
+    if is_builtin_module_id(module_id) {
+        return Err(format!(
+            "Built-in module {module_id} ships inside Amby and cannot be staged as a package"
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
 pub struct ModuleSignature {
     #[serde(rename = "keyId")]
@@ -339,6 +378,7 @@ fn validate_manifest_fields(manifest: &ModuleManifest) -> Result<(), String> {
         ));
     }
     validate_module_id(&manifest.id)?;
+    ensure_not_builtin_module(&manifest.id)?;
     validate_module_version(&manifest.version)?;
     if manifest.kind != "official" && manifest.kind != "community" {
         return Err("Manifest kind must be 'official' or 'community'".to_string());
@@ -2203,13 +2243,13 @@ mod tests {
         )
         .is_err());
 
-        // 3. Non-allowlisted official module is refused even with a valid signature
-        let (tags_manifest, tags_files) =
-            make_official("amby.tags", &app_version, Some(&app_version), None);
-        install_with_signer(tags_manifest, tags_files);
+        // 3. Non-allowlisted official plugin is refused even with a valid signature
+        let (other_manifest, other_files) =
+            make_official("amby.other-plugin", &app_version, Some(&app_version), None);
+        install_with_signer(other_manifest, other_files);
         assert!(read_verified_official_module_at(
             &root.0,
-            "amby.tags",
+            "amby.other-plugin",
             "test-key",
             &signer.public_hex
         )
@@ -2279,5 +2319,64 @@ mod tests {
             &signer.public_hex
         )
         .is_err());
+    }
+
+    #[test]
+    fn staging_refuses_builtin_module_ids() {
+        let root = Fixture::new();
+        let signer = TestSigner::new();
+        let app_version = env!("CARGO_PKG_VERSION").to_string();
+
+        for id in BUILTIN_MODULE_IDS
+            .iter()
+            .copied()
+            .chain(["tags", "canvas", "excalidraw", "sync"])
+        {
+            let mut files = BTreeMap::new();
+            let entry_js = format!("export const id = {id:?};");
+            files.insert("index.js".into(), entry_js.clone());
+            let mut checksums = BTreeMap::new();
+            checksums.insert("index.js".into(), compute_sha256(entry_js.as_bytes()));
+            let mut manifest = ModuleManifest {
+                format_version: 1,
+                id: id.into(),
+                name: format!("Built-in {id}"),
+                version: app_version.clone(),
+                publisher: "Amby".into(),
+                kind: "official".into(),
+                min_app_version: app_version.clone(),
+                max_app_version: Some(app_version.clone()),
+                entry: "index.js".into(),
+                style: None,
+                permissions: vec!["vault.read".into()],
+                checksums,
+                signature: ModuleSignature {
+                    key_id: "test-key".into(),
+                    sig: String::new(),
+                },
+                dependencies: None,
+            };
+            let bytes = canonical_manifest_bytes(&manifest).unwrap();
+            manifest.signature.sig = signer.sign(&bytes);
+
+            let err = stage_module_at_with(
+                &root.0,
+                "builtin-attempt".into(),
+                manifest,
+                files,
+                "test-key",
+                &signer.public_hex,
+            )
+            .expect_err(&format!(
+                "expected staging to refuse built-in module id {id}"
+            ));
+            assert!(
+                err.to_lowercase().contains("built-in"),
+                "unexpected error for {id}: {err}"
+            );
+        }
+
+        // No staging directory should have been created for refused built-in packages.
+        assert!(!root.0.join(".staging").exists());
     }
 }

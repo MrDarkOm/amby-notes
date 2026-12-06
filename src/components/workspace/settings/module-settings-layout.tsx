@@ -59,12 +59,10 @@ export function ModuleSettingsLayout({
   controls,
   list,
   details,
-  footer,
 }: {
   controls: ReactNode
   list: ReactNode
   details: ReactNode
-  footer?: ReactNode
 }) {
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -76,7 +74,6 @@ export function ModuleSettingsLayout({
         <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
           <div className="px-4 pb-6 pt-4 sm:px-5">{details}</div>
         </ScrollArea>
-        {footer}
       </section>
     </div>
   )

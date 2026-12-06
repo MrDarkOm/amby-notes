@@ -15,7 +15,7 @@ import { confirmations } from "@/lib/confirmations"
 import { loadGlobalModulesRegistry, uninstallBundledPlugin } from "@/lib/modules/global-registry"
 import { getNeedsDownloadPluginIds, getReadyInstalledModuleIds } from "@/lib/modules/plugin-state"
 import { dismissPluginDownloadNotice } from "@/lib/modules/host/plugin-download-notice"
-import { OFFICIAL_BUILTIN_CATALOG } from "@/lib/modules/package-manager/catalog"
+import { OFFICIAL_PLUGIN_CATALOG } from "@/lib/modules/package-manager/catalog"
 import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
 import { reportInstallFailure } from "@/lib/modules/package-manager/install-errors"
 import { uninstallModule } from "@/lib/modules/package-manager/installer"
@@ -35,7 +35,7 @@ import { installPluginPackage } from "./use-module-install-flow"
 
 const PLUGINS = MODULE_REGISTRY.filter((module) => module.plugin)
 const STORE_ENTRIES = PLUGINS.flatMap((plugin) => {
-  const entry = OFFICIAL_BUILTIN_CATALOG.modules[toCanonicalModuleId(plugin.id)]
+  const entry = OFFICIAL_PLUGIN_CATALOG.modules[toCanonicalModuleId(plugin.id)]
   return entry ? [{ plugin, entry }] : []
 })
 

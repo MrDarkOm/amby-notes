@@ -335,7 +335,6 @@ const NOTICE_PLACES = [
   "src/components/workspace/notices/",
   "src/components/workspace/note-notices/",
   "src/components/workspace/sync/",
-  "src/components/workspace/settings/settings-package-manager.tsx",
   "src/components/workspace/tree/tree-message.tsx",
 ]
 
@@ -572,7 +571,6 @@ export const CONSOLE_ERROR_BASELINE: Baseline = {
   "src/components/workspace/orchestration/layer-draft.ts": 1,
   "src/components/workspace/settings-dialog.tsx": 3,
   "src/components/workspace/settings/settings-modules.tsx": 1,
-  "src/components/workspace/settings/settings-package-manager.tsx": 1,
   "src/components/workspace/use-layers.ts": 11,
   "src/components/workspace/use-presets.ts": 2,
   "src/components/workspace/windows/use-note-windows.ts": 1,

@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import {
+  BUILTIN_MODULE_IDS,
   compareSemver,
+  getCatalogModule,
   getModuleUsage,
   installPackage,
   loadGlobalModulesRegistry,
   loadModuleCatalog,
+  MODULE_CATALOG_FILE,
+  OFFICIAL_PLUGIN_CATALOG,
   rollbackModule,
+  saveModuleCatalog,
   sha256Hex,
+  stagePackage,
   uninstallModule,
   validateApiCompatibility,
   validateChecksums,
@@ -16,14 +22,9 @@ import {
   validateSignature,
   type PackageManifest,
 } from "../index"
+import packageJson from "../../../../package.json"
 import { TEST_TRUST_ANCHOR, signWithTestKey } from "./test-signing"
 import * as validator from "./validator"
-
-// The package controls are on in these tests: they exercise uninstalling a module.
-vi.mock("./controls", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./controls")>()),
-  MODULE_PACKAGE_CONTROLS_ENABLED: true,
-}))
 
 // Official packages in these tests are signed with an ephemeral test key, which the
 // production trust list rejects; the installer is pointed at that key here only.
@@ -224,25 +225,78 @@ describe("MOD-04: Package Manager", () => {
     expect(registry.installed["test.pkg"]).toBeUndefined()
   })
 
-  it("persists uninstallation of builtin module without resurrection", async () => {
+  it("refuses to uninstall built-in modules and keeps them installed", async () => {
     const uninstallResult = await uninstallModule("amby.excalidraw")
-    expect(uninstallResult.success).toBe(true)
+    expect(uninstallResult.success).toBe(false)
+    expect(uninstallResult.errorCode).toBe("UNINSTALL_FAILED")
 
-    // Reload registry: must NOT resurrect amby.excalidraw!
     const reloaded = await loadGlobalModulesRegistry()
-    expect(reloaded.installed["amby.excalidraw"]).toBeUndefined()
-    expect(reloaded.uninstalled).toContain("amby.excalidraw")
+    expect(reloaded.installed["amby.excalidraw"]?.source).toBe("builtin")
+    expect(reloaded.uninstalled).not.toContain("amby.excalidraw")
 
     const { isModuleInstalled } = await import("../global-registry")
-    expect(await isModuleInstalled("amby.excalidraw")).toBe(false)
+    expect(await isModuleInstalled("amby.excalidraw")).toBe(true)
   })
 
-  it("loads official module catalog with builtin modules", async () => {
+  it("refuses to stage a package whose id is a built-in module id", async () => {
+    const files = { [validEntry]: validContent }
+    for (const builtinId of [...BUILTIN_MODULE_IDS, "amby.sync", "tags", "canvas"]) {
+      const manifest = await createValidManifest({ id: builtinId })
+      const staged = await stagePackage(manifest, files)
+      expect(staged.staged, `expected ${builtinId} staging to be refused`).toBeNull()
+      expect(staged.errorCode).toBe("STAGING_FAILED")
+    }
+  })
+
+  it("loads official plugin catalog with plugins only (no built-in modules)", async () => {
     const catalog = await loadModuleCatalog()
-    expect(catalog.modules["amby.excalidraw"]).toBeDefined()
-    expect(catalog.modules["amby.canvas"]).toBeDefined()
-    expect(catalog.modules["amby.creative"]).toBeDefined()
-    expect(catalog.modules["amby.tags"]).toBeDefined()
+    expect(Object.keys(catalog.modules)).toEqual(["amby.creative"])
+    expect(Object.keys(OFFICIAL_PLUGIN_CATALOG.modules)).toEqual(["amby.creative"])
+    for (const builtinId of BUILTIN_MODULE_IDS) {
+      expect(catalog.modules[builtinId]).toBeUndefined()
+      expect(await getCatalogModule(builtinId)).toBeNull()
+    }
+  })
+
+  it("reads a legacy module-catalog.json containing old module entries without error and ignores them", async () => {
+    // Case 1: old catalog revision with legacy built-in module entries
+    localStorage.setItem(
+      `amby:global:${MODULE_CATALOG_FILE}`,
+      JSON.stringify({
+        catalogRevision: "2026-09-20",
+        lastUpdated: "2026-09-20T00:00:00.000Z",
+        modules: {
+          "amby.tags": { id: "amby.tags", name: "Tags", latestVersion: "1.0.0", versions: {} },
+          "amby.canvas": {
+            id: "amby.canvas",
+            name: "Canvas",
+            latestVersion: "1.0.0",
+            versions: {},
+          },
+        },
+      }),
+    )
+
+    const rewritten = await loadModuleCatalog()
+    expect(Object.keys(rewritten.modules)).toEqual(["amby.creative"])
+
+    // Case 2: current revision that still contains stray built-in module entries
+    await saveModuleCatalog({
+      catalogRevision: rewritten.catalogRevision,
+      lastUpdated: rewritten.lastUpdated,
+      modules: {
+        ...rewritten.modules,
+        "amby.excalidraw": {
+          ...OFFICIAL_PLUGIN_CATALOG.modules["amby.creative"],
+          id: "amby.excalidraw",
+          name: "Excalidraw",
+        },
+      },
+    })
+
+    const filtered = await loadModuleCatalog()
+    expect(filtered.modules["amby.excalidraw"]).toBeUndefined()
+    expect(filtered.modules["amby.creative"]).toBeDefined()
   })
 
   it("reports module usage across workspaces", async () => {
@@ -277,32 +331,29 @@ describe("MOD-04: Package Manager", () => {
     expect(registry.installed["remote.pkg"]).toBeDefined()
   })
 
-  it("validates actual built packages from dist-modules end-to-end", async () => {
+  it("validates actual built plugin packages from dist-plugins end-to-end", async () => {
     const fs = await import("node:fs")
     const path = await import("node:path")
-    const distDir = path.resolve(__dirname, "../../../../dist-modules")
+    const distDir = path.resolve(__dirname, "../../../../dist-plugins")
     if (!fs.existsSync(distDir)) return
 
-    const pkgs = ["amby.excalidraw-1.0.0.amby-pkg", "amby.canvas-1.0.0.amby-pkg"]
-    for (const pkgName of pkgs) {
-      const file = path.join(distDir, pkgName)
-      if (!fs.existsSync(file)) continue
-      const raw = JSON.parse(fs.readFileSync(file, "utf8"))
-      const validM = validateManifest(raw.manifest)
-      expect(validM.valid).toBe(true)
+    const pkgName = `amby.creative-${packageJson.version}.amby-pkg`
+    const file = path.join(distDir, pkgName)
+    if (!fs.existsSync(file)) return
 
-      const validC = await validateChecksums(raw.files, raw.manifest.checksums)
-      expect(validC.valid).toBe(true)
+    const raw = JSON.parse(fs.readFileSync(file, "utf8"))
+    const validM = validateManifest(raw.manifest)
+    expect(validM.valid).toBe(true)
 
-      // Built packages are signed with the official key, which is checked only once its
-      // public half is provisioned (MOD-01).
-      if (validator.isProvisionedPublicKey(validator.OFFICIAL_ED25519_PUBLIC_KEY_HEX)) {
-        const validS = await validator.validateSignature(
-          raw.manifest,
-          validator.OFFICIAL_TRUST_ANCHOR,
-        )
-        expect(validS).toBe(true)
-      }
+    const validC = await validateChecksums(raw.files, raw.manifest.checksums)
+    expect(validC.valid).toBe(true)
+
+    if (validator.isProvisionedPublicKey(validator.OFFICIAL_ED25519_PUBLIC_KEY_HEX)) {
+      const validS = await validator.validateSignature(
+        raw.manifest,
+        validator.OFFICIAL_TRUST_ANCHOR,
+      )
+      expect(validS).toBe(true)
     }
   })
 })

@@ -310,7 +310,7 @@ function createAmbySharedModulesPlugin(sharedModuleIds) {
  * Compiles `creative-module.tsx` into a signed `.amby-pkg` package for the exact app version.
  */
 export async function buildCreativePackage({
-  outDir = path.join(ROOT_DIR, "dist-modules"),
+  outDir = path.join(ROOT_DIR, "dist-plugins"),
   appVersion = readAppVersion(),
   signingKeyHex,
   keyId = OFFICIAL_KEY_ID,
@@ -545,7 +545,7 @@ async function runCli() {
     return
   }
   throw new Error(
-    "Run `npm run build:modules` to build and sign packages, or pass --verify <file>.",
+    "Run `npm run build:plugins` to build and sign plugin packages, or pass --verify <file>.",
   )
 }
 

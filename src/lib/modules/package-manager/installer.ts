@@ -3,7 +3,7 @@ import { errorType } from "@/lib/logger"
 import { isTauri } from "@/lib/storage"
 import { commands, type ModuleManifest as BindingModuleManifest } from "@/lib/bindings"
 import { loadGlobalModulesRegistry, saveGlobalModulesRegistry } from "../global-registry"
-import { toCanonicalModuleId, type InstalledModule } from "../types"
+import { isReservedBuiltinPackageId, toCanonicalModuleId, type InstalledModule } from "../types"
 import { getCatalogModule } from "./catalog"
 import type {
   InstallErrorCode,
@@ -66,6 +66,15 @@ export async function stagePackage(
   }
 
   const validManifest = manifestValidation.manifest
+
+  // Built-in modules ship inside the app and can never be staged as packages.
+  if (isReservedBuiltinPackageId(validManifest.id)) {
+    return {
+      staged: null,
+      error: `Built-in module ${validManifest.id} cannot be staged as a package`,
+      errorCode: "STAGING_FAILED",
+    }
+  }
 
   // 2. Validate path confinement (reject .., absolute paths, symlink tricks)
   const pathValidation = validatePathConfinement(Object.keys(files))
@@ -356,6 +365,13 @@ export async function uninstallModule(
   moduleId: string,
 ): Promise<{ success: boolean; error?: string; errorCode?: InstallErrorCode }> {
   const canonicalId = toCanonicalModuleId(moduleId)
+  if (isReservedBuiltinPackageId(canonicalId)) {
+    return {
+      success: false,
+      error: `Built-in module ${canonicalId} cannot be uninstalled`,
+      errorCode: "UNINSTALL_FAILED",
+    }
+  }
   const registry = await loadGlobalModulesRegistry()
 
   if (!registry.installed[canonicalId]) {

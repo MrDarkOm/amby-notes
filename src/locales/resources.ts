@@ -386,36 +386,10 @@ const ru = {
       renamePresetPrompt: "Новое название пресета",
       deletePreset: "Удалить пресет",
       deletePresetConfirm: "Удалить пресет «{{name}}»?",
-      deleteModuleTitle: "Удалить модуль",
-      deleteModuleConfirm:
-        "Вы уверены, что хотите удалить модуль «{{name}}»? Он будет отключён в хранилище, но файлы ваших заметок сохранятся.",
-      deleteModuleAction: "Удалить модуль",
-      presetMissingModulesTitle: "Требуется загрузка модулей",
-      presetMissingModulesDesc:
-        "Для использования пресета «{{name}}» необходимо загрузить следующие модули:",
-      downloadAllAction: "Загрузить все",
-      downloadingModulesProgress: "Загрузка модулей ({{current}}/{{total}})…",
       builtinPresetLockedTitle: "Встроенный пресет",
       builtinPresetLockedDescription:
         "В пресетах «Минимальный» и «Стандартный» состав модулей фиксирован. Чтобы настроить модули, создайте свой пресет.",
-      builtinPresetDeleteLockedTitle: "Встроенный пресет",
-      builtinPresetDeleteLockedDescription:
-        "В пресетах «Минимальный» и «Стандартный» состав модулей фиксирован. Чтобы удалить модуль, перейдите в кастомный пресет или создайте новый.",
       createCustomPresetAction: "Создать свой пресет",
-      moduleNotInstalledTitle: "Модуль не установлен",
-      moduleNotInstalledDescription:
-        "Модуль «{{name}}» не установлен в системе. Хотите загрузить и установить актуальную версию?",
-      downloadAndEnableAction: "Загрузить и включить",
-      installedVersion: "Версия: {{version}}",
-      notInstalled: "Не установлен",
-      checkUpdates: "Проверить",
-      checkingUpdates: "Проверка обновлений…",
-      upToDate: "Установлена актуальная версия",
-      updateAvailableTitle: "Доступно обновление",
-      updateAvailableDescription:
-        "Доступна новая версия {{version}} для модуля «{{name}}». Хотите обновить?",
-      updateAction: "Обновить сейчас",
-      fileSize: "Размер файлов модуля",
       modulesCount: "{{count}} модулей",
       desc: "Включайте только нужные возможности. Выберите модуль, чтобы увидеть его назначение, доступ и собственные настройки.",
       catalogue: "Каталог",
@@ -434,12 +408,6 @@ const ru = {
       noSettings:
         "У этого модуля нет дополнительных параметров. Управлять им можно переключателем выше.",
       packages: {
-        rollback: "Откатить версию",
-        rollbackSuccess: "Версия успешно откачена до {{version}}",
-        uninstall: "Удалить пакет",
-        uninstallSuccess: "Пакет успешно удален",
-        installFromFile: "Установить из файла…",
-        installSuccess: "Модуль {{name}} успешно установлен (версия {{version}})",
         failures: {
           CATALOG_ERROR: "Модуль или его прежняя версия не найдены. Ничего не изменено.",
           INCOMPATIBLE_VERSION:
@@ -463,8 +431,6 @@ const ru = {
           general:
             "Не удалось выполнить действие с модулем. Ничего не изменено. Повторите; если не получится, сообщите код: {{code}}.",
         },
-        downloadAction: "Скачать и установить",
-        downloading: "Загрузка…",
       },
       tags: "Теги",
       favorites: "Избранное",
@@ -5303,36 +5269,10 @@ const en: LocaleShape<typeof ru> = {
       renamePresetPrompt: "New preset name",
       deletePreset: "Delete preset",
       deletePresetConfirm: 'Delete preset "{{name}}"?',
-      deleteModuleTitle: "Delete Module",
-      deleteModuleConfirm:
-        'Are you sure you want to delete module "{{name}}"? It will be disabled in the workspace, but your note files will remain safe.',
-      deleteModuleAction: "Delete Module",
-      presetMissingModulesTitle: "Download Required Modules",
-      presetMissingModulesDesc:
-        'To use the preset "{{name}}", the following modules need to be downloaded:',
-      downloadAllAction: "Download All",
-      downloadingModulesProgress: "Downloading modules ({{current}}/{{total}})…",
       builtinPresetLockedTitle: "Built-in Preset",
       builtinPresetLockedDescription:
         'Module sets in "Minimal" and "Standard" presets are fixed. To customize modules, create your own preset.',
-      builtinPresetDeleteLockedTitle: "Built-in Preset",
-      builtinPresetDeleteLockedDescription:
-        'Modules cannot be deleted in "Minimal" and "Standard" presets. To delete a module, switch to a custom preset or create a new one.',
       createCustomPresetAction: "Create Custom Preset",
-      moduleNotInstalledTitle: "Module Not Installed",
-      moduleNotInstalledDescription:
-        'Module "{{name}}" is not installed. Would you like to download and install the latest version?',
-      downloadAndEnableAction: "Download and Enable",
-      installedVersion: "Version: {{version}}",
-      notInstalled: "Not installed",
-      checkUpdates: "Check",
-      checkingUpdates: "Checking for updates…",
-      upToDate: "Up to date",
-      updateAvailableTitle: "Update Available",
-      updateAvailableDescription:
-        'A new version {{version}} is available for module "{{name}}". Would you like to update?',
-      updateAction: "Update now",
-      fileSize: "Module file size",
       modulesCount: "{{count}} modules",
       desc: "Enable only the capabilities you need. Select a module to see its purpose, access, and settings.",
       catalogue: "Catalogue",
@@ -5349,12 +5289,6 @@ const en: LocaleShape<typeof ru> = {
       readyTitle: "Module is ready",
       noSettings: "This module has no additional options. Use the switch above to manage it.",
       packages: {
-        rollback: "Rollback version",
-        rollbackSuccess: "Successfully rolled back to {{version}}",
-        uninstall: "Uninstall package",
-        uninstallSuccess: "Package uninstalled successfully",
-        installFromFile: "Install from file…",
-        installSuccess: "Module {{name}} installed successfully (version {{version}})",
         failures: {
           CATALOG_ERROR: "The module or its previous version was not found. Nothing changed.",
           INCOMPATIBLE_VERSION:
@@ -5378,8 +5312,6 @@ const en: LocaleShape<typeof ru> = {
           general:
             "The action on the module failed. Nothing changed. Try again; if it fails again, report the code: {{code}}.",
         },
-        downloadAction: "Download & install",
-        downloading: "Downloading…",
       },
       tags: "Tags",
       favorites: "Favorites",

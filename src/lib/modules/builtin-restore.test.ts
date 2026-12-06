@@ -8,7 +8,7 @@ import {
   uninstallBundledPlugin,
 } from "./global-registry"
 
-describe("built-in modules while the package controls are hidden", () => {
+describe("built-in modules and plugin registry state", () => {
   const store = new Map<string, string>()
 
   beforeEach(() => {
@@ -25,11 +25,42 @@ describe("built-in modules while the package controls are hidden", () => {
     })
   })
 
-  it("brings back a module an earlier version uninstalled, as nothing can install it now", async () => {
-    expect((await uninstallModule("amby.ai")).success).toBe(true)
+  it("refuses to uninstall built-in modules and keeps them installed", async () => {
+    const result = await uninstallModule("amby.ai")
+    expect(result.success).toBe(false)
+    expect(result.errorCode).toBe("UNINSTALL_FAILED")
+
     const registry = await loadGlobalModulesRegistry()
     expect(registry.installed["amby.ai"]?.source).toBe("builtin")
   })
+
+  it("tolerates an old modules.json with built-in modules in uninstalled while still honouring uninstalled plugins", async () => {
+    await saveGlobalModulesRegistry({
+      schemaVersion: 1,
+      installed: {
+        "amby.tags": {
+          id: "amby.tags",
+          version: "1.0.0",
+          activeVersion: "1.0.0",
+          signatureStatus: "signed",
+          source: "builtin",
+          installedAt: 100,
+        },
+      },
+      uninstalled: ["amby.ai", "amby.excalidraw", "amby.creative"],
+    })
+
+    const registry = await loadGlobalModulesRegistry()
+    // Built-in modules are always installed; legacy uninstalled entries for them are ignored.
+    expect(registry.installed["amby.ai"]?.source).toBe("builtin")
+    expect(registry.installed["amby.excalidraw"]?.source).toBe("builtin")
+    expect(registry.uninstalled).not.toContain("amby.ai")
+    expect(registry.uninstalled).not.toContain("amby.excalidraw")
+    // Plugins in uninstalled are still honoured.
+    expect(registry.installed["amby.creative"]).toBeUndefined()
+    expect(registry.uninstalled).toContain("amby.creative")
+  })
+
   it("does not install the Workshop in a fresh registry", async () => {
     expect((await loadGlobalModulesRegistry()).installed["amby.creative"]).toBeUndefined()
   })
