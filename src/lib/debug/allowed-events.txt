@@ -181,6 +181,7 @@ module_host.official_plugin_load_failed
 module_host.safe_mode_plugin_skipped
 modules.install_failed
 modules.plugin_change_failed
+modules.plugin_download_notice_failed
 modules.registry_load_failed
 modules.registry_save_failed
 moved_paths_event_failed

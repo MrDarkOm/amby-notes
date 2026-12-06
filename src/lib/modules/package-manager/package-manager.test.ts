@@ -20,7 +20,10 @@ import { TEST_TRUST_ANCHOR, signWithTestKey } from "./test-signing"
 import * as validator from "./validator"
 
 // The package controls are on in these tests: they exercise uninstalling a module.
-vi.mock("./controls", () => ({ MODULE_PACKAGE_CONTROLS_ENABLED: true }))
+vi.mock("./controls", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./controls")>()),
+  MODULE_PACKAGE_CONTROLS_ENABLED: true,
+}))
 
 // Official packages in these tests are signed with an ephemeral test key, which the
 // production trust list rejects; the installer is pointed at that key here only.

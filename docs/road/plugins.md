@@ -76,18 +76,32 @@ Rust staging/verification/atomic publish (`package_manager.rs`), install flow
      `CreativeSettings`, `ProjectPage`, `DossierFrame`, `CreativeNoteTrail`, `CreativeNoteProvider`
      — 125 modules, ~286 kB removed from the main bundle) via the `dev-creative-source.ts`
      virtual-stub seam in `vite.config.ts` and `creative-surfaces.ts`.
-4. **Migration and final bundle cleanup — remaining.**
-   - Existing users who had the Workshop enabled from bundled builds (`source: "builtin"`) see it in
-     Plugins as "needs download" with one-click install; Workshop files show the "module required"
-     screen with an install button.
-   - Remove the remaining ~19 small coordination/state helpers still statically imported from
-     `src/components/workspace/creative/` by workspace orchestration (`project-store`,
-     `creative-nav-store`, `creative-placement-store`, `creative-settings-store`,
-     `creative-history`, `project-tree-model`, `section-icons`, `use-project-controller`,
+4. **Migration and install prompts — done (bundle seam deferred by owner decision).**
+   - Legacy `amby.creative` (`source: "builtin"`) entries in `modules.json` migrate in packaged
+     builds to `needsDownload: true` without losing metadata (unchanged in development builds),
+     and workspaces enabling `amby.creative` keep it in `workspace.json` without activating it
+     until downloaded.
+   - Settings → Plugins shows such plugins as "Needs download" (`Нужно скачать`) with a one-click
+     Download button that runs the Stage-3 download/verify/publish flow and activates the plugin.
+   - Opening a workspace that expects a not-downloaded plugin posts one `warning` notice per app
+     session (`plugin-download-notice.ts`) with a Download action; dismissing it suppresses repeats
+     until the next app version.
+   - Presets naming an uninstalled or not-downloaded plugin show the "Needs download" label in both
+     the preset picker / active preset banner and the missing-modules install dialog, and run the
+     install flow before applying the preset.
+   - Opening Workshop pages while the plugin is missing, needs download, disabled, or failed shows
+     `ModuleRequiredFallback` / `CreativePluginRequiredFallback` with Install or Enable, keeps the
+     raw-source toggle and file-preserved guarantee, and leaves vault files as ordinary files and
+     folders.
+   - **Deferred to a later stage (owner decision):** the ~19 static coordination/state helpers
+     imported from `src/components/workspace/creative/` (`project-store`, `creative-nav-store`,
+     `creative-placement-store`, `creative-settings-store`, `creative-history`,
+     `project-tree-model`, `section-icons`, `use-project-controller`,
      `use-collection-folder-select`, `use-creative-tree-items`, `dossier/dossier-model`,
-     `dossier/mention-model`) once those orchestration seams move behind core/plugin contracts.
-   - Owner native smoke check of downloading and loading the officially signed asset from a real
-     release (requires the owner's Keychain signing key).
+     `dossier/mention-model`) remain untouched for now and will be separated through contribution
+     points later.
+   - **Remaining release check:** owner native smoke check of downloading and loading the officially
+     signed asset from a real release (requires the owner's Keychain signing key).
 
 Each stage: tests first, `updates/upd_next.md`, maps updated, native check for stages 3–4
 (Tauri config/CSP/IPC changes).

@@ -42,9 +42,15 @@ import {
   toShortModuleId,
   moduleHost,
   getInstalledModuleIds,
+  getPluginIdsNeedingDownload,
   isModuleInstalled,
   STANDARD_MODULES,
 } from "@/lib/modules"
+import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
+import {
+  dismissPluginDownloadNotice,
+  maybeNotifyPluginNeedsDownload,
+} from "@/lib/modules/host/plugin-download-notice"
 
 export interface ImportResult {
   ok: boolean
@@ -174,6 +180,10 @@ export function usePresets(
   // Suppress persistence until the current (scope, vault) finishes hydrating, so
   // an async load never races a save that would clobber the file with stale state.
   const hydratedRef = React.useRef(false)
+  // Plugins enabled in workspace.json that are not downloaded yet: kept out of live activeModules
+  // until installed, but preserved when persisting workspace.json so opening a vault never drops them.
+  const heldBackPluginsRef = React.useRef<string[]>([])
+  const setModuleEnabledRef = React.useRef<UsePresets["setModuleEnabled"] | null>(null)
 
   // One-time: read the panelScope toggle from the global settings.
   React.useEffect(() => {
@@ -217,6 +227,14 @@ export function usePresets(
               : preset.activeModules)
       const installedSet = await getInstalledModuleIds()
       if (cancelled) return
+      const heldBackPlugins = Array.from(
+        new Set(
+          rawStored
+            .map(toCanonicalModuleId)
+            .filter((id) => Boolean(findModule(id)?.plugin) && !installedSet.has(id)),
+        ),
+      )
+      heldBackPluginsRef.current = heldBackPlugins
       const storedModules = rawStored
         .filter((id) => installedSet.has(toCanonicalModuleId(id)))
         .map((id) => (id.startsWith("amby.") ? id.slice(5) : id))
@@ -234,6 +252,18 @@ export function usePresets(
       setActiveBySide(sanitizeSide(layout.activeBySide ?? preset.activeBySide))
       await moduleHost.syncWithWorkspace(storedModules, vault)
       hydratedRef.current = true
+      if (hasVault && isPackagedPluginInstall()) {
+        const registryNeedsDownload = await getPluginIdsNeedingDownload()
+        if (cancelled) return
+        const pendingPlugins = new Set([...registryNeedsDownload, ...heldBackPlugins])
+        for (const pluginId of pendingPlugins) {
+          maybeNotifyPluginNeedsDownload(pluginId, {
+            onInstalled: () => {
+              void setModuleEnabledRef.current?.(toShortModuleId(pluginId), true, { vault })
+            },
+          })
+        }
+      }
     })()
     return () => {
       cancelled = true
@@ -250,7 +280,10 @@ export function usePresets(
       activeBySide,
     } satisfies LayoutConfig)
     if (hasVault) {
-      void saveWorkspaceActivePreset(activePresetId, activeModules.map(toCanonicalModuleId))
+      const persistedModules = Array.from(
+        new Set([...activeModules.map(toCanonicalModuleId), ...heldBackPluginsRef.current]),
+      )
+      void saveWorkspaceActivePreset(activePresetId, persistedModules)
     }
   }, [activePresetId, activeModules, activityButtons, activeBySide, panelScope, hasVault])
 
@@ -311,6 +344,13 @@ export function usePresets(
       // A preset made in the settings window keeps only its modules; it must not empty the docks,
       // so it takes the standard dock (limited to its modules) and the standard open panels.
       const keepsDock = supportedNext.layout.length > 0
+      heldBackPluginsRef.current = Array.from(
+        new Set(
+          next.activeModules
+            .map(toCanonicalModuleId)
+            .filter((id) => Boolean(findModule(id)?.plugin) && !installedSet.has(id)),
+        ),
+      )
       setActivePresetId(supportedNext.id)
       activeModulesRef.current = supportedNext.activeModules
       setActiveModules(supportedNext.activeModules)
@@ -358,10 +398,24 @@ export function usePresets(
       }
       const prevModules = activeModulesRef.current
       const canonicalTarget = toCanonicalModuleId(shortId)
+      const wasHeldBack = heldBackPluginsRef.current.includes(canonicalTarget)
       const wasEnabled = prevModules.some(
         (moduleId) => moduleId === shortId || toCanonicalModuleId(moduleId) === canonicalTarget,
       )
-      if (wasEnabled === enabled) return true
+      if (wasEnabled === enabled) {
+        if (!enabled && wasHeldBack) {
+          heldBackPluginsRef.current = heldBackPluginsRef.current.filter(
+            (entry) => entry !== canonicalTarget,
+          )
+          if (hasVault) {
+            const persistedModules = Array.from(
+              new Set([...prevModules.map(toCanonicalModuleId), ...heldBackPluginsRef.current]),
+            )
+            saveWorkspaceConfigPatch({ enabledModules: persistedModules })
+          }
+        }
+        return true
+      }
 
       const nextModules = enabled
         ? [...prevModules, shortId]
@@ -390,10 +444,19 @@ export function usePresets(
         )
       }
       activeModulesRef.current = nextModules
+      heldBackPluginsRef.current = heldBackPluginsRef.current.filter(
+        (entry) => entry !== canonicalTarget,
+      )
+      if (enabled && module.plugin) {
+        dismissPluginDownloadNotice(canonicalTarget)
+      }
       setActiveModules(nextModules)
       if (hasVault) {
+        const persistedModules = Array.from(
+          new Set([...nextModules.map(toCanonicalModuleId), ...heldBackPluginsRef.current]),
+        )
         saveWorkspaceConfigPatch({
-          enabledModules: nextModules.map(toCanonicalModuleId),
+          enabledModules: persistedModules,
         })
       }
       await moduleHost.syncWithWorkspace(nextModules, ctx.vault)
@@ -422,6 +485,10 @@ export function usePresets(
     },
     [experimental, hasVault, resolve, storeUserPresets],
   )
+
+  React.useEffect(() => {
+    setModuleEnabledRef.current = setModuleEnabled
+  }, [setModuleEnabled])
 
   // The settings window chose a preset (or changed one of the user's own): take it as the running
   // one, with the vault's current list of presets, which only that window may have changed.

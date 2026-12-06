@@ -94,6 +94,11 @@ describe("usePresets", () => {
     expect(result.current.activeModules).toEqual(["tags"])
     expect(result.current.activityButtons.map(({ defId }) => defId)).not.toContain("creative")
     expect(modules.moduleHost.syncWithWorkspace).toHaveBeenLastCalledWith(["tags"], "/vault")
+    // Preserves the not-yet-downloaded plugin in workspace.json so the user does not silently lose it.
+    expect(config.saveWorkspaceActivePreset).toHaveBeenCalledWith(
+      custom.id,
+      expect.arrayContaining(["amby.tags", "amby.creative"]),
+    )
   })
 
   it("remembers a plugin switch in the active custom preset and preserves other presets", async () => {

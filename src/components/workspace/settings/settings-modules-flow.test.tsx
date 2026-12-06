@@ -183,4 +183,61 @@ describe("MOD-06: install dialogs of the module list", () => {
     await waitFor(() => expect(onModuleEnabledChange).toHaveBeenCalledTimes(1))
     expect(onPresetChange.mock.calls[0][0]).toMatch(/^custom-/)
   })
+
+  it("labels an uninstalled or not-downloaded plugin in a preset as Needs download and installs it", async () => {
+    await i18n.changeLanguage("ru")
+    mocks.registry.mockResolvedValue({
+      installed: {
+        "amby.creative": {
+          id: "amby.creative",
+          version: "1.0.0",
+          activeVersion: "1.0.0",
+          signatureStatus: "signed",
+          source: "catalog",
+          installedAt: 1,
+          needsDownload: true,
+        },
+      },
+    })
+    mocks.config.mockResolvedValue({
+      customPresets: [
+        { id: "mine", label: "Мой", activeModules: [] },
+        { id: "workshop", label: "Писательский", activeModules: ["creative"] },
+      ],
+      layout: { activePresetId: "mine" },
+      profile: { id: "custom" },
+    })
+
+    const { onPresetChange, onModuleEnabledChange } = renderTab()
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Пресеты модулей" })).toBeTruthy(),
+    )
+    await chooseOption("Пресеты модулей", /Писательский.*Нужно скачать/)
+
+    expect(await screen.findByText("Нужно скачать")).toBeTruthy()
+    fireEvent.click(await screen.findByRole("button", { name: "Установить всё" }))
+
+    await waitFor(() => expect(onPresetChange).toHaveBeenCalledWith("workshop"))
+    expect(mocks.installPlugin).toHaveBeenCalledWith("amby.creative")
+    expect(onModuleEnabledChange).toHaveBeenCalledWith("creative", true)
+  })
+
+  it("shows Needs download and a Download button when the active preset names an uninstalled plugin", async () => {
+    await i18n.changeLanguage("ru")
+    mocks.registry.mockResolvedValue({ installed: {} })
+    mocks.config.mockResolvedValue({
+      customPresets: [{ id: "workshop", label: "Писательский", activeModules: ["creative"] }],
+      layout: { activePresetId: "workshop" },
+      profile: { id: "custom" },
+    })
+
+    const { onPresetChange, onModuleEnabledChange } = renderTab()
+    expect(await screen.findByText("Нужно скачать")).toBeTruthy()
+    fireEvent.click(await screen.findByRole("button", { name: "Скачать" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Установить всё" }))
+
+    await waitFor(() => expect(onPresetChange).toHaveBeenCalledWith("workshop"))
+    expect(mocks.installPlugin).toHaveBeenCalledWith("amby.creative")
+    expect(onModuleEnabledChange).toHaveBeenCalledWith("creative", true)
+  })
 })

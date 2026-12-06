@@ -43,6 +43,7 @@ Use the existing document buffer for views of the same note. See database
 
 Tests: [note-editing-policy.test.ts](note-editing-policy.test.ts),
 [document-title.test.tsx](document-title.test.tsx),
+[module-required-fallback.test.tsx](module-required-fallback.test.tsx),
 [source-editor.test.tsx](../source-editor.test.tsx), plus current colocated editor tests.
 
 Archive and history share the isolated [snapshot reader](../common/snapshot-preview.tsx),

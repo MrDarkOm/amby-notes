@@ -39,6 +39,7 @@ import { ModulePackageManager } from "./settings-package-manager"
 import { MODULE_PACKAGE_CONTROLS_ENABLED } from "@/lib/modules/package-manager/controls"
 import type { Preset } from "../presets"
 import { loadGlobalModulesRegistry } from "@/lib/modules/global-registry"
+import { getReadyInstalledModuleIds } from "@/lib/modules/plugin-state"
 import { useModuleInstallFlow } from "./use-module-install-flow"
 import { NoticeLine } from "../notices/notice-line"
 import { isEnterKey } from "@/lib/keyboard"
@@ -431,7 +432,7 @@ export function ModulesTab({
     loadGlobalModulesRegistry()
       .then((reg) => {
         if (mounted) {
-          setInstalledModuleIds(new Set(Object.keys(reg.installed)))
+          setInstalledModuleIds(getReadyInstalledModuleIds(reg))
           setIsRegistryLoaded(true)
         }
       })
@@ -549,7 +550,7 @@ export function ModulesTab({
     if (!isRegistryLoaded) {
       try {
         const reg = await loadGlobalModulesRegistry()
-        currentInstalled = new Set(Object.keys(reg.installed))
+        currentInstalled = getReadyInstalledModuleIds(reg)
         setInstalledModuleIds(currentInstalled)
         setIsRegistryLoaded(true)
       } catch {
@@ -767,6 +768,17 @@ export function ModulesTab({
     (id) => toShortModuleId(id) === toShortModuleId(selected.id),
   )
   const activeCustomPreset = customPresets.find((preset) => preset.id === activePresetId) ?? null
+  const missingPluginsForPreset = (preset: Preset): ModuleDef[] => {
+    if (!isRegistryLoaded) return []
+    return preset.activeModules
+      .map(toCanonicalModuleId)
+      .filter((id) => !installedModuleIds.has(id))
+      .map((id) => MODULE_REGISTRY.find((m) => toCanonicalModuleId(m.id) === id))
+      .filter((m): m is ModuleDef => Boolean(m?.plugin))
+  }
+  const activePresetMissingPlugins = activeCustomPreset
+    ? missingPluginsForPreset(activeCustomPreset)
+    : []
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -796,18 +808,25 @@ export function ModulesTab({
                     label: t("profiles.standard"),
                     hint: t("profiles.descriptions.standard"),
                   },
-                  ...customPresets.map((preset) => ({
-                    value: preset.id,
-                    label: preset.label || preset.id,
-                    hint: t("settings.modules.modulesCount", {
+                  ...customPresets.map((preset) => {
+                    const countHint = t("settings.modules.modulesCount", {
                       count: countCataloguePresetModules(
                         // The open preset is shown as it is switched right now, like the list.
                         preset.id === activePresetId ? activeModules : preset.activeModules,
                         installedModuleIds,
                         experimental,
                       ),
-                    }),
-                  })),
+                    })
+                    const missingPlugins = missingPluginsForPreset(preset)
+                    return {
+                      value: preset.id,
+                      label: preset.label || preset.id,
+                      hint:
+                        missingPlugins.length > 0
+                          ? `${countHint} · ${t("settings.plugins.needsDownload")}`
+                          : countHint,
+                    }
+                  }),
                 ]}
                 onValueChange={(id) => void handleSelectPreset(id)}
                 action={{
@@ -849,6 +868,34 @@ export function ModulesTab({
                 </>
               )}
             </div>
+            {activeCustomPreset && activePresetMissingPlugins.length > 0 && (
+              <div className="mb-3 space-y-1.5 rounded-md border border-border bg-muted/20 px-2 py-2">
+                {activePresetMissingPlugins.map((plugin) => (
+                  <div key={plugin.id} className="flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-foreground">{t(plugin.labelKey)}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {t("settings.plugins.needsDownload")}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 shrink-0 px-2 text-xs"
+                      onClick={() =>
+                        installFlow.askToInstallForPreset({
+                          presetId: activeCustomPreset.id,
+                          presetLabel: activeCustomPreset.label || activeCustomPreset.id,
+                          missingModules: activePresetMissingPlugins,
+                        })
+                      }
+                    >
+                      {t("settings.plugins.download")}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="mb-1 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
               {t("settings.modules.catalogue")}
             </div>
@@ -924,7 +971,7 @@ export function ModulesTab({
                 onAttemptDeleteLocked={() => setDeleteLockedModalOpen(true)}
                 onModuleChange={() => {
                   void loadGlobalModulesRegistry().then((reg) => {
-                    setInstalledModuleIds(new Set(Object.keys(reg.installed)))
+                    setInstalledModuleIds(getReadyInstalledModuleIds(reg))
                   })
                 }}
                 onModuleUninstall={(uninstalledId) => {
@@ -1181,10 +1228,15 @@ export function ModulesTab({
               return (
                 <div
                   key={mod.id}
-                  className="flex items-center gap-2.5 rounded-md border border-border/50 bg-card/60 px-2.5 py-1.5 text-xs"
+                  className="flex items-center justify-between gap-2.5 rounded-md border border-border/50 bg-card/60 px-2.5 py-1.5 text-xs"
                 >
-                  <ModuleSettingsIcon id={mod.id} className="size-4 shrink-0 text-primary" />
-                  <span className="font-medium text-foreground">{t(mod.labelKey)}</span>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <ModuleSettingsIcon id={mod.id} className="size-4 shrink-0 text-primary" />
+                    <span className="truncate font-medium text-foreground">{t(mod.labelKey)}</span>
+                  </div>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">
+                    {t("settings.plugins.needsDownload")}
+                  </span>
                 </div>
               )
             })}

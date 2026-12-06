@@ -10,12 +10,18 @@ import { useTranslation } from "react-i18next"
 import { motion } from "motion/react"
 import { ActivityBar } from "../activity-bar"
 import { PanelHost } from "../panel-host"
-import { GraphTabView, SurfaceSuspense } from "./lazy-surfaces"
+import { GraphTabView, LazyEditorFallback, SurfaceSuspense } from "./lazy-surfaces"
 import type { HelpContext } from "../help-modal"
 import type { SettingsNavigationTarget } from "../settings-navigation"
 import { FolderView } from "../folder-view"
 import type { TreeItem } from "../sidebar-tree"
-import { ModuleRequiredFallback } from "../editor/module-required-fallback"
+import {
+  CreativePluginRequiredFallback,
+  ModuleRequiredFallback,
+} from "../editor/module-required-fallback"
+import { useCreativeSurfacesStore } from "@/lib/modules/host/creative-surfaces"
+import { DEV_CREATIVE_SURFACES } from "@/lib/modules/host/dev-creative-source"
+import { useIsModuleFailed } from "@/lib/modules/host/module-host"
 import { motionTransitions } from "@/lib/motion-config"
 import { WorkspaceOverlays } from "./workspace-overlays"
 import { useTabsStore } from "../use-tabs-store"
@@ -157,6 +163,10 @@ export function WorkspaceFocusLayout({
   // What the layout shows depends on the active tab and the open vault; it reads them itself.
   const activeTab = useTabsStore((s) => s.tabs.find((tab) => tab.key === s.activeTabKey) ?? null)
   const vault = useVaultStore((s) => s.vault) ?? ""
+  const hasCreativeProjectPage =
+    useCreativeSurfacesStore((state) => state.ProjectPage !== null) ||
+    Boolean(DEV_CREATIVE_SURFACES?.ProjectPage)
+  const creativeFailed = useIsModuleFailed("amby.creative")
   return (
     <div
       data-help-area="content"
@@ -201,22 +211,23 @@ export function WorkspaceFocusLayout({
           />
         )
       ) : activeTab?.kind === "creative" ? (
-        creativeEnabled ? (
-          <SurfaceSuspense scope="creative" resetKey={activeTab?.fileId}>
-            <div
-              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
-              style={{ boxShadow: "var(--note-surface-shadow)" }}
-            >
-              {renderCreativeProject()}
-            </div>
-          </SurfaceSuspense>
+        creativeEnabled && !creativeFailed ? (
+          hasCreativeProjectPage ? (
+            <SurfaceSuspense scope="creative" resetKey={activeTab?.fileId}>
+              <div
+                className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
+                style={{ boxShadow: "var(--note-surface-shadow)" }}
+              >
+                {renderCreativeProject()}
+              </div>
+            </SurfaceSuspense>
+          ) : (
+            <LazyEditorFallback />
+          )
         ) : (
-          <ModuleRequiredFallback
-            moduleId="amby.creative"
-            moduleName={t("creative.welcome.title", "Творческая мастерская")}
-            onEnableModule={() => {
-              void setModuleEnabled("creative", true, { vault })
-            }}
+          <CreativePluginRequiredFallback
+            vault={vault}
+            onEnableModule={() => setModuleEnabled("creative", true, { vault })}
           />
         )
       ) : activeFolder?.type === "folder" ? (

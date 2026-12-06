@@ -206,6 +206,7 @@ export async function publishStagedPackage(
 
   try {
     const { moduleHost } = await import("../host/module-host")
+    moduleHost.quarantine.releaseFromQuarantine(canonicalId)
     if (moduleHost.isModuleActive(canonicalId)) {
       const currentVault = moduleHost.getCurrentVault()
       await moduleHost.disposeModule(canonicalId)

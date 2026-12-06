@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
-import { Store } from "lucide-react"
+import { Download, Store } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -13,6 +13,8 @@ import {
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
 import { loadGlobalModulesRegistry, uninstallBundledPlugin } from "@/lib/modules/global-registry"
+import { getNeedsDownloadPluginIds, getReadyInstalledModuleIds } from "@/lib/modules/plugin-state"
+import { dismissPluginDownloadNotice } from "@/lib/modules/host/plugin-download-notice"
 import { OFFICIAL_BUILTIN_CATALOG } from "@/lib/modules/package-manager/catalog"
 import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
 import { reportInstallFailure } from "@/lib/modules/package-manager/install-errors"
@@ -22,6 +24,7 @@ import { errorType, logger } from "@/lib/logger"
 import { useCreativeSurfacesStore } from "@/lib/modules/host/creative-surfaces"
 import { DEV_CREATIVE_SURFACES } from "@/lib/modules/host/dev-creative-source"
 import { moduleHost } from "@/lib/modules/host/module-host"
+import { loadWorkspaceConfig } from "../app-config"
 import { MODULE_REGISTRY, type ModuleDef } from "../modules"
 import { NoticeLine } from "../notices/notice-line"
 import {
@@ -57,6 +60,8 @@ export function PluginsTab({
 }) {
   const { t, i18n } = useTranslation()
   const [installed, setInstalled] = useState<Set<string> | null>(null)
+  const [needsDownload, setNeedsDownload] = useState<Set<string>>(new Set())
+  const [registeredIds, setRegisteredIds] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [installingId, setInstallingId] = useState<string | null>(null)
   const [error, setError] = useState("")
@@ -64,10 +69,17 @@ export function PluginsTab({
   const [storeOpen, setStoreOpen] = useState(false)
   const [loadedSettings, setLoadedSettings] = useState<Record<string, ComponentType>>({})
   const registeredCreativeSettings = useCreativeSurfacesStore((state) => state.CreativeSettings)
-  const entries = PLUGINS.filter((plugin) => installed?.has(toCanonicalModuleId(plugin.id)))
+  const entries = PLUGINS.filter((plugin) => {
+    const canonicalId = toCanonicalModuleId(plugin.id)
+    return installed?.has(canonicalId) || needsDownload.has(canonicalId)
+  })
   const selected = entries.find((plugin) => plugin.id === selectedId) ?? entries[0]
-  const selectedEnabled = activeModules.some((id) => toShortModuleId(id) === selected?.id)
   const selectedCanonicalId = selected ? toCanonicalModuleId(selected.id) : null
+  const selectedNeedsDownload = Boolean(
+    selectedCanonicalId && needsDownload.has(selectedCanonicalId),
+  )
+  const selectedEnabled =
+    !selectedNeedsDownload && activeModules.some((id) => toShortModuleId(id) === selected?.id)
   const SelectedSettings =
     selected?.id === "creative"
       ? (registeredCreativeSettings ??
@@ -97,9 +109,30 @@ export function PluginsTab({
 
   useEffect(() => {
     let current = true
-    void loadGlobalModulesRegistry().then(
-      (registry) => {
-        if (current) setInstalled(new Set(Object.keys(registry.installed)))
+    const packaged = isPackagedPluginInstall()
+    const workspacePromise = packaged
+      ? loadWorkspaceConfig().catch(() => {
+          // No open vault or unreadable workspace config: fall back to the global registry alone.
+          return null
+        })
+      : Promise.resolve(null)
+
+    void Promise.all([loadGlobalModulesRegistry(), workspacePromise]).then(
+      ([registry, wsConfig]) => {
+        if (!current) return
+        const ready = getReadyInstalledModuleIds(registry, packaged)
+        const pending = getNeedsDownloadPluginIds(registry, packaged)
+        if (packaged && wsConfig?.enabledModules) {
+          for (const id of wsConfig.enabledModules) {
+            const canonicalId = toCanonicalModuleId(id)
+            if (PLUGINS.some((plugin) => toCanonicalModuleId(plugin.id) === canonicalId)) {
+              if (!ready.has(canonicalId)) pending.add(canonicalId)
+            }
+          }
+        }
+        setInstalled(ready)
+        setNeedsDownload(pending)
+        setRegisteredIds(new Set(Object.keys(registry.installed ?? {}).map(toCanonicalModuleId)))
       },
       (failure: unknown) => {
         logger.warn("modules.registry_load_failed", { errorType: errorType(failure) })
@@ -130,24 +163,31 @@ export function PluginsTab({
     }
   }
 
-  const install = async (plugin: ModuleDef) => {
+  const install = async (plugin: ModuleDef, showError: (text: string) => void = setStoreError) => {
     const canonicalId = toCanonicalModuleId(plugin.id)
     setBusy(true)
     setInstallingId(canonicalId)
-    setStoreError("")
+    showError("")
     try {
       const outcome = await installPluginPackage(canonicalId)
       if (!outcome.ok) {
-        setStoreError(outcome.errorText)
+        showError(outcome.errorText)
         return
       }
       setInstalled((current) => new Set([...(current ?? []), canonicalId]))
+      setRegisteredIds((current) => new Set([...current, canonicalId]))
+      setNeedsDownload((current) => {
+        const next = new Set(current)
+        next.delete(canonicalId)
+        return next
+      })
+      dismissPluginDownloadNotice(canonicalId)
       onSelectedChange(plugin.id)
       try {
         await toggle(plugin, true, true)
       } catch (failure) {
         logger.warn("modules.plugin_change_failed", { errorType: errorType(failure) })
-        setStoreError(t("settings.plugins.enableAfterInstallFailed"))
+        showError(t("settings.plugins.enableAfterInstallFailed"))
       }
     } finally {
       setInstallingId(null)
@@ -162,14 +202,17 @@ export function PluginsTab({
     setError("")
     try {
       const wasEnabled = activeModules.some((id) => toShortModuleId(id) === plugin.id)
+      const isRegistered = registeredIds.has(canonicalId)
       await toggle(plugin, false)
       try {
         if (isPackagedPluginInstall()) {
-          const outcome = await uninstallModule(canonicalId)
-          if (!outcome.success) {
-            if (wasEnabled) await toggle(plugin, true)
-            setError(reportInstallFailure(outcome.errorCode, outcome.error))
-            return
+          if (isRegistered) {
+            const outcome = await uninstallModule(canonicalId)
+            if (!outcome.success) {
+              if (wasEnabled) await toggle(plugin, true)
+              setError(reportInstallFailure(outcome.errorCode, outcome.error))
+              return
+            }
           }
         } else if (!(await uninstallBundledPlugin(plugin.id))) {
           throw new Error("Unknown bundled plugin")
@@ -179,6 +222,16 @@ export function PluginsTab({
         throw failure
       }
       setInstalled((current) => {
+        const next = new Set(current)
+        next.delete(canonicalId)
+        return next
+      })
+      setRegisteredIds((current) => {
+        const next = new Set(current)
+        next.delete(canonicalId)
+        return next
+      })
+      setNeedsDownload((current) => {
         const next = new Set(current)
         next.delete(canonicalId)
         return next
@@ -259,7 +312,9 @@ export function PluginsTab({
                             ? "settings.plugins.installing"
                             : isInstalled
                               ? "settings.plugins.installed"
-                              : "settings.plugins.install",
+                              : needsDownload.has(entry.id)
+                                ? "settings.plugins.download"
+                                : "settings.plugins.install",
                         )}
                       </Button>
                     </li>
@@ -285,12 +340,40 @@ export function PluginsTab({
             void run(() => toggle(plugin, enabled, true), t("settings.plugins.toggleFailed"))
           }
           busy={busy}
+          itemStatus={(plugin) =>
+            needsDownload.has(toCanonicalModuleId(plugin.id))
+              ? t("settings.plugins.needsDownload")
+              : null
+          }
         />
       }
       details={
         selected && (
           <div className="space-y-4">
-            {selectedEnabled ? (
+            {selectedNeedsDownload ? (
+              <div className="space-y-4 rounded-lg border border-dashed border-border px-5 py-8 text-center">
+                <p className="text-[13px] font-medium text-foreground">
+                  {t("settings.plugins.needsDownloadTitle", { name: t(selected.labelKey) })}
+                </p>
+                <p className="mx-auto max-w-md text-[11px] leading-5 text-muted-foreground">
+                  {t("settings.plugins.needsDownloadDescription")}
+                </p>
+                <div className="flex justify-center">
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void install(selected, setError)}
+                  >
+                    <Download className="size-3.5" />
+                    {t(
+                      installingId === selectedCanonicalId
+                        ? "settings.plugins.downloading"
+                        : "settings.plugins.download",
+                    )}
+                  </Button>
+                </div>
+              </div>
+            ) : selectedEnabled ? (
               SelectedSettings && <SelectedSettings />
             ) : (
               <ModuleMessage

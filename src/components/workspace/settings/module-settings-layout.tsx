@@ -90,6 +90,7 @@ export function ModuleSettingsList({
   onToggle,
   experimental,
   busy = false,
+  itemStatus,
 }: {
   entries: ModuleDef[]
   activeModules: string[]
@@ -98,6 +99,8 @@ export function ModuleSettingsList({
   onToggle: (module: ModuleDef, enabled: boolean) => void
   experimental?: Parameters<typeof isModuleAvailable>[1]
   busy?: boolean
+  /** Optional status label shown instead of an on/off switch (e.g. "Needs download"). */
+  itemStatus?: (module: ModuleDef) => string | null
 }) {
   const { t } = useTranslation()
   const enabled = new Set(activeModules.map(toShortModuleId))
@@ -106,6 +109,7 @@ export function ModuleSettingsList({
       {entries.map((module) => {
         const label = t(module.labelKey)
         const isEnabled = enabled.has(module.id)
+        const status = itemStatus?.(module) ?? null
         return (
           <div
             key={module.id}
@@ -125,13 +129,19 @@ export function ModuleSettingsList({
               />
               <span className="truncate text-[13px] text-foreground">{label}</span>
             </button>
-            <Switch
-              className="mr-2"
-              checked={isEnabled}
-              disabled={busy || (!isEnabled && !isModuleAvailable(module.id, experimental))}
-              onCheckedChange={(next) => onToggle(module, next)}
-              aria-label={label}
-            />
+            {status ? (
+              <span className="mr-2 shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                {status}
+              </span>
+            ) : (
+              <Switch
+                className="mr-2"
+                checked={isEnabled}
+                disabled={busy || (!isEnabled && !isModuleAvailable(module.id, experimental))}
+                onCheckedChange={(next) => onToggle(module, next)}
+                aria-label={label}
+              />
+            )}
           </div>
         )
       })}

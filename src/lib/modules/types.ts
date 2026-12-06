@@ -61,6 +61,11 @@ export interface InstalledModule {
   source: "builtin" | "catalog" | "sideload"
   installedAt: number
   lastUsedAt?: number
+  /**
+   * Set when a plugin was previously registered as bundled (`source: "builtin"`)
+   * and now runs in a packaged build where its package must be downloaded first.
+   */
+  needsDownload?: boolean
 }
 
 export const MODULES_REGISTRY_FILE = "modules.json"

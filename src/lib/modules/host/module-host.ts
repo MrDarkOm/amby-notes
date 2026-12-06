@@ -1,3 +1,4 @@
+import { create } from "zustand"
 import packageJson from "../../../../package.json"
 import { findModule } from "@/components/workspace/modules"
 import { useAppNoticesStore } from "@/components/workspace/notices/use-app-notices-store"
@@ -151,6 +152,18 @@ function sortModulesByDependency(
   return reverse ? result.reverse() : result
 }
 
+interface ModuleHostFailedState {
+  failed: Record<string, true>
+}
+
+const useModuleHostFailedStore = create<ModuleHostFailedState>(() => ({ failed: {} }))
+
+/** Reactive subscription to whether a plugin module failed to load or activate in the singleton host. */
+export function useIsModuleFailed(moduleId: string): boolean {
+  const canonicalId = toCanonicalModuleId(moduleId)
+  return useModuleHostFailedStore((state) => Boolean(state.failed[canonicalId]))
+}
+
 export class ModuleHost {
   public readonly files: FileHandlerRegistry
   public readonly panels: PanelContributionRegistry
@@ -190,6 +203,11 @@ export class ModuleHost {
 
   private markPluginFailed(canonicalId: string, failureCode: string, error?: unknown): void {
     this.failedModules.add(canonicalId)
+    if (this === moduleHost) {
+      useModuleHostFailedStore.setState((state) => ({
+        failed: { ...state.failed, [canonicalId]: true },
+      }))
+    }
     logger.warn("module_host.official_plugin_load_failed", {
       moduleId: canonicalId,
       failureCode,
@@ -199,11 +217,16 @@ export class ModuleHost {
   }
 
   private clearPluginFailure(canonicalId: string): void {
-    if (this.failedModules.delete(canonicalId)) {
-      dismissPluginFailureNotice(canonicalId)
-    } else {
-      dismissPluginFailureNotice(canonicalId)
+    this.failedModules.delete(canonicalId)
+    if (this === moduleHost) {
+      useModuleHostFailedStore.setState((state) => {
+        if (!state.failed[canonicalId]) return state
+        const next = { ...state.failed }
+        delete next[canonicalId]
+        return { failed: next }
+      })
     }
+    dismissPluginFailureNotice(canonicalId)
   }
 
   registerModule(def: ModuleDefinition): void {
@@ -574,6 +597,10 @@ export class ModuleHost {
     this.commands.clear()
     this.tasks.clear()
     this.quarantine.clear()
+    this.failedModules.clear()
+    if (this === moduleHost) {
+      useModuleHostFailedStore.setState({ failed: {} })
+    }
     this.currentVault = null
     this.activeContexts.clear()
   }

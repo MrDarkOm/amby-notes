@@ -1,7 +1,15 @@
 import { findModule } from "@/components/workspace/modules"
 import { OFFICIAL_BUILTIN_CATALOG } from "./package-manager/catalog"
 import { globalFileMissing, loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
-import { MODULE_PACKAGE_CONTROLS_ENABLED } from "./package-manager/controls"
+import {
+  isPackagedPluginInstall,
+  MODULE_PACKAGE_CONTROLS_ENABLED,
+} from "./package-manager/controls"
+import {
+  getNeedsDownloadPluginIds,
+  getReadyInstalledModuleIds,
+  isInstalledModuleReadyEntry,
+} from "./plugin-state"
 import { errorType, logger } from "@/lib/logger"
 import {
   MODULES_REGISTRY_FILE,
@@ -144,10 +152,24 @@ async function readGlobalModulesRegistry(): Promise<GlobalModulesRegistry> {
   const raw = await loadGlobalJSON<Partial<GlobalModulesRegistry>>(MODULES_REGISTRY_FILE, {})
   const installed: Record<string, InstalledModule> = {}
 
+  const packaged = isPackagedPluginInstall()
+  let migratedPluginNeedsDownload = false
+
   if (raw && typeof raw.installed === "object" && raw.installed !== null) {
     for (const [id, mod] of Object.entries(raw.installed)) {
       if (mod && typeof mod === "object") {
         const canonicalId = toCanonicalModuleId(id)
+        const source =
+          mod.source === "builtin" || mod.source === "catalog" || mod.source === "sideload"
+            ? mod.source
+            : "builtin"
+        const isPlugin = Boolean(findModule(canonicalId)?.plugin)
+        const rawNeedsDownload = mod.needsDownload === true
+        const needsDownload =
+          packaged && isPlugin && source === "builtin" ? true : rawNeedsDownload ? true : undefined
+        if (needsDownload && !rawNeedsDownload) {
+          migratedPluginNeedsDownload = true
+        }
         installed[canonicalId] = {
           id: canonicalId,
           version: typeof mod.version === "string" ? mod.version : "1.0.0",
@@ -158,12 +180,10 @@ async function readGlobalModulesRegistry(): Promise<GlobalModulesRegistry> {
             mod.signatureStatus === "invalid"
               ? mod.signatureStatus
               : "signed",
-          source:
-            mod.source === "builtin" || mod.source === "catalog" || mod.source === "sideload"
-              ? mod.source
-              : "builtin",
+          source,
           installedAt: typeof mod.installedAt === "number" ? mod.installedAt : Date.now(),
           lastUsedAt: typeof mod.lastUsedAt === "number" ? mod.lastUsedAt : undefined,
+          ...(needsDownload ? { needsDownload: true } : {}),
         }
       }
     }
@@ -191,10 +211,10 @@ async function readGlobalModulesRegistry(): Promise<GlobalModulesRegistry> {
     uninstalled,
   }
 
-  if (missingBuiltinAdded) {
+  if (missingBuiltinAdded || migratedPluginNeedsDownload) {
     await writeGlobalModulesRegistry(registry).catch((error: unknown) => {
-      // Only the built-in modules that were missing from the file are added back; the next read
-      // adds them again, so nothing the person chose is lost.
+      // Built-in restoration and legacy plugin migration are re-applied on the next read,
+      // so nothing the person chose is lost.
       logger.warn("modules.registry_save_failed", { errorType: errorType(error) })
     })
   }
@@ -277,10 +297,15 @@ export function uninstallBundledPlugin(id: string): Promise<boolean> {
 export async function isModuleInstalled(id: string): Promise<boolean> {
   const registry = await loadGlobalModulesRegistry()
   const canonicalId = toCanonicalModuleId(id)
-  return !!registry.installed[canonicalId]
+  return isInstalledModuleReadyEntry(canonicalId, registry.installed[canonicalId])
 }
 
 export async function getInstalledModuleIds(): Promise<Set<string>> {
   const registry = await loadGlobalModulesRegistry()
-  return new Set(Object.keys(registry.installed))
+  return getReadyInstalledModuleIds(registry)
+}
+
+export async function getPluginIdsNeedingDownload(): Promise<Set<string>> {
+  const registry = await loadGlobalModulesRegistry()
+  return getNeedsDownloadPluginIds(registry)
 }

@@ -359,6 +359,12 @@ const ru = {
       install: "Установить",
       installing: "Установка…",
       installed: "Установлено",
+      download: "Скачать",
+      downloading: "Скачивание…",
+      needsDownload: "Нужно скачать",
+      needsDownloadTitle: "Плагин «{{name}}» нужно скачать",
+      needsDownloadDescription:
+        "Плагин теперь поставляется отдельным пакетом. Ваши файлы не тронуты — нажмите «Скачать», чтобы загрузить и включить его.",
       remove: "Удалить",
       disabledTitle: "Плагин выключен",
       disabledDescription: "Включите плагин, чтобы открыть его настройки.",
@@ -1994,6 +2000,13 @@ const ru = {
         title: "Не удалось загрузить плагин «{{name}}»",
         line: "Ваши файлы не затронуты. Попробуйте переустановить плагин в разделе «Настройки → Плагины».",
       },
+      pluginNeedsDownload: {
+        title: "Для плагина «{{name}}» нужна загрузка",
+        line: "Ваши файлы в безопасности и не изменены. Скачайте плагин, чтобы продолжить работу.",
+        failedLine:
+          "Не удалось скачать плагин. Ваши файлы не тронуты — попробуйте снова или откройте «Настройки → Плагины».",
+        action: "Скачать",
+      },
     },
     tree: {
       moveFailed: "Не удалось переместить «{{name}}»",
@@ -3487,9 +3500,18 @@ const ru = {
   },
   moduleRequired: {
     title: "Для этого файла требуется модуль «{{name}}»",
+    pluginTitle: "Для этого файла требуется плагин «{{name}}»",
     description:
       "Файл сохранён без изменений. Включите модуль для полноценного редактирования или просмотрите исходный текст.",
+    pluginMissingDescription:
+      "Файл сохранён без изменений. Установите плагин для полноценной работы или просмотрите исходный текст.",
+    pluginDisabledDescription:
+      "Файл сохранён без изменений. Включите плагин для полноценной работы или просмотрите исходный текст.",
+    pluginFailedDescription:
+      "Плагин не удалось загрузить, файл сохранён без изменений. Попробуйте установить плагин снова или просмотрите исходный текст.",
     enableModule: "Включить модуль",
+    enablePlugin: "Включить",
+    installPlugin: "Установить",
     viewSource: "Исходный текст",
     hideSource: "Скрыть исходный текст",
     filePreserved:
@@ -5254,6 +5276,12 @@ const en: LocaleShape<typeof ru> = {
       install: "Install",
       installing: "Installing…",
       installed: "Installed",
+      download: "Download",
+      downloading: "Downloading…",
+      needsDownload: "Needs download",
+      needsDownloadTitle: "“{{name}}” needs to be downloaded",
+      needsDownloadDescription:
+        "This plugin is now distributed as a separate package. Your files are intact — click Download to install and enable it.",
       remove: "Remove",
       disabledTitle: "Plugin disabled",
       disabledDescription: "Enable the plugin to open its settings.",
@@ -6867,6 +6895,13 @@ const en: LocaleShape<typeof ru> = {
         title: "Could not load plugin “{{name}}”",
         line: "Your files are intact. Try reinstalling the plugin in Settings → Plugins.",
       },
+      pluginNeedsDownload: {
+        title: "Plugin “{{name}}” needs to be downloaded",
+        line: "Your files are safe and unchanged. Download the plugin to keep using it.",
+        failedLine:
+          "Could not download the plugin. Your files are intact — try again or open Settings → Plugins.",
+        action: "Download",
+      },
     },
     tree: {
       moveFailed: "Could not move “{{name}}”",
@@ -8344,9 +8379,18 @@ const en: LocaleShape<typeof ru> = {
   },
   moduleRequired: {
     title: 'This file requires the "{{name}}" module',
+    pluginTitle: 'This file requires the "{{name}}" plugin',
     description:
       "The file is preserved intact. Enable the module for rich editing or view the raw source text.",
+    pluginMissingDescription:
+      "The file is preserved intact. Install the plugin to work with it or view the raw source text.",
+    pluginDisabledDescription:
+      "The file is preserved intact. Enable the plugin to work with it or view the raw source text.",
+    pluginFailedDescription:
+      "The plugin failed to load, and the file is preserved intact. Try installing the plugin again or view the raw source text.",
     enableModule: "Enable module",
+    enablePlugin: "Enable",
+    installPlugin: "Install",
     viewSource: "Raw source",
     hideSource: "Hide raw source",
     filePreserved:

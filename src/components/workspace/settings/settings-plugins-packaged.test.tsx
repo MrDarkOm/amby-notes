@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { ConfirmDialogHost } from "@/components/confirm-dialog-host"
 import i18n from "@/lib/i18n"
 import { installFailureText } from "@/lib/modules/package-manager/install-errors"
+import { saveWorkspaceConfigPatch } from "../app-config"
 import { PluginsTab } from "./settings-plugins"
 
 const mocks = vi.hoisted(() => ({
@@ -148,5 +149,53 @@ describe("Plugins settings in packaged desktop builds", () => {
     expect(mocks.uninstallModule).toHaveBeenCalledWith("amby.creative")
     expect(mocks.uninstallBundledPlugin).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+  })
+
+  it("shows Needs download and one-click Download button for a legacy builtin Workshop entry", async () => {
+    await i18n.changeLanguage("ru")
+    mocks.loadGlobalModulesRegistry.mockResolvedValue({
+      installed: {
+        "amby.creative": {
+          id: "amby.creative",
+          version: "1.0.0",
+          activeVersion: "1.0.0",
+          signatureStatus: "signed",
+          source: "builtin",
+          installedAt: 1,
+          needsDownload: true,
+        },
+      },
+      uninstalled: [],
+    })
+    mocks.installCatalogModule.mockResolvedValue({
+      result: { success: true, moduleId: "amby.creative", installedVersion: "0.1.10" },
+      targetVersion: "0.1.10",
+    })
+
+    const change = renderTab()
+    expect(await screen.findByText("Нужно скачать")).toBeTruthy()
+    const downloadBtn = await screen.findByRole("button", { name: "Скачать" })
+    fireEvent.click(downloadBtn)
+
+    await waitFor(() => expect(mocks.installCatalogModule).toHaveBeenCalledWith("amby.creative"))
+    expect(change).toHaveBeenCalledWith("creative", true)
+    await waitFor(() => expect(screen.queryByText("Нужно скачать")).toBeNull())
+  })
+
+  it("shows Needs download when workspace enables Workshop without an installed package", async () => {
+    await i18n.changeLanguage("ru")
+    mocks.loadGlobalModulesRegistry.mockResolvedValue({ installed: {}, uninstalled: [] })
+    await saveWorkspaceConfigPatch({ enabledModules: ["amby.tags", "amby.creative"] })
+    mocks.installCatalogModule.mockResolvedValue({
+      result: { success: true, moduleId: "amby.creative", installedVersion: "0.1.10" },
+      targetVersion: "0.1.10",
+    })
+
+    const change = renderTab()
+    expect(await screen.findByText("Нужно скачать")).toBeTruthy()
+    fireEvent.click(await screen.findByRole("button", { name: "Скачать" }))
+
+    await waitFor(() => expect(mocks.installCatalogModule).toHaveBeenCalledWith("amby.creative"))
+    expect(change).toHaveBeenCalledWith("creative", true)
   })
 })

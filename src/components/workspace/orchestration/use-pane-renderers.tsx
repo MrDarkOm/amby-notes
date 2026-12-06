@@ -17,7 +17,7 @@ import type { ViewModePref, ContentWidth } from "../app-config"
 import { isLayerDocument, visibleDocumentLayer } from "../layer-documents"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { GraphTabView, ProjectPage, SurfaceSuspense } from "./lazy-surfaces"
+import { GraphTabView, LazyEditorFallback, ProjectPage, SurfaceSuspense } from "./lazy-surfaces"
 import { ConnectedCachedDocumentEditor, DocumentEditor } from "./cached-document-editor"
 import { createFallbackDocument } from "./fallback-document"
 import { databaseContentWidthKey, NOOP } from "./workspace-constants"
@@ -33,7 +33,13 @@ import { FolderView } from "../folder-view"
 import type { TreeItem } from "../sidebar-tree"
 import { parseCreativeFileId } from "../creative/creative-history"
 import type { DatabaseRowActions } from "../database/use-row-menu"
-import { ModuleRequiredFallback } from "../editor/module-required-fallback"
+import {
+  CreativePluginRequiredFallback,
+  ModuleRequiredFallback,
+} from "../editor/module-required-fallback"
+import { useCreativeSurfacesStore } from "@/lib/modules/host/creative-surfaces"
+import { DEV_CREATIVE_SURFACES } from "@/lib/modules/host/dev-creative-source"
+import { useIsModuleFailed } from "@/lib/modules/host/module-host"
 import type { DatabaseSummary } from "@/lib/storage/database-types"
 import { type DatabaseRow } from "@/lib/storage"
 import { useCreativeNavStore } from "../creative/creative-nav-store"
@@ -261,6 +267,10 @@ export function usePaneRenderers({
   refreshLinkGraph,
 }: UsePaneRenderersParams) {
   const { t } = useTranslation()
+  const hasCreativeProjectPage =
+    useCreativeSurfacesStore((state) => state.ProjectPage !== null) ||
+    Boolean(DEV_CREATIVE_SURFACES?.ProjectPage)
+  const creativeFailed = useIsModuleFailed("amby.creative")
   const { paneEditorProps } = usePaneEditorProps({
     treeItemById,
     activeTabKey,
@@ -793,22 +803,23 @@ export function usePaneRenderers({
               }}
             />
           ) : leafActiveTab?.kind === "creative" ? (
-            creativeEnabled ? (
-              <SurfaceSuspense scope="creative" resetKey={leafActiveTab?.fileId}>
-                <div
-                  className="amby-workspace-surface relative mb-2 mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
-                  style={{ boxShadow: "var(--note-surface-shadow)" }}
-                >
-                  {renderCreativeProject(leafActiveTab, leaf.id)}
-                </div>
-              </SurfaceSuspense>
+            creativeEnabled && !creativeFailed ? (
+              hasCreativeProjectPage ? (
+                <SurfaceSuspense scope="creative" resetKey={leafActiveTab?.fileId}>
+                  <div
+                    className="amby-workspace-surface relative mb-2 mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
+                    style={{ boxShadow: "var(--note-surface-shadow)" }}
+                  >
+                    {renderCreativeProject(leafActiveTab, leaf.id)}
+                  </div>
+                </SurfaceSuspense>
+              ) : (
+                <LazyEditorFallback />
+              )
             ) : (
-              <ModuleRequiredFallback
-                moduleId="amby.creative"
-                moduleName={t("creative.welcome.title", "Творческая мастерская")}
-                onEnableModule={() => {
-                  void setModuleEnabled("creative", true, { vault })
-                }}
+              <CreativePluginRequiredFallback
+                vault={vault}
+                onEnableModule={() => setModuleEnabled("creative", true, { vault })}
               />
             )
           ) : leafActiveFolder?.type === "folder" ? (
