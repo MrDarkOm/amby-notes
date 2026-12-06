@@ -52,10 +52,11 @@ export function FavoritesSection({
   const rowStyle = treeRowInsetStyle()
 
   return (
-    <div data-help-target="favorites" className="shrink-0 pb-3">
+    <div data-help-target="favorites" className="shrink-0">
       <PanelSectionHeading title={t("panels.favorites")} open={open} onToggle={toggle} />
       <Fold open={open}>
-        <ul className="max-h-40 overflow-y-auto">
+        {/* The gap under the list folds with it (padding on the folding box would stay when shut). */}
+        <ul className="pb-3">
           {items.map((item) => (
             <li
               key={item.id}

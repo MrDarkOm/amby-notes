@@ -172,8 +172,16 @@ export const MODULE_REGISTRY: ModuleDef[] = [
     optIn: true,
     manifest: {
       dependencies: { "amby.databases": "^1.0.0" },
-      permissions: ["ui-action", "read-databases", "write-databases", "read-notes", "write-notes"],
+      permissions: [
+        "ui-action",
+        "ui-panel",
+        "read-databases",
+        "write-databases",
+        "read-notes",
+        "write-notes",
+      ],
     },
+    panels: ["creativeTree"],
     actions: ["creative"],
   },
 ]

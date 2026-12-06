@@ -1,27 +1,11 @@
 import { create } from "zustand"
 import type { ChooserOption, CreateChoice } from "./chooser-options"
+import type { PanelId } from "../panel-registry"
 import { usePanelSectionsStore } from "../panels/panel-sections-store"
+import { workshopPlacement } from "./creative-placement-store"
 import type { WorksSection } from "./workshop/workshop-model"
 
 export const OVERVIEW_SECTION = "overview"
-
-const SECTION_OPEN_STORAGE_KEY = "amby:workshop-section-open"
-
-function readSectionOpen(): boolean {
-  try {
-    return localStorage.getItem(SECTION_OPEN_STORAGE_KEY) !== "false"
-  } catch {
-    return true
-  }
-}
-
-function writeSectionOpen(open: boolean) {
-  try {
-    localStorage.setItem(SECTION_OPEN_STORAGE_KEY, String(open))
-  } catch {
-    // Remembering the fold is a convenience only.
-  }
-}
 
 interface PageRequest {
   /** The story the page is asked for in, or `null` to let the dialog choose. */
@@ -87,12 +71,6 @@ interface CreativeNavState {
   choiceRequest: CreateChoice | null
   requestChoice: (choice: CreateChoice) => void
   clearChoiceRequest: () => void
-  /** Whether the workshop section of the file panel is unfolded; remembered on this device. */
-  sectionOpen: boolean
-  setSectionOpen: (open: boolean) => void
-  /** Bumped to unfold the workshop section and bring it into view (from a page or the editor). */
-  revealSectionId: number
-  revealSection: () => void
 }
 
 export const useCreativeNavStore = create<CreativeNavState>((set) => ({
@@ -131,16 +109,6 @@ export const useCreativeNavStore = create<CreativeNavState>((set) => ({
   choiceRequest: null,
   requestChoice: (choiceRequest) => set({ choiceRequest }),
   clearChoiceRequest: () => set({ choiceRequest: null }),
-  sectionOpen: readSectionOpen(),
-  setSectionOpen: (sectionOpen) => {
-    writeSectionOpen(sectionOpen)
-    set({ sectionOpen })
-  },
-  revealSectionId: 0,
-  revealSection: () => {
-    writeSectionOpen(true)
-    set((state) => ({ sectionOpen: true, revealSectionId: state.revealSectionId + 1 }))
-  },
   requestPage: (storyId) =>
     set((state) => ({ pageRequest: { storyId, id: (state.pageRequest?.id ?? 0) + 1 } })),
   showSection: (projectId, sectionId) =>
@@ -150,12 +118,14 @@ export const useCreativeNavStore = create<CreativeNavState>((set) => ({
 }))
 
 /**
- * Shows the workshop's section: the file panel, wherever it is docked, with the section unfolded
- * and scrolled into view. The workshop has no panel of its own.
+ * Shows the workshop where it lives: its own panel in the dock, or the file panel in its workshop
+ * view when the workshop is a button of that panel. The workshop is never part of the tree.
  */
-export function showWorkshopSection(activatePanelAnywhere: (panelId: "files") => void) {
+export function showWorkshopSection(activatePanelAnywhere: (panelId: PanelId) => void) {
+  if (workshopPlacement() === "dock") {
+    activatePanelAnywhere("creativeTree")
+    return
+  }
   activatePanelAnywhere("files")
-  // A section hidden in the panel's settings, or behind the bookmarks, is shown again: it was asked for.
   usePanelSectionsStore.getState().revealWorkshop()
-  useCreativeNavStore.getState().revealSection()
 }

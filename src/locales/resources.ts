@@ -840,6 +840,7 @@ const ru = {
     links: "Ссылки",
     ai: "AI",
     creative: "Мастерская",
+    creativeTree: "Дерево Мастерской",
   },
   snapshotPreview: {
     mode: "Режим предпросмотра",
@@ -3123,7 +3124,8 @@ const ru = {
     sections: "Разделы",
     settings: "Настройки панели",
     viewFavorites: "Показать только избранное",
-    viewWorkshop: "Показать только творческую мастерскую",
+    viewWorkshop: "Открыть творческую мастерскую",
+    viewFiles: "Показать файлы",
     createButtonShown: "Кнопка «Создать» внизу",
     resetSectionOrder: "Вернуть обычный порядок разделов",
     sectionMove: "Переместить раздел «{{name}}»",
@@ -3145,8 +3147,6 @@ const ru = {
     sortModifiedAsc: "Изменение: старые → новые",
     sortManual: "Произвольная сортировка",
     autoReveal: "Автоматически показывать текущий файл",
-    autoRevealOn: "Автоматически показывать текущий файл: включено",
-    autoRevealOff: "Автоматически показывать текущий файл: выключено",
     collapseAll: "Свернуть все папки",
     expandAll: "Развернуть все папки",
     empty: "Нет файлов. Создайте новый.",
@@ -3608,12 +3608,17 @@ const ru = {
       skipped: "Не тронуто: {{items}}. Папка занята или база заблокирована.",
     },
     settings: {
+      placement: "Где показывать Мастерскую",
+      placementDock: "Отдельная панель в доке",
+      placementButton: "Кнопка в панели файлов",
+      placementHint:
+        "Списки Мастерской открываются в панели файлов или в отдельной панели «Дерево Мастерской» в доке.",
       showInTree: "Показывать творческие папки в дереве файлов",
       showInTreeHint:
         "Выключите, чтобы вселенные, истории и их разделы показывались только в панели «Мастерская». Файлы на диске не меняются.",
-      workshopFolder: "Папка мастерской",
+      workshopFolder: "Папка Мастерской",
       workshopFolderHint:
-        "Папка внутри хранилища, где лежит мастерская. Смена папки файлы не переносит: если там нет мастерской, панель предложит создать её.",
+        "Смена папки не переносит файлы. Если в новой папке нет Мастерской, панель предложит её создать.",
       workshopFolderChoose: "Выбрать…",
       workshopFolderReset: "По умолчанию",
       workshopFolderFailed: "Папка не выбрана: {{message}}",
@@ -5695,6 +5700,7 @@ const en: LocaleShape<typeof ru> = {
     links: "Links",
     ai: "AI",
     creative: "Creative Studio",
+    creativeTree: "Studio tree",
   },
   snapshotPreview: {
     mode: "Preview mode",
@@ -7948,7 +7954,8 @@ const en: LocaleShape<typeof ru> = {
     sections: "Sections",
     settings: "Panel settings",
     viewFavorites: "Show bookmarks only",
-    viewWorkshop: "Show the Creative Studio only",
+    viewWorkshop: "Open the Creative Studio",
+    viewFiles: "Show files",
     viewOptions: "Sort, filter and tree view",
     createButtonShown: "“Create” button at the bottom",
     resetSectionOrder: "Restore the usual section order",
@@ -7969,8 +7976,6 @@ const en: LocaleShape<typeof ru> = {
     sortModifiedAsc: "Modified: oldest → newest",
     sortManual: "Manual sorting",
     autoReveal: "Auto-reveal current file",
-    autoRevealOn: "Auto-reveal current file: on",
-    autoRevealOff: "Auto-reveal current file: off",
     collapseAll: "Collapse all folders",
     expandAll: "Expand all folders",
     empty: "No files. Create a new one.",
@@ -8425,12 +8430,17 @@ const en: LocaleShape<typeof ru> = {
       skipped: "Left alone: {{items}}. The folder is taken or the database is locked.",
     },
     settings: {
+      placement: "Where to show the Studio",
+      placementDock: "Separate panel in the dock",
+      placementButton: "Button in the file panel",
+      placementHint:
+        'Studio lists open in the file panel or in a separate "Studio tree" panel in the dock.',
       showInTree: "Show creative folders in the file tree",
       showInTreeHint:
         "Turn off to list universes, stories and their sections only in the Studio panel. Files on disk are not changed.",
       workshopFolder: "Workshop folder",
       workshopFolderHint:
-        "A folder inside the vault that holds the workshop. Changing it moves no files: if there is no workshop there, the panel offers to create one.",
+        "Changing the folder moves no files. If the new folder has no workshop, the panel offers to create one.",
       workshopFolderChoose: "Choose…",
       workshopFolderReset: "Default",
       workshopFolderFailed: "The folder was not chosen: {{message}}",

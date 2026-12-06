@@ -30,3 +30,31 @@ describe("macOS minimum version (UI-06)", () => {
     expect(missing).toEqual([])
   })
 })
+
+describe("platform window configs", () => {
+  // A platform file replaces the whole `app.windows` list of tauri.conf.json (JSON merge patch
+  // replaces arrays), so a main window there that leaves out the title gets Tauri's default
+  // "Tauri App" in the taskbar, and one without a size opens at 800×600.
+  const base = JSON.parse(
+    readFileSync(resolve(__dirname, "../../src-tauri/tauri.conf.json"), "utf8"),
+  ).app.windows[0]
+  for (const platform of ["windows", "linux", "macos"]) {
+    it(`keeps the main window's name and size on ${platform}`, () => {
+      const config = JSON.parse(
+        readFileSync(resolve(__dirname, `../../src-tauri/tauri.${platform}.conf.json`), "utf8"),
+      )
+      const main = config.app.windows[0]
+      expect({
+        label: main.label,
+        title: main.title,
+        width: main.width,
+        height: main.height,
+      }).toEqual({
+        label: base.label,
+        title: base.title,
+        width: base.width,
+        height: base.height,
+      })
+    })
+  }
+})

@@ -102,11 +102,7 @@ function CreativePanelView({
   onOpenCreativeProject,
   onCreativeChanged,
   onOpenSettings,
-  whole = false,
-}: PanelRenderProps & {
-  /** The workshop fills the file panel alone: always unfolded, its heading only holds the actions. */
-  whole?: boolean
-}) {
+}: PanelRenderProps) {
   const { t } = useTranslation()
   const status = useProjectStore((state) => state.status)
   const catalog = useProjectStore((state) => state.catalog)
@@ -404,24 +400,12 @@ function CreativePanelView({
     pickCreate(choiceRequest)
   }, [catalog, choiceRequest, pickCreate, workshop])
 
-  const sectionOpen = useCreativeNavStore((state) => state.sectionOpen)
-  const setSectionOpen = useCreativeNavStore((state) => state.setSectionOpen)
-  // A search looks through the workshop too, so its results show even in a folded section.
-  const searching = useCreativeNavStore((state) => state.search.trim() !== "")
-  const shown = whole || sectionOpen || searching
-  const revealSectionId = useCreativeNavStore((state) => state.revealSectionId)
-  const sectionRef = React.useRef<HTMLDivElement>(null)
-  React.useEffect(() => {
-    if (revealSectionId > 0) sectionRef.current?.scrollIntoView?.({ block: "nearest" })
-  }, [revealSectionId])
-
   const actionClassName = "size-6 text-muted-foreground hover:bg-accent hover:text-foreground"
-  // The heading of the section in the file panel: create, open the workshop's desk, settings.
+  // The workshop fills its panel, in the dock or in the file panel: its heading holds the actions.
   const header = (
     <PanelSectionHeading
       title={t("filesPanel.sectionWorkshop")}
-      open={shown}
-      onToggle={whole ? undefined : () => setSectionOpen(!shown)}
+      open
       actions={
         <>
           {workshop && !workshop.readOnly && (
@@ -571,15 +555,9 @@ function CreativePanelView({
   }
 
   return (
-    <div
-      ref={sectionRef}
-      data-help-target="workshop"
-      className={shown ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex shrink-0 flex-col"}
-    >
+    <div data-help-target="workshop" className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {header}
-      {/* Folded, the body is hidden, not unmounted: its lists keep what they read, so the
-          section opens at once instead of filling in its anchors and pages again. */}
-      <div className={shown ? "flex min-h-0 flex-1 flex-col" : "hidden"}>{body}</div>
+      <div className="flex min-h-0 flex-1 flex-col">{body}</div>
       <CreateChooserDialog
         open={chooserOpen}
         onClose={() => setChooserOpen(false)}

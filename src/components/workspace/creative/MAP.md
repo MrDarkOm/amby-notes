@@ -1,16 +1,16 @@
 # Creative map
 
-Owns the official `amby.creative` module: the sidebar section, the project page and the
-dialogs that create projects and sections. Everything durable is Rust: discovery, creation,
+Owns the `amby.creative` module: the workshop panel, project page and the
+dialogs creating projects and sections. Everything durable is Rust: discovery, creation,
 recovery and the index live in the [project backend](../../../../crates/amby-core/src/project/MAP.md)
 and arrive through [project-port.ts](../../../lib/storage/project-port.ts). The contract is the
-[format v3](../../../../docs/creative-format.md); the stages are summarised in the local archive (`docs/archive/`, not in git).
+[format v3](../../../../docs/creative-format.md); the stages are in the local archive (`docs/archive/`).
 
 | Concern                                 | Owner                                                                                                          |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Module registration (dock action)       | [creative-module.tsx](creative-module.tsx)                                                                     |
+| Module registration                     | [creative-module.tsx](creative-module.tsx)                                                                     |
 | Catalog state and lifecycle             | [project-store.ts](project-store.ts), [use-project-controller.ts](use-project-controller.ts)                   |
-| File-panel section, body states         | [creative-panel.tsx](creative-panel.tsx)                                                                       |
+| Workshop panel, body states             | [creative-panel.tsx](creative-panel.tsx)                                                                       |
 | Which marker is the workshop (setting)  | [workshop-location.ts](workshop-location.ts) (pure), `project-store.ts` (`rawCatalog`, `setPlace`)             |
 | No workshop: initialize                 | [workshop-init-screen.tsx](workshop-init-screen.tsx)                                                           |
 | Missing parts: model, hook, notice      | `workshop-gaps.ts`, `use-complete-workshop.ts`, `complete-workshop-notice.tsx`                                 |
@@ -57,8 +57,8 @@ author chose is kept. The orchestration hands the result to the file panel as `f
 vault's own tree passes through. With `showInTree` off the folders are left out of that tree only; nothing is written. The
 workshop's folder carries `statusIcon`; selecting it opens that workshop's page.
 
-**Workshop section** of `FilesPanel`; dock opens the desk (`openWorkshop`), old
-callers use `showWorkshopSection`. The panel's search feeds `useCreativeNavStore.search`
+**Buttons**: action `creative`; panel `creativeTree` (dock button only if docked) ([placement](creative-placement-store.ts)).
+Reveal: `showWorkshopSection`. Search feeds `useCreativeNavStore.search`
 (`search-results.tsx`). Top: tree rows, universe over story (`story-header.tsx`, `workshop/scope-bar.tsx`; the story is "All stories" or one, ending with "New story";
 `storyFilter`). Then "Story" with three folding
 parts: _text_ is the whole text as one tree from `buildTextTree`, every page once (a page without a

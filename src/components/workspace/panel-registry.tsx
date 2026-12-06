@@ -24,7 +24,7 @@ export type PanelId =
   | "history"
   | "links"
   | "ai"
-  | "creative"
+  | "creativeTree"
 
 export interface AttachmentItem {
   id: string
@@ -141,7 +141,7 @@ export interface PanelRenderProps {
   sketchEnabled?: boolean
   /** Shows the bookmarks block above the file tree. */
   favoritesEnabled?: boolean
-  /** Shows the creative workshop as a section of the file panel, under the file tree. */
+  /** Whether the creative workshop is on: the file panel offers its button, if the workshop is placed there. */
   creativeEnabled?: boolean
   onOpenDatabase?: (databaseId: string, title: string, inNewTab?: boolean) => void
   /** Opens a creative project's page, optionally on one of its sections. */
@@ -190,7 +190,7 @@ export interface ActionContext {
   openHelp?: () => void
   /** Daily notes: opens today's note, creating it when missing. */
   openDailyNote?: () => void
-  /** Creative workshop: opens the workshop's desk; with none yet, shows its section in the file panel. */
+  /** Creative workshop: opens the workshop's desk; with none yet, shows the workshop where it lives. */
   openWorkshop?: () => void
 }
 

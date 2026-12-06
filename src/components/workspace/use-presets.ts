@@ -12,6 +12,7 @@ import {
   type ModuleAvailability,
 } from "./modules"
 import { transitionModuleLifecycle } from "./module-lifecycle"
+import { useWorkshopPlacementStore, workshopPlacement } from "./creative/creative-placement-store"
 import {
   BUILTIN_PRESETS,
   DEFAULT_PRESET_ID,
@@ -87,10 +88,21 @@ export interface UsePresets {
 
 const sanitizeSide = (saved: Record<Side, PanelId | null>): Record<Side, PanelId | null> => {
   // "search" is no longer a panel (now a spotlight action) — sanitize stale state.
-  // "creative" is no longer a panel either: its lists are a section of the file panel.
-  const fix = (v: PanelId | null, fallback: PanelId): PanelId | null =>
-    (v as string) === "search" ? fallback : v === "creative" ? "files" : v
-  return { left: fix(saved.left, "files"), right: fix(saved.right, "info") }
+  // "creative" was the workshop's side panel before it became the desk action; a dock saved with
+  // it open now shows the workshop's tree panel. That panel exists only where the workshop is
+  // placed in the dock. Where it is a button of the file panel, the dock shows the file panel on
+  // the left and the info panel on the right (a file panel there would repeat the left one).
+  const inDock = workshopPlacement() === "dock"
+  const fix = (v: PanelId | null, fallback: PanelId): PanelId | null => {
+    if ((v as string) === "search") return fallback
+    if ((v as string) === "creative" || v === "creativeTree")
+      return inDock ? "creativeTree" : fallback
+    return v
+  }
+  const left = fix(saved.left, "files")
+  const right = fix(saved.right, "info")
+  // A layout saved before that mapping existed may hold the file panel on both sides.
+  return { left, right: right !== null && right === left ? null : right }
 }
 
 /**
@@ -144,6 +156,15 @@ export function usePresets(
   React.useEffect(() => {
     activeBySideRef.current = activeBySide
   }, [activeBySide])
+
+  // The workshop moved out of the dock (its setting changed): a dock showing it shows its usual panel.
+  const workshopPlace = useWorkshopPlacementStore((state) => state.placement)
+  React.useEffect(() => {
+    setActiveBySide((current) => {
+      const next = sanitizeSide(current)
+      return next.left === current.left && next.right === current.right ? current : next
+    })
+  }, [workshopPlace])
 
   // Suppress persistence until the current (scope, vault) finishes hydrating, so
   // an async load never races a save that would clobber the file with stale state.

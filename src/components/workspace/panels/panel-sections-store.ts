@@ -1,13 +1,19 @@
 import { create } from "zustand"
 
-/** The sections of the file panel's list, in the order they can be arranged. */
-export type PanelSectionId = "favorites" | "files" | "workshop"
+/**
+ * The sections of the file panel's list, in the order they can be arranged. The workshop is not
+ * one of them; layouts stored while it was are read with it left out.
+ */
+export type PanelSectionId = "favorites" | "files"
 
-export const DEFAULT_SECTION_ORDER: readonly PanelSectionId[] = ["favorites", "files", "workshop"]
+export const DEFAULT_SECTION_ORDER: readonly PanelSectionId[] = ["favorites", "files"]
 
 const LAYOUT_STORAGE_KEY = "amby:files-panel-layout"
 
-/** What the file panel shows: the tree of sections, the bookmarks alone, or the workshop alone. */
+/**
+ * What the file panel shows: the tree of sections, the bookmarks alone, or the workshop alone
+ * (where the workshop is a button of the panel; see `creative-placement-store`).
+ */
 export type FilesPanelView = "tree" | "favorites" | "workshop"
 
 interface StoredLayout {
@@ -112,8 +118,10 @@ interface PanelSectionsState extends StoredLayout {
   /** How many file panels are mounted now: with none, the header opens the left panel first. */
   filesPanelsMounted: number
   setFilesPanelMounted: (mounted: boolean) => void
-  /** The workshop was asked for: it is shown (unhidden, with the tree or alone), not the settings. */
+  /** The workshop's view of the panel was asked for (a link, the dock button); leaves the settings. */
   revealWorkshop: () => void
+  /** The tree was asked for: any other view gives way to it. */
+  showTree: () => void
 }
 
 export const usePanelSectionsStore = create<PanelSectionsState>((set, get) => {
@@ -153,12 +161,22 @@ export const usePanelSectionsStore = create<PanelSectionsState>((set, get) => {
       persist({ view: get().view === view ? "tree" : view })
     },
     revealWorkshop: () => {
-      const { hidden, view } = get()
       set({ settingsOpen: false })
-      persist({
-        hidden: hidden.filter((entry) => entry !== "workshop"),
-        view: view === "favorites" ? "tree" : view,
-      })
+      persist({ view: "workshop" })
+    },
+    showTree: () => {
+      if (get().view === "tree") return
+      persist({ view: "tree" })
     },
   }
 })
+
+// The settings window has a store of its own on the same storage: a change made there reaches
+// this window's copy through the storage event.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== LAYOUT_STORAGE_KEY) return
+    const { order, hidden, createButton, view } = readLayout()
+    usePanelSectionsStore.setState({ order, hidden, createButton, view })
+  })
+}

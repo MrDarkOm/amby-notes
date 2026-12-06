@@ -13,8 +13,9 @@ import {
 import { treeRowInsetStyle } from "../tree/tree-metrics"
 import { usePanelSectionFrame } from "./panel-section-frame"
 
+/** As tall as a row of the tree (`tree-row.tsx`), so a heading is pressed and lit like a row. */
 export const panelSectionHeadingClassName =
-  "amby-density-inline-padding-left flex w-full items-center gap-1 py-1 pr-2 text-left text-[12px] font-medium text-muted-foreground"
+  "amby-density-inline-padding-left flex min-h-[30px] w-full items-center gap-1 py-1 pr-2 text-left text-[12px] font-medium text-muted-foreground"
 
 /**
  * The heading of a section of a panel list (bookmarks, files, the workshop). Its text stands
@@ -43,7 +44,7 @@ export function PanelSectionHeading({
       onClick={onToggle}
       onPointerDown={frame?.onDragStart}
       style={treeRowInsetStyle()}
-      className={`${panelSectionHeadingClassName} group rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
+      className={`${panelSectionHeadingClassName} group rounded hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
     >
       <span className="truncate">{title}</span>
       <ChevronRight

@@ -32,7 +32,8 @@ export function isSettingsModuleId(value: string | null): value is string {
 /** Maps an activity-bar control to the part of Settings responsible for it. */
 export function settingsTargetForActivityButton(buttonId: string): SettingsNavigationTarget {
   if (buttonId === "refresh") return { section: "sync" }
-  const moduleId = buttonId === "network" ? "graph" : buttonId
+  const moduleId =
+    buttonId === "network" ? "graph" : buttonId === "creativeTree" ? "creative" : buttonId
   if (isSettingsModuleId(moduleId)) return { section: "modules", moduleId }
   return { section: "general" }
 }

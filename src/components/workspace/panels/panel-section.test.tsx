@@ -4,7 +4,6 @@ import * as React from "react"
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { showWorkshopSection, useCreativeNavStore } from "../creative/creative-nav-store"
 import { PanelSectionHeading } from "./panel-section"
 import { PanelSectionFrameContext, useStackDrag } from "./panel-section-frame"
 import { PanelSettingsView } from "./panel-settings-view"
@@ -49,29 +48,6 @@ describe("PanelSectionHeading", () => {
   })
 })
 
-describe("the workshop section of the file panel", () => {
-  beforeEach(() => {
-    localStorage.clear()
-    useCreativeNavStore.setState({ sectionOpen: true, revealSectionId: 0 })
-  })
-
-  it("remembers the fold on this device", () => {
-    act(() => useCreativeNavStore.getState().setSectionOpen(false))
-    expect(useCreativeNavStore.getState().sectionOpen).toBe(false)
-    expect(localStorage.getItem("amby:workshop-section-open")).toBe("false")
-  })
-
-  it("is shown in the file panel, unfolded, when something asks for the workshop", () => {
-    act(() => useCreativeNavStore.getState().setSectionOpen(false))
-    const activate = vi.fn()
-    act(() => showWorkshopSection(activate))
-    expect(activate).toHaveBeenCalledWith("files")
-    expect(useCreativeNavStore.getState().sectionOpen).toBe(true)
-    expect(useCreativeNavStore.getState().revealSectionId).toBe(1)
-    expect(localStorage.getItem("amby:workshop-section-open")).toBe("true")
-  })
-})
-
 describe("the arrangement of the file panel's sections", () => {
   afterEach(async () => {
     cleanup()
@@ -90,18 +66,23 @@ describe("the arrangement of the file panel's sections", () => {
   })
 
   it("keeps every section once, a missing one in its usual place", () => {
-    expect(normalizeSectionOrder(["workshop", "files", "nope", "files"])).toEqual([
-      "favorites",
-      "workshop",
-      "files",
-    ])
-    expect(normalizeSectionOrder([])).toEqual(["favorites", "files", "workshop"])
+    expect(normalizeSectionOrder(["files", "nope", "files"])).toEqual(["favorites", "files"])
+    expect(normalizeSectionOrder([])).toEqual(["favorites", "files"])
   })
 
-  it("moves the shown sections around a hidden one, which keeps its place", () => {
-    expect(withVisibleOrder(["favorites", "files", "workshop"], ["workshop", "favorites"])).toEqual(
-      ["workshop", "files", "favorites"],
-    )
+  it("has no workshop section: a stored one is ignored", () => {
+    expect(normalizeSectionOrder(["workshop", "files", "favorites"])).toEqual([
+      "files",
+      "favorites",
+    ])
+    expect([...DEFAULT_SECTION_ORDER]).toEqual(["favorites", "files"])
+  })
+
+  it("moves the shown sections into the places the shown ones take", () => {
+    expect(withVisibleOrder(["favorites", "files"], ["files", "favorites"])).toEqual([
+      "files",
+      "favorites",
+    ])
     expect(moveInList(["favorites", "files"], "files", -1)).toEqual(["files", "favorites"])
     expect(moveInList(["favorites", "files"], "files", 1)).toBeNull()
   })
@@ -109,24 +90,18 @@ describe("the arrangement of the file panel's sections", () => {
   it("remembers the order, the hidden sections and the Create button on this device", () => {
     const store = usePanelSectionsStore.getState()
     act(() => {
-      store.setVisibleOrder(["files", "favorites", "workshop"])
+      store.setVisibleOrder(["files", "favorites"])
       store.setHidden("favorites", true)
       store.setCreateButton(false)
     })
     expect(JSON.parse(localStorage.getItem("amby:files-panel-layout")!)).toEqual({
-      order: ["files", "favorites", "workshop"],
+      order: ["files", "favorites"],
       hidden: ["favorites"],
       createButton: false,
       view: "tree",
     })
     act(() => usePanelSectionsStore.getState().resetOrder())
-    expect(usePanelSectionsStore.getState().order).toEqual(["favorites", "files", "workshop"])
-  })
-
-  it("shows the workshop section again when something asks for the workshop", () => {
-    act(() => usePanelSectionsStore.getState().setHidden("workshop", true))
-    act(() => showWorkshopSection(vi.fn()))
-    expect(usePanelSectionsStore.getState().hidden).toEqual([])
+    expect(usePanelSectionsStore.getState().order).toEqual(["favorites", "files"])
   })
 
   function Headings({ onToggle }: { onToggle: () => void }) {
@@ -172,17 +147,13 @@ describe("the arrangement of the file panel's sections", () => {
     // The release of a drag is not a click.
     fireEvent.click(heading)
     expect(onToggle).toHaveBeenCalledTimes(1)
-    expect(usePanelSectionsStore.getState().order).toEqual(["files", "favorites", "workshop"])
+    expect(usePanelSectionsStore.getState().order).toEqual(["files", "favorites"])
   })
 
-  const titles = { favorites: "Favorites", files: "Files", workshop: "Workshop" }
+  const titles = { favorites: "Favorites", files: "Files" }
   const renderSettings = () =>
     render(
-      <PanelSettingsView
-        available={["favorites", "files", "workshop"]}
-        titles={titles}
-        onClose={vi.fn()}
-      />,
+      <PanelSettingsView available={["favorites", "files"]} titles={titles} onClose={vi.fn()} />,
     )
 
   it("moves a section in the settings by its grip, and Escape puts it back", () => {
@@ -193,14 +164,14 @@ describe("the arrangement of the file panel's sections", () => {
       window.dispatchEvent(new MouseEvent("pointermove", { clientY: 100 }))
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
     })
-    expect(usePanelSectionsStore.getState().order).toEqual(["favorites", "files", "workshop"])
+    expect(usePanelSectionsStore.getState().order).toEqual(["favorites", "files"])
 
     fireEvent.pointerDown(grips()[0], { button: 0, clientY: 0 })
     act(() => {
       window.dispatchEvent(new MouseEvent("pointermove", { clientY: 100 }))
       window.dispatchEvent(new MouseEvent("pointerup"))
     })
-    expect(usePanelSectionsStore.getState().order).toEqual(["files", "workshop", "favorites"])
+    expect(usePanelSectionsStore.getState().order).toEqual(["files", "favorites"])
   })
 
   it("moves a section by one place with the arrow keys on its grip", () => {
@@ -208,14 +179,13 @@ describe("the arrangement of the file panel's sections", () => {
     fireEvent.keyDown(getAllByRole("button", { name: "filesPanel.sectionMove" })[1], {
       key: "ArrowUp",
     })
-    expect(usePanelSectionsStore.getState().order).toEqual(["files", "favorites", "workshop"])
+    expect(usePanelSectionsStore.getState().order).toEqual(["files", "favorites"])
   })
 
   it("hides sections but never the last one shown, and hides the Create button", () => {
     const { getByRole } = renderSettings()
     fireEvent.click(getByRole("switch", { name: "Favorites" }))
-    fireEvent.click(getByRole("switch", { name: "Workshop" }))
-    expect(usePanelSectionsStore.getState().hidden).toEqual(["favorites", "workshop"])
+    expect(usePanelSectionsStore.getState().hidden).toEqual(["favorites"])
     expect(getByRole("switch", { name: "Files" }).hasAttribute("disabled")).toBe(true)
     fireEvent.click(getByRole("switch", { name: "filesPanel.createButtonShown" }))
     expect(usePanelSectionsStore.getState().createButton).toBe(false)

@@ -3,6 +3,7 @@ import { renderHook, waitFor, act } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import "@/lib/i18n"
 import { usePresets } from "./use-presets"
+import { useWorkshopPlacementStore } from "./creative/creative-placement-store"
 import * as config from "./app-config"
 
 vi.mock("./app-config", async (original) => ({
@@ -69,6 +70,92 @@ describe("usePresets", () => {
     const { result } = renderHook(() => usePresets("/vault"))
     await waitFor(() => expect(result.current.activePresetId).toBe("custom-1"))
     expect(result.current.activeModules).toEqual(["tags", "creative"])
+  })
+
+  it("shows the info panel, not a second file panel, where the right dock held the workshop", async () => {
+    vi.mocked(config.loadLayout).mockResolvedValue({
+      activePresetId: "standard",
+      activeBySide: { left: "tags", right: "creative" },
+    } as never)
+    vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+      customPresets: [],
+      layout: {},
+      enabledModules: undefined,
+    } as never)
+    const { result } = renderHook(() => usePresets("/vault"))
+    await waitFor(() => expect(result.current.activeBySide.left).toBe("tags"))
+    expect(result.current.activeBySide.right).toBe("info")
+  })
+
+  it('maps a saved "creative" side panel to the tree panel in the dock placement', async () => {
+    useWorkshopPlacementStore.setState({ placement: "dock" })
+    try {
+      vi.mocked(config.loadLayout).mockResolvedValue({
+        activePresetId: "standard",
+        activeBySide: { left: "creative", right: "info" },
+      } as never)
+      vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+        customPresets: [],
+        layout: {},
+        enabledModules: undefined,
+      } as never)
+      const { result } = renderHook(() => usePresets("/vault"))
+      await waitFor(() => expect(result.current.activeBySide.left).toBe("creativeTree"))
+    } finally {
+      useWorkshopPlacementStore.setState({ placement: "button" })
+    }
+  })
+
+  it("maps a saved tree panel to files in the button placement", async () => {
+    vi.mocked(config.loadLayout).mockResolvedValue({
+      activePresetId: "standard",
+      activeBySide: { left: "creativeTree", right: "info" },
+    } as never)
+    vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+      customPresets: [],
+      layout: {},
+      enabledModules: undefined,
+    } as never)
+    const { result } = renderHook(() => usePresets("/vault"))
+    await waitFor(() => expect(result.current.activeBySide.left).toBe("files"))
+  })
+
+  it("keeps the tree panel in the dock where the workshop lives there", async () => {
+    useWorkshopPlacementStore.setState({ placement: "dock" })
+    try {
+      vi.mocked(config.loadLayout).mockResolvedValue({
+        activePresetId: "standard",
+        activeBySide: { left: "creativeTree", right: "info" },
+      } as never)
+      vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+        customPresets: [],
+        layout: {},
+        enabledModules: undefined,
+      } as never)
+      const { result } = renderHook(() => usePresets("/vault"))
+      await waitFor(() => expect(result.current.activeBySide.left).toBe("creativeTree"))
+      expect(result.current.activeBySide.right).toBe("info")
+      // Moving the workshop to the file panel's button takes it out of the dock at once.
+      act(() => useWorkshopPlacementStore.getState().setPlacement("button"))
+      await waitFor(() => expect(result.current.activeBySide.left).toBe("files"))
+    } finally {
+      useWorkshopPlacementStore.setState({ placement: "button" })
+    }
+  })
+
+  it("does not show the same panel in both docks", async () => {
+    vi.mocked(config.loadLayout).mockResolvedValue({
+      activePresetId: "standard",
+      activeBySide: { left: "files", right: "files" },
+    } as never)
+    vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+      customPresets: [],
+      layout: {},
+      enabledModules: undefined,
+    } as never)
+    const { result } = renderHook(() => usePresets("/vault"))
+    await waitFor(() => expect(result.current.activeBySide.right).toBeNull())
+    expect(result.current.activeBySide.left).toBe("files")
   })
 
   it("mirrors the running preset into the vault file", async () => {

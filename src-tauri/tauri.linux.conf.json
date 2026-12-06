@@ -3,6 +3,10 @@
   "app": {
     "windows": [
       {
+        "label": "main",
+        "title": "Amby",
+        "width": 1280,
+        "height": 800,
         "decorations": false,
         "minWidth": 720,
         "minHeight": 480

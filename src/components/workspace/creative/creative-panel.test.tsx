@@ -295,7 +295,6 @@ describe("CreativePanel", () => {
       storyFilter: "hills",
       dataNonce: 0,
       search: "",
-      sectionOpen: true,
       pageRequest: null,
       entityRequest: null,
       createRequest: null,

@@ -1,10 +1,13 @@
-import { Feather } from "lucide-react"
+import { Feather, ListTree } from "lucide-react"
 import type { ModuleDefinition } from "@/lib/modules/host"
+import { CreativePanel } from "./creative-panel"
 
 /**
- * The workshop's lists live in a section of the file panel (`FilesPanel` renders `CreativePanel`
- * while the module is on); the dock button opens the workshop's desk. Its ID stays "creative", the
- * ID of the panel it replaced, so dock layouts saved before keep their button where it was.
+ * Two dock buttons of the workshop. "creative" is the action that opens the workshop's desk; it is
+ * always in the dock while the module is on (the ID is the one saved dock layouts hold).
+ * "creativeTree" is the side panel with the workshop's lists; the dock shows its button only where
+ * the placement setting puts the workshop in the dock (see the activity bar). Where the workshop is
+ * a button of the file panel, the file panel shows these lists itself.
  */
 export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
   manifest: {
@@ -18,9 +21,17 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
     dependencies: {
       "amby.databases": "^1.0.0",
     },
-    permissions: ["ui-action", "read-databases", "write-databases", "vault.read", "vault.write"],
+    permissions: [
+      "ui-action",
+      "ui-panel",
+      "read-databases",
+      "write-databases",
+      "vault.read",
+      "vault.write",
+    ],
     contributions: {
       commands: ["creative"],
+      panels: ["creativeTree"],
     },
   },
   activate: (api) => {
@@ -30,6 +41,13 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
       icon: Feather,
       kind: "action",
       invoke: (context) => context.openWorkshop?.(),
+    })
+    api.panels.register({
+      id: "creativeTree",
+      labelKey: "panels.creativeTree",
+      icon: ListTree,
+      kind: "view",
+      render: (props) => <CreativePanel {...props} />,
     })
   },
 }
