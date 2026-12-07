@@ -1,29 +1,13 @@
 // @vitest-environment happy-dom
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { Feather } from "lucide-react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import i18n from "@/lib/i18n"
 import { moduleHost } from "@/lib/modules/host"
 import type { TreeItem } from "@/lib/storage"
 import type { PanelRenderProps } from "../panel-registry"
-import { showWorkshopSection } from "../creative/creative-nav-store"
-import {
-  useWorkshopPlacementStore,
-  WORKSHOP_PLACEMENT_KEY,
-} from "../creative/creative-placement-store"
-import type { PanelDef } from "../panel-registry"
-
-const config = vi.hoisted(() => ({ saved: {} as Record<string, unknown> }))
-vi.mock("../app-config", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../app-config")>()),
-  loadWorkspaceConfig: async () => ({ moduleSettings: config.saved }),
-  saveWorkspaceConfigPatch: async (patch: { moduleSettings: Record<string, unknown> }) => {
-    config.saved = patch.moduleSettings
-  },
-}))
-
-import { CreativeSettings } from "../creative/creative-settings"
 import { FilesPanel } from "./files-panel"
 import { normalizeSectionOrder, usePanelSectionsStore } from "./panel-sections-store"
 
@@ -42,62 +26,54 @@ function props(): PanelRenderProps {
   } as unknown as PanelRenderProps
 }
 
-const workshopIn = (root: HTMLElement) => root.querySelector('[data-help-target="workshop"]')
+const TEST_PLUGIN_ID = "amby.test-files-view"
 const FEATHER = "Открыть творческую мастерскую"
-const registered = async (): Promise<PanelDef> => {
-  await moduleHost.activateModule("amby.databases", "/vault")
-  await moduleHost.activateModule("amby.creative", "/vault")
-  return moduleHost.panels.getPanel("creativeTree")!
-}
+const workshopIn = (root: HTMLElement) => root.querySelector('[data-help-target="workshop"]')
 
-describe("where the workshop lives", () => {
+describe("FilesPanel contributed views and legacy layout migration", () => {
+  let viewVisible = true
+  const listeners = new Set<() => void>()
+  const setViewVisible = (next: boolean) => {
+    viewVisible = next
+    for (const listener of listeners) listener()
+  }
+
   beforeEach(async () => {
     await i18n.changeLanguage("ru")
     localStorage.clear()
-    config.saved = {}
-    useWorkshopPlacementStore.setState({ placement: "button" })
+    viewVisible = true
+    listeners.clear()
     usePanelSectionsStore.setState({ view: "tree", settingsOpen: false, hidden: [] })
-    await moduleHost.activateModule("amby.databases", "/vault")
-    await moduleHost.activateModule("amby.creative", "/vault")
-  })
-  afterEach(async () => {
-    cleanup()
-    await moduleHost.deactivateModule("amby.creative")
-  })
-
-  it("is a button in the file panel for a person who never chose", async () => {
-    vi.resetModules()
-    const fresh = await import("../creative/creative-placement-store")
-    expect(fresh.useWorkshopPlacementStore.getState().placement).toBe("button")
-    expect(fresh.WORKSHOP_PLACEMENT_KEY).toBe(WORKSHOP_PLACEMENT_KEY)
-  })
-
-  it("reads a stored choice, and an unknown value as the default", async () => {
-    localStorage.setItem(WORKSHOP_PLACEMENT_KEY, "dock")
-    vi.resetModules()
-    expect(
-      (await import("../creative/creative-placement-store")).useWorkshopPlacementStore.getState()
-        .placement,
-    ).toBe("dock")
-    localStorage.setItem(WORKSHOP_PLACEMENT_KEY, "tree")
-    vi.resetModules()
-    expect(
-      (await import("../creative/creative-placement-store")).useWorkshopPlacementStore.getState()
-        .placement,
-    ).toBe("button")
-  })
-
-  it("follows a change made in the settings window through the storage event", () => {
-    localStorage.setItem(WORKSHOP_PLACEMENT_KEY, "dock")
-    act(() => {
-      window.dispatchEvent(new StorageEvent("storage", { key: WORKSHOP_PLACEMENT_KEY }))
+    i18n.addResourceBundle("ru", TEST_PLUGIN_ID, {
+      sectionTitle: "Мастерская",
+      openLabel: FEATHER,
     })
-    expect(useWorkshopPlacementStore.getState().placement).toBe("dock")
+    moduleHost.panels.registerFilesView(
+      {
+        id: "workshop",
+        titleKey: `${TEST_PLUGIN_ID}:sectionTitle`,
+        openLabelKey: `${TEST_PLUGIN_ID}:openLabel`,
+        icon: Feather,
+        isVisible: () => viewVisible,
+        subscribe: (listener) => {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        render: () => <div data-help-target="workshop" className="flex-1" />,
+      },
+      TEST_PLUGIN_ID,
+    )
   })
 
-  it("never lists the workshop as a section of the tree, in either place", () => {
-    for (const placement of ["button", "dock"] as const) {
-      useWorkshopPlacementStore.setState({ placement })
+  afterEach(() => {
+    cleanup()
+    moduleHost.panels.unregisterAllForModule(TEST_PLUGIN_ID)
+    i18n.removeResourceBundle("ru", TEST_PLUGIN_ID)
+  })
+
+  it("never lists a contributed view inside the tree section order", () => {
+    for (const visible of [true, false]) {
+      setViewVisible(visible)
       const { container, unmount } = render(<FilesPanel {...props()} />)
       expect(workshopIn(container)).toBeNull()
       unmount()
@@ -123,7 +99,7 @@ describe("where the workshop lives", () => {
     expect(workshopIn(container)).toBeNull()
   })
 
-  it("button: swaps the feather for the files button in the workshop view and back", () => {
+  it("swaps the contributed view button for the files button when active and back", () => {
     const { container } = render(<FilesPanel {...props()} />)
     fireEvent.click(screen.getByRole("button", { name: FEATHER }))
     expect(usePanelSectionsStore.getState().view).toBe("workshop")
@@ -134,8 +110,8 @@ describe("where the workshop lives", () => {
     expect(workshopIn(container)).toBeNull()
   })
 
-  it("dock: the file panel has no feather button and never shows the workshop view", () => {
-    useWorkshopPlacementStore.setState({ placement: "dock" })
+  it("falls back to tree view when the contributed view hides itself", () => {
+    setViewVisible(false)
     usePanelSectionsStore.setState({ view: "workshop" })
     const { container } = render(<FilesPanel {...props()} />)
     expect(screen.queryByRole("button", { name: FEATHER })).toBeNull()
@@ -143,60 +119,15 @@ describe("where the workshop lives", () => {
     expect(container.querySelector('[role="tree"]')).not.toBeNull()
   })
 
-  it("dock: the module's panel renders the workshop", async () => {
-    const panel = await registered()
-    expect(panel.id).toBe("creativeTree")
-    expect(panel.kind).toBe("view")
-    const { container } = render(<>{panel.render(props())}</>)
-    expect(workshopIn(container)).not.toBeNull()
-  })
-
-  it("module off: no feather button in either placement, and a stored workshop view shows the tree", async () => {
-    await moduleHost.deactivateModule("amby.creative")
-    for (const placement of ["button", "dock"] as const) {
-      useWorkshopPlacementStore.setState({ placement })
-      usePanelSectionsStore.setState({ view: "workshop" })
-      const { container, unmount } = render(
-        <FilesPanel {...({ ...props(), creativeEnabled: false } as PanelRenderProps)} />,
-      )
-      expect(screen.queryByRole("button", { name: FEATHER })).toBeNull()
-      expect(screen.queryByRole("button", { name: "Показать файлы" })).toBeNull()
-      expect(workshopIn(container)).toBeNull()
-      expect(container.querySelector('[role="tree"]')).not.toBeNull()
-      unmount()
-    }
-  })
-
-  it("the setting chooses between the two places and reaches the file panel", async () => {
+  it("shows only the tree when no plugin files view is registered", () => {
+    moduleHost.panels.unregisterAllForModule(TEST_PLUGIN_ID)
+    usePanelSectionsStore.setState({ view: "workshop" })
     const { container } = render(
-      <>
-        <CreativeSettings />
-        <FilesPanel {...props()} />
-      </>,
+      <FilesPanel {...({ ...props(), creativeEnabled: false } as PanelRenderProps)} />,
     )
-    const select = () => screen.getByRole("combobox", { name: "Где показывать Мастерскую" })
-    expect(select().textContent).toContain("Кнопка в панели файлов")
-    expect(screen.getByRole("button", { name: FEATHER })).not.toBeNull()
-    fireEvent.click(select())
-    fireEvent.click(screen.getByRole("option", { name: "Отдельная панель в доке" }))
-    await waitFor(() => expect(screen.queryByRole("button", { name: FEATHER })).toBeNull())
-    expect(localStorage.getItem(WORKSHOP_PLACEMENT_KEY)).toBe("dock")
+    expect(screen.queryByRole("button", { name: FEATHER })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Показать файлы" })).toBeNull()
     expect(workshopIn(container)).toBeNull()
-  })
-
-  it("reveals the workshop view of the file panel when it is a button", () => {
-    const activate = vi.fn()
-    usePanelSectionsStore.setState({ view: "favorites" })
-    act(() => showWorkshopSection(activate))
-    expect(activate).toHaveBeenCalledWith("files")
-    expect(usePanelSectionsStore.getState().view).toBe("workshop")
-  })
-
-  it("reveals the dock panel when it is in the dock, leaving the file panel alone", () => {
-    useWorkshopPlacementStore.setState({ placement: "dock" })
-    const activate = vi.fn()
-    act(() => showWorkshopSection(activate))
-    expect(activate).toHaveBeenCalledWith("creativeTree")
-    expect(usePanelSectionsStore.getState().view).toBe("tree")
+    expect(container.querySelector('[role="tree"]')).not.toBeNull()
   })
 })

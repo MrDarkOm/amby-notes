@@ -1,36 +1,19 @@
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
 
 const SRC_ROOT = path.resolve(import.meta.dirname, "../../..")
 const CREATIVE_ROOT = path.join(SRC_ROOT, "components/workspace/creative")
-const ALLOWED_IMPORTERS = new Set([path.join(SRC_ROOT, "lib/modules/host/dev-creative-source.ts")])
+const DEV_CREATIVE_SOURCE = path.join(SRC_ROOT, "lib/modules/host/dev-creative-source.ts")
+const DEV_CREATIVE_VIRTUAL = "virtual:amby-dev-creative"
 
-function walkNonTestSources(dir: string): string[] {
+function walkAllSources(dir: string): string[] {
   const out: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) {
-      if (full === CREATIVE_ROOT) continue
-      out.push(...walkNonTestSources(full))
-    } else if (
-      /\.(ts|tsx|js|jsx|mts|mjs)$/u.test(entry.name) &&
-      !/\.test\.(ts|tsx|js|jsx|mts|mjs)$/u.test(entry.name) &&
-      !/\.test-support\.(ts|tsx)$/u.test(entry.name)
-    ) {
-      out.push(full)
-    }
-  }
-  return out
-}
-
-function walkAllCreativeFiles(dir: string): string[] {
-  const out: string[] = []
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) {
-      out.push(...walkAllCreativeFiles(full))
+      out.push(...walkAllSources(full))
     } else if (/\.(ts|tsx|js|jsx|mts|mjs)$/u.test(entry.name)) {
       out.push(full)
     }
@@ -52,19 +35,7 @@ function pointsIntoCreative(importerFile: string, specifier: string): boolean {
   return false
 }
 
-function escapesCreative(importerFile: string, specifier: string): boolean {
-  if (specifier.startsWith("@/")) return true
-  if (specifier.startsWith(".")) {
-    const resolved = path.resolve(path.dirname(importerFile), specifier)
-    return resolved !== CREATIVE_ROOT && !resolved.startsWith(CREATIVE_ROOT + path.sep)
-  }
-  return false
-}
-
-function collectSpecifiers(
-  file: string,
-  includeViMocks: boolean,
-): Array<{ specifier: string; line: number }> {
+function collectSpecifiers(file: string): Array<{ specifier: string; line: number }> {
   const sourceText = readFileSync(file, "utf8")
   const sf = ts.createSourceFile(
     file,
@@ -97,17 +68,6 @@ function collectSpecifiers(
     ) {
       record(node.arguments[0].text, node)
     } else if (
-      includeViMocks &&
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      ts.isIdentifier(node.expression.expression) &&
-      node.expression.expression.text === "vi" &&
-      (node.expression.name.text === "mock" || node.expression.name.text === "doMock") &&
-      node.arguments[0] &&
-      ts.isStringLiteral(node.arguments[0])
-    ) {
-      record(node.arguments[0].text, node)
-    } else if (
       ts.isImportTypeNode(node) &&
       ts.isLiteralTypeNode(node.argument) &&
       ts.isStringLiteral(node.argument.literal)
@@ -122,12 +82,15 @@ function collectSpecifiers(
 }
 
 describe("Creative Workshop isolation guard", () => {
-  it("forbids any non-test file outside creative/ (except dev-creative-source.ts) from importing creative/", () => {
+  it("contains no Creative Workshop source directory inside the app repository", () => {
+    expect(existsSync(CREATIVE_ROOT)).toBe(false)
+  })
+
+  it("forbids any file under src/ (runtime or test) from importing components/workspace/creative", () => {
     const violations: string[] = []
 
-    for (const file of walkNonTestSources(SRC_ROOT)) {
-      if (ALLOWED_IMPORTERS.has(file)) continue
-      for (const { specifier, line } of collectSpecifiers(file, false)) {
+    for (const file of walkAllSources(SRC_ROOT)) {
+      for (const { specifier, line } of collectSpecifiers(file)) {
         if (pointsIntoCreative(file, specifier)) {
           violations.push(`${path.relative(SRC_ROOT, file)}:${line} imports "${specifier}"`)
         }
@@ -137,19 +100,14 @@ describe("Creative Workshop isolation guard", () => {
     expect(violations).toEqual([])
   })
 
-  it("forbids any file under creative/ (runtime or test) from importing @/... or escaping creative/ via relative paths", () => {
+  it("restricts virtual:amby-dev-creative imports exclusively to dev-creative-source.ts", () => {
     const violations: string[] = []
 
-    for (const file of walkAllCreativeFiles(CREATIVE_ROOT)) {
-      const isTestOrSupport =
-        /\.test\.(ts|tsx|js|jsx|mts|mjs)$/u.test(file) || /\.test-support\.(ts|tsx)$/u.test(file)
-      for (const { specifier, line } of collectSpecifiers(file, true)) {
-        if (escapesCreative(file, specifier)) {
+    for (const file of walkAllSources(SRC_ROOT)) {
+      if (file === DEV_CREATIVE_SOURCE) continue
+      for (const { specifier, line } of collectSpecifiers(file)) {
+        if (specifier === DEV_CREATIVE_VIRTUAL) {
           violations.push(`${path.relative(SRC_ROOT, file)}:${line} imports "${specifier}"`)
-        } else if (!isTestOrSupport && specifier === "@amby/plugin-api/testing") {
-          violations.push(
-            `${path.relative(SRC_ROOT, file)}:${line} runtime file imports "${specifier}"`,
-          )
         }
       }
     }

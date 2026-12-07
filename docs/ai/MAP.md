@@ -3,33 +3,33 @@
 Choose one route; read additional maps only when the task crosses their boundary.
 This is an ownership index of the working code, not a feature-completion claim.
 
-| Task / symptom                                                 | Start here                                                       |
-| -------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Startup, app shell, shared UI                                  | [Frontend](../../src/MAP.md)                                     |
-| Tabs, sidebar, tree, folder cards, workspace state             | [Workspace](../../src/components/workspace/MAP.md)               |
-| Document surface, Source/Live Preview switch, title, export    | [Editor](../../src/components/workspace/editor/MAP.md)           |
-| Markdown parser, serializer, blocks, columns, wiki links       | [Tiptap](../../src/components/workspace/tiptap/MAP.md)           |
-| Autosave, dirty state, recovery, external-edit conflicts       | [Save lifecycle](../../src/components/workspace/autosave/MAP.md) |
-| Database views, cells, query state, note peek                  | [Database UI](../../src/components/workspace/database/MAP.md)    |
-| Database files, formula, projection, mutations                 | [Database backend](../../crates/amby-core/src/database/MAP.md)   |
-| Creative workshop panel, pages, dossier, plot                  | [Creative](../../src/components/workspace/creative/MAP.md)       |
-| Creative workshop files, creation, recovery (`amby-workshop`)  | [Workshop backend](../../crates/amby-core/src/project/MAP.md)    |
-| Canvas nodes, edges, layout, undo                              | [Canvas](../../src/components/workspace/canvas/MAP.md)           |
-| Excalidraw scenes, embedded notes                              | [Sketch](../../src/components/workspace/sketch/MAP.md)           |
-| IPC, storage contracts, web fallback                           | [Storage](../../src/lib/storage/MAP.md)                          |
-| Module lifecycle, capabilities, profiles, package installation | [Modules](../../src/lib/modules/MAP.md)                          |
-| AI client, updater, diagnostics, recovery helpers              | [Shared services](../../src/lib/MAP.md)                          |
-| Themes, CSS, icons, localization                               | [Appearance](../../src/themes/MAP.md)                            |
-| Vault I/O, IDs, indexing, links, bundles, history, trash       | [Rust core](../../crates/amby-core/src/MAP.md)                   |
-| Command line and MCP                                           | [CLI](../../crates/amby-cli/MAP.md)                              |
-| Desktop bootstrap, permissions, packaging                      | [Tauri](../../src-tauri/MAP.md)                                  |
-| Commands, CI, benchmarks, release automation                   | [Tooling](../../scripts/MAP.md)                                  |
-| Encrypted sync: crypto, server, conformance, client (`sync/`)  | [Sync](../../sync/MAP.md)                                        |
-| Sync connect screen: settings section, wizard, recovery code   | [Sync UI](../../src/components/workspace/sync/MAP.md)            |
-| Test selection, fixtures, native verification                  | [Tests](../../tests/MAP.md)                                      |
-| Product contracts versus proposals and historical audits       | [Documentation](../MAP.md)                                       |
-| Product website and interactive browser demo                   | [Website](../../site/MAP.md)                                     |
-| Public release notes                                           | [Updates](../../updates/README.md)                               |
+| Task / symptom                                                 | Start here                                                                                    |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Startup, app shell, shared UI                                  | [Frontend](../../src/MAP.md)                                                                  |
+| Tabs, sidebar, tree, folder cards, workspace state             | [Workspace](../../src/components/workspace/MAP.md)                                            |
+| Document surface, Source/Live Preview switch, title, export    | [Editor](../../src/components/workspace/editor/MAP.md)                                        |
+| Markdown parser, serializer, blocks, columns, wiki links       | [Tiptap](../../src/components/workspace/tiptap/MAP.md)                                        |
+| Autosave, dirty state, recovery, external-edit conflicts       | [Save lifecycle](../../src/components/workspace/autosave/MAP.md)                              |
+| Database views, cells, query state, note peek                  | [Database UI](../../src/components/workspace/database/MAP.md)                                 |
+| Database files, formula, projection, mutations                 | [Database backend](../../crates/amby-core/src/database/MAP.md)                                |
+| Creative workshop UI plugin (`amby.creative`)                  | External repo `MrDarkOm/AmbyNotes-CreativeWorkshop` ([Modules](../../src/lib/modules/MAP.md)) |
+| Creative workshop files, creation, recovery (`amby-workshop`)  | [Workshop backend](../../crates/amby-core/src/project/MAP.md)                                 |
+| Canvas nodes, edges, layout, undo                              | [Canvas](../../src/components/workspace/canvas/MAP.md)                                        |
+| Excalidraw scenes, embedded notes                              | [Sketch](../../src/components/workspace/sketch/MAP.md)                                        |
+| IPC, storage contracts, web fallback                           | [Storage](../../src/lib/storage/MAP.md)                                                       |
+| Module lifecycle, capabilities, profiles, package installation | [Modules](../../src/lib/modules/MAP.md)                                                       |
+| AI client, updater, diagnostics, recovery helpers              | [Shared services](../../src/lib/MAP.md)                                                       |
+| Themes, CSS, icons, localization                               | [Appearance](../../src/themes/MAP.md)                                                         |
+| Vault I/O, IDs, indexing, links, bundles, history, trash       | [Rust core](../../crates/amby-core/src/MAP.md)                                                |
+| Command line and MCP                                           | [CLI](../../crates/amby-cli/MAP.md)                                                           |
+| Desktop bootstrap, permissions, packaging                      | [Tauri](../../src-tauri/MAP.md)                                                               |
+| Commands, CI, benchmarks, release automation                   | [Tooling](../../scripts/MAP.md)                                                               |
+| Encrypted sync: crypto, server, conformance, client (`sync/`)  | [Sync](../../sync/MAP.md)                                                                     |
+| Sync connect screen: settings section, wizard, recovery code   | [Sync UI](../../src/components/workspace/sync/MAP.md)                                         |
+| Test selection, fixtures, native verification                  | [Tests](../../tests/MAP.md)                                                                   |
+| Product contracts versus proposals and historical audits       | [Documentation](../MAP.md)                                                                    |
+| Product website and interactive browser demo                   | [Website](../../site/MAP.md)                                                                  |
+| Public release notes                                           | [Updates](../../updates/README.md)                                                            |
 
 ## Trace a change across layers
 

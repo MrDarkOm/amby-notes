@@ -22,7 +22,6 @@ import {
   validateSignature,
   type PackageManifest,
 } from "../index"
-import packageJson from "../../../../package.json"
 import { TEST_TRUST_ANCHOR, signWithTestKey } from "./test-signing"
 import * as validator from "./validator"
 
@@ -337,31 +336,5 @@ describe("MOD-04: Package Manager", () => {
 
     const registry = await loadGlobalModulesRegistry()
     expect(registry.installed["remote.pkg"]).toBeDefined()
-  })
-
-  it("validates actual built plugin packages from dist-plugins end-to-end", async () => {
-    const fs = await import("node:fs")
-    const path = await import("node:path")
-    const distDir = path.resolve(__dirname, "../../../../dist-plugins")
-    if (!fs.existsSync(distDir)) return
-
-    const pkgName = `amby.creative-${packageJson.version}.amby-pkg`
-    const file = path.join(distDir, pkgName)
-    if (!fs.existsSync(file)) return
-
-    const raw = JSON.parse(fs.readFileSync(file, "utf8"))
-    const validM = validateManifest(raw.manifest)
-    expect(validM.valid).toBe(true)
-
-    const validC = await validateChecksums(raw.files, raw.manifest.checksums)
-    expect(validC.valid).toBe(true)
-
-    if (validator.isProvisionedPublicKey(validator.OFFICIAL_ED25519_PUBLIC_KEY_HEX)) {
-      const validS = await validator.validateSignature(
-        raw.manifest,
-        validator.OFFICIAL_TRUST_ANCHOR,
-      )
-      expect(validS).toBe(true)
-    }
   })
 })

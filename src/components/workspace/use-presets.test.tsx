@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { renderHook, waitFor, act } from "@testing-library/react"
+import { ListTree } from "lucide-react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import "@/lib/i18n"
 import { moduleHost as realModuleHost } from "@/lib/modules/host"
 import { usePresets } from "./use-presets"
-import { useWorkshopPlacementStore } from "./creative/creative-placement-store"
 import * as config from "./app-config"
 
 vi.mock("./app-config", async (original) => ({
@@ -60,8 +60,35 @@ beforeEach(() => {
   vi.mocked(modules.getInstalledModuleIds).mockResolvedValue(everything)
 })
 
+const TEST_DOCK_PLUGIN_ID = "amby.test-dock-presets"
+
+function registerDynamicDockPanel(initialVisible: boolean) {
+  let visible = initialVisible
+  const listeners = new Set<() => void>()
+  realModuleHost.panels.register(
+    {
+      id: "creativeTree",
+      labelKey: "filesPanel.sectionFiles",
+      icon: ListTree,
+      kind: "view",
+      legacyIds: ["creative"],
+      isDockVisible: () => visible,
+      subscribeVisibility: (listener) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      render: () => null,
+    },
+    TEST_DOCK_PLUGIN_ID,
+  )
+  return (next: boolean) => {
+    visible = next
+    for (const listener of listeners) listener()
+  }
+}
+
 afterEach(async () => {
-  await realModuleHost.deactivateModule("amby.creative")
+  realModuleHost.panels.unregisterAllForModule(TEST_DOCK_PLUGIN_ID)
 })
 
 describe("usePresets", () => {
@@ -144,28 +171,22 @@ describe("usePresets", () => {
     expect(result.current.activeBySide.right).toBe("info")
   })
 
-  it('maps a saved "creative" side panel to the tree panel in the dock placement', async () => {
-    useWorkshopPlacementStore.setState({ placement: "dock" })
-    await realModuleHost.activateModule("amby.databases", "/vault")
-    await realModuleHost.activateModule("amby.creative", "/vault")
-    try {
-      vi.mocked(config.loadLayout).mockResolvedValue({
-        activePresetId: "standard",
-        activeBySide: { left: "creative", right: "info" },
-      } as never)
-      vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
-        customPresets: [],
-        layout: {},
-        enabledModules: undefined,
-      } as never)
-      const { result } = renderHook(() => usePresets("/vault"))
-      await waitFor(() => expect(result.current.activeBySide.left).toBe("creativeTree"))
-    } finally {
-      useWorkshopPlacementStore.setState({ placement: "button" })
-    }
+  it('maps a saved "creative" side panel to the contributed panel when its dock visibility is on', async () => {
+    registerDynamicDockPanel(true)
+    vi.mocked(config.loadLayout).mockResolvedValue({
+      activePresetId: "standard",
+      activeBySide: { left: "creative", right: "info" },
+    } as never)
+    vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+      customPresets: [],
+      layout: {},
+      enabledModules: undefined,
+    } as never)
+    const { result } = renderHook(() => usePresets("/vault"))
+    await waitFor(() => expect(result.current.activeBySide.left).toBe("creativeTree"))
   })
 
-  it("maps a saved tree panel to files in the button placement", async () => {
+  it("maps a saved tree panel to files when no dock panel is visible", async () => {
     vi.mocked(config.loadLayout).mockResolvedValue({
       activePresetId: "standard",
       activeBySide: { left: "creativeTree", right: "info" },
@@ -179,29 +200,22 @@ describe("usePresets", () => {
     await waitFor(() => expect(result.current.activeBySide.left).toBe("files"))
   })
 
-  it("keeps the tree panel in the dock where the workshop lives there", async () => {
-    useWorkshopPlacementStore.setState({ placement: "dock" })
-    await realModuleHost.activateModule("amby.databases", "/vault")
-    await realModuleHost.activateModule("amby.creative", "/vault")
-    try {
-      vi.mocked(config.loadLayout).mockResolvedValue({
-        activePresetId: "standard",
-        activeBySide: { left: "creativeTree", right: "info" },
-      } as never)
-      vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
-        customPresets: [],
-        layout: {},
-        enabledModules: undefined,
-      } as never)
-      const { result } = renderHook(() => usePresets("/vault"))
-      await waitFor(() => expect(result.current.activeBySide.left).toBe("creativeTree"))
-      expect(result.current.activeBySide.right).toBe("info")
-      // Moving the workshop to the file panel's button takes it out of the dock at once.
-      act(() => useWorkshopPlacementStore.getState().setPlacement("button"))
-      await waitFor(() => expect(result.current.activeBySide.left).toBe("files"))
-    } finally {
-      useWorkshopPlacementStore.setState({ placement: "button" })
-    }
+  it("keeps the contributed panel in the dock while visible and drops it when hidden", async () => {
+    const setVisible = registerDynamicDockPanel(true)
+    vi.mocked(config.loadLayout).mockResolvedValue({
+      activePresetId: "standard",
+      activeBySide: { left: "creativeTree", right: "info" },
+    } as never)
+    vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+      customPresets: [],
+      layout: {},
+      enabledModules: undefined,
+    } as never)
+    const { result } = renderHook(() => usePresets("/vault"))
+    await waitFor(() => expect(result.current.activeBySide.left).toBe("creativeTree"))
+    expect(result.current.activeBySide.right).toBe("info")
+    act(() => setVisible(false))
+    await waitFor(() => expect(result.current.activeBySide.left).toBe("files"))
   })
 
   it("does not show the same panel in both docks", async () => {

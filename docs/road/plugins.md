@@ -180,12 +180,13 @@ in the app.
      `creative/**` while preserving the reverse guard.
    - Relaxed the Workshop package manifest and catalog pin to `apiVersion: 1`, `minAppVersion` =
      current app version, open `maxAppVersion`, and `versions.json` recording the current version.
-9. **Workshop moves to `AmbyNotes-CreativeWorkshop`.** Code moved with history; its own
-   `package.json`, build, tests and CI (build → sign with the `AMBY_MODULE_SIGNING_KEY` secret
-   → GitHub Release tagged with the version → update `manifest.json`/`versions.json`). The app
-   repo drops the Workshop sources and the creative package build; dev mode loads the Workshop
-   from a local checkout (env path) or the installed package. The way the plugin repo gets
-   `@amby/plugin-api` (npm, GitHub Packages or git tag) is decided at the start of stage 9.
+9. **Workshop moves to `AmbyNotes-CreativeWorkshop` — done.**
+   - Exported `src/components/workspace/creative/**` with its full 88-commit history (`git subtree split`) into `MrDarkOm/AmbyNotes-CreativeWorkshop` (`src/` layout, `LICENSE` AGPL-3.0, `README.md`, `AGENTS.md`).
+   - Host dependency model (owner decision): the plugin repo pins `MrDarkOm/amby-notes` in `amby-host.json` (overridden locally via `AMBY_HOST_DIR`, default `../amby-notes`) so `@amby/plugin-api`, `@amby/plugin-api/testing`, tooling, and `node_modules` come from the host checkout without npm publication.
+   - Added standalone `package.json`, `manifest.json` (`version: "0.1.10"`, `minAppVersion: "0.1.10"`, `apiVersion: 1`, strict SemVer independent of app releases from now on), `versions.json`, `tsconfig.json`, `vitest.config.ts`, `eslint.config.mjs`, `scripts/build-package.mjs` (signed via host `scripts/module-signing-key.mjs`, plus `--unsigned`, `--verify`, and `--check-tag`), isolation and package-build tests, and GitHub Actions workflows (`.github/workflows/ci.yml` and `.github/workflows/release.yml` refusing unsigned releases).
+   - Removed `src/components/workspace/creative/**`, `scripts/build-creative-package.mjs`, `scripts/build-plugins.mjs`, `build:plugins`, `dist-plugins`, and the app release workflow's Workshop packaging job/guard from `amby-notes`; preserved Rust backend contract fixtures in `tests/fixtures/` (`real-workshop.fixture.json`, `interface-label-keys.json`).
+   - Updated dev mode (`dev-creative-source.ts` + `vite.config.ts`) to resolve `virtual:amby-dev-creative` from `AMBY_CREATIVE_DIR` (default `../AmbyNotes-CreativeWorkshop`) when present and return `null` when absent (packaged builds remain download-only).
+   - Updated isolation guards (`creative-isolation-guard.test.ts` + ESLint) to assert the app contains zero Workshop source code, adapted host unit/e2e tests (`tests/e2e/plugins.spec.ts`) to run cleanly without a local plugin checkout, and updated maps and docs.
 
 ## Plugin contribution API (`ExtensionApi`)
 

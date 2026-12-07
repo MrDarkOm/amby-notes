@@ -18,7 +18,6 @@
     "emoji:prepare-search": "node scripts/prepare-emoji-search.mjs",
     "docs:check": "node scripts/check-project-map.mjs",
     "promote": "node scripts/promote.mjs",
-    "build:plugins": "node scripts/build-plugins.mjs",
     "modules:new-key": "node scripts/rotate-module-key.mjs",
     "preview": "vite preview",
     "tauri": "tauri",

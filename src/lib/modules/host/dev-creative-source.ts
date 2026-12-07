@@ -1,15 +1,16 @@
 /**
- * Development / test source-loading seam for the Creative Workshop plugin.
+ * Development source-loading seam for the external Creative Workshop plugin repository
+ * (`MrDarkOm/AmbyNotes-CreativeWorkshop`).
  *
- * In `npm run dev`, `npm run tauri dev`, and Vitest, the Workshop loads lazily from source
- * when `ModuleHost.loadInstalledModule("amby.creative")` runs (breaking any circular import
- * cycle between `@amby/plugin-api` and the plugin sources).
- * In packaged builds (`vite build`), `vite.config.ts` replaces this module with a null virtual
- * stub so zero Workshop code is pulled into `dist/`.
+ * In `npm run dev` and `npm run tauri dev`, `vite.config.ts` resolves `virtual:amby-dev-creative`
+ * to `$AMBY_CREATIVE_DIR/src/creative-module.tsx` (default `../AmbyNotes-CreativeWorkshop`) when
+ * a local plugin checkout is present, or to a null stub when absent.
+ * In packaged builds (`vite build`) and app Vitest runs, this module always returns `null` so
+ * zero Workshop code enters the app bundle or app unit tests.
  */
 import type { ModuleDefinition } from "./sdk"
 
 export async function loadDevCreativeModuleDefinition(): Promise<ModuleDefinition | null> {
-  const mod = await import("@/components/workspace/creative/creative-module")
-  return mod.CREATIVE_MODULE_DEFINITION
+  const mod = await import("virtual:amby-dev-creative")
+  return mod.CREATIVE_MODULE_DEFINITION ?? null
 }

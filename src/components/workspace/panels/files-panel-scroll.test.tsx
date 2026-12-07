@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 
 import { act, cleanup, render } from "@testing-library/react"
+import { Feather } from "lucide-react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { TreeItem } from "@/lib/storage"
 import { moduleHost } from "@/lib/modules/host"
 import type { PanelRenderProps } from "../panel-registry"
-import { useWorkshopPlacementStore } from "../creative/creative-placement-store"
 import { usePanelSectionsStore } from "./panel-sections-store"
 import { FilesPanel } from "./files-panel"
 
@@ -26,18 +26,28 @@ function props(): PanelRenderProps {
   } as unknown as PanelRenderProps
 }
 
+const TEST_PLUGIN_ID = "amby.test-scroll-plugin"
 const scrollers = (root: HTMLElement) => Array.from(root.querySelectorAll(".overflow-y-auto"))
 
 describe("the file panel's tree view scrolls as one column", () => {
-  beforeEach(async () => {
+  beforeEach(() => {
     localStorage.clear()
     usePanelSectionsStore.setState({ view: "tree", settingsOpen: false, hidden: [] })
-    await moduleHost.activateModule("amby.databases", "/vault")
-    await moduleHost.activateModule("amby.creative", "/vault")
+    moduleHost.panels.registerFilesView(
+      {
+        id: "workshop",
+        titleKey: "filesPanel.sectionFiles",
+        openLabelKey: "filesPanel.sectionFiles",
+        icon: Feather,
+        isVisible: () => true,
+        render: () => <div data-help-target="workshop" className="flex-1" />,
+      },
+      TEST_PLUGIN_ID,
+    )
   })
-  afterEach(async () => {
+  afterEach(() => {
     cleanup()
-    await moduleHost.deactivateModule("amby.creative")
+    moduleHost.panels.unregisterAllForModule(TEST_PLUGIN_ID)
   })
 
   it("has one scroll container holding bookmarks and files", () => {
@@ -57,15 +67,14 @@ describe("the file panel's tree view scrolls as one column", () => {
     expect(tree.className).not.toContain("h-full")
   })
 
-  it("does not cap or size the tree beside the workshop", () => {
+  it("does not cap or size the tree beside the contributed view", () => {
     const { container } = render(<FilesPanel {...props()} />)
     expect(container.querySelector("[data-sized]")).toBeNull()
     expect(container.innerHTML).not.toContain("max-height: 60%")
   })
 
-  it("shows the workshop alone with the room it fills", () => {
+  it("shows the contributed view alone with the room it fills", () => {
     act(() => {
-      useWorkshopPlacementStore.setState({ placement: "button" })
       usePanelSectionsStore.setState({ view: "workshop" })
     })
     const { container } = render(<FilesPanel {...props()} />)

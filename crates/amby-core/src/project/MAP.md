@@ -4,8 +4,7 @@ Owns discovery of creative workshops (`amby-workshop.json`), their rebuildable S
 index, and the journaled creation of workshops, sections, and stories. The contract is
 [creative format](../../../../docs/creative-format.md); IPC is
 [commands/project.rs](../../../../src-tauri/src/commands/project.rs) (commands: format §10); the renderer port is
-[project-port.ts](../../../../src/lib/storage/project-port.ts). The interface is
-[the creative map](../../../../src/components/workspace/creative/MAP.md).
+[project-port.ts](../../../../src/lib/storage/project-port.ts). The Creative Workshop UI plugin lives in `MrDarkOm/AmbyNotes-CreativeWorkshop`.
 
 | Concern                                                        | Owner                                             |
 | -------------------------------------------------------------- | ------------------------------------------------- |
@@ -46,9 +45,8 @@ no reserved names) before the journal exists; the other labels (property and opt
 a database the same operation creates (`PropertyBuilder::with_pending_databases`) is not looked up on disk;
 every other target must already exist. `init_workshop` accepts the keys of `presets::is_preset_label`
 (including `property:stories` and `property:universe`), `text_schema::is_schema_label` and `section:<role>`;
-the interface sends one shared set (`project-labels.ts`) written to `interface-label-keys.json`, which
-`project-labels.test.ts` keeps equal to what is sent and `create_test::the_labels_the_interface_sends_...`
-feeds to every creation.
+the plugin's shared label set is mirrored in `tests/fixtures/interface-label-keys.json`, which
+`create_test::the_labels_the_interface_sends_...` feeds to every creation.
 
 **One workshop per vault ([format §2.1](../../../../docs/creative-format.md)).** `init_workshop` makes the folder named by
 `path`, its marker and all seven bases with every link in one journaled operation: every database ID is chosen before any
@@ -82,8 +80,7 @@ a workshop made before and adopts a matching relation. `create_entity` (`create_
 with its "Stories" value in the same write as the note; a repeated title gets `Title 2.md` and keeps `amby-title`.
 `init_workshop` and `create_workshop_section` keep the structure file's text and the planned IDs in the journal
 (`Plan.workshop_file_text`, `PlannedSection.stories_property_id`), so a resume writes what was planned. The contract with
-the interface is checked on a real workshop: `contract_test.rs` compares its output with `real-workshop.fixture.json`,
-which Vitest feeds to the interface's model.
+`contract_test.rs` compares its output with `tests/fixtures/real-workshop.fixture.json` (mirrored in the plugin's Vitest suite).
 
 **Plot links (`links.rs`, [format §6](../../../../docs/creative-format.md)).** A story's text may hold "Anchors" and
 "Arcs" relations (`text.properties.anchors`/`arcs` in `amby-story.json`) and the anchors database "Arcs" and "Universe"

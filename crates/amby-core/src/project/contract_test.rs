@@ -3,8 +3,8 @@
 //! The test builds a workshop through the real write path (one initialization, stories, a universe, pages born
 //! linked, a page named by a story's text, anchors and arcs bound to text pages), reads the catalog
 //! and every row back through the real index and query, and compares the result with
-//! `src/components/workspace/creative/workshop/real-workshop.fixture.json`. A Vitest test feeds
-//! that same file to the interface's own model, so the keys and shapes the interface reads
+//! `tests/fixtures/real-workshop.fixture.json`. The Creative Workshop plugin tests feed
+//! that same fixture shape to the interface's own model, so the keys and shapes the interface reads
 //! (`storiesPropertyId`, `universePropertyId`, `cardNoteId`, a relation's `targetNoteIds`) are
 //! the ones this backend really writes, not ones a mock invented.
 //!
@@ -40,7 +40,7 @@ use crate::index::schema::init_schema;
 
 fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../src/components/workspace/creative/workshop/real-workshop.fixture.json")
+        .join("../../tests/fixtures/real-workshop.fixture.json")
 }
 
 fn is_ulid_char(byte: u8) -> bool {

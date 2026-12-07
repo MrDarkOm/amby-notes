@@ -6,17 +6,16 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import "@/lib/i18n"
 import { moduleHost } from "@/lib/modules/host"
 import * as storage from "@/lib/storage"
-import { catalog, storySummary, workshopSummary } from "../creative/project-fixtures.test-support"
-import { useProjectStore } from "../creative/project-store"
 import type { DocumentProperties } from "../panel-registry"
 import { InfoPanel } from "./info-panel"
 import { PropertyEditor } from "./property-editor"
 
+const TEST_PLUGIN_ID = "amby.test-hidden-props"
+
 afterEach(async () => {
   cleanup()
   window.localStorage.clear()
-  await moduleHost.deactivateModule("amby.creative")
-  useProjectStore.getState().reset()
+  moduleHost.editorExtensions.unregisterAllForModule(TEST_PLUGIN_ID)
 })
 
 const mockDocumentWithFrontmatter: DocumentProperties = {
@@ -467,37 +466,14 @@ describe("InfoPanel frontmatter properties", () => {
     expect(statusLabels.length).toBe(1)
   })
 
-  it("hides the creative format from the note properties without exposing its raw frontmatter", async () => {
-    await moduleHost.activateModule("amby.databases", "/vault")
-    await moduleHost.activateModule("amby.creative", "/vault")
-    useProjectStore.getState().setCatalog(
-      catalog([
-        workshopSummary("w1", {
-          stories: [
-            storySummary("story", {
-              text: {
-                databaseId: "db-1",
-                properties: {
-                  level: null,
-                  parent: null,
-                  order: null,
-                  format: "prop-format",
-                  status: "prop-status",
-                  anchors: null,
-                  arcs: null,
-                  characters: null,
-                  pov: null,
-                  places: null,
-                  storyTime: null,
-                },
-                levels: [],
-                formats: [],
-                statusOptions: [],
-              },
-            }),
-          ],
-        }),
-      ]),
+  it("hides plugin-declared database properties from note properties without exposing raw frontmatter", async () => {
+    moduleHost.editorExtensions.register(
+      {
+        id: "test-hidden-format",
+        getHiddenDatabasePropertyIds: (databaseId) =>
+          databaseId === "db-1" ? ["prop-format"] : [],
+      },
+      TEST_PLUGIN_ID,
     )
     vi.spyOn(storage, "getDatabaseNoteContext").mockResolvedValue({
       databaseId: "db-1",

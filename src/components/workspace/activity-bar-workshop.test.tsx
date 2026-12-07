@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 
 import { act, cleanup, render, screen } from "@testing-library/react"
+import { Feather, ListTree } from "lucide-react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import i18n from "@/lib/i18n"
 import { moduleHost } from "@/lib/modules/host"
 import { ActivityBar } from "./activity-bar"
-import { dockShowsButton, useWorkshopPlacementStore } from "./creative/creative-placement-store"
 import type { ActivityButton } from "./panel-registry"
 
 const buttons: ActivityButton[] = [
@@ -30,49 +30,80 @@ function bar(list: ActivityButton[] = buttons) {
   )
 }
 
+const TEST_PLUGIN_ID = "amby.test-dock-plugin"
 const DESK = "Мастерская"
 const TREE = "Дерево Мастерской"
 
-describe("the workshop's two dock buttons", () => {
+describe("ActivityBar contributed plugin buttons and dynamic visibility", () => {
+  let dockVisible = false
+  const listeners = new Set<() => void>()
+  const setDockVisible = (next: boolean) => {
+    dockVisible = next
+    for (const listener of listeners) listener()
+  }
+
   beforeEach(async () => {
     await i18n.changeLanguage("ru")
-    await moduleHost.activateModule("amby.databases", "/vault")
-    await moduleHost.activateModule("amby.creative", "/vault")
+    dockVisible = false
+    listeners.clear()
+    i18n.addResourceBundle("ru", TEST_PLUGIN_ID, {
+      panels: { creative: DESK, creativeTree: TREE },
+    })
+    moduleHost.commands.register(
+      {
+        id: "creative",
+        labelKey: `${TEST_PLUGIN_ID}:panels.creative`,
+        icon: Feather,
+        kind: "action",
+        invoke: (ctx) => ctx.openWorkshop?.(),
+      },
+      TEST_PLUGIN_ID,
+    )
+    moduleHost.panels.register(
+      {
+        id: "creativeTree",
+        labelKey: `${TEST_PLUGIN_ID}:panels.creativeTree`,
+        icon: ListTree,
+        kind: "view",
+        legacyIds: ["creative"],
+        isDockVisible: () => dockVisible,
+        subscribeVisibility: (listener) => {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        render: () => <div />,
+      },
+      TEST_PLUGIN_ID,
+    )
   })
-  afterEach(async () => {
+
+  afterEach(() => {
     cleanup()
-    await moduleHost.deactivateModule("amby.creative")
-    useWorkshopPlacementStore.setState({ placement: "button" })
+    moduleHost.commands.unregisterAllForModule(TEST_PLUGIN_ID)
+    moduleHost.panels.unregisterAllForModule(TEST_PLUGIN_ID)
+    i18n.removeResourceBundle("ru", TEST_PLUGIN_ID)
   })
 
-  it("filters only the tree button by placement", () => {
-    expect(dockShowsButton("creativeTree", "dock")).toBe(true)
-    expect(dockShowsButton("creativeTree", "button")).toBe(false)
-    expect(dockShowsButton("creative", "button")).toBe(true)
-    expect(dockShowsButton("files", "button")).toBe(true)
-  })
-
-  it("button placement: the desk button is in the dock, the tree button is not", () => {
-    useWorkshopPlacementStore.setState({ placement: "button" })
+  it("hides the dynamic panel button while isDockVisible is false", () => {
     bar()
     expect(screen.getByRole("button", { name: DESK })).not.toBeNull()
     expect(screen.queryByRole("button", { name: TREE })).toBeNull()
   })
 
-  it("dock placement: both buttons, and a change follows at once without touching the layout", () => {
-    useWorkshopPlacementStore.setState({ placement: "dock" })
+  it("reactively shows and hides the dynamic panel button without mutating layout", () => {
+    setDockVisible(true)
     bar()
     expect(screen.getByRole("button", { name: DESK })).not.toBeNull()
     expect(screen.getByRole("button", { name: TREE })).not.toBeNull()
-    act(() => useWorkshopPlacementStore.getState().setPlacement("button"))
+    act(() => setDockVisible(false))
     expect(screen.getByRole("button", { name: DESK })).not.toBeNull()
     expect(screen.queryByRole("button", { name: TREE })).toBeNull()
     expect(buttons[2]).toEqual({ defId: "creativeTree", side: "left", order: 5.5 })
-    act(() => useWorkshopPlacementStore.getState().setPlacement("dock"))
+    act(() => setDockVisible(true))
     expect(screen.getByRole("button", { name: TREE })).not.toBeNull()
   })
 
-  it("the desk button opens the desk", () => {
+  it("invokes the contributed action command with context", () => {
     const openWorkshop = vi.fn()
     const command = moduleHost.commands.getCommand("creative")
     expect(command?.kind).toBe("action")
@@ -80,9 +111,10 @@ describe("the workshop's two dock buttons", () => {
     expect(openWorkshop).toHaveBeenCalled()
   })
 
-  it("module off: neither button is registered", async () => {
-    await moduleHost.deactivateModule("amby.creative")
-    useWorkshopPlacementStore.setState({ placement: "dock" })
+  it("removes both buttons when the plugin unregisters its contributions", () => {
+    setDockVisible(true)
+    moduleHost.commands.unregisterAllForModule(TEST_PLUGIN_ID)
+    moduleHost.panels.unregisterAllForModule(TEST_PLUGIN_ID)
     bar()
     expect(screen.queryByRole("button", { name: DESK })).toBeNull()
     expect(screen.queryByRole("button", { name: TREE })).toBeNull()

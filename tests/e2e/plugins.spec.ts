@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs"
+import path from "node:path"
 import { expect, type Page } from "@playwright/test"
 import { localeResources } from "../../src/locales/resources"
 import { seedVault, storedMarkdown, test } from "./support"
@@ -6,9 +8,19 @@ const { confirmations, settings } = localeResources.ru.translation
 const workshop = settings.modules.creative
 const dock = (page: Page, id: string) => page.locator(`[data-activity-button="${id}"]`).first()
 
+function hasDevWorkshopRuntime(): boolean {
+  if (process.env.AMBY_E2E_DEV !== "1") return false
+  const envDir = (process.env.AMBY_CREATIVE_DIR ?? "").trim()
+  const creativeDir = envDir
+    ? path.resolve(process.cwd(), envDir)
+    : path.resolve(process.cwd(), "../AmbyNotes-CreativeWorkshop")
+  return existsSync(path.join(creativeDir, "src/creative-module.tsx"))
+}
+
 test("installs and removes the Workshop in Plugins while preserving the vault", async ({
   page,
 }) => {
+  const workshopRuntimeLoaded = hasDevWorkshopRuntime()
   const markdown = "# Draft\n\nWorkshop content\n"
   await seedVault(page, { Draft: markdown })
   await expect(dock(page, "tags")).toBeVisible()
@@ -32,14 +44,21 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   await page.keyboard.press("Escape")
   await expect(toggle).toBeChecked()
   await closeSettings.click()
-  await expect(dock(page, "creative")).toBeVisible()
 
-  await dock(page, "creative").click({ button: "right" })
-  await page
-    .getByRole("menuitem", {
-      name: localeResources.ru.translation.activityBar.creativeSettings,
-    })
-    .click()
+  if (workshopRuntimeLoaded) {
+    await expect(dock(page, "creative")).toBeVisible()
+    await dock(page, "creative").click({ button: "right" })
+    await page
+      .getByRole("menuitem", {
+        name: localeResources.ru.translation.activityBar.creativeSettings,
+      })
+      .click()
+  } else {
+    await expect(dock(page, "creative")).toHaveCount(0)
+    await dock(page, "settings").click()
+    await plugins.click()
+  }
+
   await expect(plugins).toHaveAttribute("aria-selected", "true")
   const remove = page.getByRole("button", { name: settings.plugins.remove, exact: true })
   await remove.click()

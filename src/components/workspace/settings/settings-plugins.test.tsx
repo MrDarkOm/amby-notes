@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { ConfirmDialogHost } from "@/components/confirm-dialog-host"
 import i18n from "@/lib/i18n"
 import { installBundledPlugin, isModuleInstalled } from "@/lib/modules/global-registry"
+import { moduleHost } from "@/lib/modules/host/module-host"
 import { PluginsTab } from "./settings-plugins"
 
 function renderTab(initial: string[] = []) {
@@ -36,17 +37,35 @@ beforeEach(async () => {
   localStorage.clear()
   await i18n.changeLanguage("en")
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 describe("Plugins settings", () => {
   it("lists the installed Workshop and switches it on and off", async () => {
+    vi.spyOn(moduleHost, "loadInstalledModule").mockResolvedValue({
+      manifest: {
+        formatVersion: 1,
+        id: "amby.creative",
+        name: "Creative Studio",
+        version: "0.1.10",
+        publisher: "Amby",
+        kind: "official",
+        apiVersion: 1,
+        minAppVersion: "0.1.10",
+        permissions: [],
+      },
+      settings: () => <div data-testid="creative-plugin-settings">Plugin settings body</div>,
+      activate: () => {},
+    })
     await installBundledPlugin("creative")
     const change = renderTab()
     const toggle = await screen.findByRole("switch", { name: "Creative Studio" })
     expect(toggle.getAttribute("aria-checked")).toBe("false")
     fireEvent.click(toggle)
     await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"))
-    expect(await screen.findByRole("combobox", { name: "Where to show the Studio" })).toBeTruthy()
+    expect(await screen.findByTestId("creative-plugin-settings")).toBeTruthy()
     fireEvent.click(toggle)
     await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"))
     expect(change.mock.calls).toEqual([
