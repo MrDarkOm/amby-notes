@@ -21,7 +21,15 @@ import {
   normalizeAppPreferences,
   DEFAULT_PREFS,
 } from "./app-config"
-import { STANDARD_MODULES, toShortModuleId, WRITER_MODULES } from "@/lib/modules"
+import {
+  BUILTIN_MODULE_IDS,
+  MODULES_REGISTRY_FILE,
+  STANDARD_MODULES,
+  toShortModuleId,
+  WRITER_MODULES,
+} from "@/lib/modules"
+import * as devCreativeSource from "@/lib/modules/host/dev-creative-source"
+import * as pluginControls from "@/lib/modules/package-manager/controls"
 import { readGlobalSettingsResult, settingsRepository } from "@/lib/storage"
 import { projectAiConnections } from "./ai/connections"
 
@@ -816,5 +824,52 @@ describe("the first launch and new vaults", () => {
     store.set(workspaceKey(), original)
     expect(await loadWorkspaceConfig()).toMatchObject(existing)
     expect(store.get(workspaceKey())).toBe(original)
+  })
+
+  it("registers Creative Workshop from the local dev checkout when seeding a Writer vault in dev mode, but not in packaged mode", async () => {
+    store.set(
+      "amby:g:" + SETTINGS_FILE,
+      JSON.stringify({
+        prefs: { onboarding: { completed: true, starter: "writer" } },
+      }),
+    )
+    const devDef = {
+      manifest: {
+        formatVersion: 1,
+        id: "amby.creative",
+        name: "Creative Studio",
+        version: "0.1.10",
+        publisher: "Amby",
+        kind: "official" as const,
+        apiVersion: 1,
+        minAppVersion: "0.1.10",
+        permissions: [],
+      },
+      activate: () => {},
+    }
+
+    // 1. Packaged build: Writer keeps amby.creative in workspace.json, never registers bundled source.
+    vi.spyOn(pluginControls, "isPackagedPluginInstall").mockReturnValue(true)
+    const devSpy = vi
+      .spyOn(devCreativeSource, "loadDevCreativeModuleDefinition")
+      .mockResolvedValue(devDef)
+    vault = "/writer-packaged"
+    const packagedConfig = await loadWorkspaceConfig()
+    expect(packagedConfig.enabledModules).toEqual(WRITER_MODULES)
+    expect(packagedConfig.customPresets[0].activeModules).toContain("creative")
+    expect(devSpy).not.toHaveBeenCalled()
+    expect(store.has("amby:g:" + MODULES_REGISTRY_FILE)).toBe(false)
+
+    // 2. Dev build with local checkout: registers amby.creative in modules.json so it activates.
+    vi.mocked(pluginControls.isPackagedPluginInstall).mockReturnValue(false)
+    vault = "/writer-dev"
+    const devConfig = await loadWorkspaceConfig()
+    expect(devConfig.enabledModules).toEqual(WRITER_MODULES)
+    expect(devSpy).toHaveBeenCalledTimes(1)
+    const reg = JSON.parse(store.get("amby:g:" + MODULES_REGISTRY_FILE)!)
+    expect(Object.keys(reg.installed)).toEqual(
+      expect.arrayContaining([...BUILTIN_MODULE_IDS, "amby.creative"]),
+    )
+    expect(reg.installed["amby.creative"].source).toBe("builtin")
   })
 })

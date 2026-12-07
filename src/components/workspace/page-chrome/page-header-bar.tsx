@@ -83,6 +83,11 @@ function FloatingHistoryButton({
   )
 }
 
+/** 0 tiny (< 250 px), 1 ultra narrow (< 340), 2 narrow (< 420), 3 wide. */
+function headerWidthClassOf(width: number): 0 | 1 | 2 | 3 {
+  return width < 250 ? 0 : width < 340 ? 1 : width < 420 ? 2 : 3
+}
+
 /**
  * The header every page of the app wears: Back and Forward, the breadcrumb, the focus toggle and
  * the "⋯" menu. A note, the graph and a workshop page render it inside themselves, so it stays one
@@ -112,7 +117,9 @@ export function PageHeaderBar({
   const { t } = useTranslation()
   const [pathHovered, setPathHovered] = React.useState(false)
   const headerRef = React.useRef<HTMLDivElement>(null)
-  const [headerWidth, setHeaderWidth] = React.useState(600)
+  // Only the width class is state: the header re-renders when it crosses a threshold, not on
+  // every frame of a side panel opening beside it.
+  const [headerWidthClass, setHeaderWidthClass] = React.useState(headerWidthClassOf(600))
   const floating = variant === "floating"
 
   React.useEffect(() => {
@@ -120,7 +127,7 @@ export function PageHeaderBar({
     if (!element || floating) return
 
     const updateWidth = () => {
-      setHeaderWidth(element.clientWidth)
+      setHeaderWidthClass(headerWidthClassOf(element.clientWidth))
     }
 
     updateWidth()
@@ -130,9 +137,9 @@ export function PageHeaderBar({
   }, [floating])
 
   const size: PageHeaderSize = {
-    isNarrow: !floating && headerWidth < 420,
-    isUltraNarrow: !floating && headerWidth < 340,
-    isTiny: !floating && headerWidth < 250,
+    isNarrow: !floating && headerWidthClass <= 2,
+    isUltraNarrow: !floating && headerWidthClass <= 1,
+    isTiny: !floating && headerWidthClass === 0,
   }
 
   const focusToggle = hideFocusToggle ? null : floating ? (
@@ -156,7 +163,6 @@ export function PageHeaderBar({
       )}
       onClick={onToggleFocusMode}
       title={isFocusMode ? t("docEditor.focusModeExit") : t("docEditor.focusModeEnter")}
-      whileHover={{ scale: 1.06 }}
       whileTap={{ scale: 0.92 }}
       transition={motionTransitions.fast}
     >

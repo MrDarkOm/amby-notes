@@ -4,7 +4,12 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { FileText } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { useVirtualizer } from "@tanstack/react-virtual"
+import {
+  measureElement as measureElementBox,
+  observeElementRect,
+  useVirtualizer,
+  type Virtualizer,
+} from "@tanstack/react-virtual"
 
 import { cn } from "@/lib/utils"
 import { motionTransitions } from "@/lib/motion-config"
@@ -25,11 +30,40 @@ import { useStableCallback } from "./use-stable-callback"
 import { renameFailureText } from "../file-actions/rename-outcome"
 import { TreeMessage } from "./tree-message"
 import { TreeScrollbar } from "./tree-scrollbar"
+import { useScrollMargin } from "./use-scroll-margin"
 
-/** Enough to fill a tall viewport; rows below it are not seen while the animation runs. */
-const MAX_ANIMATED_ROWS = 24
+/**
+ * A column that is hidden (a view of the panel covers it) has no size, and every row in it reports
+ * a height of 0. Taken at its word, the virtualizer would shrink the rows, shift the scroll to make
+ * up for it and come back with a position that no longer matches the column. A row has no height
+ * of 0: it keeps the one it had.
+ */
+function measureRow(
+  element: Element,
+  entry: ResizeObserverEntry | undefined,
+  instance: Virtualizer<HTMLElement, Element>,
+): number {
+  const size = measureElementBox(element, entry, instance)
+  if (size > 0) return size
+  const index = instance.indexFromElement(element)
+  return (
+    instance.itemSizeCache.get(instance.options.getItemKey(index)) ??
+    instance.options.estimateSize(index)
+  )
+}
 
-export function SidebarTree({
+/** The same for the column itself: a hidden one keeps the size it last had. */
+function observeVisibleRect(
+  instance: Virtualizer<HTMLElement, Element>,
+  report: (rect: { width: number; height: number }) => void,
+) {
+  return observeElementRect(instance, (rect) => {
+    if (rect.width === 0 && rect.height === 0) return
+    report(rect)
+  })
+}
+
+function SidebarTreeView({
   items,
   selectedId,
   onSelect,
@@ -63,6 +97,7 @@ export function SidebarTree({
   canvasEnabled,
   sketchEnabled,
   autoReveal = false,
+  scrollElement,
 }: SidebarTreeProps) {
   const { t } = useTranslation()
   // Handlers reach the memoized rows with a fixed identity, so a workspace render (a tab
@@ -91,13 +126,6 @@ export function SidebarTree({
   const closedIds = useViewStateStore((s) => s.closedTreeIds)
   const toggleOpen = useViewStateStore((s) => s.toggleTreeItem)
   const rainbowTree = useSettingsStore((s) => s.prefs.rainbowTree)
-  // Rows to animate after a folder toggle: the ones that appeared, or the ones that moved up.
-  const [folderMotion, setFolderMotion] = React.useState<{
-    kind: "expand" | "collapse"
-    ids: Map<string, number>
-  } | null>(null)
-  const itemsRef = React.useRef(items)
-  itemsRef.current = items
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const [renameHint, setRenameHint] = React.useState<{
     id: string
@@ -132,46 +160,68 @@ export function SidebarTree({
   const flatRowsRef = React.useRef(flatRows)
   flatRowsRef.current = flatRows
 
-  React.useEffect(() => {
-    if (!folderMotion) return
-    // A row scrolled into view later must not play the animation again.
-    const timer = window.setTimeout(() => setFolderMotion(null), 240)
-    return () => window.clearTimeout(timer)
-  }, [folderMotion])
-
   // Stable on purpose: rows are memoized, and a new callback on every tree change would
-  // re-render all of them.
-  const handleToggleOpen = React.useCallback(
-    (id: string) => {
-      const closed = useViewStateStore.getState().closedTreeIds
-      const opening = closed.has(id)
-      const nextClosed = new Set(closed)
-      if (opening) nextClosed.delete(id)
-      else nextClosed.add(id)
-      toggleOpen(id)
-
-      const rows = flattenVisible(itemsRef.current, nextClosed)
-      const folderIndex = rows.findIndex((row) => row.item.id === id)
-      if (folderIndex === -1) return
-      const ids = new Map<string, number>()
-      for (let i = folderIndex + 1; i < rows.length && ids.size < MAX_ANIMATED_ROWS; i += 1) {
-        if (opening && rows[i].level <= rows[folderIndex].level) break
-        ids.set(rows[i].item.id, ids.size)
-      }
-      setFolderMotion({ kind: opening ? "expand" : "collapse", ids })
-    },
-    [toggleOpen],
-  )
+  // re-render all of them. A toggle is one store update and nothing else: the rows appear in
+  // place, without an animation that would blur them on Windows and re-render every row twice.
+  const handleToggleOpen = toggleOpen
 
   // ── Virtualizer ─────────────────────────────────────────────────────────────
-  const scrollRef = React.useRef<HTMLDivElement>(null)
+  // Standalone, the tree scrolls in its own box. Given `scrollElement` (even a still-null one), it is
+  // one part of a longer column that scrolls as a whole: its rows are then positioned against that
+  // scroller, and `scrollMargin` says how far down the scroller the tree starts.
+  const shared = scrollElement !== undefined
+  const ownScrollRef = React.useRef<HTMLDivElement>(null)
+  // What holds the rows: the focus, keyboard and drag code look for rows inside it.
+  const contentRef = React.useRef<HTMLDivElement>(null)
+  const scrollRef = shared ? contentRef : ownScrollRef
+  const treeTopRef = React.useRef<HTMLDivElement>(null)
+  const scrollMargin = useScrollMargin(shared ? scrollElement : null, treeTopRef)
 
   const virtualizer = useVirtualizer({
     count: flatRows.length,
-    getScrollElement: () => scrollRef.current,
+    getScrollElement: () => (shared ? scrollElement : ownScrollRef.current),
+    scrollMargin,
+    measureElement: measureRow,
+    observeElementRect: observeVisibleRect,
     estimateSize: () => 29,
+    // Keyed by item, not by index: folding a folder shifts the rows below it, and with index keys
+    // every shifted row would be handed another item and re-render.
+    getItemKey: React.useCallback((index: number) => flatRows[index]?.item.id ?? index, [flatRows]),
     overscan: 6,
   })
+  // Brings a row into view. In a shared column the column is scrolled directly, and only by as
+  // much as it really can: the virtualizer's own scroll to an index records the offset it asked
+  // for, so a column that could not move there (hidden while the panel warms up, or short enough
+  // to show everything) would leave it believing it had scrolled, and the rows above that offset
+  // would never be drawn.
+  const revealIndex = React.useCallback(
+    (index: number) => {
+      if (!shared) {
+        virtualizer.scrollToIndex(index, { align: "auto" })
+        return
+      }
+      const scroller = scrollElement
+      if (!scroller || scroller.clientHeight === 0) return
+      const target = virtualizer.getOffsetForIndex(index, "auto")
+      if (!target) return
+      const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+      const top = Math.min(Math.max(0, Math.round(target[0])), max)
+      if (Math.abs(top - scroller.scrollTop) >= 1) scroller.scrollTo({ top })
+    },
+    [scrollElement, shared, virtualizer],
+  )
+  // A column hidden and shown again (the panel warms up hidden, a view hides it) comes back with
+  // its real scroll position without a scroll event: tell the virtualizer where it really is.
+  React.useEffect(() => {
+    if (!shared || !scrollElement) return
+    const observer = new ResizeObserver(() => {
+      if (scrollElement.clientHeight === 0) return
+      if (Math.abs((virtualizer.scrollOffset ?? 0) - scrollElement.scrollTop) < 1) return
+      scrollElement.dispatchEvent(new Event("scroll"))
+    })
+    observer.observe(scrollElement)
+    return () => observer.disconnect()
+  }, [scrollElement, shared, virtualizer])
 
   // A newly created item may be outside the virtualized viewport. Select it,
   // scroll it into view, and only then enter rename mode so its input can take
@@ -191,12 +241,12 @@ export function SidebarTree({
     if (!target) return
     handledRenameTriggerRef.current = triggerRenameId
     const index = flatRowsRef.current.findIndex((row) => row.item.id === target.item.id)
-    if (index !== -1) virtualizer.scrollToIndex(index, { align: "auto" })
+    if (index !== -1) revealIndex(index)
     setSelectedIds(new Set([target.item.id]))
     selectionAnchorRef.current = target.item.id
     setKeyboardFocusId(target.item.id)
     setEditingId(target.item.id)
-  }, [flatRows, triggerRenameId, virtualizer])
+  }, [flatRows, triggerRenameId, revealIndex, virtualizer])
 
   const handleSelect = React.useCallback(
     (id: string, event?: React.MouseEvent<HTMLElement>) => {
@@ -245,9 +295,9 @@ export function SidebarTree({
       pendingKeyboardFocusIdRef.current = id
       setKeyboardFocusId(id)
       const index = flatRows.findIndex((row) => row.item.id === id)
-      if (index !== -1) virtualizer.scrollToIndex(index, { align: "auto" })
+      if (index !== -1) revealIndex(index)
     },
-    [flatRows, virtualizer],
+    [flatRows, revealIndex],
   )
 
   React.useEffect(() => {
@@ -272,7 +322,7 @@ export function SidebarTree({
       return
     }
     pendingKeyboardFocusIdRef.current = null
-    virtualizer.scrollToIndex(index, { align: "auto" })
+    revealIndex(index)
     const frame = requestAnimationFrame(() => {
       if (!ownsFocus()) return
       const row = Array.from(
@@ -281,7 +331,7 @@ export function SidebarTree({
       row?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
-  }, [editingId, flatRows, keyboardFocusId, virtualizer])
+  }, [editingId, flatRows, keyboardFocusId, revealIndex, scrollRef, virtualizer])
 
   const { handleTreeKeyDown } = useTreeKeyboard({
     items,
@@ -331,8 +381,8 @@ export function SidebarTree({
     }
     // Shown or not (a filter may hide it), the reveal is over: no later jump to it.
     pendingRevealRef.current = null
-    if (idx !== -1) virtualizer.scrollToIndex(idx, { align: "auto" })
-  }, [flatRows, selectedId, autoReveal, virtualizer])
+    if (idx !== -1) revealIndex(idx)
+  }, [flatRows, selectedId, autoReveal, revealIndex, virtualizer])
 
   const { ptrDrag, onPtrDragStart } = useTreeDnd({
     onMoveItem,
@@ -374,31 +424,40 @@ export function SidebarTree({
     [stableOnRename],
   )
 
+  const treeProps = {
+    "data-drag-target": ROOT_DROP_TARGET,
+    role: "tree",
+    "aria-multiselectable": true,
+    "aria-label": t("panels.files"),
+    tabIndex: keyboardFocusId ? -1 : 0,
+    onKeyDown: handleTreeKeyDown,
+    style: { cursor: ptrDrag ? "grabbing" : undefined },
+  } as const
+
   return (
-    <div className="relative h-full min-h-0">
-      {/* Scroll container — owns the ref the virtualizer needs */}
+    <div
+      ref={shared ? contentRef : undefined}
+      className={shared ? "relative" : "relative h-full min-h-0"}
+    >
+      {/* Standalone, this is the scroll container the virtualizer needs; in a shared column it is
+          only the tree's box and the column around it scrolls. */}
       <div
-        ref={scrollRef}
-        data-drag-target={ROOT_DROP_TARGET}
-        role="tree"
-        aria-multiselectable="true"
-        aria-label={t("panels.files")}
-        tabIndex={keyboardFocusId ? -1 : 0}
-        onKeyDown={handleTreeKeyDown}
-        className="amby-tree-scroll h-full overflow-y-auto select-none focus:outline-none"
-        style={{ cursor: ptrDrag ? "grabbing" : undefined }}
+        ref={shared ? undefined : ownScrollRef}
+        {...treeProps}
+        className={
+          shared
+            ? "select-none focus:outline-none"
+            : "amby-tree-scroll h-full overflow-y-auto select-none focus:outline-none"
+        }
       >
         {/* Virtualized content — absolute-positioned rows inside a sized container */}
-        <div style={{ height: totalSize, position: "relative", padding: "6px" }}>
+        <div ref={treeTopRef} style={{ height: totalSize, position: "relative", padding: "6px" }}>
           {virtualizer.getVirtualItems().map((virtualRow) => {
             const row = flatRows[virtualRow.index]
             const treeBranchColor =
               rainbowTree && row.branchIndex !== null
                 ? treeBranchGradientColor(row.branchIndex, rootBranchCount)
                 : undefined
-            const motionOrder = folderMotion?.ids.get(row.item.id)
-            const expanding = motionOrder !== undefined && folderMotion?.kind === "expand"
-            const collapsing = motionOrder !== undefined && folderMotion?.kind === "collapse"
             return (
               <div
                 key={virtualRow.key}
@@ -413,7 +472,7 @@ export function SidebarTree({
                     top: 0,
                     left: 0,
                     right: 0,
-                    transform: `translateY(${Math.round(virtualRow.start)}px)`,
+                    transform: `translateY(${Math.round(virtualRow.start - scrollMargin)}px)`,
                     padding: "0 0 1px",
                     "--tree-level": row.level,
                     ...(treeBranchColor ? { "--tree-branch-color": treeBranchColor } : {}),
@@ -421,18 +480,7 @@ export function SidebarTree({
                   } as React.CSSProperties
                 }
               >
-                <motion.div
-                  initial={expanding ? { opacity: 0, y: -6 } : false}
-                  // Keyframes, because the virtualizer reuses this element for another row.
-                  animate={{
-                    opacity: expanding ? [0, 1] : 1,
-                    y: expanding ? [-6, 0] : collapsing ? [8, 0] : 0,
-                  }}
-                  transition={{
-                    ...motionTransitions.enter,
-                    delay: expanding ? Math.min(motionOrder * 0.01, 0.06) : 0,
-                  }}
-                >
+                <div>
                   <TreeNode
                     item={row.item}
                     level={row.level}
@@ -477,7 +525,7 @@ export function SidebarTree({
                     canvasEnabled={canvasEnabled}
                     sketchEnabled={sketchEnabled}
                   />
-                </motion.div>
+                </div>
                 {ptrDrag?.targetId === row.item.id &&
                   ptrDrag.dropPosition !== null &&
                   ptrDrag.dropPosition !== "end" && (
@@ -517,8 +565,9 @@ export function SidebarTree({
           )}
         </div>
       </div>
-      <TreeScrollbar scrollRef={scrollRef} />
-      <TreeMessage />
+      {/* A shared column's panel draws the scrollbar and the message over its own frame. */}
+      {!shared && <TreeScrollbar scrollRef={scrollRef} />}
+      {!shared && <TreeMessage />}
 
       <AnimatePresence>
         {ptrDrag?.active && (
@@ -544,3 +593,10 @@ export function SidebarTree({
     </div>
   )
 }
+
+/**
+ * Memoized: a panel around the tree re-renders when one of its sections folds, and the tree's rows
+ * need not follow. The tree keeps its callbacks stable itself, so the panel's must only not change
+ * on such a render.
+ */
+export const SidebarTree = React.memo(SidebarTreeView)

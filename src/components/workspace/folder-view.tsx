@@ -103,7 +103,6 @@ export function FolderView({
                 <motion.button
                   type="button"
                   className="flex size-12 items-center justify-center rounded-2xl bg-accent text-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.96 }}
                   transition={motionTransitions.default}
                   title={t("docEditor.changeIcon")}
@@ -212,7 +211,6 @@ export function FolderView({
                       onOpenInNewTab(item.id)
                     }}
                     className="group flex min-h-24 items-start gap-3 rounded-xl border border-border bg-card p-4 text-left hover:border-ring/40 hover:bg-accent/50"
-                    whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.99 }}
                     transition={motionTransitions.default}
                   >

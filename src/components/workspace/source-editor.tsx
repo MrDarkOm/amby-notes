@@ -36,6 +36,7 @@ import { registerEditorSerialization } from "./tiptap/editor-serialization-lifec
 import { docToNormalizedMarkdown } from "./tiptap/markdown-serializer"
 import { getMarkdownParser } from "./tiptap/markdown-parser"
 import { missingHeadingNodes } from "./tiptap/missing-headings"
+import { useEditorExtensions } from "@/lib/modules/host"
 
 interface SourceEditorProps {
   value: string
@@ -202,6 +203,7 @@ const searchPhrases = () => ({
 })
 
 const editableCompartment = new Compartment()
+const pluginExtensionsCompartment = new Compartment()
 const editableExtension = (editable: boolean) => [
   EditorState.readOnly.of(!editable),
   EditorView.editable.of(editable),
@@ -221,6 +223,14 @@ export function SourceEditor({
   editable = true,
   onLocalEdit,
 }: SourceEditorProps) {
+  const editorExtensionContributions = useEditorExtensions()
+  const pluginCodeMirrorExtensions = React.useMemo(
+    () =>
+      editorExtensionContributions.flatMap(
+        (contribution) => contribution.codeMirrorExtensions ?? [],
+      ),
+    [editorExtensionContributions],
+  )
   const containerRef = React.useRef<HTMLDivElement>(null)
   const viewRef = React.useRef<EditorView | null>(null)
   const valueRef = React.useRef(value)
@@ -352,6 +362,7 @@ export function SourceEditor({
           indentUnit.of("\t"),
           markdown(),
           editableCompartment.of(editableExtension(editable)),
+          pluginExtensionsCompartment.of(pluginCodeMirrorExtensions),
           syntaxHighlighting(markdownHighlight),
           theme,
           tokenDecorations,
@@ -404,6 +415,12 @@ export function SourceEditor({
       effects: editableCompartment.reconfigure(editableExtension(editable)),
     })
   }, [editable])
+
+  React.useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: pluginExtensionsCompartment.reconfigure(pluginCodeMirrorExtensions),
+    })
+  }, [pluginCodeMirrorExtensions])
 
   // Sync external value changes without echoing our own edits.
   React.useEffect(() => {

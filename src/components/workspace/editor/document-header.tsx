@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { HeaderTab } from "../header-tabs"
 import type { TreeItem } from "../sidebar-tree"
-import { useTabsStore, type TabKind } from "../use-tabs-store"
+import { useTabsStore, type TabKind, type TabTarget } from "../use-tabs-store"
 import { useViewStateStore } from "../use-view-state-store"
 import { useDatabaseStore } from "../database/database-store"
 import { findTabTreeItem } from "../tab-target"
@@ -33,6 +33,8 @@ export interface NoteTrailProps {
   folderCrumbs: PageCrumb[]
   /** Opens a page of the module in place (a history step). */
   onOpenPage?: (pageId: string, sectionId?: string) => void
+  /** Opens any tab target through the workspace tab strip. */
+  onOpenTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   onOpenNote?: (noteId: string) => void
   render: (crumbs: PageCrumb[]) => ReactElement | null
 }
@@ -40,6 +42,7 @@ export interface NoteTrailProps {
 export interface DocumentHeaderProps {
   /** The module's path for the note, in place of its folders. */
   NoteTrail?: ComponentType<NoteTrailProps>
+  onOpenTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   onOpenWorkshopPage?: (projectId: string, sectionId?: string) => void
   hasDocument: boolean
   docId?: string
@@ -107,6 +110,7 @@ export interface DocumentHeaderProps {
 
 export function DocumentHeader({
   NoteTrail,
+  onOpenTab,
   onOpenWorkshopPage,
   hasDocument,
   docId,
@@ -468,6 +472,7 @@ export function DocumentHeader({
       noteId={docId}
       folderCrumbs={folderCrumbs}
       onOpenPage={onOpenWorkshopPage}
+      onOpenTab={onOpenTab}
       onOpenNote={onOpenItem}
       render={bar}
     />

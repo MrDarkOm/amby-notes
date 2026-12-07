@@ -335,7 +335,6 @@ const NOTICE_PLACES = [
   "src/components/workspace/notices/",
   "src/components/workspace/note-notices/",
   "src/components/workspace/sync/",
-  "src/components/workspace/settings/settings-package-manager.tsx",
   "src/components/workspace/tree/tree-message.tsx",
 ]
 
@@ -469,14 +468,6 @@ function redAlertCount(file: string): number {
  */
 export const RED_ALERT_BASELINE: Baseline = {
   "src/components/workspace/ai-panel.tsx": 1,
-  "src/components/workspace/creative/creative-panel.tsx": 1,
-  "src/components/workspace/creative/creative-settings.tsx": 1,
-  "src/components/workspace/creative/project-page.tsx": 1,
-  "src/components/workspace/creative/project-settings-dialog.tsx": 3,
-  "src/components/workspace/creative/workshop/notes-part.tsx": 1,
-  "src/components/workspace/creative/workshop/page-marks.tsx": 1,
-  "src/components/workspace/creative/workshop/search-results.tsx": 1,
-  "src/components/workspace/creative/workshop/works-tab.tsx": 1,
   "src/components/workspace/database/chart-view.tsx": 1,
   "src/components/workspace/database/database-view-picker.tsx": 1,
   "src/components/workspace/database/gallery-lanes-view.tsx": 1,
@@ -497,13 +488,6 @@ export const PALETTE_BASELINE: Baseline = {
   "src/components/workspace/ai/connections-manager.tsx": 2,
   "src/components/workspace/canvas/canvas-mermaid-dialog.tsx": 2,
   "src/components/workspace/common/card-markdown.ts": 1,
-  "src/components/workspace/creative/creative-panel.tsx": 2,
-  "src/components/workspace/creative/desk/progress-widget.tsx": 1,
-  "src/components/workspace/creative/pages/story-card.tsx": 4,
-  "src/components/workspace/creative/pages/story-timeline.tsx": 2,
-  "src/components/workspace/creative/project-page.tsx": 1,
-  "src/components/workspace/creative/workshop/item-menu.tsx": 2,
-  "src/components/workspace/creative/workshop/text-tree-model.ts": 2,
   "src/components/workspace/database/view-settings-panel.tsx": 1,
   "src/components/workspace/editor/module-required-fallback.tsx": 1,
   "src/components/workspace/folder-view.tsx": 2,
@@ -563,7 +547,6 @@ function consoleErrorCount(file: string): number {
  */
 export const CONSOLE_ERROR_BASELINE: Baseline = {
   "src/components/workspace/canvas/canvas-editor.tsx": 3,
-  "src/components/workspace/creative/creative-settings-store.ts": 1,
   "src/components/workspace/file-actions/use-document-crud.ts": 4,
   "src/components/workspace/file-actions/use-document-mutations.tsx": 2,
   "src/components/workspace/graph-tab-view.tsx": 1,
@@ -571,12 +554,10 @@ export const CONSOLE_ERROR_BASELINE: Baseline = {
   "src/components/workspace/orchestration/layer-draft.ts": 1,
   "src/components/workspace/settings-dialog.tsx": 3,
   "src/components/workspace/settings/settings-modules.tsx": 1,
-  "src/components/workspace/settings/settings-package-manager.tsx": 1,
   "src/components/workspace/use-layers.ts": 11,
   "src/components/workspace/use-presets.ts": 2,
   "src/components/workspace/windows/use-note-windows.ts": 1,
-  "src/lib/modules/global-registry.ts": 1,
-  "src/lib/modules/host/module-host.ts": 4,
+  "src/lib/modules/host/module-host.ts": 3,
   "src/lib/modules/host/registries.ts": 1,
   "src/lib/modules/package-manager/catalog.ts": 1,
   "src/lib/modules/package-manager/installer.ts": 4,

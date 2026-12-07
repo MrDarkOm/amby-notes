@@ -310,7 +310,9 @@ export function DatabaseViewContent({
                 }
               />
             ) : (
-              <>
+              // The view's surface lays its child out in a row: the prompt stands above the board
+              // in a column of its own, not beside it as a full-height column.
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 {!groupField && (
                   <BoardGroupPrompt
                     candidates={(database?.properties ?? EMPTY_PROPERTIES).filter(
@@ -342,7 +344,7 @@ export function DatabaseViewContent({
                       : undefined
                   }
                 />
-              </>
+              </div>
             )
           ) : (
             <TableView

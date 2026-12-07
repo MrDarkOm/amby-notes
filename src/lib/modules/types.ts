@@ -33,7 +33,9 @@ export interface ModuleManifest {
   version: string
   publisher: string
   kind: ModuleKind
+  apiVersion?: number
   minAppVersion: string
+  maxAppVersion?: string
   entry?: string
   style?: string
   permissions: ModulePermission[]
@@ -61,6 +63,11 @@ export interface InstalledModule {
   source: "builtin" | "catalog" | "sideload"
   installedAt: number
   lastUsedAt?: number
+  /**
+   * Set when a plugin was previously registered as bundled (`source: "builtin"`)
+   * and now runs in a packaged build where its package must be downloaded first.
+   */
+  needsDownload?: boolean
 }
 
 export const MODULES_REGISTRY_FILE = "modules.json"
@@ -127,6 +134,31 @@ export const MODULE_ID_MAP: Record<string, string> = {
   daily: "amby.daily",
 }
 
+/** Built-in app module canonical IDs (ship inside the app; never packaged, downloaded, or removed). */
+export const BUILTIN_MODULE_IDS = [
+  "amby.tags",
+  "amby.favorites",
+  "amby.databases",
+  "amby.history",
+  "amby.links",
+  "amby.graph",
+  "amby.ai",
+  "amby.excalidraw",
+  "amby.canvas",
+  "amby.supernotes",
+  "amby.templates",
+  "amby.daily",
+] as const
+
+/** Former built-in module IDs kept reserved so legacy packages cannot be staged under them. */
+const RETIRED_BUILTIN_MODULE_IDS = ["amby.sync"] as const
+
+const BUILTIN_MODULE_ID_SET: ReadonlySet<string> = new Set(BUILTIN_MODULE_IDS)
+const RESERVED_BUILTIN_PACKAGE_ID_SET: ReadonlySet<string> = new Set([
+  ...BUILTIN_MODULE_IDS,
+  ...RETIRED_BUILTIN_MODULE_IDS,
+])
+
 export const REVERSE_MODULE_ID_MAP: Record<string, string> = Object.fromEntries(
   Object.entries(MODULE_ID_MAP).map(([shortId, fullId]) => [fullId, shortId]),
 )
@@ -137,4 +169,15 @@ export function toCanonicalModuleId(id: string): string {
 
 export function toShortModuleId(id: string): string {
   return REVERSE_MODULE_ID_MAP[id] ?? id
+}
+
+/** Whether the module is built into the application (always installed, never a package). */
+export function isBuiltinModuleId(id: string): boolean {
+  return BUILTIN_MODULE_ID_SET.has(toCanonicalModuleId(id))
+}
+
+/** Whether an ID belongs to a built-in (or retired built-in) module and may never be packaged. */
+export function isReservedBuiltinPackageId(id: string): boolean {
+  const canonical = id.includes(".") ? toCanonicalModuleId(id) : `amby.${id}`
+  return RESERVED_BUILTIN_PACKAGE_ID_SET.has(canonical)
 }

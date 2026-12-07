@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CreativeNoteProvider } from "../creative/dossier/creative-note-provider"
+import { useEditorExtensions } from "@/lib/modules/host"
 import { useDocStore } from "../use-doc-store"
 import type { DocumentEditorProps } from "../document-editor"
 import type { HeaderTab } from "../header-tabs"
@@ -92,26 +92,47 @@ const CachedDocumentEditor = React.memo(
       return () => cancelAnimationFrame(frame)
     }, [editorProps.scrollPosition, editorProps.scrollPositionKey, visible])
 
+    const editorExtensionContributions = useEditorExtensions()
+    const noteProviders = React.useMemo(
+      () =>
+        editorExtensionContributions.flatMap((contribution) =>
+          contribution.NoteProvider
+            ? [{ id: contribution.id, Component: contribution.NoteProvider }]
+            : [],
+        ),
+      [editorExtensionContributions],
+    )
+
+    const editorNode = (
+      <MemoizedDocumentEditor
+        key={editorProps.document?.id ?? "none"}
+        {...editorProps}
+        isFocusMode={controls.isFocusMode}
+        isLocked={editorProps.isLocked}
+        hideNavigation={controls.hideNavigation}
+        focusTabs={controls.focusTabs}
+        activeTabKey={controls.activeTabKey}
+        onFocusTabChange={controls.onFocusTabChange}
+        focusFavorites={controls.focusFavorites}
+        onFocusToggleFavorite={controls.onFocusToggleFavorite}
+        onFocusCloseAllTabs={controls.onFocusCloseAllTabs}
+        onToggleFocusMode={controls.onToggleFocusMode}
+      />
+    )
+
+    const noteIdForProviders = editorProps.editorFrame ? (editorProps.document?.id ?? null) : null
+    const wrappedEditor = noteProviders.reduceRight<React.ReactNode>(
+      (acc, { id, Component }) => (
+        <Component key={id} noteId={noteIdForProviders}>
+          {acc}
+        </Component>
+      ),
+      editorNode,
+    )
+
     return (
       <div ref={editorRootRef} className="flex min-h-0 min-w-0 flex-1">
-        <CreativeNoteProvider
-          noteId={editorProps.editorFrame ? (editorProps.document?.id ?? null) : null}
-        >
-          <MemoizedDocumentEditor
-            key={editorProps.document?.id ?? "none"}
-            {...editorProps}
-            isFocusMode={controls.isFocusMode}
-            isLocked={editorProps.isLocked}
-            hideNavigation={controls.hideNavigation}
-            focusTabs={controls.focusTabs}
-            activeTabKey={controls.activeTabKey}
-            onFocusTabChange={controls.onFocusTabChange}
-            focusFavorites={controls.focusFavorites}
-            onFocusToggleFavorite={controls.onFocusToggleFavorite}
-            onFocusCloseAllTabs={controls.onFocusCloseAllTabs}
-            onToggleFocusMode={controls.onToggleFocusMode}
-          />
-        </CreativeNoteProvider>
+        {wrappedEditor}
       </div>
     )
   },

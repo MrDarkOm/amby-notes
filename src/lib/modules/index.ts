@@ -1,4 +1,5 @@
 export * from "./types"
+export * from "./plugin-state"
 export * from "./global-registry"
 export * from "./workspace-modules"
 export * from "./profiles"

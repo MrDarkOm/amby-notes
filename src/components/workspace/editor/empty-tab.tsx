@@ -3,16 +3,17 @@ import {
   BookOpen,
   Database,
   Feather,
+  FileText,
   FolderOpen,
   Globe2,
   LayoutGrid,
   PenLine,
   Search,
-  SquarePen,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { formatShortcut } from "../keyboard-shortcuts"
 import { useSettingsStore } from "../use-settings-store"
+import { useEmptyTabSections, type EmptyTabActionContext } from "@/lib/modules/host"
 
 interface EmptyTabProps {
   /** No vault is open: the only thing to offer is opening one. */
@@ -23,7 +24,9 @@ interface EmptyTabProps {
   onNewSketch?: () => void
   onQuickOpen?: () => void
   onOpenVault?: () => void
-  /** Offered, under their own heading, only while the creative module is on. */
+  /** Host context handed to plugin-contributed empty-tab actions. */
+  pluginActionContext?: EmptyTabActionContext
+  /** Offered, under their own heading, only while the creative module is on (legacy direct prop). */
   creative?: {
     onNewStory: () => void
     onNewUniverse: () => void
@@ -58,10 +61,12 @@ export function EmptyTab({
   onNewSketch,
   onQuickOpen,
   onOpenVault,
+  pluginActionContext,
   creative,
 }: EmptyTabProps) {
   const { t } = useTranslation()
   const shortcuts = useSettingsStore((state) => state.prefs.shortcuts)
+  const contributedSections = useEmptyTabSections()
 
   const actions: Action[] = []
   if (!hasVault) {
@@ -78,7 +83,7 @@ export function EmptyTab({
       actions.push({
         id: "note",
         label: t("docEditor.empty.newNote"),
-        icon: SquarePen,
+        icon: FileText,
         shortcut: shortcuts.newNote,
         run: onNewNote,
       })
@@ -159,6 +164,22 @@ export function EmptyTab({
     </button>
   )
 
+  const pluginSections =
+    hasVault && pluginActionContext
+      ? contributedSections
+          .filter((section) => section.actions.length > 0)
+          .map((section) => ({
+            id: section.id,
+            title: t(section.titleKey),
+            actions: section.actions.map((action) => ({
+              id: action.id,
+              label: t(action.labelKey),
+              icon: action.icon,
+              run: () => action.run(pluginActionContext),
+            })),
+          }))
+      : []
+
   return (
     <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-6">
       <div className="flex w-full max-w-xs flex-col gap-2.5">{actions.map(renderAction)}</div>
@@ -170,6 +191,14 @@ export function EmptyTab({
           {creativeActions.map(renderAction)}
         </div>
       )}
+      {pluginSections.map((section) => (
+        <div key={section.id} className="mt-7 flex w-full max-w-xs flex-col gap-2.5">
+          <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            {section.title}
+          </p>
+          {section.actions.map(renderAction)}
+        </div>
+      ))}
     </div>
   )
 }

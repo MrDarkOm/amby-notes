@@ -9,6 +9,7 @@ void i18n.use(initReactI18next).init({
   lng: "ru",
   fallbackLng: "ru",
   interpolation: { escapeValue: false },
+  react: { bindI18nStore: "added removed" },
 })
 
 export default i18n

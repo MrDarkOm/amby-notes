@@ -1,34 +1,31 @@
+import packageJson from "../../../../package.json"
 import { globalFileMissing, loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
-import { toCanonicalModuleId } from "../types"
-import { OFFICIAL_ED25519_KEY_ID } from "./validator"
+import { isReservedBuiltinPackageId, toCanonicalModuleId } from "../types"
+import { BUILTIN_PLUGIN_REGISTRY_SNAPSHOT, pluginReleaseDownloadUrl } from "./registry"
+import { OFFICIAL_ED25519_KEY_ID, PLUGIN_API_VERSION } from "./validator"
 import type { CatalogModuleEntry, ModuleCatalog } from "./types"
 
+const APP_VERSION = packageJson.version
+
 export const MODULE_CATALOG_FILE = "module-catalog.json"
-export const CATALOG_REVISION = "2026-11-21"
-/** The release whose assets hold the official module packages. */
-export const CATALOG_RELEASE_TAG = "v0.1.4"
+export const CATALOG_REVISION = `2026-12-07-plugins-${APP_VERSION}`
 
 /**
- * Where a module package is fetched from: the address its catalog entry names for that version, or
- * the official release asset when the catalog does not know the module.
+ * Where a plugin package is fetched from: the address its catalog entry names for that version,
+ * or `null` when the catalog has no download URL for that version.
  */
 export function catalogDownloadUrl(
-  id: string,
+  _id: string,
   version: string,
   entry?: CatalogModuleEntry | null,
-): string {
-  return (
-    entry?.versions[version]?.downloadUrl ??
-    `https://github.com/MrDarkOm/amby-notes/releases/download/${CATALOG_RELEASE_TAG}/${id}-${version}.amby-pkg`
-  )
+): string | null {
+  return entry?.versions[version]?.downloadUrl ?? null
 }
 
-function createOfficialEntry(
+function createOfficialPluginEntry(
   id: string,
   name: string,
   version: string,
-  downloadSize: number,
-  installedSize: number,
   permissions: (
     | "vault.read"
     | "vault.write"
@@ -37,8 +34,14 @@ function createOfficialEntry(
     | "clipboard.read"
     | "clipboard.write"
   )[],
-  entry = "index.js",
+  entry: string,
+  options: {
+    downloadUrl: string
+    minAppVersion: string
+    maxAppVersion?: string
+  },
 ): CatalogModuleEntry {
+  const { downloadUrl, minAppVersion, maxAppVersion } = options
   return {
     id,
     name,
@@ -48,11 +51,12 @@ function createOfficialEntry(
     versions: {
       [version]: {
         version,
-        downloadUrl: catalogDownloadUrl(id, version),
-        downloadSize,
-        installedSize,
+        downloadUrl,
+        downloadSize: 0,
+        installedSize: 0,
         checksum: "sha256:official-verified",
-        minAppVersion: "0.1.4",
+        minAppVersion,
+        ...(maxAppVersion ? { maxAppVersion } : {}),
       },
     },
     manifest: {
@@ -62,7 +66,9 @@ function createOfficialEntry(
       version,
       publisher: "Amby",
       kind: "official",
-      minAppVersion: "0.1.4",
+      apiVersion: PLUGIN_API_VERSION,
+      minAppVersion,
+      ...(maxAppVersion ? { maxAppVersion } : {}),
       entry,
       permissions,
       data: {
@@ -80,72 +86,31 @@ function createOfficialEntry(
   }
 }
 
-export const OFFICIAL_BUILTIN_CATALOG: ModuleCatalog = {
+const CREATIVE_SNAPSHOT = BUILTIN_PLUGIN_REGISTRY_SNAPSHOT[0]!
+const CREATIVE_FALLBACK_URL = pluginReleaseDownloadUrl(
+  CREATIVE_SNAPSHOT.repo,
+  CREATIVE_SNAPSHOT.id,
+  APP_VERSION,
+)!
+
+/**
+ * Built-in fallback catalog of downloadable plugins (built-in app modules are never packaged).
+ * Online installs resolve versions and release URLs from the remote plugin registry first.
+ */
+export const OFFICIAL_PLUGIN_CATALOG: ModuleCatalog = {
   catalogRevision: CATALOG_REVISION,
-  lastUpdated: "2026-09-20T00:00:00.000Z",
+  lastUpdated: "2026-12-07T00:00:00.000Z",
   modules: {
-    "amby.tags": createOfficialEntry("amby.tags", "Tags", "1.0.0", 45_000, 60_000, [
-      "vault.read",
-      "vault.write",
-    ]),
-    "amby.favorites": createOfficialEntry("amby.favorites", "Favorites", "1.0.0", 30_000, 40_000, [
-      "vault.read",
-      "vault.write",
-    ]),
-    "amby.databases": createOfficialEntry(
-      "amby.databases",
-      "Databases",
-      "1.0.0",
-      350_000,
-      450_000,
+    "amby.creative": createOfficialPluginEntry(
+      CREATIVE_SNAPSHOT.id,
+      CREATIVE_SNAPSHOT.name,
+      APP_VERSION,
       ["vault.read", "vault.write"],
-    ),
-    "amby.history": createOfficialEntry("amby.history", "History", "1.0.0", 120_000, 160_000, [
-      "vault.read",
-      "vault.write",
-    ]),
-    "amby.links": createOfficialEntry("amby.links", "Links", "1.0.0", 60_000, 80_000, [
-      "vault.read",
-    ]),
-    "amby.graph": createOfficialEntry("amby.graph", "Graph", "1.0.0", 250_000, 320_000, [
-      "vault.read",
-    ]),
-    "amby.ai": createOfficialEntry("amby.ai", "AI Assistant", "1.0.0", 180_000, 240_000, [
-      "vault.read",
-      "network",
-    ]),
-    "amby.excalidraw": createOfficialEntry(
-      "amby.excalidraw",
-      "Excalidraw",
-      "1.0.0",
-      4_100_000,
-      5_200_000,
-      ["vault.read", "vault.write", "clipboard.read", "clipboard.write"],
-    ),
-    "amby.canvas": createOfficialEntry("amby.canvas", "Canvas", "1.0.0", 1_200_000, 1_600_000, [
-      "vault.read",
-      "vault.write",
-      "workspace.tabs",
-    ]),
-    "amby.supernotes": createOfficialEntry("amby.supernotes", "Bundles", "1.0.0", 0, 0, [
-      "vault.read",
-      "vault.write",
-    ]),
-    "amby.templates": createOfficialEntry("amby.templates", "Templates", "1.0.0", 20_000, 30_000, [
-      "vault.read",
-      "vault.write",
-    ]),
-    "amby.daily": createOfficialEntry("amby.daily", "Daily notes", "1.0.0", 15_000, 20_000, [
-      "vault.read",
-      "vault.write",
-    ]),
-    "amby.creative": createOfficialEntry(
-      "amby.creative",
-      "Creative Studio",
-      "1.0.0",
-      300_000,
-      400_000,
-      ["vault.read", "vault.write"],
+      "index.js",
+      {
+        downloadUrl: CREATIVE_FALLBACK_URL,
+        minAppVersion: APP_VERSION,
+      },
     ),
   },
 }
@@ -153,32 +118,42 @@ export const OFFICIAL_BUILTIN_CATALOG: ModuleCatalog = {
 let catalogWriteChain: Promise<void> = Promise.resolve()
 
 /**
- * Loads the module catalog from global app data, seeding it with the official catalog if missing.
+ * Loads the plugin catalog from global app data, seeding or refreshing it with the official
+ * plugin catalog when missing or from an older revision. Legacy built-in module entries in a
+ * stored catalog file are silently ignored without failing or deleting user files.
  */
 export async function loadModuleCatalog(): Promise<ModuleCatalog> {
   if (await globalFileMissing(MODULE_CATALOG_FILE)) {
-    await saveModuleCatalog(OFFICIAL_BUILTIN_CATALOG)
-    return OFFICIAL_BUILTIN_CATALOG
+    await saveModuleCatalog(OFFICIAL_PLUGIN_CATALOG)
+    return OFFICIAL_PLUGIN_CATALOG
   }
 
   const raw = await loadGlobalJSON<Partial<ModuleCatalog>>(MODULE_CATALOG_FILE, {})
   if (!raw || !raw.modules || raw.catalogRevision !== CATALOG_REVISION) {
-    await saveModuleCatalog(OFFICIAL_BUILTIN_CATALOG)
-    return OFFICIAL_BUILTIN_CATALOG
+    await saveModuleCatalog(OFFICIAL_PLUGIN_CATALOG)
+    return OFFICIAL_PLUGIN_CATALOG
+  }
+
+  const storedPlugins: Record<string, CatalogModuleEntry> = {}
+  for (const [id, entry] of Object.entries(raw.modules)) {
+    const canonicalId = toCanonicalModuleId(id)
+    if (!isReservedBuiltinPackageId(canonicalId) && entry && typeof entry === "object") {
+      storedPlugins[canonicalId] = entry
+    }
   }
 
   return {
     catalogRevision: CATALOG_REVISION,
     lastUpdated: typeof raw.lastUpdated === "string" ? raw.lastUpdated : new Date().toISOString(),
     modules: {
-      ...raw.modules,
-      ...OFFICIAL_BUILTIN_CATALOG.modules,
+      ...storedPlugins,
+      ...OFFICIAL_PLUGIN_CATALOG.modules,
     },
   }
 }
 
 /**
- * Persists the module catalog to global storage.
+ * Persists the plugin catalog to global storage.
  */
 export function saveModuleCatalog(catalog: ModuleCatalog): Promise<void> {
   const write = async () => {
@@ -192,10 +167,11 @@ export function saveModuleCatalog(catalog: ModuleCatalog): Promise<void> {
 }
 
 /**
- * Retrieves a catalog entry by module id (short or canonical).
+ * Retrieves a catalog entry by plugin id (short or canonical). Built-in modules return null.
  */
 export async function getCatalogModule(moduleId: string): Promise<CatalogModuleEntry | null> {
-  const catalog = await loadModuleCatalog()
   const canonicalId = toCanonicalModuleId(moduleId)
+  if (isReservedBuiltinPackageId(canonicalId)) return null
+  const catalog = await loadModuleCatalog()
   return catalog.modules[canonicalId] ?? null
 }

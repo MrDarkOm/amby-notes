@@ -14,14 +14,18 @@ import {
 } from "@/components/ui/context-menu"
 
 const mockedVirtualizer = vi.hoisted(() => {
-  const state = { count: 0 }
+  const state = {
+    count: 0,
+    options: null as null | { getScrollElement: () => Element | null; scrollMargin?: number },
+  }
   const virtualizer = {
     getTotalSize: () => state.count * 29,
     getVirtualItems: () =>
       Array.from({ length: state.count }, (_, index) => ({
         key: index,
         index,
-        start: index * 29,
+        // Like the real virtualizer, starts include the scroll margin.
+        start: index * 29 + (state.options?.scrollMargin ?? 0),
       })),
     measureElement: () => {},
     scrollToIndex: () => {},
@@ -30,8 +34,16 @@ const mockedVirtualizer = vi.hoisted(() => {
 })
 
 vi.mock("@tanstack/react-virtual", () => ({
-  useVirtualizer: ({ count }: { count: number }) => {
-    mockedVirtualizer.state.count = count
+  // Stand-ins for the size readers the tree wraps: a box here has no layout, so a row reads 0.
+  measureElement: () => 0,
+  observeElementRect: () => undefined,
+  useVirtualizer: (options: {
+    count: number
+    getScrollElement: () => Element | null
+    scrollMargin?: number
+  }) => {
+    mockedVirtualizer.state.count = options.count
+    mockedVirtualizer.state.options = options
     return mockedVirtualizer.virtualizer
   },
 }))
@@ -695,5 +707,82 @@ describe("SidebarTree rename trigger", () => {
     const rows = Array.from(container.querySelectorAll<HTMLElement>(".amby-tree-virtual-row"))
     expect(rows[0].style.zIndex).toBe("30")
     expect(rows[1].style.zIndex).toBe("")
+  })
+})
+
+describe("SidebarTree inside a shared scroller", () => {
+  const items = [
+    { id: "a", path: "/vault/a.md", name: "a", type: "file" as const },
+    { id: "b", path: "/vault/b.md", name: "b", type: "file" as const },
+  ]
+
+  it("scrolls in its own box when no scroller is given", () => {
+    const { container } = render(<SidebarTree items={items} selectedId={null} onSelect={vi.fn()} />)
+    const tree = container.querySelector('[role="tree"]') as HTMLElement
+    expect(tree.className).toContain("overflow-y-auto")
+    expect(mockedVirtualizer.state.options?.getScrollElement()).toBe(tree)
+  })
+
+  it("uses the given scroller, adds no scroll box and offsets the rows by the margin", () => {
+    const scroller = document.createElement("div")
+    document.body.appendChild(scroller)
+    // A shown scroller has a height; layout does not exist here.
+    Object.defineProperty(scroller, "clientHeight", { value: 300 })
+    const rect = (top: number) => ({ top }) as DOMRect
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      // The tree starts 100px below the top of the scroller's content.
+      return rect(this === scroller ? 0 : 100)
+    })
+    const { container } = render(
+      <SidebarTree items={items} selectedId={null} onSelect={vi.fn()} scrollElement={scroller} />,
+    )
+    spy.mockRestore()
+    const tree = container.querySelector('[role="tree"]') as HTMLElement
+    expect(tree.className).not.toContain("overflow-y-auto")
+    expect(container.querySelector(".amby-tree-scrollbar")).toBeNull()
+    expect(mockedVirtualizer.state.options?.getScrollElement()).toBe(scroller)
+    expect(mockedVirtualizer.state.options?.scrollMargin).toBe(100)
+    // The first row stands at the tree's own top: the margin is not added twice.
+    const first = container.querySelector(".amby-tree-virtual-row") as HTMLElement
+    expect(first.style.transform).toBe("translateY(0px)")
+    scroller.remove()
+  })
+
+  it("keeps its margin while the scroller is hidden and reads no offset from it", () => {
+    const scroller = document.createElement("div")
+    document.body.appendChild(scroller)
+    // A hidden scroller has no height and every rectangle in it is 0.
+    Object.defineProperty(scroller, "clientHeight", { value: 0 })
+    const spy = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(() => ({ top: 0 }) as DOMRect)
+    render(
+      <SidebarTree items={items} selectedId={null} onSelect={vi.fn()} scrollElement={scroller} />,
+    )
+    spy.mockRestore()
+    expect(mockedVirtualizer.state.options?.scrollMargin).toBe(0)
+    // Rows never report a height of 0 to the virtualizer: they keep the one they had.
+    const options = mockedVirtualizer.state.options as unknown as {
+      measureElement: (el: Element, entry: undefined, instance: unknown) => number
+    }
+    const row = document.createElement("div")
+    const instance = {
+      indexFromElement: () => 0,
+      itemSizeCache: new Map([["a", 31]]),
+      options: { getItemKey: () => "a", estimateSize: () => 29, horizontal: false },
+    }
+    expect(options.measureElement(row, undefined, instance)).toBe(31)
+    scroller.remove()
+  })
+
+  it("waits without a scroll box while the scroller is not mounted yet", () => {
+    const { container } = render(
+      <SidebarTree items={items} selectedId={null} onSelect={vi.fn()} scrollElement={null} />,
+    )
+    const tree = container.querySelector('[role="tree"]') as HTMLElement
+    expect(tree.className).not.toContain("overflow-y-auto")
+    expect(mockedVirtualizer.state.options?.scrollMargin).toBe(0)
   })
 })

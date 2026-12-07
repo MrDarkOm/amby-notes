@@ -3,7 +3,6 @@ import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
 import { motion } from "motion/react"
 
-import { motionTransitions } from "@/lib/motion-config"
 import { cn } from "@/lib/utils"
 
 const MotionSlot = motion.create(Slot)
@@ -13,13 +12,15 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+          "bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
         outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground active:bg-foreground/10 dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
+        secondary:
+          "bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/60",
+        ghost:
+          "hover:bg-accent hover:text-accent-foreground active:bg-foreground/10 dark:hover:bg-accent/50",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
@@ -53,10 +54,9 @@ function Button({
     className: cn(buttonVariants({ variant, size, className })),
     ...props,
   }
-  const interaction = {
-    whileTap: { scale: 0.96 },
-    transition: motionTransitions.fast,
-  }
+  // No press scale: a scaled button is drawn as a layer of its own, where Windows renders its
+  // label without ClearType, so the text thinned on every click. A press darkens it instead.
+  const interaction = {}
 
   if (asChild) {
     return (

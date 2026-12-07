@@ -1,25 +1,119 @@
+import { create } from "zustand"
+import packageJson from "../../../../package.json"
+import { findModule } from "@/components/workspace/modules"
+import { useAppNoticesStore } from "@/components/workspace/notices/use-app-notices-store"
 import { isTauri } from "@/lib/storage"
-import { commands } from "@/lib/bindings"
-import { logger } from "@/lib/logger"
-import { canExecuteInstalledModules } from "./execution-policy"
+import { commands, type Result, type VerifiedOfficialModuleBundle } from "@/lib/bindings"
+import i18n from "@/lib/i18n"
+import { errorType, logger } from "@/lib/logger"
+import { OFFICIAL_TRUST_ANCHOR, type OfficialTrustAnchor } from "../package-manager/validator"
+import {
+  canExecuteInstalledModules,
+  evaluateTrustedOfficialPackageExecution,
+  isTrustedOfficialRendererModule,
+} from "./execution-policy"
 import { toCanonicalModuleId } from "../types"
 import { CapabilityBroker } from "./capability-broker"
 import {
   CommandContributionRegistry,
+  EditorExtensionRegistry,
   FileHandlerRegistry,
   PanelContributionRegistry,
+  TabKindRegistry,
   TaskContributionRegistry,
+  TreeDecorationRegistry,
+  WorkspaceEventRegistry,
 } from "./registries"
 import { QuarantineManager, SafeModeState, quarantineManager, safeModeState } from "./safe-mode"
 import type { ExtensionApi, ModuleDefinition, ModuleHostContext } from "./sdk"
+
+export type OfficialBundleReader = (
+  moduleId: string,
+) => Promise<Result<VerifiedOfficialModuleBundle, string>>
+
+export type BlobModuleImporter = (blobUrl: string) => Promise<Record<string, unknown>>
 
 export interface ModuleHostOptions {
   files?: FileHandlerRegistry
   panels?: PanelContributionRegistry
   commands?: CommandContributionRegistry
   tasks?: TaskContributionRegistry
+  treeDecorations?: TreeDecorationRegistry
+  tabKinds?: TabKindRegistry
+  editorExtensions?: EditorExtensionRegistry
+  workspaceEvents?: WorkspaceEventRegistry
   quarantine?: QuarantineManager
   safeMode?: SafeModeState
+  appVersion?: string
+  trustAnchor?: OfficialTrustAnchor
+  readOfficialBundle?: OfficialBundleReader
+  importBlobModule?: BlobModuleImporter
+}
+
+function isPluginModule(canonicalId: string): boolean {
+  return Boolean(findModule(canonicalId)?.plugin) || isTrustedOfficialRendererModule(canonicalId)
+}
+
+function pluginNoticeId(canonicalId: string): string {
+  return `plugin-failed:${canonicalId}`
+}
+
+function pluginDisplayName(canonicalId: string): string {
+  const mod = findModule(canonicalId)
+  if (mod) return i18n.t(mod.labelKey)
+  return canonicalId
+}
+
+function postPluginFailureNotice(canonicalId: string): void {
+  useAppNoticesStore.getState().post({
+    id: pluginNoticeId(canonicalId),
+    level: "warning",
+    titleKey: "notices.app.pluginFailed.title",
+    lineKey: "notices.app.pluginFailed.line",
+    params: { name: pluginDisplayName(canonicalId) },
+  })
+}
+
+function dismissPluginFailureNotice(canonicalId: string): void {
+  useAppNoticesStore.getState().dismiss(pluginNoticeId(canonicalId))
+}
+
+function injectModuleStyle(canonicalId: string, css: string): void {
+  if (typeof document === "undefined") return
+  removeModuleStyle(canonicalId)
+  const el = document.createElement("style")
+  el.setAttribute("data-amby-module-style", canonicalId)
+  el.textContent = css
+  document.head.appendChild(el)
+}
+
+function removeModuleStyle(canonicalId: string): void {
+  if (typeof document === "undefined") return
+  document.head
+    .querySelectorAll(`style[data-amby-module-style="${canonicalId}"]`)
+    .forEach((node) => node.remove())
+}
+
+function extractModuleDefinition(
+  imported: Record<string, unknown>,
+  canonicalId: string,
+): ModuleDefinition | null {
+  const candidate = (imported.CREATIVE_MODULE_DEFINITION ??
+    imported.definition ??
+    imported.default ??
+    imported) as ModuleDefinition | undefined
+  if (
+    !candidate ||
+    typeof candidate !== "object" ||
+    !("manifest" in candidate) ||
+    typeof candidate.activate !== "function"
+  ) {
+    return null
+  }
+  if (toCanonicalModuleId(candidate.manifest.id) !== canonicalId) {
+    return null
+  }
+  return candidate
 }
 
 function getDeclaredDependencies(def: ModuleDefinition): string[] {
@@ -66,32 +160,113 @@ function sortModulesByDependency(
   return reverse ? result.reverse() : result
 }
 
+interface ModuleHostFailedState {
+  failed: Record<string, true>
+  definitionsVersion: number
+}
+
+const useModuleHostFailedStore = create<ModuleHostFailedState>(() => ({
+  failed: {},
+  definitionsVersion: 0,
+}))
+
+/** Reactive subscription to whether a plugin module failed to load or activate in the singleton host. */
+export function useIsModuleFailed(moduleId: string): boolean {
+  const canonicalId = toCanonicalModuleId(moduleId)
+  return useModuleHostFailedStore((state) => Boolean(state.failed[canonicalId]))
+}
+
+/** Reactive subscription to a registered module's optional settings component. */
+export function useModuleSettingsComponent(
+  moduleId: string | null,
+): ModuleDefinition["settings"] | null {
+  useModuleHostFailedStore((state) => state.definitionsVersion)
+  if (!moduleId) return null
+  return moduleHost.getModuleDefinition(moduleId)?.settings ?? null
+}
+
 export class ModuleHost {
   public readonly files: FileHandlerRegistry
   public readonly panels: PanelContributionRegistry
   public readonly commands: CommandContributionRegistry
   public readonly tasks: TaskContributionRegistry
+  public readonly treeDecorations: TreeDecorationRegistry
+  public readonly tabKinds: TabKindRegistry
+  public readonly editorExtensions: EditorExtensionRegistry
+  public readonly workspaceEvents: WorkspaceEventRegistry
   public readonly quarantine: QuarantineManager
   public readonly safeMode: SafeModeState
 
   private definitions = new Map<string, ModuleDefinition>()
   private activeModules = new Set<string>()
+  private failedModules = new Set<string>()
   private activeContexts = new Map<string, ModuleHostContext>()
+  private registeredI18nLangs = new Map<string, Set<string>>()
   private currentVault: string | null = null
   private syncQueue: Promise<void> = Promise.resolve()
+  private readonly appVersion: string
+  private readonly trustAnchor: OfficialTrustAnchor
+  private readonly readOfficialBundle: OfficialBundleReader | null
+  private readonly importBlobModule: BlobModuleImporter
 
   constructor(options?: ModuleHostOptions) {
     this.files = options?.files ?? new FileHandlerRegistry()
     this.panels = options?.panels ?? new PanelContributionRegistry()
     this.commands = options?.commands ?? new CommandContributionRegistry()
     this.tasks = options?.tasks ?? new TaskContributionRegistry()
+    this.treeDecorations = options?.treeDecorations ?? new TreeDecorationRegistry()
+    this.tabKinds = options?.tabKinds ?? new TabKindRegistry()
+    this.editorExtensions = options?.editorExtensions ?? new EditorExtensionRegistry()
+    this.workspaceEvents = options?.workspaceEvents ?? new WorkspaceEventRegistry()
     this.quarantine = options?.quarantine ?? quarantineManager
     this.safeMode = options?.safeMode ?? safeModeState
+    this.appVersion = options?.appVersion ?? packageJson.version
+    this.trustAnchor = options?.trustAnchor ?? OFFICIAL_TRUST_ANCHOR
+    this.readOfficialBundle = options?.readOfficialBundle ?? null
+    this.importBlobModule =
+      options?.importBlobModule ?? ((blobUrl) => import(/* @vite-ignore */ blobUrl))
+  }
+
+  isModuleFailed(moduleId: string): boolean {
+    return this.failedModules.has(toCanonicalModuleId(moduleId))
+  }
+
+  private markPluginFailed(canonicalId: string, failureCode: string, error?: unknown): void {
+    this.failedModules.add(canonicalId)
+    if (this === moduleHost) {
+      useModuleHostFailedStore.setState((state) => ({
+        failed: { ...state.failed, [canonicalId]: true },
+      }))
+    }
+    logger.warn("module_host.official_plugin_load_failed", {
+      moduleId: canonicalId,
+      failureCode,
+      ...(error !== undefined ? { errorType: errorType(error) } : {}),
+    })
+    postPluginFailureNotice(canonicalId)
+  }
+
+  private clearPluginFailure(canonicalId: string): void {
+    this.failedModules.delete(canonicalId)
+    if (this === moduleHost) {
+      useModuleHostFailedStore.setState((state) => {
+        if (!state.failed[canonicalId]) return state
+        const next = { ...state.failed }
+        delete next[canonicalId]
+        return { failed: next }
+      })
+    }
+    dismissPluginFailureNotice(canonicalId)
   }
 
   registerModule(def: ModuleDefinition): void {
     const canonicalId = toCanonicalModuleId(def.manifest.id)
     this.definitions.set(canonicalId, def)
+    if (this === moduleHost) {
+      useModuleHostFailedStore.setState((state) => ({
+        definitionsVersion: state.definitionsVersion + 1,
+      }))
+    }
   }
 
   getModuleDefinition(moduleId: string): ModuleDefinition | undefined {
@@ -124,11 +299,26 @@ export class ModuleHost {
       requirePermission: (p) => broker.requirePermission(p),
       readFile: (relPath) => broker.readFile(relPath),
       writeFile: (relPath, contents) => broker.writeFile(relPath, contents),
+      i18n: {
+        addResources: (lang, bundle) => {
+          i18n.addResourceBundle(lang, canonicalId, bundle, true, true)
+          let langs = this.registeredI18nLangs.get(canonicalId)
+          if (!langs) {
+            langs = new Set()
+            this.registeredI18nLangs.set(canonicalId, langs)
+          }
+          langs.add(lang)
+        },
+      },
       files: {
         register: (handler) => this.files.register(handler),
       },
       panels: {
         register: (panel) => this.panels.register(panel, canonicalId),
+        registerFilesView: (view) => this.panels.registerFilesView(view, canonicalId),
+        registerCreateSection: (section) => this.panels.registerCreateSection(section, canonicalId),
+        registerEmptyTabSection: (section) =>
+          this.panels.registerEmptyTabSection(section, canonicalId),
       },
       commands: {
         register: (action) => this.commands.register(action, canonicalId),
@@ -136,14 +326,51 @@ export class ModuleHost {
       tasks: {
         register: (task) => this.tasks.register(task),
       },
+      treeDecorations: {
+        register: (provider) => this.treeDecorations.register(provider, canonicalId),
+      },
+      tabKinds: {
+        register: (contribution) => this.tabKinds.register(contribution, canonicalId),
+      },
+      editorExtensions: {
+        register: (contribution) => this.editorExtensions.register(contribution, canonicalId),
+      },
+      workspaceEvents: {
+        onPathsMoved: (listener) => this.workspaceEvents.onPathsMoved(listener, canonicalId),
+      },
     }
   }
 
   async loadInstalledModule(moduleId: string): Promise<ModuleDefinition | null> {
     const canonicalId = toCanonicalModuleId(moduleId)
+    if (this.safeMode.isEnabled() && isPluginModule(canonicalId)) {
+      logger.info("module_host.safe_mode_plugin_skipped", { moduleId: canonicalId })
+      return null
+    }
+
     const existing = this.definitions.get(canonicalId)
     if (existing) {
       return existing
+    }
+
+    if (this.quarantine.isQuarantined(canonicalId)) {
+      return null
+    }
+
+    // Narrow trusted official path: only explicitly allow-listed official packages may load
+    // into the renderer, after Rust + TypeScript verification, via a revoked blob: URL.
+    // In development/test builds (when no explicit official bundle reader is injected),
+    // the dev source loader provides `amby.creative` directly from source.
+    if (isTrustedOfficialRendererModule(canonicalId)) {
+      if (!this.readOfficialBundle && canonicalId === "amby.creative") {
+        const { loadDevCreativeModuleDefinition } = await import("./dev-creative-source")
+        const devDef = await loadDevCreativeModuleDefinition()
+        if (devDef) {
+          this.registerModule(devDef)
+          return devDef
+        }
+      }
+      return this.loadTrustedOfficialModule(canonicalId)
     }
 
     if (!canExecuteInstalledModules()) {
@@ -151,35 +378,100 @@ export class ModuleHost {
       return null
     }
 
-    if (isTauri()) {
-      try {
-        const res = await commands.getModuleEntryPath(canonicalId)
-        if (res.status === "ok" && res.data) {
-          const { convertFileSrc } = await import("@tauri-apps/api/core")
-          const assetUrl = convertFileSrc(res.data)
-          const imported = (await import(/* @vite-ignore */ assetUrl)) as Record<string, unknown>
-          const def = (imported.definition || imported.default || imported) as
-            ModuleDefinition | undefined
-          if (
-            def &&
-            typeof def === "object" &&
-            "manifest" in def &&
-            typeof def.activate === "function"
-          ) {
-            this.registerModule(def)
-            return def
-          }
-        }
-      } catch (error) {
-        console.error(`Failed to dynamically load module "${canonicalId}":`, error)
-      }
+    return null
+  }
+
+  private async loadTrustedOfficialModule(canonicalId: string): Promise<ModuleDefinition | null> {
+    const reader =
+      this.readOfficialBundle ??
+      (isTauri() ? (id: string) => commands.readVerifiedOfficialModule(id) : null)
+    if (!reader) {
+      return null
     }
 
-    return null
+    let bundle: VerifiedOfficialModuleBundle
+    try {
+      const res = await reader(canonicalId)
+      if (res.status !== "ok") {
+        this.markPluginFailed(canonicalId, "rust_verification_failed")
+        return null
+      }
+      bundle = res.data
+    } catch (error) {
+      this.markPluginFailed(canonicalId, "rust_read_error", error)
+      return null
+    }
+
+    const normalizedManifest = {
+      ...bundle.manifest,
+      apiVersion: bundle.manifest.apiVersion ?? undefined,
+      maxAppVersion: bundle.manifest.maxAppVersion ?? undefined,
+      style: bundle.manifest.style ?? undefined,
+      dependencies: bundle.manifest.dependencies ?? undefined,
+    }
+    const files: Record<string, string> = {
+      [bundle.manifest.entry]: bundle.entrySource,
+    }
+    if (bundle.manifest.style && bundle.styleSource !== null) {
+      files[bundle.manifest.style] = bundle.styleSource
+    }
+
+    const decision = await evaluateTrustedOfficialPackageExecution(
+      {
+        moduleId: canonicalId,
+        manifest: normalizedManifest,
+        files,
+        currentAppVersion: this.appVersion,
+      },
+      this.trustAnchor,
+    )
+    if (!decision.allowed) {
+      this.markPluginFailed(canonicalId, decision.reason)
+      return null
+    }
+
+    try {
+      const { installSharedModulesRegistry } = await import("./shared-modules")
+      installSharedModulesRegistry()
+    } catch (error) {
+      this.markPluginFailed(canonicalId, "shared_registry_failed", error)
+      return null
+    }
+
+    if (bundle.styleSource) {
+      injectModuleStyle(canonicalId, bundle.styleSource)
+    }
+
+    const blob = new Blob([bundle.entrySource], { type: "text/javascript" })
+    const blobUrl = URL.createObjectURL(blob)
+    try {
+      const imported = await this.importBlobModule(blobUrl)
+      const def = extractModuleDefinition(imported, canonicalId)
+      if (!def) {
+        removeModuleStyle(canonicalId)
+        this.markPluginFailed(canonicalId, "invalid_module_export")
+        return null
+      }
+      this.clearPluginFailure(canonicalId)
+      this.registerModule(def)
+      return def
+    } catch (error) {
+      removeModuleStyle(canonicalId)
+      this.quarantine.recordFailure(canonicalId, error)
+      this.markPluginFailed(canonicalId, "blob_import_failed", error)
+      return null
+    } finally {
+      URL.revokeObjectURL(blobUrl)
+    }
   }
 
   async activateModule(moduleId: string, vault: string | null): Promise<boolean> {
     const canonicalId = toCanonicalModuleId(moduleId)
+    if (this.safeMode.isEnabled() && isPluginModule(canonicalId)) {
+      logger.info("module_host.safe_mode_plugin_skipped", { moduleId: canonicalId })
+      return false
+    }
+
     if (this.activeModules.has(canonicalId)) {
       return true
     }
@@ -223,10 +515,16 @@ export class ModuleHost {
       await def.activate(api)
       this.activeModules.add(canonicalId)
       this.activeContexts.set(canonicalId, context)
+      if (isPluginModule(canonicalId)) {
+        this.clearPluginFailure(canonicalId)
+      }
       return true
     } catch (error) {
       console.error(`Failed to activate module "${canonicalId}":`, error)
       this.quarantine.recordFailure(canonicalId, error)
+      if (isPluginModule(canonicalId)) {
+        this.markPluginFailed(canonicalId, "activate_failed", error)
+      }
       await this.deactivateModule(canonicalId)
       return false
     }
@@ -259,10 +557,21 @@ export class ModuleHost {
       }
     }
 
-    // Unregister all contributions and stop tasks
+    // Unregister all contributions, plugin i18n bundles, and stop tasks
     this.files.unregisterAllForModule(canonicalId)
     this.panels.unregisterAllForModule(canonicalId)
     this.commands.unregisterAllForModule(canonicalId)
+    this.treeDecorations.unregisterAllForModule(canonicalId)
+    this.tabKinds.unregisterAllForModule(canonicalId)
+    this.editorExtensions.unregisterAllForModule(canonicalId)
+    this.workspaceEvents.unregisterAllForModule(canonicalId)
+    const langs = this.registeredI18nLangs.get(canonicalId)
+    if (langs) {
+      for (const lang of langs) {
+        i18n.removeResourceBundle(lang, canonicalId)
+      }
+      this.registeredI18nLangs.delete(canonicalId)
+    }
     await this.tasks.stopAllForModule(canonicalId)
 
     this.activeModules.delete(canonicalId)
@@ -282,7 +591,23 @@ export class ModuleHost {
       }
     }
 
+    removeModuleStyle(canonicalId)
+    this.clearPluginFailure(canonicalId)
     this.definitions.delete(canonicalId)
+    if (this === moduleHost) {
+      useModuleHostFailedStore.setState((state) => ({
+        definitionsVersion: state.definitionsVersion + 1,
+      }))
+    }
+  }
+
+  private async preloadOfficialPlugins(canonicalEnabled: Iterable<string>): Promise<void> {
+    if (this.safeMode.isEnabled()) return
+    for (const id of canonicalEnabled) {
+      if (!this.definitions.has(id) && isTrustedOfficialRendererModule(id)) {
+        await this.loadInstalledModule(id)
+      }
+    }
   }
 
   syncWithWorkspace(enabledModules: string[], vault: string | null): Promise<void> {
@@ -303,6 +628,9 @@ export class ModuleHost {
           await this.deactivateModule(activeId)
         }
 
+        // Pre-load trusted official plugins so topological dependency sort sees their dependencies
+        await this.preloadOfficialPlugins(canonicalEnabled)
+
         // Activate in dependency order (dependencies first)
         const toActivate = sortModulesByDependency(canonicalEnabled, this.definitions, false)
         for (const enabledId of toActivate) {
@@ -322,12 +650,13 @@ export class ModuleHost {
           await this.deactivateModule(activeId)
         }
 
-        // 2. Activate newly enabled modules (dependencies first)
-        const toActivate = sortModulesByDependency(
-          Array.from(canonicalEnabled).filter((id) => !this.activeModules.has(id)),
-          this.definitions,
-          false,
+        const newlyEnabled = Array.from(canonicalEnabled).filter(
+          (id) => !this.activeModules.has(id),
         )
+        await this.preloadOfficialPlugins(newlyEnabled)
+
+        // 2. Activate newly enabled modules (dependencies first)
+        const toActivate = sortModulesByDependency(newlyEnabled, this.definitions, false)
         for (const enabledId of toActivate) {
           if (
             canonicalEnabled.has(enabledId) &&
@@ -356,7 +685,18 @@ export class ModuleHost {
     this.panels.clear()
     this.commands.clear()
     this.tasks.clear()
+    this.treeDecorations.clear()
+    this.tabKinds.clear()
+    this.editorExtensions.clear()
+    this.workspaceEvents.clear()
     this.quarantine.clear()
+    this.failedModules.clear()
+    if (this === moduleHost) {
+      useModuleHostFailedStore.setState((state) => ({
+        failed: {},
+        definitionsVersion: state.definitionsVersion + 1,
+      }))
+    }
     this.currentVault = null
     this.activeContexts.clear()
   }

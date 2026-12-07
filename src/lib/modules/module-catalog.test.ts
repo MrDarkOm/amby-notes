@@ -18,8 +18,11 @@ describe("workspace module catalog", () => {
         expect(entry[lng].description).toBe(i18n.t(module.descriptionKey, { lng }))
       }
     }
-    expect(catalog.find((entry) => entry.id === "amby.creative")?.requires).toEqual(
-      Object.keys(moduleHost.getModuleDefinition("amby.creative")?.manifest.dependencies ?? {}),
-    )
+    const creativeDef = moduleHost.getModuleDefinition("amby.creative")
+    if (creativeDef) {
+      expect(catalog.find((entry) => entry.id === "amby.creative")?.requires).toEqual(
+        Object.keys(creativeDef.manifest.dependencies ?? {}),
+      )
+    }
   })
 })

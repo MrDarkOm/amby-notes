@@ -22,6 +22,64 @@ pub const OFFICIAL_ED25519_KEY_ID: &str = "amby-official-2026-11";
 pub const OFFICIAL_ED25519_PUBLIC_KEY_HEX: &str =
     "84ea52d28bb574f90353409e5046c92000de6a5ecdc95daf983ac0dad26ffcd1";
 
+/// Official installed packages explicitly allow-listed to load into the renderer via
+/// `read_verified_official_module`. Must stay identical to `TRUSTED_OFFICIAL_RENDERER_MODULES`
+/// in `src/lib/modules/host/execution-policy.ts`.
+pub const TRUSTED_OFFICIAL_RENDERER_MODULES: &[&str] = &["amby.creative"];
+
+/// Supported plugin API version. Must stay identical to `PLUGIN_API_VERSION` in
+/// `src/lib/modules/package-manager/validator.ts`.
+pub const PLUGIN_API_VERSION: u32 = 1;
+
+/// Official plugin registry GitHub repository (`owner/name`) and fixed HTTPS URL.
+pub const PLUGIN_REGISTRY_REPO: &str = "MrDarkOm/AmbyNotes-Plugins";
+pub const PLUGIN_REGISTRY_URL: &str =
+    "https://raw.githubusercontent.com/MrDarkOm/AmbyNotes-Plugins/HEAD/plugins.json";
+const MAX_REGISTRY_BYTES: usize = 2 * 1024 * 1024;
+const MAX_PLUGIN_META_BYTES: usize = 512 * 1024;
+const METADATA_FETCH_TIMEOUT_SECS: u64 = 15;
+const METADATA_CONNECT_TIMEOUT_SECS: u64 = 10;
+const METADATA_TOO_LARGE: &str = "Plugin metadata response exceeds maximum allowed size";
+
+/// Built-in app modules that ship inside Amby and can never be staged or installed as packages.
+/// Must include every built-in module in `BUILTIN_MODULE_IDS` (`src/lib/modules/types.ts`)
+/// plus retired built-in IDs like `amby.sync`.
+pub const BUILTIN_MODULE_IDS: &[&str] = &[
+    "amby.tags",
+    "amby.favorites",
+    "amby.databases",
+    "amby.history",
+    "amby.links",
+    "amby.graph",
+    "amby.sync",
+    "amby.ai",
+    "amby.excalidraw",
+    "amby.canvas",
+    "amby.supernotes",
+    "amby.templates",
+    "amby.daily",
+];
+
+pub fn is_builtin_module_id(module_id: &str) -> bool {
+    if BUILTIN_MODULE_IDS.contains(&module_id) {
+        return true;
+    }
+    if !module_id.contains('.') {
+        let canonical = format!("amby.{module_id}");
+        return BUILTIN_MODULE_IDS.contains(&canonical.as_str());
+    }
+    false
+}
+
+fn ensure_not_builtin_module(module_id: &str) -> Result<(), String> {
+    if is_builtin_module_id(module_id) {
+        return Err(format!(
+            "Built-in module {module_id} ships inside Amby and cannot be staged as a package"
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
 pub struct ModuleSignature {
     #[serde(rename = "keyId")]
@@ -38,15 +96,60 @@ pub struct ModuleManifest {
     pub version: String,
     pub publisher: String,
     pub kind: String, // "official" | "community"
+    #[serde(
+        default,
+        rename = "apiVersion",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub api_version: Option<u32>,
     #[serde(rename = "minAppVersion")]
     pub min_app_version: String,
     #[serde(rename = "maxAppVersion")]
     pub max_app_version: Option<String>,
     pub entry: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
     pub permissions: Vec<String>,
     pub checksums: BTreeMap<String, String>,
     pub signature: ModuleSignature,
     pub dependencies: Option<BTreeMap<String, String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct PluginRegistryEntry {
+    pub id: String,
+    pub name: String,
+    pub author: String,
+    pub description: String,
+    pub repo: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct PluginRepoManifest {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    #[serde(rename = "minAppVersion")]
+    pub min_app_version: String,
+    #[serde(
+        default,
+        rename = "maxAppVersion",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub max_app_version: Option<String>,
+    #[serde(rename = "apiVersion")]
+    pub api_version: u32,
+    pub author: String,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct VerifiedOfficialModuleBundle {
+    pub manifest: ModuleManifest,
+    #[serde(rename = "entrySource")]
+    pub entry_source: String,
+    #[serde(rename = "styleSource")]
+    pub style_source: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
@@ -123,6 +226,20 @@ fn recover_pending_publish(
     root: &Path,
     module_id: &str,
 ) -> Result<Option<(String, PublishModuleResult)>, String> {
+    recover_pending_publish_with(
+        root,
+        module_id,
+        OFFICIAL_ED25519_KEY_ID,
+        OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+    )
+}
+
+fn recover_pending_publish_with(
+    root: &Path,
+    module_id: &str,
+    trusted_key_id: &str,
+    trusted_public_key_hex: &str,
+) -> Result<Option<(String, PublishModuleResult)>, String> {
     validate_module_id(module_id)?;
     let module_dir = paths::confine_rel_no_symlinks(root, module_id)?;
     if !module_dir.exists() {
@@ -175,7 +292,9 @@ fn recover_pending_publish(
         return Err("Publication target collided with a staged package".into());
     }
     let candidate = if target.exists() { &target } else { &staging };
-    if validate_staged_package(candidate)? != journal.manifest {
+    if validate_staged_package_with(candidate, trusted_key_id, trusted_public_key_hex)?
+        != journal.manifest
+    {
         return Err("Publication files do not match their journal".into());
     }
     if !target.exists() {
@@ -307,13 +426,25 @@ fn validate_manifest_fields(manifest: &ModuleManifest) -> Result<(), String> {
         ));
     }
     validate_module_id(&manifest.id)?;
+    ensure_not_builtin_module(&manifest.id)?;
     validate_module_version(&manifest.version)?;
     if manifest.kind != "official" && manifest.kind != "community" {
         return Err("Manifest kind must be 'official' or 'community'".to_string());
     }
+    if let Some(api_version) = manifest.api_version {
+        if api_version == 0 {
+            return Err("Manifest apiVersion must be a positive integer".to_string());
+        }
+    }
     validate_relative_package_path(&manifest.entry)?;
     if manifest.entry == "manifest.json" {
         return Err("Manifest entry cannot be manifest.json".to_string());
+    }
+    if let Some(style) = &manifest.style {
+        validate_relative_package_path(style)?;
+        if style == "manifest.json" {
+            return Err("Manifest style cannot be manifest.json".to_string());
+        }
     }
     if manifest.checksums.is_empty() {
         return Err("Manifest must contain file checksums".to_string());
@@ -362,6 +493,11 @@ fn validate_manifest_files(
             "Manifest entry file is missing: {}",
             manifest.entry
         ));
+    }
+    if let Some(style) = &manifest.style {
+        if !files.contains_key(style) {
+            return Err(format!("Manifest style file is missing: {style}"));
+        }
     }
     for (path, declared_hash) in &manifest.checksums {
         let file_content = files
@@ -431,6 +567,8 @@ pub fn verify_ed25519(
 pub fn canonical_manifest_bytes(manifest: &ModuleManifest) -> Result<Vec<u8>, String> {
     #[derive(serde::Serialize)]
     struct CanonicalManifestPayload<'a> {
+        #[serde(rename = "apiVersion", skip_serializing_if = "Option::is_none")]
+        api_version: Option<u32>,
         checksums: &'a BTreeMap<String, String>,
         entry: &'a str,
         #[serde(rename = "formatVersion")]
@@ -448,6 +586,7 @@ pub fn canonical_manifest_bytes(manifest: &ModuleManifest) -> Result<Vec<u8>, St
     }
 
     let payload = CanonicalManifestPayload {
+        api_version: manifest.api_version,
         checksums: &manifest.checksums,
         entry: &manifest.entry,
         format_version: manifest.format_version,
@@ -565,6 +704,24 @@ fn stage_module_at(
     manifest: ModuleManifest,
     files: BTreeMap<String, String>,
 ) -> Result<StagedPackageInfo, String> {
+    stage_module_at_with(
+        root,
+        staging_id,
+        manifest,
+        files,
+        OFFICIAL_ED25519_KEY_ID,
+        OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+    )
+}
+
+fn stage_module_at_with(
+    root: &Path,
+    staging_id: String,
+    manifest: ModuleManifest,
+    files: BTreeMap<String, String>,
+    trusted_key_id: &str,
+    trusted_public_key_hex: &str,
+) -> Result<StagedPackageInfo, String> {
     // Retain the legacy IPC argument, but never use it to select a directory.
     validate_staging_id(&staging_id)?;
     let staging_id = format!("stage-{}", ulid::Ulid::generate());
@@ -573,7 +730,8 @@ fn stage_module_at(
     ensure_package_kind_allowed(&manifest)?;
 
     // Validate Ed25519 signature before creating any filesystem state.
-    let sig_valid = verify_manifest_signature(&manifest)?;
+    let sig_valid =
+        verify_manifest_signature_with(&manifest, trusted_key_id, trusted_public_key_hex)?;
     if !sig_valid {
         return Err("Invalid or untrusted Ed25519 package signature".to_string());
     }
@@ -647,37 +805,281 @@ impl ChunkSource for ResponseChunks {
     }
 }
 
-async fn read_body_limited(source: &mut impl ChunkSource, limit: usize) -> Result<Vec<u8>, String> {
+async fn read_body_limited_with_error(
+    source: &mut impl ChunkSource,
+    limit: usize,
+    too_large_error: &str,
+) -> Result<Vec<u8>, String> {
     let mut body = Vec::new();
     while let Some(chunk) = source.next_chunk().await? {
         if body.len().saturating_add(chunk.len()) > limit {
-            return Err(PACKAGE_TOO_LARGE.to_string());
+            return Err(too_large_error.to_string());
         }
         body.extend_from_slice(&chunk);
     }
     Ok(body)
 }
 
-pub async fn download_remote_package(
-    app: &tauri::AppHandle,
-    url: String,
-) -> Result<StagedPackageInfo, String> {
-    let parsed_url = reqwest::Url::parse(&url).map_err(|e| format!("Invalid URL: {e}"))?;
-    if parsed_url.scheme() != "https"
-        && !(parsed_url.scheme() == "http"
-            && (parsed_url.host_str() == Some("localhost")
-                || parsed_url.host_str() == Some("127.0.0.1")))
+async fn read_body_limited(source: &mut impl ChunkSource, limit: usize) -> Result<Vec<u8>, String> {
+    read_body_limited_with_error(source, limit, PACKAGE_TOO_LARGE).await
+}
+
+fn validate_github_repo(repo: &str) -> Result<(&str, &str), String> {
+    if repo.is_empty() || repo.len() > 200 {
+        return Err("Invalid GitHub repository identifier".to_string());
+    }
+    let mut parts = repo.split('/');
+    let owner = parts
+        .next()
+        .ok_or_else(|| "Invalid GitHub repository identifier".to_string())?;
+    let name = parts
+        .next()
+        .ok_or_else(|| "Invalid GitHub repository identifier".to_string())?;
+    if parts.next().is_some() || owner.is_empty() || name.is_empty() {
+        return Err("Invalid GitHub repository identifier".to_string());
+    }
+    if !owner.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err("Invalid GitHub repository owner".to_string());
+    }
+    if name == "."
+        || name == ".."
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
     {
-        return Err("Only HTTPS package download URLs are allowed".to_string());
+        return Err("Invalid GitHub repository name".to_string());
+    }
+    Ok((owner, name))
+}
+
+fn plugin_manifest_url(repo: &str) -> Result<reqwest::Url, String> {
+    let (owner, name) = validate_github_repo(repo)?;
+    reqwest::Url::parse(&format!(
+        "https://raw.githubusercontent.com/{owner}/{name}/HEAD/manifest.json"
+    ))
+    .map_err(|e| format!("Invalid plugin manifest URL: {e}"))
+}
+
+fn plugin_versions_url(repo: &str) -> Result<reqwest::Url, String> {
+    let (owner, name) = validate_github_repo(repo)?;
+    reqwest::Url::parse(&format!(
+        "https://raw.githubusercontent.com/{owner}/{name}/HEAD/versions.json"
+    ))
+    .map_err(|e| format!("Invalid plugin versions URL: {e}"))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ValidatedReleaseUrl {
+    url: reqwest::Url,
+    repo: String,
+    id: String,
+    version: String,
+}
+
+fn validate_release_download_url(raw_url: &str) -> Result<ValidatedReleaseUrl, String> {
+    let parsed = reqwest::Url::parse(raw_url).map_err(|e| format!("Invalid URL: {e}"))?;
+    if parsed.scheme() != "https"
+        || parsed.host_str() != Some("github.com")
+        || parsed.port().is_some()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(
+            "Only HTTPS github.com release asset URLs are allowed for plugin downloads".to_string(),
+        );
+    }
+    let path = parsed
+        .path()
+        .strip_prefix('/')
+        .ok_or_else(|| "Invalid release URL path".to_string())?;
+    let segments: Vec<&str> = path.split('/').collect();
+    if segments.len() != 6 || segments[2] != "releases" || segments[3] != "download" {
+        return Err(
+            "Download URL must match https://github.com/<owner>/<repo>/releases/download/<version>/<id>-<version>.amby-pkg"
+                .to_string(),
+        );
+    }
+    let owner = segments[0];
+    let name = segments[1];
+    let version = segments[4];
+    let filename = segments[5];
+
+    let repo = format!("{owner}/{name}");
+    validate_github_repo(&repo)?;
+    validate_module_version(version)?;
+
+    let stem = filename
+        .strip_suffix(".amby-pkg")
+        .ok_or_else(|| "Release asset filename must end with .amby-pkg".to_string())?;
+    let suffix = format!("-{version}");
+    let id = stem
+        .strip_suffix(&suffix)
+        .ok_or_else(|| "Release asset filename must match <id>-<version>.amby-pkg".to_string())?;
+    validate_module_id(id)?;
+    ensure_not_builtin_module(id)?;
+
+    let canonical = format!(
+        "https://github.com/{owner}/{name}/releases/download/{version}/{id}-{version}.amby-pkg"
+    );
+    if parsed.as_str() != canonical {
+        return Err("Download URL must be canonical without encoded or extra segments".to_string());
     }
 
+    let id = id.to_string();
+    let version = version.to_string();
+
+    Ok(ValidatedReleaseUrl {
+        url: parsed,
+        repo,
+        id,
+        version,
+    })
+}
+
+fn github_https_redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= 5 {
+            return attempt.error("Too many redirects");
+        }
+        let url = attempt.url();
+        let host = url.host_str().unwrap_or("");
+        let allowed_host = host == "github.com"
+            || host == "raw.githubusercontent.com"
+            || host.ends_with(".githubusercontent.com");
+        if url.scheme() != "https" || !allowed_host {
+            return attempt.error("Redirect target is outside allowed HTTPS GitHub hosts");
+        }
+        attempt.follow()
+    })
+}
+
+fn parse_plugin_registry_json(bytes: &[u8]) -> Result<Vec<PluginRegistryEntry>, String> {
+    let entries: Vec<PluginRegistryEntry> =
+        serde_json::from_slice(bytes).map_err(|e| format!("Invalid plugin registry JSON: {e}"))?;
+    let mut seen_ids = BTreeSet::new();
+    for entry in &entries {
+        validate_module_id(&entry.id)?;
+        ensure_not_builtin_module(&entry.id)?;
+        validate_github_repo(&entry.repo)?;
+        if entry.name.trim().is_empty() {
+            return Err(format!("Registry entry {} is missing a name", entry.id));
+        }
+        if !seen_ids.insert(entry.id.clone()) {
+            return Err(format!("Duplicate plugin registry entry: {}", entry.id));
+        }
+    }
+    Ok(entries)
+}
+
+fn parse_plugin_repo_manifest_json(bytes: &[u8]) -> Result<PluginRepoManifest, String> {
+    let manifest: PluginRepoManifest =
+        serde_json::from_slice(bytes).map_err(|e| format!("Invalid plugin manifest JSON: {e}"))?;
+    validate_module_id(&manifest.id)?;
+    ensure_not_builtin_module(&manifest.id)?;
+    if manifest.name.trim().is_empty() {
+        return Err("Plugin manifest must specify a name".to_string());
+    }
+    validate_module_version(&manifest.version)?;
+    let min_app = parse_strict_version(&manifest.min_app_version)
+        .map_err(|e| format!("Invalid plugin manifest minAppVersion: {e}"))?;
+    if let Some(max_raw) = &manifest.max_app_version {
+        let max_app = parse_strict_version(max_raw)
+            .map_err(|e| format!("Invalid plugin manifest maxAppVersion: {e}"))?;
+        if min_app.cmp_precedence(&max_app).is_gt() {
+            return Err("Plugin manifest minAppVersion cannot exceed maxAppVersion".to_string());
+        }
+    }
+    if manifest.api_version == 0 {
+        return Err("Plugin manifest apiVersion must be a positive integer".to_string());
+    }
+    Ok(manifest)
+}
+
+fn parse_plugin_versions_json(bytes: &[u8]) -> Result<BTreeMap<String, String>, String> {
+    let versions: BTreeMap<String, String> =
+        serde_json::from_slice(bytes).map_err(|e| format!("Invalid plugin versions JSON: {e}"))?;
+    for (plugin_version, min_app_version) in &versions {
+        parse_strict_version(plugin_version)
+            .map_err(|e| format!("Invalid plugin version '{plugin_version}': {e}"))?;
+        parse_strict_version(min_app_version)
+            .map_err(|e| format!("Invalid minAppVersion '{min_app_version}': {e}"))?;
+    }
+    Ok(versions)
+}
+
+async fn fetch_allowed_json_bytes(url: reqwest::Url, limit: usize) -> Result<Vec<u8>, String> {
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(60))
+        .timeout(std::time::Duration::from_secs(METADATA_FETCH_TIMEOUT_SECS))
+        .connect_timeout(std::time::Duration::from_secs(
+            METADATA_CONNECT_TIMEOUT_SECS,
+        ))
+        .redirect(github_https_redirect_policy())
         .build()
         .map_err(|e| e.to_string())?;
 
     let response = client
-        .get(parsed_url)
+        .get(url)
+        .header("User-Agent", "Amby-Notes-Package-Manager")
+        .header("Accept", "application/json")
+        .send()
+        .await
+        .map_err(|e| format!("Network error while fetching plugin metadata: {e}"))?;
+
+    if !response.status().is_success() {
+        return Err(format!(
+            "Plugin metadata request failed with HTTP status {}",
+            response.status()
+        ));
+    }
+
+    if response
+        .content_length()
+        .is_some_and(|length| length > limit as u64)
+    {
+        return Err(METADATA_TOO_LARGE.to_string());
+    }
+
+    read_body_limited_with_error(&mut ResponseChunks(response), limit, METADATA_TOO_LARGE).await
+}
+
+pub async fn fetch_plugin_registry() -> Result<Vec<PluginRegistryEntry>, String> {
+    let url = reqwest::Url::parse(PLUGIN_REGISTRY_URL)
+        .map_err(|e| format!("Invalid registry URL: {e}"))?;
+    let bytes = fetch_allowed_json_bytes(url, MAX_REGISTRY_BYTES).await?;
+    parse_plugin_registry_json(&bytes)
+}
+
+pub async fn fetch_plugin_manifest(repo: String) -> Result<PluginRepoManifest, String> {
+    let url = plugin_manifest_url(&repo)?;
+    let bytes = fetch_allowed_json_bytes(url, MAX_PLUGIN_META_BYTES).await?;
+    parse_plugin_repo_manifest_json(&bytes)
+}
+
+pub async fn fetch_plugin_versions(repo: String) -> Result<BTreeMap<String, String>, String> {
+    let url = plugin_versions_url(&repo)?;
+    let bytes = fetch_allowed_json_bytes(url, MAX_PLUGIN_META_BYTES).await?;
+    parse_plugin_versions_json(&bytes)
+}
+
+pub async fn download_remote_package(
+    app: &tauri::AppHandle,
+    url: String,
+) -> Result<StagedPackageInfo, String> {
+    let validated = validate_release_download_url(&url)?;
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .connect_timeout(std::time::Duration::from_secs(
+            METADATA_CONNECT_TIMEOUT_SECS,
+        ))
+        .redirect(github_https_redirect_policy())
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let response = client
+        .get(validated.url)
         .header("User-Agent", "Amby-Notes-Package-Manager")
         .send()
         .await
@@ -700,6 +1102,10 @@ pub async fn download_remote_package(
 
     let payload: RawPackagePayload = serde_json::from_slice(&bytes)
         .map_err(|e| format!("Failed to parse .amby-pkg archive: {e}"))?;
+
+    if payload.manifest.id != validated.id || payload.manifest.version != validated.version {
+        return Err("Downloaded package manifest does not match release asset URL".to_string());
+    }
 
     stage_module(app, "remote".into(), payload.manifest, payload.files)
 }
@@ -750,6 +1156,18 @@ fn collect_package_files(
 }
 
 fn validate_staged_package(staging_dir: &Path) -> Result<ModuleManifest, String> {
+    validate_staged_package_with(
+        staging_dir,
+        OFFICIAL_ED25519_KEY_ID,
+        OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+    )
+}
+
+fn validate_staged_package_with(
+    staging_dir: &Path,
+    trusted_key_id: &str,
+    trusted_public_key_hex: &str,
+) -> Result<ModuleManifest, String> {
     let manifest_path = paths::confine_rel_no_symlinks(staging_dir, "manifest.json")?;
     let manifest_metadata = fs::symlink_metadata(&manifest_path).map_err(|e| e.to_string())?;
     if manifest_metadata.file_type().is_symlink() || !manifest_metadata.is_file() {
@@ -760,7 +1178,7 @@ fn validate_staged_package(staging_dir: &Path) -> Result<ModuleManifest, String>
         .map_err(|e| format!("Invalid staged package manifest: {e}"))?;
     validate_manifest_fields(&manifest)?;
     ensure_package_kind_allowed(&manifest)?;
-    if !verify_manifest_signature(&manifest)? {
+    if !verify_manifest_signature_with(&manifest, trusted_key_id, trusted_public_key_hex)? {
         return Err("Invalid or untrusted Ed25519 package signature".to_string());
     }
 
@@ -775,6 +1193,11 @@ fn validate_staged_package(staging_dir: &Path) -> Result<ModuleManifest, String>
             "Manifest entry file is missing: {}",
             manifest.entry
         ));
+    }
+    if let Some(style) = &manifest.style {
+        if !expected_files.contains(style) {
+            return Err(format!("Manifest style file is missing: {style}"));
+        }
     }
 
     for path in expected_files {
@@ -799,24 +1222,64 @@ fn validate_staged_package(staging_dir: &Path) -> Result<ModuleManifest, String>
 }
 
 fn validate_manifest_compatibility(root: &Path, manifest: &ModuleManifest) -> Result<(), String> {
-    let current_app_version = parse_strict_version(env!("CARGO_PKG_VERSION"))
+    validate_manifest_compatibility_for_app(root, manifest, env!("CARGO_PKG_VERSION"))
+}
+
+fn validate_manifest_compatibility_for_app(
+    root: &Path,
+    manifest: &ModuleManifest,
+    app_version_str: &str,
+) -> Result<(), String> {
+    let current_app_version = parse_strict_version(app_version_str)
         .map_err(|error| format!("Invalid application version: {error}"))?;
     let min_app_version = parse_strict_version(&manifest.min_app_version)
         .map_err(|error| format!("Invalid minAppVersion: {error}"))?;
-    if current_app_version.cmp_precedence(&min_app_version).is_lt() {
-        return Err(format!(
-            "Module {} requires Amby {} or newer (current {})",
-            manifest.id, manifest.min_app_version, current_app_version
-        ));
-    }
-    if let Some(max_app_version) = &manifest.max_app_version {
-        let max_app_version = parse_strict_version(max_app_version)
-            .map_err(|error| format!("Invalid maxAppVersion: {error}"))?;
-        if current_app_version.cmp_precedence(&max_app_version).is_gt() {
-            return Err(format!(
-                "Module {} supports Amby through {} (current {})",
-                manifest.id, max_app_version, current_app_version
-            ));
+    let max_app_version = manifest
+        .max_app_version
+        .as_deref()
+        .map(parse_strict_version)
+        .transpose()
+        .map_err(|error| format!("Invalid maxAppVersion: {error}"))?;
+
+    match manifest.api_version {
+        Some(api_version) => {
+            if api_version != PLUGIN_API_VERSION {
+                return Err(format!(
+                    "Module {} requires unsupported plugin apiVersion {} (supported: {})",
+                    manifest.id, api_version, PLUGIN_API_VERSION
+                ));
+            }
+            if current_app_version.cmp_precedence(&min_app_version).is_lt() {
+                return Err(format!(
+                    "Module {} requires Amby {} or newer (current {})",
+                    manifest.id, manifest.min_app_version, current_app_version
+                ));
+            }
+            if let Some(max_ver) = &max_app_version {
+                if current_app_version.cmp_precedence(max_ver).is_gt() {
+                    return Err(format!(
+                        "Module {} supports Amby through {} (current {})",
+                        manifest.id, max_ver, current_app_version
+                    ));
+                }
+            }
+        }
+        None => {
+            // Legacy packages without apiVersion must exactly pin the current app version.
+            let Some(max_ver) = &max_app_version else {
+                return Err(format!(
+                    "Legacy module {} without apiVersion must pin an exact Amby version",
+                    manifest.id
+                ));
+            };
+            if current_app_version.cmp_precedence(&min_app_version).is_ne()
+                || current_app_version.cmp_precedence(max_ver).is_ne()
+            {
+                return Err(format!(
+                    "Legacy module {} without apiVersion must exactly match Amby {}",
+                    manifest.id, current_app_version
+                ));
+            }
         }
     }
 
@@ -922,10 +1385,32 @@ fn publish_module_with_writer(
     version: String,
     write_meta: impl FnOnce(&Path, &ModuleVersionsMeta) -> Result<(), String>,
 ) -> Result<PublishModuleResult, String> {
+    publish_module_with_writer_and_trust(
+        root,
+        staging_id,
+        module_id,
+        version,
+        OFFICIAL_ED25519_KEY_ID,
+        OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+        write_meta,
+    )
+}
+
+fn publish_module_with_writer_and_trust(
+    root: &Path,
+    staging_id: String,
+    module_id: String,
+    version: String,
+    trusted_key_id: &str,
+    trusted_public_key_hex: &str,
+    write_meta: impl FnOnce(&Path, &ModuleVersionsMeta) -> Result<(), String>,
+) -> Result<PublishModuleResult, String> {
     validate_staging_id(&staging_id)?;
     validate_module_id(&module_id)?;
     validate_module_version(&version)?;
-    if let Some((recovered_staging_id, recovered)) = recover_pending_publish(root, &module_id)? {
+    if let Some((recovered_staging_id, recovered)) =
+        recover_pending_publish_with(root, &module_id, trusted_key_id, trusted_public_key_hex)?
+    {
         if recovered_staging_id == staging_id && recovered.installed_version == version {
             return Ok(recovered);
         }
@@ -935,7 +1420,8 @@ fn publish_module_with_writer(
     if !staging_dir.is_dir() {
         return Err(format!("Staging directory not found: {staging_id}"));
     }
-    let staged_manifest = validate_staged_package(&staging_dir)?;
+    let staged_manifest =
+        validate_staged_package_with(&staging_dir, trusted_key_id, trusted_public_key_hex)?;
     if staged_manifest.id != module_id || staged_manifest.version != version {
         return Err("Publish arguments do not match the staged package manifest".to_string());
     }
@@ -1141,6 +1627,99 @@ fn get_module_entry_path_at(root: &Path, module_id: String) -> Result<String, St
     Ok(installed_module_at(root, &module_id)?.entry_path)
 }
 
+fn read_verified_package_text(
+    active_dir: &Path,
+    rel_path: &str,
+    expected_hash: &str,
+) -> Result<String, String> {
+    let full_path = paths::confine_rel_no_symlinks(active_dir, rel_path)?;
+    let metadata = fs::symlink_metadata(&full_path).map_err(|e| e.to_string())?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(format!("Package file is not a regular file: {rel_path}"));
+    }
+    let bytes = fs::read(&full_path).map_err(|e| e.to_string())?;
+    let actual_hash = compute_sha256(&bytes);
+    if !actual_hash.eq_ignore_ascii_case(expected_hash) {
+        return Err(format!(
+            "Checksum mismatch for verified file {rel_path}: expected {expected_hash}, got {actual_hash}"
+        ));
+    }
+    String::from_utf8(bytes).map_err(|e| format!("Package file {rel_path} is not valid UTF-8: {e}"))
+}
+
+/// Reads an allow-listed, officially signed installed module bundle directly from the package store.
+/// Never accepts a renderer-supplied path or URL, and never executes community or unlisted modules.
+pub fn read_verified_official_module(
+    app: &tauri::AppHandle,
+    module_id: String,
+) -> Result<VerifiedOfficialModuleBundle, String> {
+    let _guard = PACKAGE_GATE.lock().map_err(|error| error.to_string())?;
+    read_verified_official_module_at(
+        &modules_root(app)?,
+        &module_id,
+        OFFICIAL_ED25519_KEY_ID,
+        OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+    )
+}
+
+fn read_verified_official_module_at(
+    root: &Path,
+    module_id: &str,
+    trusted_key_id: &str,
+    trusted_public_key_hex: &str,
+) -> Result<VerifiedOfficialModuleBundle, String> {
+    validate_module_id(module_id)?;
+    if !TRUSTED_OFFICIAL_RENDERER_MODULES.contains(&module_id) {
+        return Err(format!(
+            "Module {module_id} is not allow-listed for renderer execution"
+        ));
+    }
+    recover_pending_publish_with(root, module_id, trusted_key_id, trusted_public_key_hex)?;
+    let module_dir = paths::confine_rel_no_symlinks(root, module_id)?;
+    let versions_file = paths::confine_rel_no_symlinks(&module_dir, "versions.json")?;
+    let meta = read_versions_meta(&versions_file, &module_dir)?
+        .ok_or_else(|| format!("Module {module_id} is not installed"))?;
+    let active_dir = paths::confine_rel_no_symlinks(&module_dir, &meta.active_version)?;
+    let manifest =
+        validate_staged_package_with(&active_dir, trusted_key_id, trusted_public_key_hex)?;
+    if manifest.kind != "official" {
+        return Err(format!(
+            "Only official packages may load into the renderer: {module_id}"
+        ));
+    }
+    if manifest.id != module_id || manifest.version != meta.active_version {
+        return Err("Installed manifest does not match its module and version".into());
+    }
+    validate_manifest_compatibility(root, &manifest)?;
+
+    let entry_hash = manifest
+        .checksums
+        .get(&manifest.entry)
+        .ok_or_else(|| format!("Manifest checksum missing for entry: {}", manifest.entry))?;
+    let entry_source = read_verified_package_text(&active_dir, &manifest.entry, entry_hash)?;
+
+    let style_source = match &manifest.style {
+        Some(style_rel) => {
+            let style_hash = manifest
+                .checksums
+                .get(style_rel)
+                .ok_or_else(|| format!("Manifest checksum missing for style: {style_rel}"))?;
+            Some(read_verified_package_text(
+                &active_dir,
+                style_rel,
+                style_hash,
+            )?)
+        }
+        None => None,
+    };
+
+    Ok(VerifiedOfficialModuleBundle {
+        manifest,
+        entry_source,
+        style_source,
+    })
+}
+
 fn installed_module_at(root: &Path, module_id: &str) -> Result<InstalledModuleInfo, String> {
     validate_module_id(module_id)?;
     recover_pending_publish(root, module_id)?;
@@ -1226,9 +1805,11 @@ mod tests {
             version: version.into(),
             publisher: "Example".into(),
             kind: "community".into(),
+            api_version: Some(PLUGIN_API_VERSION),
             min_app_version: "0.1.5".into(),
             max_app_version: None,
             entry: "lib/index.js".into(),
+            style: None,
             permissions: vec![],
             checksums: files
                 .iter()
@@ -1897,5 +2478,475 @@ mod tests {
         rollback_module_at(&root.0, "dependent.plugin".into()).unwrap();
         uninstall_module_at(&root.0, "example.plugin".into()).unwrap();
         assert!(get_module_entry_path_at(&root.0, "dependent.plugin".into()).is_err());
+    }
+
+    #[test]
+    fn verified_official_module_reader_enforces_allowlist_kind_signature_checksums_and_version() {
+        let root = Fixture::new();
+        let signer = TestSigner::new();
+        let other = TestSigner::new();
+        let app_version = env!("CARGO_PKG_VERSION").to_string();
+
+        let make_official =
+            |id: &str, min_ver: &str, max_ver: Option<&str>, style: Option<&str>| {
+                let mut files = BTreeMap::from([(
+                    "index.js".to_string(),
+                    "export default { manifest: { id: 'amby.creative' }, activate() {} };"
+                        .to_string(),
+                )]);
+                if let Some(css) = style {
+                    files.insert("style.css".to_string(), css.to_string());
+                }
+                let checksums = files
+                    .iter()
+                    .map(|(path, content)| (path.clone(), compute_sha256(content.as_bytes())))
+                    .collect();
+                let mut manifest = ModuleManifest {
+                    format_version: 1,
+                    id: id.into(),
+                    name: "Creative Studio".into(),
+                    version: app_version.clone(),
+                    publisher: "Amby".into(),
+                    kind: "official".into(),
+                    api_version: Some(PLUGIN_API_VERSION),
+                    min_app_version: min_ver.into(),
+                    max_app_version: max_ver.map(str::to_string),
+                    entry: "index.js".into(),
+                    style: style.map(|_| "style.css".to_string()),
+                    permissions: vec!["vault.read".into(), "vault.write".into()],
+                    checksums,
+                    signature: ModuleSignature {
+                        key_id: "test-key".into(),
+                        sig: String::new(),
+                    },
+                    dependencies: None,
+                };
+                let bytes = canonical_manifest_bytes(&manifest).unwrap();
+                manifest.signature.sig = signer.sign(&bytes);
+                (manifest, files)
+            };
+
+        let install_with_signer = |manifest: ModuleManifest, files: BTreeMap<String, String>| {
+            let id = manifest.id.clone();
+            let version = manifest.version.clone();
+            let staged = stage_module_at_with(
+                &root.0,
+                "test".into(),
+                manifest,
+                files,
+                "test-key",
+                &signer.public_hex,
+            )
+            .unwrap();
+            publish_module_with_writer_and_trust(
+                &root.0,
+                staged.staging_id,
+                id,
+                version,
+                "test-key",
+                &signer.public_hex,
+                atomic_write_versions,
+            )
+            .unwrap()
+        };
+
+        // 1. Valid signed official amby.creative with style.css succeeds with its trust anchor
+        let (manifest, files) = make_official(
+            "amby.creative",
+            &app_version,
+            Some(&app_version),
+            Some(".creative { color: inherit; }"),
+        );
+        install_with_signer(manifest, files);
+
+        let bundle = read_verified_official_module_at(
+            &root.0,
+            "amby.creative",
+            "test-key",
+            &signer.public_hex,
+        )
+        .unwrap();
+        assert_eq!(bundle.manifest.id, "amby.creative");
+        assert!(bundle.entry_source.contains("amby.creative"));
+        assert_eq!(
+            bundle.style_source.as_deref(),
+            Some(".creative { color: inherit; }")
+        );
+
+        // 2. Same package is refused against a different key or production trust anchor
+        assert!(read_verified_official_module_at(
+            &root.0,
+            "amby.creative",
+            "test-key",
+            &other.public_hex
+        )
+        .is_err());
+        assert!(read_verified_official_module_at(
+            &root.0,
+            "amby.creative",
+            OFFICIAL_ED25519_KEY_ID,
+            OFFICIAL_ED25519_PUBLIC_KEY_HEX
+        )
+        .is_err());
+
+        // 3. Non-allowlisted official plugin is refused even with a valid signature
+        let (other_manifest, other_files) =
+            make_official("amby.other-plugin", &app_version, Some(&app_version), None);
+        install_with_signer(other_manifest, other_files);
+        assert!(read_verified_official_module_at(
+            &root.0,
+            "amby.other-plugin",
+            "test-key",
+            &signer.public_hex
+        )
+        .is_err());
+
+        // 4. Tampered entry file is refused (checksum mismatch)
+        let entry_path = root
+            .0
+            .join("amby.creative")
+            .join(&app_version)
+            .join("index.js");
+        let orig_entry = fs::read_to_string(&entry_path).unwrap();
+        fs::write(&entry_path, "tampered()").unwrap();
+        assert!(read_verified_official_module_at(
+            &root.0,
+            "amby.creative",
+            "test-key",
+            &signer.public_hex
+        )
+        .is_err());
+        fs::write(&entry_path, orig_entry).unwrap();
+
+        // 5. Community package masquerading as amby.creative is refused even when third-party flag is open in tests
+        let community_root = Fixture::new();
+        let (mut comm_manifest, comm_files) = payload("1.0.0");
+        comm_manifest.id = "amby.creative".into();
+        let staged =
+            stage_module_at(&community_root.0, "c".into(), comm_manifest, comm_files).unwrap();
+        publish_module_at(
+            &community_root.0,
+            staged.staging_id,
+            "amby.creative".into(),
+            "1.0.0".into(),
+        )
+        .unwrap();
+        assert!(read_verified_official_module_at(
+            &community_root.0,
+            "amby.creative",
+            "test-key",
+            &signer.public_hex
+        )
+        .is_err());
+
+        // 6. Incompatible app version range is refused on read
+        let bad_ver_manifest_path = root
+            .0
+            .join("amby.creative")
+            .join(&app_version)
+            .join("manifest.json");
+        let (mut bad_ver, _) = make_official(
+            "amby.creative",
+            "99.0.0",
+            Some("99.0.0"),
+            Some(".creative { color: inherit; }"),
+        );
+        let bad_bytes = canonical_manifest_bytes(&bad_ver).unwrap();
+        bad_ver.signature.sig = signer.sign(&bad_bytes);
+        fs::write(
+            &bad_ver_manifest_path,
+            serde_json::to_string_pretty(&bad_ver).unwrap(),
+        )
+        .unwrap();
+        assert!(read_verified_official_module_at(
+            &root.0,
+            "amby.creative",
+            "test-key",
+            &signer.public_hex
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn staging_refuses_builtin_module_ids() {
+        let root = Fixture::new();
+        let signer = TestSigner::new();
+        let app_version = env!("CARGO_PKG_VERSION").to_string();
+
+        for id in BUILTIN_MODULE_IDS
+            .iter()
+            .copied()
+            .chain(["tags", "canvas", "excalidraw", "sync"])
+        {
+            let mut files = BTreeMap::new();
+            let entry_js = format!("export const id = {id:?};");
+            files.insert("index.js".into(), entry_js.clone());
+            let mut checksums = BTreeMap::new();
+            checksums.insert("index.js".into(), compute_sha256(entry_js.as_bytes()));
+            let mut manifest = ModuleManifest {
+                format_version: 1,
+                id: id.into(),
+                name: format!("Built-in {id}"),
+                version: app_version.clone(),
+                publisher: "Amby".into(),
+                kind: "official".into(),
+                api_version: Some(PLUGIN_API_VERSION),
+                min_app_version: app_version.clone(),
+                max_app_version: Some(app_version.clone()),
+                entry: "index.js".into(),
+                style: None,
+                permissions: vec!["vault.read".into()],
+                checksums,
+                signature: ModuleSignature {
+                    key_id: "test-key".into(),
+                    sig: String::new(),
+                },
+                dependencies: None,
+            };
+            let bytes = canonical_manifest_bytes(&manifest).unwrap();
+            manifest.signature.sig = signer.sign(&bytes);
+
+            let err = stage_module_at_with(
+                &root.0,
+                "builtin-attempt".into(),
+                manifest,
+                files,
+                "test-key",
+                &signer.public_hex,
+            )
+            .expect_err(&format!(
+                "expected staging to refuse built-in module id {id}"
+            ));
+            assert!(
+                err.to_lowercase().contains("built-in"),
+                "unexpected error for {id}: {err}"
+            );
+        }
+
+        // No staging directory should have been created for refused built-in packages.
+        assert!(!root.0.join(".staging").exists());
+    }
+
+    #[test]
+    fn github_repo_and_allowlisted_urls_are_strictly_validated() {
+        assert_eq!(
+            validate_github_repo("MrDarkOm/AmbyNotes-Plugins").unwrap(),
+            ("MrDarkOm", "AmbyNotes-Plugins")
+        );
+        assert_eq!(
+            validate_github_repo("MrDarkOm/AmbyNotes-CreativeWorkshop").unwrap(),
+            ("MrDarkOm", "AmbyNotes-CreativeWorkshop")
+        );
+        assert_eq!(
+            plugin_manifest_url("MrDarkOm/AmbyNotes-CreativeWorkshop")
+                .unwrap()
+                .as_str(),
+            "https://raw.githubusercontent.com/MrDarkOm/AmbyNotes-CreativeWorkshop/HEAD/manifest.json"
+        );
+        assert_eq!(
+            plugin_versions_url("MrDarkOm/AmbyNotes-CreativeWorkshop")
+                .unwrap()
+                .as_str(),
+            "https://raw.githubusercontent.com/MrDarkOm/AmbyNotes-CreativeWorkshop/HEAD/versions.json"
+        );
+
+        for bad in [
+            "",
+            "owner",
+            "owner/a/b",
+            "owner/.",
+            "owner/..",
+            "../evil",
+            "bad_owner/repo",
+            "owner/repo?x=1",
+            "https://github.com/owner/repo",
+        ] {
+            assert!(validate_github_repo(bad).is_err(), "{bad}");
+            assert!(plugin_manifest_url(bad).is_err(), "{bad}");
+            assert!(plugin_versions_url(bad).is_err(), "{bad}");
+        }
+
+        let valid = validate_release_download_url(
+            "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10-beta.2/amby.creative-0.1.10-beta.2.amby-pkg",
+        )
+        .unwrap();
+        assert_eq!(valid.repo, "MrDarkOm/AmbyNotes-CreativeWorkshop");
+        assert_eq!(valid.id, "amby.creative");
+        assert_eq!(valid.version, "0.1.10-beta.2");
+
+        for bad_url in [
+            "http://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.creative-0.1.10.amby-pkg",
+            "https://evil.example/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.creative-0.1.10.amby-pkg",
+            "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.creative-0.1.11.amby-pkg",
+            "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/v0.1.10/amby.creative-0.1.10.amby-pkg",
+            "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.tags-0.1.10.amby-pkg",
+            "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.creative-0.1.10.amby-pkg?token=1",
+            "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.creative-0.1.10.zip",
+            "http://127.0.0.1:8080/amby.creative-0.1.10.amby-pkg",
+        ] {
+            assert!(validate_release_download_url(bad_url).is_err(), "{bad_url}");
+        }
+    }
+
+    #[test]
+    fn registry_manifest_and_versions_parsers_tolerate_unknown_fields_and_reject_invalid_data() {
+        let registry_bytes = br#"[
+            {
+                "id": "amby.creative",
+                "name": "Creative Studio",
+                "author": "Amby",
+                "description": "Workshop",
+                "repo": "MrDarkOm/AmbyNotes-CreativeWorkshop",
+                "extraFutureField": { "nested": true }
+            }
+        ]"#;
+        let entries = parse_plugin_registry_json(registry_bytes).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].id, "amby.creative");
+        assert_eq!(entries[0].repo, "MrDarkOm/AmbyNotes-CreativeWorkshop");
+
+        // Built-in ID or bad repo rejected
+        assert!(parse_plugin_registry_json(
+            br#"[{"id":"amby.tags","name":"Tags","author":"Amby","description":"","repo":"MrDarkOm/repo"}]"#
+        )
+        .is_err());
+        assert!(parse_plugin_registry_json(
+            br#"[{"id":"amby.creative","name":"Creative","author":"Amby","description":"","repo":"../evil"}]"#
+        )
+        .is_err());
+
+        let manifest_bytes = br#"{
+            "id": "amby.creative",
+            "name": "Creative Studio",
+            "version": "0.1.10-beta.2",
+            "minAppVersion": "0.1.10-beta.1",
+            "maxAppVersion": "0.1.10",
+            "apiVersion": 1,
+            "author": "Amby",
+            "description": "Workshop",
+            "unknownFlag": 42
+        }"#;
+        let repo_manifest = parse_plugin_repo_manifest_json(manifest_bytes).unwrap();
+        assert_eq!(repo_manifest.version, "0.1.10-beta.2");
+        assert_eq!(repo_manifest.api_version, 1);
+        assert_eq!(repo_manifest.max_app_version.as_deref(), Some("0.1.10"));
+
+        assert!(parse_plugin_repo_manifest_json(
+            br#"{"id":"amby.creative","name":"X","version":"1.0.0","minAppVersion":"0.2.0","maxAppVersion":"0.1.0","apiVersion":1,"author":"A","description":""}"#
+        )
+        .is_err());
+
+        let versions =
+            parse_plugin_versions_json(br#"{"0.1.9":"0.1.9","0.1.10-beta.2":"0.1.10-beta.1"}"#)
+                .unwrap();
+        assert_eq!(
+            versions.get("0.1.10-beta.2").map(String::as_str),
+            Some("0.1.10-beta.1")
+        );
+        assert!(parse_plugin_versions_json(br#"{"not-semver":"0.1.10"}"#).is_err());
+    }
+
+    #[test]
+    fn official_verification_accepts_ranges_with_supported_api_version_and_legacy_exact_pin_only() {
+        let root = Fixture::new();
+        let signer = TestSigner::new();
+        let app_version = env!("CARGO_PKG_VERSION").to_string();
+
+        let make_signed = |api_version: Option<u32>, min_ver: &str, max_ver: Option<&str>| {
+            let files = BTreeMap::from([(
+                "index.js".to_string(),
+                "export default { manifest: { id: 'amby.creative' }, activate() {} };".to_string(),
+            )]);
+            let checksums = files
+                .iter()
+                .map(|(path, content)| (path.clone(), compute_sha256(content.as_bytes())))
+                .collect();
+            let mut manifest = ModuleManifest {
+                format_version: 1,
+                id: "amby.creative".into(),
+                name: "Creative Studio".into(),
+                version: "1.0.0".into(),
+                publisher: "Amby".into(),
+                kind: "official".into(),
+                api_version,
+                min_app_version: min_ver.into(),
+                max_app_version: max_ver.map(str::to_string),
+                entry: "index.js".into(),
+                style: None,
+                permissions: vec!["vault.read".into()],
+                checksums,
+                signature: ModuleSignature {
+                    key_id: "test-key".into(),
+                    sig: String::new(),
+                },
+                dependencies: None,
+            };
+            let bytes = canonical_manifest_bytes(&manifest).unwrap();
+            manifest.signature.sig = signer.sign(&bytes);
+            (manifest, files)
+        };
+
+        // Range with apiVersion=1 and open upper bound succeeds in read_verified_official_module_at
+        let (range_manifest, range_files) = make_signed(Some(PLUGIN_API_VERSION), "0.1.5", None);
+        let staged = stage_module_at_with(
+            &root.0,
+            "range".into(),
+            range_manifest.clone(),
+            range_files,
+            "test-key",
+            &signer.public_hex,
+        )
+        .unwrap();
+        publish_module_with_writer_and_trust(
+            &root.0,
+            staged.staging_id,
+            "amby.creative".into(),
+            "1.0.0".into(),
+            "test-key",
+            &signer.public_hex,
+            atomic_write_versions,
+        )
+        .unwrap();
+        let bundle = read_verified_official_module_at(
+            &root.0,
+            "amby.creative",
+            "test-key",
+            &signer.public_hex,
+        )
+        .unwrap();
+        assert_eq!(bundle.manifest.api_version, Some(PLUGIN_API_VERSION));
+
+        // Tampering apiVersion breaks signature verification
+        let mut tampered = range_manifest.clone();
+        tampered.api_version = None;
+        assert!(
+            !verify_manifest_signature_with(&tampered, "test-key", &signer.public_hex).unwrap()
+        );
+
+        // Unsupported apiVersion=2 is rejected even if app version matches
+        let (bad_api, _) = make_signed(Some(2), &app_version, Some(&app_version));
+        assert!(validate_manifest_compatibility(&root.0, &bad_api).is_err());
+
+        // Legacy missing apiVersion: exact pin accepted, range rejected
+        let (legacy_exact, _) = make_signed(None, &app_version, Some(&app_version));
+        let legacy_canonical =
+            String::from_utf8(canonical_manifest_bytes(&legacy_exact).unwrap()).unwrap();
+        assert!(!legacy_canonical.contains("\"apiVersion\""));
+        validate_manifest_compatibility(&root.0, &legacy_exact).unwrap();
+
+        let (legacy_open, _) = make_signed(None, "0.1.5", None);
+        assert!(validate_manifest_compatibility(&root.0, &legacy_open).is_err());
+
+        let (legacy_range, _) = make_signed(None, "0.1.5", Some("99.0.0"));
+        assert!(validate_manifest_compatibility(&root.0, &legacy_range).is_err());
+
+        // Prerelease SemVer compatibility check
+        let (pre_manifest, _) =
+            make_signed(Some(PLUGIN_API_VERSION), "0.1.10-beta.1", Some("0.1.10"));
+        validate_manifest_compatibility_for_app(&root.0, &pre_manifest, "0.1.10-beta.2").unwrap();
+        assert!(
+            validate_manifest_compatibility_for_app(&root.0, &pre_manifest, "0.1.10-beta.0")
+                .is_err()
+        );
     }
 }

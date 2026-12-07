@@ -87,5 +87,23 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Creative Workshop lives in MrDarkOm/AmbyNotes-CreativeWorkshop, never inside app src/.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/components/workspace/creative", "@/components/workspace/creative/**"],
+              message:
+                "Creative Workshop lives in MrDarkOm/AmbyNotes-CreativeWorkshop and may not be imported inside app code.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 )

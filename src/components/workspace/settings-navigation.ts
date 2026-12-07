@@ -1,4 +1,4 @@
-import { MODULE_REGISTRY } from "./modules"
+import { findModule, MODULE_REGISTRY } from "./modules"
 
 export const SETTINGS_SECTION_IDS = [
   "general",
@@ -7,6 +7,7 @@ export const SETTINGS_SECTION_IDS = [
   "editor",
   "shortcuts",
   "modules",
+  "plugins",
   "sync",
   "about",
 ] as const
@@ -32,8 +33,10 @@ export function isSettingsModuleId(value: string | null): value is string {
 /** Maps an activity-bar control to the part of Settings responsible for it. */
 export function settingsTargetForActivityButton(buttonId: string): SettingsNavigationTarget {
   if (buttonId === "refresh") return { section: "sync" }
-  const moduleId = buttonId === "network" ? "graph" : buttonId
-  if (isSettingsModuleId(moduleId)) return { section: "modules", moduleId }
+  const moduleId =
+    buttonId === "network" ? "graph" : buttonId === "creativeTree" ? "creative" : buttonId
+  const module = findModule(moduleId)
+  if (module) return { section: module.plugin ? "plugins" : "modules", moduleId: module.id }
   return { section: "general" }
 }
 

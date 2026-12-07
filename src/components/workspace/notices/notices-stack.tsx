@@ -198,7 +198,7 @@ function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext
                   type="button"
                   size="sm"
                   variant="ghost"
-                  onClick={() => dismissAppNotice(entry.appNotice!.id)}
+                  onClick={() => dismissAppNotice(entry.appNotice!.id, { byUser: true })}
                 >
                   {t("notices.centre.close")}
                 </Button>

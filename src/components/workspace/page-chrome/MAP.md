@@ -14,8 +14,7 @@ drawn. A note, the graph and a workshop page all use them; do not make a copy fo
 
 **Adapters.** The note builds its crumbs from the tree and its menu groups in
 [document-menu.tsx](../editor/document-menu.tsx) (`DocumentHeader`, `DocumentAreaControls`); the graph passes its own
-buttons into the `floating` header and its counts and lock into the bar; a workshop page builds its crumbs
-([page-crumbs.ts](../creative/page-crumbs.ts)) and menu in [project-page.tsx](../creative/project-page.tsx). A menu row is
+buttons into the `floating` header and its counts and lock into the bar; plugins (such as `MrDarkOm/AmbyNotes-CreativeWorkshop`) use `PageHeaderBar` and `PageFloatingBar` via `@amby/plugin-api`. A menu row is
 data (`PageMenuItem`: icon, label, `checked`, `submenu`, `destructive`, `disabled`, `onSelect`); a separator stands between
 two groups that have rows. Keep the note's markup: [document-header.test.tsx](../editor/document-header.test.tsx) holds
 its menu, order and separators.

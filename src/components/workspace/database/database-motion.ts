@@ -46,7 +46,11 @@ export const pencilVariants = {
 }
 
 /** A card lifts a little under the pointer. */
+/**
+ * Kept as a hook for card variants, but empty: a card that moved up on hover was drawn as a
+ * layer of its own, where Windows renders its text without ClearType until it settled.
+ */
 export const liftVariants = {
-  rest: { y: 0 },
-  hover: { y: -2 },
+  rest: {},
+  hover: {},
 }

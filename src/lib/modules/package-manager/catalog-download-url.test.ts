@@ -2,16 +2,17 @@ import { describe, expect, it } from "vitest"
 import { catalogDownloadUrl } from "./catalog"
 
 describe("MOD-05: catalogDownloadUrl", () => {
-  it("is the address the copies used to build by hand", () => {
-    expect(catalogDownloadUrl("tags", "1.0.0")).toBe(
-      "https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.4/tags-1.0.0.amby-pkg",
-    )
+  it("returns null when the catalog entry or version is absent (no legacy v0.1.4 fallback)", () => {
+    expect(catalogDownloadUrl("amby.tags", "1.0.0")).toBeNull()
+    expect(catalogDownloadUrl("amby.creative", "9.9.9", null)).toBeNull()
   })
 
-  it("prefers the address the catalog entry names", () => {
+  it("returns the address the catalog entry names for that version", () => {
     const entry = {
-      versions: { "1.2.0": { downloadUrl: "https://example.test/tags.amby-pkg" } },
+      versions: { "1.2.0": { downloadUrl: "https://example.test/plugin.amby-pkg" } },
     } as unknown as Parameters<typeof catalogDownloadUrl>[2]
-    expect(catalogDownloadUrl("tags", "1.2.0", entry)).toBe("https://example.test/tags.amby-pkg")
+    expect(catalogDownloadUrl("amby.creative", "1.2.0", entry)).toBe(
+      "https://example.test/plugin.amby-pkg",
+    )
   })
 })

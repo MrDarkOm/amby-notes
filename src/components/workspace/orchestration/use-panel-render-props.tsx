@@ -5,7 +5,7 @@ import type { CustomProperty, NoteLayers, NoteProperties } from "@/lib/storage/t
 import { type DatabaseSummary, readFile, readNote } from "@/lib/storage"
 import { showInFileManager } from "../show-in-file-manager"
 import type { MoveOutcome } from "../file-actions/use-document-mutations"
-import type { Tab } from "../use-tabs-store"
+import type { Tab, TabTarget } from "../use-tabs-store"
 import { type VaultRecord, WorkspacePicker } from "../workspace-picker"
 import type { DeleteMode } from "../file-actions/use-document-crud"
 import type { Document } from "../use-doc-store"
@@ -60,9 +60,10 @@ interface UsePanelRenderPropsParams {
   canvasEnabled: boolean
   sketchEnabled: boolean
   favoritesEnabled: boolean
+  creativeEnabled: boolean
   openDatabaseTab: (databaseId: string, title: string, inNewTab?: boolean) => void
-  openCreativeTab: (projectId: string, sectionId?: string, inNewTab?: boolean) => void
-  refreshAfterCreativeWrite: () => Promise<void>
+  openTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+  refreshAfterWorkspaceWrite: () => Promise<void>
   openSettings: (target?: SettingsNavigationTarget | null) => void
   currentProperties:
     | {
@@ -149,9 +150,10 @@ export function usePanelRenderProps({
   canvasEnabled,
   sketchEnabled,
   favoritesEnabled,
+  creativeEnabled,
   openDatabaseTab,
-  openCreativeTab,
-  refreshAfterCreativeWrite,
+  openTab,
+  refreshAfterWorkspaceWrite,
   openSettings,
   currentProperties,
   propertyError,
@@ -220,9 +222,10 @@ export function usePanelRenderProps({
       canvasEnabled,
       sketchEnabled,
       favoritesEnabled,
+      creativeEnabled,
       onOpenDatabase: openDatabaseTab,
-      onOpenCreativeProject: openCreativeTab,
-      onCreativeChanged: refreshAfterCreativeWrite,
+      onOpenTab: openTab,
+      onRefreshWorkspace: refreshAfterWorkspaceWrite,
       onOpenSettings: openSettings,
       properties: currentProperties,
       propertyError,
@@ -332,9 +335,10 @@ export function usePanelRenderProps({
       canvasEnabled,
       sketchEnabled,
       favoritesEnabled,
+      creativeEnabled,
       openDatabaseTab,
-      openCreativeTab,
-      refreshAfterCreativeWrite,
+      openTab,
+      refreshAfterWorkspaceWrite,
       openSettings,
       handleUpsertCustomProperty,
       handleDeleteCustomProperty,

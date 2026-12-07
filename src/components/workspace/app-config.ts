@@ -50,6 +50,7 @@ import {
 } from "./keyboard-shortcuts"
 import {
   applyProfileToWorkspace,
+  installBundledPlugin,
   PRESET_MIGRATION_VERSION,
   readWorkspaceModuleConfig,
   toCanonicalModuleId,
@@ -57,6 +58,8 @@ import {
   STANDARD_CATALOG_REVISION,
   type WorkspaceProfileState,
 } from "@/lib/modules"
+import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
+import { findModule } from "./modules"
 import type { DebugConfig } from "@/lib/debug/types"
 import {
   createOwnPreset,
@@ -899,6 +902,18 @@ export async function loadWorkspaceConfig(): Promise<WorkspaceConfig> {
       moduleSettings: baseConfig.moduleSettings,
     }
     if (await settingsRepository.compareWriteWorkspaceConfig(null, cfg, generation)) {
+      if (!isPackagedPluginInstall()) {
+        const starterPlugins = baseConfig.enabledModules
+          .map(toCanonicalModuleId)
+          .filter((id) => Boolean(findModule(id)?.plugin))
+        if (starterPlugins.includes("amby.creative")) {
+          const { loadDevCreativeModuleDefinition } =
+            await import("@/lib/modules/host/dev-creative-source")
+          if (await loadDevCreativeModuleDefinition()) {
+            await installBundledPlugin("amby.creative")
+          }
+        }
+      }
       return cfg
     }
   }

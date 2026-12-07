@@ -9,10 +9,10 @@ import {
   ChevronsUpDown,
   Clock,
   Database,
-  FilePlus,
   FileText,
   Files,
   FolderOpen,
+  FolderTree,
   FolderPlus,
   History,
   LayoutGrid,
@@ -20,6 +20,9 @@ import {
   ListOrdered,
   LocateFixed,
   PenLine,
+  Settings2,
+  SquarePen,
+  Star,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -51,14 +54,17 @@ import {
 } from "@/components/ui/context-menu"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { databaseKindsSupported, type DatabaseKind, type TreeItem } from "@/lib/storage"
 import { useTreeFileDrop } from "../tree/use-tree-file-drop"
-import { useCreativeNavStore } from "../creative/creative-nav-store"
 import { SidebarTree } from "../sidebar-tree"
 import {
   TREE_ORDER_STORAGE_PREFIX,
@@ -89,11 +95,24 @@ import { DatabaseKindList } from "../database-kind-list"
 import { nameAfterKindChange } from "../database-kinds"
 import { useNoteModulesStore } from "../note-modules/note-modules-store"
 import type { PanelRenderProps } from "../panel-registry"
-import { collectFavoriteItems } from "./favorites-items"
+import { collectFavoriteItems, collectFavoriteRoots } from "./favorites-items"
 import { FavoritesSection } from "./favorites-section"
 import { pushWorkspaceUndoAction } from "../file-actions/undo-operation"
 import { PanelHeader, PanelSearch } from "./panel-header"
-import { PanelSectionHeading } from "./panel-section"
+import { PanelSectionHeading, panelSectionHeadingClassName } from "./panel-section"
+import { moduleHost, useTreeRevealTarget, useVisibleFilesPanelViews } from "@/lib/modules/host"
+import {
+  PanelSectionFrameContext,
+  useStackDrag,
+  type PanelSectionFrame,
+} from "./panel-section-frame"
+import { PanelSettingsView } from "./panel-settings-view"
+import { StackRows } from "./panel-stack-rows"
+import { TreeMessage } from "../tree/tree-message"
+import { TreeScrollbar } from "../tree/tree-scrollbar"
+import { ROOT_DROP_TARGET } from "../tree/tree-types"
+import { treeRowInsetStyle } from "../tree/tree-metrics"
+import { usePanelSectionsStore, type PanelSectionId } from "./panel-sections-store"
 
 const TREE_SORT_OPTIONS: Array<{
   key: TreeSortKey
@@ -111,6 +130,23 @@ const TREE_SORT_OPTIONS: Array<{
 ]
 
 const TREE_TYPE_FILTER_STORAGE_KEY = "amby:tree-type-filter"
+const FILES_SECTION_OPEN_STORAGE_KEY = "amby:files-section-open"
+
+function readFilesSectionOpen(): boolean {
+  try {
+    return localStorage.getItem(FILES_SECTION_OPEN_STORAGE_KEY) !== "false"
+  } catch {
+    return true
+  }
+}
+
+function writeFilesSectionOpen(open: boolean) {
+  try {
+    localStorage.setItem(FILES_SECTION_OPEN_STORAGE_KEY, String(open))
+  } catch {
+    // Remembering the fold is a convenience only.
+  }
+}
 
 function readTreeTypeFilter(): TreeTypeKind[] {
   try {
@@ -220,9 +256,7 @@ export function FilesPanel(props: PanelRenderProps) {
   } = props
   // A module may present the tree differently here; the other panels keep the vault's own.
   const treeItems = fileTreeItems ?? vaultTreeItems
-  const reveal = useCreativeNavStore((state) =>
-    state.revealedWorkshop?.vault === vault ? state.revealedWorkshop : null,
-  )
+  const reveal = useTreeRevealTarget(vault)
   const canCreateDatabase = Boolean(databaseRuntimeEnabled ?? canCreateDatabaseLayer)
   const [newItemModalOpen, setNewItemModalOpen] = React.useState(false)
   const templatesEnabled = useNoteModulesStore((state) => state.templatesEnabled)
@@ -236,9 +270,9 @@ export function FilesPanel(props: PanelRenderProps) {
   const kindsOffered = databaseKindsSupported()
   const [databaseNameError, setDatabaseNameError] = React.useState(false)
   const [databaseCreateFailed, setDatabaseCreateFailed] = React.useState(false)
-  const closedTreeIds = useViewStateStore((s) => s.closedTreeIds)
+  // Only whether every folder is open: folding one must not re-render the panel.
+  const allOpen = useViewStateStore((s) => s.closedTreeIds.size === 0)
   const setTreeExpanded = useViewStateStore((s) => s.setTreeExpanded)
-  const allOpen = closedTreeIds.size === 0
   const autoReveal = useSettingsStore((s) => s.prefs.autoRevealFile)
   const setPrefs = useSettingsStore((s) => s.setPrefs)
   const [sortSelection, setSortSelection] = React.useState(readTreeSortSelection)
@@ -246,10 +280,43 @@ export function FilesPanel(props: PanelRenderProps) {
     readManualTreeOrder(vault),
   )
   const { key: sortKey, direction: sortDirection } = sortSelection
-  const [search, setSearch] = React.useState("")
+  // Contributed alternate views of this panel (e.g. a plugin placing its view behind a header button).
+  const contributedViews = useVisibleFilesPanelViews()
+  const [search, setSearchState] = React.useState("")
   const query = reveal ? "" : search
-  const treeDropRef = React.useRef<HTMLDivElement>(null)
-  useTreeFileDrop({ containerRef: treeDropRef, vault, treeItems: vaultTreeItems })
+  // One search for the whole panel: it filters the files and syncs into any visible contributed view.
+  const setSearch = React.useCallback(
+    (value: string) => {
+      setSearchState(value)
+      for (const view of contributedViews) {
+        view.onSearchChange?.(value)
+      }
+    },
+    [contributedViews],
+  )
+  const externalSearch = contributedViews.find((view) => view.getSearch)?.getSearch?.()
+  React.useEffect(() => {
+    // A contributed view may clear the search (e.g. when starting creation): the files follow.
+    if (externalSearch === "") setSearchState("")
+  }, [externalSearch])
+  const [filesOpen, setFilesOpen] = React.useState(readFilesSectionOpen)
+  const toggleFilesOpen = () => {
+    setFilesOpen((open) => {
+      writeFilesSectionOpen(!open)
+      return !open
+    })
+  }
+  const searching = query.trim() !== ""
+  const filesShown = filesOpen || searching
+  // The sections of the tree view scroll as one column: this is its scroller. It is also kept as
+  // state, so the tree (virtualized) learns of it once it is mounted.
+  const sectionsAreaRef = React.useRef<HTMLDivElement | null>(null)
+  const [sectionsScroller, setSectionsScroller] = React.useState<HTMLDivElement | null>(null)
+  const setSectionsArea = React.useCallback((element: HTMLDivElement | null) => {
+    sectionsAreaRef.current = element
+    setSectionsScroller(element)
+  }, [])
+  useTreeFileDrop({ containerRef: sectionsAreaRef, vault, treeItems: vaultTreeItems })
   React.useEffect(() => {
     writeTreeSortSelection(sortKey, sortDirection)
   }, [sortKey, sortDirection])
@@ -307,7 +374,97 @@ export function FilesPanel(props: PanelRenderProps) {
       ? all.filter((item) => item.name.toLocaleLowerCase().includes(normalized))
       : all
   }, [favorites, query, vaultTreeItems])
-  const showFavorites = favoritesEnabled && favoriteItems.length > 0
+  // Which sections the list shows, in the order the author arranged them (`panel-sections-store`).
+  const sectionOrder = usePanelSectionsStore((state) => state.order)
+  const hiddenSections = usePanelSectionsStore((state) => state.hidden)
+  const createButtonShown = usePanelSectionsStore((state) => state.createButton)
+  const settingsOpen = usePanelSectionsStore((state) => state.settingsOpen)
+  const storedView = usePanelSectionsStore((state) => state.view)
+  const toggleView = usePanelSectionsStore((state) => state.toggleView)
+  const showTree = usePanelSectionsStore((state) => state.showTree)
+  // "Show in tree" of a creative folder needs the tree itself, not the bookmarks or the workshop.
+  React.useEffect(() => {
+    if (reveal) showTree()
+  }, [reveal, showTree])
+  // A view that is not available (its module/plugin is off or moved to the dock) falls back to the tree.
+  const activeContributedView = contributedViews.find((view) => view.id === storedView) ?? null
+  const panelView =
+    storedView === "favorites" && favoritesEnabled
+      ? "favorites"
+      : activeContributedView
+        ? activeContributedView.id
+        : "tree"
+  const setSettingsOpen = usePanelSectionsStore((state) => state.setSettingsOpen)
+  const availableSections = React.useMemo(
+    () => sectionOrder.filter((id) => id === "files" || (id === "favorites" && favoritesEnabled)),
+    [favoritesEnabled, sectionOrder],
+  )
+  const hasFavorites = favoriteItems.length > 0
+  const shownSections = React.useMemo(() => {
+    const shown = availableSections.filter(
+      (id) => !hiddenSections.includes(id) && (id !== "favorites" || hasFavorites),
+    )
+    // The panel is never left empty: with nothing else to show, it shows the files.
+    return shown.length > 0 ? shown : (["files"] as PanelSectionId[])
+  }, [availableSections, hasFavorites, hiddenSections])
+  const favoriteRoots = React.useMemo(
+    () =>
+      panelView === "favorites"
+        ? filterTreeItems(collectFavoriteRoots(vaultTreeItems, favorites), query)
+        : [],
+    [favorites, panelView, query, vaultTreeItems],
+  )
+  const sectionTitles: Record<PanelSectionId, string> = {
+    favorites: t("panels.favorites"),
+    files: t("filesPanel.sectionFiles"),
+  }
+  const headerTitle = settingsOpen
+    ? t("filesPanel.settings")
+    : panelView === "favorites"
+      ? sectionTitles.favorites
+      : activeContributedView
+        ? t(activeContributedView.titleKey)
+        : t("panels.files")
+  // A section is dragged by its heading. While it moves, the sections are covered by their
+  // headings alone, gathered round the one dragged: it stays under the pointer and the others make
+  // room. The sections beneath keep their folds, so each opens again as it was on release.
+  const setVisibleOrder = usePanelSectionsStore((state) => state.setVisibleOrder)
+  const { drag: sectionDrag, begin: beginSectionDrag } = useStackDrag(setVisibleOrder)
+  const openPanelSettings = React.useCallback(() => setSettingsOpen(true), [setSettingsOpen])
+  const frameFor = (id: PanelSectionId): PanelSectionFrame => ({
+    id,
+    onOpenSettings: openPanelSettings,
+    onDragStart:
+      shownSections.length > 1
+        ? (event) => {
+            const area = sectionsAreaRef.current
+            const row = event.currentTarget.closest<HTMLElement>("[data-panel-section]")
+            if (!area || !row) return
+            const areaTop = area.getBoundingClientRect().top
+            const from: Partial<Record<PanelSectionId, number>> = {}
+            for (const section of shownSections) {
+              const heading = area.querySelector(`[data-panel-section="${section}"]`)
+              // Relative to the visible part of the column; a section scrolled out of sight
+              // gathers in from the nearest edge.
+              if (heading) {
+                from[section] = Math.min(
+                  Math.max(heading.getBoundingClientRect().top - areaTop, 0),
+                  area.clientHeight,
+                )
+              }
+            }
+            beginSectionDrag({
+              id,
+              items: shownSections,
+              event,
+              container: area,
+              row,
+              from,
+              stackTopFor: (rowTop, index, rowHeight) => rowTop - index * rowHeight,
+            })
+          }
+        : undefined,
+  })
 
   function handleNewButtonClick() {
     if (!vault) {
@@ -317,18 +474,22 @@ export function FilesPanel(props: PanelRenderProps) {
     setNewItemModalOpen(true)
   }
 
-  function handleNewDatabaseClick(parentId: string | null = null) {
-    if (!vault) {
-      onOpenVault()
-      return
-    }
-    setDatabaseParentId(parentId)
-    setDatabaseName(t("defaults.untitled"))
-    setDatabaseKind("empty")
-    setDatabaseNameError(false)
-    setDatabaseCreateFailed(false)
-    setDatabaseDialogOpen(true)
-  }
+  // Stable, so the memoized tree is not re-rendered when a section of the panel folds.
+  const handleNewDatabaseClick = React.useCallback(
+    (parentId: string | null = null) => {
+      if (!vault) {
+        onOpenVault()
+        return
+      }
+      setDatabaseParentId(parentId)
+      setDatabaseName(t("defaults.untitled"))
+      setDatabaseKind("empty")
+      setDatabaseNameError(false)
+      setDatabaseCreateFailed(false)
+      setDatabaseDialogOpen(true)
+    },
+    [onOpenVault, t, vault],
+  )
 
   async function handleCreateDatabase(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -377,405 +538,584 @@ export function FilesPanel(props: PanelRenderProps) {
     [sortKey, sortedTreeItems],
   )
 
+  const filesExpanded = filesShown
+  const handleTreeSelect = React.useCallback(
+    (id: string) => {
+      moduleHost.treeDecorations.clearRevealTarget(vault)
+      onSelect(id)
+    },
+    [onSelect, vault],
+  )
+
   return (
     <div data-help-scope="files" className="flex h-full min-h-0 flex-col">
       <PanelHeader
-        hideTitle
-        title={t("panels.files")}
+        title={headerTitle}
         actions={
           <div className="flex shrink-0 items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-7 text-muted-foreground hover:bg-accent hover:text-white"
-              title={t("filesPanel.create")}
-              onClick={handleNewButtonClick}
-            >
-              <FilePlus className="size-3.5" />
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+            {favoritesEnabled && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7 text-muted-foreground hover:bg-accent hover:text-white"
+                // The button names where it goes: the bookmarks, or back to the files.
+                title={
+                  panelView === "favorites"
+                    ? t("filesPanel.viewFiles")
+                    : t("filesPanel.viewFavorites")
+                }
+                aria-label={
+                  panelView === "favorites"
+                    ? t("filesPanel.viewFiles")
+                    : t("filesPanel.viewFavorites")
+                }
+                onClick={() => toggleView("favorites")}
+              >
+                {panelView === "favorites" ? (
+                  <FolderTree className="size-3.5" />
+                ) : (
+                  <Star className="size-3.5" />
+                )}
+              </Button>
+            )}
+            {contributedViews.map((view) => {
+              const isActive = panelView === view.id
+              const label = t(
+                isActive ? (view.closeLabelKey ?? "filesPanel.viewFiles") : view.openLabelKey,
+              )
+              const Icon = view.icon
+              return (
                 <Button
+                  key={view.id}
                   variant="ghost"
                   size="icon"
                   className="size-7 text-muted-foreground hover:bg-accent hover:text-white"
-                  title={t("filesPanel.sortOrder")}
+                  title={label}
+                  aria-label={label}
+                  onClick={() => toggleView(view.id)}
                 >
-                  <ArrowDownUp className="size-3.5" />
+                  {isActive ? <FolderTree className="size-3.5" /> : <Icon className="size-3.5" />}
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                className="w-80 border-border bg-popover text-foreground"
-              >
-                {TREE_SORT_OPTIONS.map(({ key, direction, labelKey, icon: Icon }, index) => (
-                  <React.Fragment key={`${key}:${direction}`}>
-                    {index > 0 && index % 2 === 0 && (
-                      <DropdownMenuSeparator className="bg-accent" />
-                    )}
-                    <DropdownMenuItem
-                      className="relative flex items-start gap-2 pr-9 text-[13px] whitespace-normal break-words focus:bg-accent focus:text-white"
-                      onSelect={() => {
-                        setSortSelection({ key, direction })
-                      }}
-                    >
-                      <Icon className="size-3.5 text-muted-foreground" />
-                      <span className="flex-1">{t(labelKey)}</span>
-                      {sortKey === key && sortDirection === direction && (
-                        <Check className="absolute right-2 size-3.5 text-primary" />
-                      )}
-                    </DropdownMenuItem>
-                  </React.Fragment>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="relative size-7 text-muted-foreground hover:bg-accent hover:text-white"
-                  title={t("filesPanel.filter")}
-                  aria-label={t("filesPanel.filter")}
-                >
-                  <ListFilter className="size-3.5" />
-                  {activeKinds.size > 0 && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute right-1 top-1 size-1.5 rounded-full bg-primary"
-                    />
-                  )}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                className="w-56 border-border bg-popover text-foreground"
-              >
-                {availableKinds.map((kind) => {
-                  const { key, icon: Icon } = TYPE_FILTER_LABELS[kind]
-                  const checked = activeKinds.has(kind)
-                  return (
-                    <DropdownMenuItem
-                      key={kind}
-                      className="relative flex items-center gap-2 pr-8 text-[13px] focus:bg-accent focus:text-white"
-                      // Several kinds can be chosen in a row, so the menu stays open.
-                      onSelect={(event) => {
-                        event.preventDefault()
-                        setTypeFilter((current) =>
-                          current.includes(kind)
-                            ? current.filter((entry) => entry !== kind)
-                            : [...current, kind],
-                        )
-                      }}
-                    >
-                      <Icon className="size-3.5 text-muted-foreground" />
-                      <span className="flex-1">{t(key)}</span>
-                      {checked && <Check className="absolute right-2 size-3.5 text-primary" />}
-                    </DropdownMenuItem>
-                  )
-                })}
-                {activeKinds.size > 0 && (
-                  <>
-                    <DropdownMenuSeparator className="bg-accent" />
-                    <DropdownMenuItem
-                      className="text-[13px] focus:bg-accent focus:text-white"
-                      onSelect={() => setTypeFilter([])}
-                    >
-                      {t("filesPanel.filterReset")}
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+              )
+            })}
             <Button
               variant="ghost"
               size="icon"
               className={`size-7 hover:bg-accent hover:text-white ${
-                autoReveal ? "bg-accent text-primary" : "text-muted-foreground"
+                settingsOpen ? "bg-accent text-primary" : "text-muted-foreground"
               }`}
-              title={t(autoReveal ? "filesPanel.autoRevealOn" : "filesPanel.autoRevealOff")}
-              aria-label={t("filesPanel.autoReveal")}
-              aria-pressed={autoReveal}
-              onClick={handleToggleAutoReveal}
+              title={t("filesPanel.settings")}
+              aria-label={t("filesPanel.settings")}
+              aria-pressed={settingsOpen}
+              onClick={() => setSettingsOpen(!settingsOpen)}
             >
-              <LocateFixed className="size-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-7 text-muted-foreground hover:bg-accent hover:text-white"
-              title={allOpen ? t("filesPanel.collapseAll") : t("filesPanel.expandAll")}
-              onClick={handleToggleFolders}
-            >
-              {allOpen ? (
-                <ChevronsDownUp className="size-3.5" />
-              ) : (
-                <ChevronsUpDown className="size-3.5" />
-              )}
+              <Settings2 className="size-3.5" />
             </Button>
           </div>
         }
       />
-      <PanelSearch
-        value={query}
-        onChange={(value) => {
-          if (reveal) useCreativeNavStore.setState({ revealedWorkshop: null })
-          setSearch(value)
-        }}
-        ariaLabel={t("filesPanel.search")}
-        placeholder={t("filesPanel.search")}
-      />
-      {showFavorites && (
-        <>
-          <FavoritesSection
-            items={favoriteItems}
-            selectedId={selectedId}
-            onSelect={onSelect}
-            onOpenInNewTab={onOpenInNewTab}
-            onToggleFavorite={onToggleFavorite}
-          />
-          <PanelSectionHeading title={t("filesPanel.sectionFiles")} />
-        </>
+      {settingsOpen && (
+        <PanelSettingsView
+          available={availableSections}
+          titles={sectionTitles}
+          onClose={() => setSettingsOpen(false)}
+        />
       )}
-      <ContextMenu>
-        <ContextMenuTrigger asChild>
-          <div className="flex flex-1 min-h-0 flex-col">
-            {/* SidebarTree owns its own scroll container for virtualizer access */}
-            <div ref={treeDropRef} className="flex-1 min-h-0">
-              {visibleTreeItems.length === 0 ? (
-                <p className="px-4 py-3 text-[12px] text-muted-foreground">
-                  {query.trim() ? t("filesPanel.noResults") : t("filesPanel.empty")}
-                </p>
-              ) : (
-                <SidebarTree
-                  items={visibleTreeItems}
-                  selectedId={reveal?.folderId ?? selectedId}
-                  onSelect={(id) => {
-                    if (reveal) useCreativeNavStore.setState({ revealedWorkshop: null })
-                    onSelect(id)
-                  }}
-                  onRename={onRename}
-                  onDelete={onDelete}
-                  onDeleteMany={onDeleteMany}
-                  onNewFile={onNewFile}
-                  onNewFolder={onNewFolder}
-                  onNewSketch={onNewSketch}
-                  onNewDatabase={onNewDatabase ? handleNewDatabaseClick : undefined}
-                  onAttachCanvas={onAttachCanvas}
-                  onAttachSketch={onAttachSketch}
-                  onOpenInNewTab={onOpenInNewTab}
-                  onOpenSplitRight={onOpenSplitRight}
-                  onOpenSplitDown={onOpenSplitDown}
-                  onOpenInNewWindow={onOpenInNewWindow}
-                  onCloneFile={onCloneFile}
-                  onConvertFolderToNote={onConvertFolderToNote}
-                  onOpenInExplorer={onOpenInExplorer}
-                  onMoveItem={onMoveItem}
-                  onReorderItems={sortKey === "manual" ? handleReorderItems : undefined}
-                  onSetIcon={onSetIcon}
-                  triggerRenameId={triggerRenameId}
-                  favorites={favorites}
-                  onToggleFavorite={onToggleFavorite}
-                  onAttachLayer={onAttachLayer}
-                  supernotesEnabled={supernotesEnabled}
-                  canCreateDatabaseLayer={canCreateDatabaseLayer}
-                  linkedLayersByDoc={linkedLayersByDoc}
-                  canvasEnabled={canvasEnabled}
-                  sketchEnabled={sketchEnabled}
-                  autoReveal={autoReveal || Boolean(reveal)}
-                />
-              )}
-            </div>
-
-            <div className="shrink-0 p-3">
-              <Button
-                data-help-target="create"
-                className="w-full gap-2 border border-foreground/10 bg-foreground/10 font-medium text-foreground shadow-sm hover:bg-foreground/15 hover:shadow-md active:shadow-sm focus-visible:ring-1 focus-visible:ring-foreground/20"
-                whileTap={{ y: 1, scale: 0.99 }}
-                onClick={handleNewButtonClick}
-              >
-                <FilePlus className="size-4" />
-                {t("filesPanel.create")}
-              </Button>
-              {workspaceSwitcher && (
-                <div className="mt-2" data-workspace-switcher="">
-                  {workspaceSwitcher}
-                </div>
-              )}
-            </div>
-          </div>
-        </ContextMenuTrigger>
-        <ContextMenuContent className="w-72 border-border bg-popover text-foreground">
-          <ContextMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
-            onSelect={() => {
-              if (!vault) onOpenVault()
-              else window.setTimeout(() => void onNewFile?.(null), 80)
-            }}
-          >
-            <FileText className="size-3.5 text-muted-foreground" />
-            {t("filesPanel.newNote")}
-          </ContextMenuItem>
-          {templatesEnabled && (
-            <ContextMenuItem
-              className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
-              onSelect={() => {
-                if (!vault) onOpenVault()
-                else window.setTimeout(() => showTemplateDialog(null), 80)
-              }}
-            >
-              <Files className="size-3.5 text-muted-foreground" />
-              {t("filesPanel.newFromTemplate")}
-            </ContextMenuItem>
-          )}
-          <ContextMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
-            onSelect={() => {
-              if (!vault) onOpenVault()
-              else onNewFolder?.(null)
-            }}
-          >
-            <FolderPlus className="size-3.5 text-muted-foreground" />
-            {t("filesPanel.newFolder")}
-          </ContextMenuItem>
-          {canvasEnabled && (
-            <ContextMenuItem
-              className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
-              onSelect={() => {
-                if (!vault) onOpenVault()
-                else onNewCanvas?.(null)
-              }}
-            >
-              <LayoutGrid className="size-3.5 text-muted-foreground" />
-              {t("filesPanel.newCanvas")}
-            </ContextMenuItem>
-          )}
-          {sketchEnabled && (
-            <ContextMenuItem
-              className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
-              onSelect={() => {
-                if (!vault) onOpenVault()
-                else onNewSketch?.(null)
-              }}
-            >
-              <PenLine className="size-3.5 text-muted-foreground" />
-              {t("filesPanel.newSketch")}
-            </ContextMenuItem>
-          )}
-          <ContextMenuItem
-            disabled={!canCreateDatabase}
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white disabled:opacity-50"
-            onSelect={() => handleNewDatabaseClick()}
-          >
-            <Database className="size-3.5" />
-            {t("filesPanel.database")}
-          </ContextMenuItem>
-          <ContextMenuSeparator />
-          <ContextMenuSub>
-            <ContextMenuSubTrigger className="gap-2 text-[13px]">
-              <ArrowDownUp className="size-3.5 text-muted-foreground" />
-              {t("filesPanel.sortOrder")}
-            </ContextMenuSubTrigger>
-            <ContextMenuSubContent className="w-80 border-border bg-popover text-foreground">
-              <ContextMenuRadioGroup
-                value={`${sortKey}:${sortDirection}`}
-                onValueChange={(value) => {
-                  const option = TREE_SORT_OPTIONS.find(
-                    ({ key, direction }) => `${key}:${direction}` === value,
-                  )
-                  if (option) setSortSelection({ key: option.key, direction: option.direction })
-                }}
-              >
-                {TREE_SORT_OPTIONS.map(({ key, direction, labelKey, icon: Icon }, index) => (
-                  <React.Fragment key={`${key}:${direction}`}>
-                    {index > 0 && index % 2 === 0 && <ContextMenuSeparator />}
-                    <ContextMenuRadioItem
-                      value={`${key}:${direction}`}
-                      className="items-start text-[13px] whitespace-normal break-words"
+      {/* Hidden, not unmounted, behind the settings: the tree and the workshop keep their state. */}
+      <div className={settingsOpen ? "hidden" : "contents"}>
+        <PanelSearch
+          value={query}
+          onChange={(value) => {
+            if (reveal) moduleHost.treeDecorations.clearRevealTarget(vault)
+            setSearch(value)
+          }}
+          ariaLabel={t("filesPanel.search")}
+          placeholder={t("filesPanel.search")}
+          trailing={
+            panelView === "tree" ? (
+              // The tree's tools, beside the search they work with: one menu for how the tree is
+              // shown. Its dot says the tree is not shown whole or in the usual order. "Create" is in
+              // the window's header, above this panel.
+              <div className="flex shrink-0 items-center gap-0.5">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="relative size-7 text-muted-foreground hover:bg-accent hover:text-white"
+                      title={t("filesPanel.viewOptions")}
+                      aria-label={t("filesPanel.viewOptions")}
                     >
-                      <Icon className="size-3.5 text-muted-foreground" />
-                      {t(labelKey)}
-                    </ContextMenuRadioItem>
-                  </React.Fragment>
-                ))}
-              </ContextMenuRadioGroup>
-            </ContextMenuSubContent>
-          </ContextMenuSub>
-          <ContextMenuSub>
-            <ContextMenuSubTrigger className="gap-2 text-[13px]">
-              <ListFilter className="size-3.5 text-muted-foreground" />
-              {t("filesPanel.filter")}
-            </ContextMenuSubTrigger>
-            <ContextMenuSubContent className="w-56 border-border bg-popover text-foreground">
-              {availableKinds.map((kind) => {
-                const { key, icon: Icon } = TYPE_FILTER_LABELS[kind]
-                return (
-                  <ContextMenuCheckboxItem
-                    key={kind}
-                    checked={activeKinds.has(kind)}
-                    indicatorPosition="right"
-                    className="text-[13px]"
-                    onSelect={(event) => event.preventDefault()}
-                    onCheckedChange={(checked) => {
-                      setTypeFilter((current) =>
-                        checked
-                          ? [...current.filter((entry) => entry !== kind), kind]
-                          : current.filter((entry) => entry !== kind),
-                      )
-                    }}
+                      <ListFilter className="size-3.5" />
+                      {(activeKinds.size > 0 || sortKey !== "name" || sortDirection !== "asc") && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute right-1 top-1 size-1.5 rounded-full bg-primary"
+                        />
+                      )}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-64 border-border bg-popover text-foreground"
                   >
-                    <Icon className="size-3.5 text-muted-foreground" />
-                    {t(key)}
-                  </ContextMenuCheckboxItem>
-                )
-              })}
-              {activeKinds.size > 0 && (
-                <>
-                  <ContextMenuSeparator />
-                  <ContextMenuItem className="text-[13px]" onSelect={() => setTypeFilter([])}>
-                    {t("filesPanel.filterReset")}
-                  </ContextMenuItem>
-                </>
-              )}
-            </ContextMenuSubContent>
-          </ContextMenuSub>
-          <ContextMenuCheckboxItem
-            checked={autoReveal}
-            indicatorPosition="right"
-            className="text-[13px]"
-            onCheckedChange={handleToggleAutoReveal}
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger className="gap-2 text-[13px]">
+                        <ArrowDownUp className="size-3.5 text-muted-foreground" />
+                        {t("filesPanel.sortOrder")}
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent className="w-72 border-border bg-popover text-foreground">
+                        {TREE_SORT_OPTIONS.map(
+                          ({ key, direction, labelKey, icon: Icon }, index) => (
+                            <React.Fragment key={`${key}:${direction}`}>
+                              {index > 0 && index % 2 === 0 && (
+                                <DropdownMenuSeparator className="bg-accent" />
+                              )}
+                              <DropdownMenuItem
+                                className="relative flex items-start gap-2 pr-9 text-[13px] whitespace-normal break-words focus:bg-accent focus:text-white"
+                                onSelect={() => setSortSelection({ key, direction })}
+                              >
+                                <Icon className="size-3.5 text-muted-foreground" />
+                                <span className="flex-1">{t(labelKey)}</span>
+                                {sortKey === key && sortDirection === direction && (
+                                  <Check className="absolute right-2 size-3.5 text-primary" />
+                                )}
+                              </DropdownMenuItem>
+                            </React.Fragment>
+                          ),
+                        )}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger className="gap-2 text-[13px]">
+                        <ListFilter className="size-3.5 text-muted-foreground" />
+                        <span className="flex-1">{t("filesPanel.filter")}</span>
+                        {activeKinds.size > 0 && (
+                          <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+                        )}
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent className="w-56 border-border bg-popover text-foreground">
+                        {availableKinds.map((kind) => {
+                          const { key, icon: Icon } = TYPE_FILTER_LABELS[kind]
+                          const checked = activeKinds.has(kind)
+                          return (
+                            <DropdownMenuItem
+                              key={kind}
+                              className="relative flex items-center gap-2 pr-8 text-[13px] focus:bg-accent focus:text-white"
+                              // Several kinds can be chosen in a row, so the menu stays open.
+                              onSelect={(event) => {
+                                event.preventDefault()
+                                setTypeFilter((current) =>
+                                  current.includes(kind)
+                                    ? current.filter((entry) => entry !== kind)
+                                    : [...current, kind],
+                                )
+                              }}
+                            >
+                              <Icon className="size-3.5 text-muted-foreground" />
+                              <span className="flex-1">{t(key)}</span>
+                              {checked && (
+                                <Check className="absolute right-2 size-3.5 text-primary" />
+                              )}
+                            </DropdownMenuItem>
+                          )
+                        })}
+                        {activeKinds.size > 0 && (
+                          <>
+                            <DropdownMenuSeparator className="bg-accent" />
+                            <DropdownMenuItem
+                              className="text-[13px] focus:bg-accent focus:text-white"
+                              onSelect={() => setTypeFilter([])}
+                            >
+                              {t("filesPanel.filterReset")}
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    <DropdownMenuSeparator className="bg-accent" />
+                    <DropdownMenuCheckboxItem
+                      className="text-[13px]"
+                      checked={autoReveal}
+                      onSelect={(event) => event.preventDefault()}
+                      onCheckedChange={handleToggleAutoReveal}
+                    >
+                      {t("filesPanel.autoReveal")}
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuItem className="gap-2 text-[13px]" onSelect={handleToggleFolders}>
+                      {allOpen ? (
+                        <ChevronsDownUp className="size-3.5 text-muted-foreground" />
+                      ) : (
+                        <ChevronsUpDown className="size-3.5 text-muted-foreground" />
+                      )}
+                      {allOpen ? t("filesPanel.collapseAll") : t("filesPanel.expandAll")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ) : undefined
+          }
+        />
+        {panelView === "favorites" && (
+          <div className="flex min-h-0 flex-1 flex-col">
+            {favoriteRoots.length === 0 ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
+                <Star className="size-8 text-muted-foreground" />
+                <p className="text-[12px] text-muted-foreground">
+                  {query.trim() ? t("favoritesPanel.noResults") : t("favoritesPanel.empty")}
+                </p>
+                {!query.trim() && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {t("favoritesPanel.emptyHint")}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <SidebarTree
+                items={favoriteRoots}
+                selectedId={selectedId}
+                onSelect={handleTreeSelect}
+                onRename={onRename}
+                onDelete={onDelete}
+                onDeleteMany={onDeleteMany}
+                onNewFile={onNewFile}
+                onNewFolder={onNewFolder}
+                onOpenInNewTab={onOpenInNewTab}
+                onOpenSplitRight={onOpenSplitRight}
+                onOpenSplitDown={onOpenSplitDown}
+                onOpenInNewWindow={onOpenInNewWindow}
+                onOpenInExplorer={onOpenInExplorer}
+                onSetIcon={onSetIcon}
+                favorites={favorites}
+                onToggleFavorite={onToggleFavorite}
+                canvasEnabled={canvasEnabled}
+                sketchEnabled={sketchEnabled}
+              />
+            )}
+          </div>
+        )}
+        {activeContributedView && activeContributedView.render(props)}
+        {/* Hidden, not unmounted, behind another view: the tree keeps its folds and scroll. */}
+        <div className={panelView === "tree" ? "relative min-h-0 flex-1" : "hidden"}>
+          {/* One scroll for every section: bookmarks and files flow as one long list, none
+              scrolls inside itself. */}
+          <div
+            ref={setSectionsArea}
+            className="amby-tree-scroll flex h-full min-h-0 flex-col overflow-y-auto"
           >
-            <LocateFixed className="size-3.5 text-muted-foreground" />
-            {t("filesPanel.autoReveal")}
-          </ContextMenuCheckboxItem>
-          <ContextMenuSeparator />
-          <ContextMenuItem
-            disabled={!vault || treeItems.length === 0}
-            className="text-[13px]"
-            onSelect={() => setTreeExpanded(treeItems, true)}
-          >
-            <ChevronsUpDown className="size-3.5 text-muted-foreground" />
-            {t("filesPanel.expandAll")}
-          </ContextMenuItem>
-          <ContextMenuItem
-            disabled={!vault || treeItems.length === 0}
-            className="text-[13px]"
-            onSelect={() => setTreeExpanded(treeItems, false)}
-          >
-            <ChevronsDownUp className="size-3.5 text-muted-foreground" />
-            {t("filesPanel.collapseAll")}
-          </ContextMenuItem>
-          {vault && onOpenInExplorer && (
-            <>
-              <ContextMenuSeparator />
-              <ContextMenuItem className="text-[13px]" onSelect={() => onOpenInExplorer(vault)}>
-                <FolderOpen className="size-3.5 text-muted-foreground" />
-                {t("tree.showInExplorer", { place: fileManagerPlace() })}
-              </ContextMenuItem>
-            </>
+            {shownSections.map((id) => (
+              <PanelSectionFrameContext.Provider key={id} value={frameFor(id)}>
+                {id === "favorites" ? (
+                  <FavoritesSection
+                    items={favoriteItems}
+                    selectedId={selectedId}
+                    onSelect={onSelect}
+                    onOpenInNewTab={onOpenInNewTab}
+                    onToggleFavorite={onToggleFavorite}
+                  />
+                ) : (
+                  <>
+                    {shownSections.length > 1 && (
+                      <PanelSectionHeading
+                        title={t("filesPanel.sectionFiles")}
+                        open={filesExpanded}
+                        onToggle={toggleFilesOpen}
+                      />
+                    )}
+                    <ContextMenu>
+                      <ContextMenuTrigger asChild>
+                        <div
+                          // The tree takes the height of its rows; the column around it scrolls.
+                          className="flex shrink-0 flex-col"
+                        >
+                          <div className={filesExpanded ? undefined : "hidden"}>
+                            {visibleTreeItems.length === 0 ? (
+                              <p className="px-4 py-3 text-[12px] text-muted-foreground">
+                                {query.trim() ? t("filesPanel.noResults") : t("filesPanel.empty")}
+                              </p>
+                            ) : (
+                              <div>
+                                <SidebarTree
+                                  items={visibleTreeItems}
+                                  selectedId={reveal?.folderId ?? selectedId}
+                                  onSelect={handleTreeSelect}
+                                  onRename={onRename}
+                                  onDelete={onDelete}
+                                  onDeleteMany={onDeleteMany}
+                                  onNewFile={onNewFile}
+                                  onNewFolder={onNewFolder}
+                                  onNewSketch={onNewSketch}
+                                  onNewDatabase={onNewDatabase ? handleNewDatabaseClick : undefined}
+                                  onAttachCanvas={onAttachCanvas}
+                                  onAttachSketch={onAttachSketch}
+                                  onOpenInNewTab={onOpenInNewTab}
+                                  onOpenSplitRight={onOpenSplitRight}
+                                  onOpenSplitDown={onOpenSplitDown}
+                                  onOpenInNewWindow={onOpenInNewWindow}
+                                  onCloneFile={onCloneFile}
+                                  onConvertFolderToNote={onConvertFolderToNote}
+                                  onOpenInExplorer={onOpenInExplorer}
+                                  onMoveItem={onMoveItem}
+                                  onReorderItems={
+                                    sortKey === "manual" ? handleReorderItems : undefined
+                                  }
+                                  onSetIcon={onSetIcon}
+                                  triggerRenameId={triggerRenameId}
+                                  favorites={favorites}
+                                  onToggleFavorite={onToggleFavorite}
+                                  onAttachLayer={onAttachLayer}
+                                  supernotesEnabled={supernotesEnabled}
+                                  canCreateDatabaseLayer={canCreateDatabaseLayer}
+                                  linkedLayersByDoc={linkedLayersByDoc}
+                                  canvasEnabled={canvasEnabled}
+                                  sketchEnabled={sketchEnabled}
+                                  autoReveal={autoReveal || Boolean(reveal)}
+                                  scrollElement={sectionsScroller}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </ContextMenuTrigger>
+                      <ContextMenuContent className="w-72 border-border bg-popover text-foreground">
+                        <ContextMenuItem
+                          className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                          onSelect={() => {
+                            if (!vault) onOpenVault()
+                            else window.setTimeout(() => void onNewFile?.(null), 80)
+                          }}
+                        >
+                          <FileText className="size-3.5 text-muted-foreground" />
+                          {t("filesPanel.newNote")}
+                        </ContextMenuItem>
+                        {templatesEnabled && (
+                          <ContextMenuItem
+                            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                            onSelect={() => {
+                              if (!vault) onOpenVault()
+                              else window.setTimeout(() => showTemplateDialog(null), 80)
+                            }}
+                          >
+                            <Files className="size-3.5 text-muted-foreground" />
+                            {t("filesPanel.newFromTemplate")}
+                          </ContextMenuItem>
+                        )}
+                        <ContextMenuItem
+                          className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                          onSelect={() => {
+                            if (!vault) onOpenVault()
+                            else onNewFolder?.(null)
+                          }}
+                        >
+                          <FolderPlus className="size-3.5 text-muted-foreground" />
+                          {t("filesPanel.newFolder")}
+                        </ContextMenuItem>
+                        {canvasEnabled && (
+                          <ContextMenuItem
+                            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                            onSelect={() => {
+                              if (!vault) onOpenVault()
+                              else onNewCanvas?.(null)
+                            }}
+                          >
+                            <LayoutGrid className="size-3.5 text-muted-foreground" />
+                            {t("filesPanel.newCanvas")}
+                          </ContextMenuItem>
+                        )}
+                        {sketchEnabled && (
+                          <ContextMenuItem
+                            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                            onSelect={() => {
+                              if (!vault) onOpenVault()
+                              else onNewSketch?.(null)
+                            }}
+                          >
+                            <PenLine className="size-3.5 text-muted-foreground" />
+                            {t("filesPanel.newSketch")}
+                          </ContextMenuItem>
+                        )}
+                        <ContextMenuItem
+                          disabled={!canCreateDatabase}
+                          className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white disabled:opacity-50"
+                          onSelect={() => handleNewDatabaseClick()}
+                        >
+                          <Database className="size-3.5" />
+                          {t("filesPanel.database")}
+                        </ContextMenuItem>
+                        <ContextMenuSeparator />
+                        <ContextMenuSub>
+                          <ContextMenuSubTrigger className="gap-2 text-[13px]">
+                            <ArrowDownUp className="size-3.5 text-muted-foreground" />
+                            {t("filesPanel.sortOrder")}
+                          </ContextMenuSubTrigger>
+                          <ContextMenuSubContent className="w-80 border-border bg-popover text-foreground">
+                            <ContextMenuRadioGroup
+                              value={`${sortKey}:${sortDirection}`}
+                              onValueChange={(value) => {
+                                const option = TREE_SORT_OPTIONS.find(
+                                  ({ key, direction }) => `${key}:${direction}` === value,
+                                )
+                                if (option)
+                                  setSortSelection({
+                                    key: option.key,
+                                    direction: option.direction,
+                                  })
+                              }}
+                            >
+                              {TREE_SORT_OPTIONS.map(
+                                ({ key, direction, labelKey, icon: Icon }, index) => (
+                                  <React.Fragment key={`${key}:${direction}`}>
+                                    {index > 0 && index % 2 === 0 && <ContextMenuSeparator />}
+                                    <ContextMenuRadioItem
+                                      value={`${key}:${direction}`}
+                                      className="items-start text-[13px] whitespace-normal break-words"
+                                    >
+                                      <Icon className="size-3.5 text-muted-foreground" />
+                                      {t(labelKey)}
+                                    </ContextMenuRadioItem>
+                                  </React.Fragment>
+                                ),
+                              )}
+                            </ContextMenuRadioGroup>
+                          </ContextMenuSubContent>
+                        </ContextMenuSub>
+                        <ContextMenuSub>
+                          <ContextMenuSubTrigger className="gap-2 text-[13px]">
+                            <ListFilter className="size-3.5 text-muted-foreground" />
+                            {t("filesPanel.filter")}
+                          </ContextMenuSubTrigger>
+                          <ContextMenuSubContent className="w-56 border-border bg-popover text-foreground">
+                            {availableKinds.map((kind) => {
+                              const { key, icon: Icon } = TYPE_FILTER_LABELS[kind]
+                              return (
+                                <ContextMenuCheckboxItem
+                                  key={kind}
+                                  checked={activeKinds.has(kind)}
+                                  indicatorPosition="right"
+                                  className="text-[13px]"
+                                  onSelect={(event) => event.preventDefault()}
+                                  onCheckedChange={(checked) => {
+                                    setTypeFilter((current) =>
+                                      checked
+                                        ? [...current.filter((entry) => entry !== kind), kind]
+                                        : current.filter((entry) => entry !== kind),
+                                    )
+                                  }}
+                                >
+                                  <Icon className="size-3.5 text-muted-foreground" />
+                                  {t(key)}
+                                </ContextMenuCheckboxItem>
+                              )
+                            })}
+                            {activeKinds.size > 0 && (
+                              <>
+                                <ContextMenuSeparator />
+                                <ContextMenuItem
+                                  className="text-[13px]"
+                                  onSelect={() => setTypeFilter([])}
+                                >
+                                  {t("filesPanel.filterReset")}
+                                </ContextMenuItem>
+                              </>
+                            )}
+                          </ContextMenuSubContent>
+                        </ContextMenuSub>
+                        <ContextMenuCheckboxItem
+                          checked={autoReveal}
+                          indicatorPosition="right"
+                          className="text-[13px]"
+                          onCheckedChange={handleToggleAutoReveal}
+                        >
+                          <LocateFixed className="size-3.5 text-muted-foreground" />
+                          {t("filesPanel.autoReveal")}
+                        </ContextMenuCheckboxItem>
+                        <ContextMenuSeparator />
+                        <ContextMenuItem
+                          disabled={!vault || treeItems.length === 0}
+                          className="text-[13px]"
+                          onSelect={() => setTreeExpanded(treeItems, true)}
+                        >
+                          <ChevronsUpDown className="size-3.5 text-muted-foreground" />
+                          {t("filesPanel.expandAll")}
+                        </ContextMenuItem>
+                        <ContextMenuItem
+                          disabled={!vault || treeItems.length === 0}
+                          className="text-[13px]"
+                          onSelect={() => setTreeExpanded(treeItems, false)}
+                        >
+                          <ChevronsDownUp className="size-3.5 text-muted-foreground" />
+                          {t("filesPanel.collapseAll")}
+                        </ContextMenuItem>
+                        {vault && onOpenInExplorer && (
+                          <>
+                            <ContextMenuSeparator />
+                            <ContextMenuItem
+                              className="text-[13px]"
+                              onSelect={() => onOpenInExplorer(vault)}
+                            >
+                              <FolderOpen className="size-3.5 text-muted-foreground" />
+                              {t("tree.showInExplorer", { place: fileManagerPlace() })}
+                            </ContextMenuItem>
+                          </>
+                        )}
+                      </ContextMenuContent>
+                    </ContextMenu>
+                  </>
+                )}
+              </PanelSectionFrameContext.Provider>
+            ))}
+            {/* Empty room under the last section: a drop there lands in the vault root. */}
+            <div
+              aria-hidden="true"
+              className="min-h-3 flex-1"
+              data-drag-target={ROOT_DROP_TARGET}
+            />
+          </div>
+          <TreeScrollbar scrollRef={sectionsAreaRef} />
+          <TreeMessage />
+          {sectionDrag && (
+            <div className="absolute inset-0 z-20 bg-[var(--panel-bg)]">
+              <StackRows
+                order={shownSections}
+                rowHeight={sectionDrag.rowHeight}
+                drag={sectionDrag}
+                enterFromStart
+                renderRow={(id, dragged) => (
+                  <div
+                    style={treeRowInsetStyle()}
+                    className={`${panelSectionHeadingClassName} h-full rounded ${
+                      dragged ? "cursor-grabbing bg-accent text-foreground shadow-sm" : ""
+                    }`}
+                  >
+                    <span className="truncate">{sectionTitles[id]}</span>
+                  </div>
+                )}
+              />
+            </div>
           )}
-        </ContextMenuContent>
-      </ContextMenu>
+        </div>
+      </div>
+      {/* Pinned to the bottom however tall the sections above are. */}
+      {(createButtonShown || workspaceSwitcher) && (
+        <div className="mt-auto shrink-0 p-3">
+          {createButtonShown && (
+            <Button
+              data-help-target="create"
+              className="w-full gap-2 border border-foreground/10 bg-foreground/10 font-medium text-foreground shadow-sm hover:bg-foreground/15 hover:shadow-md active:shadow-sm focus-visible:ring-1 focus-visible:ring-foreground/20"
+              whileTap={{ y: 1, scale: 0.99 }}
+              onClick={handleNewButtonClick}
+            >
+              <SquarePen className="size-4" />
+              {t("filesPanel.create")}
+            </Button>
+          )}
+          {workspaceSwitcher && (
+            <div className={createButtonShown ? "mt-2" : undefined} data-workspace-switcher="">
+              {workspaceSwitcher}
+            </div>
+          )}
+        </div>
+      )}
 
       <NewItemModal
         open={newItemModalOpen}

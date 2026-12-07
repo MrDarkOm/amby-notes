@@ -10,12 +10,16 @@ import { useTranslation } from "react-i18next"
 import { motion } from "motion/react"
 import { ActivityBar } from "../activity-bar"
 import { PanelHost } from "../panel-host"
-import { GraphTabView, SurfaceSuspense } from "./lazy-surfaces"
+import { GraphTabView, LazyEditorFallback, SurfaceSuspense } from "./lazy-surfaces"
 import type { HelpContext } from "../help-modal"
 import type { SettingsNavigationTarget } from "../settings-navigation"
 import { FolderView } from "../folder-view"
 import type { TreeItem } from "../sidebar-tree"
-import { ModuleRequiredFallback } from "../editor/module-required-fallback"
+import {
+  CreativePluginRequiredFallback,
+  ModuleRequiredFallback,
+} from "../editor/module-required-fallback"
+import { useIsModuleFailed, useTabKind } from "@/lib/modules/host"
 import { motionTransitions } from "@/lib/motion-config"
 import { WorkspaceOverlays } from "./workspace-overlays"
 import { useTabsStore } from "../use-tabs-store"
@@ -37,9 +41,14 @@ interface WorkspaceFocusLayoutProps {
   handleForward: (key?: unknown) => Promise<void> | undefined
   canGoBack: boolean
   canGoForward: boolean
-  setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
+  setModuleEnabled: (
+    id: string,
+    enabled: boolean,
+    ctx: ModuleContext,
+    rememberInPreset?: boolean,
+  ) => Promise<boolean>
   creativeEnabled: boolean
-  renderCreativeProject: (targetTab?: Tab | null, paneId?: string) => React.JSX.Element | null
+  renderContributedTab: (targetTab?: Tab | null, paneId?: string) => React.ReactNode
   activeFolder: TreeItem | null
   handleNewFileIn: (
     parentId: string | null,
@@ -119,7 +128,7 @@ export function WorkspaceFocusLayout({
   canGoForward,
   setModuleEnabled,
   creativeEnabled,
-  renderCreativeProject,
+  renderContributedTab,
   activeFolder,
   handleNewFileIn,
   handleNewFolderIn,
@@ -155,6 +164,8 @@ export function WorkspaceFocusLayout({
   // What the layout shows depends on the active tab and the open vault; it reads them itself.
   const activeTab = useTabsStore((s) => s.tabs.find((tab) => tab.key === s.activeTabKey) ?? null)
   const vault = useVaultStore((s) => s.vault) ?? ""
+  const activeContributedTab = useTabKind(activeTab?.kind)
+  const creativeFailed = useIsModuleFailed("amby.creative")
   return (
     <div
       data-help-area="content"
@@ -198,23 +209,22 @@ export function WorkspaceFocusLayout({
             }}
           />
         )
+      ) : activeContributedTab && activeTab ? (
+        <SurfaceSuspense scope={activeTab.kind} resetKey={activeTab.fileId}>
+          <div
+            className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
+            style={{ boxShadow: "var(--note-surface-shadow)" }}
+          >
+            {renderContributedTab()}
+          </div>
+        </SurfaceSuspense>
       ) : activeTab?.kind === "creative" ? (
-        creativeEnabled ? (
-          <SurfaceSuspense scope="creative" resetKey={activeTab?.fileId}>
-            <div
-              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
-              style={{ boxShadow: "var(--note-surface-shadow)" }}
-            >
-              {renderCreativeProject()}
-            </div>
-          </SurfaceSuspense>
+        creativeEnabled && !creativeFailed ? (
+          <LazyEditorFallback />
         ) : (
-          <ModuleRequiredFallback
-            moduleId="amby.creative"
-            moduleName={t("creative.welcome.title", "Творческая мастерская")}
-            onEnableModule={() => {
-              void setModuleEnabled("creative", true, { vault })
-            }}
+          <CreativePluginRequiredFallback
+            vault={vault}
+            onEnableModule={() => setModuleEnabled("creative", true, { vault })}
           />
         )
       ) : activeFolder?.type === "folder" ? (

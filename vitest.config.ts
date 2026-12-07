@@ -1,9 +1,42 @@
 import { defineConfig } from "vitest/config"
 import path from "node:path"
 
+const DEV_CREATIVE_STUB_ID = "\0amby-dev-creative-vitest-stub"
+
 export default defineConfig({
+  plugins: [
+    {
+      name: "amby-dev-creative-vitest-stub",
+      resolveId(source) {
+        if (source === "virtual:amby-dev-creative") return DEV_CREATIVE_STUB_ID
+        return null
+      },
+      load(id) {
+        if (id === DEV_CREATIVE_STUB_ID) {
+          return "export const CREATIVE_MODULE_DEFINITION = null\n"
+        }
+        return null
+      },
+    },
+  ],
   resolve: {
-    alias: { "@": path.resolve(import.meta.dirname, "./src") },
+    alias: [
+      {
+        find: "@amby/plugin-api/testing",
+        replacement: path.resolve(
+          import.meta.dirname,
+          "./src/lib/modules/host/plugin-api-testing.ts",
+        ),
+      },
+      {
+        find: "@amby/plugin-api",
+        replacement: path.resolve(
+          import.meta.dirname,
+          "./src/lib/modules/host/plugin-api-runtime.ts",
+        ),
+      },
+      { find: "@", replacement: path.resolve(import.meta.dirname, "./src") },
+    ],
   },
   test: {
     environment: "node",
