@@ -1,18 +1,18 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
 import {
   ProjectOperationError,
+  useDatabaseStore,
   type DatabaseRow,
   type DatabaseSummary,
+  type PanelRenderProps,
   type ProjectCatalog,
-} from "@/lib/storage"
-import type { PanelRenderProps } from "../panel-registry"
-import { useDatabaseStore } from "../database/database-store"
+} from "@amby/plugin-api"
+import { projectFailure, selectedText } from "@amby/plugin-api/testing"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import { CreativePanel } from "./creative-panel"
 import { useCreativeNavStore } from "./creative-nav-store"
-import { selectedText } from "@/lib/test-utils/amby-select"
 import {
   catalog,
   project,
@@ -22,7 +22,6 @@ import {
 } from "./project-fixtures.test-support"
 import { useCreativeSettingsStore } from "./creative-settings-store"
 import { useProjectStore } from "./project-store"
-import { projectFailure } from "@/lib/test-utils/errors"
 
 const queryDatabase = vi.fn()
 const createDatabaseRow = vi.fn()
@@ -36,8 +35,8 @@ const listTextStats = vi.fn()
 const resolveDatabaseAssetPaths = vi.fn()
 const applyDatabaseValueBatch = vi.fn()
 
-vi.mock("@/lib/storage", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/storage")>()
+vi.mock("@amby/plugin-api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@amby/plugin-api")>()
   return {
     ...original,
     queryDatabase: (...args: unknown[]) => queryDatabase(...args),
@@ -261,7 +260,7 @@ const TEXT_ROWS = [...ROWS.db_text]
 
 describe("CreativePanel", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     localStorage.clear()
     queryDatabase
       .mockReset()

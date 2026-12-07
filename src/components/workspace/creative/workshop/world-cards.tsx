@@ -1,16 +1,20 @@
 import { sectionDisplayName } from "../project-labels"
 import { Database } from "lucide-react"
-import { useTranslation } from "react-i18next"
+import {
+  cn,
+  projectErrorText,
+  resolveGalleryPreview,
+  type DatabaseRow,
+  type WorkshopSectionSummary,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { sectionCreateLabel } from "../section-create-label"
-import type { DatabaseRow, WorkshopSectionSummary, WorkshopSummary } from "@/lib/storage"
-import { cn } from "@/lib/utils"
-import { resolveGalleryPreview } from "../../database/layouts/gallery-preview"
 import { sectionRoleIcon } from "../section-icons"
 import { PortraitDot } from "./portrait-dot"
 import { usePortraitResolvers } from "./use-portrait-resolvers"
 import { QuickCreate } from "./quick-create"
 import { initialsOf } from "./workshop-model"
-import { projectErrorText } from "@/lib/operation-errors"
 
 /** How many pages of a section its card lists before "all". */
 const CARD_ITEMS = 6
@@ -60,7 +64,7 @@ export function WorldCards({
    */
   createFor?: (card: WorldCard) => ((title: string) => Promise<void>) | null
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const resolverFor = usePortraitResolvers(vaultGeneration)
   const card = "rounded-2xl border border-border bg-card p-5"
   const heading = "text-sm font-semibold"

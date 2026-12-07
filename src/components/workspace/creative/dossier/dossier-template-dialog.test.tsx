@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import type { DatabasePropertySummary } from "@/lib/storage"
+import type { DatabasePropertySummary } from "@amby/plugin-api"
+import { setupCreativeTestI18n } from "../locales/test-setup.test-support"
 import { DossierTemplateDialog } from "./dossier-template-dialog"
 
 const storage = vi.hoisted(() => ({
@@ -10,8 +10,8 @@ const storage = vi.hoisted(() => ({
   updateDossierTemplate: vi.fn(),
   createDatabaseProperty: vi.fn(),
 }))
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   ...storage,
 }))
 
@@ -45,7 +45,7 @@ describe("DossierTemplateDialog", () => {
   const onSaved = vi.fn()
 
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     storage.getDossierTemplate.mockReset().mockResolvedValue(template())
     storage.updateDossierTemplate.mockReset().mockImplementation(async (request) => ({
       template: template({ dossier: request.dossier, manifestRevision: "rev-2" }),

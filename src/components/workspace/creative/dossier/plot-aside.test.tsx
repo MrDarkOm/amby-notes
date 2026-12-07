@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import type {
-  DatabaseNoteContext,
-  DatabaseRow,
-  NoteReference,
-  ProjectTextSummary,
-} from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
+import {
+  useDatabaseStore,
+  type DatabaseNoteContext,
+  type DatabaseRow,
+  type NoteReference,
+  type ProjectTextSummary,
+} from "@amby/plugin-api"
+import { setupCreativeTestI18n } from "../locales/test-setup.test-support"
 import { useCreativeNavStore } from "../creative-nav-store"
 import {
   catalog,
@@ -30,8 +30,8 @@ const storage = vi.hoisted(() => ({
   updateDatabaseRelationValue: vi.fn(),
   createWorkshopEntity: vi.fn(),
 }))
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   ...storage,
 }))
 
@@ -173,7 +173,7 @@ const useNote = (databaseId: string, noteId: string, title: string) =>
 
 describe("the plot beside a page of the text", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     resetRows()
     localStorage.clear()
     storage.updateDatabaseRelationValue.mockReset().mockResolvedValue({})
@@ -351,7 +351,7 @@ describe("the plot beside a page of the text", () => {
 
 describe("the plot on the page of an arc and of a character", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     resetRows()
     storage.getDatabaseNoteContext.mockReset()
     storage.listNoteReferences.mockReset().mockResolvedValue([])

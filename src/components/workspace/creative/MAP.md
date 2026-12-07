@@ -26,7 +26,7 @@ and arrive through [project-port.ts](../../../lib/storage/project-port.ts). The 
 | Words and last-change time of pages     | [use-text-stats.ts](use-text-stats.ts) (one read-only call)                                                    |
 | Create story, universe / section        | [create-project-dialog.tsx](create-project-dialog.tsx), [create-section-dialog.tsx](create-section-dialog.tsx) |
 | Text schema of a new story (levels)     | [text-schema-presets.ts](text-schema-presets.ts); chosen in `create-project-dialog.tsx`                        |
-| Names in the active language            | [project-labels.ts](project-labels.ts); `creative.*` keys of `locales/resources.ts`                            |
+| Names and translations                  | [project-labels.ts](project-labels.ts), [locales/](locales/)                                                   |
 | Errors, operation IDs                   | [project-errors.ts](../../../lib/project-errors.ts), [use-operation-id.ts](use-operation-id.ts)                |
 | Dossier of a world page                 | [dossier/](dossier/)                                                                                           |
 | File tree: icons, hiding                | [creative-tree-model.ts](creative-tree-model.ts), [use-creative-tree-items.ts](use-creative-tree-items.ts)     |
@@ -100,15 +100,13 @@ on a story, text levels (`updateTextLevels`) and the `status` property (`addText
 **Operation IDs.** One per intent: a retry reuses it, a changed request gets a new one.
 
 **Dossier.** [CreativeNoteProvider](dossier/creative-note-provider.tsx) resolves placement and
-enables shared tabs. `DossierFrame` provides [heading hints](../tiptap/heading-hints.ts), plot links
+enables shared tabs. `DossierFrame` provides heading hints via `@amby/plugin-api`, plot links
 (`plot-blocks.tsx`), and [the story-text plot](dossier/text-page-aside.tsx) via `usePlotBinding`.
 The header adds missing template sections through the [open editor](../editor/MAP.md).
 See [format §11](../../../../docs/creative-format.md), [name mentions](dossier/mention-model.ts)
 and [the template model](dossier/dossier-layout-model.ts).
 
-[fractional-index.ts](../../../lib/storage/fractional-index.ts) orders the pages of the text;
-[manuscript-compiler.ts](../../../lib/storage/manuscript-compiler.ts) turns the tree into one Markdown
-document by tree depth (it reads, it never writes; a page it cannot read stops it, naming the page).
+[fractional-index.ts](fractional-index.ts) orders text pages; [manuscript-compiler.ts](manuscript-compiler.ts) compiles the tree into one Markdown document (read-only). All host calls go through `@amby/plugin-api` (`@amby/plugin-api/testing` in tests).
 
 **Story desk.** `ProjectDesk`: a grid of widgets (Continue, Progress with "Compile manuscript", Chapters with the anchors
 "Ahead", Notes, the world), one layout for every story, arranged from the page ("Customize desk"): [desk/](desk/MAP.md).

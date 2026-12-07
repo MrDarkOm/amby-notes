@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import type { DatabaseRow, ProjectTextSummary } from "@/lib/storage"
-import { useDatabaseStore } from "../database/database-store"
+import { useDatabaseStore, type DatabaseRow, type ProjectTextSummary } from "@amby/plugin-api"
+import { databaseFailure, projectFailure } from "@amby/plugin-api/testing"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import { useCreativeNavStore } from "./creative-nav-store"
 import {
   storySummary,
@@ -11,14 +11,13 @@ import {
   workshopSummary,
 } from "./project-fixtures.test-support"
 import { ProjectDesk } from "./project-desk"
-import { databaseFailure, projectFailure } from "@/lib/test-utils/errors"
 
 const queryDatabase = vi.fn()
 const createWorkshopEntity = vi.fn()
 const updateDatabaseRelationValue = vi.fn()
 
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   queryDatabase: (...args: unknown[]) => queryDatabase(...args),
   createWorkshopEntity: (...args: unknown[]) => createWorkshopEntity(...args),
   updateDatabaseRelationValue: (...args: unknown[]) => updateDatabaseRelationValue(...args),
@@ -100,7 +99,7 @@ function mount(onOpenNote = vi.fn(), w = workshop()) {
 
 describe('the anchors of a story on its desk: marks on the pages and the strip "Ahead"', () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     ROWS = {
       db_text: [
         page("c1", "Глава первая", "a0", {

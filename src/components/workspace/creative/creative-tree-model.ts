@@ -1,6 +1,10 @@
-import type { ProjectCatalog, WorkshopSectionSummary, WorkshopSummary } from "@/lib/storage"
-import { makeIconValue } from "../icon-values"
-import type { TreeItem } from "../tree/tree-types"
+import {
+  makeIconValue,
+  type ProjectCatalog,
+  type TreeItem,
+  type WorkshopSectionSummary,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
 
 /** The icon takes the colour of its tree row, so it follows the theme like the built-in ones. */
 const CREATIVE_ICON_COLOR = "currentColor"

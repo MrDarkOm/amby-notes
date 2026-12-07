@@ -1,5 +1,4 @@
-import type { WorkshopSectionSummary } from "@/lib/storage"
-import type { TFunction } from "i18next"
+import type { TFunction, WorkshopSectionSummary } from "@amby/plugin-api"
 import type { TargetLabels } from "./project-tree-model"
 
 const STANDARD_STORYLINE_NAMES = new Set(["арки", "arcs", "сюжетные линии", "storylines"])

@@ -1,24 +1,22 @@
 import * as React from "react"
 import { Camera } from "lucide-react"
-import { useTranslation } from "react-i18next"
 import {
+  applyDatabaseValueBatch,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
-import {
-  applyDatabaseValueBatch,
+  GalleryCover,
   importDatabaseAsset,
+  NoticeLine,
   pickAssetFile,
+  projectErrorText,
+  type CoverResolver,
   type DatabaseNoteContext,
-} from "@/lib/storage"
-import { projectErrorText } from "@/lib/operation-errors"
-import { cn } from "@/lib/utils"
-import type { CoverResolver } from "../../database/layouts/cover-resolver"
-import { GalleryCover } from "../../database/layouts/gallery-cover"
-import type { GalleryPreview } from "../../database/layouts/gallery-preview"
+  type GalleryPreview,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { PortraitDot } from "../workshop/portrait-dot"
 import { initialsOf } from "../workshop/workshop-model"
 
@@ -42,7 +40,7 @@ export function PortraitControl({
   round: boolean
   locked?: boolean
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const property = context.properties.find((candidate) => candidate.propertyType === "files")

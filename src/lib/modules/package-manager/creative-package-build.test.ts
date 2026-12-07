@@ -5,6 +5,7 @@ import ts from "typescript"
 import { afterEach, describe, expect, it } from "vitest"
 import { pathToFileURL } from "node:url"
 import packageJson from "../../../../package.json"
+import i18n from "@/lib/i18n"
 import { SHARED_MODULES, installSharedModulesRegistry } from "../host/shared-modules"
 import { ModuleHost } from "../host/module-host"
 import { QuarantineManager, SafeModeState } from "../host/safe-mode"
@@ -103,7 +104,7 @@ describe("Creative Workshop package build", () => {
     expect(manifest.apiVersion).toBe(1)
     expect(manifest.version).toBe(packageJson.version)
     expect(manifest.minAppVersion).toBe(packageJson.version)
-    expect(manifest.maxAppVersion).toBe(packageJson.version)
+    expect(manifest.maxAppVersion).toBeUndefined()
     expect(manifest.entry).toBe("index.js")
 
     const repoManifest = JSON.parse(readFileSync(path.join(outDir, "manifest.json"), "utf8")) as {
@@ -120,10 +121,10 @@ describe("Creative Workshop package build", () => {
       id: "amby.creative",
       version: packageJson.version,
       minAppVersion: packageJson.version,
-      maxAppVersion: packageJson.version,
       apiVersion: 1,
       author: "Amby",
     })
+    expect(repoManifest.maxAppVersion).toBeUndefined()
     expect(repoManifest.description.length).toBeGreaterThan(0)
 
     const versionsJson = JSON.parse(
@@ -133,7 +134,7 @@ describe("Creative Workshop package build", () => {
 
     expect(validateApiCompatibility(manifest, packageJson.version).compatible).toBe(true)
     expect(validateApiCompatibility(manifest, "0.0.1").compatible).toBe(false)
-    expect(validateApiCompatibility(manifest, "99.0.0").compatible).toBe(false)
+    expect(validateApiCompatibility(manifest, "99.0.0").compatible).toBe(true)
 
     expect(await validateChecksums(raw.files, manifest.checksums)).toEqual({ valid: true })
     expect(await validateSignature(manifest, { keyId, publicKeyHex })).toBe(true)
@@ -178,6 +179,9 @@ describe("Creative Workshop package build", () => {
     visit(sf)
     expect(remainingImports).toEqual([])
     expect(sharedCalls.length).toBeGreaterThan(0)
+    expect(new Set(sharedCalls)).toEqual(
+      new Set(["@amby/plugin-api", "react", "react-dom", "react/jsx-runtime"]),
+    )
     for (const id of sharedCalls) {
       expect(id in SHARED_MODULES, `missing shared module in host registry: ${id}`).toBe(true)
     }
@@ -212,6 +216,10 @@ describe("Creative Workshop package build", () => {
     expect(await host.activateModule("amby.databases", "/vault")).toBe(true)
     expect(await host.activateModule("amby.creative", "/vault")).toBe(true)
 
+    expect(i18n.hasResourceBundle("ru", "amby.creative")).toBe(true)
+    expect(i18n.hasResourceBundle("en", "amby.creative")).toBe(true)
+    expect(i18n.t("amby.creative:panels.creative")).not.toBe("panels.creative")
+
     expect(host.commands.getCommand("creative")).toBeDefined()
     expect(host.panels.getPanel("creativeTree")).toBeDefined()
     expect(host.panels.getFilesViews().map((v) => v.id)).toContain("workshop")
@@ -226,6 +234,9 @@ describe("Creative Workshop package build", () => {
     expect(host.tasks.getActiveTasks().some((t) => t.moduleId === "amby.creative")).toBe(true)
 
     await host.deactivateModule("amby.creative")
+
+    expect(i18n.hasResourceBundle("ru", "amby.creative")).toBe(false)
+    expect(i18n.hasResourceBundle("en", "amby.creative")).toBe(false)
 
     expect(host.commands.getCommand("creative")).toBeUndefined()
     expect(host.panels.getPanel("creativeTree")).toBeUndefined()

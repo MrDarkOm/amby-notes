@@ -46,7 +46,7 @@ describe("Plugins settings", () => {
     expect(toggle.getAttribute("aria-checked")).toBe("false")
     fireEvent.click(toggle)
     await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"))
-    expect(screen.getByRole("combobox", { name: "Where to show the Studio" })).toBeTruthy()
+    expect(await screen.findByRole("combobox", { name: "Where to show the Studio" })).toBeTruthy()
     fireEvent.click(toggle)
     await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"))
     expect(change.mock.calls).toEqual([

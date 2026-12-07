@@ -1,24 +1,22 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import "@/lib/i18n"
-import i18n from "@/lib/i18n"
 import {
   ProjectOperationError,
   type CreatedStory,
   type CreatedWorkshopSectionResult,
   type WorkshopSummary,
-} from "@/lib/storage"
+} from "@amby/plugin-api"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import { CreateProjectDialog } from "./create-project-dialog"
 import { workshopSummary } from "./project-fixtures.test-support"
-import {} from "@/lib/test-utils/errors"
 
 const createStory = vi.hoisted(() => vi.fn())
 const createWorkshopSection = vi.hoisted(() => vi.fn())
 const createWorkshopEntity = vi.hoisted(() => vi.fn())
 
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   createStory,
   createWorkshopSection,
   createWorkshopEntity,
@@ -84,7 +82,7 @@ describe("CreateProjectDialog", () => {
     createStory.mockReset()
     createWorkshopSection.mockReset()
     createWorkshopEntity.mockReset()
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
   })
   afterEach(cleanup)
 
@@ -247,7 +245,7 @@ describe("CreateProjectDialog", () => {
   })
 
   it("sends the names of the base sections in the language that is active", async () => {
-    await i18n.changeLanguage("en")
+    await setupCreativeTestI18n("en")
     createStory.mockResolvedValue(createdStoryRes)
     mount()
     type("Saga")
@@ -343,7 +341,7 @@ describe("CreateProjectDialog", () => {
     })
 
     it("follows the language: the levels of a novel in English", async () => {
-      await i18n.changeLanguage("en")
+      await setupCreativeTestI18n("en")
       createStory.mockResolvedValue(createdStoryRes)
       mount()
       expect(screen.getByText("Levels: Book → Chapter → Scene")).toBeTruthy()

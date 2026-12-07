@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { DatabaseRow, NotebookCatalog, NoteReference, WorkshopSummary } from "@/lib/storage"
+import type { DatabaseRow, NotebookCatalog, NoteReference, WorkshopSummary } from "@amby/plugin-api"
 import fixture from "./real-workshop.fixture.json"
 import { buildNotebookTree, noteItemsOf, planNotebookDelete, type NoteItem } from "./notebook-model"
 import { orderStoryAnchors, pageMarks, pagesOf, readBindings } from "./plot-model"

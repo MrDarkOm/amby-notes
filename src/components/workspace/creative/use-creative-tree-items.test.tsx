@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { TreeItem } from "../tree/tree-types"
+import type { TreeItem } from "@amby/plugin-api"
 import { useCreativeNavStore } from "./creative-nav-store"
 import { useCreativeSettingsStore } from "./creative-settings-store"
 import { catalog, project } from "./project-fixtures.test-support"
 import { useProjectStore } from "./project-store"
 import { useCreativeTreeItems } from "./use-creative-tree-items"
 
-vi.mock("../app-config", () => ({
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   loadWorkspaceConfig: vi.fn(),
   saveWorkspaceConfigPatch: vi.fn(),
 }))

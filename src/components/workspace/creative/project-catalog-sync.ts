@@ -1,9 +1,15 @@
-import { listen } from "@tauri-apps/api/event"
-import i18n from "@/lib/i18n"
-import { adoptAsyncDisposer } from "@/lib/async-disposable"
-import { reportOperationError } from "@/lib/operation-errors"
-import { isTauri, listProjects, refreshProjects, type ProjectChangedPayload } from "@/lib/storage"
-import { useDatabaseStore } from "../database/database-store"
+import {
+  adoptAsyncDisposer,
+  isTauri,
+  listenEvent,
+  listProjects,
+  onLanguageChange,
+  refreshProjects,
+  reportOperationError,
+  useDatabaseStore,
+  type ProjectChangedPayload,
+} from "@amby/plugin-api"
+import { creativeT } from "./locales/i18n"
 import {
   CREATIVE_SETTINGS_CHANGED_EVENT,
   useCreativeSettingsStore,
@@ -44,7 +50,7 @@ export function startProjectCatalogSync(): () => void {
 
   const syncPlace = () => {
     const workshopPath = useCreativeSettingsStore.getState().workshopPath
-    useProjectStore.getState().setPlace(workshopPath, i18n.t("creative.workshop.defaultFolder"))
+    useProjectStore.getState().setPlace(workshopPath, creativeT("creative.workshop.defaultFolder"))
   }
 
   const refresh = async (rebuild = false) => {
@@ -82,7 +88,7 @@ export function startProjectCatalogSync(): () => void {
         if (!disposed) void refresh(true)
       }, REFRESH_DELAY_MS)
     }
-    const registration = listen<ProjectChangedPayload>("project:changed", (event) => {
+    const registration = listenEvent<ProjectChangedPayload>("project:changed", (event) => {
       if (event.payload.generation === currentGeneration) schedule()
     })
     projectEventDisposer = adoptAsyncDisposer(registration, () => {})
@@ -99,12 +105,11 @@ export function startProjectCatalogSync(): () => void {
     if (state.workshopPath !== prev.workshopPath) syncPlace()
   })
 
-  const onLanguageChanged = () => syncPlace()
-  i18n.on("languageChanged", onLanguageChanged)
+  const unsubLanguageChange = onLanguageChange(() => syncPlace())
 
   let settingsEventDisposer: (() => void) | null = null
   if (isTauri()) {
-    const registration = listen<CreativeSettingsChangedPayload>(
+    const registration = listenEvent<CreativeSettingsChangedPayload>(
       CREATIVE_SETTINGS_CHANGED_EVENT,
       (event) => {
         if (typeof event.payload.showInTree === "boolean") {
@@ -162,7 +167,7 @@ export function startProjectCatalogSync(): () => void {
     disposed = true
     unsubDatabaseStore()
     unsubSettingsStore()
-    i18n.off("languageChanged", onLanguageChanged)
+    unsubLanguageChange()
     settingsEventDisposer?.()
     settingsEventDisposer = null
     stopProjectEvents()

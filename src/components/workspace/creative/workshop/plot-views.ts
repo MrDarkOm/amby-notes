@@ -1,4 +1,4 @@
-import type { NoteReference, WorkshopSummary } from "@/lib/storage"
+import type { NoteReference, WorkshopSummary } from "@amby/plugin-api"
 import {
   boundTo,
   orderStoryAnchors,

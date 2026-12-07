@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest"
-import i18n from "@/lib/i18n"
+import { beforeAll, describe, expect, it } from "vitest"
+import { creativeT } from "./locales/i18n"
+import { registerCreativeTestLocales } from "./locales/test-setup.test-support"
+
+beforeAll(() => registerCreativeTestLocales())
 import {
   creativeFileId,
   creativeHistoryTarget,
@@ -56,16 +59,16 @@ describe("workshop pages in a tab's history", () => {
         stories: [storySummary("hills", { name: "Холмы", workshopId: "w1" })],
       }),
     ])
-    expect(creativeTabTarget(stories, i18n.t, "hills")).toEqual({
+    expect(creativeTabTarget(stories, creativeT, "hills")).toEqual({
       kind: "creative",
       fileId: "creative:hills",
       title: "Холмы",
     })
-    expect(creativeHistoryTarget("creative:hills#notes", stories, i18n.t)).toEqual({
+    expect(creativeHistoryTarget("creative:hills#notes", stories, creativeT)).toEqual({
       kind: "creative",
       fileId: "creative:hills#notes",
       title: "Холмы",
     })
-    expect(creativeHistoryTarget("note-1", stories, i18n.t)).toBeNull()
+    expect(creativeHistoryTarget("note-1", stories, creativeT)).toBeNull()
   })
 })

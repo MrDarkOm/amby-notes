@@ -4,7 +4,7 @@ import type {
   StorySummary,
   WorkshopSectionSummary,
   WorkshopSummary,
-} from "@/lib/storage"
+} from "@amby/plugin-api"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { bucketAnchors, universeEvents } from "./plot-views"
 import { useAnchorOrder } from "./use-anchor-order"

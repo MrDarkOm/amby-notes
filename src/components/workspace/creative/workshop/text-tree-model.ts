@@ -1,5 +1,5 @@
-import type { DatabaseRow, ProjectTextSummary, TextStatusOptionSummary } from "@/lib/storage"
-import { generateFractionalIndex } from "@/lib/storage/fractional-index"
+import type { DatabaseRow, ProjectTextSummary, TextStatusOptionSummary } from "@amby/plugin-api"
+import { generateFractionalIndex } from "../fractional-index"
 
 export interface TextNode {
   noteId: string

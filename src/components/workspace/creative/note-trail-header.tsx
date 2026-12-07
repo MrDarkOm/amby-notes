@@ -1,7 +1,6 @@
 import type * as React from "react"
-import { useTranslation } from "react-i18next"
-import type { PageCrumb } from "../page-chrome/page-chrome-types"
-import type { NoteTrailProps } from "../editor/document-header"
+import type { NoteTrailProps, PageCrumb } from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { useNoteTrail } from "./use-note-trail"
 import type { TrailStep } from "./note-trail"
 
@@ -38,7 +37,7 @@ export function CreativeNoteTrail({
   onOpenNote,
   render,
 }: NoteTrailProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const steps = useNoteTrail(noteId)
   if (!steps) return render(folderCrumbs)
   const icon = folderCrumbs[folderCrumbs.length - 1]?.icon

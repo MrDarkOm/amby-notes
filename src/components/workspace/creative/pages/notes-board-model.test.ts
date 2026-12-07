@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { DatabaseRow, Notebook } from "@/lib/storage"
+import type { DatabaseRow, Notebook } from "@amby/plugin-api"
 import {
   buildNoteTabs,
   newestNotesFirst,

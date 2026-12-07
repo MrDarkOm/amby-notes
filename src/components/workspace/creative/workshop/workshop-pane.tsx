@@ -1,14 +1,5 @@
 import { sectionDisplayName } from "../project-labels"
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import {
-  createTextPage,
-  type CreatedTextPage,
-  type DatabaseRow,
-  type ProjectCatalog,
-  type WorkshopSummary,
-} from "@/lib/storage"
-import type { PanelRenderProps } from "../../panel-registry"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -16,9 +7,18 @@ import {
   ContextMenuLabel,
   ContextMenuSeparator,
   ContextMenuTrigger,
-} from "@/components/ui/context-menu"
+  createTextPage,
+  projectErrorText,
+  ShownError,
+  useDatabaseStore,
+  type CreatedTextPage,
+  type DatabaseRow,
+  type PanelRenderProps,
+  type ProjectCatalog,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { groupChooserOptions, type ChooserOption, type CreateChoice } from "../chooser-options"
-import { useDatabaseStore } from "../../database/database-store"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { WHOLE_WORKSHOP, writeWorkshopPrefs } from "../creative-scope-storage"
 import { useTextStats } from "../use-text-stats"
@@ -68,7 +68,6 @@ import {
   type WorkshopTab,
   type WorksSection,
 } from "./workshop-model"
-import { ShownError, projectErrorText } from "@/lib/operation-errors"
 
 interface WorkshopPaneProps {
   catalog: ProjectCatalog
@@ -141,7 +140,7 @@ export function WorkshopPane({
   onCreate,
   universe = null,
 }: WorkshopPaneProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const databases = useDatabaseStore((state) => state.databases)
   const rawFilter = useCreativeNavStore((state) => state.storyFilter)
   const setStoryFilter = useCreativeNavStore((state) => state.setStoryFilter)

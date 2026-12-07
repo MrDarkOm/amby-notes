@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { DatabaseRow } from "@/lib/storage"
+import type { DatabaseRow } from "@amby/plugin-api"
 import type { Membership } from "../workshop/workshop-model"
 import { sharedInUniverse } from "./scope-model"
 

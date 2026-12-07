@@ -1,25 +1,23 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
+  AmbySelect,
+  Button,
+  createWorkshopSection,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { AmbySelect } from "@/components/ui/amby-select"
-import { Input } from "@/components/ui/input"
-import {
-  createWorkshopSection,
+  Input,
+  NoticeLine,
+  projectErrorText,
   type CreatedWorkshopSectionResult,
   type WorkshopSummary,
-} from "@/lib/storage"
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { projectLabels } from "./project-labels"
 import { useOperationId } from "./use-operation-id"
-import { projectErrorText } from "@/lib/operation-errors"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 const NO_VALUE = "none"
 
@@ -65,7 +63,7 @@ function CreateSectionForm({
   initial,
   onCreated,
 }: CreateSectionFormProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [name, setName] = React.useState("")
   const [choice, setChoice] = React.useState(NO_VALUE)
   const [pending, setPending] = React.useState(false)

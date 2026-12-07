@@ -1,11 +1,15 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import type { DatabaseRow, DatabaseSummary, ProjectCatalog } from "@/lib/storage"
-import type { PanelRenderProps } from "../panel-registry"
-import { useDatabaseStore } from "../database/database-store"
-import { selectedText } from "@/lib/test-utils/amby-select"
+import {
+  useDatabaseStore,
+  type DatabaseRow,
+  type DatabaseSummary,
+  type PanelRenderProps,
+  type ProjectCatalog,
+} from "@amby/plugin-api"
+import { selectedText } from "@amby/plugin-api/testing"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import { CreativePanel } from "./creative-panel"
 import { useCreativeNavStore } from "./creative-nav-store"
 import {
@@ -22,8 +26,8 @@ const addStoryLinks = vi.fn()
 const listTextStats = vi.fn()
 const resolveDatabaseAssetPaths = vi.fn()
 
-vi.mock("@/lib/storage", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/storage")>()
+vi.mock("@amby/plugin-api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@amby/plugin-api")>()
   return {
     ...original,
     queryDatabase: (...args: unknown[]) => queryDatabase(...args),
@@ -129,7 +133,7 @@ const has = (name: RegExp) => screen.queryByRole("button", { name }) !== null
 
 describe("CreativePanel: belonging to stories and universes", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     localStorage.clear()
     queryDatabase
       .mockReset()
@@ -341,7 +345,7 @@ describe("CreativePanel: belonging to stories and universes", () => {
 
   it("says why a link failed on the world, in the user's words", async () => {
     act(() => useProjectStore.getState().setCatalog(world({ linked: false })))
-    const { ProjectOperationError } = await import("@/lib/storage")
+    const { ProjectOperationError } = await import("@amby/plugin-api")
     addStoryLinks.mockRejectedValue(
       new ProjectOperationError("revisionConflict", "stale", {
         kind: "revisionConflict",

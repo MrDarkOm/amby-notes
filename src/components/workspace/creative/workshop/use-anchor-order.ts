@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useDatabaseStore } from "../../database/database-store"
+import { useDatabaseStore } from "@amby/plugin-api"
 import { useTextStats } from "../use-text-stats"
 import { useViewManualOrder, type ViewOrder } from "./use-view-order"
 

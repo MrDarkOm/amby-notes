@@ -1,5 +1,5 @@
-import { useTranslation } from "react-i18next"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { groupChooserOptions, type ChooserOption, type CreateChoice } from "./chooser-options"
 
 interface CreateChooserDialogProps {
@@ -10,7 +10,7 @@ interface CreateChooserDialogProps {
 }
 
 export function CreateChooserDialog({ open, onClose, options, onPick }: CreateChooserDialogProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const tile = ({ value, icon: Icon, title, hint }: ChooserOption) => (
     <button
       key={value}

@@ -1,8 +1,7 @@
 import type * as React from "react"
 import { NotebookPen } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
+import { Button, NoticeLine } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 
 export type CompileState =
   | { status: "idle" }
@@ -34,7 +33,7 @@ export function ProgressWidget({
   compile,
   goal,
 }: ProgressWidgetProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const percent = (count: number) => (pages > 0 ? Math.round((count / pages) * 100) : 0)
   return (
     <div className="flex flex-col gap-2.5">

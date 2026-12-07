@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next"
+import { useCreativeT } from "../locales/i18n"
 
 function Numbers({ items }: { items: { label: string; value: number }[] }) {
   return (
@@ -25,7 +25,7 @@ export function WorkshopNumbers({
   stories: number
   words: number
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   return (
     <Numbers
       items={[
@@ -39,7 +39,7 @@ export function WorkshopNumbers({
 
 /** The numbers under the name of a universe or of the standalone stories: stories, words written. */
 export function ScopeNumbers({ stories, words }: { stories: number; words: number }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   return (
     <Numbers
       items={[

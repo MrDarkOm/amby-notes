@@ -1,8 +1,7 @@
 import * as React from "react"
 import { ChevronRight, Plus, type LucideIcon } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { Fold } from "@/components/ui/fold"
+import { Button, Fold } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { treeIndent } from "./tree-indent"
 
 interface AccordionProps {
@@ -38,7 +37,7 @@ export function Accordion({
   addLabel = "",
   children,
 }: AccordionProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   return (
     <section>
       {/* The row is the file tree's own: the same classes, so the chevron takes the icon's place

@@ -1,8 +1,7 @@
 import * as React from "react"
 import { ArrowLeft, ArrowRight } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import type { NoteReference } from "@/lib/storage"
-import { cn } from "@/lib/utils"
+import { cn, type NoteReference } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { Block } from "./block"
 import { characterArcs } from "../workshop/plot-views"
 import { extractToc, splitReferences } from "./dossier-model"
@@ -36,7 +35,7 @@ function PageLink({
   /** Quiet words after the title: the page's story time, "point of view". */
   hints?: string[]
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   if (reference.title === null) {
     return (
       <span className="px-2 py-1 text-xs text-muted-foreground">
@@ -74,7 +73,7 @@ export function DossierAside({
   sideBySide,
   locked,
 }: DossierAsideProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const toc = canJump ? extractToc(content).filter((entry) => entry.level <= 3) : []
   const textDbIds = React.useMemo(
     () =>

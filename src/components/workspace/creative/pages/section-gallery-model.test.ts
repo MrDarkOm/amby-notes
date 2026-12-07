@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { DatabaseRow, DatabaseSummary } from "@/lib/storage"
+import type { DatabaseRow, DatabaseSummary } from "@amby/plugin-api"
 import { galleryGroups } from "./section-gallery-model"
 
 const row = (noteId: string, title: string, optionId?: string): DatabaseRow => ({

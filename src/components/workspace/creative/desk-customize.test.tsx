@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import type { DatabaseRow, ProjectTextSummary } from "@/lib/storage"
-import { useDatabaseStore } from "../database/database-store"
+import { useDatabaseStore, type DatabaseRow, type ProjectTextSummary } from "@amby/plugin-api"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import { useCreativeNavStore } from "./creative-nav-store"
 import { readWorkshopPrefs } from "./creative-scope-storage"
 import {
@@ -17,8 +16,8 @@ import { useProjectStore } from "./project-store"
 
 const queryDatabase = vi.fn()
 
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   queryDatabase: (...args: unknown[]) => queryDatabase(...args),
   listTextStats: async () => [],
   listNotebooks: async () => ({
@@ -114,7 +113,7 @@ const widgetNames = () =>
 
 describe("customizing a story's desk from the page", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     localStorage.clear()
     queryDatabase.mockReset().mockImplementation(async ({ databaseId }: { databaseId: string }) => {
       const rows = databaseId === "db_hills" || databaseId === "db_tale" ? [page] : []

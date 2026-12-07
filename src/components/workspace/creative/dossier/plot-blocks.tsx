@@ -1,6 +1,6 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import type { DatabaseRow, NoteReference, WorkshopSummary } from "@/lib/storage"
+import type { DatabaseRow, NoteReference, WorkshopSummary } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { arcColor, readBindings } from "../workshop/plot-model"
 import { arcAnchors, arcChapters, type StoryPlotText } from "../workshop/plot-views"
@@ -37,7 +37,7 @@ export function CharacterArcsBlock({
   arcs: readonly NoteReference[]
   onOpenNote?: (noteId: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   if (arcs.length === 0) return null
   return (
     <Block title={t("creative.plot.arc.characterArcs")}>
@@ -69,7 +69,7 @@ export function ArcBlocks({
   arcId: string
   onOpenNote?: (noteId: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const dataNonce = useCreativeNavStore((state) => state.dataNonce)
   const anchorsSection = storySection(workshop, "anchors")
   const texts = React.useMemo(

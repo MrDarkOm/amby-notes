@@ -16,8 +16,8 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react"
-import { useTranslation } from "react-i18next"
 import {
+  cn,
   ContextMenu,
   ContextMenuCheckboxItem,
   ContextMenuContent,
@@ -27,14 +27,14 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
   ContextMenuTrigger,
-} from "@/components/ui/context-menu"
-import type { TextStatusOptionSummary } from "@/lib/storage"
-import { cn } from "@/lib/utils"
+  isEnterKey,
+  type TextStatusOptionSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { ItemActionsContext } from "./item-actions"
 import type { NotebookTarget } from "./notebook-model"
 import type { PlotKind } from "./plot-model"
 import type { ArrangeKey } from "./text-tree-model"
-import { isEnterKey } from "@/lib/keyboard"
 
 /**
  * Where a note can be moved from its menu: the notebooks to choose from and the root of the base
@@ -66,7 +66,7 @@ const ARRANGE_ITEMS: Array<{ key: ArrangeKey; icon: LucideIcon }> = [
 /** The entries of one row's arrangement. Mounted only while the menu is open, so a row that is
  * never right-clicked never works out where it could go. */
 function ArrangeItems({ arrange }: { arrange: () => ArrangeMenu | null }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const menu = arrange()
   if (!menu) return null
   const offered = ARRANGE_ITEMS.filter((item) => item.key in menu.moves)
@@ -158,7 +158,7 @@ export function InlineRename({
   onCommit: (name: string) => void
   onCancel: () => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [name, setName] = React.useState(title)
   const done = React.useRef(false)
   const finish = (commit: boolean) => {
@@ -240,7 +240,7 @@ export function ItemMenu({
     onKeyDown?: React.KeyboardEventHandler<HTMLElement>
   }>
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const actions = React.useContext(ItemActionsContext)
   const [renaming, setRenaming] = React.useState(false)
   if (!actions) return children

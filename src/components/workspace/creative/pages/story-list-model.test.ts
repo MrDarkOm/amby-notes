@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { DatabasePropertySummary, DatabaseRow } from "@/lib/storage"
+import type { DatabasePropertySummary, DatabaseRow } from "@amby/plugin-api"
 import {
   buildStoryEntries,
   doneOptionIds,

@@ -1,10 +1,14 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import { completeWorkshop, type CompletedWorkshop, type WorkshopSummary } from "@/lib/storage"
-import { useDatabaseStore } from "../database/database-store"
+import {
+  completeWorkshop,
+  projectErrorText,
+  useDatabaseStore,
+  type CompletedWorkshop,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { projectLabels } from "./project-labels"
 import { useProjectStore } from "./project-store"
-import { projectErrorText } from "@/lib/operation-errors"
 
 export interface CompleteWorkshopState {
   pending: boolean
@@ -23,7 +27,7 @@ export function useCompleteWorkshop(
   workshop: WorkshopSummary | null,
   onChanged?: () => Promise<void> | void,
 ): CompleteWorkshopState {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const vaultGeneration = useDatabaseStore((state) => state.vaultGeneration)
   const [pending, setPending] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)

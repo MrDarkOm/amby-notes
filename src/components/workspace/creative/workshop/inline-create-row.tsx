@@ -1,9 +1,7 @@
 import * as React from "react"
 import { treeIndent } from "./tree-indent"
-import { useTranslation } from "react-i18next"
-import { projectErrorText } from "@/lib/operation-errors"
-import { isEnterKey } from "@/lib/keyboard"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
+import { isEnterKey, NoticeLine, projectErrorText } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 
 /**
  * A row starts from a menu or a dialog that is still closing and keeps focus trapped for a moment,
@@ -35,7 +33,7 @@ export function InlineCreateRow({
   onSubmit,
   onCancel,
 }: InlineCreateRowProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [value, setValue] = React.useState("")
   const [pending, setPending] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)

@@ -1,4 +1,4 @@
-import type { TFunction } from "i18next"
+import type { TFunction } from "@amby/plugin-api"
 
 /** The most levels a story's text may have; the backend refuses a longer list. */
 export const MAX_TEXT_LEVELS = 6

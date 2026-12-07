@@ -1,7 +1,6 @@
 import { Play } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { formatModified } from "../../workspace-tree-utils"
+import { Button, formatModified } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 
 interface ContinueWidgetProps {
   /** The page of this story's text changed last; `null` while there is none. */
@@ -14,7 +13,7 @@ interface ContinueWidgetProps {
 
 /** Where to continue: the page changed last, how long ago and how long it is, and "Write". */
 export function ContinueWidget({ page, levelName, loading, onOpen }: ContinueWidgetProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   if (!page) {
     return (
       <p className="text-sm text-muted-foreground">

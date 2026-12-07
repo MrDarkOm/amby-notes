@@ -1,6 +1,6 @@
 import { BookOpen, FilePlus, FileText, Globe2, Section, type LucideIcon } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import type { WorkshopSummary } from "@/lib/storage"
+import type { WorkshopSummary } from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 
 export type CreateChoice =
   | "story"
@@ -45,7 +45,7 @@ export function useChooserOptions(
   workshop: WorkshopSummary | null,
   extra: ChooserExtra[] = [],
 ): ChooserOption[] {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const canWrite = workshop !== null && !workshop.readOnly
 
   return [

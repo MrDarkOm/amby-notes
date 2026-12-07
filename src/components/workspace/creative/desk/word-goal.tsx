@@ -1,8 +1,7 @@
 import * as React from "react"
 import { Target, X } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { isEnterKey } from "@/lib/keyboard"
+import { Button, isEnterKey } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 
 /**
  * The daily word goal of a story under its progress: today's words against the goal, a bar, and
@@ -22,7 +21,7 @@ export function WordGoal({
   canEdit: boolean
   onSetGoal: (goal: number | null) => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState("")
 

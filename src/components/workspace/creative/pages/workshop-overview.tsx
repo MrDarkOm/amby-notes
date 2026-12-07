@@ -1,12 +1,16 @@
 import * as React from "react"
 import { Play } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { createWorkshopEntity, type StorySummary, type WorkshopSummary } from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
+import {
+  Button,
+  createWorkshopEntity,
+  formatModified,
+  useDatabaseStore,
+  useViewStateStore,
+  type StorySummary,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { useTextStats } from "../use-text-stats"
-import { useViewStateStore } from "../../use-view-state-store"
-import { formatModified } from "../../workspace-tree-utils"
 import { readWorkshopPrefs, writeWorkshopPrefs } from "../creative-scope-storage"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { useDatabaseRows } from "../workshop/use-database-rows"
@@ -51,7 +55,7 @@ export function WorkshopOverview({
   onOpenNote,
   onNewStory,
 }: WorkshopOverviewProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const dataNonce = useCreativeNavStore((state) => state.dataNonce)
   const bumpData = useCreativeNavStore((state) => state.bumpData)
   const vaultGeneration = useDatabaseStore((state) => state.vaultGeneration)

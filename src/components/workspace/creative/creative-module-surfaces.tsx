@@ -1,8 +1,6 @@
 import * as React from "react"
-import i18n from "@/lib/i18n"
-import type { TabRenderHost } from "@/lib/modules/host/sdk"
-import type { NoteTrailProps } from "@/components/workspace/editor/document-header"
-import type { PanelRenderProps } from "@/components/workspace/panel-registry"
+import type { NoteTrailProps, PanelRenderProps, TabRenderHost } from "@amby/plugin-api"
+import { creativeT } from "./locales/i18n"
 import { creativeTabTarget, parseCreativeFileId } from "./creative-history"
 import { useCreativeNavStore } from "./creative-nav-store"
 import { CreativePanel } from "./creative-panel"
@@ -23,7 +21,7 @@ function wireCreativePanelProps(props: PanelRenderProps): PanelRenderProps {
       ((projectId, sectionId) => {
         const target = creativeTabTarget(
           useProjectStore.getState().catalog,
-          i18n.t,
+          creativeT,
           projectId,
           sectionId,
         )
@@ -45,7 +43,7 @@ export function CreativeNoteTrailAdapter(props: NoteTrailProps) {
       ? (projectId: string, sectionId?: string) => {
           const target = creativeTabTarget(
             useProjectStore.getState().catalog,
-            i18n.t,
+            creativeT,
             projectId,
             sectionId,
           )
@@ -69,7 +67,7 @@ export function CreativeTabSurface({ host }: { host: TabRenderHost }) {
     section?: string,
     options?: { newTab?: boolean; inPlace?: boolean },
   ) => {
-    const target = creativeTabTarget(useProjectStore.getState().catalog, i18n.t, id, section)
+    const target = creativeTabTarget(useProjectStore.getState().catalog, creativeT, id, section)
     host.onOpenTarget(
       options?.inPlace && id === projectId ? { ...target, title: host.tab.title } : target,
       options,

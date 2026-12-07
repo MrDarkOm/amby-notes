@@ -1,7 +1,6 @@
 import { create } from "zustand"
 import type { ChooserOption, CreateChoice } from "./chooser-options"
-import type { PanelId } from "../panel-registry"
-import { usePanelSectionsStore } from "../panels/panel-sections-store"
+import { usePanelSectionsStore, type PanelId } from "@amby/plugin-api"
 import { workshopPlacement } from "./creative-placement-store"
 import type { WorksSection } from "./workshop/workshop-model"
 

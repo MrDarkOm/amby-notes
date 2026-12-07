@@ -1,6 +1,5 @@
 import * as React from "react"
-import { getDossierTemplate, type DossierTemplate } from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
+import { getDossierTemplate, useDatabaseStore, type DossierTemplate } from "@amby/plugin-api"
 
 /**
  * The page template of a section with its dossier layout, read when the dossier opens and again

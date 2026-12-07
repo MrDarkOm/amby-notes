@@ -2,17 +2,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { writeWorkshopPrefs } from "./creative-scope-storage"
-import i18n from "@/lib/i18n"
-import type {
-  DatabaseRow,
-  DatabaseSummary,
-  Notebook,
-  NotebookCatalog,
-  ProjectCatalog,
-} from "@/lib/storage"
-import type { PanelRenderProps } from "../panel-registry"
-import { useDatabaseStore } from "../database/database-store"
-import { selectedText } from "@/lib/test-utils/amby-select"
+import {
+  useDatabaseStore,
+  type DatabaseRow,
+  type DatabaseSummary,
+  type Notebook,
+  type NotebookCatalog,
+  type PanelRenderProps,
+  type ProjectCatalog,
+} from "@amby/plugin-api"
+import { selectedText } from "@amby/plugin-api/testing"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import { CreativePanel } from "./creative-panel"
 import { useCreativeNavStore } from "./creative-nav-store"
 import {
@@ -31,10 +31,8 @@ const listNotebooks = vi.fn()
 const createFolder = vi.fn()
 const deleteItem = vi.fn()
 
-const confirm = vi.hoisted(() => vi.fn())
-vi.mock("@/lib/confirm", () => ({ confirm }))
-vi.mock("@/lib/storage", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/storage")>()
+vi.mock("@amby/plugin-api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@amby/plugin-api")>()
   return {
     ...original,
     queryDatabase: (...args: unknown[]) => queryDatabase(...args),
@@ -155,7 +153,7 @@ const dataTransfer = () => ({ setData: vi.fn(), effectAllowed: "", dropEffect: "
 
 describe("CreativePanel: notebooks of the notes base", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     localStorage.clear()
     writeWorkshopPrefs("/v", { story: "hills" })
     resetData()
@@ -171,7 +169,6 @@ describe("CreativePanel: notebooks of the notes base", () => {
       return `${parent}/${name}`
     })
     deleteItem.mockReset().mockResolvedValue({ pathChanges: [], deletedPaths: [] })
-    confirm.mockReset().mockResolvedValue(true)
     useProjectStore.getState().reset()
     useDatabaseStore.setState({
       vaultGeneration: 1,
@@ -407,10 +404,6 @@ describe("CreativePanel: notebooks of the notes base", () => {
         rootItems += 1
         return "moved" as const
       })
-      confirm.mockImplementation(async () => {
-        calls.push("confirm")
-        return true
-      })
       deleteItem.mockImplementation(async () => {
         calls.push("trash")
         return { pathChanges: [], deletedPaths: [] }
@@ -425,8 +418,6 @@ describe("CreativePanel: notebooks of the notes base", () => {
       expect(deleteItem.mock.calls[0][1]).toBe(`${BASE}/Архив`)
       // Never a permanent deletion.
       expect(deleteItem.mock.calls[0][2]).not.toBe("permanent")
-      // No question: the notes stay (they go up one level) and the empty notebook goes to the bin.
-      expect(confirm).not.toHaveBeenCalled()
     })
 
     it("trashes an empty notebook without moving anything", async () => {
@@ -448,7 +439,6 @@ describe("CreativePanel: notebooks of the notes base", () => {
       await deleteFromMenu("Идеи")
       expect((await screen.findByRole("alert")).textContent).toContain("Зарисовка")
       expect(alertText()).toContain("Ничего не изменено")
-      expect(confirm).not.toHaveBeenCalled()
       expect(onMoveItem).not.toHaveBeenCalled()
       expect(deleteItem).not.toHaveBeenCalled()
     })

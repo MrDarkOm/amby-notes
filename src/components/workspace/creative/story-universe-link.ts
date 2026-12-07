@@ -1,4 +1,4 @@
-import { queryDatabase, updateDatabaseRelationValue } from "@/lib/storage"
+import { queryDatabase, updateDatabaseRelationValue } from "@amby/plugin-api"
 import { relationTargetsOf } from "./workshop/workshop-model"
 
 const PAGE_SIZE = 200

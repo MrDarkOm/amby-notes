@@ -7,7 +7,7 @@ import type {
   StorySummary,
   WorkshopSectionSummary,
   WorkshopSummary,
-} from "@/lib/storage"
+} from "@amby/plugin-api"
 
 /** Roles that belong to workshop/story functional parts (stories, notes, anchors) and are not world tabs. */
 const WORK_ROLES = new Set(["stories", "text", "notes", "anchors"])

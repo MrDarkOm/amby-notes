@@ -87,5 +87,24 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Creative Workshop plugin boundary: no @/... app-internal imports; only @amby/plugin-api
+    // (and @amby/plugin-api/testing in tests), React, third-party packages, and local files.
+    files: ["src/components/workspace/creative/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/*", "@/**"],
+              message:
+                "Creative Workshop plugin code may not import app internals (@/...). Import from @amby/plugin-api (or @amby/plugin-api/testing in tests).",
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 )

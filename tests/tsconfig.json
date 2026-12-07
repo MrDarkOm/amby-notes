@@ -3,7 +3,9 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "paths": {
-      "@/*": ["../src/*"]
+      "@/*": ["../src/*"],
+      "@amby/plugin-api": ["../packages/plugin-api/src/index.ts"],
+      "@amby/plugin-api/testing": ["../packages/plugin-api/src/testing.ts"]
     }
   },
   "include": [

@@ -1,17 +1,19 @@
 import * as React from "react"
 import { Plus, X } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
-import type { DatabaseRow, StorySummary, WorkshopSummary } from "@/lib/storage"
-import { isEnterKey } from "@/lib/keyboard"
-import { projectErrorText } from "@/lib/operation-errors"
+  isEnterKey,
+  NoticeLine,
+  projectErrorText,
+  type DatabaseRow,
+  type StorySummary,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { readScene } from "../workshop/scene-model"
 import { usePlotEnsurer } from "../workshop/use-ensure-plot"
@@ -59,7 +61,7 @@ function Picker({
   disabled: boolean
   onPick: (noteId: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -106,7 +108,7 @@ export function SceneBlock({
   noteId: string
   locked?: boolean
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const dataNonce = useCreativeNavStore((state) => state.dataNonce)
   const bumpData = useCreativeNavStore((state) => state.bumpData)
   const text = story.text

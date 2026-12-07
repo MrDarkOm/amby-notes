@@ -1,5 +1,27 @@
 import * as React from "react"
-import { fileManagerPlace } from "../show-in-file-manager"
+import {
+  bottomBarMenuItem,
+  Button,
+  cn,
+  contentWidthMenuItem,
+  EDITOR_CONTENT_WIDTH,
+  fileManagerPlace,
+  formatModified,
+  IconValue,
+  isTauri,
+  PageFloatingBar,
+  PageHeaderBar,
+  projectErrorText,
+  useDatabaseStore,
+  useSettingsStore,
+  useViewStateStore,
+  type ContentWidth,
+  type PageFocusTabs,
+  type PageMenuGroup,
+  type StorySummary,
+  type WorkshopSectionSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import {
   AlertTriangle,
   Columns2,
@@ -14,21 +36,6 @@ import {
   SquareArrowOutUpRight,
   Star,
 } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { isTauri, type StorySummary, type WorkshopSectionSummary } from "@/lib/storage"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import { EDITOR_CONTENT_WIDTH } from "@/lib/themes"
-import { IconValue } from "../icon-value"
-import { useDatabaseStore } from "../database/database-store"
-import type { ContentWidth } from "../app-config"
-import { PageFloatingBar } from "../page-chrome/page-floating-bar"
-import { PageHeaderBar } from "../page-chrome/page-header-bar"
-import { bottomBarMenuItem, contentWidthMenuItem } from "../page-chrome/page-menu-items"
-import type { PageFocusTabs, PageMenuGroup } from "../page-chrome/page-chrome-types"
-import { useSettingsStore } from "../use-settings-store"
-import { useViewStateStore } from "../use-view-state-store"
-import { formatModified } from "../workspace-tree-utils"
 import { CreateProjectDialog, type CreatedItemResult } from "./create-project-dialog"
 import { CreateSectionDialog } from "./create-section-dialog"
 import { PageHeader } from "./page-header"
@@ -63,7 +70,6 @@ import { projectTargetIcon, sectionRoleIcon } from "./section-icons"
 import { useStoryLinks } from "./use-story-links"
 import { useStoryUniverse } from "./use-story-universe"
 import { useTextStats } from "./use-text-stats"
-import { projectErrorText } from "@/lib/operation-errors"
 
 interface ProjectPageProps {
   projectId: string
@@ -131,7 +137,7 @@ export function ProjectPage({
   onShowSection,
   host,
 }: ProjectPageProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const status = useProjectStore((state) => state.status)
   const catalog = useProjectStore((state) => state.catalog)
   const vaultGeneration = useDatabaseStore((state) => state.vaultGeneration)

@@ -1,17 +1,19 @@
 import * as React from "react"
 import { ChevronRight, FileText, Folder, FolderPlus, Pencil, Plus, Trash2, X } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
+  cn,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-} from "@/components/ui/context-menu"
+  motionTransitions,
+  NoticeLine,
+  reportOperationError,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { motion } from "motion/react"
-import { motionTransitions } from "@/lib/motion-config"
-import { cn } from "@/lib/utils"
 import { EmptyAction } from "./empty-action"
 import { InlineCreateRow } from "./inline-create-row"
 import { LinkAction } from "./link-action"
@@ -26,8 +28,6 @@ import {
 import type { NotebookActions } from "./use-notebook-actions"
 import { treeIndent } from "./tree-indent"
 import type { StoryLabels, WorkshopDraft } from "./workshop-model"
-import { reportOperationError } from "@/lib/operation-errors"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 interface NotesPartProps {
   /** The notebooks and notes the filter lets through; every notebook is in it, empty or not. */
@@ -89,7 +89,7 @@ export function NotesPart({
   actions,
   link,
 }: NotesPartProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [dragId, setDragId] = React.useState<string | null>(null)
   const [dropKey, setDropKey] = React.useState<string | null>(null)
   const [renaming, setRenaming] = React.useState<string | null>(null)

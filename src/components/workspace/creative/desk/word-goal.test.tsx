@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
+import { setupCreativeTestI18n } from "../locales/test-setup.test-support"
 import { WordGoal } from "./word-goal"
 
 describe("WordGoal", () => {
   const onSetGoal = vi.fn()
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     onSetGoal.mockReset()
   })
   afterEach(cleanup)

@@ -1,11 +1,11 @@
-import { localeResources } from "@/locales/resources"
+import { creativeLocaleResources } from "../locales/resources"
 import type {
   NoteReference,
   ProjectCatalog,
   StorySummary,
   WorkshopSectionSummary,
   WorkshopSummary,
-} from "@/lib/storage"
+} from "@amby/plugin-api"
 
 /** The roles that are not part of the world: the manuscript and plain notes have no dossier. */
 const NON_WORLD_ROLES = new Set(["text", "notes", "stories"])
@@ -59,8 +59,8 @@ export function hasPlotSections(workshop: WorkshopSummary): boolean {
 /** Recognize built-in field names from either language, independent of the current interface. */
 export function characterFieldPriority(name: string): number {
   const normalized = name.trim().toLowerCase()
-  const properties = Object.values(localeResources).map(
-    ({ translation }) => translation.creative.preset.properties,
+  const properties = Object.values(creativeLocaleResources).map(
+    (bundle) => bundle.creative.preset.properties,
   )
   if (properties.some((names) => names.role.toLowerCase() === normalized)) return 0
   if (properties.some((names) => names.importance.toLowerCase() === normalized)) return 1

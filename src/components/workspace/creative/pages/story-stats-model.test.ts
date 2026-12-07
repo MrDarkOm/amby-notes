@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { DatabaseRow, ProjectTextSummary, TextPageStat } from "@/lib/storage"
+import type { DatabaseRow, ProjectTextSummary, TextPageStat } from "@amby/plugin-api"
 import { storySummary } from "../project-fixtures.test-support"
 import { computeStoryStat, latestWork } from "./story-stats-model"
 

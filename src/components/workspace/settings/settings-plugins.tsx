@@ -26,6 +26,7 @@ import {
 } from "@/lib/modules/package-manager/registry"
 import type { ResolvedStorePlugin } from "@/lib/modules/package-manager/types"
 import { toCanonicalModuleId, toShortModuleId } from "@/lib/modules/types"
+import i18n from "@/lib/i18n"
 import { errorType, logger } from "@/lib/logger"
 import { moduleHost, useModuleSettingsComponent } from "@/lib/modules/host/module-host"
 import { loadWorkspaceConfig } from "../app-config"
@@ -118,10 +119,27 @@ export function PluginsTab({
   }, [refreshStore])
 
   useEffect(() => {
-    if (!selectedCanonicalId || !selectedEnabled || SelectedSettings) return
+    if (!selectedCanonicalId || !selectedEnabled) return
     let active = true
+    const registerSettingsResources = (
+      resources: Readonly<Record<string, Record<string, unknown>>> | undefined,
+    ) => {
+      if (!resources) return
+      for (const [lang, bundle] of Object.entries(resources)) {
+        if (!i18n.hasResourceBundle(lang, selectedCanonicalId)) {
+          i18n.addResourceBundle(lang, selectedCanonicalId, bundle, true, true)
+        }
+      }
+    }
+    const existing = moduleHost.getModuleDefinition(selectedCanonicalId)
+    if (existing) {
+      registerSettingsResources(existing.resources)
+      if (SelectedSettings) return
+    }
     void moduleHost.loadInstalledModule(selectedCanonicalId).then((def) => {
-      if (active && def?.settings) {
+      if (!active || !def) return
+      registerSettingsResources(def.resources)
+      if (def.settings) {
         const SettingsComponent = def.settings
         setLoadedSettings((current) => ({ ...current, [selectedCanonicalId]: SettingsComponent }))
       }

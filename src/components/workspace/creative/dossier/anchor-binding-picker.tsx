@@ -1,16 +1,16 @@
 import * as React from "react"
 import { Anchor, Plus } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import type { DatabaseRow } from "@/lib/storage"
+  type DatabaseRow,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { InlineCreateRow } from "../workshop/inline-create-row"
 
 export function AnchorBindingPicker({
@@ -26,7 +26,7 @@ export function AnchorBindingPicker({
   onBind: (anchorId: string) => Promise<void>
   onCreate: ((title: string) => Promise<void>) | null
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [naming, setNaming] = React.useState(false)
   const [binding, setBinding] = React.useState(false)
   const creating = React.useRef(false)

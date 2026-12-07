@@ -1,6 +1,5 @@
 import * as React from "react"
-import type { ProjectCatalog } from "@/lib/storage"
-import type { TreeItem } from "../tree/tree-types"
+import type { ProjectCatalog, TreeItem } from "@amby/plugin-api"
 import { collectionForFolder } from "./creative-tree-model"
 
 interface CollectionFolderSelectOptions {

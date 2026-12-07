@@ -8,22 +8,27 @@ import {
   StickyNote,
   type LucideIcon,
 } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
   applyDatabaseValueBatch,
+  Button,
+  cn,
+  formatModified,
+  IconValue,
+  motionTransitions,
+  moveRowInOrder,
   moveTextPage,
+  NoticeLine,
+  projectErrorText,
   type DatabaseRow,
+  type RowDropPlacement,
   type StorySummary,
   type TextLevelSummary,
   type TextPageStat,
   type TextStatusOptionSummary,
   type WorkshopSummary,
-} from "@/lib/storage"
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { motion } from "motion/react"
-import { motionTransitions } from "@/lib/motion-config"
-import { cn } from "@/lib/utils"
-import { IconValue } from "../../icon-value"
 import { Accordion } from "./accordion"
 import { treeIndent } from "./tree-indent"
 import { EmptyAction } from "./empty-action"
@@ -49,8 +54,6 @@ import {
 import type { PlotBinding } from "./use-plot-binding"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { standaloneTargetId, universeTargetId } from "../project-tree-model"
-import { formatModified } from "../../workspace-tree-utils"
-import { moveRowInOrder, type RowDropPlacement } from "../../database/row-order"
 import {
   storySection,
   WORKS_SECTIONS,
@@ -77,8 +80,6 @@ import {
   type MovePlan,
   type TextNode,
 } from "./text-tree-model"
-import { projectErrorText } from "@/lib/operation-errors"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 interface WorksTabProps {
   workshop: WorkshopSummary
@@ -240,7 +241,7 @@ function TreeRows({
   depth: number
   context: TreeContext
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   return (
     <>
       {nodes.map((node) => {
@@ -460,7 +461,7 @@ function StoryWorks({
   onCommitDraft: (title: string) => Promise<void>
   onCancelDraft: () => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const collapsed = useCreativeNavStore((state) => state.collapsed)
   const toggle = useCreativeNavStore((state) => state.toggleCollapsed)
   const [dragId, setDragId] = React.useState<string | null>(null)
@@ -1048,7 +1049,7 @@ export function WorksTab({
   onCancelDraft,
   children,
 }: WorksTabProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const story = selectedStoryId
     ? (stories.find((candidate) => candidate.storyId === selectedStoryId) ?? null)
     : null

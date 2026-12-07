@@ -1,25 +1,23 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import { AmbySelect } from "@/components/ui/amby-select"
-import { Button } from "@/components/ui/button"
 import {
+  AmbySelect,
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { NoticeLine } from "../notices/notice-line"
-import {
+  Input,
+  NoticeLine,
   openVault,
   resolveWorkshopFolder,
   workshopImport,
   type ImportPreview,
   type ImportSelection,
   type ImportSource,
-} from "@/lib/storage"
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { useOperationId } from "./use-operation-id"
 
 interface Choice {
@@ -44,7 +42,7 @@ export function WorkshopImportDialog({
   onClose,
   onChanged,
 }: WorkshopImportDialogProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const nextSource = React.useRef(1)
   const [sources, setSources] = React.useState<(ImportSource & { key: number })[]>(() => [
     { key: 0, kind: "folder", sourceId: "", sectionId: sections[0]?.id ?? "" },

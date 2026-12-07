@@ -1,6 +1,5 @@
 import { create } from "zustand"
-import type { PathChange, ProjectCatalog } from "@/lib/storage"
-import { remapPath } from "../workspace-mutations"
+import { remapPath, type PathChange, type ProjectCatalog } from "@amby/plugin-api"
 import { activeCatalog } from "./workshop-location"
 
 export type ProjectCatalogStatus = "idle" | "loading" | "ready" | "disabled" | "error"

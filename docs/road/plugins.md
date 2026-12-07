@@ -154,15 +154,32 @@ in the app.
    - Plugin Store UI (`settings-plugins.tsx`) shows **Update** when an installed plugin has a newer
      compatible version, installing atomically over the existing version (with rollback support and
      vault files untouched), with all strings localized (`ru` and `en`).
-8. **Public plugin API (`@amby/plugin-api`).** A versioned package (`packages/plugin-api`,
-   `apiVersion` = major) that is the only thing a plugin may import besides React and its own
-   files: storage facade (only the operations plugins need), UI kit, notices/operation errors,
-   i18n with plugin-owned translation bundles (`api.i18n.addResources`), keyboard, utils, theme
-   tokens, logger, motion, plus the existing `ExtensionApi` contribution points and a
-   `@amby/plugin-api/testing` entry. The host provides the runtime through the shared-module
-   registry under that single specifier. A lint/guard test forbids `@/…` imports in plugin code.
-   The Workshop is migrated onto it, its strings move into its own locale bundle, and its pin
-   is relaxed to `minAppVersion` = first app version with that `apiVersion`.
+8. **Public plugin API (`@amby/plugin-api`) — done.**
+   - Added workspace package `packages/plugin-api` (`@amby/plugin-api@1.0.0`, `PLUGIN_API_VERSION = 1`,
+     entries `@amby/plugin-api` and `@amby/plugin-api/testing`, documented in `packages/plugin-api/README.md`,
+     typechecked standalone in `npm run typecheck`) with narrow facades for storage, UI kit,
+     notices/operation errors, scoped i18n (`useT`/`getT`/`createPluginI18n` + `api.i18n.addResources`),
+     workspace chrome/stores/contexts, host events, shared ProseMirror runtime, utilities, and
+     `ExtensionApi` contribution contracts.
+   - Wired host runtime (`src/lib/modules/host/plugin-api-runtime.ts`, `plugin-api-testing.ts`) into
+     `shared-modules.ts` under the single non-React specifier `@amby/plugin-api` (keeping only
+     `react`, `react-dom`, `react/jsx-runtime`, and `@amby/plugin-api` external; third-party npm
+     packages like `lucide-react`, `zustand`, and `motion/react` are bundled into `index.js`), with
+     Vite/Vitest/TS aliases for dev and tests and async dev loading (`loadDevCreativeModuleDefinition`)
+     to break host↔plugin import cycles.
+   - Moved all Workshop UI translations out of `src/locales/resources.ts` into the plugin's own
+     bundle (`src/components/workspace/creative/locales/resources.ts`, `ru` and `en`), registered
+     via `api.i18n.addResources` on activation and removed on deactivation, with structure and
+     unused-key tests; host-side strings (store entries, plugin-required fallback, activity bar
+     settings label, and `creative.errors` used by `src/lib/project-errors.ts`) remain in `resources.ts`.
+   - Moved Workshop-only helpers (`manuscript-compiler.ts`, `fractional-index.ts`) into `creative/`
+     (keeping `ARC_COLORS` in `src/themes/palettes.ts` and exposed through `@amby/plugin-api`),
+     migrated all Workshop runtime and test files onto `@amby/plugin-api` and
+     `@amby/plugin-api/testing`, and added both an AST Vitest guard (`creative-isolation-guard.test.ts`)
+     and an ESLint `no-restricted-imports` rule forbidding `@/…` or escaping relative imports in
+     `creative/**` while preserving the reverse guard.
+   - Relaxed the Workshop package manifest and catalog pin to `apiVersion: 1`, `minAppVersion` =
+     current app version, open `maxAppVersion`, and `versions.json` recording the current version.
 9. **Workshop moves to `AmbyNotes-CreativeWorkshop`.** Code moved with history; its own
    `package.json`, build, tests and CI (build → sign with the `AMBY_MODULE_SIGNING_KEY` secret
    → GitHub Release tagged with the version → update `manifest.json`/`versions.json`). The app

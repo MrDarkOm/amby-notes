@@ -1,14 +1,18 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { afterEach, expect, it, vi } from "vitest"
-import "@/lib/i18n"
-import { workshopImport, type ImportSource } from "@/lib/storage"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { workshopImport, type ImportSource } from "@amby/plugin-api"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import { WorkshopImportDialog } from "./workshop-import-dialog"
 
-vi.mock("@/lib/storage", async (original) => ({
-  ...(await original<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (original) => ({
+  ...(await original<typeof import("@amby/plugin-api")>()),
   workshopImport: vi.fn(),
 }))
+
+beforeEach(async () => {
+  await setupCreativeTestI18n("ru")
+})
 
 afterEach(() => {
   cleanup()

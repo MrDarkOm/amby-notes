@@ -1,4 +1,4 @@
-import type { DatabaseRow, TextPropertyIds } from "@/lib/storage"
+import type { DatabaseRow, TextPropertyIds } from "@amby/plugin-api"
 import { relationTargetsOf } from "./workshop-model"
 
 /** Who is on a page of the text, whose eyes it is told through, where and when it happens. */

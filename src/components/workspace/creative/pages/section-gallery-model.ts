@@ -1,4 +1,4 @@
-import type { DatabaseRow, DatabaseSummary } from "@/lib/storage"
+import type { DatabaseRow, DatabaseSummary } from "@amby/plugin-api"
 import { entityItemsOf, groupEntities, groupPropertyOf } from "../workshop/workshop-model"
 
 /** One category of a section: its heading (none when the section has a single group) and pages. */

@@ -1,5 +1,10 @@
 import * as React from "react"
-import { searchNotes, type DatabaseRow, type SearchResult, type StorySummary } from "@/lib/storage"
+import {
+  searchNotes,
+  type DatabaseRow,
+  type SearchResult,
+  type StorySummary,
+} from "@amby/plugin-api"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { buildTextTree, textOrder } from "../workshop/text-tree-model"
 import { useDatabaseRows } from "../workshop/use-database-rows"

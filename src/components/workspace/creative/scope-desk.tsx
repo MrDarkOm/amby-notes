@@ -1,11 +1,17 @@
 import { sectionDisplayName } from "./project-labels"
 import * as React from "react"
 import { Anchor } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { createWorkshopEntity, type StorySummary, type WorkshopSummary } from "@/lib/storage"
-import { cn } from "@/lib/utils"
-import { useDatabaseStore } from "../database/database-store"
-import { useViewStateStore } from "../use-view-state-store"
+import {
+  cn,
+  createWorkshopEntity,
+  NoticeLine,
+  projectErrorText,
+  useDatabaseStore,
+  useViewStateStore,
+  type StorySummary,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { useCreativeNavStore } from "./creative-nav-store"
 import { readScopePrefs, writeScopePrefs, type ScopePrefsKind } from "./creative-scope-storage"
 import { StoryList } from "./pages/story-list"
@@ -32,8 +38,6 @@ import { QuickCreate } from "./workshop/quick-create"
 import type { ScopeData } from "./workshop/use-scope-data"
 import { useViewManualOrder } from "./workshop/use-view-order"
 import type { PanelFilter } from "./workshop/workshop-model"
-import { projectErrorText } from "@/lib/operation-errors"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 /** The scopes with a desk of their own: a universe, or the stories that no universe holds. */
 export type DeskScope = Extract<PanelFilter, { kind: "universe" | "standalone" }>
@@ -84,7 +88,7 @@ export function ScopeDesk({
   onNewStory,
   onEnsureAnchorLinks,
 }: ScopeDeskProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const dataNonce = useCreativeNavStore((state) => state.dataNonce)
   const bumpData = useCreativeNavStore((state) => state.bumpData)
   const vaultGeneration = useDatabaseStore((state) => state.vaultGeneration)

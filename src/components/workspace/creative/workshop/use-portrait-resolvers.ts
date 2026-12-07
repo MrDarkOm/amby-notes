@@ -1,6 +1,9 @@
 import * as React from "react"
-import { resolveDatabaseAssetPaths } from "@/lib/storage"
-import { createCoverResolver, type CoverResolver } from "../../database/layouts/cover-resolver"
+import {
+  createCoverResolver,
+  resolveDatabaseAssetPaths,
+  type CoverResolver,
+} from "@amby/plugin-api"
 
 /**
  * One batched picture resolver per database, made when a row of it first asks and dropped when

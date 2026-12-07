@@ -1,6 +1,13 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import { createFolder, deleteItem, type NotebookCatalog } from "@/lib/storage"
+import {
+  createFolder,
+  deleteItem,
+  reportOperationError,
+  ShownError,
+  useSettingsStore,
+  type NotebookCatalog,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import {
   absolutePathOf,
   moveCollision,
@@ -12,7 +19,6 @@ import {
   type NoteItem,
   type NotebookNode,
 } from "./notebook-model"
-import { ShownError, reportOperationError } from "@/lib/operation-errors"
 
 type MoveOutcome = "moved" | "skipped" | "failed"
 
@@ -67,7 +73,7 @@ export function useNotebookActions({
   onCreativeChanged,
   onChanged,
 }: Params): NotebookActions {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [error, setError] = React.useState<string | null>(null)
   const clearError = React.useCallback(() => setError(null), [])
 
@@ -218,9 +224,6 @@ export function useNotebookActions({
     }
     try {
       // The trash the author chose, but never a permanent deletion: it must be restorable.
-      // Read when it is needed: the settings store reaches this module through the module
-      // catalog, so a static import would make a cycle.
-      const { useSettingsStore } = await import("../../use-settings-store")
       const chosen = useSettingsStore.getState().prefs.files.deleteMode
       await deleteItem(vault, current.path, chosen === "permanent" ? "archive" : chosen)
     } catch (caught) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { DatabaseRow, TextPropertyIds } from "@/lib/storage"
+import type { DatabaseRow, TextPropertyIds } from "@amby/plugin-api"
 import { readScene } from "./scene-model"
 
 const properties: TextPropertyIds = {

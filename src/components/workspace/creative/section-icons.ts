@@ -12,7 +12,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react"
-import type { StorySummary, WorkshopSummary } from "@/lib/storage"
+import type { StorySummary, WorkshopSummary } from "@amby/plugin-api"
 
 const ROLE_ICONS: Record<string, LucideIcon> = {
   text: FileText,

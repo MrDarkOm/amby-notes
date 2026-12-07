@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import i18n from "@/lib/i18n"
+
+import { creativeFixedT } from "./locales/test-setup.test-support"
 import {
   levelChain,
   levelsProblem,
@@ -10,8 +11,8 @@ import {
 
 describe("text schema presets", () => {
   it("names the levels of each ready schema in the active language", () => {
-    const ru = i18n.getFixedT("ru")
-    const en = i18n.getFixedT("en")
+    const ru = creativeFixedT("ru")
+    const en = creativeFixedT("en")
     expect(presetLevelNames("novel", ru)).toEqual(["Книга", "Глава", "Сцена"])
     expect(presetLevelNames("story", ru)).toEqual(["Страница"])
     expect(presetLevelNames("comic", ru)).toEqual(["Книга", "Арка", "Глава", "Страница"])
@@ -19,7 +20,7 @@ describe("text schema presets", () => {
   })
 
   it("keeps every ready schema within what the backend accepts", () => {
-    const t = i18n.getFixedT("ru")
+    const t = creativeFixedT("ru")
     for (const schema of TEXT_SCHEMAS) {
       if (schema === "custom") continue
       expect(levelsProblem(presetLevelNames(schema, t))).toBeNull()

@@ -1,4 +1,4 @@
-import type { DossierLayout, DossierSection } from "@/lib/storage"
+import type { DossierLayout, DossierSection } from "@amby/plugin-api"
 
 /**
  * The dossier layout of a section's template (pure; format §14): the sections (tabs) of a

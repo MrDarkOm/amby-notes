@@ -110,7 +110,6 @@ export const OFFICIAL_PLUGIN_CATALOG: ModuleCatalog = {
       {
         downloadUrl: CREATIVE_FALLBACK_URL,
         minAppVersion: APP_VERSION,
-        maxAppVersion: APP_VERSION,
       },
     ),
   },

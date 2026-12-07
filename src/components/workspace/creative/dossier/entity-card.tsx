@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom"
-import { useTranslation } from "react-i18next"
+import { useCreativeT } from "../locales/i18n"
 import { initialsOf } from "../workshop/workshop-model"
 
 const CARD_WIDTH = 256
@@ -20,7 +20,7 @@ export function EntityCard({
   kind: string
   anchor: DOMRect
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const below = anchor.bottom + GAP + 72 < window.innerHeight
   const left = Math.max(8, Math.min(anchor.left, window.innerWidth - CARD_WIDTH - 8))
   return createPortal(

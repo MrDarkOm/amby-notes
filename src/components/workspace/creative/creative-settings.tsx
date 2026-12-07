@@ -1,17 +1,20 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { AmbySelect } from "@/components/ui/amby-select"
-import { Switch } from "@/components/ui/switch"
-import { openVault, resolveWorkshopFolder } from "@/lib/storage"
-import { Row } from "../settings/settings-common"
+import {
+  AmbySelect,
+  Button,
+  openVault,
+  projectErrorText,
+  resolveWorkshopFolder,
+  SettingsRow as Row,
+  Switch,
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { useCreativeSettingsStore } from "./creative-settings-store"
 import { useWorkshopPlacementStore } from "./creative-placement-store"
-import { projectErrorText } from "@/lib/operation-errors"
 
 /** The creative module's page in Settings → Modules. */
 export function CreativeSettings() {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const showInTree = useCreativeSettingsStore((state) => state.showInTree)
   const setShowInTree = useCreativeSettingsStore((state) => state.setShowInTree)
   const workshopPath = useCreativeSettingsStore((state) => state.workshopPath)

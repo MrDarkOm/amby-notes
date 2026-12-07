@@ -1,7 +1,6 @@
 import { BookOpen, Star } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { cn } from "@/lib/utils"
-import { formatModified } from "../../workspace-tree-utils"
+import { cn, formatModified } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { StoryNoteMenu } from "../workshop/story-note-menu"
 import { progressOf, type StoryEntry } from "./story-list-model"
 
@@ -18,7 +17,7 @@ interface StoryCardProps {
  * The star is a button of its own beside the clickable card, never inside it.
  */
 export function StoryCard({ entry, onOpen, onOpenNote, onToggleFavorite }: StoryCardProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const cardNoteId = entry.cardNoteId
   const progress = Math.round(progressOf(entry) * 100)
   const favoriteLabel = entry.favorite

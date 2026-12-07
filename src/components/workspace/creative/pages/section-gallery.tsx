@@ -1,12 +1,17 @@
 import { sectionDisplayName } from "../project-labels"
 import * as React from "react"
 import { Database, FolderOpen } from "lucide-react"
-import { useTranslation } from "react-i18next"
+import {
+  cn,
+  projectErrorText,
+  resolveGalleryPreview,
+  useDatabaseStore,
+  type DatabaseRow,
+  type WorkshopSectionSummary,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { sectionCreateLabel } from "../section-create-label"
-import type { DatabaseRow, WorkshopSectionSummary, WorkshopSummary } from "@/lib/storage"
-import { cn } from "@/lib/utils"
-import { resolveGalleryPreview } from "../../database/layouts/gallery-preview"
-import { useDatabaseStore } from "../../database/database-store"
 import { sectionRoleIcon } from "../section-icons"
 import { DanglingStoryLink } from "../workshop/dangling-story-link"
 import { StoryNoteMenu } from "../workshop/story-note-menu"
@@ -15,7 +20,6 @@ import { QuickCreate } from "../workshop/quick-create"
 import { usePortraitResolvers } from "../workshop/use-portrait-resolvers"
 import { initialsOf, type StoryLabels } from "../workshop/workshop-model"
 import { galleryGroups } from "./section-gallery-model"
-import { projectErrorText } from "@/lib/operation-errors"
 
 interface SectionGalleryProps {
   section: WorkshopSectionSummary
@@ -79,7 +83,7 @@ export function SectionGallery({
   sharedNoteIds,
   compact = false,
 }: SectionGalleryProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const vaultGeneration = useDatabaseStore((state) => state.vaultGeneration)
   const summary = useDatabaseStore((state) =>
     state.databases.find((database) => database.databaseId === section.databaseId),

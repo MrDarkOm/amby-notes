@@ -1,9 +1,8 @@
 import { Wrench } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
+import { Button, NoticeLine } from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import type { WorkshopGaps } from "./workshop-gaps"
 import type { CompleteWorkshopState } from "./use-complete-workshop"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 interface CompleteWorkshopNoticeProps {
   gaps: WorkshopGaps
@@ -15,7 +14,7 @@ interface CompleteWorkshopNoticeProps {
  * adds it. Shown only when something is missing; opening the workshop wrote nothing to find out.
  */
 export function CompleteWorkshopNotice({ gaps, state }: CompleteWorkshopNoticeProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const names = gaps.roles.map((role) => t(`creative.sections.${role}`)).join(", ")
   return (
     <div

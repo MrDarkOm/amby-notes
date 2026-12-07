@@ -1,12 +1,11 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import type { WorkshopSectionSummary, WorkshopSummary } from "@/lib/storage"
+import { NoticeLine, type WorkshopSectionSummary, type WorkshopSummary } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { useCreateInScope } from "../workshop/use-create-in-scope"
 import { storyLabels } from "../workshop/workshop-model"
 import { ImportedWorkshopNotes } from "./imported-workshop-notes"
 import { SectionGallery } from "./section-gallery"
 import { useWorkshopSectionData } from "./use-workshop-section-data"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 interface WorkshopSectionProps {
   workshop: WorkshopSummary
@@ -26,7 +25,7 @@ export function WorkshopSection({
   onOpenNote,
   onOpenStory,
 }: WorkshopSectionProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const data = useWorkshopSectionData(workshop, section)
   const createFor = useCreateInScope(workshop, { kind: "standalone" })
   const storyLabelsOf = React.useCallback(

@@ -201,6 +201,7 @@ export class ModuleHost {
   private activeModules = new Set<string>()
   private failedModules = new Set<string>()
   private activeContexts = new Map<string, ModuleHostContext>()
+  private registeredI18nLangs = new Map<string, Set<string>>()
   private currentVault: string | null = null
   private syncQueue: Promise<void> = Promise.resolve()
   private readonly appVersion: string
@@ -298,6 +299,17 @@ export class ModuleHost {
       requirePermission: (p) => broker.requirePermission(p),
       readFile: (relPath) => broker.readFile(relPath),
       writeFile: (relPath, contents) => broker.writeFile(relPath, contents),
+      i18n: {
+        addResources: (lang, bundle) => {
+          i18n.addResourceBundle(lang, canonicalId, bundle, true, true)
+          let langs = this.registeredI18nLangs.get(canonicalId)
+          if (!langs) {
+            langs = new Set()
+            this.registeredI18nLangs.set(canonicalId, langs)
+          }
+          langs.add(lang)
+        },
+      },
       files: {
         register: (handler) => this.files.register(handler),
       },
@@ -347,7 +359,17 @@ export class ModuleHost {
 
     // Narrow trusted official path: only explicitly allow-listed official packages may load
     // into the renderer, after Rust + TypeScript verification, via a revoked blob: URL.
+    // In development/test builds (when no explicit official bundle reader is injected),
+    // the dev source loader provides `amby.creative` directly from source.
     if (isTrustedOfficialRendererModule(canonicalId)) {
+      if (!this.readOfficialBundle && canonicalId === "amby.creative") {
+        const { loadDevCreativeModuleDefinition } = await import("./dev-creative-source")
+        const devDef = await loadDevCreativeModuleDefinition()
+        if (devDef) {
+          this.registerModule(devDef)
+          return devDef
+        }
+      }
       return this.loadTrustedOfficialModule(canonicalId)
     }
 
@@ -535,7 +557,7 @@ export class ModuleHost {
       }
     }
 
-    // Unregister all contributions and stop tasks
+    // Unregister all contributions, plugin i18n bundles, and stop tasks
     this.files.unregisterAllForModule(canonicalId)
     this.panels.unregisterAllForModule(canonicalId)
     this.commands.unregisterAllForModule(canonicalId)
@@ -543,6 +565,13 @@ export class ModuleHost {
     this.tabKinds.unregisterAllForModule(canonicalId)
     this.editorExtensions.unregisterAllForModule(canonicalId)
     this.workspaceEvents.unregisterAllForModule(canonicalId)
+    const langs = this.registeredI18nLangs.get(canonicalId)
+    if (langs) {
+      for (const lang of langs) {
+        i18n.removeResourceBundle(lang, canonicalId)
+      }
+      this.registeredI18nLangs.delete(canonicalId)
+    }
     await this.tasks.stopAllForModule(canonicalId)
 
     this.activeModules.delete(canonicalId)

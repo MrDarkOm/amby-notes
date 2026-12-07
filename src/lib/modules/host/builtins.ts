@@ -12,7 +12,6 @@ import {
   TEMPLATES_MODULE_DEFINITION,
 } from "@/components/workspace/note-modules/note-modules"
 import { SUPERNOTES_MODULE_DEFINITION } from "@/components/workspace/supernotes-module"
-import { DEV_CREATIVE_MODULE_DEFINITION } from "./dev-creative-source"
 import { moduleHost } from "./module-host"
 
 export function registerBuiltinModules(): void {
@@ -25,9 +24,6 @@ export function registerBuiltinModules(): void {
   moduleHost.registerModule(AI_MODULE_DEFINITION)
   moduleHost.registerModule(CANVAS_MODULE_DEFINITION)
   moduleHost.registerModule(SKETCH_MODULE_DEFINITION)
-  if (DEV_CREATIVE_MODULE_DEFINITION) {
-    moduleHost.registerModule(DEV_CREATIVE_MODULE_DEFINITION)
-  }
   moduleHost.registerModule(SUPERNOTES_MODULE_DEFINITION)
   moduleHost.registerModule(TEMPLATES_MODULE_DEFINITION)
   moduleHost.registerModule(DAILY_MODULE_DEFINITION)

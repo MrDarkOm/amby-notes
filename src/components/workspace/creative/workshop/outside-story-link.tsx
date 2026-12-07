@@ -1,7 +1,7 @@
-import { useTranslation } from "react-i18next"
+import { useCreativeT } from "../locales/i18n"
 
 export function OutsideStoryLink({ count, onShow }: { count: number; onShow: () => void }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   if (count <= 0) return null
   return (
     <button

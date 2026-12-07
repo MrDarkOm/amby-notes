@@ -1,6 +1,5 @@
 import * as React from "react"
-import { listTextStats, type TextPageStat } from "@/lib/storage"
-import { useDatabaseStore } from "../database/database-store"
+import { listTextStats, useDatabaseStore, type TextPageStat } from "@amby/plugin-api"
 
 const NONE: Record<string, TextPageStat> = {}
 

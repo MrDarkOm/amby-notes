@@ -1,4 +1,4 @@
-import type { DatabaseRow, Notebook } from "@/lib/storage"
+import type { DatabaseRow, Notebook } from "@amby/plugin-api"
 import type { EntityItem } from "./workshop-model"
 
 /**

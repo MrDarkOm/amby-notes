@@ -10,13 +10,18 @@ import {
   Settings,
   StickyNote,
 } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { MotionSpinner } from "@/lib/motion"
-import { createWorkshopEntity, type ProjectDiagnostic, type WorkshopSummary } from "@/lib/storage"
-import type { PanelRenderProps } from "../panel-registry"
-import { useDatabaseStore } from "../database/database-store"
-import { PanelSectionHeading } from "../panels/panel-section"
+import {
+  Button,
+  createWorkshopEntity,
+  MotionSpinner,
+  PanelSectionHeading,
+  projectErrorText,
+  useDatabaseStore,
+  type PanelRenderProps,
+  type ProjectDiagnostic,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { type ChooserExtra, type CreateChoice, useChooserOptions } from "./chooser-options"
 import { CompleteWorkshopNotice } from "./complete-workshop-notice"
 import { CreateChooserDialog } from "./create-chooser-dialog"
@@ -48,7 +53,6 @@ import { entityTabs, storySection, worksSectionsFromPrefs } from "./workshop/wor
 import { usePlotEnsurer } from "./workshop/use-ensure-plot"
 import { useUniverses } from "./workshop/use-universes"
 import { WorkshopPane } from "./workshop/workshop-pane"
-import { projectErrorText } from "@/lib/operation-errors"
 
 /** What the card of the universes stores for the stories that no universe holds. */
 const STANDALONE = "standalone"
@@ -61,7 +65,7 @@ interface NewProjectRequest {
 }
 
 function DiagnosticsNotice({ diagnostics }: { diagnostics: ProjectDiagnostic[] }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [open, setOpen] = React.useState(false)
   if (diagnostics.length === 0) return null
   return (
@@ -103,7 +107,7 @@ function CreativePanelView({
   onCreativeChanged,
   onOpenSettings,
 }: PanelRenderProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const status = useProjectStore((state) => state.status)
   const catalog = useProjectStore((state) => state.catalog)
   const error = useProjectStore((state) => state.error)

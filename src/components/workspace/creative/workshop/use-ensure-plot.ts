@@ -1,19 +1,19 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
 import {
   ensurePlotLinks,
+  ShownError,
+  useDatabaseStore,
   type EnsuredPlotLinks,
   type PlotLinksTarget,
   type StorySummary,
   type TextLinkPart,
   type WorkshopSummary,
-} from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { linkLabels, sceneLinkLabels } from "../project-labels"
 import { useProjectStore } from "../project-store"
 import { anchorLinksMissing } from "./plot-views"
 import type { EnsurePlot } from "./use-plot-binding"
-import { ShownError } from "@/lib/operation-errors"
 
 export interface PlotEnsurer {
   /** Makes the missing link properties of a story's text or of the anchors (`ensure_plot_links`). */
@@ -32,7 +32,7 @@ export interface PlotEnsurer {
  * after a change, so the lists see the new properties.
  */
 export function usePlotEnsurer(onChanged?: () => Promise<void>): PlotEnsurer {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const vaultGeneration = useDatabaseStore((state) => state.vaultGeneration)
   const operations = React.useRef(new Map<string, string>())
 

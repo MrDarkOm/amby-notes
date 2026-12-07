@@ -1,8 +1,6 @@
 import * as React from "react"
 import { Plus } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { Input } from "@/components/ui/input"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
+import { cn, Input, NoticeLine } from "@amby/plugin-api"
 
 interface QuickCreateProps {
   /** The button that opens the field. */

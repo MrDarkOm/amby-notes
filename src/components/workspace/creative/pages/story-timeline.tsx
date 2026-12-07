@@ -1,10 +1,9 @@
 import * as React from "react"
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { cn } from "@/lib/utils"
+import { cn, NoticeLine } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { progressOf, type StoryEntry } from "./story-list-model"
 import { StoryNoteMenu } from "../workshop/story-note-menu"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 interface StoryTimelineProps {
   /** The stories in the author's order, left to right. */
@@ -32,7 +31,7 @@ export function StoryTimeline({
   onNewStory,
   error,
 }: StoryTimelineProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [dragging, setDragging] = React.useState<string | null>(null)
   const [over, setOver] = React.useState<number | null>(null)
   const endDrag = () => {

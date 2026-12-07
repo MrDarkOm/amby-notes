@@ -1,20 +1,20 @@
 import * as React from "react"
 import { ChevronUp } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 import {
+  Button,
+  cn,
   createWorkshopEntity,
+  NoticeLine,
+  useDatabaseStore,
   type DatabaseRow,
   type StorySummary,
   type WorkshopSummary,
-} from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { useStoryLinks } from "../use-story-links"
 import { usePlotEnsurer } from "../workshop/use-ensure-plot"
 import { usePlotBinding } from "../workshop/use-plot-binding"
 import { AnchorBindingPicker } from "./anchor-binding-picker"
-import { cn } from "@/lib/utils"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { arcColor, boundTo, orderStoryAnchors, readBindings } from "../workshop/plot-model"
 import { pageNeighbours } from "../workshop/plot-views"
@@ -88,7 +88,7 @@ export function TextPageAside({
   locked,
   onFold,
 }: TextPageAsideProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const generation = useDatabaseStore((state) => state.vaultGeneration)
   const bumpData = useCreativeNavStore((state) => state.bumpData)
   const dataNonce = useCreativeNavStore((state) => state.dataNonce)

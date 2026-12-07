@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { NotePagesDossierContext } from "../../editor/note-pages-context"
+import { NotePagesDossierContext } from "@amby/plugin-api"
 import { NotePlaceContext, useNotePlace } from "./use-note-dossier"
 
 /** Shares one lookup between the note's menu and its Workshop frame. */

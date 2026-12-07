@@ -1,13 +1,15 @@
 import { useState } from "react"
 import { LayoutTemplate, Plus } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import type { DossierLayout } from "@/lib/storage"
-import { NoticeLine } from "../../notices/notice-line"
-import type { AppendHeadingsResult } from "../../tiptap/constants"
-import { cardProperties } from "../../database/value-format"
-import { resolveGalleryPreview } from "../../database/layouts/gallery-preview"
-import { useCoverResolver } from "../../database/layouts/use-cover-resolver"
+import {
+  Button,
+  cardProperties,
+  NoticeLine,
+  resolveGalleryPreview,
+  useCoverResolver,
+  type AppendHeadingsResult,
+  type DossierLayout,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { DanglingStoryLink } from "../workshop/dangling-story-link"
 import { DossierFields } from "./dossier-fields"
 import { fieldsOutsideSections } from "./dossier-layout-model"
@@ -41,7 +43,7 @@ export function DossierHeader({
   onOpenTemplate?: () => void
   onAddMissingSections?: () => AppendHeadingsResult
 }) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useCreativeT()
   const { context, world } = dossier
   const isCharacter = world.section.role === "characters"
   const resolver = useCoverResolver(context.databaseId, context.vaultGeneration)

@@ -1,4 +1,4 @@
-import { applyDatabaseValueBatch, type ProjectTextSummary } from "@/lib/storage"
+import { applyDatabaseValueBatch, type ProjectTextSummary } from "@amby/plugin-api"
 import type { TextNode } from "./text-tree-model"
 
 export function writeTextPageLevel(

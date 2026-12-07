@@ -1,7 +1,7 @@
 import { BookMarked, BookOpen, Feather, Globe2, ListTree } from "lucide-react"
-import i18n from "@/lib/i18n"
-import type { ModuleDefinition } from "@/lib/modules/host/sdk"
-import type { PanelId } from "@/components/workspace/panel-registry"
+import { PLUGIN_API_VERSION, type ModuleDefinition, type PanelId } from "@amby/plugin-api"
+import { creativeKey, creativeT, registerCreativeResources } from "./locales/i18n"
+import { creativeLocaleResources } from "./locales/resources"
 import { creativeHistoryTarget, creativeTabTarget, parseCreativeFileId } from "./creative-history"
 import {
   CreativeNoteTrailAdapter,
@@ -39,7 +39,7 @@ function openWorkshopDesk(
 ) {
   const workshopId = useProjectStore.getState().catalog?.workshops[0]?.workshopId
   if (workshopId && openTab) {
-    openTab(creativeTabTarget(useProjectStore.getState().catalog, i18n.t, workshopId))
+    openTab(creativeTabTarget(useProjectStore.getState().catalog, creativeT, workshopId))
   } else if (activatePanel) {
     showWorkshopSection(activatePanel)
   }
@@ -58,7 +58,8 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
     version: "1.0.0",
     publisher: "Amby",
     kind: "official",
-    minAppVersion: "0.1.5",
+    apiVersion: PLUGIN_API_VERSION,
+    minAppVersion: "0.1.10",
     dependencies: {
       "amby.databases": "^1.0.0",
     },
@@ -76,10 +77,13 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
     },
   },
   settings: CreativeSettings,
+  resources: creativeLocaleResources,
   activate: (api) => {
+    registerCreativeResources(api)
+
     api.commands.register({
       id: "creative",
-      labelKey: "panels.creative",
+      labelKey: creativeKey("panels.creative"),
       icon: Feather,
       kind: "action",
       invoke: (context) => {
@@ -93,7 +97,7 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
 
     api.panels.register({
       id: "creativeTree",
-      labelKey: "panels.creativeTree",
+      labelKey: creativeKey("panels.creativeTree"),
       icon: ListTree,
       kind: "view",
       legacyIds: ["creative"],
@@ -104,8 +108,8 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
 
     api.panels.registerFilesView({
       id: "workshop",
-      titleKey: "filesPanel.sectionWorkshop",
-      openLabelKey: "filesPanel.viewWorkshop",
+      titleKey: creativeKey("filesPanel.sectionWorkshop"),
+      openLabelKey: creativeKey("filesPanel.viewWorkshop"),
       icon: Feather,
       isVisible: () => workshopPlacement() === "button",
       subscribe: combineSubscriptions(
@@ -122,7 +126,7 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
 
     api.panels.registerCreateSection({
       id: "creative",
-      titleKey: "filesPanel.sectionWorkshop",
+      titleKey: creativeKey("filesPanel.sectionWorkshop"),
       icon: Feather,
       subscribe: (listener) =>
         useCreativeNavStore.subscribe((state, prev) => {
@@ -131,7 +135,7 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
       dropdownGroups: {
         reference: {
           dataId: "creative:reference",
-          labelKey: "newItem.referenceItem",
+          labelKey: creativeKey("newItem.referenceItem"),
           icon: BookMarked,
         },
       },
@@ -149,11 +153,11 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
 
     api.panels.registerEmptyTabSection({
       id: "creative",
-      titleKey: "docEditor.empty.creative",
+      titleKey: creativeKey("emptyTab.title"),
       actions: [
         {
           id: "story",
-          labelKey: "docEditor.empty.newStory",
+          labelKey: creativeKey("emptyTab.newStory"),
           icon: BookOpen,
           run: (ctx) => {
             showWorkshopSection(ctx.activatePanel)
@@ -162,7 +166,7 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
         },
         {
           id: "universe",
-          labelKey: "docEditor.empty.newUniverse",
+          labelKey: creativeKey("emptyTab.newUniverse"),
           icon: Globe2,
           run: (ctx) => {
             showWorkshopSection(ctx.activatePanel)
@@ -171,7 +175,7 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
         },
         {
           id: "workshop",
-          labelKey: "docEditor.empty.openWorkshop",
+          labelKey: creativeKey("emptyTab.openWorkshop"),
           icon: Feather,
           run: (ctx) => openWorkshopDesk(ctx.activatePanel, ctx.openTab),
         },
@@ -205,7 +209,7 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
         const collection = collectionForFolder(item, catalog, ctx.vault)
         if (!collection) return false
         showWorkshopSection(ctx.activatePanel)
-        ctx.openTab(creativeTabTarget(catalog, i18n.t, collection.workshopId))
+        ctx.openTab(creativeTabTarget(catalog, creativeT, collection.workshopId))
         return true
       },
       getRevealTarget: (vault) => {
@@ -226,10 +230,10 @@ export const CREATIVE_MODULE_DEFINITION: ModuleDefinition = {
         useProjectStore.subscribe((state, prev) => {
           if (state.catalog !== prev.catalog) listener()
         }),
-      resolveHistoryTarget: (fileId, t) =>
-        creativeHistoryTarget(fileId, useProjectStore.getState().catalog, t),
-      resolveLinkTarget: (target, t) =>
-        creativeHistoryTarget(target, useProjectStore.getState().catalog, t),
+      resolveHistoryTarget: (fileId) =>
+        creativeHistoryTarget(fileId, useProjectStore.getState().catalog, creativeT),
+      resolveLinkTarget: (target) =>
+        creativeHistoryTarget(target, useProjectStore.getState().catalog, creativeT),
       getTabIcon: (tab) => {
         const parsed = parseCreativeFileId(tab.fileId)
         const resolved = resolveProjectTarget(

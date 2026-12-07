@@ -1,4 +1,4 @@
-import type { DatabaseRow, Notebook } from "@/lib/storage"
+import type { DatabaseRow, Notebook } from "@amby/plugin-api"
 
 /** A tab of the notes board: every note, one top-level notebook, or the notes in no notebook. */
 export interface NoteTab {

@@ -1,7 +1,10 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import { getDatabaseNoteContext, type DatabaseNoteContext } from "@/lib/storage"
-import { useDatabaseStore } from "../database/database-store"
+import {
+  getDatabaseNoteContext,
+  useDatabaseStore,
+  type DatabaseNoteContext,
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { useCreativeNavStore } from "./creative-nav-store"
 import { noteTrail, trailDatabaseIds, type TrailStep } from "./note-trail"
 import { useProjectStore } from "./project-store"
@@ -28,7 +31,7 @@ function remember(noteId: string, steps: TrailStep[] | null) {
  * while a refresh runs, so the header does not flicker.
  */
 export function useNoteTrail(noteId: string | undefined): TrailStep[] | null {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const catalog = useProjectStore((state) => state.catalog)
   const invalidationSeq = useDatabaseStore((state) => state.invalidationSeq)
   const dataNonce = useCreativeNavStore((state) => state.dataNonce)

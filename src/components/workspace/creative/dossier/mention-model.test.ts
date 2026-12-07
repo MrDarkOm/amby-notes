@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { SearchResult } from "@/lib/storage"
+import type { SearchResult } from "@amby/plugin-api"
 import {
   collectMentions,
   findNameRanges,

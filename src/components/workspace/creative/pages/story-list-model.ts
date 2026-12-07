@@ -1,5 +1,9 @@
-import type { DatabasePropertySummary, DatabaseRow, StorySummary } from "@/lib/storage"
-import { draftsFromProperty } from "../../database/option-model"
+import {
+  draftsFromProperty,
+  type DatabasePropertySummary,
+  type DatabaseRow,
+  type StorySummary,
+} from "@amby/plugin-api"
 import { optionIdOf, orderByAuthor } from "../workshop/workshop-model"
 import type { StoryStat } from "./story-stats-model"
 

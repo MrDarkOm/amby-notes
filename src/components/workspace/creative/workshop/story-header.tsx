@@ -1,7 +1,6 @@
 import { BookOpen, Globe2, Library, Play, Plus } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { useTranslation } from "react-i18next"
-import type { StorySummary } from "@/lib/storage"
+import { cn, type StorySummary } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { WHOLE_WORKSHOP } from "../creative-scope-storage"
 import { ScopeBar, type ScopeSegment } from "./scope-bar"
 import type { UniverseItem } from "./workshop-model"
@@ -62,7 +61,7 @@ export function StoryHeader({
   universe = null,
   onOpenScope,
 }: StoryHeaderProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
 
   const selected = selectedStoryId
     ? (stories.find((story) => story.storyId === selectedStoryId) ?? null)

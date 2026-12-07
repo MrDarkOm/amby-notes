@@ -1,5 +1,5 @@
 import { BookOpen, FileText } from "lucide-react"
-import { useTranslation } from "react-i18next"
+import { useCreativeT } from "../locales/i18n"
 import { StoryNoteMenu } from "./story-note-menu"
 import { treeIndent } from "./tree-indent"
 import type { SearchSource } from "./workshop-model"
@@ -23,7 +23,7 @@ export function SearchResults({
   onOpen,
   onOpenStory,
 }: SearchResultsProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   return (
     <div className="pb-1">
       {status === "error" && (

@@ -1,7 +1,5 @@
 import * as React from "react"
-import { cn } from "@/lib/utils"
-import { assetUrlForAbsolutePath } from "../../tiptap/asset-resolver"
-import type { CoverResolver } from "../../database/layouts/cover-resolver"
+import { assetUrlForAbsolutePath, cn, type CoverResolver } from "@amby/plugin-api"
 
 interface PortraitDotProps {
   /** The page's first image, as the dossier picks it; `null` for none (the initials show). */

@@ -1,14 +1,13 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import type { DatabaseRow, DatabaseSummary } from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
+import { useDatabaseStore, type DatabaseRow, type DatabaseSummary } from "@amby/plugin-api"
+import { setupCreativeTestI18n } from "../locales/test-setup.test-support"
 import { workshopSection } from "../project-fixtures.test-support"
 import { SectionGallery } from "./section-gallery"
 
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   resolveDatabaseAssetPaths: async () => ({ paths: [] }),
 }))
 
@@ -64,7 +63,7 @@ const section = workshopSection("chars", {
 
 describe("SectionGallery", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     useDatabaseStore.getState().reset(1)
   })
   afterEach(cleanup)

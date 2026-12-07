@@ -9,8 +9,8 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { ArrowDown, ArrowUp, IndentDecrease, IndentIncrease } from "lucide-react"
-import { useTranslation } from "react-i18next"
 import {
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -19,10 +19,14 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import type { DatabaseRow, TextLevelSummary, TextPageStat } from "@/lib/storage"
-import { cn } from "@/lib/utils"
-import { IconValue } from "../../icon-value"
+  IconValue,
+  NoticeLine,
+  projectErrorText,
+  type DatabaseRow,
+  type TextLevelSummary,
+  type TextPageStat,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { PageMarksView } from "../workshop/page-marks"
 import { StoryBoard } from "./story-board"
@@ -48,8 +52,6 @@ import {
   type TextNode,
 } from "../workshop/text-tree-model"
 import type { PlotBinding } from "../workshop/use-plot-binding"
-import { projectErrorText } from "@/lib/operation-errors"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 const MOVE_ITEMS: Array<{ key: ArrangeKey; icon: LucideIcon }> = [
   { key: "up", icon: ArrowUp },
@@ -126,7 +128,7 @@ export function ChaptersWidget({
   loading,
   board,
 }: ChaptersWidgetProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const view = useCreativeNavStore((state) => state.chaptersView)
   const setView = useCreativeNavStore((state) => state.setChaptersView)
   const collapsed = useCreativeNavStore((state) => state.collapsed)

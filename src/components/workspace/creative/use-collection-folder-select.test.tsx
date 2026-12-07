@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import type { TreeItem } from "../tree/tree-types"
+import type { TreeItem } from "@amby/plugin-api"
 import { catalog, project } from "./project-fixtures.test-support"
 import { useCollectionFolderSelect } from "./use-collection-folder-select"
 

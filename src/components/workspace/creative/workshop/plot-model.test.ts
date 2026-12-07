@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { DatabaseRow } from "@/lib/storage"
-import { ARC_COLORS } from "@/themes/palettes"
+import { ARC_COLORS, type DatabaseRow } from "@amby/plugin-api"
 import {
   arcColor,
   boundTo,

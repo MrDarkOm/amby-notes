@@ -1,11 +1,15 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import type { DatabaseNoteContext, DatabaseRow, ProjectTextSummary } from "@/lib/storage"
-import { useDatabaseStore } from "../database/database-store"
-import { DocumentHeader, type DocumentHeaderProps } from "../editor/document-header"
-import type { TreeItem } from "../sidebar-tree"
+import {
+  PageHeaderBar,
+  useDatabaseStore,
+  type DatabaseNoteContext,
+  type DatabaseRow,
+  type PageCrumb,
+  type ProjectTextSummary,
+} from "@amby/plugin-api"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import { CreativeNoteTrail } from "./note-trail-header"
 import {
   catalog,
@@ -18,8 +22,8 @@ import { useProjectStore } from "./project-store"
 const getDatabaseNoteContext = vi.fn()
 const queryDatabase = vi.fn()
 
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   getDatabaseNoteContext: (...args: unknown[]) => getDatabaseNoteContext(...args),
   queryDatabase: (...args: unknown[]) => queryDatabase(...args),
 }))
@@ -90,43 +94,11 @@ const CONTEXTS: Record<string, { databaseId: string; row: DatabaseRow }> = {
   plain: { databaseId: "db_other", row: row("plain", "Обычная") },
 }
 
-const tree: TreeItem[] = [
-  {
-    id: "f",
-    path: "/v/Folder",
-    name: "Folder",
-    type: "folder",
-    children: ["sc1", "anna", "plain"].map((id) => ({
-      id,
-      path: `/v/Folder/${id}.md`,
-      name: id,
-      type: "file" as const,
-    })),
-  },
-]
-
-function props(noteId: string, over: Partial<DocumentHeaderProps> = {}): DocumentHeaderProps {
-  return {
-    hasDocument: true,
-    docId: noteId,
-    docTitle: noteId,
-    docPath: `/v/Folder/${noteId}.md`,
-    treeItems: tree,
-    viewMode: "live",
-    onViewModeChange: vi.fn(),
-    contentWidth: "normal",
-    onContentWidthChange: vi.fn(),
-    nestedNotes: [],
-    nestedNotesPlacement: "top",
-    onRequestAttachLayer: vi.fn(),
-    onRequestMove: vi.fn(),
-    onRequestMerge: vi.fn(),
-    onCopyPath: vi.fn(),
-    onRequestRename: vi.fn(),
-    moreActionsOpen: false,
-    onMoreActionsOpenChange: vi.fn(),
-    ...over,
-  }
+function folderCrumbsFor(noteId: string): PageCrumb[] {
+  return [
+    { key: "folder:f", label: "Folder" },
+    { key: `note:${noteId}`, label: noteId },
+  ]
 }
 
 const trail = () =>
@@ -135,7 +107,7 @@ const trail = () =>
   )
 
 beforeEach(async () => {
-  await i18n.changeLanguage("ru")
+  await setupCreativeTestI18n("ru")
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900)
   getDatabaseNoteContext.mockReset().mockImplementation(async (noteId: string) => {
     const known = CONTEXTS[noteId]
@@ -159,12 +131,14 @@ afterEach(() => {
 describe("the header of a note of the workshop", () => {
   it("shows the folders first, then the logical path, and opens its steps in place", async () => {
     const onOpenPage = vi.fn()
-    const onOpenItem = vi.fn()
+    const onOpenNote = vi.fn()
     render(
-      <DocumentHeader
-        {...props("sc1", { onOpenItem })}
-        NoteTrail={CreativeNoteTrail}
-        onOpenWorkshopPage={onOpenPage}
+      <CreativeNoteTrail
+        noteId="sc1"
+        folderCrumbs={folderCrumbsFor("sc1")}
+        onOpenPage={onOpenPage}
+        onOpenNote={onOpenNote}
+        render={(crumbs) => <PageHeaderBar crumbs={crumbs} />}
       />,
     )
     // No flash: the folder path stands until the answer is known.
@@ -178,7 +152,7 @@ describe("the header of a note of the workshop", () => {
     fireEvent.click(screen.getByRole("button", { name: "Холмы" }))
     expect(onOpenPage).toHaveBeenLastCalledWith("hills", undefined)
     fireEvent.click(screen.getByRole("button", { name: "Глава 1" }))
-    expect(onOpenItem).toHaveBeenCalledWith("ch1")
+    expect(onOpenNote).toHaveBeenCalledWith("ch1")
     // The note itself is the current crumb.
     expect(screen.queryByRole("button", { name: "Сцена" })).toBeNull()
   })
@@ -186,10 +160,11 @@ describe("the header of a note of the workshop", () => {
   it("opens the section tab for a page of a world section", async () => {
     const onOpenPage = vi.fn()
     render(
-      <DocumentHeader
-        {...props("anna")}
-        NoteTrail={CreativeNoteTrail}
-        onOpenWorkshopPage={onOpenPage}
+      <CreativeNoteTrail
+        noteId="anna"
+        folderCrumbs={folderCrumbsFor("anna")}
+        onOpenPage={onOpenPage}
+        render={(crumbs) => <PageHeaderBar crumbs={crumbs} />}
       />,
     )
     await waitFor(() => expect(trail()).toEqual(["Мастерская", "Персонажи", "Анна"]))
@@ -198,22 +173,27 @@ describe("the header of a note of the workshop", () => {
   })
 
   it("keeps the folders for a note that is not in the workshop", async () => {
-    render(<DocumentHeader {...props("plain")} NoteTrail={CreativeNoteTrail} />)
+    render(
+      <CreativeNoteTrail
+        noteId="plain"
+        folderCrumbs={folderCrumbsFor("plain")}
+        render={(crumbs) => <PageHeaderBar crumbs={crumbs} />}
+      />,
+    )
     await waitFor(() => expect(getDatabaseNoteContext).toHaveBeenCalled())
     await act(async () => undefined)
     expect(trail()).toEqual(["Folder", "plain"])
   })
 
-  it("keeps the folders when the creative module is off, and asks nothing", async () => {
-    render(<DocumentHeader {...props("sc1")} />)
-    await act(async () => undefined)
-    expect(trail()).toEqual(["Folder", "sc1"])
-    expect(getDatabaseNoteContext).not.toHaveBeenCalled()
-  })
-
   it("asks nothing of the backend in a vault with no workshop", async () => {
     act(() => useProjectStore.getState().setCatalog(catalog([])))
-    render(<DocumentHeader {...props("sc1")} NoteTrail={CreativeNoteTrail} />)
+    render(
+      <CreativeNoteTrail
+        noteId="sc1"
+        folderCrumbs={folderCrumbsFor("sc1")}
+        render={(crumbs) => <PageHeaderBar crumbs={crumbs} />}
+      />,
+    )
     await act(async () => undefined)
     expect(getDatabaseNoteContext).not.toHaveBeenCalled()
     expect(trail()).toEqual(["Folder", "sc1"])

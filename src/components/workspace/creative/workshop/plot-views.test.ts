@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { NoteReference } from "@/lib/storage"
+import type { NoteReference } from "@amby/plugin-api"
 import { orderStoryAnchors, type PageBinding } from "./plot-model"
 import {
   anchorRibbon,

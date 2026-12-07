@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { DatabaseRow, ProjectTextSummary } from "@/lib/storage"
+import type { DatabaseRow, ProjectTextSummary } from "@amby/plugin-api"
 import { noteTrail, trailDatabaseIds, type NoteTrailInput } from "./note-trail"
 import {
   catalog,

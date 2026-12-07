@@ -1,8 +1,7 @@
 import { Anchor } from "lucide-react"
 import { Fragment } from "react"
-import { useTranslation } from "react-i18next"
-import type { DatabaseRow } from "@/lib/storage"
-import { cn } from "@/lib/utils"
+import { cn, type DatabaseRow } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { EmptyAction } from "./empty-action"
 import { InlineCreateRow } from "./inline-create-row"
 import { treeIndent } from "./tree-indent"
@@ -47,7 +46,7 @@ export function AnchorsOverview({
   onCancelDraft,
   onAddAnchor,
 }: AnchorsOverviewProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const indent = treeIndent(1)
   if (!buckets) {
     // The base is made by the panel's "Create the missing sections", not from here.

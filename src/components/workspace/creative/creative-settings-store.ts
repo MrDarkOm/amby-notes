@@ -1,7 +1,5 @@
 import { create } from "zustand"
-import { emit } from "@tauri-apps/api/event"
-import { isTauri } from "@/lib/storage"
-import { loadWorkspaceConfig, saveWorkspaceConfigPatch } from "../app-config"
+import { emitEvent, isTauri, loadWorkspaceConfig, saveWorkspaceConfigPatch } from "@amby/plugin-api"
 import { normalizeWorkshopPath } from "./workshop-location"
 
 /**
@@ -80,9 +78,9 @@ export const useCreativeSettingsStore = create<CreativeSettingsState>((set) => (
     try {
       await saveCreative((current) => ({ ...current, showInTree: value }))
       if (isTauri()) {
-        await emit<CreativeSettingsChangedPayload>(CREATIVE_SETTINGS_CHANGED_EVENT, {
+        await emitEvent(CREATIVE_SETTINGS_CHANGED_EVENT, {
           showInTree: value,
-        })
+        } satisfies CreativeSettingsChangedPayload)
       }
     } catch (error) {
       console.error("Failed to save creative settings to workspace.json:", error)
@@ -99,9 +97,9 @@ export const useCreativeSettingsStore = create<CreativeSettingsState>((set) => (
     })
     set({ workshopPath: next })
     if (isTauri()) {
-      await emit<CreativeSettingsChangedPayload>(CREATIVE_SETTINGS_CHANGED_EVENT, {
+      await emitEvent(CREATIVE_SETTINGS_CHANGED_EVENT, {
         workshopPath: next,
-      })
+      } satisfies CreativeSettingsChangedPayload)
     }
   },
 }))

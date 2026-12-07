@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, EyeOff } from "lucide-react"
-import { useTranslation } from "react-i18next"
+import { useCreativeT } from "../locales/i18n"
 import type { DeskSpan } from "./desk-layout-model"
 
 interface DeskControlsProps {
@@ -27,7 +27,7 @@ export function DeskControls({
   onWidth,
   onHide,
 }: DeskControlsProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   return (
     <div className="flex gap-1">
       <button

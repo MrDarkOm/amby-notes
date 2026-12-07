@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react"
-import { useTranslation } from "react-i18next"
+import { useCreativeT } from "../locales/i18n"
 import { ItemActionsContext } from "./item-actions"
 import { ItemMenu } from "./item-menu"
 
@@ -14,7 +14,7 @@ export function StoryNoteMenu({
   onOpenNote?: (noteId: string) => void
   children: ComponentProps<typeof ItemMenu>["children"]
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   if (!noteId || !onOpenNote) return children
   return (
     <ItemActionsContext.Provider value={{ onOpen: onOpenNote }}>

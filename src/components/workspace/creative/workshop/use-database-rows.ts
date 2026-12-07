@@ -1,7 +1,10 @@
 import * as React from "react"
-import { queryDatabase, type DatabaseRow } from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
-import { reportOperationError } from "@/lib/operation-errors"
+import {
+  queryDatabase,
+  reportOperationError,
+  useDatabaseStore,
+  type DatabaseRow,
+} from "@amby/plugin-api"
 
 const PAGE_SIZE = 200
 const MAX_PAGES = 5

@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import type { DatabaseRow, StorySummary } from "@/lib/storage"
-import { useDocStore } from "../use-doc-store"
-import { useDatabaseStore } from "../database/database-store"
+import {
+  useDatabaseStore,
+  useDocStore,
+  type DatabaseRow,
+  type StorySummary,
+} from "@amby/plugin-api"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import {
   storySummary,
   workshopSection as section,
@@ -25,8 +28,8 @@ const moveTextPage = vi.fn()
 const applyDatabaseValueBatch = vi.fn()
 const listNotebooks = vi.fn()
 
-vi.mock("@/lib/storage", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/lib/storage")>()
+vi.mock("@amby/plugin-api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@amby/plugin-api")>()
   return {
     ...original,
     queryDatabase: (...args: unknown[]) => queryDatabase(...args),
@@ -140,7 +143,7 @@ function renderDesk(
 
 describe("ProjectDesk", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     queryDatabase.mockReset().mockResolvedValue({
       rows: ROWS,
       nextCursor: null,

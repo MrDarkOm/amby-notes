@@ -1,23 +1,24 @@
 import * as React from "react"
 import { BookOpen, Globe2, Plus, X } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
+  cn,
+  createStory,
+  createWorkshopEntity,
+  createWorkshopSection,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { cn } from "@/lib/utils"
-import {
-  createStory,
-  createWorkshopEntity,
-  createWorkshopSection,
+  Input,
+  NoticeLine,
+  projectErrorText,
+  ShownError,
   type WorkshopSummary,
-} from "@/lib/storage"
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { projectLabels } from "./project-labels"
 import {
   levelChain,
@@ -29,8 +30,6 @@ import {
   type TextSchemaChoice,
 } from "./text-schema-presets"
 import { useOperationId } from "./use-operation-id"
-import { ShownError, projectErrorText } from "@/lib/operation-errors"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 export type CreativeCreationKind = "story" | "universe"
 
@@ -65,7 +64,7 @@ export function CreateProjectDialog({
   initialKind,
   onCreated,
 }: CreateProjectDialogProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const kinds: CreativeCreationKind[] = offeredKinds ?? ["story", "universe"]
   const startKind: CreativeCreationKind = initialKind ?? kinds[0] ?? "story"
   const [name, setName] = React.useState("")

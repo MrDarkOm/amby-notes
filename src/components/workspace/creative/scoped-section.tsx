@@ -1,13 +1,17 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import type { DatabaseRow, WorkshopSectionSummary, WorkshopSummary } from "@/lib/storage"
+import {
+  NoticeLine,
+  type DatabaseRow,
+  type WorkshopSectionSummary,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { SectionGallery } from "./pages/section-gallery"
 import { OutsideStoryLink } from "./workshop/outside-story-link"
 import { sharedInUniverse } from "./pages/scope-model"
 import { useCreateInScope } from "./workshop/use-create-in-scope"
 import type { ScopeData } from "./workshop/use-scope-data"
 import { storyLabels, type PanelFilter } from "./workshop/workshop-model"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 interface ScopedSectionProps {
   workshop: WorkshopSummary
@@ -38,7 +42,7 @@ export function ScopedSection({
   onOpenWhole,
   locked = false,
 }: ScopedSectionProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const createFor = useCreateInScope(workshop, scope)
   const list = data.lists.find((candidate) => candidate.section.id === section.id)
   const storyLabelsOf = React.useCallback(

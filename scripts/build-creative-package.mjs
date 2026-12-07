@@ -280,26 +280,28 @@ function createAmbySharedModulesPlugin(sharedModuleIds) {
       if (sharedModuleIds.has(normalized)) {
         return { id: normalized, external: true }
       }
+      if (source.startsWith("@/")) {
+        throw new Error(
+          `Creative Workshop file ${path.relative(ROOT_DIR, importer)} imports forbidden app internal "${source}". ` +
+            "Use @amby/plugin-api instead.",
+        )
+      }
       if (source.startsWith(".")) {
         const cleanImporter = importer.split("?")[0]
         const resolved = path.resolve(path.dirname(cleanImporter), source)
-        if (!resolved.startsWith(CREATIVE_ROOT + path.sep) && resolved !== CREATIVE_ROOT) {
+        if (
+          cleanImporter.startsWith(CREATIVE_ROOT + path.sep) &&
+          !resolved.startsWith(CREATIVE_ROOT + path.sep) &&
+          resolved !== CREATIVE_ROOT
+        ) {
           throw new Error(
             `Creative Workshop file ${path.relative(ROOT_DIR, cleanImporter)} imports ` +
-              `"${normalized}" outside creative/ without a shared-modules entry.`,
+              `"${normalized}" outside creative/. Use @amby/plugin-api instead.`,
           )
         }
         return null
       }
-      if (source.startsWith("@/components/workspace/creative/")) {
-        return null
-      }
-      if (!path.isAbsolute(source)) {
-        throw new Error(
-          `Creative Workshop imports "${source}" (from ${path.relative(ROOT_DIR, importer)}) ` +
-            "which is not in src/lib/modules/host/shared-modules.ts.",
-        )
-      }
+      // Third-party npm packages (lucide-react, zustand, motion/react, etc.) are bundled into index.js.
       return null
     },
     generateBundle(_options, bundle) {
@@ -313,7 +315,8 @@ function createAmbySharedModulesPlugin(sharedModuleIds) {
 }
 
 /**
- * Compiles `creative-module.tsx` into a signed `.amby-pkg` package for the exact app version.
+ * Compiles `creative-module.tsx` into a signed `.amby-pkg` package targeting `apiVersion: 1`
+ * with `minAppVersion = appVersion` and an open upper app-version bound.
  */
 export async function buildCreativePackage({
   outDir = path.join(ROOT_DIR, "dist-plugins"),
@@ -345,11 +348,6 @@ export async function buildCreativePackage({
       logLevel: "silent",
       mode: "production",
       plugins: [react(), createAmbySharedModulesPlugin(sharedModuleIds)],
-      resolve: {
-        alias: {
-          "@": SRC_ROOT,
-        },
-      },
       define: {
         "process.env.NODE_ENV": JSON.stringify("production"),
       },
@@ -416,7 +414,6 @@ export async function buildCreativePackage({
     kind: "official",
     apiVersion: PLUGIN_API_VERSION,
     minAppVersion: appVersion,
-    maxAppVersion: appVersion,
     entry: "index.js",
     ...(files["style.css"] ? { style: "style.css" } : {}),
     permissions: [
@@ -465,7 +462,6 @@ export async function buildCreativePackage({
     name: "Creative Studio",
     version: appVersion,
     minAppVersion: appVersion,
-    maxAppVersion: appVersion,
     apiVersion: PLUGIN_API_VERSION,
     author: "Amby",
     description: CREATIVE_DESCRIPTION,
@@ -535,10 +531,10 @@ export async function verifyBuiltPackage(
   if (
     manifest.version !== expectedAppVersion ||
     manifest.minAppVersion !== expectedAppVersion ||
-    manifest.maxAppVersion !== expectedAppVersion
+    manifest.maxAppVersion !== undefined
   ) {
     throw new Error(
-      `Package version mismatch: expected ${expectedAppVersion}, got version=${manifest.version} min=${manifest.minAppVersion} max=${manifest.maxAppVersion}`,
+      `Package version mismatch: expected version/min=${expectedAppVersion} with open maxAppVersion, got version=${manifest.version} min=${manifest.minAppVersion} max=${manifest.maxAppVersion}`,
     )
   }
 

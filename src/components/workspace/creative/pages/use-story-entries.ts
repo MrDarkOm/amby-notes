@@ -1,7 +1,10 @@
 import * as React from "react"
-import type { DatabaseRow, StorySummary } from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
-import { useViewStateStore } from "../../use-view-state-store"
+import {
+  useDatabaseStore,
+  useViewStateStore,
+  type DatabaseRow,
+  type StorySummary,
+} from "@amby/plugin-api"
 import {
   buildStoryEntries,
   isStoryFinished,

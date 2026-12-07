@@ -1,11 +1,16 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import { chooseOption, selectedText } from "@/lib/test-utils/amby-select"
-import type { DatabaseRow, DatabaseSummary, ProjectTextSummary, TextPageStat } from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
-import { useViewStateStore } from "../../use-view-state-store"
+import {
+  useDatabaseStore,
+  useViewStateStore,
+  type DatabaseRow,
+  type DatabaseSummary,
+  type ProjectTextSummary,
+  type TextPageStat,
+} from "@amby/plugin-api"
+import { chooseOption, selectedText } from "@amby/plugin-api/testing"
+import { setupCreativeTestI18n } from "../locales/test-setup.test-support"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { readWorkshopPrefs } from "../creative-scope-storage"
 import {
@@ -22,8 +27,8 @@ const listTextStats = vi.hoisted(() => vi.fn())
 const listNotebooks = vi.hoisted(() => vi.fn())
 const createWorkshopEntity = vi.hoisted(() => vi.fn())
 
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   queryDatabase: (...args: unknown[]) => queryDatabase(...args),
   listTextStats: (...args: unknown[]) => listTextStats(...args),
   listNotebooks: (...args: unknown[]) => listNotebooks(...args),
@@ -194,7 +199,7 @@ const filterGroup = () => screen.getByRole("group", { name: "Фильтр ист
 
 describe("the page of the workshop", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     localStorage.clear()
     queryDatabase
       .mockReset()

@@ -1,8 +1,6 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import type { TextLevelSummary, TextPageStat } from "@/lib/storage"
-import { isEnterKey } from "@/lib/keyboard"
-import { cn } from "@/lib/utils"
+import { cn, isEnterKey, type TextLevelSummary, type TextPageStat } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { pageStatusDotClass, type MovePlan, type TextNode } from "../workshop/text-tree-model"
 import { boardColumns, boardDropPlan } from "./board-model"
 
@@ -88,7 +86,7 @@ export function StoryBoard({
   onOpenNote,
   onMovePage,
 }: StoryBoardProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const columns = React.useMemo(() => boardColumns(roots), [roots])
   const cards = React.useMemo(() => columns.flatMap((column) => column.cards), [columns])
   const synopses = useSynopses(cards, loadSynopsis)

@@ -1,4 +1,4 @@
-import type { DatabaseRow } from "@/lib/storage"
+import type { DatabaseRow } from "@amby/plugin-api"
 import type { Membership } from "../workshop/workshop-model"
 
 /** IDs of rows held by two or more stories of this universe. */

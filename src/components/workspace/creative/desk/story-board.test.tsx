@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
+import { setupCreativeTestI18n } from "../locales/test-setup.test-support"
 import type { TextNode } from "../workshop/text-tree-model"
 import { StoryBoard } from "./story-board"
 
@@ -57,7 +57,7 @@ describe("StoryBoard", () => {
   )
 
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     onOpenNote.mockReset()
     onMovePage.mockReset()
     loadSynopsis.mockClear()

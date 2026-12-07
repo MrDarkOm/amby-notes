@@ -1,5 +1,5 @@
 import * as React from "react"
-import type { DatabaseRow, WorkshopSectionSummary, WorkshopSummary } from "@/lib/storage"
+import type { DatabaseRow, WorkshopSectionSummary, WorkshopSummary } from "@amby/plugin-api"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { useDatabaseRows } from "../workshop/use-database-rows"
 import { storySection } from "../workshop/workshop-model"

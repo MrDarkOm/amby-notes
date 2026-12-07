@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { DatabaseRow } from "@/lib/storage"
+import type { DatabaseRow } from "@amby/plugin-api"
 import {
   ancestorIds,
   buildTextTree,

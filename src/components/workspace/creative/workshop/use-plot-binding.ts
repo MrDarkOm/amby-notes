@@ -1,6 +1,8 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
 import {
+  logger,
+  projectErrorText,
+  ShownError,
   updateDatabaseRelationValue,
   type DatabaseRow,
   type EnsuredPlotLinks,
@@ -8,12 +10,11 @@ import {
   type StorySummary,
   type TextLinkPart,
   type WorkshopSummary,
-} from "@/lib/storage"
-import { logger } from "@/lib/logger"
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import type { PlotKind } from "./plot-model"
 import { anchorLinksMissing } from "./plot-views"
 import { relationTargetsOf } from "./workshop-model"
-import { ShownError, projectErrorText } from "@/lib/operation-errors"
 
 /** The operation that makes the missing link properties; it reads the catalog again after it. */
 export type EnsurePlot = (request: {
@@ -61,7 +62,7 @@ export function usePlotBinding({
   /** Something was written: the lists read the files again. */
   onChanged: () => void
 }): PlotBinding {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [error, setError] = React.useState<PlotBinding["error"]>(null)
   // One write at a time per page: a second drop waits for the first, and a page that changed in
   // the meantime is refused by its revision instead of being overwritten.

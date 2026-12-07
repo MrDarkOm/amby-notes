@@ -1,8 +1,12 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import type { DatabaseRow, Notebook } from "@/lib/storage"
-import { cn } from "@/lib/utils"
-import { formatModified } from "../../workspace-tree-utils"
+import {
+  cn,
+  formatModified,
+  projectErrorText,
+  type DatabaseRow,
+  type Notebook,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { QuickCreate } from "../workshop/quick-create"
 import type { StoryLabels } from "../workshop/workshop-model"
 import {
@@ -13,7 +17,6 @@ import {
   notebookLabel,
   notesInTab,
 } from "./notes-board-model"
-import { projectErrorText } from "@/lib/operation-errors"
 
 interface NotesBoardProps {
   /** The rows of the notes base; `undefined` while they are being read. */
@@ -45,7 +48,7 @@ export function NotesBoard({
   onCreate,
   embedded = false,
 }: NotesBoardProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [selected, setSelected] = React.useState(ALL_NOTES)
   const rows = React.useMemo(() => notes ?? [], [notes])
   const tabs = React.useMemo(() => buildNoteTabs(rows, notebooks), [rows, notebooks])

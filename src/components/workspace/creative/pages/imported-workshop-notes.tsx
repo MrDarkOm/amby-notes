@@ -1,10 +1,15 @@
 import * as React from "react"
 import { FileText } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { NoticeLine } from "../../notices/notice-line"
-import { useDatabaseStore } from "../../database/database-store"
-import { isTauri, workshopImport, type ImportedNote, type WorkshopSummary } from "@/lib/storage"
+import {
+  Button,
+  isTauri,
+  NoticeLine,
+  useDatabaseStore,
+  workshopImport,
+  type ImportedNote,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { useCreativeNavStore } from "../creative-nav-store"
 
 /** Imported notes stay in their original source. The ordinary gallery owns only its own rows. */
@@ -17,7 +22,7 @@ export function ImportedWorkshopNotes({
   sectionId: string
   onOpenNote: (id: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const generation = useDatabaseStore((state) => state.vaultGeneration)
   const nonce = useCreativeNavStore((state) => state.dataNonce)
   const bumpData = useCreativeNavStore((state) => state.bumpData)

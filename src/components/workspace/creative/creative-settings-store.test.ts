@@ -5,10 +5,10 @@ const saveWorkspaceConfigPatch = vi.fn()
 const emit = vi.fn()
 let tauri = false
 
-vi.mock("@tauri-apps/api/event", () => ({ emit: (...args: unknown[]) => emit(...args) }))
-vi.mock("@/lib/storage", () => ({ isTauri: () => tauri }))
-
-vi.mock("../app-config", () => ({
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
+  emitEvent: (...args: unknown[]) => emit(...args),
+  isTauri: () => tauri,
   loadWorkspaceConfig: (...args: unknown[]) => loadWorkspaceConfig(...args),
   saveWorkspaceConfigPatch: (...args: unknown[]) => saveWorkspaceConfigPatch(...args),
 }))

@@ -1,10 +1,10 @@
 import * as React from "react"
 import {
   createWorkshopEntity,
+  useDatabaseStore,
   type WorkshopSectionSummary,
   type WorkshopSummary,
-} from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
+} from "@amby/plugin-api"
 import { useCreativeNavStore } from "../creative-nav-store"
 import type { PanelFilter } from "./workshop-model"
 

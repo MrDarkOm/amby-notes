@@ -33,7 +33,9 @@ export interface ModuleManifest {
   version: string
   publisher: string
   kind: ModuleKind
+  apiVersion?: number
   minAppVersion: string
+  maxAppVersion?: string
   entry?: string
   style?: string
   permissions: ModulePermission[]

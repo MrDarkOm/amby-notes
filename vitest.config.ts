@@ -3,7 +3,23 @@ import path from "node:path"
 
 export default defineConfig({
   resolve: {
-    alias: { "@": path.resolve(import.meta.dirname, "./src") },
+    alias: [
+      {
+        find: "@amby/plugin-api/testing",
+        replacement: path.resolve(
+          import.meta.dirname,
+          "./src/lib/modules/host/plugin-api-testing.ts",
+        ),
+      },
+      {
+        find: "@amby/plugin-api",
+        replacement: path.resolve(
+          import.meta.dirname,
+          "./src/lib/modules/host/plugin-api-runtime.ts",
+        ),
+      },
+      { find: "@", replacement: path.resolve(import.meta.dirname, "./src") },
+    ],
   },
   test: {
     environment: "node",

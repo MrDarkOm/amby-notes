@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { Notebook } from "@/lib/storage"
+import type { Notebook } from "@amby/plugin-api"
 import {
   buildNotebookTree,
   moveCollision,

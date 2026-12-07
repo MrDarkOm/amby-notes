@@ -1,12 +1,10 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import { addStoryLinks, type WorkshopSummary } from "@/lib/storage"
-import { useDatabaseStore } from "../database/database-store"
+import { addStoryLinks, ShownError, useDatabaseStore, type WorkshopSummary } from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import type { CreatedItemResult } from "./create-project-dialog"
 import { linkLabels } from "./project-labels"
 import { useProjectStore } from "./project-store"
 import { writeStoryUniverseLink } from "./story-universe-link"
-import { ShownError } from "@/lib/operation-errors"
 
 export interface StoryLinks {
   /** Adds the "Stories" / "Universe" relation to a section and reads the catalog again. */
@@ -32,7 +30,7 @@ export interface StoryLinks {
  * One operation ID per link intent, so a retry of the same request is answered from the record.
  */
 export function useStoryLinks(onChanged?: () => Promise<void>): StoryLinks {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const vaultGeneration = useDatabaseStore((state) => state.vaultGeneration)
   const operations = React.useRef(new Map<string, string>())
 

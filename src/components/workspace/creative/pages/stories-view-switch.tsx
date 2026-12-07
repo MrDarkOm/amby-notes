@@ -1,6 +1,6 @@
 import { GalleryHorizontalEnd, LayoutGrid } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { cn } from "@/lib/utils"
+import { cn } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import type { StoriesView } from "./story-list-model"
 
 interface StoriesViewSwitchProps {
@@ -10,7 +10,7 @@ interface StoriesViewSwitchProps {
 
 /** "Cards | Timeline": two buttons of one segmented group, each with an icon and its name. */
 export function StoriesViewSwitch({ view, onChange }: StoriesViewSwitchProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const options = [
     { id: "cards", Icon: LayoutGrid, label: t("creative.storiesView.cards") },
     { id: "timeline", Icon: GalleryHorizontalEnd, label: t("creative.storiesView.timeline") },

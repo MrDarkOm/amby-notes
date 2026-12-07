@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { chooseOption } from "@/lib/test-utils/amby-select"
+import { ProjectOperationError, type CreatedWorkshopSectionResult } from "@amby/plugin-api"
+import { chooseOption } from "@amby/plugin-api/testing"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import { ProjectOperationError, type CreatedWorkshopSectionResult } from "@/lib/storage"
 import { CreateSectionDialog } from "./create-section-dialog"
 import { workshopSummary } from "./project-fixtures.test-support"
 
 const createWorkshopSection = vi.hoisted(() => vi.fn())
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   createWorkshopSection,
 }))
 
@@ -33,7 +33,7 @@ const created: CreatedWorkshopSectionResult = {
 describe("CreateSectionDialog", () => {
   beforeEach(async () => {
     createWorkshopSection.mockReset()
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
   })
   afterEach(cleanup)
 

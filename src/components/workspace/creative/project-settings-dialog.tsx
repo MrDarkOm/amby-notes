@@ -1,36 +1,34 @@
 import * as React from "react"
 import { ArrowDown, ArrowUp, FileText, Globe2, Plus, Trash2, X } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
+  addTextStatus,
+  Button,
+  cn,
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import {
-  addTextStatus,
+  IconPickerButton,
+  Input,
+  isEnterKey,
+  projectErrorText,
   removeWorkshopSection,
   renameDatabase,
   reorderWorkshopSections,
   updateTextLevels,
   updateWorkshop,
+  useDatabaseStore,
   type StorySummary,
   type WorkshopSectionSummary,
   type WorkshopSummary,
-} from "@/lib/storage"
-import { cn } from "@/lib/utils"
-import { useDatabaseStore } from "../database/database-store"
-import { IconPickerButton } from "../database/icon-picker-button"
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { statusLabels } from "./project-labels"
 import { useProjectStore } from "./project-store"
 import { sectionRoleIcon } from "./section-icons"
 import { canAddArcLevel, levelsProblem, MAX_TEXT_LEVELS } from "./text-schema-presets"
 import { useOperationId } from "./use-operation-id"
-import { projectErrorText } from "@/lib/operation-errors"
-import { isEnterKey } from "@/lib/keyboard"
 
 type SettingsTab = "general" | "sections" | "levels"
 
@@ -72,7 +70,7 @@ export function ProjectSettingsDialog({
   onChanged,
   onAddSection,
 }: ProjectSettingsDialogProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const databases = useDatabaseStore((state) => state.databases)
   const catalog = useProjectStore((state) => state.catalog)
 

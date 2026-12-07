@@ -1,4 +1,4 @@
-import type { DatabaseRow, StorySummary, TextPageStat } from "@/lib/storage"
+import type { DatabaseRow, StorySummary, TextPageStat } from "@amby/plugin-api"
 import { optionIdOf } from "../workshop/workshop-model"
 import { resolvePageStatus } from "../workshop/text-tree-model"
 

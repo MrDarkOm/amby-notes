@@ -1,9 +1,13 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import type { DatabaseRow, ProjectTextSummary, TextPropertyIds } from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
+import {
+  useDatabaseStore,
+  type DatabaseRow,
+  type ProjectTextSummary,
+  type TextPropertyIds,
+} from "@amby/plugin-api"
+import { setupCreativeTestI18n } from "../locales/test-setup.test-support"
 import {
   storySummary,
   workshopSection as section,
@@ -17,8 +21,8 @@ const storage = vi.hoisted(() => ({
   updateDatabaseRelationValue: vi.fn(),
   applyDatabaseValueBatch: vi.fn(),
 }))
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   ...storage,
 }))
 
@@ -110,7 +114,7 @@ function ensured(over: Record<string, string>) {
 
 describe("SceneBlock", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     useDatabaseStore.getState().reset(1)
     ROWS = {
       db_text: [row("p1", "Глава 1")],

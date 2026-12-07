@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { TreeItem } from "../tree/tree-types"
+import type { TreeItem } from "@amby/plugin-api"
 import { applyCreativeTree, collectionForFolder } from "./creative-tree-model"
 import {
   catalog,

@@ -1,15 +1,15 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 import {
   applyDatabaseValueBatch,
+  cardProperties,
+  DatabaseCell,
+  NoticeLine,
+  projectErrorText,
+  PropertyValue,
   type DatabaseNoteContext,
   type DatabasePropertySummary,
-} from "@/lib/storage"
-import { projectErrorText } from "@/lib/operation-errors"
-import { DatabaseCell } from "../../database/database-cell"
-import { PropertyValue } from "../../database/property-value"
-import { cardProperties } from "../../database/value-format"
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 
 /**
  * Fields of a dossier page as cards: in the header, and in a tab for the fields its template puts
@@ -30,7 +30,7 @@ export function DossierFields({
   /** Read only: fields named even without a value. */
   notSet?: DatabasePropertySummary[]
 }) {
-  const { t, i18n } = useTranslation()
+  const { t, i18n } = useCreativeT()
   const [pending, setPending] = React.useState<string | null>(null)
   const [error, setError] = React.useState<{ propertyId: string; text: string } | null>(null)
 

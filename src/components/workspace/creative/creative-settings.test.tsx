@@ -1,20 +1,18 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import { ProjectOperationError } from "@/lib/storage"
+import { ProjectOperationError } from "@amby/plugin-api"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 
 const openVault = vi.hoisted(() => vi.fn())
 const resolveWorkshopFolder = vi.hoisted(() => vi.fn())
 const config = vi.hoisted(() => ({ saved: {} as Record<string, unknown> }))
 
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   openVault,
   resolveWorkshopFolder,
   isTauri: () => false,
-}))
-vi.mock("../app-config", () => ({
   loadWorkspaceConfig: async () => ({ moduleSettings: config.saved }),
   saveWorkspaceConfigPatch: async (patch: { moduleSettings: Record<string, unknown> }) => {
     config.saved = patch.moduleSettings
@@ -26,7 +24,7 @@ import { useCreativeSettingsStore } from "./creative-settings-store"
 
 describe("CreativeSettings: the workshop folder", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     config.saved = {}
     openVault.mockReset()
     resolveWorkshopFolder.mockReset()
@@ -38,7 +36,7 @@ describe("CreativeSettings: the workshop folder", () => {
     render(<CreativeSettings />)
     expect(screen.getByTestId("workshop-folder").textContent).toBe("Мастерская")
     expect(screen.queryByRole("button", { name: "По умолчанию" })).toBeNull()
-    await act(async () => i18n.changeLanguage("en"))
+    await act(async () => setupCreativeTestI18n("en"))
     expect(screen.getByTestId("workshop-folder").textContent).toBe("Workshop")
   })
 

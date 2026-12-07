@@ -1,16 +1,16 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
 import {
   applyDatabaseValueBatch,
+  ShownError,
   updateDatabaseRelationValue,
+  useDatabaseStore,
   type DatabaseRow,
   type EnsuredPlotLinks,
   type StorySummary,
   type TextPropertyIds,
   type WorkshopSummary,
-} from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
-import { ShownError } from "@/lib/operation-errors"
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import type { EnsurePlot } from "./use-plot-binding"
 import { relationTargetsOf } from "./workshop-model"
 
@@ -68,7 +68,7 @@ export interface SceneLinks {
  * meantime is refused instead of being overwritten.
  */
 export function useSceneLinks(ensure: EnsurePlot): SceneLinks {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const vaultGeneration = useDatabaseStore((state) => state.vaultGeneration)
 
   const propertyFor = React.useCallback(

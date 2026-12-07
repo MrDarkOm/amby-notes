@@ -1,6 +1,4 @@
-import type { DatabaseRow } from "@/lib/storage"
-import { ARC_COLORS } from "@/themes/palettes"
-import { moveRowInOrder } from "../../database/row-order"
+import { ARC_COLORS, moveRowInOrder, type DatabaseRow } from "@amby/plugin-api"
 import { orderByAuthor, relationTargetsOf } from "./workshop-model"
 
 /**

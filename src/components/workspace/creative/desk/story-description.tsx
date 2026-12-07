@@ -1,10 +1,15 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
-import { reportOperationError } from "@/lib/operation-errors"
-import { getNoteProperties, readNote, writeNote, type NoteReadOutcome } from "@/lib/storage"
-import { useDocStore } from "../../use-doc-store"
+import {
+  Button,
+  getNoteProperties,
+  NoticeLine,
+  readNote,
+  reportOperationError,
+  useDocStore,
+  writeNote,
+  type NoteReadOutcome,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { DeskWidget } from "./desk-widget"
 
 export function StoryDescription({
@@ -20,7 +25,7 @@ export function StoryDescription({
   editable: boolean
   refresh: number
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const docRevision = useDocStore((state) => state.openDocs[noteId]?.revision)
   const noteIsDirty = useDocStore((state) => state.unsavedFileIds.has(noteId))
   const [bodyEditable, setBodyEditable] = React.useState(false)

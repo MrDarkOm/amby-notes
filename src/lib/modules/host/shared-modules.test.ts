@@ -3,7 +3,7 @@ import path from "node:path"
 import * as React from "react"
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
-import { useDatabaseStore } from "@/components/workspace/database/database-store"
+import * as pluginApiRuntime from "./plugin-api-runtime"
 import {
   SHARED_MODULES,
   SHARED_MODULES_GLOBAL_KEY,
@@ -13,34 +13,42 @@ import {
 const SRC_ROOT = path.resolve(import.meta.dirname, "../../..")
 const CREATIVE_ROOT = path.join(SRC_ROOT, "components/workspace/creative")
 
-function walkCreativeSources(dir: string): string[] {
+const EXPECTED_SHARED_SPECIFIERS = [
+  "@amby/plugin-api",
+  "react",
+  "react-dom",
+  "react/jsx-runtime",
+] as const
+
+const FORBIDDEN_HOST_SINGLETON_PACKAGES = new Set([
+  "react-i18next",
+  "i18next",
+  "@tauri-apps/api/event",
+  "@tiptap/pm/state",
+  "@tiptap/pm/view",
+])
+
+function walkCreativeRuntimeSources(dir: string): string[] {
   const out: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) {
-      out.push(...walkCreativeSources(full))
-    } else if (/\.(ts|tsx)$/u.test(entry.name) && !/\.test\.(ts|tsx)$/u.test(entry.name)) {
+      out.push(...walkCreativeRuntimeSources(full))
+    } else if (
+      /\.(ts|tsx)$/u.test(entry.name) &&
+      !/\.test\.(ts|tsx)$/u.test(entry.name) &&
+      !/\.test-support\.(ts|tsx)$/u.test(entry.name)
+    ) {
       out.push(full)
     }
   }
   return out
 }
 
-function normalizeImportSpecifier(file: string, specifier: string): string | null {
-  if (specifier.startsWith(".")) {
-    const resolved = path.resolve(path.dirname(file), specifier)
-    if (resolved.startsWith(CREATIVE_ROOT + path.sep) || resolved === CREATIVE_ROOT) {
-      return null
-    }
-    return `@/${path.relative(SRC_ROOT, resolved).replace(/\\/gu, "/")}`
-  }
-  return specifier
-}
-
 function collectCreativeExternalValueImports(): string[] {
-  const specs = new Set<string>(["react/jsx-runtime"])
+  const specs = new Set<string>()
 
-  for (const file of walkCreativeSources(CREATIVE_ROOT)) {
+  for (const file of walkCreativeRuntimeSources(CREATIVE_ROOT)) {
     const sourceText = readFileSync(file, "utf8")
     const sf = ts.createSourceFile(
       file,
@@ -52,8 +60,8 @@ function collectCreativeExternalValueImports(): string[] {
 
     const visit = (node: ts.Node) => {
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-        const normalized = normalizeImportSpecifier(file, node.moduleSpecifier.text)
-        if (normalized) {
+        const spec = node.moduleSpecifier.text
+        if (!spec.startsWith(".")) {
           const clause = node.importClause
           const hasValue =
             !clause ||
@@ -62,20 +70,20 @@ function collectCreativeExternalValueImports(): string[] {
                 (clause.namedBindings !== undefined &&
                   (ts.isNamespaceImport(clause.namedBindings) ||
                     clause.namedBindings.elements.some((el) => !el.isTypeOnly)))))
-          if (hasValue) specs.add(normalized)
+          if (hasValue) specs.add(spec)
         }
       } else if (
         ts.isExportDeclaration(node) &&
         node.moduleSpecifier &&
         ts.isStringLiteral(node.moduleSpecifier)
       ) {
-        const normalized = normalizeImportSpecifier(file, node.moduleSpecifier.text)
-        if (normalized && !node.isTypeOnly) {
+        const spec = node.moduleSpecifier.text
+        if (!spec.startsWith(".") && !node.isTypeOnly) {
           const hasValue =
             !node.exportClause ||
             !ts.isNamedExports(node.exportClause) ||
             node.exportClause.elements.some((el) => !el.isTypeOnly)
-          if (hasValue) specs.add(normalized)
+          if (hasValue) specs.add(spec)
         }
       } else if (
         ts.isCallExpression(node) &&
@@ -83,8 +91,8 @@ function collectCreativeExternalValueImports(): string[] {
         node.arguments[0] &&
         ts.isStringLiteral(node.arguments[0])
       ) {
-        const normalized = normalizeImportSpecifier(file, node.arguments[0].text)
-        if (normalized) specs.add(normalized)
+        const spec = node.arguments[0].text
+        if (!spec.startsWith(".")) specs.add(spec)
       }
       ts.forEachChild(node, visit)
     }
@@ -96,22 +104,23 @@ function collectCreativeExternalValueImports(): string[] {
 }
 
 describe("host shared-module registry", () => {
-  it("exposes exactly the external value imports of Creative Workshop without drift and shares no Workshop-owned modules", () => {
-    const expected = collectCreativeExternalValueImports()
+  it("exposes only React specifiers and @amby/plugin-api with zero app internals", () => {
     const actual = Object.keys(SHARED_MODULES).sort()
-    expect(actual).toEqual(expected)
-    expect(actual.filter((id) => id.startsWith("@/components/workspace/creative/"))).toEqual([])
+    expect(actual).toEqual([...EXPECTED_SHARED_SPECIFIERS])
+    expect(actual.filter((id) => id.startsWith("@/"))).toEqual([])
+  })
+
+  it("ensures Creative Workshop runtime never imports host singletons directly (must go through @amby/plugin-api)", () => {
+    const valueImports = collectCreativeExternalValueImports()
+    expect(valueImports).toContain("@amby/plugin-api")
+    expect(valueImports.filter((id) => id.startsWith("@/"))).toEqual([])
+    expect(valueImports.filter((id) => FORBIDDEN_HOST_SINGLETON_PACKAGES.has(id))).toEqual([])
+    expect(valueImports).not.toContain("@amby/plugin-api/testing")
   })
 
   it("exposes the exact same runtime instances as the host app", () => {
     expect(SHARED_MODULES["react"]).toBe(React)
-    expect(
-      (
-        SHARED_MODULES["@/components/workspace/database/database-store"] as {
-          useDatabaseStore: unknown
-        }
-      ).useDatabaseStore,
-    ).toBe(useDatabaseStore)
+    expect(SHARED_MODULES["@amby/plugin-api"]).toBe(pluginApiRuntime)
     for (const [id, mod] of Object.entries(SHARED_MODULES)) {
       expect(mod, `shared module "${id}" should be a non-null namespace object`).toBeTruthy()
       expect(typeof mod, `shared module "${id}" should be an object`).toBe("object")

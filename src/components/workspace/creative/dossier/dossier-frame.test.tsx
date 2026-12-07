@@ -2,17 +2,16 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useContext, type ReactNode } from "react"
-import i18n from "@/lib/i18n"
-import { EditorView } from "@codemirror/view"
-import type { Editor } from "@tiptap/core"
-import { DocumentEditor } from "../../editor/document-editor"
-import { flushEditorSerializations } from "../../tiptap/editor-serialization-lifecycle"
-import { markEditorUserIntent } from "../../tiptap/editor-user-intent"
-import { notePageAtPosition } from "../../tiptap/note-pages"
-import type { DatabaseNoteContext, DatabasePropertySummary, NoteReference } from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
-import { HeadingHintsContext } from "../../editor/heading-hints-context"
-import { NotePageAboveContext, NotePagesDossierContext } from "../../editor/note-pages-context"
+import {
+  HeadingHintsContext,
+  NotePageAboveContext,
+  NotePagesDossierContext,
+  useDatabaseStore,
+  type DatabaseNoteContext,
+  type DatabasePropertySummary,
+  type NoteReference,
+} from "@amby/plugin-api"
+import { setupCreativeTestI18n } from "../locales/test-setup.test-support"
 import { catalog, section, storySummary, workshopSummary } from "../project-fixtures.test-support"
 import { useProjectStore } from "../project-store"
 import { CreativeNoteProvider } from "./creative-note-provider"
@@ -34,8 +33,8 @@ const storage = vi.hoisted(() => ({
   resolveDatabaseAssetPaths: vi.fn(),
   getDossierTemplate: vi.fn(),
 }))
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   ...storage,
 }))
 
@@ -162,7 +161,7 @@ const story = workshopSummary("molehills", {
 
 describe("DossierFrame", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     storage.getDatabaseNoteContext.mockReset()
     storage.listNoteReferences.mockReset().mockResolvedValue([])
     storage.searchNotes.mockReset().mockResolvedValue([])
@@ -502,107 +501,65 @@ describe("DossierFrame", () => {
       })
     }
 
-    it.each(["live", "source"] as const)(
-      "adds only missing sections to the latest %s buffer and undoes the addition in one step",
-      async (viewMode) => {
-        templateWithMissingSections()
-        const onChange = vi.fn()
-        const onDirty = vi.fn()
-        const { container } = render(
-          <CreativeNoteProvider noteId={olderDossier.id}>
-            <DocumentEditor
-              document={olderDossier}
-              editorFrame={DossierFrame}
-              viewMode={viewMode}
-              onContentChange={onChange}
-              onContentDirty={onDirty}
-            />
-          </CreativeNoteProvider>,
-        )
-        const add = await screen.findByRole("button", { name: addSectionsLabel })
-        expect(onChange).not.toHaveBeenCalled()
-
-        const draft = "## Биография\n\nНесохранённая правка"
-        act(() => {
-          if (viewMode === "source") {
-            const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!
-            view.dispatch({ changes: { from: view.state.doc.length, insert: "\n" + draft + "\n" } })
-          } else {
-            const editor = container.querySelector<HTMLElement & { editor: Editor }>(
-              ".ProseMirror",
-            )!.editor
-            expect(notePageAtPosition(editor.state, 0)).toBe(0)
-            markEditorUserIntent(editor)
-            const { doc, schema } = editor.state
-            // Add a heading and text at the end of the open page, before the frame sees them.
-            const from = doc.content.size - doc.lastChild!.nodeSize
-            editor.view.dispatch(
-              editor.state.tr.insert(from, [
-                schema.nodes.heading.create({ level: 2 }, schema.text("Биография")),
-                schema.nodes.paragraph.create(null, schema.text("Несохранённая правка")),
-              ]),
-            )
-          }
-        })
-        expect(onChange).not.toHaveBeenCalled()
-        expect(onDirty).toHaveBeenCalledWith("n1")
-
-        fireEvent.click(add)
-        fireEvent.click(add)
-        act(() => flushEditorSerializations())
-        const fileBody = onChange.mock.lastCall?.[0] as string
-        expect(onChange.mock.lastCall?.[1]).toBe("n1")
-        expect(fileBody.match(/^## Биография$/gm)).toHaveLength(1)
-        expect(fileBody).toContain("## Основное\n\n* * *\n\nНачало")
-        expect(fileBody).toMatch(/## Внешность\n\n## Голос \\\*и\\\* речь/u)
-        expect(fileBody).not.toContain("Приметы")
-        expect(fileBody).toContain(draft)
-        expect(screen.queryByRole("button", { name: addSectionsLabel })).toBeNull()
-
-        fireEvent.click(screen.getByRole("button", { name: /^Отменить/u }))
-        act(() => flushEditorSerializations())
-        const afterUndo = onChange.mock.lastCall?.[0] as string
-        expect(afterUndo).toContain(draft)
-        expect(afterUndo).not.toContain("## Внешность")
-        expect(afterUndo).not.toContain("## Голос")
-        expect(screen.getByRole("button", { name: addSectionsLabel })).toBeTruthy()
-      },
-    )
-
-    it("starts a dossier with second-level headings even when Source contains only spaces", async () => {
+    it("invokes appendMissingHeadings with template titles and hides the button once all headings exist", async () => {
       templateWithMissingSections()
-      const onChange = vi.fn()
-      render(
+      const appendMissingHeadings = vi.fn(() => "added" as const)
+      const { rerender } = render(
         <CreativeNoteProvider noteId={olderDossier.id}>
-          <DocumentEditor
-            document={{ ...olderDossier, content: "    " }}
-            editorFrame={DossierFrame}
-            viewMode="source"
-            onContentChange={onChange}
-          />
+          <DossierFrame
+            noteId={olderDossier.id}
+            content={olderDossier.content}
+            scrollToHeading={vi.fn()}
+            canJump
+            appendMissingHeadings={appendMissingHeadings}
+          >
+            <div>editor</div>
+          </DossierFrame>
         </CreativeNoteProvider>,
       )
-      fireEvent.click(await screen.findByRole("button", { name: addSectionsLabel }))
-      act(() => flushEditorSerializations())
-      expect(onChange.mock.lastCall?.[0]).toMatch(/^ {4}\n\n## Основное\n\n## Биография/u)
+      const add = await screen.findByRole("button", { name: addSectionsLabel })
+      fireEvent.click(add)
+      expect(appendMissingHeadings).toHaveBeenCalledWith([
+        "Основное",
+        "Биография",
+        "Внешность",
+        "Голос *и* речь",
+      ])
+      rerender(
+        <CreativeNoteProvider noteId={olderDossier.id}>
+          <DossierFrame
+            noteId={olderDossier.id}
+            content={
+              "## Основное\n\n## Характеристика\n\n## Биография\n\n## Внешность\n\n## Голос \\*и\\* речь\n"
+            }
+            scrollToHeading={vi.fn()}
+            canJump
+            appendMissingHeadings={appendMissingHeadings}
+          >
+            <div>editor</div>
+          </DossierFrame>
+        </CreativeNoteProvider>,
+      )
+      expect(screen.queryByRole("button", { name: addSectionsLabel })).toBeNull()
     })
 
-    it("keeps Source text intact when an unclosed fence would swallow the new headings", async () => {
+    it("shows an error notice when appendMissingHeadings is blocked", async () => {
       templateWithMissingSections()
-      const onChange = vi.fn()
+      const appendMissingHeadings = vi.fn(() => "blocked" as const)
       render(
         <CreativeNoteProvider noteId={olderDossier.id}>
-          <DocumentEditor
-            document={{ ...olderDossier, content: "## Основное\n\n```md\n## Биография" }}
-            editorFrame={DossierFrame}
-            viewMode="source"
-            onContentChange={onChange}
-          />
+          <DossierFrame
+            noteId={olderDossier.id}
+            content={olderDossier.content}
+            scrollToHeading={vi.fn()}
+            canJump
+            appendMissingHeadings={appendMissingHeadings}
+          >
+            <div>editor</div>
+          </DossierFrame>
         </CreativeNoteProvider>,
       )
       fireEvent.click(await screen.findByRole("button", { name: addSectionsLabel }))
-      act(() => flushEditorSerializations())
-      expect(onChange).not.toHaveBeenCalled()
       expect(screen.getByText(/Не удалось добавить разделы/u)).toBeTruthy()
     })
 
@@ -610,12 +567,16 @@ describe("DossierFrame", () => {
       templateWithMissingSections()
       render(
         <CreativeNoteProvider noteId={olderDossier.id}>
-          <DocumentEditor
-            document={olderDossier}
-            editorFrame={DossierFrame}
-            viewMode={mode === "read" ? "read" : "live"}
-            isLocked={mode === "locked"}
-          />
+          <DossierFrame
+            noteId={olderDossier.id}
+            content={olderDossier.content}
+            scrollToHeading={vi.fn()}
+            canJump
+            locked={mode === "locked"}
+            appendMissingHeadings={mode === "read" ? undefined : vi.fn(() => "added" as const)}
+          >
+            <div>editor</div>
+          </DossierFrame>
         </CreativeNoteProvider>,
       )
       await screen.findByRole("banner")

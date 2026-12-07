@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { DossierLayout } from "@/lib/storage"
+import type { DossierLayout } from "@amby/plugin-api"
 import {
   addField,
   addSection,

@@ -1,5 +1,5 @@
 import * as React from "react"
-import type { TreeItem } from "../tree/tree-types"
+import type { TreeItem } from "@amby/plugin-api"
 import { useCreativeNavStore } from "./creative-nav-store"
 import { applyCreativeTree } from "./creative-tree-model"
 import { useCreativeSettingsStore } from "./creative-settings-store"

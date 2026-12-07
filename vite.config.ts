@@ -71,7 +71,7 @@ function excludeDevCreativeInBuild() {
     },
     load(id: string) {
       if (id === PROD_CREATIVE_VIRTUAL_ID) {
-        return "export const DEV_CREATIVE_MODULE_DEFINITION = null;\n"
+        return "export async function loadDevCreativeModuleDefinition() { return null }\n"
       }
       return null
     },
@@ -87,9 +87,23 @@ export default defineConfig(async ({ command }) => ({
     ),
   },
   resolve: {
-    alias: {
-      "@": path.resolve(import.meta.dirname, "./src"),
-    },
+    alias: [
+      {
+        find: "@amby/plugin-api/testing",
+        replacement: path.resolve(
+          import.meta.dirname,
+          "./src/lib/modules/host/plugin-api-testing.ts",
+        ),
+      },
+      {
+        find: "@amby/plugin-api",
+        replacement: path.resolve(
+          import.meta.dirname,
+          "./src/lib/modules/host/plugin-api-runtime.ts",
+        ),
+      },
+      { find: "@", replacement: path.resolve(import.meta.dirname, "./src") },
+    ],
   },
   build: {
     // Keep a useful warning threshold while allowing the deliberately split

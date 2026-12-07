@@ -1,6 +1,10 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
-import { Plugin, PluginKey } from "@tiptap/pm/state"
-import { Decoration, DecorationSet } from "@tiptap/pm/view"
+import {
+  ProseMirrorDecoration as Decoration,
+  ProseMirrorDecorationSet as DecorationSet,
+  ProseMirrorPlugin as Plugin,
+  ProseMirrorPluginKey as PluginKey,
+} from "@amby/plugin-api"
 import { findNameRanges } from "./mention-model"
 
 export const entityNamesKey = new PluginKey<DecorationSet>("entityNames")

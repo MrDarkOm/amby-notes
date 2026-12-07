@@ -1,22 +1,25 @@
 import { sectionDisplayName } from "./project-labels"
 import * as React from "react"
 import { Plus } from "lucide-react"
-import { useTranslation } from "react-i18next"
 import {
+  cn,
   createTextPage,
   createWorkshopEntity,
   exportTextFile,
   moveTextPage,
+  projectErrorText,
   readNote,
+  reportOperationError,
+  ShownError,
+  useDatabaseStore,
   type DatabaseRow,
   type StorySummary,
   type TextPageStat,
   type WorkshopSectionSummary,
   type WorkshopSummary,
-} from "@/lib/storage"
-import { compileManuscript, ManuscriptReadError } from "@/lib/storage/manuscript-compiler"
-import { cn } from "@/lib/utils"
-import { useDatabaseStore } from "../database/database-store"
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
+import { compileManuscript, ManuscriptReadError } from "./manuscript-compiler"
 import { useCreativeNavStore } from "./creative-nav-store"
 import { ChaptersWidget } from "./desk/chapters-widget"
 import { synopsisOf } from "./desk/board-model"
@@ -44,7 +47,6 @@ import { useDeskGrid } from "./desk/use-desk-grid"
 import { useElementWidth } from "./desk/use-element-width"
 import { NotesBoard } from "./pages/notes-board"
 import { SectionGallery } from "./pages/section-gallery"
-import { ShownError, projectErrorText, reportOperationError } from "@/lib/operation-errors"
 import { useProjectStore } from "./project-store"
 import { useTextStats } from "./use-text-stats"
 import { orderStoryAnchors, readBindings, type PageBinding } from "./workshop/plot-model"
@@ -151,7 +153,7 @@ export function ProjectDesk({
   locked = false,
   compileRef,
 }: ProjectDeskProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const catalog = useProjectStore((state) => state.catalog)
   const resolvedStory = story ?? project ?? null
   const resolvedWorkshop =

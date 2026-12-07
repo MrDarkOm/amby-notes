@@ -1,9 +1,13 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import { updateDatabaseRelationValue, type DatabaseRow, type WorkshopSummary } from "@/lib/storage"
-import { reportOperationError } from "@/lib/operation-errors"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
-import { useDatabaseStore } from "../../database/database-store"
+import {
+  NoticeLine,
+  reportOperationError,
+  updateDatabaseRelationValue,
+  useDatabaseStore,
+  type DatabaseRow,
+  type WorkshopSummary,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { relationTargetsOf } from "./workshop-model"
 
 interface DanglingStoryLinkProps {
@@ -48,7 +52,7 @@ function DanglingStoryAction({
   retained: string[]
   locked: boolean
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const generation = useDatabaseStore((state) => state.vaultGeneration)
   const [pending, setPending] = React.useState(false)
   const [completed, setCompleted] = React.useState(false)

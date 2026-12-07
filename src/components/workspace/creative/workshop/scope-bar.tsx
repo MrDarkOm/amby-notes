@@ -1,10 +1,6 @@
 import * as React from "react"
 import { ArrowRight, Plus } from "lucide-react"
-import {
-  AmbySelect,
-  type AmbySelectAction,
-  type AmbySelectOption,
-} from "@/components/ui/amby-select"
+import { AmbySelect, type AmbySelectAction, type AmbySelectOption } from "@amby/plugin-api"
 import { treeIndent } from "./tree-indent"
 
 /** One drop-down of the bar: what it chooses among, and the choice made. */

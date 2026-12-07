@@ -1,4 +1,4 @@
-import type { SearchResult } from "@/lib/storage"
+import type { SearchResult } from "@amby/plugin-api"
 
 /**
  * Where a world page is named in the text of the stories. Everything here is read-only: the

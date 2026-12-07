@@ -1,5 +1,5 @@
 import { Anchor } from "lucide-react"
-import { useTranslation } from "react-i18next"
+import { useCreativeT } from "../locales/i18n"
 import type { PageMarks } from "./plot-model"
 
 /**
@@ -8,7 +8,7 @@ import type { PageMarks } from "./plot-model"
  * a row without bindings looks as it always did.
  */
 export function PageMarksView({ marks }: { marks: PageMarks }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   return (
     <span className="ml-1 inline-flex shrink-0 items-center gap-1.5" data-testid="page-marks">
       {marks.anchorCount > 0 && (

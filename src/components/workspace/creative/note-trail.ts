@@ -1,5 +1,5 @@
 import { sectionDisplayName } from "./project-labels"
-import type { DatabaseRow, ProjectCatalog, WorkshopSummary } from "@/lib/storage"
+import type { DatabaseRow, ProjectCatalog, WorkshopSummary } from "@amby/plugin-api"
 import { sectionName, standaloneTargetId, universeTargetId } from "./project-tree-model"
 import { ancestorIds, buildTextTree, findNode } from "./workshop/text-tree-model"
 import { relationTargetsOf } from "./workshop/workshop-model"

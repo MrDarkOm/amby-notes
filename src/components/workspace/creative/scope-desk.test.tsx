@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import { selectedText } from "@/lib/test-utils/amby-select"
-import type { DatabaseRow, DatabaseSummary } from "@/lib/storage"
-import { useDatabaseStore } from "../database/database-store"
-import { parseViewSettings } from "../database/view-config"
+import {
+  parseViewSettings,
+  useDatabaseStore,
+  type DatabaseRow,
+  type DatabaseSummary,
+} from "@amby/plugin-api"
+import { databaseFailure, projectFailure, selectedText } from "@amby/plugin-api/testing"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import { readWorkshopPrefs } from "./creative-scope-storage"
 import { useCreativeNavStore } from "./creative-nav-store"
 import {
@@ -16,7 +19,6 @@ import {
 } from "./project-fixtures.test-support"
 import { ProjectPage } from "./project-page"
 import { useProjectStore } from "./project-store"
-import { databaseFailure, projectFailure } from "@/lib/test-utils/errors"
 
 const queryDatabase = vi.fn()
 const getDatabaseView = vi.fn()
@@ -32,8 +34,8 @@ const dialog = vi.hoisted(() => ({
   },
 }))
 
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   queryDatabase: (...args: unknown[]) => queryDatabase(...args),
   ensurePlotLinks: (...args: unknown[]) => ensurePlotLinks(...args),
   createWorkshopEntity: (...args: unknown[]) => createWorkshopEntity(...args),
@@ -114,7 +116,7 @@ const ROWS: Record<string, DatabaseRow[]> = {
 
 describe("the page of a universe", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     queryDatabase
       .mockReset()
       .mockImplementation(async ({ databaseId }: { databaseId: string }) => ({
@@ -221,7 +223,7 @@ describe("the events of a universe", () => {
   const onOpenNote = vi.fn()
 
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     onOpenNote.mockReset()
     ensurePlotLinks.mockReset().mockResolvedValue({ changed: true })
     createWorkshopEntity.mockReset().mockResolvedValue({ noteId: "new" })
@@ -343,7 +345,7 @@ function resetScopeState() {
 
 describe("the page of the standalone stories", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     ROWS.db_chars = [...ROWS.db_chars, row("eva", "Ева")]
     resetScopeState()
   })
@@ -452,7 +454,7 @@ describe("the page of the standalone stories", () => {
 
 describe("a story made on the page of a universe", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     ROWS.db_stories = [...ROWS.db_stories, row("note_fresh", "Свежая")]
     resetScopeState()
   })
@@ -496,7 +498,7 @@ describe("a story made on the page of a universe", () => {
 
 describe("the header and the tab of each page", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     resetScopeState()
   })
   afterEach(cleanup)
@@ -568,7 +570,7 @@ describe("the stories of a universe: order, cards and timeline", () => {
   const CREATED: Record<string, number> = { note_hills: 100, note_twin: 200 }
 
   beforeEach(async () => {
-    await i18n.changeLanguage("ru")
+    await setupCreativeTestI18n("ru")
     listTextStats.mockImplementation(async (databaseId: string) =>
       databaseId === "db_stories"
         ? Object.entries(CREATED).map(([noteId, created]) => ({

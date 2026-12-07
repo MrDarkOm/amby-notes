@@ -1,17 +1,17 @@
 import * as React from "react"
 import { Feather, Settings } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   initWorkshop,
+  NoticeLine,
+  projectErrorText,
   ProjectOperationError,
   type CreatedWorkshop,
   type WorkshopSummary,
-} from "@/lib/storage"
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import { projectLabels } from "./project-labels"
 import { useOperationId } from "./use-operation-id"
-import { projectErrorText } from "@/lib/operation-errors"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 interface WorkshopInitScreenProps {
   /** The vault-relative folder the workshop will be made in (the setting, or the default). */
@@ -36,7 +36,7 @@ export function WorkshopInitScreen({
   onInitialized,
   onOpenSettings,
 }: WorkshopInitScreenProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [pending, setPending] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const operationId = useOperationId("init-workshop", { path })

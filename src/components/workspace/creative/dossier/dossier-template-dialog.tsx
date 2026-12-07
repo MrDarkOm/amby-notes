@@ -1,32 +1,28 @@
 import * as React from "react"
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
+  createDatabaseProperty,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
-import {
-  createDatabaseProperty,
   getDossierTemplate,
+  isEnterKey,
+  NoticeLine,
+  projectErrorText,
   updateDossierTemplate,
   type DatabasePropertySummary,
   type DossierLayout,
   type DossierTemplate,
-} from "@/lib/storage"
-import { isEnterKey } from "@/lib/keyboard"
-import { projectErrorText } from "@/lib/operation-errors"
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import {
   addField,
   addSection,
@@ -44,7 +40,7 @@ function fieldable(property: DatabasePropertySummary): boolean {
 }
 
 function NewFieldInput({ onCreate }: { onCreate: (name: string) => Promise<void> }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [name, setName] = React.useState("")
   const [busy, setBusy] = React.useState(false)
   return (
@@ -92,7 +88,7 @@ export function DossierTemplateDialog({
   onClose: () => void
   onSaved: () => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const [template, setTemplate] = React.useState<DossierTemplate | null>(null)
   const [draft, setDraft] = React.useState<DossierLayout | null>(null)
   const [revision, setRevision] = React.useState<string | null>(null)

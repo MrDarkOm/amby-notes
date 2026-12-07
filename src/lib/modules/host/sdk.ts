@@ -251,6 +251,11 @@ export interface ExtensionApi {
   readFile: (relPath: string) => Promise<string>
   writeFile: (relPath: string, contents: string) => Promise<void>
 
+  // Plugin-scoped localization resources (registered under namespace `context.moduleId`)
+  i18n: {
+    addResources: (lang: string, bundle: Record<string, unknown>) => void
+  }
+
   // Contribution registries
   files: {
     register: (handler: FileHandlerDefinition) => () => void
@@ -288,4 +293,6 @@ export interface ModuleDefinition {
   dispose?: () => void | Promise<void>
   /** Optional settings component contributed by a plugin, rendered in Settings → Plugins. */
   settings?: React.ComponentType
+  /** Optional language → bundle map used when rendering `settings` outside an active workspace. */
+  resources?: Readonly<Record<string, Record<string, unknown>>>
 }

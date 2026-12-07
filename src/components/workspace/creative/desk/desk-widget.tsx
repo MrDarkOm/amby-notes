@@ -1,6 +1,6 @@
 import type * as React from "react"
-import { useTranslation } from "react-i18next"
-import { cn } from "@/lib/utils"
+import { cn } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 
 interface DeskWidgetProps {
   title: string
@@ -25,7 +25,7 @@ export function DeskWidget({
   style,
   children,
 }: DeskWidgetProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   return (
     <section
       aria-label={title}

@@ -1,4 +1,4 @@
-import type { WorkshopSectionSummary, WorkshopSummary } from "@/lib/storage"
+import type { WorkshopSectionSummary, WorkshopSummary } from "@amby/plugin-api"
 
 /** The bases a whole workshop has beyond the three of the first stages, in the order made. */
 export const COMPLETABLE_ROLES = ["universes", "arcs", "anchors", "notes"] as const

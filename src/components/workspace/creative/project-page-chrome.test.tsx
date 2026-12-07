@@ -1,11 +1,16 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import i18n from "@/lib/i18n"
-import type { DatabaseRow, ProjectTextSummary } from "@/lib/storage"
-import { useDatabaseStore } from "../database/database-store"
-import { useSettingsStore } from "../use-settings-store"
-import { useViewStateStore } from "../use-view-state-store"
+import {
+  fileManagerPlace,
+  useDatabaseStore,
+  useSettingsStore,
+  useViewStateStore,
+  type DatabaseRow,
+  type ProjectTextSummary,
+} from "@amby/plugin-api"
+import { formatRedoShortcut, formatShortcut } from "@amby/plugin-api/testing"
+import { setupCreativeTestI18n } from "./locales/test-setup.test-support"
 import { useCreativeNavStore } from "./creative-nav-store"
 import {
   catalog,
@@ -15,14 +20,12 @@ import {
 } from "./project-fixtures.test-support"
 import { ProjectPage, type CreativePageHost } from "./project-page"
 import { useProjectStore } from "./project-store"
-import { fileManagerPlace } from "../show-in-file-manager"
-import { formatRedoShortcut, formatShortcut } from "../keyboard-shortcuts"
 
 const queryDatabase = vi.fn()
 const listTextStats = vi.fn()
 
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   queryDatabase: (...args: unknown[]) => queryDatabase(...args),
   listTextStats: (...args: unknown[]) => listTextStats(...args),
   listNotebooks: async () => ({
@@ -158,7 +161,7 @@ const openMenu = () =>
 const menuRows = () => screen.getAllByRole("menuitem").map((item) => item.textContent?.trim())
 
 beforeEach(async () => {
-  await i18n.changeLanguage("ru")
+  await setupCreativeTestI18n("ru")
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900)
   localStorage.clear()
   queryDatabase.mockReset().mockImplementation(async ({ databaseId }: { databaseId: string }) => ({

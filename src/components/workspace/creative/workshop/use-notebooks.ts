@@ -1,6 +1,5 @@
 import * as React from "react"
-import { listNotebooks, type NotebookCatalog } from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
+import { listNotebooks, useDatabaseStore, type NotebookCatalog } from "@amby/plugin-api"
 
 const NONE: NotebookCatalog | null = null
 

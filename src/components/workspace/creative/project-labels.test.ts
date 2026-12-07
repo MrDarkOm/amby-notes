@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
-import i18n from "@/lib/i18n"
+
 import sentKeys from "./interface-label-keys.json"
+import { creativeFixedT } from "./locales/test-setup.test-support"
 import { linkLabels, projectLabels, projectRequestKind, sectionDisplayName } from "./project-labels"
 
 describe("project labels", () => {
@@ -15,8 +16,8 @@ describe("project labels", () => {
   })
 
   it("names the base sections and groups in the language that is active", () => {
-    const ru = projectLabels(i18n.getFixedT("ru"))
-    const en = projectLabels(i18n.getFixedT("en"))
+    const ru = projectLabels(creativeFixedT("ru"))
+    const en = projectLabels(creativeFixedT("en"))
     expect(ru).toMatchObject({
       "section:stories": "Истории",
       "section:arcs": "Сюжетные линии",
@@ -53,8 +54,8 @@ describe("project labels", () => {
   })
 
   it("names the universes and the link properties in both languages", () => {
-    const ru = projectLabels(i18n.getFixedT("ru"))
-    const en = projectLabels(i18n.getFixedT("en"))
+    const ru = projectLabels(creativeFixedT("ru"))
+    const en = projectLabels(creativeFixedT("en"))
     expect(ru["section:universes"]).toBe("Вселенные")
     expect(en["section:universes"]).toBe("Universes")
     expect(ru["property:stories"]).toBe("Истории")
@@ -66,7 +67,7 @@ describe("project labels", () => {
     expect(en["property:anchors"]).toBe("Anchors")
     expect(en["property:arcs"]).toBe("Arcs")
     // Adding the links later sends only these four.
-    expect(Object.keys(linkLabels(i18n.getFixedT("en"))).sort()).toEqual([
+    expect(Object.keys(linkLabels(creativeFixedT("en"))).sort()).toEqual([
       "property:anchors",
       "property:arcs",
       "property:stories",
@@ -79,12 +80,12 @@ describe("project labels", () => {
     // `the_labels_the_interface_sends_are_accepted_by_every_creation`, so a key added here
     // without being accepted by the real backend fails there, and vice versa.
     for (const language of ["ru", "en"]) {
-      expect(Object.keys(projectLabels(i18n.getFixedT(language))).sort()).toEqual(sentKeys)
+      expect(Object.keys(projectLabels(creativeFixedT(language))).sort()).toEqual(sentKeys)
     }
   })
 
   it("only uses keys the backend accepts", () => {
-    for (const key of Object.keys(projectLabels(i18n.getFixedT("en")))) {
+    for (const key of Object.keys(projectLabels(creativeFixedT("en")))) {
       expect(key).toMatch(
         /^(section:(stories|notes|characters|locations|universes|arcs|anchors)|property:(stories|universe|anchors|arcs|level|parent|order|format|status)|level:(book|arc|chapter|page)|format:(manuscript|screenplay|comic|note)|status:(draft|inProgress|done)|preset:(role|importance|kind|portrait|image|status|synopsis|description|participants|characters)|importance:(main|side|episode)|kind:(city|district|place|nature)|arcKind:(character|plot|mini)|heading:(basic|traits|appearance|biography|description|history)|view:gallery|template:dossier)$/u,
       )

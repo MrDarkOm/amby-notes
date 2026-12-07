@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { useDatabaseStore } from "../database/database-store"
+import { useDatabaseStore } from "@amby/plugin-api"
+import { registerCreativeTestLocales } from "./locales/test-setup.test-support"
 import { catalog, project } from "./project-fixtures.test-support"
 import { useCreativeSettingsStore } from "./creative-settings-store"
 import { refreshAfterWorkshopMove, useProjectStore } from "./project-store"
@@ -15,12 +16,10 @@ const storage = vi.hoisted(() => ({
 const events = vi.hoisted(() => ({
   handler: null as null | ((event: { payload: unknown }) => void),
 }))
-vi.mock("@/lib/storage", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/storage")>()),
+vi.mock("@amby/plugin-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@amby/plugin-api")>()),
   ...storage,
-}))
-vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async (_name: string, handler: (event: { payload: unknown }) => void) => {
+  listenEvent: vi.fn(async (_name: string, handler: (event: { payload: unknown }) => void) => {
     events.handler = handler
     return () => {
       events.handler = null
@@ -32,6 +31,7 @@ const flush = () => act(async () => {})
 
 describe("useProjectController", () => {
   beforeEach(() => {
+    registerCreativeTestLocales()
     vi.useFakeTimers()
     storage.listProjects.mockReset().mockResolvedValue(catalog([project("a")]))
     storage.refreshProjects.mockReset().mockResolvedValue(catalog([project("a"), project("b")]))

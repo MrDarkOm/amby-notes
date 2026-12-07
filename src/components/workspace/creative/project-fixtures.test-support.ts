@@ -3,7 +3,7 @@ import type {
   StorySummary,
   WorkshopSectionSummary,
   WorkshopSummary,
-} from "@/lib/storage"
+} from "@amby/plugin-api"
 
 export function workshopSection(
   id: string,

@@ -1,10 +1,8 @@
 import * as React from "react"
 import { Database } from "lucide-react"
-import { useTranslation } from "react-i18next"
+import { cn, IconValue, NoticeLine, resolveGalleryPreview } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { sectionCreateLabel } from "../section-create-label"
-import { cn } from "@/lib/utils"
-import { IconValue } from "../../icon-value"
-import { resolveGalleryPreview } from "../../database/layouts/gallery-preview"
 import { sectionRoleIcon } from "../section-icons"
 import { Accordion } from "./accordion"
 import { treeIndent } from "./tree-indent"
@@ -24,7 +22,6 @@ import {
   type StoryLabels,
   type WorkshopTab,
 } from "./workshop-model"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 /** What a row of the world can do as an arc bound to the shown story's text. */
 export interface PlotRow {
@@ -105,7 +102,7 @@ export function WorldSection({
   onCommitDraft,
   onCancelDraft,
 }: WorldSectionProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const resolverFor = usePortraitResolvers(vaultGeneration)
 
   // The first picture of each page, found once per read of the data and not at every render.

@@ -1,4 +1,4 @@
-import type { ProjectCatalog, ProjectDiagnostic, WorkshopSummary } from "@/lib/storage"
+import type { ProjectCatalog, ProjectDiagnostic, WorkshopSummary } from "@amby/plugin-api"
 
 /**
  * Where the vault's one workshop lives (`moduleSettings.creative.workshopPath`) and which of the

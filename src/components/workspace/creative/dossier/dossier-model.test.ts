@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { NoteReference } from "@/lib/storage"
+import type { NoteReference } from "@amby/plugin-api"
 import { catalog, project, section, universeCatalog } from "../project-fixtures.test-support"
 import { extractToc, sectionFill, splitReferences, worldSectionOf } from "./dossier-model"
 

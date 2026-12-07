@@ -1,9 +1,7 @@
 import * as React from "react"
 import { Link2 } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { NoticeLine } from "@/components/workspace/notices/notice-line"
-import type { DatabaseRow, StorySummary } from "@/lib/storage"
-import { projectErrorText } from "@/lib/operation-errors"
+import { NoticeLine, projectErrorText, type DatabaseRow, type StorySummary } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { useCreativeNavStore } from "../creative-nav-store"
 import { usePlotEnsurer } from "../workshop/use-ensure-plot"
 import { useSceneLinks, type ScenePart } from "../workshop/use-scene-links"
@@ -30,7 +28,7 @@ export function FoundByName({
   locked?: boolean
   onOpenNote?: (noteId: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const bumpData = useCreativeNavStore((state) => state.bumpData)
   const { ensure } = usePlotEnsurer()
   const scene = useSceneLinks(ensure)

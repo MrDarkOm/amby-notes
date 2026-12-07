@@ -1,9 +1,15 @@
 import * as React from "react"
-import { useTranslation } from "react-i18next"
-import { listen } from "@tauri-apps/api/event"
-import { isTauri, listProjects, refreshProjects, type ProjectChangedPayload } from "@/lib/storage"
-import { adoptAsyncDisposer } from "@/lib/async-disposable"
-import { useDatabaseStore } from "../database/database-store"
+import {
+  adoptAsyncDisposer,
+  isTauri,
+  listenEvent,
+  listProjects,
+  refreshProjects,
+  reportOperationError,
+  useDatabaseStore,
+  type ProjectChangedPayload,
+} from "@amby/plugin-api"
+import { useCreativeT } from "./locales/i18n"
 import {
   CREATIVE_SETTINGS_CHANGED_EVENT,
   useCreativeSettingsStore,
@@ -11,7 +17,6 @@ import {
 } from "./creative-settings-store"
 import { movedWorkshopPath } from "./workshop-location"
 import { useProjectStore } from "./project-store"
-import { reportOperationError } from "@/lib/operation-errors"
 
 interface ProjectControllerOptions {
   enabled: boolean
@@ -42,7 +47,7 @@ export function useProjectController({ enabled, vaultGeneration }: ProjectContro
   const loadSettings = useCreativeSettingsStore((state) => state.load)
   const workshopPath = useCreativeSettingsStore((state) => state.workshopPath)
   const setPlace = useProjectStore((state) => state.setPlace)
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const defaultFolder = t("creative.workshop.defaultFolder")
   const generationRef = React.useRef(vaultGeneration)
   generationRef.current = vaultGeneration
@@ -61,7 +66,7 @@ export function useProjectController({ enabled, vaultGeneration }: ProjectContro
   // Settings live in their own window: a change made there arrives as an event.
   React.useEffect(() => {
     if (!enabled || !isTauri()) return undefined
-    const registration = listen<CreativeSettingsChangedPayload>(
+    const registration = listenEvent<CreativeSettingsChangedPayload>(
       CREATIVE_SETTINGS_CHANGED_EVENT,
       (event) => {
         if (typeof event.payload.showInTree === "boolean") {
@@ -129,7 +134,7 @@ export function useProjectController({ enabled, vaultGeneration }: ProjectContro
         if (!cancelled) void refresh(true)
       }, REFRESH_DELAY_MS)
     }
-    const registration = listen<ProjectChangedPayload>("project:changed", (event) => {
+    const registration = listenEvent<ProjectChangedPayload>("project:changed", (event) => {
       if (event.payload.generation === generationRef.current) schedule()
     })
     const dispose = adoptAsyncDisposer(registration, () => {})

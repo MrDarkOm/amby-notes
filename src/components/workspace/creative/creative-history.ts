@@ -1,6 +1,4 @@
-import type { TFunction } from "i18next"
-import type { ProjectCatalog } from "@/lib/storage"
-import type { TabTarget } from "../use-tabs-store"
+import type { ProjectCatalog, TabTarget, TFunction } from "@amby/plugin-api"
 import { creativeTitleLabels } from "./project-labels"
 import { projectTargetTitle, resolveProjectTarget } from "./project-tree-model"
 

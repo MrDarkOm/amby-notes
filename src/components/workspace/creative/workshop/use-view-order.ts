@@ -1,7 +1,12 @@
 import * as React from "react"
-import { getDatabaseView, updateDatabaseViewConfig, type DatabaseSummary } from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
-import { applySettingsPatch, parseViewSettings } from "../../database/view-config"
+import {
+  applySettingsPatch,
+  getDatabaseView,
+  parseViewSettings,
+  updateDatabaseViewConfig,
+  useDatabaseStore,
+  type DatabaseSummary,
+} from "@amby/plugin-api"
 
 interface ViewDoc {
   viewId: string

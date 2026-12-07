@@ -1,11 +1,11 @@
 import * as React from "react"
 import {
   listTextStats,
+  useDatabaseStore,
   type DatabaseRow,
   type StorySummary,
   type TextPageStat,
-} from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
+} from "@amby/plugin-api"
 import { useDatabaseRows } from "../workshop/use-database-rows"
 import { computeStoryStat, type StoryStat } from "./story-stats-model"
 

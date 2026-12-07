@@ -1,4 +1,4 @@
-import type { PageCrumb } from "../page-chrome/page-chrome-types"
+import type { PageCrumb } from "@amby/plugin-api"
 import { standaloneTargetId, universeTargetId, type ProjectTarget } from "./project-tree-model"
 
 interface CrumbInput {

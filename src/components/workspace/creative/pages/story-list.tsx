@@ -1,8 +1,7 @@
 import type * as React from "react"
 import { Plus } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { AmbySelect } from "@/components/ui/amby-select"
-import { cn } from "@/lib/utils"
+import { AmbySelect, cn } from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
 import { StoryCard } from "./story-card"
 import {
   STORY_FILTERS,
@@ -69,7 +68,7 @@ export function StoryList({
   leading,
   emptyText,
 }: StoryListProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const counts = filterCounts(entries, world)
   const shown = filterAndSort(entries, { filter, sort, world, order })
   return (

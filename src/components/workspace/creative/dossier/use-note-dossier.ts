@@ -2,10 +2,10 @@ import * as React from "react"
 import {
   getDatabaseNoteContext,
   listNoteReferences,
+  useDatabaseStore,
   type DatabaseNoteContext,
   type NoteReference,
-} from "@/lib/storage"
-import { useDatabaseStore } from "../../database/database-store"
+} from "@amby/plugin-api"
 import { useProjectStore } from "../project-store"
 import { textStoryOf, worldSectionOf, type TextPlace, type WorldSection } from "./dossier-model"
 

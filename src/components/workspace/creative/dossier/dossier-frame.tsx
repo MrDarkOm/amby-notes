@@ -1,13 +1,16 @@
 import * as React from "react"
 import { ChevronDown } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import { localeResources } from "@/locales/resources"
-import { HeadingHintsContext } from "../../editor/heading-hints-context"
-import type { EditorFrameProps } from "../../editor/document-body"
-import { getMarkdownParser } from "../../tiptap/markdown-parser"
-import { missingHeadingNodes } from "../../tiptap/missing-headings"
+import {
+  Button,
+  cn,
+  getMarkdownParser,
+  HeadingHintsContext,
+  missingHeadingNodes,
+  NotePageAboveContext,
+  type EditorFrameProps,
+} from "@amby/plugin-api"
+import { useCreativeT } from "../locales/i18n"
+import { creativeLocaleResources } from "../locales/resources"
 import { DossierAside } from "./dossier-aside"
 import { hasPlotSections } from "./dossier-model"
 import { DossierHeader } from "./dossier-header"
@@ -18,7 +21,6 @@ import { useWorldNames } from "./use-world-names"
 import { EntityCard } from "./entity-card"
 import { EntityNamesContext } from "./entity-names-context"
 import type { EntityNames } from "./entity-names"
-import { NotePageAboveContext } from "../../editor/note-pages-context"
 import { DossierFields } from "./dossier-fields"
 import { layoutHints, sectionOfTitle } from "./dossier-layout-model"
 import { DossierTemplateDialog } from "./dossier-template-dialog"
@@ -61,7 +63,7 @@ export function DossierFrame({
   onOpenNote,
   children,
 }: EditorFrameProps) {
-  const { t } = useTranslation()
+  const { t } = useCreativeT()
   const place = React.useContext(NotePlaceContext)
   const { folded, toggle } = usePlotFold(vaultPath)
   const dossier = place?.kind === "world" ? place.dossier : null
@@ -81,8 +83,8 @@ export function DossierFrame({
         ? (["basic", "traits", "appearance", "biography"] as const)
         : (["description", "history"] as const)
     return new Map(
-      Object.values(localeResources).flatMap(({ translation }) =>
-        keys.map((key) => [translation.creative.preset.headings[key], words[key]] as const),
+      Object.values(creativeLocaleResources).flatMap((bundle) =>
+        keys.map((key) => [bundle.creative.preset.headings[key], words[key]] as const),
       ),
     )
   }, [role, t])
