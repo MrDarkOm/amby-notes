@@ -3,18 +3,18 @@
 Read [themes-and-localization.md](../../docs/themes-and-localization.md) for the
 portable theme format and localization contract.
 
-| Concern                                   | Owner                                                                                                                                                                                                |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Application CSS and tokens                | [app.css](app.css); notice level colours `--notice-{danger,decision,warning,info,success}-{bg,fg,border}` (light and dark; portable themes may set them, see `THEME_TOKENS` in [index.ts](index.ts)) |
-| Theme definitions / validation            | [index.ts](index.ts), public facade [../lib/themes.ts](../lib/themes.ts)                                                                                                                             |
-| Color palettes                            | [palettes.ts](palettes.ts)                                                                                                                                                                           |
-| Appearance preferences                    | [preferences.ts](preferences.ts)                                                                                                                                                                     |
-| Emoji picker shadow-DOM styling           | [emoji-mart-base.css](emoji-mart-base.css)                                                                                                                                                           |
-| ProseMirror / Tiptap base rules           | [prosemirror-base.css](prosemirror-base.css) (Tiptap's `injectCSS` is off)                                                                                                                           |
-| Theme provider / settings                 | [theme-provider.tsx](../components/theme-provider.tsx), [settings-theme-library.tsx](../components/workspace/settings/settings-theme-library.tsx)                                                    |
-| Visible strings, every supported language | [resources.ts](../locales/resources.ts)                                                                                                                                                              |
-| i18next initialization only               | [i18n.ts](../lib/i18n.ts)                                                                                                                                                                            |
-| Workspace icon encoding / rendering       | [icon-values.ts](../components/workspace/icon-values.ts), [icon-value.tsx](../components/workspace/icon-value.tsx), [EmojiPickerPanel.tsx](../components/workspace/tiptap/EmojiPickerPanel.tsx)      |
+| Concern                               | Owner                                                                                                                                                                                                |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Application CSS and tokens            | [app.css](app.css); notice level colours `--notice-{danger,decision,warning,info,success}-{bg,fg,border}` (light and dark; portable themes may set them, see `THEME_TOKENS` in [index.ts](index.ts)) |
+| Theme definitions / validation        | [index.ts](index.ts), public facade [../lib/themes.ts](../lib/themes.ts)                                                                                                                             |
+| Color palettes                        | [palettes.ts](palettes.ts)                                                                                                                                                                           |
+| Appearance preferences                | [preferences.ts](preferences.ts)                                                                                                                                                                     |
+| Emoji picker shadow-DOM styling       | [emoji-mart-base.css](emoji-mart-base.css)                                                                                                                                                           |
+| ProseMirror / Tiptap base rules       | [prosemirror-base.css](prosemirror-base.css) (Tiptap's `injectCSS` is off)                                                                                                                           |
+| Theme provider / settings             | [theme-provider.tsx](../components/theme-provider.tsx), [settings-theme-library.tsx](../components/workspace/settings/settings-theme-library.tsx)                                                    |
+| Visible strings and language registry | [resources.ts](../locales/resources.ts), [Russian source](../locales/ru.ts) and one dictionary per language                                                                                          |
+| i18next initialization and switching  | [i18n.ts](../lib/i18n.ts)                                                                                                                                                                            |
+| Workspace icon encoding / rendering   | [icon-values.ts](../components/workspace/icon-values.ts), [icon-value.tsx](../components/workspace/icon-value.tsx), [EmojiPickerPanel.tsx](../components/workspace/tiptap/EmojiPickerPanel.tsx)      |
 
 Interface emoji use [EmojiGlyph](../components/ui/emoji-glyph.tsx) and the
 [pinned resolver/manifest](../lib/emoji/emoji-resolver.ts). Picker data and error
@@ -45,7 +45,8 @@ remote resources. Preserve the token allowlist, format version and no-overwrite
 rules. Render encoded icons through `IconValue`, not as strings.
 
 Add Russian source text and every supported translation under one stable dotted
-key; keep resource shapes identical. Validate with
+key; use each language’s plural forms. Validate with
+[resources-structure.test.ts](../locales/resources-structure.test.ts),
 [localization-guard.test.ts](../lib/localization-guard.test.ts),
 [theme-boundary.test.ts](../lib/theme-boundary.test.ts),
 [themes.test.ts](../lib/themes.test.ts) and focused icon tests.

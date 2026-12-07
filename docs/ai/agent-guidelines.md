@@ -19,7 +19,7 @@ Amby Notes is a local-first Tauri 2 desktop knowledge workspace with a React 19,
 - `src/components/workspace/tiptap/` contains the rich-editor schema, extensions, Markdown parser/serializer, opaque preservation nodes, menus, and compatibility fixtures.
 - `src/components/ui/` contains reusable Radix/shadcn-style primitives.
 - `src/lib/` contains IPC/storage boundaries, generated bindings, i18n bootstrap, diagnostics, queues, recovery drafts, AI helpers, and shared utilities.
-- `src/locales/resources.ts` is the single registry for all visible interface strings.
+- `src/locales/resources.ts` registers the dictionaries in `src/locales/`, one per language.
 - `src/themes/` owns application CSS, built-in themes, palettes, portable theme validation, and appearance preferences.
 - `src-tauri/src/` owns desktop integration and IPC commands. Vault, index, bundles and database services live in [amby-core](../../crates/amby-core/src/MAP.md).
 - `docs/` records executable product contracts, especially `vault-format.md`, `markdown-compatibility.md`, `themes-and-localization.md`, and `engineering.md`.
@@ -74,7 +74,7 @@ Amby is not a browser app: it runs in the system web engine of each platform. ma
 
 ## Localization and Themes
 
-Do not hard-code user-facing text in TSX. Add the Russian source string and every supported translation under the same stable dotted key in `src/locales/resources.ts`; `src/lib/i18n.ts` only initializes i18next. Keep language resources structurally identical. `src/lib/localization-guard.test.ts` enforces this boundary.
+Do not hard-code user-facing text in TSX. Add the Russian source string and every supported translation under the same stable dotted key in the 13 dictionaries in `src/locales/`. Use the plural forms of each language. `src/lib/i18n.ts` initializes i18next and loads dictionaries on demand. `src/lib/localization-guard.test.ts` enforces this boundary.
 
 Static visual definitions belong under `src/themes/`, not in components. Components consume theme tokens and may use only local behavioral/layout styling. Imported `.amby-theme.json` themes are validated data: never execute theme CSS or JavaScript, allow remote resources, or let an import overwrite an existing or built-in theme. Preserve the token allowlist and format version; `src/lib/theme-boundary.test.ts` guards component boundaries.
 
@@ -89,7 +89,7 @@ Anything that tells the person about an error, a warning, a conflict, an event o
   answer to an action, the note card for an open note, the notification centre for everything else, an in-app
   confirmation window only for an irreversible request.
 - Announce only `danger` and `decision`, once: the self-opening note stack or a toast, never both.
-- Show text from `src/locales/resources.ts` keyed by an error code; never render `error.message` or a server string.
+- Show text from the locale dictionaries keyed by an error code; never render `error.message` or a server string.
 - Ask with `confirm()` (a question in [confirmations.ts](../../src/lib/confirmations.ts)); a message goes to its place (the line under the tree, the notification centre by `useAppNoticesStore`). Do not add `confirmAction`, `showErrorMessage`, `window.confirm` or `window.alert` calls (the port no longer has them), or new ad-hoc toast hosts.
 - Take level colours and icons from the theme tokens and the shared level component, not from `amber-*` classes.
 - A swallowed error carries a comment saying why and a `logger` call with its code; never silence a data problem.

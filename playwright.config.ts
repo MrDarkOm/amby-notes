@@ -24,6 +24,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,
+    locale: "ru-RU",
     trace: "retain-on-failure",
     actionTimeout: 10_000,
   },

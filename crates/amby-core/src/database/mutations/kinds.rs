@@ -89,10 +89,22 @@ const TASK_BOARD_LABELS: [(&str, &str); 19] = [
     ("item:criterion", "What must be true when this is done"),
 ];
 
-/// The names the task board gives its session property (`property:session`): the English default
-/// and the interface languages of the app (a test keeps them equal to `src/locales/resources.ts`).
-/// An agent guide recognises the property by one of them, in any case.
-pub const SESSION_LABELS: [&str; 2] = ["Session", "Сессия"];
+/// The localized names of the task board's session property. A test compares
+/// these names with the locale dictionaries. The agent guide matches them case-insensitively.
+pub const SESSION_LABELS: [&str; 12] = [
+    "Session",
+    "Сессия",
+    "Sitzung",
+    "Sesión",
+    "Sessione",
+    "Sesja",
+    "Sessão",
+    "Oturum",
+    "Сеанс",
+    "セッション",
+    "会话",
+    "세션",
+];
 
 /// The keys a kind takes names for, in the order of its schema.
 pub fn kind_label_keys(kind: DatabaseKind) -> Vec<&'static str> {

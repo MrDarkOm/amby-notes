@@ -228,8 +228,8 @@ export function VaultManager({
           </SelectTrigger>
           <SelectContent>
             {SUPPORTED_LANGUAGES.map((item) => (
-              <SelectItem key={item.code} value={item.code}>
-                {t(item.labelKey)}
+              <SelectItem key={item.code} value={item.code} lang={item.code}>
+                {item.nativeName}
               </SelectItem>
             ))}
           </SelectContent>

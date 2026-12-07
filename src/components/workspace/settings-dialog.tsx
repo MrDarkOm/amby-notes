@@ -406,7 +406,16 @@ export function SettingsDialog({
       {
         section: "general",
         label: t("settings.groups.workspace"),
-        description: `${t("settings.appearance.language")} · ${t("settings.general.confirmFileDelete")}`,
+        description: t("settings.general.confirmFileDelete"),
+      },
+      {
+        section: "appearance",
+        label: t("settings.appearance.language"),
+        description: [
+          t("settings.appearance.russian"),
+          t("settings.appearance.english"),
+          ...SUPPORTED_LANGUAGES.map(({ nativeName }) => nativeName),
+        ].join(" · "),
       },
       {
         section: "general",
@@ -625,23 +634,6 @@ export function SettingsDialog({
               {/* ── General ──────────────────────────────────────────────── */}
               <TabsContent value="general" className="space-y-6">
                 <SettingsGroup title={t("settings.groups.workspace")} icon={Monitor}>
-                  <Row label={t("settings.appearance.language")}>
-                    <Select
-                      value={prefs.language}
-                      onValueChange={(v) => setPrefs({ language: v as Language })}
-                    >
-                      <SelectTrigger className={selectTrigger}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SUPPORTED_LANGUAGES.map((language) => (
-                          <SelectItem key={language.code} value={language.code}>
-                            {t(language.labelKey)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Row>
                   <DeleteModeSetting />
                   <FolderClickSetting />
                   <DeleteConfirmationSetting vault={vault} />
@@ -679,6 +671,32 @@ export function SettingsDialog({
                     onSelect={(theme: ThemePref) => setPrefs({ theme })}
                     onThemesChange={setThemes}
                   />
+                </SettingsGroup>
+                <SettingsGroup title={t("settings.groups.interface")} icon={Monitor}>
+                  <Row label={t("settings.appearance.language")}>
+                    <Select
+                      value={prefs.language}
+                      onValueChange={(v) => setPrefs({ language: v as Language })}
+                    >
+                      <SelectTrigger
+                        className={selectTrigger}
+                        aria-label={t("settings.appearance.language")}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SUPPORTED_LANGUAGES.map((language) => (
+                          <SelectItem
+                            key={language.code}
+                            value={language.code}
+                            lang={language.code}
+                          >
+                            {language.nativeName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Row>
                 </SettingsGroup>
                 <SettingsGroup title={t("settings.groups.colorsEffects")} icon={SwatchBook}>
                   <Row label={t("settings.appearance.accent")}>

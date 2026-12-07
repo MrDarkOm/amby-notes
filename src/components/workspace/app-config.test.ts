@@ -19,6 +19,7 @@ import {
   WORKSPACES_SCHEMA_VERSION,
   SETTINGS_SAVE_ERROR_EVENT,
   normalizeAppPreferences,
+  systemLanguage,
   DEFAULT_PREFS,
 } from "./app-config"
 import {
@@ -32,6 +33,7 @@ import * as devCreativeSource from "@/lib/modules/host/dev-creative-source"
 import * as pluginControls from "@/lib/modules/package-manager/controls"
 import { readGlobalSettingsResult, settingsRepository } from "@/lib/storage"
 import { projectAiConnections } from "./ai/connections"
+import { SUPPORTED_LANGUAGES } from "@/lib/i18n"
 
 describe("app-config & settings storage resilience (WP-19)", () => {
   const store = new Map<string, string>()
@@ -871,5 +873,24 @@ describe("the first launch and new vaults", () => {
       expect.arrayContaining([...BUILTIN_MODULE_IDS, "amby.creative"]),
     )
     expect(reg.installed["amby.creative"].source).toBe("builtin")
+  })
+})
+
+describe("interface language preferences", () => {
+  it("accepts every registered language and preserves the previous fallback for unknown codes", () => {
+    for (const { code } of SUPPORTED_LANGUAGES) {
+      expect(normalizeAppPreferences({ language: code }).language).toBe(code)
+    }
+    expect(normalizeAppPreferences({ language: "xx-ZZ" }).language).toBe(DEFAULT_PREFS.language)
+  })
+
+  it("uses the first supported system language when a preference is absent", () => {
+    expect(systemLanguage(["fi-FI", "de-AT", "en-US"])).toBe("de")
+    expect(systemLanguage(["zh-Hant-HK", "ja-JP"])).toBe("ja")
+    expect(systemLanguage(["zh-Hans-CN"])).toBe("zh-CN")
+    expect(systemLanguage(["pt-PT"])).toBe("pt-BR")
+    expect(systemLanguage(["ko-KR"])).toBe("ko")
+    expect(systemLanguage(["fi-FI"])).toBe("en")
+    expect(normalizeAppPreferences({}).language).toBe(systemLanguage())
   })
 })

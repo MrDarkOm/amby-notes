@@ -65,3 +65,6 @@ tests, [modular-acceptance.test.ts](modular-acceptance.test.ts) and native packa
 tests in `package_manager.rs`. Shared version cases live in
 [package-versions.json](../../../tests/fixtures/package-versions.json).
 The modular documents under `docs/road/` are plans/audits, not an API reference.
+
+Plugin namespace and host translations share [the interface locale](../i18n.ts).
+For a locale other than Russian or English, a missing plugin translation falls back to English first.

@@ -707,22 +707,28 @@ fn an_unsafe_or_doubled_session_name_is_given_by_id() {
 
 #[test]
 fn the_session_labels_are_the_ones_the_app_names_the_property_with() {
-    let resources = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/locales/resources.ts"),
-    )
-    .unwrap();
-    let mut in_app: Vec<String> = resources
+    use std::collections::BTreeSet;
+
+    let locales = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/locales");
+    let registry = std::fs::read_to_string(locales.join("resources.ts")).unwrap();
+    let mut in_app = BTreeSet::new();
+    for code in registry
         .lines()
-        .filter_map(|line| line.trim().strip_prefix("\"property:session\": \""))
-        .map(|rest| rest.trim_end_matches(',').trim_end_matches('"').to_owned())
+        .filter_map(|line| line.split_once(r#"code: ""#))
+        .map(|(_, rest)| rest.split('"').next().unwrap())
+    {
+        let dictionary = std::fs::read_to_string(locales.join(format!("{code}.ts"))).unwrap();
+        let label = dictionary
+            .lines()
+            .find_map(|line| line.trim().strip_prefix(r#""property:session": ""#))
+            .unwrap_or_else(|| panic!("missing task-board session label in {code}"));
+        in_app.insert(label.trim_end_matches(',').trim_end_matches('"').to_owned());
+    }
+    let known = crate::database::mutations::SESSION_LABELS
+        .into_iter()
+        .map(str::to_owned)
         .collect();
-    in_app.sort();
-    let mut known: Vec<String> = crate::database::mutations::SESSION_LABELS
-        .iter()
-        .map(|label| (*label).to_owned())
-        .collect();
-    known.sort();
-    assert_eq!(known, in_app);
+    assert_eq!(in_app, known);
     assert_eq!(
         crate::database::mutations::default_kind_label("property:session"),
         Some("Session")

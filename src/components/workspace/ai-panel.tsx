@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
+import { languageEnglishName } from "@/lib/i18n"
 import { ArrowLeft, MessageSquarePlus, MessagesSquare, Settings2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -272,7 +273,7 @@ export function AiPanel({
         openDocs: useDocStore.getState().openDocs,
         vault,
         generation: backendGeneration,
-        language: i18n.language === "ru" ? "Russian" : "English",
+        language: languageEnglishName(i18n.language),
       })
         .then((result) => {
           if (active) {
@@ -367,7 +368,7 @@ export function AiPanel({
           openDocs: useDocStore.getState().openDocs,
           vault,
           generation,
-          language: i18n.language === "ru" ? "Russian" : "English",
+          language: languageEnglishName(i18n.language),
           files,
           approvalMode: mode,
         })

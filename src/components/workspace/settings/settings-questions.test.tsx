@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import { confirm } from "@/lib/confirm"
 import { BUILTIN_THEMES } from "@/lib/themes"
-import { DEFAULT_PREFS } from "../app-config"
+import { DEFAULT_PREFS, systemLanguage } from "../app-config"
 import { useSettingsStore } from "../use-settings-store"
 import { DataTab } from "./settings-data"
 import { ThemeLibrary } from "./settings-theme-library"
@@ -40,7 +40,9 @@ describe("resetting the settings", () => {
     vi.mocked(confirm).mockResolvedValue(true)
     render(<DataTab vault={null} />)
     press()
-    await waitFor(() => expect(setPrefs).toHaveBeenCalledWith({ ...DEFAULT_PREFS }))
+    await waitFor(() =>
+      expect(setPrefs).toHaveBeenCalledWith({ ...DEFAULT_PREFS, language: systemLanguage() }),
+    )
   })
 })
 

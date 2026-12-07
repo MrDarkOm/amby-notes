@@ -10,7 +10,7 @@ and attachments. SQLite is rebuildable; durable sidecars and recovery data are n
   translate it back.
 - **Work:** reasoning, plans, tool calls, code, code comments, commit messages,
   docs, maps, instructions and `updates/` notes are strictly English. Russian is
-  only an app interface language (`src/locales/resources.ts`, quoted UI strings).
+  only an app interface language (`src/locales/`, quoted UI strings).
 - **Replies to the owner:** only clarifying questions and the final summary or
   report are in Russian. Keep them brief and structured to save Cyrillic tokens.
 
@@ -47,7 +47,7 @@ and attachments. SQLite is rebuildable; durable sidecars and recovery data are n
 - Never silently change user frontmatter IDs or other apps' metadata. Persistent
   migrations need versioning, preflight, backups, completion detection, outcome
   recording and rollback. Never treat all of `.amby/` as a disposable cache.
-- Visible strings belong in `src/locales/resources.ts` with all translations;
+- Visible strings belong in `src/locales/<language>.ts`, in every language;
   static visuals belong in `src/themes/`. Use `IconValue` for encoded icons.
 - Errors, warnings, conflicts and confirmations follow [notice rules](docs/notices.md):
   one level, one place, at most one announcement; no raw error text, no new native dialogs.

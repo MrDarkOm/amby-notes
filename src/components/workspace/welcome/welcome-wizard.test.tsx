@@ -34,8 +34,23 @@ describe("welcome wizard", () => {
   it("starts with the language labelled in itself and opens with the default look applied", () => {
     render(<WelcomeWizard />)
     expect(screen.getByRole("heading", { name: "Choose a language" })).toBeTruthy()
-    expect(screen.getByRole("radio", { name: "Русский" })).toBeTruthy()
-    expect(screen.getByRole("radio", { name: "English" })).toBeTruthy()
+    const names = [
+      "Русский",
+      "English",
+      "Deutsch",
+      "Español",
+      "Français",
+      "Italiano",
+      "Polski",
+      "Português (Brasil)",
+      "Türkçe",
+      "Українська",
+      "日本語",
+      "简体中文",
+      "한국어",
+    ]
+    expect(screen.getAllByRole("radio")).toHaveLength(names.length)
+    for (const name of names) expect(screen.getByRole("radio", { name })).toBeTruthy()
     expect(setPrefs).toHaveBeenCalledWith({ theme: "system", accent: "rose" })
   })
 

@@ -12,6 +12,7 @@ import {
 import "@excalidraw/excalidraw/index.css"
 import { useTheme } from "next-themes"
 import { useTranslation } from "react-i18next"
+import { SUPPORTED_LANGUAGES } from "@/lib/i18n"
 import {
   ArrowUpRight,
   ChevronUp,
@@ -345,7 +346,8 @@ export function SketchEditor({
   )
 
   const isDark = resolvedTheme === "dark" || theme === "dark"
-  const langCode = i18n.language.startsWith("ru") ? "ru-RU" : "en"
+  const langCode =
+    SUPPORTED_LANGUAGES.find(({ code }) => code === i18n.language)?.sketchCode ?? "en"
 
   const uiOptions: ExcalidrawProps["UIOptions"] = React.useMemo(
     () => ({

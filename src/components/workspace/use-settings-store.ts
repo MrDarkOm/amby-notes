@@ -4,7 +4,7 @@ import { useTheme } from "next-themes"
 import { emitTo, listen } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { LogicalSize } from "@tauri-apps/api/dpi"
-import i18n from "@/lib/i18n"
+import { setLanguage } from "@/lib/i18n"
 import { isTauri } from "@/lib/storage"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { errorType, logger, configureLogger } from "@/lib/logger"
@@ -210,9 +210,7 @@ export function useApplyPreferences(): boolean {
     } catch {
       // Storage can be unavailable in restricted browser contexts.
     }
-    const languageChange =
-      i18n.language !== prefs.language ? i18n.changeLanguage(prefs.language) : Promise.resolve()
-    void languageChange.finally(() => {
+    void setLanguage(prefs.language).finally(() => {
       if (!cancelled) setApplied(true)
     })
     return () => {

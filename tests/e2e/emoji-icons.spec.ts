@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test"
 import { test, seedVault, openInLive, liveEditor, storedMarkdown } from "./support"
-import { localeResources } from "../../src/locales/resources"
+import { SUPPORTED_LANGUAGES, localeResources } from "../../src/locales/resources"
 
 const original = "> [!NOTE] 👩🏽‍💻\n> Body.\n\nOrdinary 👍🏽 🇫🇮 text.\n"
 
@@ -178,16 +178,10 @@ test("emoji search follows the app language and always supports English", async 
     const current = localeResources[from].translation
     const next = localeResources[to].translation
     await page.locator('[data-activity-button="settings"]').click()
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: current.settings.appearance[from === "ru" ? "russian" : "english"] })
-      .click()
-    await page
-      .getByRole("option", {
-        name: current.settings.appearance[to === "ru" ? "russian" : "english"],
-        exact: true,
-      })
-      .click()
+    await page.getByRole("tab", { name: current.settings.tabs.appearance }).click()
+    await page.getByRole("combobox", { name: current.settings.appearance.language }).click()
+    const option = SUPPORTED_LANGUAGES.find(({ code }) => code === to)!
+    await page.getByRole("option", { name: option.nativeName, exact: true }).click()
     await page.getByRole("button", { name: next.settings.window.close, exact: true }).click()
     await page.locator(".amby-callout-emoji-btn").click()
   }

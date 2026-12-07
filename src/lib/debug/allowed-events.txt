@@ -166,6 +166,7 @@ history.server_versions_failed
 history_autoprune_failed
 history_delete_snapshot_failed
 history_move_failed
+i18n.locale_load_failed
 index.load
 index.rebuild
 index.refresh

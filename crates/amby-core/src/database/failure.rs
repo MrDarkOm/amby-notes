@@ -6,7 +6,7 @@
 //! `Failed`, which the interface words as a general failure with the command's own code beside it.
 //!
 //! Adding a refusal that a person can act on: give it a variant, a pattern in [`classify`], a text
-//! in `src/locales/resources.ts` (`databaseErrors.reason.*`) and a row in `failure_test.rs`.
+//! in the dictionaries under `src/locales/` (`databaseErrors.reason.*`) and a row in `failure_test.rs`.
 
 use serde::Serialize;
 

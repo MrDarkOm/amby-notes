@@ -65,11 +65,12 @@ or Status option list in the manifest only (IDs kept, snapshot before the write)
 a renamed option keeps its old name as an alias (records store names). It never
 rewrites records, so a removed option stays in values as a diagnostic name.
 
-`create_database` in `mutations/create.rs` is `create_database_with_ids` with generated IDs. A caller that must
-repeat or undo a multi-step operation (creative projects) passes `PlannedDatabaseIds` and recognises its own
-untouched manifest by recomputing `new_database_manifest_bytes`; never copy the literal. `build_new_property` is the pure core of
-`create_database_property` (with `PlannedPropertyIds`), and `rows::create_database_row_with_values`
-creates a row that already carries values. `kinds.rs`: task board.
+`create_database` generates IDs. Repeatable callers pass `PlannedDatabaseIds` to
+`create_database_with_ids` and recompute `new_database_manifest_bytes` to recognize
+untouched manifests. `build_new_property` accepts `PlannedPropertyIds`.
+`rows::create_database_row_with_values` seeds a new row.
+[kinds.rs](mutations/kinds.rs) defines task boards. The [agent guide](agent_guide.rs)
+recognizes localized session names checked by [its parity test](agent_guide_test.rs).
 
 Property rename in `mutations/property_edit.rs` changes only the manifest. Existing YAML
 bindings stay intact; a legacy stored property's previous name is pinned as its

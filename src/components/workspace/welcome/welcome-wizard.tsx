@@ -9,7 +9,7 @@ import { SUPPORTED_LANGUAGES } from "@/lib/i18n"
 import { BUILTIN_THEME_FAMILIES, type ThemeModePreference } from "@/lib/themes"
 import { ACCENT_HEX } from "@/themes/palettes"
 import { resolveSyncPort, unavailableSyncPort } from "@/lib/sync/sync-port"
-import { ACCENTS, type AccentId, type Language } from "../app-config"
+import { ACCENTS, type AccentId } from "../app-config"
 import { useSettingsStore } from "../use-settings-store"
 import { EmptyStateHeader } from "../vault/empty-state-header"
 import { StarterPicker } from "../modules/starter-picker"
@@ -133,7 +133,7 @@ export function WelcomeWizard() {
 
           {step === "language" && (
             <div className="flex flex-col gap-3">
-              <div role="radiogroup" className="grid grid-cols-2 gap-2">
+              <div role="radiogroup" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {SUPPORTED_LANGUAGES.map((item) => {
                   const selected = prefs.language === item.code
                   return (
@@ -143,11 +143,11 @@ export function WelcomeWizard() {
                       role="radio"
                       aria-checked={selected}
                       lang={item.code}
-                      onClick={() => void setPrefs({ language: item.code as Language })}
+                      onClick={() => void setPrefs({ language: item.code })}
                       className={choiceClass(selected)}
                     >
                       {selected && <Check className="size-4 text-primary" aria-hidden />}
-                      {t(item.labelKey, { lng: item.code })}
+                      {item.nativeName}
                     </button>
                   )
                 })}

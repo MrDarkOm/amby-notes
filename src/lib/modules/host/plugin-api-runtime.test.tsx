@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
-import i18n from "@/lib/i18n"
+import i18n, { setLanguage } from "@/lib/i18n"
 import * as pluginApiContract from "../../../../packages/plugin-api/src/index"
 import * as pluginApiTestingContract from "../../../../packages/plugin-api/src/testing"
 import * as pluginApiRuntime from "./plugin-api-runtime"
@@ -97,6 +97,16 @@ describe("@amby/plugin-api host runtime", () => {
     expect(screen.getByTestId("nested").textContent).toBe("Plugin label")
     expect(pluginI18n.t("greeting", { name: "Amby" })).toBe("Hello, Amby")
     expect(pluginI18n.getLanguage()).toBe("en")
+
+    await act(async () => {
+      await setLanguage("de")
+    })
+    expect(screen.getByTestId("lang").textContent).toBe("de")
+    expect(screen.getByTestId("greeting").textContent).toBe("Hello, Amby")
+    expect(screen.getByTestId("host-fallback").textContent).toBe(i18n.t("common.cancel"))
+    expect(pluginI18n.t("nested.label")).toBe("Plugin label")
+    expect(i18n.t(`${ns}:nested.label`)).toBe("Plugin label")
+    expect(pluginApiTestingRuntime.getFixedTestT(ns, "ja")("nested.label")).toBe("Plugin label")
 
     await host.deactivateModule(ns)
     expect(i18n.hasResourceBundle("ru", ns)).toBe(false)

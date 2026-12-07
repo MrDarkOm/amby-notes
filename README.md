@@ -116,7 +116,7 @@ you use and the interface stays clean.
 ### 🌗 Themes and languages
 
 Light and dark themes, accent colours and portable theme files that are safe to share. The
-interface speaks English and Russian.
+interface is available in 13 languages.
 
 </td>
 </tr>

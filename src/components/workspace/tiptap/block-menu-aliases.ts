@@ -13,18 +13,20 @@ export type BlockMenuAliasGroup =
   | "list"
 
 /**
- * Words that find a section of the block menu, in every language, whatever the interface
+ * Words that find a section of the block menu, in every loaded language, whatever the interface
  * language is: a person who types «heading» in a Russian interface still finds the heading
  * levels. Each language lists its own words in `blockMenu.aliases.<group>`, separated by `|`.
  */
 export function blockMenuAliases(group: BlockMenuAliasGroup): string[] {
-  return SUPPORTED_LANGUAGES.flatMap(({ code }) =>
-    i18n
-      .t(`blockMenu.aliases.${group}`, { lng: code })
-      .split("|")
-      .map((word) => word.trim())
-      .filter((word) => word !== ""),
-  )
+  return SUPPORTED_LANGUAGES.flatMap(({ code }) => {
+    const aliases: unknown = i18n.getResource(code, "translation", `blockMenu.aliases.${group}`)
+    return typeof aliases === "string"
+      ? aliases
+          .split("|")
+          .map((word) => word.trim())
+          .filter(Boolean)
+      : []
+  })
 }
 
 /** True when the query (already applied inside `matches`) fits any alias of the group. */

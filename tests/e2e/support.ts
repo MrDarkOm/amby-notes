@@ -1,7 +1,7 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test"
 import { localeResources } from "../../src/locales/resources"
 
-// The browser build starts in Russian; labels are read from the same table the app uses.
+// The browser suite uses a Russian system locale; labels are read from the same table the app uses.
 export const labels = localeResources.ru.translation.docEditor
 
 /** React StrictMode in the dev server runs every mount effect twice; the bundle does not. */

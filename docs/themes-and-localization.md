@@ -5,18 +5,24 @@ Ordinary editor text and system Lucide icons are outside that renderer's scope.
 
 ## Localization
 
-All interface strings live in `src/locales/resources.ts` and use stable dotted
-keys. `src/lib/i18n.ts` only initializes i18next and contains no translations.
-`SUPPORTED_LANGUAGES` is the one registry that drives the settings selector and
-preference validation. Russian is the fallback language, and English is kept
-structurally identical to the Russian resource through TypeScript's `typeof ru`
-check. The chosen language is a global preference, applies immediately, and is
-persisted in `settings.json`.
+Interface strings use stable dotted keys in the 13 dictionaries under `src/locales/`.
+The registry in `resources.ts` supplies native names to Settings → Appearance,
+the welcome wizard and the vault picker. It also supplies codes for preference
+validation and English names for AI answers.
 
-When adding a feature, add its Russian source string and its translation in the
-same change. Do not use visible text as an identifier and do not hard-code a
-new user-facing string in a component. This keeps missing translations obvious
-at compile time and makes future language packs a data-only addition.
+Russian is the source. Russian and English ship in the initial bundle. The
+other dictionaries load on demand through `setLanguage` in `src/lib/i18n.ts`.
+If a dictionary fails to load, Amby uses English. For an interface language
+other than Russian or English, plugin keys fall back to English first.
+The global language preference is stored in `settings.json`. New installations
+use the first supported system language, or English if none is supported.
+An unrecognized saved code uses the existing Russian default.
+
+Add each new string in all 13 dictionaries in the same change. Use the
+[localization glossary](localization-glossary.md) for product terms.
+`LocaleDictionary` checks the shape, and `resources-structure.test.ts`
+checks plural forms, placeholders and markup. Run
+`node scripts/check-locale-keys.mjs` to list missing and obsolete keys.
 
 `src/lib/localization-guard.test.ts` scans every TSX component and fails when a
 literal user-facing word appears in JSX or in `title`, `placeholder`, `alt`, or

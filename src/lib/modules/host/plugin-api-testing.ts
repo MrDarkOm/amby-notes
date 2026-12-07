@@ -3,7 +3,7 @@
  */
 
 import type { TFunction } from "i18next"
-import i18n, { SUPPORTED_LANGUAGES } from "@/lib/i18n"
+import i18n, { setLanguage, SUPPORTED_LANGUAGES } from "@/lib/i18n"
 import { chooseOption, selectedText } from "@/lib/test-utils/amby-select"
 import { databaseFailure, projectFailure, projectRevisionConflict } from "@/lib/test-utils/errors"
 import { formatRedoShortcut, formatShortcut } from "@/components/workspace/keyboard-shortcuts"
@@ -19,7 +19,7 @@ export {
 }
 
 export async function setTestLanguage(lang: string): Promise<void> {
-  await i18n.changeLanguage(lang)
+  await setLanguage(lang)
 }
 
 export function registerPluginResources(

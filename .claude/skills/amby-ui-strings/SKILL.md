@@ -11,19 +11,26 @@ disagrees with those files, they win.
 
 ## Where the strings are
 
-`src/locales/resources.ts` is about 450 KB. **Do not read it whole.** Find the section first:
+One dictionary per language in `src/locales/`: `ru.ts` (the source), `en.ts`, and
+`de`, `es`, `fr`, `it`, `pl`, `pt-BR`, `tr`, `uk`, `ja`, `zh-CN`, `ko`. Each is about 250 KB. **Do not read one whole.** Find the
+section first:
 
 ```bash
-rg -n '^const ru = \{|^const en: typeof ru = \{' src/locales/resources.ts
-rg -n 'myKey|neighbourKey' src/locales/resources.ts
+rg -n 'myKey|neighbourKey' src/locales/
 ```
 
-- `const ru = {` comes first. Russian is the source and the fallback.
-- `const en: typeof ru = {` comes later. Because of `typeof ru`, a key missing from `en` (or
-  present only in `en`) is a **type error**. Add the key to both objects at the same dotted path,
-  then read only the few lines around each insertion point.
-- Interpolation is `{{name}}`. Plurals: Russian needs `_one`, `_few`, `_many` plus the bare key.
-  English has the same four keys, since the shape must match (see `serverDeletedAgo`).
+- Add every visible string to all 13 dictionaries. Every dictionary but `ru` is typed `LocaleDictionary` (`src/locales/shape.ts`), so a key missing
+  from one (or present only in one) is a **type error**. Add the key to every file at the same
+  dotted path, then read only the few lines around each insertion point.
+- Use the product terms of [the glossary](../../../docs/localization-glossary.md) for each
+  language. Write every language as carefully as English; when unsure,
+  say so in the report so a native speaker can check it.
+- Interpolation is `{{name}}`. Plurals: Russian, Ukrainian and Polish `_one`, `_few`, `_many` plus the
+  bare key; English, German and Turkish `_one` plus the bare key (or `_other`); Spanish, French,
+  Italian and Portuguese also `_many` for counts in the millions; Japanese, Chinese and Korean only the bare key (or `_other`). `src/locales/resources-structure.test.ts` checks the forms per language.
+- A new language: add its dictionary, an entry in `SUPPORTED_LANGUAGES` and a loader in
+  `lazyLocales` (`resources.ts`), its plural forms in the structure test, a glossary column, and
+  its Excalidraw code in the registry.
 
 ## In components
 

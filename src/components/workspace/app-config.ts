@@ -35,7 +35,7 @@ export {
   type AiSettings,
   type ProviderInfo,
 } from "./ai/providers"
-import i18n, { SUPPORTED_LANGUAGES, type LanguageCode } from "@/lib/i18n"
+import i18n, { isLanguageCode, type LanguageCode } from "@/lib/i18n"
 import {
   BUILTIN_THEMES,
   isThemeId,
@@ -483,6 +483,24 @@ function boundedNumber(value: unknown, min: number, max: number, fallback: numbe
     : fallback
 }
 
+function systemLanguages(): readonly string[] {
+  const nav = typeof navigator === "undefined" ? undefined : navigator
+  return nav?.languages?.length ? nav.languages : nav?.language ? [nav.language] : []
+}
+
+export function systemLanguage(preferred: readonly string[] = systemLanguages()): Language {
+  for (const tag of preferred) {
+    const [base, ...subtags] = tag.toLowerCase().split(/[-_]/u)
+    if (base === "zh") {
+      if (subtags.some((part) => ["hant", "tw", "hk", "mo"].includes(part))) continue
+      return "zh-CN"
+    }
+    if (base === "pt") return "pt-BR"
+    if (isLanguageCode(base)) return base
+  }
+  return "en"
+}
+
 export function normalizeAppPreferences(
   raw: unknown,
   legacyTheme: string | null = null,
@@ -536,11 +554,11 @@ export function normalizeAppPreferences(
     thirdPartyPluginsEnabled: d.thirdPartyPluginsEnabled === true,
     density: oneOf<Density>(d.density, ["comfortable", "compact"], DEFAULT_PREFS.density),
     tooltipDelayMs,
-    language: oneOf<Language>(
-      d.language,
-      SUPPORTED_LANGUAGES.map((language) => language.code),
-      DEFAULT_PREFS.language,
-    ),
+    language: isLanguageCode(d.language)
+      ? d.language
+      : d.language === undefined
+        ? systemLanguage()
+        : DEFAULT_PREFS.language,
     editor: {
       defaultViewMode: oneOf<ViewModePref>(ed.defaultViewMode, ["source", "live", "read"], "live"),
       contentWidth: oneOf<ContentWidth>(ed.contentWidth, ["normal", "wide", "full"], "normal"),
@@ -673,7 +691,7 @@ export async function loadSettings(): Promise<GlobalSettings> {
       ai: DEFAULT_AI,
       prefs: hasLegacyLayout
         ? { ...DEFAULT_PREFS, onboarding: { ...DEFAULT_PREFS.onboarding, completed: true } }
-        : DEFAULT_PREFS,
+        : { ...DEFAULT_PREFS, language: systemLanguage() },
       themes: [],
     }
     const stored = await readConnectionsFile()
