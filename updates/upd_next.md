@@ -82,6 +82,7 @@
 
 ## Maintenance
 
+- Fixed the sync dependency audit and updated serde_json to address two security advisories.
 - Updated WebKit coverage for automatic file reveal in the tree view options.
 - Updated GitHub Actions for checkout, caching, artifacts, and Python setup.
 - A CLI/MCP parity table (`crates/amby-cli/src/parity.rs`) and a test fail when a command, flag or MCP tool exists on one surface only without a listed reason; known gaps are listed in it.
