@@ -47,22 +47,30 @@ const DEV_CREATIVE_SOURCE = path.resolve(
   "src/lib/modules/host/dev-creative-source.ts",
 )
 const DEV_CREATIVE_VIRTUAL_SPEC = "virtual:amby-dev-creative"
+const DEV_CREATIVE_STYLE_VIRTUAL_SPEC = "virtual:amby-dev-creative-style"
 const PROD_CREATIVE_VIRTUAL_ID = "\0amby-dev-creative-prod-stub"
 const ABSENT_CREATIVE_VIRTUAL_ID = "\0amby-dev-creative-absent"
+const ABSENT_CREATIVE_STYLE_VIRTUAL_ID = "\0amby-dev-creative-style-absent"
 
-function resolveDevCreativeCheckout(): { dir: string; entry: string } | null {
+function resolveDevCreativeCheckout(): {
+  dir: string
+  entry: string
+  stylePath: string | null
+} | null {
   // @ts-expect-error process is a Node.js global
   const envDir = (process.env.AMBY_CREATIVE_DIR ?? "").trim()
   const dir = envDir
     ? path.resolve(import.meta.dirname, envDir)
     : path.resolve(import.meta.dirname, "../AmbyNotes-CreativeWorkshop")
   const entry = path.join(dir, "src/creative-module.tsx")
-  return existsSync(entry) ? { dir, entry } : null
+  if (!existsSync(entry)) return null
+  const stylesFile = path.join(dir, "src/styles.css")
+  return { dir, entry, stylePath: existsSync(stylesFile) ? stylesFile : null }
 }
 
 function devCreativePlugin(
   command: "build" | "serve",
-  checkout: { dir: string; entry: string } | null,
+  checkout: { dir: string; entry: string; stylePath: string | null } | null,
 ): Plugin {
   const fakeHostImporter = path.join(import.meta.dirname, "__amby_dev_creative_importer__.ts")
   const checkoutPrefix = checkout ? checkout.dir + path.sep : null
@@ -75,6 +83,9 @@ function devCreativePlugin(
       if (command === "build") {
         if (cleanSource === DEV_CREATIVE_VIRTUAL_SPEC) {
           return ABSENT_CREATIVE_VIRTUAL_ID
+        }
+        if (cleanSource === DEV_CREATIVE_STYLE_VIRTUAL_SPEC) {
+          return ABSENT_CREATIVE_STYLE_VIRTUAL_ID
         }
         if (
           cleanSource === "@/lib/modules/host/dev-creative-source" ||
@@ -97,6 +108,9 @@ function devCreativePlugin(
       if (cleanSource === DEV_CREATIVE_VIRTUAL_SPEC) {
         return checkout ? checkout.entry : ABSENT_CREATIVE_VIRTUAL_ID
       }
+      if (cleanSource === DEV_CREATIVE_STYLE_VIRTUAL_SPEC) {
+        return checkout?.stylePath ? `${checkout.stylePath}?raw` : ABSENT_CREATIVE_STYLE_VIRTUAL_ID
+      }
 
       // Resolve bare npm imports from the external plugin checkout against this repo's node_modules.
       if (
@@ -117,10 +131,16 @@ function devCreativePlugin(
     },
     load(id) {
       if (id === PROD_CREATIVE_VIRTUAL_ID) {
-        return "export async function loadDevCreativeModuleDefinition() { return null }\n"
+        return (
+          "export async function loadDevCreativeSource() { return null }\n" +
+          "export async function loadDevCreativeModuleDefinition() { return null }\n"
+        )
       }
       if (id === ABSENT_CREATIVE_VIRTUAL_ID) {
         return "export const CREATIVE_MODULE_DEFINITION = null\n"
+      }
+      if (id === ABSENT_CREATIVE_STYLE_VIRTUAL_ID) {
+        return "export default ''\n"
       }
       return null
     },

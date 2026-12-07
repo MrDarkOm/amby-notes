@@ -12,6 +12,7 @@ mod mcp_clients;
 pub mod package_manager;
 mod page_info;
 mod path_grants;
+mod plugin_zip;
 mod shadow_check;
 mod start_over;
 mod state;
@@ -397,6 +398,11 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::modules::list_installed_module_packages,
         commands::modules::get_module_entry_path,
         commands::modules::read_verified_official_module,
+        commands::modules::pick_plugin_package_file,
+        commands::modules::inspect_community_plugin_file,
+        commands::modules::install_community_plugin_file,
+        commands::modules::install_community_plugin_from_github,
+        commands::modules::read_community_module,
         commands::modules::fetch_plugin_registry,
         commands::modules::fetch_plugin_manifest,
         commands::modules::fetch_plugin_versions,

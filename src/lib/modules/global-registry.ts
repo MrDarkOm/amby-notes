@@ -68,11 +68,19 @@ async function readGlobalModulesRegistry(): Promise<GlobalModulesRegistry> {
     for (const [id, mod] of Object.entries(raw.installed)) {
       if (mod && typeof mod === "object") {
         const canonicalId = toCanonicalModuleId(id)
-        const source =
-          mod.source === "builtin" || mod.source === "catalog" || mod.source === "sideload"
-            ? mod.source
+        const rawSource = typeof mod.source === "string" ? mod.source : ""
+        const source: InstalledModule["source"] =
+          rawSource === "builtin" ||
+          rawSource === "catalog" ||
+          rawSource === "sideload" ||
+          rawSource === "zip" ||
+          rawSource === "amby-pkg" ||
+          rawSource.startsWith("github:")
+            ? (rawSource as InstalledModule["source"])
             : "builtin"
-        const isPlugin = Boolean(findModule(canonicalId)?.plugin)
+        const trust: InstalledModule["trust"] =
+          mod.trust === "official" || mod.trust === "community" ? mod.trust : undefined
+        const isPlugin = Boolean(findModule(canonicalId)?.plugin) || trust === "community"
         const rawNeedsDownload = mod.needsDownload === true
         const needsDownload =
           packaged && isPlugin && source === "builtin" ? true : rawNeedsDownload ? true : undefined
@@ -90,6 +98,13 @@ async function readGlobalModulesRegistry(): Promise<GlobalModulesRegistry> {
               ? mod.signatureStatus
               : "signed",
           source,
+          ...(trust ? { trust } : {}),
+          ...(typeof mod.name === "string" && mod.name.trim() ? { name: mod.name } : {}),
+          ...(typeof mod.author === "string" && mod.author.trim() ? { author: mod.author } : {}),
+          ...(typeof mod.description === "string" ? { description: mod.description } : {}),
+          ...(typeof mod.authorUrl === "string" && mod.authorUrl.trim()
+            ? { authorUrl: mod.authorUrl }
+            : {}),
           installedAt: typeof mod.installedAt === "number" ? mod.installedAt : Date.now(),
           lastUsedAt: typeof mod.lastUsedAt === "number" ? mod.lastUsedAt : undefined,
           ...(needsDownload ? { needsDownload: true } : {}),

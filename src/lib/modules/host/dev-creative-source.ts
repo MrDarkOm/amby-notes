@@ -10,7 +10,26 @@
  */
 import type { ModuleDefinition } from "./sdk"
 
-export async function loadDevCreativeModuleDefinition(): Promise<ModuleDefinition | null> {
+export interface DevCreativeSource {
+  definition: ModuleDefinition
+  styleSource: string | null
+}
+
+export async function loadDevCreativeSource(): Promise<DevCreativeSource | null> {
   const mod = await import("virtual:amby-dev-creative")
-  return mod.CREATIVE_MODULE_DEFINITION ?? null
+  if (!mod.CREATIVE_MODULE_DEFINITION) return null
+  const styleMod = await import("virtual:amby-dev-creative-style")
+  const styleSource =
+    typeof styleMod.default === "string" && styleMod.default.trim().length > 0
+      ? styleMod.default
+      : null
+  return {
+    definition: mod.CREATIVE_MODULE_DEFINITION,
+    styleSource,
+  }
+}
+
+export async function loadDevCreativeModuleDefinition(): Promise<ModuleDefinition | null> {
+  const loaded = await loadDevCreativeSource()
+  return loaded?.definition ?? null
 }

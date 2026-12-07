@@ -54,13 +54,21 @@ export interface ModuleManifest {
 }
 
 export type SignatureStatus = "signed" | "unsigned" | "invalid"
+export type PluginTrust = "official" | "community"
+export type InstalledModuleSource =
+  "builtin" | "catalog" | "sideload" | "zip" | "amby-pkg" | `github:${string}`
 
 export interface InstalledModule {
   id: string
   version: string
   activeVersion: string
   signatureStatus: SignatureStatus
-  source: "builtin" | "catalog" | "sideload"
+  source: InstalledModuleSource
+  trust?: PluginTrust
+  name?: string
+  author?: string
+  description?: string
+  authorUrl?: string
   installedAt: number
   lastUsedAt?: number
   /**
@@ -180,4 +188,11 @@ export function isBuiltinModuleId(id: string): boolean {
 export function isReservedBuiltinPackageId(id: string): boolean {
   const canonical = id.includes(".") ? toCanonicalModuleId(id) : `amby.${id}`
   return RESERVED_BUILTIN_PACKAGE_ID_SET.has(canonical)
+}
+
+/** Whether an ID is reserved by Amby (built-in module or `amby.` prefix) and forbidden for community plugins. */
+export function isReservedCommunityPluginId(id: string): boolean {
+  if (isReservedBuiltinPackageId(id)) return true
+  const lower = id.toLowerCase()
+  return lower === "amby" || lower.startsWith("amby.")
 }

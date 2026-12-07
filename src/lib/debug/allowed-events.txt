@@ -175,6 +175,8 @@ layer.switch
 main_window_recreated
 manual_save.failed
 media_drop.import_failed
+module_host.community_plugin_disabled
+module_host.community_plugin_load_failed
 module_host.installed_module_execution_disabled
 module_host.missing_dependency
 module_host.official_plugin_load_failed

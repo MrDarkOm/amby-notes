@@ -88,6 +88,9 @@ export function ModuleSettingsList({
   experimental,
   busy = false,
   itemStatus,
+  itemLabel,
+  itemBadge,
+  itemDisabled,
 }: {
   entries: ModuleDef[]
   activeModules: string[]
@@ -98,15 +101,26 @@ export function ModuleSettingsList({
   busy?: boolean
   /** Optional status label shown instead of an on/off switch (e.g. "Needs download"). */
   itemStatus?: (module: ModuleDef) => string | null
+  /** Optional display label override for dynamically installed plugins without locale keys. */
+  itemLabel?: (module: ModuleDef) => string
+  /** Optional quiet badge (e.g. "Third-party") shown alongside the module title. */
+  itemBadge?: (module: ModuleDef) => string | null
+  /** Optional per-item switch disable predicate (e.g. when third-party plugins are globally off). */
+  itemDisabled?: (module: ModuleDef) => boolean
 }) {
   const { t } = useTranslation()
   const enabled = new Set(activeModules.map(toShortModuleId))
   return (
     <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
       {entries.map((module) => {
-        const label = t(module.labelKey)
-        const isEnabled = enabled.has(module.id)
+        const label = itemLabel ? itemLabel(module) : t(module.labelKey)
+        const badge = itemBadge?.(module) ?? null
+        const isEnabled = enabled.has(module.id) || enabled.has(toShortModuleId(module.id))
         const status = itemStatus?.(module) ?? null
+        const switchDisabled =
+          busy ||
+          Boolean(itemDisabled?.(module)) ||
+          (!isEnabled && !module.plugin && !isModuleAvailable(module.id, experimental))
         return (
           <div
             key={module.id}
@@ -124,7 +138,12 @@ export function ModuleSettingsList({
                 id={module.id}
                 className="size-4 shrink-0 text-muted-foreground"
               />
-              <span className="truncate text-[13px] text-foreground">{label}</span>
+              <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{label}</span>
+              {badge && (
+                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  {badge}
+                </span>
+              )}
             </button>
             {status ? (
               <span className="mr-2 shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
@@ -134,7 +153,7 @@ export function ModuleSettingsList({
               <Switch
                 className="mr-2"
                 checked={isEnabled}
-                disabled={busy || (!isEnabled && !isModuleAvailable(module.id, experimental))}
+                disabled={switchDisabled}
                 onCheckedChange={(next) => onToggle(module, next)}
                 aria-label={label}
               />

@@ -3,16 +3,23 @@ import packageJson from "../../../../package.json"
 import { findModule } from "@/components/workspace/modules"
 import { useAppNoticesStore } from "@/components/workspace/notices/use-app-notices-store"
 import { isTauri } from "@/lib/storage"
-import { commands, type Result, type VerifiedOfficialModuleBundle } from "@/lib/bindings"
+import {
+  commands,
+  type PluginPackageError,
+  type Result,
+  type VerifiedCommunityModuleBundle,
+  type VerifiedOfficialModuleBundle,
+} from "@/lib/bindings"
 import i18n from "@/lib/i18n"
 import { errorType, logger } from "@/lib/logger"
 import { OFFICIAL_TRUST_ANCHOR, type OfficialTrustAnchor } from "../package-manager/validator"
 import {
   canExecuteInstalledModules,
+  evaluateCommunityPluginExecution,
   evaluateTrustedOfficialPackageExecution,
   isTrustedOfficialRendererModule,
 } from "./execution-policy"
-import { toCanonicalModuleId } from "../types"
+import { isBuiltinModuleId, isReservedCommunityPluginId, toCanonicalModuleId } from "../types"
 import { CapabilityBroker } from "./capability-broker"
 import {
   CommandContributionRegistry,
@@ -31,6 +38,10 @@ export type OfficialBundleReader = (
   moduleId: string,
 ) => Promise<Result<VerifiedOfficialModuleBundle, string>>
 
+export type CommunityBundleReader = (
+  moduleId: string,
+) => Promise<Result<VerifiedCommunityModuleBundle, PluginPackageError>>
+
 export type BlobModuleImporter = (blobUrl: string) => Promise<Record<string, unknown>>
 
 export interface ModuleHostOptions {
@@ -47,11 +58,17 @@ export interface ModuleHostOptions {
   appVersion?: string
   trustAnchor?: OfficialTrustAnchor
   readOfficialBundle?: OfficialBundleReader
+  readCommunityBundle?: CommunityBundleReader
+  isThirdPartyPluginsEnabled?: () => boolean
   importBlobModule?: BlobModuleImporter
 }
 
-function isPluginModule(canonicalId: string): boolean {
-  return Boolean(findModule(canonicalId)?.plugin) || isTrustedOfficialRendererModule(canonicalId)
+function isCommunityPluginId(canonicalId: string): boolean {
+  return (
+    !isBuiltinModuleId(canonicalId) &&
+    !isTrustedOfficialRendererModule(canonicalId) &&
+    !isReservedCommunityPluginId(canonicalId)
+  )
 }
 
 function pluginNoticeId(canonicalId: string): string {
@@ -198,6 +215,8 @@ export class ModuleHost {
   public readonly safeMode: SafeModeState
 
   private definitions = new Map<string, ModuleDefinition>()
+  private loadedCommunityIds = new Set<string>()
+  private moduleStyles = new Map<string, string>()
   private activeModules = new Set<string>()
   private failedModules = new Set<string>()
   private activeContexts = new Map<string, ModuleHostContext>()
@@ -207,6 +226,9 @@ export class ModuleHost {
   private readonly appVersion: string
   private readonly trustAnchor: OfficialTrustAnchor
   private readonly readOfficialBundle: OfficialBundleReader | null
+  private readonly readCommunityBundle: CommunityBundleReader | null
+  private readonly thirdPartySwitchReader: (() => boolean) | null
+  private thirdPartyPluginsEnabled = false
   private readonly importBlobModule: BlobModuleImporter
 
   constructor(options?: ModuleHostOptions) {
@@ -223,26 +245,66 @@ export class ModuleHost {
     this.appVersion = options?.appVersion ?? packageJson.version
     this.trustAnchor = options?.trustAnchor ?? OFFICIAL_TRUST_ANCHOR
     this.readOfficialBundle = options?.readOfficialBundle ?? null
+    this.readCommunityBundle = options?.readCommunityBundle ?? null
+    this.thirdPartySwitchReader = options?.isThirdPartyPluginsEnabled ?? null
     this.importBlobModule =
       options?.importBlobModule ?? ((blobUrl) => import(/* @vite-ignore */ blobUrl))
+  }
+
+  /** Updates the in-memory mirror of the global "Third-party plugins" switch (default off). */
+  setThirdPartyPluginsEnabled(enabled: boolean): void {
+    this.thirdPartyPluginsEnabled = enabled === true
+  }
+
+  private isThirdPartyPluginsEnabled(): boolean {
+    return this.thirdPartySwitchReader
+      ? this.thirdPartySwitchReader()
+      : this.thirdPartyPluginsEnabled
+  }
+
+  private isCommunityModule(canonicalId: string): boolean {
+    if (this.loadedCommunityIds.has(canonicalId)) return true
+    const def = this.definitions.get(canonicalId)
+    if (def) {
+      return def.manifest.kind === "community"
+    }
+    return isCommunityPluginId(canonicalId)
+  }
+
+  private isPluginModule(canonicalId: string): boolean {
+    return (
+      Boolean(findModule(canonicalId)?.plugin) ||
+      isTrustedOfficialRendererModule(canonicalId) ||
+      this.isCommunityModule(canonicalId)
+    )
   }
 
   isModuleFailed(moduleId: string): boolean {
     return this.failedModules.has(toCanonicalModuleId(moduleId))
   }
 
-  private markPluginFailed(canonicalId: string, failureCode: string, error?: unknown): void {
+  private markPluginFailed(
+    canonicalId: string,
+    failureCode: string,
+    error?: unknown,
+    isCommunity = false,
+  ): void {
     this.failedModules.add(canonicalId)
     if (this === moduleHost) {
       useModuleHostFailedStore.setState((state) => ({
         failed: { ...state.failed, [canonicalId]: true },
       }))
     }
-    logger.warn("module_host.official_plugin_load_failed", {
-      moduleId: canonicalId,
-      failureCode,
-      ...(error !== undefined ? { errorType: errorType(error) } : {}),
-    })
+    logger.warn(
+      isCommunity
+        ? "module_host.community_plugin_load_failed"
+        : "module_host.official_plugin_load_failed",
+      {
+        moduleId: canonicalId,
+        failureCode,
+        ...(error !== undefined ? { errorType: errorType(error) } : {}),
+      },
+    )
     postPluginFailureNotice(canonicalId)
   }
 
@@ -259,9 +321,16 @@ export class ModuleHost {
     dismissPluginFailureNotice(canonicalId)
   }
 
-  registerModule(def: ModuleDefinition): void {
+  registerModule(def: ModuleDefinition, styleSource?: string | null): void {
     const canonicalId = toCanonicalModuleId(def.manifest.id)
     this.definitions.set(canonicalId, def)
+    if (styleSource !== undefined) {
+      if (styleSource && styleSource.trim().length > 0) {
+        this.moduleStyles.set(canonicalId, styleSource)
+      } else {
+        this.moduleStyles.delete(canonicalId)
+      }
+    }
     if (this === moduleHost) {
       useModuleHostFailedStore.setState((state) => ({
         definitionsVersion: state.definitionsVersion + 1,
@@ -343,7 +412,7 @@ export class ModuleHost {
 
   async loadInstalledModule(moduleId: string): Promise<ModuleDefinition | null> {
     const canonicalId = toCanonicalModuleId(moduleId)
-    if (this.safeMode.isEnabled() && isPluginModule(canonicalId)) {
+    if (this.safeMode.isEnabled() && this.isPluginModule(canonicalId)) {
       logger.info("module_host.safe_mode_plugin_skipped", { moduleId: canonicalId })
       return null
     }
@@ -363,14 +432,24 @@ export class ModuleHost {
     // the dev source loader provides `amby.creative` directly from source.
     if (isTrustedOfficialRendererModule(canonicalId)) {
       if (!this.readOfficialBundle && canonicalId === "amby.creative") {
-        const { loadDevCreativeModuleDefinition } = await import("./dev-creative-source")
-        const devDef = await loadDevCreativeModuleDefinition()
-        if (devDef) {
-          this.registerModule(devDef)
-          return devDef
+        const { loadDevCreativeSource } = await import("./dev-creative-source")
+        const devSource = await loadDevCreativeSource()
+        if (devSource) {
+          this.registerModule(devSource.definition, devSource.styleSource)
+          return devSource.definition
         }
       }
       return this.loadTrustedOfficialModule(canonicalId)
+    }
+
+    // Community plugin path (Obsidian trust model): unsigned, gated by the global
+    // "Third-party plugins" switch and local checksum/manifest checks in both Rust and TS.
+    if (isCommunityPluginId(canonicalId)) {
+      if (!this.isThirdPartyPluginsEnabled()) {
+        logger.info("module_host.community_plugin_disabled", { moduleId: canonicalId })
+        return null
+      }
+      return this.loadCommunityModule(canonicalId)
     }
 
     if (!canExecuteInstalledModules()) {
@@ -379,6 +458,44 @@ export class ModuleHost {
     }
 
     return null
+  }
+
+  private async importPluginEntryFromBlob(
+    canonicalId: string,
+    entrySource: string,
+    styleSource: string | null,
+    isCommunity: boolean,
+  ): Promise<ModuleDefinition | null> {
+    try {
+      const { installSharedModulesRegistry } = await import("./shared-modules")
+      installSharedModulesRegistry()
+    } catch (error) {
+      this.markPluginFailed(canonicalId, "shared_registry_failed", error, isCommunity)
+      return null
+    }
+
+    const blob = new Blob([entrySource], { type: "text/javascript" })
+    const blobUrl = URL.createObjectURL(blob)
+    try {
+      const imported = await this.importBlobModule(blobUrl)
+      const def = extractModuleDefinition(imported, canonicalId)
+      if (!def) {
+        this.markPluginFailed(canonicalId, "invalid_module_export", undefined, isCommunity)
+        return null
+      }
+      this.clearPluginFailure(canonicalId)
+      if (isCommunity) {
+        this.loadedCommunityIds.add(canonicalId)
+      }
+      this.registerModule(def, styleSource)
+      return def
+    } catch (error) {
+      this.quarantine.recordFailure(canonicalId, error)
+      this.markPluginFailed(canonicalId, "blob_import_failed", error, isCommunity)
+      return null
+    } finally {
+      URL.revokeObjectURL(blobUrl)
+    }
   }
 
   private async loadTrustedOfficialModule(canonicalId: string): Promise<ModuleDefinition | null> {
@@ -430,45 +547,82 @@ export class ModuleHost {
       return null
     }
 
-    try {
-      const { installSharedModulesRegistry } = await import("./shared-modules")
-      installSharedModulesRegistry()
-    } catch (error) {
-      this.markPluginFailed(canonicalId, "shared_registry_failed", error)
+    return this.importPluginEntryFromBlob(
+      canonicalId,
+      bundle.entrySource,
+      bundle.styleSource,
+      false,
+    )
+  }
+
+  private async loadCommunityModule(canonicalId: string): Promise<ModuleDefinition | null> {
+    const reader =
+      this.readCommunityBundle ??
+      (isTauri() ? (id: string) => commands.readCommunityModule(id) : null)
+    if (!reader) {
       return null
     }
 
-    if (bundle.styleSource) {
-      injectModuleStyle(canonicalId, bundle.styleSource)
-    }
-
-    const blob = new Blob([bundle.entrySource], { type: "text/javascript" })
-    const blobUrl = URL.createObjectURL(blob)
+    let bundle: VerifiedCommunityModuleBundle
     try {
-      const imported = await this.importBlobModule(blobUrl)
-      const def = extractModuleDefinition(imported, canonicalId)
-      if (!def) {
-        removeModuleStyle(canonicalId)
-        this.markPluginFailed(canonicalId, "invalid_module_export")
+      const res = await reader(canonicalId)
+      if (res.status !== "ok") {
+        if (res.error.code === "THIRD_PARTY_DISABLED") {
+          logger.info("module_host.community_plugin_disabled", { moduleId: canonicalId })
+          return null
+        }
+        this.markPluginFailed(canonicalId, res.error.code, undefined, true)
         return null
       }
-      this.clearPluginFailure(canonicalId)
-      this.registerModule(def)
-      return def
+      bundle = res.data
     } catch (error) {
-      removeModuleStyle(canonicalId)
-      this.quarantine.recordFailure(canonicalId, error)
-      this.markPluginFailed(canonicalId, "blob_import_failed", error)
+      this.markPluginFailed(canonicalId, "rust_read_error", error, true)
       return null
-    } finally {
-      URL.revokeObjectURL(blobUrl)
     }
+
+    const normalizedManifest = {
+      ...bundle.manifest,
+      apiVersion: bundle.manifest.apiVersion ?? undefined,
+      maxAppVersion: bundle.manifest.maxAppVersion ?? undefined,
+      style: bundle.manifest.style ?? undefined,
+      dependencies: bundle.manifest.dependencies ?? undefined,
+    }
+    const files: Record<string, string> = {
+      [bundle.manifest.entry]: bundle.entrySource,
+    }
+    if (bundle.manifest.style && bundle.styleSource !== null) {
+      files[bundle.manifest.style] = bundle.styleSource
+    }
+
+    const decision = await evaluateCommunityPluginExecution({
+      moduleId: canonicalId,
+      trust: bundle.trust,
+      thirdPartyPluginsEnabled: this.isThirdPartyPluginsEnabled(),
+      manifest: normalizedManifest,
+      files,
+      currentAppVersion: this.appVersion,
+    })
+    if (!decision.allowed) {
+      if (decision.reason === "third_party_disabled") {
+        logger.info("module_host.community_plugin_disabled", { moduleId: canonicalId })
+        return null
+      }
+      this.markPluginFailed(canonicalId, decision.reason, undefined, true)
+      return null
+    }
+
+    return this.importPluginEntryFromBlob(canonicalId, bundle.entrySource, bundle.styleSource, true)
   }
 
   async activateModule(moduleId: string, vault: string | null): Promise<boolean> {
     const canonicalId = toCanonicalModuleId(moduleId)
-    if (this.safeMode.isEnabled() && isPluginModule(canonicalId)) {
+    if (this.safeMode.isEnabled() && this.isPluginModule(canonicalId)) {
       logger.info("module_host.safe_mode_plugin_skipped", { moduleId: canonicalId })
+      return false
+    }
+
+    if (this.isCommunityModule(canonicalId) && !this.isThirdPartyPluginsEnabled()) {
+      logger.info("module_host.community_plugin_disabled", { moduleId: canonicalId })
       return false
     }
 
@@ -513,17 +667,27 @@ export class ModuleHost {
 
     try {
       await def.activate(api)
+      const styleCss = this.moduleStyles.get(canonicalId)
+      if (styleCss) {
+        injectModuleStyle(canonicalId, styleCss)
+      }
       this.activeModules.add(canonicalId)
       this.activeContexts.set(canonicalId, context)
-      if (isPluginModule(canonicalId)) {
+      if (this.isPluginModule(canonicalId)) {
         this.clearPluginFailure(canonicalId)
       }
       return true
     } catch (error) {
+      removeModuleStyle(canonicalId)
       console.error(`Failed to activate module "${canonicalId}":`, error)
       this.quarantine.recordFailure(canonicalId, error)
-      if (isPluginModule(canonicalId)) {
-        this.markPluginFailed(canonicalId, "activate_failed", error)
+      if (this.isPluginModule(canonicalId)) {
+        this.markPluginFailed(
+          canonicalId,
+          "activate_failed",
+          error,
+          this.isCommunityModule(canonicalId),
+        )
       }
       await this.deactivateModule(canonicalId)
       return false
@@ -572,6 +736,7 @@ export class ModuleHost {
       }
       this.registeredI18nLangs.delete(canonicalId)
     }
+    removeModuleStyle(canonicalId)
     await this.tasks.stopAllForModule(canonicalId)
 
     this.activeModules.delete(canonicalId)
@@ -592,6 +757,8 @@ export class ModuleHost {
     }
 
     removeModuleStyle(canonicalId)
+    this.moduleStyles.delete(canonicalId)
+    this.loadedCommunityIds.delete(canonicalId)
     this.clearPluginFailure(canonicalId)
     this.definitions.delete(canonicalId)
     if (this === moduleHost) {
@@ -601,10 +768,12 @@ export class ModuleHost {
     }
   }
 
-  private async preloadOfficialPlugins(canonicalEnabled: Iterable<string>): Promise<void> {
+  private async preloadEnabledPlugins(canonicalEnabled: Iterable<string>): Promise<void> {
     if (this.safeMode.isEnabled()) return
+    const thirdPartyOn = this.isThirdPartyPluginsEnabled()
     for (const id of canonicalEnabled) {
-      if (!this.definitions.has(id) && isTrustedOfficialRendererModule(id)) {
+      if (this.definitions.has(id)) continue
+      if (isTrustedOfficialRendererModule(id) || (thirdPartyOn && this.isCommunityModule(id))) {
         await this.loadInstalledModule(id)
       }
     }
@@ -612,7 +781,12 @@ export class ModuleHost {
 
   syncWithWorkspace(enabledModules: string[], vault: string | null): Promise<void> {
     const run = async () => {
-      const canonicalEnabled = new Set(enabledModules.map(toCanonicalModuleId))
+      const thirdPartyOn = this.isThirdPartyPluginsEnabled()
+      const canonicalEnabled = new Set(
+        enabledModules
+          .map(toCanonicalModuleId)
+          .filter((id) => thirdPartyOn || !this.isCommunityModule(id)),
+      )
       const vaultChanged = this.currentVault !== vault
       this.currentVault = vault
 
@@ -628,8 +802,8 @@ export class ModuleHost {
           await this.deactivateModule(activeId)
         }
 
-        // Pre-load trusted official plugins so topological dependency sort sees their dependencies
-        await this.preloadOfficialPlugins(canonicalEnabled)
+        // Pre-load enabled official and (when allowed) community plugins for topological sort
+        await this.preloadEnabledPlugins(canonicalEnabled)
 
         // Activate in dependency order (dependencies first)
         const toActivate = sortModulesByDependency(canonicalEnabled, this.definitions, false)
@@ -653,7 +827,7 @@ export class ModuleHost {
         const newlyEnabled = Array.from(canonicalEnabled).filter(
           (id) => !this.activeModules.has(id),
         )
-        await this.preloadOfficialPlugins(newlyEnabled)
+        await this.preloadEnabledPlugins(newlyEnabled)
 
         // 2. Activate newly enabled modules (dependencies first)
         const toActivate = sortModulesByDependency(newlyEnabled, this.definitions, false)
@@ -664,6 +838,15 @@ export class ModuleHost {
             this.definitions.has(enabledId)
           ) {
             await this.activateModule(enabledId, vault)
+          }
+        }
+      }
+
+      // If the global third-party switch is off, also dispose any cached community definitions.
+      if (!thirdPartyOn) {
+        for (const defId of Array.from(this.definitions.keys())) {
+          if (this.isCommunityModule(defId)) {
+            await this.disposeModule(defId)
           }
         }
       }
@@ -691,6 +874,13 @@ export class ModuleHost {
     this.workspaceEvents.clear()
     this.quarantine.clear()
     this.failedModules.clear()
+    this.loadedCommunityIds.clear()
+    this.moduleStyles.clear()
+    if (typeof document !== "undefined") {
+      document.head
+        .querySelectorAll("style[data-amby-module-style]")
+        .forEach((node) => node.remove())
+    }
     if (this === moduleHost) {
       useModuleHostFailedStore.setState((state) => ({
         failed: {},

@@ -81,7 +81,10 @@ function validateVersionField(value: unknown, field: string): string | undefined
 /**
  * Validates package manifest structure and required fields.
  */
-export function validateManifest(raw: unknown): {
+export function validateManifest(
+  raw: unknown,
+  options?: { requireSignature?: boolean },
+): {
   valid: boolean
   error?: string
   manifest?: PackageManifest
@@ -153,8 +156,20 @@ export function validateManifest(raw: unknown): {
     return { valid: false, error: "Manifest must contain file checksums" }
   }
 
-  if (!m.signature || typeof m.signature !== "object" || !m.signature.keyId || !m.signature.sig) {
-    return { valid: false, error: "Manifest must include signature with keyId and sig" }
+  const requireSignature = options?.requireSignature ?? true
+  if (requireSignature) {
+    if (!m.signature || typeof m.signature !== "object" || !m.signature.keyId || !m.signature.sig) {
+      return { valid: false, error: "Manifest must include signature with keyId and sig" }
+    }
+  } else if (m.signature !== undefined) {
+    if (
+      !m.signature ||
+      typeof m.signature !== "object" ||
+      typeof m.signature.keyId !== "string" ||
+      typeof m.signature.sig !== "string"
+    ) {
+      return { valid: false, error: "Manifest signature must have string keyId and sig" }
+    }
   }
 
   if (m.dependencies !== undefined) {
@@ -356,6 +371,9 @@ export function canonicalManifestBytes(manifest: PackageManifest): Uint8Array {
   payload.name = manifest.name
   payload.permissions = manifest.permissions
   payload.publisher = manifest.publisher
+  if (manifest.style !== undefined) {
+    payload.style = manifest.style
+  }
   payload.version = manifest.version
 
   return new TextEncoder().encode(JSON.stringify(payload))

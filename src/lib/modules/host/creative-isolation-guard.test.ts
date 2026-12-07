@@ -6,7 +6,10 @@ import { describe, expect, it } from "vitest"
 const SRC_ROOT = path.resolve(import.meta.dirname, "../../..")
 const CREATIVE_ROOT = path.join(SRC_ROOT, "components/workspace/creative")
 const DEV_CREATIVE_SOURCE = path.join(SRC_ROOT, "lib/modules/host/dev-creative-source.ts")
-const DEV_CREATIVE_VIRTUAL = "virtual:amby-dev-creative"
+const DEV_CREATIVE_VIRTUALS = new Set([
+  "virtual:amby-dev-creative",
+  "virtual:amby-dev-creative-style",
+])
 
 function walkAllSources(dir: string): string[] {
   const out: string[] = []
@@ -106,7 +109,7 @@ describe("Creative Workshop isolation guard", () => {
     for (const file of walkAllSources(SRC_ROOT)) {
       if (file === DEV_CREATIVE_SOURCE) continue
       for (const { specifier, line } of collectSpecifiers(file)) {
-        if (specifier === DEV_CREATIVE_VIRTUAL) {
+        if (DEV_CREATIVE_VIRTUALS.has(specifier)) {
           violations.push(`${path.relative(SRC_ROOT, file)}:${line} imports "${specifier}"`)
         }
       }

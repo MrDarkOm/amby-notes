@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type ComponentType } from "react"
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
-import { Download, Store } from "lucide-react"
+import { Download, ExternalLink, RefreshCw, Store } from "lucide-react"
 import packageJson from "../../../../package.json"
 import { Button } from "@/components/ui/button"
 import {
@@ -11,11 +11,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { Switch } from "@/components/ui/switch"
+import type { CommunityInstallResult } from "@/lib/bindings"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
 import { loadGlobalModulesRegistry, uninstallBundledPlugin } from "@/lib/modules/global-registry"
 import { getNeedsDownloadPluginIds, getReadyInstalledModuleIds } from "@/lib/modules/plugin-state"
 import { dismissPluginDownloadNotice } from "@/lib/modules/host/plugin-download-notice"
+import { installCommunityPluginFromGithub } from "@/lib/modules/package-manager/community-install"
 import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
 import { reportInstallFailure } from "@/lib/modules/package-manager/install-errors"
 import { uninstallModule } from "@/lib/modules/package-manager/installer"
@@ -23,21 +26,30 @@ import {
   BUILTIN_PLUGIN_REGISTRY_SNAPSHOT,
   isNewerPluginVersion,
   loadResolvedStorePlugins,
+  resolveCommunityGithubPlugin,
 } from "@/lib/modules/package-manager/registry"
 import type { ResolvedStorePlugin } from "@/lib/modules/package-manager/types"
-import { toCanonicalModuleId, toShortModuleId } from "@/lib/modules/types"
+import {
+  isBuiltinModuleId,
+  toCanonicalModuleId,
+  toShortModuleId,
+  type InstalledModule,
+} from "@/lib/modules/types"
 import i18n from "@/lib/i18n"
 import { errorType, logger } from "@/lib/logger"
 import { moduleHost, useModuleSettingsComponent } from "@/lib/modules/host/module-host"
+import { openWebAddress } from "@/lib/storage"
 import { loadWorkspaceConfig } from "../app-config"
 import { MODULE_REGISTRY, findModule, type ModuleDef } from "../modules"
 import { NoticeLine } from "../notices/notice-line"
+import { useSettingsStore } from "../use-settings-store"
 import {
   ModuleSettingsIcon,
   ModuleMessage,
   ModuleSettingsLayout,
   ModuleSettingsList,
 } from "./module-settings-layout"
+import { AddCommunityPluginDialog } from "./settings-community-plugin-dialog"
 import { installPluginPackage } from "./use-module-install-flow"
 
 const PLUGINS = MODULE_REGISTRY.filter((module) => module.plugin)
@@ -51,6 +63,23 @@ const INITIAL_STORE_PLUGINS: ResolvedStorePlugin[] = BUILTIN_PLUGIN_REGISTRY_SNA
     offline: true,
   }),
 )
+
+function isCommunityInstalledEntry(canonicalId: string, entry: InstalledModule): boolean {
+  if (entry.trust === "community") return true
+  if (isBuiltinModuleId(canonicalId)) return false
+  return !findModule(canonicalId)
+}
+
+function communityModuleDef(entry: InstalledModule): ModuleDef {
+  return {
+    id: entry.id,
+    labelKey: entry.name || entry.id,
+    descriptionKey: entry.description ?? "",
+    status: "ready",
+    plugin: true,
+    manifest: { permissions: [] },
+  }
+}
 
 export type ChangeModuleEnabled = (
   id: string,
@@ -70,8 +99,15 @@ export function PluginsTab({
   onSelectedChange: (id: string) => void
 }) {
   const { t } = useTranslation()
+  const thirdPartyPluginsEnabled = useSettingsStore((s) => s.prefs.thirdPartyPluginsEnabled)
+  const setPrefs = useSettingsStore((s) => s.setPrefs)
+
   const [installed, setInstalled] = useState<Set<string> | null>(null)
   const [installedVersions, setInstalledVersions] = useState<Record<string, string>>({})
+  const [communityEntries, setCommunityEntries] = useState<Record<string, InstalledModule>>({})
+  const [githubUpdates, setGithubUpdates] = useState<
+    Record<string, { repo: string; version: string }>
+  >({})
   const [needsDownload, setNeedsDownload] = useState<Set<string>>(new Set())
   const [registeredIds, setRegisteredIds] = useState<Set<string>>(new Set())
   const [storePlugins, setStorePlugins] = useState<ResolvedStorePlugin[]>(INITIAL_STORE_PLUGINS)
@@ -82,21 +118,50 @@ export function PluginsTab({
   const [storeError, setStoreError] = useState("")
   const [storeOpen, setStoreOpen] = useState(false)
   const [loadedSettings, setLoadedSettings] = useState<Record<string, ComponentType>>({})
-  const entries = PLUGINS.filter((plugin) => {
-    const canonicalId = toCanonicalModuleId(plugin.id)
-    return installed?.has(canonicalId) || needsDownload.has(canonicalId)
-  })
+
+  const entries = useMemo(() => {
+    const official = PLUGINS.filter((plugin) => {
+      const canonicalId = toCanonicalModuleId(plugin.id)
+      return installed?.has(canonicalId) || needsDownload.has(canonicalId)
+    })
+    const community = Object.values(communityEntries)
+      .filter((entry) => installed?.has(toCanonicalModuleId(entry.id)))
+      .sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id))
+      .map(communityModuleDef)
+    return [...official, ...community]
+  }, [communityEntries, installed, needsDownload])
+
   const selected = entries.find((plugin) => plugin.id === selectedId) ?? entries[0]
   const selectedCanonicalId = selected ? toCanonicalModuleId(selected.id) : null
+  const selectedCommunity = selectedCanonicalId
+    ? (communityEntries[selectedCanonicalId] ?? null)
+    : null
   const registeredSettings = useModuleSettingsComponent(selectedCanonicalId)
   const selectedNeedsDownload = Boolean(
     selectedCanonicalId && needsDownload.has(selectedCanonicalId),
   )
   const selectedEnabled =
-    !selectedNeedsDownload && activeModules.some((id) => toShortModuleId(id) === selected?.id)
+    !selectedNeedsDownload &&
+    (!selectedCommunity || thirdPartyPluginsEnabled) &&
+    activeModules.some(
+      (id) =>
+        id === selected?.id ||
+        toShortModuleId(id) === selected?.id ||
+        (selectedCanonicalId !== null && toCanonicalModuleId(id) === selectedCanonicalId),
+    )
   const SelectedSettings = selectedCanonicalId
     ? (registeredSettings ?? loadedSettings[selectedCanonicalId] ?? null)
     : null
+
+  const labelForPlugin = useCallback(
+    (plugin: ModuleDef) => {
+      const canonicalId = toCanonicalModuleId(plugin.id)
+      const comm = communityEntries[canonicalId]
+      if (comm) return comm.name || comm.id
+      return t(plugin.labelKey)
+    },
+    [communityEntries, t],
+  )
 
   const refreshStore = useCallback(async (isCancelled?: () => boolean) => {
     try {
@@ -117,6 +182,45 @@ export function PluginsTab({
       cancelled = true
     }
   }, [refreshStore])
+
+  // Check for updates on GitHub-installed community plugins quietly in the background.
+  useEffect(() => {
+    const githubPlugins = Object.values(communityEntries).filter(
+      (entry) => typeof entry.source === "string" && entry.source.startsWith("github:"),
+    )
+    if (githubPlugins.length === 0) {
+      setGithubUpdates({})
+      return
+    }
+    let cancelled = false
+    void Promise.all(
+      githubPlugins.map(async (entry) => {
+        const repo = entry.source.slice("github:".length)
+        const resolved = await resolveCommunityGithubPlugin(repo, packageJson.version)
+        if (!resolved.ok) return null
+        const canonicalId = toCanonicalModuleId(entry.id)
+        const currentVersion = installedVersions[canonicalId] ?? entry.activeVersion
+        if (isNewerPluginVersion(resolved.selectedVersion.version, currentVersion)) {
+          return {
+            canonicalId,
+            repo: resolved.repo,
+            version: resolved.selectedVersion.version,
+          }
+        }
+        return null
+      }),
+    ).then((results) => {
+      if (cancelled) return
+      const next: Record<string, { repo: string; version: string }> = {}
+      for (const item of results) {
+        if (item) next[item.canonicalId] = { repo: item.repo, version: item.version }
+      }
+      setGithubUpdates(next)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [communityEntries, installedVersions])
 
   useEffect(() => {
     if (!selectedCanonicalId || !selectedEnabled) return
@@ -165,9 +269,14 @@ export function PluginsTab({
         const ready = getReadyInstalledModuleIds(registry, packaged)
         const pending = getNeedsDownloadPluginIds(registry, packaged)
         const versions: Record<string, string> = {}
+        const communities: Record<string, InstalledModule> = {}
         for (const [id, entry] of Object.entries(registry.installed ?? {})) {
+          const canonicalId = toCanonicalModuleId(id)
           if (entry?.activeVersion) {
-            versions[toCanonicalModuleId(id)] = entry.activeVersion
+            versions[canonicalId] = entry.activeVersion
+          }
+          if (entry && isCommunityInstalledEntry(canonicalId, entry)) {
+            communities[canonicalId] = { ...entry, id: canonicalId }
           }
         }
         if (packaged && wsConfig?.enabledModules) {
@@ -180,6 +289,7 @@ export function PluginsTab({
         }
         setInstalled(ready)
         setInstalledVersions(versions)
+        setCommunityEntries(communities)
         setNeedsDownload(pending)
         setRegisteredIds(new Set(Object.keys(registry.installed ?? {}).map(toCanonicalModuleId)))
       },
@@ -210,6 +320,12 @@ export function PluginsTab({
     if ((await onModuleEnabledChange(plugin.id, enabled, rememberInPreset)) === false) {
       throw new Error("Plugin activation change rejected")
     }
+  }
+
+  const toggleThirdPartyGlobal = async (enabled: boolean) => {
+    await run(async () => {
+      await setPrefs({ thirdPartyPluginsEnabled: enabled })
+    }, t("settings.plugins.toggleFailed"))
   }
 
   const install = async (
@@ -257,6 +373,76 @@ export function PluginsTab({
     }
   }
 
+  const handleCommunityInstalled = async (result: CommunityInstallResult) => {
+    const canonicalId = toCanonicalModuleId(result.moduleId)
+    const isCommunity = result.trust !== "official"
+    const source = (
+      result.source === "zip" ||
+      result.source === "amby-pkg" ||
+      result.source === "catalog" ||
+      result.source.startsWith("github:")
+        ? result.source
+        : "sideload"
+    ) as InstalledModule["source"]
+
+    const installedEntry: InstalledModule = {
+      id: canonicalId,
+      version: result.version,
+      activeVersion: result.version,
+      signatureStatus: isCommunity ? "unsigned" : "signed",
+      source,
+      trust: isCommunity ? "community" : "official",
+      name: result.name,
+      author: result.author,
+      description: result.description,
+      ...(result.authorUrl ? { authorUrl: result.authorUrl } : {}),
+      installedAt: Date.now(),
+      lastUsedAt: Date.now(),
+    }
+
+    setInstalled((current) => new Set([...(current ?? []), canonicalId]))
+    setRegisteredIds((current) => new Set([...current, canonicalId]))
+    setInstalledVersions((current) => ({ ...current, [canonicalId]: result.version }))
+    if (isCommunity) {
+      setCommunityEntries((current) => ({ ...current, [canonicalId]: installedEntry }))
+    }
+    setNeedsDownload((current) => {
+      const next = new Set(current)
+      next.delete(canonicalId)
+      return next
+    })
+    dismissPluginDownloadNotice(canonicalId)
+
+    const localPlugin = findModule(canonicalId)
+    const targetDef = localPlugin ?? communityModuleDef(installedEntry)
+    onSelectedChange(targetDef.id)
+
+    let shouldEnable = true
+    if (isCommunity && !thirdPartyPluginsEnabled) {
+      const turnOn = await confirm(confirmations.enableThirdPartyPlugins())
+      if (turnOn) {
+        try {
+          await setPrefs({ thirdPartyPluginsEnabled: true })
+        } catch (failure) {
+          logger.warn("modules.plugin_change_failed", { errorType: errorType(failure) })
+          setError(t("settings.plugins.enableAfterInstallFailed"))
+          return
+        }
+      } else {
+        shouldEnable = false
+      }
+    }
+
+    if (shouldEnable) {
+      try {
+        await toggle(targetDef, true, true)
+      } catch (failure) {
+        logger.warn("modules.plugin_change_failed", { errorType: errorType(failure) })
+        setError(t("settings.plugins.enableAfterInstallFailed"))
+      }
+    }
+  }
+
   const update = async (resolved: ResolvedStorePlugin) => {
     const canonicalId = toCanonicalModuleId(resolved.entry.id)
     setBusy(true)
@@ -278,17 +464,69 @@ export function PluginsTab({
     }
   }
 
+  const updateCommunityFromGithub = async (canonicalId: string, repo: string, version: string) => {
+    setBusy(true)
+    setUpdatingId(canonicalId)
+    setError("")
+    try {
+      const outcome = await installCommunityPluginFromGithub(repo, version)
+      if (!outcome.ok) {
+        setError(reportInstallFailure(outcome.errorCode, outcome.detail))
+        return
+      }
+      setInstalledVersions((current) => ({
+        ...current,
+        [canonicalId]: outcome.installed.version,
+      }))
+      setCommunityEntries((current) => {
+        const prev = current[canonicalId]
+        if (!prev) return current
+        return {
+          ...current,
+          [canonicalId]: {
+            ...prev,
+            version: outcome.installed.version,
+            activeVersion: outcome.installed.version,
+            name: outcome.installed.name,
+            author: outcome.installed.author,
+            description: outcome.installed.description,
+            ...(outcome.installed.authorUrl ? { authorUrl: outcome.installed.authorUrl } : {}),
+          },
+        }
+      })
+      setGithubUpdates((current) => {
+        const next = { ...current }
+        delete next[canonicalId]
+        return next
+      })
+    } catch (failure) {
+      setError(reportInstallFailure(failure))
+    } finally {
+      setUpdatingId(null)
+      setBusy(false)
+    }
+  }
+
   const remove = async (plugin: ModuleDef) => {
-    if (!(await confirm(confirmations.removePlugin({ name: t(plugin.labelKey) })))) return
+    const displayName = labelForPlugin(plugin)
+    if (!(await confirm(confirmations.removePlugin({ name: displayName })))) return
     const canonicalId = toCanonicalModuleId(plugin.id)
+    const isCommunity = Boolean(communityEntries[canonicalId])
     setBusy(true)
     setError("")
     try {
-      const wasEnabled = activeModules.some((id) => toShortModuleId(id) === plugin.id)
+      const wasEnabled = activeModules.some(
+        (id) =>
+          id === plugin.id ||
+          toShortModuleId(id) === plugin.id ||
+          toCanonicalModuleId(id) === canonicalId,
+      )
       const isRegistered = registeredIds.has(canonicalId)
-      await toggle(plugin, false)
+      if (wasEnabled) {
+        await toggle(plugin, false)
+      }
       try {
-        if (isPackagedPluginInstall()) {
+        if (isCommunity || isPackagedPluginInstall()) {
           if (isRegistered) {
             const outcome = await uninstallModule(canonicalId)
             if (!outcome.success) {
@@ -314,6 +552,16 @@ export function PluginsTab({
         delete next[canonicalId]
         return next
       })
+      setCommunityEntries((current) => {
+        const next = { ...current }
+        delete next[canonicalId]
+        return next
+      })
+      setGithubUpdates((current) => {
+        const next = { ...current }
+        delete next[canonicalId]
+        return next
+      })
       setRegisteredIds((current) => {
         const next = new Set(current)
         next.delete(canonicalId)
@@ -331,6 +579,14 @@ export function PluginsTab({
       setBusy(false)
     }
   }
+
+  const selectedGithubUpdate = selectedCanonicalId
+    ? (githubUpdates[selectedCanonicalId] ?? null)
+    : null
+  const selectedGithubRepo =
+    selectedCommunity && selectedCommunity.source.startsWith("github:")
+      ? selectedCommunity.source.slice("github:".length)
+      : null
 
   return (
     <ModuleSettingsLayout
@@ -465,6 +721,29 @@ export function PluginsTab({
               {storeError && <NoticeLine text={storeError} />}
             </DialogContent>
           </Dialog>
+
+          <AddCommunityPluginDialog
+            disabled={busy || !installed}
+            onInstalled={handleCommunityInstalled}
+          />
+
+          <div className="space-y-1 rounded-md border border-border/70 px-2.5 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-foreground">
+                {t("settings.plugins.thirdPartySwitch")}
+              </span>
+              <Switch
+                checked={thirdPartyPluginsEnabled}
+                disabled={busy}
+                onCheckedChange={(next) => void toggleThirdPartyGlobal(next)}
+                aria-label={t("settings.plugins.thirdPartySwitch")}
+              />
+            </div>
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              {t("settings.plugins.thirdPartySwitchHint")}
+            </p>
+          </div>
+
           {installed && entries.length === 0 && (
             <p className="px-1 text-xs text-muted-foreground">{t("settings.plugins.empty")}</p>
           )}
@@ -481,6 +760,15 @@ export function PluginsTab({
             void run(() => toggle(plugin, enabled, true), t("settings.plugins.toggleFailed"))
           }
           busy={busy}
+          itemLabel={labelForPlugin}
+          itemBadge={(plugin) =>
+            communityEntries[toCanonicalModuleId(plugin.id)]
+              ? t("settings.plugins.thirdPartyBadge")
+              : null
+          }
+          itemDisabled={(plugin) =>
+            Boolean(communityEntries[toCanonicalModuleId(plugin.id)]) && !thirdPartyPluginsEnabled
+          }
           itemStatus={(plugin) =>
             needsDownload.has(toCanonicalModuleId(plugin.id))
               ? t("settings.plugins.needsDownload")
@@ -491,10 +779,78 @@ export function PluginsTab({
       details={
         selected && (
           <div className="space-y-4">
+            {selectedCommunity && (
+              <div className="space-y-1.5 rounded-lg border border-border p-3.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-medium text-foreground">
+                    {selectedCommunity.name || selectedCommunity.id}
+                  </h3>
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    {t("settings.plugins.thirdPartyBadge")}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("settings.plugins.storeMetadata", {
+                    author: selectedCommunity.author || selectedCommunity.id,
+                    version:
+                      (selectedCanonicalId && installedVersions[selectedCanonicalId]) ||
+                      selectedCommunity.activeVersion,
+                  })}
+                </p>
+                {selectedCommunity.description && (
+                  <p className="text-xs text-muted-foreground">{selectedCommunity.description}</p>
+                )}
+                <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-muted-foreground">
+                  <span>
+                    {selectedGithubRepo
+                      ? t("settings.plugins.sourceGithub", { repo: selectedGithubRepo })
+                      : t("settings.plugins.sourceZip")}
+                  </span>
+                  {selectedCommunity.authorUrl && (
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 text-primary hover:underline"
+                      onClick={() => void openWebAddress(selectedCommunity.authorUrl!)}
+                    >
+                      {t("settings.plugins.authorLink")}
+                      <ExternalLink className="size-3" />
+                    </button>
+                  )}
+                </div>
+                {selectedGithubUpdate && selectedCanonicalId && (
+                  <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
+                    <span className="text-xs text-foreground">
+                      {t("settings.plugins.updateAvailable", {
+                        version: selectedGithubUpdate.version,
+                      })}
+                    </span>
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        void updateCommunityFromGithub(
+                          selectedCanonicalId,
+                          selectedGithubUpdate.repo,
+                          selectedGithubUpdate.version,
+                        )
+                      }
+                    >
+                      <RefreshCw className="size-3.5" />
+                      {t(
+                        updatingId === selectedCanonicalId
+                          ? "settings.plugins.updating"
+                          : "settings.plugins.update",
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {selectedNeedsDownload ? (
               <div className="space-y-4 rounded-lg border border-dashed border-border px-5 py-8 text-center">
                 <p className="text-[13px] font-medium text-foreground">
-                  {t("settings.plugins.needsDownloadTitle", { name: t(selected.labelKey) })}
+                  {t("settings.plugins.needsDownloadTitle", { name: labelForPlugin(selected) })}
                 </p>
                 <p className="mx-auto max-w-md text-[11px] leading-5 text-muted-foreground">
                   {t("settings.plugins.needsDownloadDescription")}
@@ -514,14 +870,41 @@ export function PluginsTab({
                   </Button>
                 </div>
               </div>
+            ) : selectedCommunity && !thirdPartyPluginsEnabled ? (
+              <div className="space-y-3 rounded-lg border border-dashed border-border px-5 py-7 text-center">
+                <p className="text-[13px] font-medium text-foreground">
+                  {t("settings.plugins.thirdPartyOffTitle")}
+                </p>
+                <p className="mx-auto max-w-md text-[11px] leading-5 text-muted-foreground">
+                  {t("settings.plugins.thirdPartyOffDescription")}
+                </p>
+                <div className="flex justify-center">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void toggleThirdPartyGlobal(true)}
+                  >
+                    {t("settings.plugins.enableThirdPartyAction")}
+                  </Button>
+                </div>
+              </div>
             ) : selectedEnabled ? (
-              SelectedSettings && <SelectedSettings />
+              SelectedSettings ? (
+                <SelectedSettings />
+              ) : selectedCommunity ? (
+                <ModuleMessage
+                  title={t("settings.plugins.communityEnabledTitle")}
+                  description={t("settings.plugins.communityEnabledDescription")}
+                />
+              ) : null
             ) : (
               <ModuleMessage
                 title={t("settings.plugins.disabledTitle")}
                 description={t("settings.plugins.disabledDescription")}
               />
             )}
+
             <Button
               variant="destructive"
               size="sm"

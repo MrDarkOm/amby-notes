@@ -27,6 +27,9 @@ export const confirmations = {
   // Archive, themes, settings, debugging
   deleteArchived: (params: { name: string }) => ask("deleteArchived", params, true),
   removePlugin: (params: { name: string }) => ask("removePlugin", params, true),
+  installCommunityPlugin: (params: { name: string; author: string }) =>
+    ask("installCommunityPlugin", params, true),
+  enableThirdPartyPlugins: () => ask("enableThirdPartyPlugins"),
   resetSettings: () => ask("resetSettings", {}, true),
   deleteDebugHistory: () => ask("deleteDebugHistory", {}, true),
   // The copy of the vault that is kept before sync

@@ -48,9 +48,10 @@ export interface PluginRepoManifest {
   version: string
   minAppVersion: string
   maxAppVersion?: string
-  apiVersion: number
+  apiVersion?: number
   author: string
   description: string
+  authorUrl?: string
 }
 
 export type PluginVersionsMap = Record<string, string>
@@ -122,6 +123,13 @@ export type InstallErrorCode =
   | "PUBLISH_FAILED"
   | "UNINSTALL_FAILED"
   | "INVALID_PACKAGE"
+  | "NOT_FOR_AMBY"
+  | "RESERVED_ID"
+  | "INVALID_ARCHIVE"
+  | "INVALID_GITHUB_REPO"
+  | "RELEASE_NOT_FOUND"
+  | "THIRD_PARTY_DISABLED"
+  | "VERSION_NOT_NEWER"
 
 export interface InstallResult {
   success: boolean

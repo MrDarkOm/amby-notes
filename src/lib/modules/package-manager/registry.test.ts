@@ -9,8 +9,10 @@ import {
   isValidGithubRepo,
   isValidReleaseDownloadUrl,
   loadCachedPluginRegistry,
+  parseGithubRepoInput,
   pluginReleaseDownloadUrl,
   refreshPluginRegistry,
+  resolveCommunityGithubPlugin,
   resolvePluginForApp,
   selectCompatiblePluginVersion,
 } from "./registry"
@@ -21,7 +23,88 @@ describe("plugin registry URL & repo validation", () => {
     expect(isValidGithubRepo("MrDarkOm/AmbyNotes-Plugins")).toBe(true)
     expect(isValidGithubRepo("MrDarkOm/AmbyNotes-CreativeWorkshop")).toBe(true)
     expect(isValidGithubRepo("org-1/plugin_v1.2")).toBe(true)
+  })
 
+  it("normalizes GitHub repository URLs and owner/name inputs strictly", () => {
+    expect(parseGithubRepoInput("alice/my-plugin")).toBe("alice/my-plugin")
+    expect(parseGithubRepoInput("  alice/my-plugin.git  ")).toBe("alice/my-plugin")
+    expect(parseGithubRepoInput("https://github.com/alice/my-plugin")).toBe("alice/my-plugin")
+    expect(parseGithubRepoInput("https://github.com/alice/my-plugin/")).toBe("alice/my-plugin")
+    expect(parseGithubRepoInput("https://www.github.com/alice/my-plugin.git")).toBe(
+      "alice/my-plugin",
+    )
+
+    for (const bad of [
+      "",
+      "http://github.com/alice/my-plugin",
+      "https://gitlab.com/alice/my-plugin",
+      "https://github.com/alice/my-plugin/releases",
+      "https://github.com/alice/my-plugin?tab=readme",
+      "https://github.com/alice/..",
+      "../evil",
+      "only-owner",
+    ]) {
+      expect(parseGithubRepoInput(bad), bad).toBeNull()
+    }
+  })
+
+  it("resolves community GitHub plugins reusing selectCompatiblePluginVersion and rejecting non-Amby or reserved manifests", async () => {
+    // Missing apiVersion (Obsidian plugin) → NOT_FOR_AMBY
+    const obsidian = await resolveCommunityGithubPlugin("alice/obsidian-plug", "0.1.10", {
+      fetchManifest: async () => ({
+        id: "obsidian-plug",
+        name: "Obsidian Plug",
+        version: "1.0.0",
+        minAppVersion: "0.1.0",
+        author: "Alice",
+        description: "Not for Amby",
+      }),
+    })
+    expect(obsidian).toMatchObject({ ok: false, errorCode: "NOT_FOR_AMBY" })
+
+    // Reserved amby.* prefix → RESERVED_ID
+    const reserved = await resolveCommunityGithubPlugin("alice/fake-amby", "0.1.10", {
+      fetchManifest: async () => ({
+        id: "amby.fake",
+        name: "Fake",
+        version: "1.0.0",
+        minAppVersion: "0.1.10",
+        apiVersion: 1,
+        author: "Alice",
+        description: "Reserved",
+      }),
+    })
+    expect(reserved).toMatchObject({ ok: false, errorCode: "RESERVED_ID" })
+
+    // Falls back to newest compatible version in versions.json when latest requires newer app
+    const fallback = await resolveCommunityGithubPlugin(
+      "https://github.com/alice/my-plugin",
+      "0.1.10",
+      {
+        fetchManifest: async () => ({
+          id: "alice.my-plugin",
+          name: "My Plugin",
+          version: "2.0.0",
+          minAppVersion: "0.2.0",
+          apiVersion: 1,
+          author: "Alice",
+          description: "Works on older Amby via versions.json",
+        }),
+        fetchVersions: async () => ({
+          "1.0.0": "0.1.8",
+          "1.4.0": "0.1.10",
+          "2.0.0": "0.2.0",
+        }),
+      },
+    )
+    expect(fallback).toMatchObject({
+      ok: true,
+      repo: "alice/my-plugin",
+      selectedVersion: { version: "1.4.0", source: "versions" },
+    })
+  })
+
+  it("rejects invalid repo names in isValidGithubRepo", () => {
     for (const bad of [
       "",
       "MrDarkOm",

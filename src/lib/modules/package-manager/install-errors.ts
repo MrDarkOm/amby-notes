@@ -27,6 +27,13 @@ const KNOWN: ReadonlySet<string> = new Set<InstallErrorCode>([
   "PUBLISH_FAILED",
   "UNINSTALL_FAILED",
   "INVALID_PACKAGE",
+  "NOT_FOR_AMBY",
+  "RESERVED_ID",
+  "INVALID_ARCHIVE",
+  "INVALID_GITHUB_REPO",
+  "RELEASE_NOT_FOUND",
+  "THIRD_PARTY_DISABLED",
+  "VERSION_NOT_NEWER",
 ])
 
 /** The code of a failure: the code the installer gave, the kind of a thrown error, or `unknown`. */

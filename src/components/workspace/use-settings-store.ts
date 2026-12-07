@@ -28,6 +28,7 @@ import {
   type ExperimentalSettings,
   type WindowPreferences,
 } from "./app-config"
+import { moduleHost } from "@/lib/modules"
 import { compactWindow, isWindowCompact } from "./windows/compact-window"
 
 interface SettingsStore {
@@ -90,6 +91,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     if (s.prefs.debug) {
       configureLogger(s.prefs.debug)
     }
+    moduleHost.setThirdPartyPluginsEnabled(s.prefs.thirdPartyPluginsEnabled)
     set({ prefs: s.prefs, experimental: s.experimental, themes: s.themes, hydrated: true })
   },
   setPrefs: async (patch) => {
@@ -100,6 +102,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     if (prefs.debug) {
       configureLogger(prefs.debug)
     }
+    moduleHost.setThirdPartyPluginsEnabled(prefs.thirdPartyPluginsEnabled)
     set({ prefs, lastSaveError: null })
     try {
       await saveSettingsPatch({ prefs })
@@ -167,6 +170,7 @@ export function useApplyPreferences(): boolean {
           if (event.payload.prefs.debug) {
             configureLogger(event.payload.prefs.debug)
           }
+          moduleHost.setThirdPartyPluginsEnabled(event.payload.prefs.thirdPartyPluginsEnabled)
         }
         if (event.payload.experimental) patch.experimental = event.payload.experimental
         if (event.payload.themes) patch.themes = event.payload.themes

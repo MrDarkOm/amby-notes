@@ -1,0 +1,143 @@
+import {
+  commands,
+  type CommunityInstallResult,
+  type CommunityPluginPreview,
+  type PluginPackageError,
+} from "@/lib/bindings"
+import { errorType, logger } from "@/lib/logger"
+import { isTauri } from "@/lib/storage"
+import { loadGlobalModulesRegistry, saveGlobalModulesRegistry } from "../global-registry"
+import { toCanonicalModuleId, type InstalledModule } from "../types"
+import type { InstallErrorCode } from "./types"
+
+export type CommunityInspectOutcome =
+  | { ok: true; preview: CommunityPluginPreview }
+  | { ok: false; errorCode: InstallErrorCode; detail: string }
+
+export type CommunityInstallOutcome =
+  | { ok: true; installed: CommunityInstallResult }
+  | { ok: false; errorCode: InstallErrorCode; detail: string }
+
+function toErrorCode(error: PluginPackageError): InstallErrorCode {
+  return error.code as InstallErrorCode
+}
+
+async function recordCommunityInstall(installed: CommunityInstallResult): Promise<void> {
+  const canonicalId = toCanonicalModuleId(installed.moduleId)
+  const registry = await loadGlobalModulesRegistry()
+  const trust = installed.trust === "official" ? "official" : "community"
+  const source: InstalledModule["source"] =
+    installed.source === "zip" ||
+    installed.source === "amby-pkg" ||
+    installed.source === "catalog" ||
+    installed.source.startsWith("github:")
+      ? (installed.source as InstalledModule["source"])
+      : "sideload"
+
+  registry.installed[canonicalId] = {
+    id: canonicalId,
+    version: installed.version,
+    activeVersion: installed.version,
+    signatureStatus: trust === "official" ? "signed" : "unsigned",
+    source,
+    trust,
+    name: installed.name,
+    author: installed.author,
+    description: installed.description,
+    ...(installed.authorUrl ? { authorUrl: installed.authorUrl } : {}),
+    installedAt: Date.now(),
+    lastUsedAt: Date.now(),
+  }
+  if (registry.uninstalled) {
+    registry.uninstalled = registry.uninstalled.filter((id) => id !== canonicalId)
+  }
+  await saveGlobalModulesRegistry(registry)
+
+  try {
+    const { moduleHost } = await import("../host/module-host")
+    moduleHost.quarantine.releaseFromQuarantine(canonicalId)
+    if (moduleHost.isModuleActive(canonicalId)) {
+      const currentVault = moduleHost.getCurrentVault()
+      await moduleHost.disposeModule(canonicalId)
+      await moduleHost.activateModule(canonicalId, currentVault)
+    }
+  } catch (err) {
+    // Reload errors are recorded by ModuleHost itself; the installed files stay published on disk.
+    logger.warn("modules.plugin_change_failed", { errorType: errorType(err) })
+  }
+}
+
+/** Opens the native file dialog restricted to `.zip` and `.amby-pkg` plugin packages. */
+export async function pickPluginPackageFile(): Promise<string | null> {
+  if (!isTauri()) return null
+  const res = await commands.pickPluginPackageFile()
+  if (res.status === "error") {
+    throw new Error(res.error)
+  }
+  return res.data
+}
+
+/** Inspects a user-picked `.zip` or `.amby-pkg` file via Rust without installing it. */
+export async function inspectCommunityPluginFile(path: string): Promise<CommunityInspectOutcome> {
+  if (!isTauri()) {
+    return {
+      ok: false,
+      errorCode: "STAGING_FAILED",
+      detail: "Local plugin file inspection requires the desktop app",
+    }
+  }
+  const res = await commands.inspectCommunityPluginFile(path)
+  if (res.status === "error") {
+    return {
+      ok: false,
+      errorCode: toErrorCode(res.error),
+      detail: res.error.detail,
+    }
+  }
+  return { ok: true, preview: res.data }
+}
+
+/** Validates, checksums, and atomically publishes a user-picked `.zip` or `.amby-pkg` plugin. */
+export async function installCommunityPluginFile(path: string): Promise<CommunityInstallOutcome> {
+  if (!isTauri()) {
+    return {
+      ok: false,
+      errorCode: "STAGING_FAILED",
+      detail: "Local plugin file installation requires the desktop app",
+    }
+  }
+  const res = await commands.installCommunityPluginFile(path)
+  if (res.status === "error") {
+    return {
+      ok: false,
+      errorCode: toErrorCode(res.error),
+      detail: res.error.detail,
+    }
+  }
+  await recordCommunityInstall(res.data)
+  return { ok: true, installed: res.data }
+}
+
+/** Downloads release assets (`manifest.json`, `main.js`, optional `styles.css`) from GitHub and installs atomically. */
+export async function installCommunityPluginFromGithub(
+  repo: string,
+  version: string,
+): Promise<CommunityInstallOutcome> {
+  if (!isTauri()) {
+    return {
+      ok: false,
+      errorCode: "STAGING_FAILED",
+      detail: "GitHub plugin installation requires the desktop app",
+    }
+  }
+  const res = await commands.installCommunityPluginFromGithub(repo, version)
+  if (res.status === "error") {
+    return {
+      ok: false,
+      errorCode: toErrorCode(res.error),
+      detail: res.error.detail,
+    }
+  }
+  await recordCommunityInstall(res.data)
+  return { ok: true, installed: res.data }
+}

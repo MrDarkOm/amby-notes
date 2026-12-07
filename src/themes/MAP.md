@@ -39,7 +39,7 @@ Settings and the welcome wizard share the built-in family variants in [index.ts]
 system appearance to resolve each system variant to its family's light or dark palette.
 
 Static visual definitions belong here; components consume tokens and only local
-behavior/layout styling. Compact density joins workspace surfaces inside a rounded frame with panel dividers;
+behavior/layout styling. Plugin-specific CSS (such as Creative Workshop styles) lives inside each plugin's own `styles.css`, injected on activation and removed on deactivation by `ModuleHost`. Compact density joins workspace surfaces inside a rounded frame with panel dividers;
 `--amby-dock-width` keeps the activity rail, header and overlays aligned. Themes are validated data, never executable CSS/JS or
 remote resources. Preserve the token allowlist, format version and no-overwrite
 rules. Render encoded icons through `IconValue`, not as strings.

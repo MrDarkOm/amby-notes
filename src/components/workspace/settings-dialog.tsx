@@ -990,7 +990,10 @@ function initialSettingsModules(): string[] {
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
     const known = new Set(MODULE_REGISTRY.map((module) => module.id))
-    return parsed.filter((id): id is string => typeof id === "string" && known.has(id))
+    return parsed.filter(
+      (id): id is string =>
+        typeof id === "string" && (known.has(id) || /^[a-z0-9][a-z0-9._+-]*$/i.test(id)),
+    )
   } catch {
     return []
   }

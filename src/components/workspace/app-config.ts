@@ -413,6 +413,8 @@ export interface AppPreferences {
   favoritesPanel: boolean
   /** Debug: show the system (webview) context menu where Amby has no menu of its own. */
   systemContextMenu: boolean
+  /** Global switch for unsigned third-party community plugins (Obsidian restricted mode). */
+  thirdPartyPluginsEnabled: boolean
   density: Density
   tooltipDelayMs: number
   language: Language
@@ -439,6 +441,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   favoritesInTree: true,
   favoritesPanel: false,
   systemContextMenu: false,
+  thirdPartyPluginsEnabled: false,
   density: "comfortable",
   tooltipDelayMs: 1000,
   language: "ru",
@@ -530,6 +533,7 @@ export function normalizeAppPreferences(
     favoritesInTree: typeof d.favoritesInTree === "boolean" ? d.favoritesInTree : true,
     favoritesPanel: typeof d.favoritesPanel === "boolean" ? d.favoritesPanel : false,
     systemContextMenu: typeof d.systemContextMenu === "boolean" ? d.systemContextMenu : false,
+    thirdPartyPluginsEnabled: d.thirdPartyPluginsEnabled === true,
     density: oneOf<Density>(d.density, ["comfortable", "compact"], DEFAULT_PREFS.density),
     tooltipDelayMs,
     language: oneOf<Language>(

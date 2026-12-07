@@ -1,4 +1,4 @@
-import { toCanonicalModuleId } from "../types"
+import { isReservedCommunityPluginId, toCanonicalModuleId } from "../types"
 import type { PackageManifest } from "../package-manager/types"
 import {
   OFFICIAL_TRUST_ANCHOR,
@@ -125,6 +125,109 @@ export async function evaluateTrustedOfficialPackageExecution(
   const sigValid = await validateSignature(manifest, trust)
   if (!sigValid) {
     return { allowed: false, reason: "invalid_signature" }
+  }
+
+  return { allowed: true, manifest }
+}
+
+export type CommunityExecutionRefusalReason =
+  | "third_party_disabled"
+  | "not_community"
+  | "invalid_manifest"
+  | "reserved_id"
+  | "missing_api_version"
+  | "incompatible_app_version"
+  | "invalid_paths"
+  | "missing_entry"
+  | "checksum_mismatch"
+
+export type CommunityExecutionDecision =
+  | { allowed: true; manifest: PackageManifest }
+  | { allowed: false; reason: CommunityExecutionRefusalReason }
+
+export interface CommunityPluginExecutionInput {
+  moduleId: string
+  trust: string | undefined
+  thirdPartyPluginsEnabled: boolean
+  manifest: unknown
+  files: Record<string, string>
+  currentAppVersion: string
+}
+
+/**
+ * Verifies every condition required before an installed community (third-party) plugin may
+ * execute in the renderer under the Obsidian trust model: global "Third-party plugins" switch
+ * enabled, `trust === "community"`, `kind === "community"`, non-reserved plugin ID, explicit
+ * supported `apiVersion`, app version compatibility, safe paths, and matching local SHA-256
+ * checksums. Official packages must never take this path.
+ */
+export async function evaluateCommunityPluginExecution(
+  input: CommunityPluginExecutionInput,
+): Promise<CommunityExecutionDecision> {
+  if (!input.thirdPartyPluginsEnabled) {
+    return { allowed: false, reason: "third_party_disabled" }
+  }
+
+  if (input.trust !== "community") {
+    return { allowed: false, reason: "not_community" }
+  }
+
+  const manifestCheck = validateManifest(input.manifest, { requireSignature: false })
+  if (!manifestCheck.valid || !manifestCheck.manifest) {
+    return { allowed: false, reason: "invalid_manifest" }
+  }
+  const manifest = manifestCheck.manifest
+
+  const requestedId = toCanonicalModuleId(input.moduleId)
+  if (manifest.id !== requestedId || isReservedCommunityPluginId(manifest.id)) {
+    return { allowed: false, reason: "reserved_id" }
+  }
+
+  if (manifest.kind !== "community") {
+    return { allowed: false, reason: "not_community" }
+  }
+
+  if (manifest.apiVersion === undefined) {
+    return { allowed: false, reason: "missing_api_version" }
+  }
+
+  const compat = validateApiCompatibility(manifest, input.currentAppVersion)
+  if (!compat.compatible) {
+    return { allowed: false, reason: "incompatible_app_version" }
+  }
+
+  const filePaths = Object.keys(input.files)
+  const declaredPaths = [manifest.entry, ...(manifest.style ? [manifest.style] : [])]
+  if (!validatePathConfinement(filePaths).safe || !validatePathConfinement(declaredPaths).safe) {
+    return { allowed: false, reason: "invalid_paths" }
+  }
+
+  if (
+    !Object.prototype.hasOwnProperty.call(input.files, manifest.entry) ||
+    !Object.prototype.hasOwnProperty.call(manifest.checksums, manifest.entry)
+  ) {
+    return { allowed: false, reason: "missing_entry" }
+  }
+  if (
+    manifest.style &&
+    (!Object.prototype.hasOwnProperty.call(input.files, manifest.style) ||
+      !Object.prototype.hasOwnProperty.call(manifest.checksums, manifest.style))
+  ) {
+    return { allowed: false, reason: "checksum_mismatch" }
+  }
+
+  const expectedKeys = Object.keys(manifest.checksums).sort()
+  const actualKeys = filePaths.slice().sort()
+  if (
+    expectedKeys.length !== actualKeys.length ||
+    expectedKeys.some((key, idx) => key !== actualKeys[idx])
+  ) {
+    return { allowed: false, reason: "checksum_mismatch" }
+  }
+
+  const checksumResult = await validateChecksums(input.files, manifest.checksums)
+  if (!checksumResult.valid) {
+    return { allowed: false, reason: "checksum_mismatch" }
   }
 
   return { allowed: true, manifest }

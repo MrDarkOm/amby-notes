@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config"
 import path from "node:path"
 
 const DEV_CREATIVE_STUB_ID = "\0amby-dev-creative-vitest-stub"
+const DEV_CREATIVE_STYLE_STUB_ID = "\0amby-dev-creative-style-vitest-stub"
 
 export default defineConfig({
   plugins: [
@@ -9,11 +10,15 @@ export default defineConfig({
       name: "amby-dev-creative-vitest-stub",
       resolveId(source) {
         if (source === "virtual:amby-dev-creative") return DEV_CREATIVE_STUB_ID
+        if (source === "virtual:amby-dev-creative-style") return DEV_CREATIVE_STYLE_STUB_ID
         return null
       },
       load(id) {
         if (id === DEV_CREATIVE_STUB_ID) {
           return "export const CREATIVE_MODULE_DEFINITION = null\n"
+        }
+        if (id === DEV_CREATIVE_STYLE_STUB_ID) {
+          return "export default ''\n"
         }
         return null
       },

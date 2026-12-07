@@ -45,12 +45,15 @@ import {
 import {
   toCanonicalModuleId,
   toShortModuleId,
+  isBuiltinModuleId,
   moduleHost,
   getInstalledModuleIds,
   getPluginIdsNeedingDownload,
   isModuleInstalled,
   STANDARD_MODULES,
 } from "@/lib/modules"
+import { isValidPackageModuleId } from "@/lib/modules/package-manager/validator"
+import { useSettingsStore } from "./use-settings-store"
 import { ensureOwnPreset } from "./starter-presets"
 import { migrateWorkspacePresetOnOpen } from "./preset-migration"
 import { onPresetMigrationRequested, onWorkspaceConfigChanged } from "./workspace-config-events"
@@ -147,6 +150,7 @@ export function usePresets(
 ): UsePresets {
   const hasVault = !!vault
   const availableIds = React.useMemo(() => availableModuleIds(experimental), [experimental])
+  const thirdPartyPluginsEnabled = useSettingsStore((s) => s.prefs.thirdPartyPluginsEnabled)
 
   const [panelScope, setPanelScopeState] = React.useState<PanelScope>("global")
   const [userPresets, setUserPresets] = React.useState<Preset[]>([])
@@ -270,7 +274,14 @@ export function usePresets(
       const storedModules = rawStored
         .filter((id) => installedSet.has(toCanonicalModuleId(id)))
         .map((id) => (id.startsWith("amby.") ? id.slice(5) : id))
-        .filter((id): id is string => typeof id === "string" && availableIds.includes(id))
+        .filter(
+          (id): id is string =>
+            typeof id === "string" &&
+            (availableIds.includes(id) ||
+              (!findModule(id) &&
+                !isBuiltinModuleId(id) &&
+                installedSet.has(toCanonicalModuleId(id)))),
+        )
       // A vault always runs a preset of the person's own: migrated on open above. If migration
       // could not run because there was no on-disk file yet (or in mocked tests), fall back
       // cleanly; if migration failed/rolled back/was blocked, never overwrite workspace.json.
@@ -344,7 +355,11 @@ export function usePresets(
       const next = ws.enabledModules
         .filter((id) => installed.has(toCanonicalModuleId(id)))
         .map(toShortModuleId)
-        .filter((id) => availableIds.includes(id))
+        .filter(
+          (id) =>
+            availableIds.includes(id) ||
+            (!findModule(id) && !isBuiltinModuleId(id) && installed.has(toCanonicalModuleId(id))),
+        )
       const id = ws.layout.activePresetId ?? presetIdRef.current
       const preset = ws.customPresets.find((p) => p.id === id) ?? getPreset(id)
       const allowed = contributedDefIds(next)
@@ -421,6 +436,13 @@ export function usePresets(
     }
   }, [availableIds, vault, panelScope, hasVault])
 
+  // Keep ModuleHost synchronized with the global third-party plugins switch.
+  React.useEffect(() => {
+    moduleHost.setThirdPartyPluginsEnabled(thirdPartyPluginsEnabled)
+    if (!hydratedRef.current) return
+    void moduleHost.syncWithWorkspace(activeModulesRef.current, vault)
+  }, [thirdPartyPluginsEnabled, vault])
+
   // Persist local dock edits. A reload has already read its layout from durable state.
   React.useEffect(() => {
     if (!hydratedRef.current) return
@@ -470,7 +492,10 @@ export function usePresets(
         ...next,
         activeModules: next.activeModules
           .filter((id) => installedSet.has(toCanonicalModuleId(id)))
-          .filter((id) => isModuleAvailable(id, experimental)),
+          .filter(
+            (id) =>
+              isModuleAvailable(id, experimental) || (!findModule(id) && !isBuiltinModuleId(id)),
+          ),
       }
       const prev = { ...resolve(presetIdRef.current), activeModules: activeModulesRef.current }
       if (
@@ -544,8 +569,10 @@ export function usePresets(
       _rememberInPreset?: boolean,
     ): Promise<boolean> => {
       const module = findModule(id)
-      if (!module || (enabled && !isModuleAvailable(module.id, experimental))) return false
-      const shortId = module.id
+      const isDynamicCommunity = !module && isValidPackageModuleId(id) && !isBuiltinModuleId(id)
+      if (!module && !isDynamicCommunity) return false
+      if (module && enabled && !isModuleAvailable(module.id, experimental)) return false
+      const shortId = module ? module.id : id
       if (enabled && !(await isModuleInstalled(shortId))) {
         console.warn(`Module "${shortId}" is not installed and cannot be enabled.`)
         return false
@@ -600,7 +627,7 @@ export function usePresets(
         new Set([...nextModules.map(toCanonicalModuleId), ...nextHeldBack]),
       )
       const activeId = presetIdRef.current
-      const moduleDefIds = new Set([...(module.panels ?? []), ...(module.actions ?? [])])
+      const moduleDefIds = new Set([...(module?.panels ?? []), ...(module?.actions ?? [])])
       const nextPreset = { ...resolve(activeId), activeModules: nextModules }
       const existingUserPresets = presetsRef.current.filter((p) => !p.builtin)
       const updatesOwnPreset = existingUserPresets.some((p) => p.id === activeId)
@@ -628,7 +655,7 @@ export function usePresets(
       commitModuleLifecycle(prevModules, nextModules, ctx)
       activeModulesRef.current = nextModules
       heldBackPluginsRef.current = nextHeldBack
-      if (enabled && module.plugin) {
+      if (enabled && (module?.plugin || isDynamicCommunity)) {
         dismissPluginDownloadNotice(canonicalTarget)
       }
       setActiveModules(nextModules)

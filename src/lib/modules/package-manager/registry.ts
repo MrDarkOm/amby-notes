@@ -1,9 +1,14 @@
 import { commands } from "@/lib/bindings"
 import { errorType, logger } from "@/lib/logger"
 import { globalFileMissing, isTauri, loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
-import { isReservedBuiltinPackageId, toCanonicalModuleId } from "../types"
+import {
+  isReservedBuiltinPackageId,
+  isReservedCommunityPluginId,
+  toCanonicalModuleId,
+} from "../types"
 import type {
   CachedPluginRegistry,
+  InstallErrorCode,
   PluginRegistryEntry,
   PluginRepoManifest,
   PluginVersionsMap,
@@ -44,6 +49,42 @@ export function isValidGithubRepo(repo: string): boolean {
   if (parts.length !== 2) return false
   const [, name] = parts
   return name !== "." && name !== ".."
+}
+
+/**
+ * Parses a user-entered GitHub repository reference (`owner/name` or
+ * `https://github.com/owner/name`, with optional trailing `/` or `.git`) into canonical `owner/name`.
+ */
+export function parseGithubRepoInput(raw: string): string | null {
+  if (typeof raw !== "string") return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    let parsed: URL
+    try {
+      parsed = new URL(trimmed)
+    } catch {
+      // Malformed URL input is rejected by returning null.
+      return null
+    }
+    if (
+      parsed.protocol !== "https:" ||
+      (parsed.hostname !== "github.com" && parsed.hostname !== "www.github.com") ||
+      parsed.port !== "" ||
+      parsed.username !== "" ||
+      parsed.password !== "" ||
+      parsed.search !== "" ||
+      parsed.hash !== ""
+    ) {
+      return null
+    }
+    const cleanPath = parsed.pathname.replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "")
+    return isValidGithubRepo(cleanPath) ? cleanPath : null
+  }
+
+  const clean = trimmed.replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "")
+  return isValidGithubRepo(clean) ? clean : null
 }
 
 /** Builds the canonical GitHub release asset download URL for a plugin version. */
@@ -295,9 +336,10 @@ function normalizeRepoManifest(raw: {
   version: string
   minAppVersion: string
   maxAppVersion?: string | null
-  apiVersion: number
+  apiVersion?: number | null
   author: string
   description: string
+  authorUrl?: string | null
 }): PluginRepoManifest {
   return {
     id: raw.id,
@@ -305,9 +347,10 @@ function normalizeRepoManifest(raw: {
     version: raw.version,
     minAppVersion: raw.minAppVersion,
     ...(raw.maxAppVersion ? { maxAppVersion: raw.maxAppVersion } : {}),
-    apiVersion: raw.apiVersion,
+    ...(typeof raw.apiVersion === "number" ? { apiVersion: raw.apiVersion } : {}),
     author: raw.author,
     description: raw.description,
+    ...(raw.authorUrl ? { authorUrl: raw.authorUrl } : {}),
   }
 }
 
@@ -418,4 +461,128 @@ export async function loadResolvedStorePlugins(
     entries.map((entry) => resolvePluginForApp(entry, appVersion, options)),
   )
   return { plugins, source }
+}
+
+export type ResolvedCommunityGithubResult =
+  | {
+      ok: true
+      repo: string
+      manifest: PluginRepoManifest
+      selectedVersion: SelectedPluginVersion
+    }
+  | {
+      ok: false
+      errorCode: InstallErrorCode
+      detail: string
+    }
+
+/**
+ * Resolves a community plugin from any GitHub repository by reusing the Stage-7 Rust metadata
+ * fetchers (`manifest.json`, `versions.json`) and pure `selectCompatiblePluginVersion`.
+ */
+export async function resolveCommunityGithubPlugin(
+  rawRepo: string,
+  appVersion: string,
+  options?: ResolvePluginOptions,
+): Promise<ResolvedCommunityGithubResult> {
+  const repo = parseGithubRepoInput(rawRepo)
+  if (!repo) {
+    return {
+      ok: false,
+      errorCode: "INVALID_GITHUB_REPO",
+      detail: "Invalid GitHub repository link",
+    }
+  }
+
+  const supportedApi = options?.supportedApiVersion ?? PLUGIN_API_VERSION
+  const fetchManifest =
+    options?.fetchManifest ??
+    (isTauri()
+      ? async (r: string) => {
+          const res = await commands.fetchPluginManifest(r)
+          if (res.status !== "ok") throw new Error(res.error)
+          return normalizeRepoManifest(res.data)
+        }
+      : null)
+  const fetchVersions =
+    options?.fetchVersions ??
+    (isTauri()
+      ? async (r: string) => {
+          const res = await commands.fetchPluginVersions(r)
+          if (res.status !== "ok") throw new Error(res.error)
+          const map: PluginVersionsMap = {}
+          for (const [k, v] of Object.entries(res.data)) {
+            if (typeof v === "string") map[k] = v
+          }
+          return map
+        }
+      : null)
+
+  if (!fetchManifest) {
+    return {
+      ok: false,
+      errorCode: "RELEASE_NOT_FOUND",
+      detail: "Remote plugin fetch is unavailable outside desktop runtime",
+    }
+  }
+
+  let manifest: PluginRepoManifest
+  try {
+    manifest = await fetchManifest(repo)
+  } catch (error) {
+    // Error details stay in diagnostic logs; the user sees the localized RELEASE_NOT_FOUND text.
+    logger.info("modules.plugin_metadata_fetch_failed", {
+      errorType: errorType(error),
+    })
+    return {
+      ok: false,
+      errorCode: "RELEASE_NOT_FOUND",
+      detail: errorType(error),
+    }
+  }
+
+  if (manifest.apiVersion === undefined || manifest.apiVersion === null) {
+    return {
+      ok: false,
+      errorCode: "NOT_FOR_AMBY",
+      detail: "Manifest is missing apiVersion",
+    }
+  }
+
+  if (!isValidPackageModuleId(manifest.id) || isReservedCommunityPluginId(manifest.id)) {
+    return {
+      ok: false,
+      errorCode: "RESERVED_ID",
+      detail: `Reserved or invalid plugin id: ${manifest.id}`,
+    }
+  }
+
+  const fromManifest = selectCompatiblePluginVersion(appVersion, manifest, null, supportedApi)
+  if (fromManifest) {
+    return { ok: true, repo, manifest, selectedVersion: fromManifest }
+  }
+
+  let versions: PluginVersionsMap | null = null
+  if (fetchVersions) {
+    try {
+      versions = await fetchVersions(repo)
+    } catch (error) {
+      // Missing versions.json is normal for single-version repos; fall through to incompatibility.
+      logger.info("modules.plugin_metadata_fetch_failed", {
+        moduleId: manifest.id,
+        errorType: errorType(error),
+      })
+    }
+  }
+
+  const selected = selectCompatiblePluginVersion(appVersion, manifest, versions, supportedApi)
+  if (!selected) {
+    return {
+      ok: false,
+      errorCode: "INCOMPATIBLE_VERSION",
+      detail: `No compatible version of ${manifest.id} for Amby ${appVersion}`,
+    }
+  }
+
+  return { ok: true, repo, manifest, selectedVersion: selected }
 }

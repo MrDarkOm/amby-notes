@@ -426,6 +426,34 @@ const ru = {
       presetMissingDescription: "Для пресета «{{name}}» нужны следующие плагины или модули.",
       presetInstallAction: "Установить всё",
       presetInstallProgress: "Установка ({{current}}/{{total}})…",
+      addOwn: "Добавить свой плагин",
+      addOwnDescription: "Установите плагин из ZIP-архива, файла .amby-pkg или репозитория GitHub.",
+      addOwnTabFile: "Архив ZIP / пакет",
+      addOwnTabGithub: "Ссылка на GitHub",
+      chooseFile: "Выбрать файл…",
+      changeFile: "Выбрать другой файл…",
+      fileHint:
+        "Архив .zip с manifest.json и main.js (и опционально styles.css) или файл .amby-pkg.",
+      githubLabel: "Репозиторий GitHub",
+      githubPlaceholder: "owner/name или https://github.com/owner/name",
+      githubHint:
+        "Amby загрузит manifest.json, main.js и styles.css из последнего совместимого релиза.",
+      checkAndInstall: "Установить",
+      checking: "Проверка…",
+      thirdPartyBadge: "Сторонний",
+      thirdPartySwitch: "Сторонние плагины",
+      thirdPartySwitchHint:
+        "Общий выключатель для всех сторонних плагинов. Отключение останавливает их без удаления.",
+      thirdPartyOffTitle: "Сторонние плагины выключены",
+      thirdPartyOffDescription:
+        "Включите переключатель «Сторонние плагины», чтобы запускать этот плагин. Его настройки и файлы хранилища сохранены.",
+      enableThirdPartyAction: "Включить сторонние плагины",
+      communityEnabledTitle: "Плагин включён",
+      communityEnabledDescription: "У этого плагина нет дополнительных параметров.",
+      sourceZip: "Установлен из архива",
+      sourceGithub: "GitHub: {{repo}}",
+      authorLink: "Сайт автора",
+      updateAvailable: "Доступна версия {{version}}",
     },
     modules: {
       presetsTitle: "Пресеты модулей",
@@ -476,6 +504,20 @@ const ru = {
             "Не удалось удалить модуль. Ваши заметки и данные модуля целы. Повторите.",
           INVALID_PACKAGE:
             "Это не пакет модуля Amby: в файле нет описания модуля. Ничего не установлено.",
+          NOT_FOR_AMBY:
+            "Этот плагин создан не для Amby (в манифесте нет apiVersion). Плагины Obsidian несовместимы с Amby; ничего не установлено.",
+          RESERVED_ID:
+            "Этот идентификатор зарезервирован Amby и не может использоваться сторонним плагином. Ничего не установлено.",
+          INVALID_ARCHIVE:
+            "Архив не соответствует формату плагина Amby (нужны manifest.json и main.js, опционально styles.css, без лишних файлов). Ничего не установлено.",
+          INVALID_GITHUB_REPO:
+            "Укажите корректную ссылку на репозиторий GitHub (owner/name или https://github.com/owner/name).",
+          RELEASE_NOT_FOUND:
+            "Не удалось найти совместимый релиз плагина в этом репозитории GitHub. Проверьте ссылку и соединение; ничего не установлено.",
+          THIRD_PARTY_DISABLED:
+            "Сторонние плагины отключены. Включите их в разделе «Плагины», чтобы запускать сторонние плагины.",
+          VERSION_NOT_NEWER:
+            "Эта или более новая версия плагина уже установлена. Ничего не изменено.",
           general:
             "Не удалось выполнить действие с модулем. Ничего не изменено. Повторите; если не получится, сообщите код: {{code}}.",
         },
@@ -637,6 +679,18 @@ const ru = {
       description:
         "Ваши файлы останутся в хранилище и снова появятся в плагине после его установки.",
       confirm: "Удалить",
+    },
+    installCommunityPlugin: {
+      title: "Установить сторонний плагин «{{name}}»?",
+      description:
+        "Этот плагин от «{{author}}» не проверялся командой Amby и получит полный доступ к вашему хранилищу. Устанавливайте плагины только от авторов, которым доверяете.",
+      confirm: "Установить",
+    },
+    enableThirdPartyPlugins: {
+      title: "Включить сторонние плагины?",
+      description:
+        "Сейчас сторонние плагины выключены. Включите их, чтобы запустить установленный плагин. Отключить все сторонние плагины можно в любой момент одним переключателем.",
+      confirm: "Включить",
     },
     deleteVersion: {
       title: "Удалить эту версию?",
@@ -4698,6 +4752,35 @@ const en: LocaleShape<typeof ru> = {
       presetMissingDescription: "The “{{name}}” preset needs the following plugins or modules.",
       presetInstallAction: "Install All",
       presetInstallProgress: "Installing ({{current}}/{{total}})…",
+      addOwn: "Add your own plugin",
+      addOwnDescription:
+        "Install a plugin from a ZIP archive, .amby-pkg file, or GitHub repository.",
+      addOwnTabFile: "ZIP / package file",
+      addOwnTabGithub: "GitHub link",
+      chooseFile: "Choose file…",
+      changeFile: "Choose another file…",
+      fileHint:
+        "A .zip containing manifest.json and main.js (plus optional styles.css), or an .amby-pkg file.",
+      githubLabel: "GitHub repository",
+      githubPlaceholder: "owner/name or https://github.com/owner/name",
+      githubHint:
+        "Amby downloads manifest.json, main.js, and optional styles.css from the newest compatible release.",
+      checkAndInstall: "Install",
+      checking: "Checking…",
+      thirdPartyBadge: "Third-party",
+      thirdPartySwitch: "Third-party plugins",
+      thirdPartySwitchHint:
+        "Global switch for all third-party plugins. Turning it off disables them without uninstalling.",
+      thirdPartyOffTitle: "Third-party plugins are off",
+      thirdPartyOffDescription:
+        "Turn on the “Third-party plugins” switch to run this plugin. Its settings and your vault files stay intact.",
+      enableThirdPartyAction: "Turn on third-party plugins",
+      communityEnabledTitle: "Plugin enabled",
+      communityEnabledDescription: "This plugin has no additional settings.",
+      sourceZip: "Installed from file",
+      sourceGithub: "GitHub: {{repo}}",
+      authorLink: "Author website",
+      updateAvailable: "Update available: v{{version}}",
     },
     modules: {
       presetsTitle: "Module Presets",
@@ -4746,6 +4829,19 @@ const en: LocaleShape<typeof ru> = {
             "The module could not be removed. Your notes and the data of the module are intact. Try again.",
           INVALID_PACKAGE:
             "This is not an Amby module package: the file has no description of a module. Nothing was installed.",
+          NOT_FOR_AMBY:
+            "This plugin is not made for Amby (missing apiVersion in manifest.json). Obsidian plugins are not compatible with Amby; nothing was installed.",
+          RESERVED_ID:
+            "This plugin ID is reserved by Amby and cannot be used by a third-party plugin. Nothing was installed.",
+          INVALID_ARCHIVE:
+            "The archive does not match the Amby plugin format (expected manifest.json and main.js, optional styles.css, and no extra files). Nothing was installed.",
+          INVALID_GITHUB_REPO:
+            "Enter a valid GitHub repository link (owner/name or https://github.com/owner/name).",
+          RELEASE_NOT_FOUND:
+            "Could not find a compatible plugin release in this GitHub repository. Check the link and connection; nothing was installed.",
+          THIRD_PARTY_DISABLED:
+            "Third-party plugins are turned off. Turn them on in Plugins settings to run third-party plugins.",
+          VERSION_NOT_NEWER: "This version (or a newer one) is already installed. Nothing changed.",
           general:
             "The action on the module failed. Nothing changed. Try again; if it fails again, report the code: {{code}}.",
         },
@@ -4905,6 +5001,18 @@ const en: LocaleShape<typeof ru> = {
       description:
         "Your files stay in the vault and appear in the plugin again when you reinstall it.",
       confirm: "Remove",
+    },
+    installCommunityPlugin: {
+      title: "Install third-party plugin “{{name}}”?",
+      description:
+        "This plugin by {{author}} was not checked by Amby and gets full access to your vault. Install only plugins from authors you trust.",
+      confirm: "Install",
+    },
+    enableThirdPartyPlugins: {
+      title: "Turn on third-party plugins?",
+      description:
+        "Third-party plugins are currently turned off. Turn them on to run the plugin you just installed. You can switch all third-party plugins off again at any time.",
+      confirm: "Turn on",
     },
     deleteVersion: {
       title: "Delete this version?",

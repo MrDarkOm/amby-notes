@@ -13,6 +13,7 @@ import {
   INSTALLED_MODULE_EXECUTION_ENABLED,
   TRUSTED_OFFICIAL_RENDERER_MODULES,
   canExecuteInstalledModules,
+  evaluateCommunityPluginExecution,
   evaluateTrustedOfficialPackageExecution,
   isTrustedOfficialRendererModule,
 } from "./execution-policy"
@@ -338,5 +339,156 @@ describe("installed module execution policy", () => {
         TEST_TRUST_ANCHOR,
       ),
     ).toEqual({ allowed: false, reason: "incompatible_app_version" })
+  })
+})
+
+describe("community plugin execution policy matrix", () => {
+  const COMMUNITY_ENTRY = "export default { manifest: { id: 'dev.hello' }, activate() {} };"
+  const COMMUNITY_STYLE = ".dev-hello { opacity: 0.9; }"
+
+  async function makeCommunity(
+    overrides: Partial<Omit<PackageManifest, "signature">> = {},
+    withStyle = true,
+  ) {
+    const files: Record<string, string> = { "main.js": COMMUNITY_ENTRY }
+    const checksums: Record<string, string> = { "main.js": await sha256Hex(COMMUNITY_ENTRY) }
+    if (withStyle) {
+      files["styles.css"] = COMMUNITY_STYLE
+      checksums["styles.css"] = await sha256Hex(COMMUNITY_STYLE)
+    }
+    const manifest: PackageManifest = {
+      formatVersion: 1,
+      id: "dev.hello",
+      name: "Hello",
+      version: "1.0.0",
+      publisher: "Dev",
+      kind: "community",
+      apiVersion: 1,
+      minAppVersion: "0.1.10",
+      entry: "main.js",
+      ...(withStyle ? { style: "styles.css" } : {}),
+      permissions: [],
+      checksums,
+      signature: { keyId: "", sig: "" },
+      ...overrides,
+    }
+    return { manifest, files }
+  }
+
+  it("allows an unsigned community plugin with styles only when trust=community and global switch is on", async () => {
+    const { manifest, files } = await makeCommunity()
+    const allowed = await evaluateCommunityPluginExecution({
+      moduleId: "dev.hello",
+      trust: "community",
+      thirdPartyPluginsEnabled: true,
+      manifest,
+      files,
+      currentAppVersion: "0.1.10",
+    })
+    expect(allowed).toEqual({ allowed: true, manifest })
+  })
+
+  it("refuses community execution whenever the global third-party switch is off", async () => {
+    const { manifest, files } = await makeCommunity()
+    const refused = await evaluateCommunityPluginExecution({
+      moduleId: "dev.hello",
+      trust: "community",
+      thirdPartyPluginsEnabled: false,
+      manifest,
+      files,
+      currentAppVersion: "0.1.10",
+    })
+    expect(refused).toEqual({ allowed: false, reason: "third_party_disabled" })
+  })
+
+  it("refuses non-community trust or official kind on the community execution path", async () => {
+    const { manifest, files } = await makeCommunity()
+    expect(
+      await evaluateCommunityPluginExecution({
+        moduleId: "dev.hello",
+        trust: "official",
+        thirdPartyPluginsEnabled: true,
+        manifest,
+        files,
+        currentAppVersion: "0.1.10",
+      }),
+    ).toEqual({ allowed: false, reason: "not_community" })
+
+    const officialKind = await makeCommunity({ kind: "official" })
+    expect(
+      await evaluateCommunityPluginExecution({
+        moduleId: "dev.hello",
+        trust: "community",
+        thirdPartyPluginsEnabled: true,
+        manifest: officialKind.manifest,
+        files: officialKind.files,
+        currentAppVersion: "0.1.10",
+      }),
+    ).toEqual({ allowed: false, reason: "not_community" })
+  })
+
+  it("refuses reserved built-in IDs and amby.* prefix on the community path", async () => {
+    for (const reserved of ["amby.tags", "tags", "amby.creative", "amby.custom", "amby"]) {
+      const { manifest, files } = await makeCommunity({ id: reserved })
+      const decision = await evaluateCommunityPluginExecution({
+        moduleId: reserved,
+        trust: "community",
+        thirdPartyPluginsEnabled: true,
+        manifest,
+        files,
+        currentAppVersion: "0.1.10",
+      })
+      expect(decision, reserved).toEqual({ allowed: false, reason: "reserved_id" })
+    }
+  })
+
+  it("refuses missing apiVersion, incompatible version, tampered checksums, and path traversal", async () => {
+    const noApi = await makeCommunity({ apiVersion: undefined })
+    expect(
+      await evaluateCommunityPluginExecution({
+        moduleId: "dev.hello",
+        trust: "community",
+        thirdPartyPluginsEnabled: true,
+        manifest: noApi.manifest,
+        files: noApi.files,
+        currentAppVersion: "0.1.10",
+      }),
+    ).toEqual({ allowed: false, reason: "missing_api_version" })
+
+    const futureMin = await makeCommunity({ minAppVersion: "99.0.0" })
+    expect(
+      await evaluateCommunityPluginExecution({
+        moduleId: "dev.hello",
+        trust: "community",
+        thirdPartyPluginsEnabled: true,
+        manifest: futureMin.manifest,
+        files: futureMin.files,
+        currentAppVersion: "0.1.10",
+      }),
+    ).toEqual({ allowed: false, reason: "incompatible_app_version" })
+
+    const valid = await makeCommunity()
+    expect(
+      await evaluateCommunityPluginExecution({
+        moduleId: "dev.hello",
+        trust: "community",
+        thirdPartyPluginsEnabled: true,
+        manifest: valid.manifest,
+        files: { ...valid.files, "main.js": "tampered()" },
+        currentAppVersion: "0.1.10",
+      }),
+    ).toEqual({ allowed: false, reason: "checksum_mismatch" })
+
+    const traversal = await makeCommunity({ entry: "../escape.js" }, false)
+    expect(
+      await evaluateCommunityPluginExecution({
+        moduleId: "dev.hello",
+        trust: "community",
+        thirdPartyPluginsEnabled: true,
+        manifest: traversal.manifest,
+        files: { "../escape.js": COMMUNITY_ENTRY },
+        currentAppVersion: "0.1.10",
+      }),
+    ).toEqual({ allowed: false, reason: "invalid_paths" })
   })
 })

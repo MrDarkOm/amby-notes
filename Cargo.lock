@@ -112,6 +112,8 @@ dependencies = [
  "amby-sync-core",
  "amby-sync-proto",
  "base64 0.22.1",
+ "crc32fast",
+ "flate2",
  "futures-util",
  "hex",
  "keyring",

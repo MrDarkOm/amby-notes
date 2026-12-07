@@ -83,3 +83,57 @@ Plugins may import only `@amby/plugin-api` (plus `@amby/plugin-api/testing` in t
 | `databaseFailure(reason, raw?, code?)`, `projectFailure(code?, raw?)`, `projectRevisionConflict()`                                                       | Typed error factories matching desktop adapter failure shapes.        |
 | `setTestLanguage(lang)`, `registerPluginResources(namespace, bundles)`, `removePluginResources(namespace, languages?)`, `getFixedTestT(namespace, lang)` | Test i18n lifecycle and fixed-language translator helpers.            |
 | `formatShortcut(combo)`, `formatRedoShortcut()`                                                                                                          | Platform-aware shortcut label helpers for chrome assertions.          |
+
+## Building a Community Plugin
+
+Amby follows the Obsidian distribution and trust model for third-party plugins: community plugins are unsigned, run in the main renderer on `@amby/plugin-api` after an explicit user confirmation, and are controlled by the global **Third-party plugins** switch in **Settings → Plugins** (off by default). The network CSP stays closed (`connect-src 'self'`).
+
+See the minimal working starter under [`example/`](example/) (`node packages/plugin-api/example/build.mjs`).
+
+### 1. Manifest (`manifest.json`)
+
+```json
+{
+  "id": "example.hello-world",
+  "name": "Hello World",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.10",
+  "apiVersion": 1,
+  "author": "Your Name",
+  "description": "Short summary of what the plugin does.",
+  "authorUrl": "https://example.com"
+}
+```
+
+- **Required fields:** `id`, `name`, `version` (strict SemVer, e.g. `1.0.0`), `minAppVersion` (strict SemVer), `apiVersion` (must be `1`), `author`, `description`.
+- **Optional fields:** `maxAppVersion` (strict SemVer), `authorUrl` (`http://` or `https://`).
+- **Reserved IDs:** built-in module IDs and the `amby.` prefix are reserved and refused for third-party plugins.
+- **API compatibility:** Obsidian plugins are not compatible with Amby; manifests missing `apiVersion` are refused with a clear message.
+
+### 2. Bundle Requirements (`main.js`)
+
+- Emit a single **ESM** file named `main.js` with a **default export** implementing `ModuleDefinition` (from `@amby/plugin-api`).
+- Mark **only** these four specifiers external:
+  - `react`
+  - `react-dom`
+  - `react/jsx-runtime`
+  - `@amby/plugin-api`
+- Bundle all third-party npm dependencies into `main.js`.
+- Because Amby loads `main.js` from a revoked `blob:` URL, rewrite those four external imports to read from `globalThis.__AMBY_SHARED_MODULES__[specifier]` during your build step (see [`example/build.mjs`](example/build.mjs) for a drop-in Vite/Rollup plugin).
+
+### 3. Plugin Styles (`styles.css`)
+
+An optional UTF-8 `styles.css` file is supported in both official and community plugins. The host injects it as `<style data-amby-module-style="<plugin-id>">` when the plugin activates and removes it on deactivation or uninstall.
+
+**Scoping guidance (do not break app chrome or themes):**
+
+- Prefix every custom class and data attribute with your plugin ID (for example `.my-plugin-card`, `[data-my-plugin-panel]`).
+- Use Amby theme tokens (`hsl(var(--background))`, `hsl(var(--card))`, `hsl(var(--foreground))`, `hsl(var(--muted-foreground))`, `hsl(var(--border))`, `hsl(var(--primary))`, `--notice-*`) so your UI matches light, dark, and portable themes.
+- Avoid broad element or global chrome selectors (`*`, `body`, `html`, `button`, `.ProseMirror`, header/dock/dialog layout overrides) and avoid `!important` on host containers.
+- Do not reference remote URLs (`url(https://...)`, `@import`): the packaged CSP blocks remote origins.
+
+### 4. Packaging & Distribution
+
+- **ZIP file:** place `manifest.json`, `main.js`, and optional `styles.css` either at the archive root or inside a single top-level directory. No extra files, nested folders, symlinks, or path traversal are permitted.
+- **GitHub Releases:** commit `manifest.json` (and optionally `versions.json` mapping `"<pluginVersion>": "<minAppVersion>"` for older Amby versions) to your default branch, create a GitHub Release tagged with the exact SemVer version (no `v` prefix), and attach `manifest.json`, `main.js`, and optional `styles.css` as release assets. Users install via `owner/name` or `https://github.com/owner/name` and receive in-app **Update** notifications when a newer compatible release is published.
+- **`.amby-pkg`:** also accepted by **Add your own plugin** (signature not required for community IDs; a validly officially signed allow-listed package is treated as official).
