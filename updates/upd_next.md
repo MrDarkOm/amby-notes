@@ -82,6 +82,7 @@
 
 ## Maintenance
 
+- Updated GitHub Actions for checkout, caching, artifacts, and Python setup.
 - A CLI/MCP parity table (`crates/amby-cli/src/parity.rs`) and a test fail when a command, flag or MCP tool exists on one surface only without a listed reason; known gaps are listed in it.
 - The CLI/MCP parity gaps are closed except the creative workshop tools, which stay listed as gaps; the logic behind each new surface is one function shared with the other (`attachments::read`, `db::append_to_row`, `recover_vault`, the `setDatabaseCells` and `createDatabaseRowWith` mutations). New tests: `crates/amby-cli/tests/parity_gaps.rs`.
 - Dependencies updated within their ranges to clear the production audit (cross-spawn, DOMPurify, ws and the lint tooling).
