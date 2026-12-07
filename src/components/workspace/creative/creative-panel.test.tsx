@@ -1347,6 +1347,24 @@ describe("CreativePanel", () => {
     expect(screen.getByTestId("section-dialog").textContent).toBe("Verse")
   })
 
+  it("re-renders without republishing the chooser, so a host listening to it cannot loop", () => {
+    act(() => useProjectStore.getState().setCatalog(world()))
+    selectScope("verse")
+    const view = render(<CreativePanel {...props()} />)
+    expect(useCreativeNavStore.getState().chooserOptions.length).toBeGreaterThan(0)
+    let changes = 0
+    const unsubscribe = useCreativeNavStore.subscribe((state, prev) => {
+      if (state.chooserOptions !== prev.chooserOptions) changes += 1
+    })
+    // A fresh but equal catalog re-renders the panel with an equal chooser.
+    act(() => useProjectStore.getState().setCatalog(world()))
+    act(() => useProjectStore.getState().setCatalog(world()))
+    unsubscribe()
+    expect(changes).toBe(0)
+    view.unmount()
+    expect(useCreativeNavStore.getState().chooserOptions).toEqual([])
+  })
+
   it("opens the dialog for a story or a universe asked for from the empty tab", async () => {
     act(() => useProjectStore.getState().setCatalog(world()))
     selectScope("verse")

@@ -390,13 +390,18 @@ function CreativePanelView({
     [selectedStory?.storyId, workshop],
   )
 
+  // Publishing must not clear on every update: the store skips equal lists, but a clear-then-set
+  // pair is two real changes, and each one re-renders the host panel that renders this view.
   React.useEffect(() => {
     const published = workshop && !workshop.readOnly ? chooserOptions : []
     useCreativeNavStore.getState().setChooserOptions(published)
-    return () => {
-      useCreativeNavStore.getState().setChooserOptions([])
-    }
   }, [chooserOptions, workshop])
+  React.useEffect(
+    () => () => {
+      useCreativeNavStore.getState().setChooserOptions([])
+    },
+    [],
+  )
 
   React.useEffect(() => {
     if (!choiceRequest || !catalog || !workshop || workshop.readOnly) return
