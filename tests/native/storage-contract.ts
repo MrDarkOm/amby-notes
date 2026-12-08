@@ -1,4 +1,5 @@
-import { takeCliOpen } from "../../src/lib/storage"
+import { loadGlobalJSON, saveGlobalJSON, takeCliOpen } from "../../src/lib/storage"
+import { PLUGIN_REGISTRY_CACHE_FILE } from "../../src/lib/modules/package-manager/registry"
 import { DesktopAdapter } from "../../src/lib/storage/desktop-adapter"
 import { joinStoragePath } from "../../src/lib/storage/storage-path"
 import { storageContractCases } from "../../src/lib/storage/storage-contract"
@@ -22,6 +23,15 @@ try {
     passed: request?.path === "Command line note.md" && next === null,
   })
   for (const [index, scenario] of [
+    {
+      name: "Plugin Store registry cache round-trips through native app data",
+      async run() {
+        const cache = { schemaVersion: 1, fetchedAt: "2026-12-08T00:00:00.000Z", entries: [] }
+        await saveGlobalJSON(PLUGIN_REGISTRY_CACHE_FILE, cache)
+        const stored = await loadGlobalJSON<typeof cache | null>(PLUGIN_REGISTRY_CACHE_FILE, null)
+        if (JSON.stringify(stored) !== JSON.stringify(cache)) throw new Error("Cache differs")
+      },
+    },
     ...storageContractCases,
     ...nativeDatabaseCases,
     ...nativeNoteCases,

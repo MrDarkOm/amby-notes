@@ -1,4 +1,4 @@
-import packageJson from "../../../../package.json"
+import { getCurrentAppVersion } from "@/lib/app-updater"
 import { toCanonicalModuleId } from "../types"
 import { catalogDownloadUrl, getCatalogModule } from "./catalog"
 import { installFromRemoteUrl } from "./installer"
@@ -10,6 +10,7 @@ import {
   type ResolvePluginOptions,
 } from "./registry"
 import type { InstallResult, ResolvedStorePlugin } from "./types"
+import { validateApiCompatibility } from "./validator"
 
 export interface InstallCatalogModuleOptions
   extends RefreshPluginRegistryOptions, ResolvePluginOptions {
@@ -28,7 +29,7 @@ export async function installCatalogModule(
   options?: InstallCatalogModuleOptions,
 ): Promise<{ result: InstallResult; targetVersion: string }> {
   const canonicalId = toCanonicalModuleId(moduleId)
-  const appVersion = options?.appVersion ?? packageJson.version
+  const appVersion = options?.appVersion ?? (await getCurrentAppVersion())
 
   let resolved = options?.resolved ?? null
   if (!resolved) {
@@ -58,8 +59,24 @@ export async function installCatalogModule(
 
     // Offline/cache fallback for snapshot plugins (e.g. amby.creative).
     const catalogEntry = await getCatalogModule(canonicalId)
-    targetVersion = catalogEntry?.latestVersion ?? ""
-    downloadUrl = catalogEntry ? catalogDownloadUrl(canonicalId, targetVersion, catalogEntry) : null
+    if (
+      catalogEntry?.manifest &&
+      validateApiCompatibility(catalogEntry.manifest, appVersion).compatible
+    ) {
+      targetVersion = catalogEntry.latestVersion
+      downloadUrl = catalogDownloadUrl(canonicalId, targetVersion, catalogEntry)
+    }
+    if (resolved?.offline && !downloadUrl) {
+      return {
+        result: {
+          success: false,
+          moduleId: canonicalId,
+          error: `Release metadata for ${canonicalId} is unavailable`,
+          errorCode: "RELEASE_NOT_FOUND",
+        },
+        targetVersion: "",
+      }
+    }
   }
 
   if (!downloadUrl || !isValidReleaseDownloadUrl(downloadUrl)) {

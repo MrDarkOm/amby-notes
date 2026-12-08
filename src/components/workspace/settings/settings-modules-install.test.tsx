@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import i18n from "@/lib/i18n"
 import { logger } from "@/lib/logger"
 import { chooseOption } from "@/lib/test-utils/amby-select"
+import { OFFICIAL_PLUGIN_CATALOG } from "@/lib/modules/package-manager/catalog"
 import { installFailureText } from "@/lib/modules/package-manager/install-errors"
 import { ModulesTab } from "./settings-modules"
 
@@ -64,16 +65,7 @@ function renderTab() {
 
 beforeEach(async () => {
   await i18n.changeLanguage("en")
-  mocks.catalog.mockReset().mockResolvedValue({
-    id: "amby.creative",
-    latestVersion: "0.1.10",
-    versions: {
-      "0.1.10": {
-        downloadUrl:
-          "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.creative-0.1.10.amby-pkg",
-      },
-    },
-  })
+  mocks.catalog.mockReset().mockResolvedValue(OFFICIAL_PLUGIN_CATALOG.modules["amby.creative"])
   mocks.install.mockReset().mockResolvedValue({
     success: false,
     moduleId: "amby.creative",

@@ -1,6 +1,6 @@
 import { commands } from "@/lib/bindings"
 import { errorType, logger } from "@/lib/logger"
-import { globalFileMissing, isTauri, loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
+import { isTauri, loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
 import {
   isReservedBuiltinPackageId,
   isReservedCommunityPluginId,
@@ -243,13 +243,12 @@ let registryCacheWriteChain: Promise<void> = Promise.resolve()
 
 async function readStoredRegistryCache(): Promise<PluginRegistryEntry[] | null> {
   try {
-    if (await globalFileMissing(PLUGIN_REGISTRY_CACHE_FILE)) return null
     const raw = await loadGlobalJSON<Partial<CachedPluginRegistry>>(PLUGIN_REGISTRY_CACHE_FILE, {})
     const entries = sanitizeRegistryEntries(raw?.entries)
     return entries.length > 0 ? entries : null
   } catch (error) {
     // Cache read failure falls back to the built-in snapshot without blocking installed plugins.
-    logger.info("modules.registry_fetch_failed", { errorType: errorType(error) })
+    logger.info("modules.registry_cache_read_failed", { errorType: errorType(error) })
     return null
   }
 }
@@ -263,12 +262,11 @@ function writeStoredRegistryCache(entries: PluginRegistryEntry[]): Promise<void>
   const write = async () => {
     await saveGlobalJSON(PLUGIN_REGISTRY_CACHE_FILE, payload)
   }
-  const next = registryCacheWriteChain.then(write, write)
-  registryCacheWriteChain = next.catch((error: unknown) => {
-    // Registry cache persistence is best-effort; offline fallback snapshot remains available.
-    logger.info("modules.registry_fetch_failed", { errorType: errorType(error) })
+  registryCacheWriteChain = registryCacheWriteChain.then(write).catch((error: unknown) => {
+    // Keep serving the fresh entries even if they cannot be cached for a future offline launch.
+    logger.info("modules.registry_cache_write_failed", { errorType: errorType(error) })
   })
-  return next
+  return registryCacheWriteChain
 }
 
 /** Loads the cached plugin registry from global app data, falling back to the built-in snapshot. */
@@ -433,7 +431,7 @@ export async function resolvePluginForApp(
       versions = await fetchVersions(entry.repo)
     } catch (error) {
       versionsFailed = true
-      // Older-version lookup failure is quiet; manifest result or offline fallback applies.
+      // An unavailable older-version listing leaves the compatibility lookup incomplete.
       logger.info("modules.plugin_metadata_fetch_failed", {
         moduleId: entry.id,
         errorType: errorType(error),
@@ -442,7 +440,7 @@ export async function resolvePluginForApp(
   }
 
   const selected = selectCompatiblePluginVersion(appVersion, latestManifest, versions, supportedApi)
-  const offline = manifestFailed && (versionsFailed || !fetchVersions)
+  const offline = !selected && (manifestFailed || versionsFailed)
   return {
     entry,
     compatibleVersion: selected,
