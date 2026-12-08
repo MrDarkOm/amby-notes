@@ -91,6 +91,28 @@ Amby follows the Obsidian distribution and trust model for third-party plugins: 
 
 See the minimal working starter under [`example/`](example/) (`node packages/plugin-api/example/build.mjs`).
 
+### Develop with developer mode
+
+Use the regular Amby desktop app and Node.js 20.19+ or 22.12+ (LTS). In your plugin project,
+install the SDK with `npm install --save-dev @amby/plugin-api` and install the React peer
+dependencies. Add a `manifest.json` with the fields below and export your `ModuleDefinition`
+as the default export of `src/index.tsx` (or `src/index.ts`, `src/index.jsx`, `src/index.js`).
+You can put custom styles in `src/styles.css`.
+
+```sh
+npx amby-plugin build --watch
+```
+
+The CLI emits a single ESM `dist/index.js`, `dist/manifest.json` with `kind: "community"`, and
+`dist/styles.css` with Tailwind utilities and your styles. The bundle shares React and the plugin
+API with the host. Run `npx amby-plugin build` for a one-off build.
+
+In **Settings → Plugins**, turn on **Developer mode**, choose **Load plugin folder…**, select
+`dist/`, and confirm the third-party security prompt. Turn on **Third-party plugins** to run
+the plugin. The app reloads the connected plugin after successful builds. Use **Reload** to retry
+manually and **Disconnect** to forget the folder and restore any installed copy.
+If you change the plugin ID, disconnect the folder and connect it again.
+
 ### Run your plugin from source
 
 From the Amby repository, set `AMBY_DEV_PLUGINS` to your checkout directories and start

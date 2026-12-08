@@ -20,11 +20,23 @@ const mocks = vi.hoisted(() => ({
   uninstallModule: vi.fn(),
   loadResolvedStorePlugins: vi.fn(),
   loadResolvedCommunityStorePlugins: vi.fn(),
+  pickDevelopmentPlugin: vi.fn(),
+  listDevelopmentPlugins: vi.fn(),
+  connectDevelopmentPlugin: vi.fn(),
+  disconnectDevelopmentPlugin: vi.fn(),
+  reloadDevelopmentPlugin: vi.fn(),
   openWebAddress: vi.fn(),
 }))
 
 vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
+  pickDevelopmentPlugin: mocks.pickDevelopmentPlugin,
+  listDevelopmentPlugins: mocks.listDevelopmentPlugins,
+  connectDevelopmentPlugin: mocks.connectDevelopmentPlugin,
+  disconnectDevelopmentPlugin: mocks.disconnectDevelopmentPlugin,
+  reloadDevelopmentPlugin: mocks.reloadDevelopmentPlugin,
+  developmentPluginsSupported: () => true,
+  onDevelopmentPluginsChanged: async () => () => {},
   openWebAddress: mocks.openWebAddress,
 }))
 
@@ -482,4 +494,58 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     )
     expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
   })
+})
+
+it("connects a development folder only after confirmation and offers reload and disconnect", async () => {
+  const entry = {
+    id: "dev.folder",
+    path: "/tmp/example/dist",
+    author: "Example",
+    name: "Folder Plugin",
+  }
+  mocks.loadGlobalModulesRegistry.mockResolvedValue({
+    installed: {
+      [entry.id]: {
+        id: entry.id,
+        name: "Installed Folder Plugin",
+        activeVersion: "1.0.0",
+        source: "zip",
+        trust: "community",
+      },
+    },
+    uninstalled: [],
+  })
+  mocks.pickDevelopmentPlugin.mockResolvedValue({ plugin: entry, token: "picked" })
+  mocks.listDevelopmentPlugins.mockResolvedValue({ enabled: true, plugins: [] })
+  mocks.connectDevelopmentPlugin.mockResolvedValue(undefined)
+  mocks.disconnectDevelopmentPlugin.mockResolvedValue(undefined)
+  mocks.reloadDevelopmentPlugin.mockResolvedValue(undefined)
+  renderPlugins()
+
+  expect(screen.queryByRole("button", { name: "Load plugin folder…" })).toBeNull()
+  fireEvent.click(screen.getByRole("switch", { name: "Developer mode" }))
+  fireEvent.click(await screen.findByRole("button", { name: "Load plugin folder…" }))
+  const warning = within(await screen.findByRole("alertdialog"))
+  expect(warning.getByText(/not checked by Amby/i)).toBeTruthy()
+  expect(mocks.connectDevelopmentPlugin).not.toHaveBeenCalled()
+  mocks.listDevelopmentPlugins.mockResolvedValue({ enabled: true, plugins: [entry] })
+  fireEvent.click(warning.getByRole("button", { name: "Install" }))
+  expect(await screen.findByText("Development")).toBeTruthy()
+  expect(screen.getByText(entry.path)).toBeTruthy()
+  expect(mocks.connectDevelopmentPlugin).toHaveBeenCalledWith("picked")
+  expect(screen.getByText(/takes precedence over the installed plugin/)).toBeTruthy()
+  expect(screen.queryByText("Third-party")).toBeNull()
+  expect(screen.getByRole("button", { name: "Reload" }).hasAttribute("disabled")).toBe(true)
+
+  fireEvent.click(screen.getByRole("switch", { name: "Third-party plugins" }))
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Reload" }).hasAttribute("disabled")).toBe(false),
+  )
+  fireEvent.click(screen.getByRole("button", { name: "Reload" }))
+  await waitFor(() => expect(mocks.reloadDevelopmentPlugin).toHaveBeenCalledWith(entry.id))
+  mocks.listDevelopmentPlugins.mockResolvedValue({ enabled: true, plugins: [] })
+  fireEvent.click(screen.getByRole("button", { name: "Disconnect" }))
+  await waitFor(() => expect(screen.queryByText("Development")).toBeNull())
+  expect(mocks.disconnectDevelopmentPlugin).toHaveBeenCalledWith(entry.id)
+  expect(screen.getAllByText("Installed Folder Plugin").length).toBeGreaterThan(0)
 })

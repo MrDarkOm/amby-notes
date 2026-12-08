@@ -444,6 +444,21 @@ export const it = {
         "Amby scarica manifest.json, main.js e, se presente, styles.css dalla versione compatibile più recente.",
       checkAndInstall: "Installa",
       checking: "Verifica in corso…",
+      developerMode: "Modalità sviluppatore",
+      loadDevelopmentFolder: "Carica cartella del plugin…",
+      developmentBadge: "Sviluppo",
+      reloadDevelopment: "Ricarica",
+      disconnectDevelopment: "Scollega",
+      developmentOverridesInstalled:
+        "Questa cartella ha la precedenza sul plugin installato. Scollegala per tornare alla versione installata.",
+      developmentFolderFailed:
+        "Impossibile caricare la cartella del plugin. Controlla il manifest e i file compilati, poi seleziona di nuovo la cartella.",
+      developmentAlreadyConnected:
+        "Questa cartella o un plugin con questo ID è già collegato. Scollegalo prima di collegarlo di nuovo.",
+      developmentListFailed:
+        "Impossibile leggere le cartelle dei plugin collegate. Riapri questa pagina per riprovare.",
+      developmentReloadFailed: "Impossibile ricaricare il plugin. Riprova.",
+      developmentDisconnectFailed: "Impossibile scollegare la cartella del plugin. Riprova.",
       thirdPartyBadge: "Di terze parti",
       thirdPartySwitch: "Plugin di terze parti",
       thirdPartySwitchHint:
@@ -2112,6 +2127,8 @@ export const it = {
         title: "La vecchia chiave è rimasta nel portachiavi",
         line: "La connessione è stata eliminata; puoi rimuovere la chiave dal portachiavi a mano.",
       },
+      pluginDevelopmentFailedLine:
+        "I tuoi file sono intatti. Ricompila il plugin o ricaricalo dalle impostazioni dei plugin.",
       pluginFailed: {
         title: "Impossibile caricare il plugin «{{name}}»",
         line: "I tuoi file sono intatti. Prova a reinstallare il plugin in Impostazioni → Plugin.",

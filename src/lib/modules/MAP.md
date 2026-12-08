@@ -41,6 +41,8 @@ Official allow-listed packages (`TRUSTED_OFFICIAL_RENDERER_MODULES`, currently `
 
 Remote discovery uses a Rust HTTPS allow-list and app-data caches: `fetch_plugin_registry` (`plugins.json`, `plugin-registry-cache.json`, built-in snapshot) and `fetch_community_plugin_registry` (`community-plugins.json`, 404 → empty, `plugin-community-registry-cache.json`, rejects built-in/`amby.*` IDs, drops official duplicates, requires `kind: "community"`). Incomplete official metadata falls back to a compatible bundled catalog entry. The Plugin Store dialog shows **Official** and **Community** tabs; community installs reuse the same confirmation and `installCommunityPluginFromGithub` flow.
 
+[Packaged developer mode](host/development-plugins.ts) loads picker-approved folders and reloads them via the community host. [SDK build CLI](../../../packages/plugin-api/cli.mjs).
+
 [dev-plugin-sources.ts](host/dev-plugin-sources.ts) lazy-loads checkouts by manifest ID from
 `AMBY_DEV_PLUGINS`. The Creative Workshop lives in `MrDarkOm/AmbyNotes-CreativeWorkshop`.
 Development also finds the sibling checkout or `AMBY_CREATIVE_DIR`. Settings lists local

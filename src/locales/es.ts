@@ -452,6 +452,22 @@ export const es = {
         "Amby descarga manifest.json, main.js y, si está disponible, styles.css de la versión compatible más reciente.",
       checkAndInstall: "Instalar",
       checking: "Comprobando…",
+      developerMode: "Modo de desarrollador",
+      loadDevelopmentFolder: "Cargar carpeta del complemento…",
+      developmentBadge: "Desarrollo",
+      reloadDevelopment: "Recargar",
+      disconnectDevelopment: "Desconectar",
+      developmentOverridesInstalled:
+        "Esta carpeta tiene prioridad sobre el complemento instalado. Desconéctala para volver a usar la versión instalada.",
+      developmentFolderFailed:
+        "No se pudo cargar la carpeta del complemento. Revisa el manifiesto y los archivos compilados, y vuelve a elegir la carpeta.",
+      developmentAlreadyConnected:
+        "Esta carpeta o un complemento con este ID ya está conectado. Desconéctalo antes de volver a conectarlo.",
+      developmentListFailed:
+        "No se pudieron leer las carpetas de complementos conectadas. Vuelve a abrir esta página.",
+      developmentReloadFailed: "No se pudo recargar el complemento. Inténtalo otra vez.",
+      developmentDisconnectFailed:
+        "No se pudo desconectar la carpeta del complemento. Inténtalo otra vez.",
       thirdPartyBadge: "De terceros",
       thirdPartySwitch: "Complementos de terceros",
       thirdPartySwitchHint:
@@ -2118,6 +2134,8 @@ export const es = {
         title: "La clave antigua se quedó en el llavero",
         line: "La conexión se eliminó; puedes quitar la clave del llavero a mano.",
       },
+      pluginDevelopmentFailedLine:
+        "Tus archivos siguen intactos. Vuelve a compilar el complemento o recárgalo en los ajustes de complementos.",
       pluginFailed: {
         title: "No se pudo cargar el complemento «{{name}}»",
         line: "Tus archivos siguen intactos. Intenta reinstalar el complemento en Ajustes → Complementos.",

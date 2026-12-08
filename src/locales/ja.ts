@@ -442,6 +442,22 @@ export const ja = {
         "Amby は最新の互換リリースから manifest.json、main.js と、あれば styles.css をダウンロードします。",
       checkAndInstall: "インストール",
       checking: "確認中…",
+      developerMode: "開発者モード",
+      loadDevelopmentFolder: "プラグインフォルダーを読み込む…",
+      developmentBadge: "開発",
+      reloadDevelopment: "再読み込み",
+      disconnectDevelopment: "接続を解除",
+      developmentOverridesInstalled:
+        "このフォルダーはインストール済みのプラグインより優先されます。インストール済みのバージョンに戻すには接続を解除してください。",
+      developmentFolderFailed:
+        "プラグインフォルダーを読み込めませんでした。マニフェストとビルド済みファイルを確認し、フォルダーを選び直してください。",
+      developmentAlreadyConnected:
+        "このフォルダーまたは同じ ID のプラグインは既に接続されています。再接続する前に接続を解除してください。",
+      developmentListFailed:
+        "接続済みのプラグインフォルダーを読み取れませんでした。このページを開き直してください。",
+      developmentReloadFailed: "プラグインを再読み込みできませんでした。もう一度お試しください。",
+      developmentDisconnectFailed:
+        "プラグインフォルダーの接続を解除できませんでした。もう一度お試しください。",
       thirdPartyBadge: "サードパーティ",
       thirdPartySwitch: "サードパーティ製プラグイン",
       thirdPartySwitchHint:
@@ -2082,6 +2098,8 @@ export const ja = {
         title: "古いキーがキーチェーンに残っています",
         line: "接続は削除されました。キーチェーンからキーを手動で削除できます。",
       },
+      pluginDevelopmentFailedLine:
+        "ファイルは変更されていません。プラグインを再ビルドするか、プラグイン設定で再読み込みしてください。",
       pluginFailed: {
         title: "プラグイン「{{name}}」を読み込めませんでした",
         line: "ファイルは変更されていません。「設定 → プラグイン」からプラグインを再インストールしてください。",

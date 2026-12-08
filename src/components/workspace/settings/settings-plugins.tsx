@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { getCurrentAppVersion } from "@/lib/app-updater"
 import type { CommunityInstallResult } from "@/lib/bindings"
 import { confirm } from "@/lib/confirm"
@@ -43,7 +44,18 @@ import {
 import i18n from "@/lib/i18n"
 import { errorType, logger } from "@/lib/logger"
 import { moduleHost, useModuleSettingsComponent } from "@/lib/modules/host/module-host"
-import { openWebAddress } from "@/lib/storage"
+import {
+  DevelopmentPluginError,
+  connectDevelopmentPlugin,
+  developmentPluginsSupported,
+  disconnectDevelopmentPlugin,
+  listDevelopmentPlugins,
+  onDevelopmentPluginsChanged,
+  openWebAddress,
+  pickDevelopmentPlugin,
+  reloadDevelopmentPlugin,
+  type DevelopmentPlugin,
+} from "@/lib/storage"
 import { loadWorkspaceConfig } from "../app-config"
 import { MODULE_REGISTRY, findModule, type ModuleDef } from "../modules"
 import { NoticeLine } from "../notices/notice-line"
@@ -75,7 +87,7 @@ function isCommunityInstalledEntry(canonicalId: string, entry: InstalledModule):
   return !findModule(canonicalId)
 }
 
-function communityModuleDef(entry: InstalledModule): ModuleDef {
+function communityModuleDef(entry: { id: string; name?: string; description?: string }): ModuleDef {
   return {
     id: entry.id,
     labelKey: entry.name || entry.id,
@@ -106,6 +118,14 @@ export function PluginsTab({
   const { t } = useTranslation()
   const thirdPartyPluginsEnabled = useSettingsStore((s) => s.prefs.thirdPartyPluginsEnabled)
   const setPrefs = useSettingsStore((s) => s.setPrefs)
+  const developerMode = useSettingsStore((s) => s.prefs.pluginDeveloperMode)
+  const supportsDevelopment = developmentPluginsSupported()
+  const [developmentPlugins, setDevelopmentPlugins] = useState<DevelopmentPlugin[]>([])
+  const [developmentError, setDevelopmentError] = useState("")
+  const developmentById = useMemo(
+    () => new Map((developerMode ? developmentPlugins : []).map((plugin) => [plugin.id, plugin])),
+    [developerMode, developmentPlugins],
+  )
 
   const [installed, setInstalled] = useState<Set<string> | null>(null)
   const [installedVersions, setInstalledVersions] = useState<Record<string, string>>({})
@@ -135,11 +155,16 @@ export function PluginsTab({
       .filter((entry) => installed?.has(toCanonicalModuleId(entry.id)))
       .sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id))
       .map(communityModuleDef)
-    return [...official, ...community]
-  }, [communityEntries, installed, needsDownload])
+    return [
+      ...official,
+      ...community.filter(({ id }) => !developmentById.has(id)),
+      ...Array.from(developmentById.values(), communityModuleDef),
+    ]
+  }, [communityEntries, developmentById, installed, needsDownload])
 
   const selected = entries.find((plugin) => plugin.id === selectedId) ?? entries[0]
   const selectedCanonicalId = selected ? toCanonicalModuleId(selected.id) : null
+  const selectedDevelopment = developmentById.get(selectedCanonicalId ?? "")
   const selectedCommunity = selectedCanonicalId
     ? (communityEntries[selectedCanonicalId] ?? null)
     : null
@@ -163,11 +188,13 @@ export function PluginsTab({
   const labelForPlugin = useCallback(
     (plugin: ModuleDef) => {
       const canonicalId = toCanonicalModuleId(plugin.id)
+      const dev = developmentById.get(canonicalId)
+      if (dev) return dev.name
       const comm = communityEntries[canonicalId]
       if (comm) return comm.name || comm.id
       return t(plugin.labelKey)
     },
-    [communityEntries, t],
+    [communityEntries, developmentById, t],
   )
 
   const refreshStore = useCallback(async (isCancelled?: () => boolean) => {
@@ -247,7 +274,7 @@ export function PluginsTab({
   }, [communityEntries, installedVersions])
 
   useEffect(() => {
-    if (!selectedCanonicalId || !selectedEnabled) return
+    if (!selectedCanonicalId || !selectedEnabled || selectedDevelopment) return
     let active = true
     const registerSettingsResources = (
       resources: Readonly<Record<string, Record<string, unknown>>> | undefined,
@@ -275,7 +302,7 @@ export function PluginsTab({
     return () => {
       active = false
     }
-  }, [selectedCanonicalId, selectedEnabled, SelectedSettings])
+  }, [selectedCanonicalId, selectedDevelopment, selectedEnabled, SelectedSettings])
 
   useEffect(() => {
     let current = true
@@ -362,6 +389,64 @@ export function PluginsTab({
   const toggle = async (plugin: ModuleDef, enabled: boolean, rememberInPreset?: boolean) => {
     if ((await onModuleEnabledChange(plugin.id, enabled, rememberInPreset)) === false) {
       throw new Error("Plugin activation change rejected")
+    }
+  }
+
+  useEffect(() => {
+    if (!supportsDevelopment || !developerMode) return
+    let cancelled = false
+    const refresh = (id: string | null) => {
+      if (id !== null) return
+      void listDevelopmentPlugins().then(
+        ({ plugins }) => {
+          if (!cancelled) setDevelopmentPlugins(plugins)
+        },
+        () => {
+          if (!cancelled) setDevelopmentError(t("settings.plugins.developmentListFailed"))
+        },
+      )
+    }
+    const dispose = adoptAsyncDisposer(
+      onDevelopmentPluginsChanged(refresh).then((unlisten) => {
+        if (!cancelled) refresh(null)
+        return unlisten
+      }),
+      () => refresh(null),
+    )
+    return () => {
+      cancelled = true
+      dispose()
+    }
+  }, [developerMode, supportsDevelopment, t])
+
+  const toggleDeveloperMode = (enabled: boolean) =>
+    run(
+      () => setPrefs({ pluginDeveloperMode: enabled }),
+      t("settings.plugins.toggleFailed"),
+      setDevelopmentError,
+    )
+
+  const loadDevelopmentFolder = async () => {
+    setBusy(true)
+    setDevelopmentError("")
+    try {
+      const selection = await pickDevelopmentPlugin()
+      if (!selection) return
+      const { plugin, token } = selection
+      if (!(await confirm(confirmations.installCommunityPlugin(plugin)))) return
+      await connectDevelopmentPlugin(token)
+      setDevelopmentPlugins((await listDevelopmentPlugins()).plugins)
+      onSelectedChange(plugin.id)
+    } catch (failure) {
+      const code = failure instanceof DevelopmentPluginError ? failure.code : "UNKNOWN"
+      logger.warn("modules.development_plugin_connect_failed", { code })
+      setDevelopmentError(
+        code === "ALREADY_CONNECTED"
+          ? t("settings.plugins.developmentAlreadyConnected")
+          : t("settings.plugins.developmentFolderFailed"),
+      )
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -974,6 +1059,33 @@ export function PluginsTab({
             </p>
           </div>
 
+          {supportsDevelopment && (
+            <div className="space-y-2 rounded-md border border-border/70 px-2.5 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-foreground">
+                  {t("settings.plugins.developerMode")}
+                </span>
+                <Switch
+                  checked={developerMode}
+                  disabled={busy}
+                  onCheckedChange={(enabled) => void toggleDeveloperMode(enabled)}
+                  aria-label={t("settings.plugins.developerMode")}
+                />
+              </div>
+              {developerMode && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void loadDevelopmentFolder()}
+                >
+                  {t("settings.plugins.loadDevelopmentFolder")}
+                </Button>
+              )}
+              {developmentError && <NoticeLine text={developmentError} />}
+            </div>
+          )}
+
           {installed && entries.length === 0 && (
             <p className="px-1 text-xs text-muted-foreground">{t("settings.plugins.empty")}</p>
           )}
@@ -992,10 +1104,13 @@ export function PluginsTab({
           busy={busy}
           itemLabel={labelForPlugin}
           itemBadge={(plugin) =>
-            communityEntries[toCanonicalModuleId(plugin.id)]
-              ? t("settings.plugins.thirdPartyBadge")
-              : null
+            developmentById.has(toCanonicalModuleId(plugin.id))
+              ? t("settings.plugins.developmentBadge")
+              : communityEntries[toCanonicalModuleId(plugin.id)]
+                ? t("settings.plugins.thirdPartyBadge")
+                : null
           }
+          itemToggleHidden={(plugin) => developmentById.has(toCanonicalModuleId(plugin.id))}
           itemDisabled={(plugin) =>
             Boolean(communityEntries[toCanonicalModuleId(plugin.id)]) && !thirdPartyPluginsEnabled
           }
@@ -1007,148 +1122,194 @@ export function PluginsTab({
         />
       }
       details={
-        selected && (
-          <div className="space-y-4">
-            {selectedCommunity && (
-              <div className="space-y-1.5 rounded-lg border border-border p-3.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-medium text-foreground">
-                    {selectedCommunity.name || selectedCommunity.id}
-                  </h3>
-                  <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                    {t("settings.plugins.thirdPartyBadge")}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {t("settings.plugins.storeMetadata", {
-                    author: selectedCommunity.author || selectedCommunity.id,
-                    version:
-                      (selectedCanonicalId && installedVersions[selectedCanonicalId]) ||
-                      selectedCommunity.activeVersion,
-                  })}
-                </p>
-                {selectedCommunity.description && (
-                  <p className="text-xs text-muted-foreground">{selectedCommunity.description}</p>
-                )}
-                <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-muted-foreground">
-                  {selectedCommunity.source !== "builtin" && (
-                    <span>
-                      {selectedGithubRepo
-                        ? t("settings.plugins.sourceGithub", { repo: selectedGithubRepo })
-                        : t("settings.plugins.sourceZip")}
+        selectedDevelopment ? (
+          <div className="space-y-3 rounded-lg border border-border p-3.5">
+            <h3 className="text-sm font-medium text-foreground">{selectedDevelopment.name}</h3>
+            <p className="break-all text-xs text-muted-foreground">{selectedDevelopment.path}</p>
+            {installed?.has(selectedDevelopment.id) && (
+              <p className="text-xs text-muted-foreground">
+                {t("settings.plugins.developmentOverridesInstalled")}
+              </p>
+            )}
+            {!thirdPartyPluginsEnabled && (
+              <p className="text-xs text-muted-foreground">
+                {t("settings.plugins.thirdPartyOffTitle")}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !thirdPartyPluginsEnabled}
+                onClick={() =>
+                  void run(
+                    () => reloadDevelopmentPlugin(selectedDevelopment.id),
+                    t("settings.plugins.developmentReloadFailed"),
+                  )
+                }
+              >
+                {t("settings.plugins.reloadDevelopment")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await disconnectDevelopmentPlugin(selectedDevelopment.id)
+                    setDevelopmentPlugins((await listDevelopmentPlugins()).plugins)
+                  }, t("settings.plugins.developmentDisconnectFailed"))
+                }
+              >
+                {t("settings.plugins.disconnectDevelopment")}
+              </Button>
+            </div>
+            {error && <NoticeLine text={error} />}
+          </div>
+        ) : (
+          selected && (
+            <div className="space-y-4">
+              {selectedCommunity && (
+                <div className="space-y-1.5 rounded-lg border border-border p-3.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-medium text-foreground">
+                      {selectedCommunity.name || selectedCommunity.id}
+                    </h3>
+                    <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      {t("settings.plugins.thirdPartyBadge")}
                     </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("settings.plugins.storeMetadata", {
+                      author: selectedCommunity.author || selectedCommunity.id,
+                      version:
+                        (selectedCanonicalId && installedVersions[selectedCanonicalId]) ||
+                        selectedCommunity.activeVersion,
+                    })}
+                  </p>
+                  {selectedCommunity.description && (
+                    <p className="text-xs text-muted-foreground">{selectedCommunity.description}</p>
                   )}
-                  {selectedCommunity.authorUrl && (
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
-                      onClick={() => void openWebAddress(selectedCommunity.authorUrl!)}
-                    >
-                      {t("settings.plugins.authorLink")}
-                      <ExternalLink className="size-3" />
-                    </button>
+                  <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-muted-foreground">
+                    {selectedCommunity.source !== "builtin" && (
+                      <span>
+                        {selectedGithubRepo
+                          ? t("settings.plugins.sourceGithub", { repo: selectedGithubRepo })
+                          : t("settings.plugins.sourceZip")}
+                      </span>
+                    )}
+                    {selectedCommunity.authorUrl && (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-primary hover:underline"
+                        onClick={() => void openWebAddress(selectedCommunity.authorUrl!)}
+                      >
+                        {t("settings.plugins.authorLink")}
+                        <ExternalLink className="size-3" />
+                      </button>
+                    )}
+                  </div>
+                  {selectedGithubUpdate && selectedCanonicalId && (
+                    <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
+                      <span className="text-xs text-foreground">
+                        {t("settings.plugins.updateAvailable", {
+                          version: selectedGithubUpdate.version,
+                        })}
+                      </span>
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          void updateCommunityFromGithub(
+                            selectedCanonicalId,
+                            selectedGithubUpdate.repo,
+                            selectedGithubUpdate.version,
+                          )
+                        }
+                      >
+                        <RefreshCw className="size-3.5" />
+                        {t(
+                          updatingId === selectedCanonicalId
+                            ? "settings.plugins.updating"
+                            : "settings.plugins.update",
+                        )}
+                      </Button>
+                    </div>
                   )}
                 </div>
-                {selectedGithubUpdate && selectedCanonicalId && (
-                  <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
-                    <span className="text-xs text-foreground">
-                      {t("settings.plugins.updateAvailable", {
-                        version: selectedGithubUpdate.version,
-                      })}
-                    </span>
+              )}
+
+              {selectedNeedsDownload ? (
+                <div className="space-y-4 rounded-lg border border-dashed border-border px-5 py-8 text-center">
+                  <p className="text-[13px] font-medium text-foreground">
+                    {t("settings.plugins.needsDownloadTitle", { name: labelForPlugin(selected) })}
+                  </p>
+                  <p className="mx-auto max-w-md text-[11px] leading-5 text-muted-foreground">
+                    {t("settings.plugins.needsDownloadDescription")}
+                  </p>
+                  <div className="flex justify-center">
                     <Button
                       size="sm"
                       disabled={busy}
-                      onClick={() =>
-                        void updateCommunityFromGithub(
-                          selectedCanonicalId,
-                          selectedGithubUpdate.repo,
-                          selectedGithubUpdate.version,
-                        )
-                      }
+                      onClick={() => void install(selected.id, setError)}
                     >
-                      <RefreshCw className="size-3.5" />
+                      <Download className="size-3.5" />
                       {t(
-                        updatingId === selectedCanonicalId
-                          ? "settings.plugins.updating"
-                          : "settings.plugins.update",
+                        installingId === selectedCanonicalId
+                          ? "settings.plugins.downloading"
+                          : "settings.plugins.download",
                       )}
                     </Button>
                   </div>
-                )}
-              </div>
-            )}
-
-            {selectedNeedsDownload ? (
-              <div className="space-y-4 rounded-lg border border-dashed border-border px-5 py-8 text-center">
-                <p className="text-[13px] font-medium text-foreground">
-                  {t("settings.plugins.needsDownloadTitle", { name: labelForPlugin(selected) })}
-                </p>
-                <p className="mx-auto max-w-md text-[11px] leading-5 text-muted-foreground">
-                  {t("settings.plugins.needsDownloadDescription")}
-                </p>
-                <div className="flex justify-center">
-                  <Button
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => void install(selected.id, setError)}
-                  >
-                    <Download className="size-3.5" />
-                    {t(
-                      installingId === selectedCanonicalId
-                        ? "settings.plugins.downloading"
-                        : "settings.plugins.download",
-                    )}
-                  </Button>
                 </div>
-              </div>
-            ) : selectedCommunity && !thirdPartyPluginsEnabled ? (
-              <div className="space-y-3 rounded-lg border border-dashed border-border px-5 py-7 text-center">
-                <p className="text-[13px] font-medium text-foreground">
-                  {t("settings.plugins.thirdPartyOffTitle")}
-                </p>
-                <p className="mx-auto max-w-md text-[11px] leading-5 text-muted-foreground">
-                  {t("settings.plugins.thirdPartyOffDescription")}
-                </p>
-                <div className="flex justify-center">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => void toggleThirdPartyGlobal(true)}
-                  >
-                    {t("settings.plugins.enableThirdPartyAction")}
-                  </Button>
+              ) : selectedCommunity && !thirdPartyPluginsEnabled ? (
+                <div className="space-y-3 rounded-lg border border-dashed border-border px-5 py-7 text-center">
+                  <p className="text-[13px] font-medium text-foreground">
+                    {t("settings.plugins.thirdPartyOffTitle")}
+                  </p>
+                  <p className="mx-auto max-w-md text-[11px] leading-5 text-muted-foreground">
+                    {t("settings.plugins.thirdPartyOffDescription")}
+                  </p>
+                  <div className="flex justify-center">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void toggleThirdPartyGlobal(true)}
+                    >
+                      {t("settings.plugins.enableThirdPartyAction")}
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ) : selectedEnabled ? (
-              SelectedSettings ? (
-                <SelectedSettings />
-              ) : selectedCommunity ? (
+              ) : selectedEnabled ? (
+                SelectedSettings ? (
+                  <SelectedSettings />
+                ) : selectedCommunity ? (
+                  <ModuleMessage
+                    title={t("settings.plugins.communityEnabledTitle")}
+                    description={t("settings.plugins.communityEnabledDescription")}
+                  />
+                ) : null
+              ) : (
                 <ModuleMessage
-                  title={t("settings.plugins.communityEnabledTitle")}
-                  description={t("settings.plugins.communityEnabledDescription")}
+                  title={t("settings.plugins.disabledTitle")}
+                  description={t("settings.plugins.disabledDescription")}
                 />
-              ) : null
-            ) : (
-              <ModuleMessage
-                title={t("settings.plugins.disabledTitle")}
-                description={t("settings.plugins.disabledDescription")}
-              />
-            )}
+              )}
 
-            {(!selectedCommunity || selectedCommunity.source !== "builtin") && (
-              <Button
-                variant="destructive"
-                size="sm"
-                disabled={busy}
-                onClick={() => void remove(selected)}
-              >
-                {t("settings.plugins.remove")}
-              </Button>
-            )}
-            {error && <NoticeLine text={error} />}
-          </div>
+              {(!selectedCommunity || selectedCommunity.source !== "builtin") && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void remove(selected)}
+                >
+                  {t("settings.plugins.remove")}
+                </Button>
+              )}
+              {error && <NoticeLine text={error} />}
+            </div>
+          )
         )
       }
     />

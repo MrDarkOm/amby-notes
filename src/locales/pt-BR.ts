@@ -446,6 +446,22 @@ export const ptBR = {
         "O Amby baixa manifest.json, main.js e, se disponível, styles.css da versão compatível mais recente.",
       checkAndInstall: "Instalar",
       checking: "Verificando…",
+      developerMode: "Modo de desenvolvedor",
+      loadDevelopmentFolder: "Carregar pasta do plugin…",
+      developmentBadge: "Desenvolvimento",
+      reloadDevelopment: "Recarregar",
+      disconnectDevelopment: "Desconectar",
+      developmentOverridesInstalled:
+        "Esta pasta tem prioridade sobre o plugin instalado. Desconecte-a para voltar a usar a versão instalada.",
+      developmentFolderFailed:
+        "Não foi possível carregar a pasta do plugin. Verifique o manifesto e os arquivos compilados e selecione a pasta novamente.",
+      developmentAlreadyConnected:
+        "Esta pasta ou um plugin com este ID já está conectado. Desconecte-o antes de conectá-lo de novo.",
+      developmentListFailed:
+        "Não foi possível ler as pastas de plugins conectadas. Abra esta página novamente.",
+      developmentReloadFailed: "Não foi possível recarregar o plugin. Tente novamente.",
+      developmentDisconnectFailed:
+        "Não foi possível desconectar a pasta do plugin. Tente novamente.",
       thirdPartyBadge: "De terceiros",
       thirdPartySwitch: "Plugins de terceiros",
       thirdPartySwitchHint:
@@ -2105,6 +2121,8 @@ export const ptBR = {
         title: "A chave antiga continuou no chaveiro",
         line: "A conexão foi excluída; você pode remover a chave do chaveiro manualmente.",
       },
+      pluginDevelopmentFailedLine:
+        "Seus arquivos estão intactos. Recompile o plugin ou recarregue-o nas configurações de plugins.",
       pluginFailed: {
         title: "Não foi possível carregar o plugin “{{name}}”",
         line: "Seus arquivos estão intactos. Tente reinstalar o plugin em Configurações → Plugins.",

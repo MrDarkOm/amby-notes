@@ -434,6 +434,21 @@ export const en = {
         "Amby downloads manifest.json, main.js, and optional styles.css from the newest compatible release.",
       checkAndInstall: "Install",
       checking: "Checking…",
+      developerMode: "Developer mode",
+      loadDevelopmentFolder: "Load plugin folder…",
+      developmentBadge: "Development",
+      reloadDevelopment: "Reload",
+      disconnectDevelopment: "Disconnect",
+      developmentOverridesInstalled:
+        "This folder takes precedence over the installed plugin. Disconnect it to use the installed version again.",
+      developmentFolderFailed:
+        "Could not load the plugin folder. Check the manifest and build output, then choose the folder again.",
+      developmentAlreadyConnected:
+        "A folder or plugin with this ID is already connected. Disconnect it before connecting again.",
+      developmentListFailed:
+        "Could not read the connected plugin folders. Reopen this page to try again.",
+      developmentReloadFailed: "Could not reload the plugin. Try again.",
+      developmentDisconnectFailed: "Could not disconnect the plugin folder. Try again.",
       thirdPartyBadge: "Third-party",
       thirdPartySwitch: "Third-party plugins",
       thirdPartySwitchHint:
@@ -2054,6 +2069,8 @@ export const en = {
         title: "The old key stayed in the keychain",
         line: "The connection is deleted; you can remove the key from the keychain by hand.",
       },
+      pluginDevelopmentFailedLine:
+        "Your files are intact. Rebuild the plugin or use Reload in Settings → Plugins.",
       pluginFailed: {
         title: "Could not load plugin “{{name}}”",
         line: "Your files are intact. Try reinstalling the plugin in Settings → Plugins.",
