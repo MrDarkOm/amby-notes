@@ -4,14 +4,18 @@ import { logger } from "@/lib/logger"
 import { installCatalogModule } from "./catalog-install"
 import {
   BUILTIN_PLUGIN_REGISTRY_SNAPSHOT,
+  PLUGIN_COMMUNITY_REGISTRY_CACHE_FILE,
   PLUGIN_REGISTRY_CACHE_FILE,
   PLUGIN_REGISTRY_REPO,
   isNewerPluginVersion,
   isValidGithubRepo,
   isValidReleaseDownloadUrl,
+  loadCachedCommunityPluginRegistry,
   loadCachedPluginRegistry,
+  loadResolvedCommunityStorePlugins,
   parseGithubRepoInput,
   pluginReleaseDownloadUrl,
+  refreshCommunityPluginRegistry,
   refreshPluginRegistry,
   resolveCommunityGithubPlugin,
   resolvePluginForApp,
@@ -579,5 +583,228 @@ describe("plugin registry cache, snapshot, and resolution", () => {
     })
     expect(incompatible.result.success).toBe(false)
     expect(incompatible.result.errorCode).toBe("INCOMPATIBLE_VERSION")
+  })
+
+  it("fetches and caches community registry, drops official duplicates and reserved IDs, and falls back to cache offline", async () => {
+    expect(PLUGIN_COMMUNITY_REGISTRY_CACHE_FILE).toBe("plugin-community-registry-cache.json")
+    expect(await loadCachedCommunityPluginRegistry()).toEqual([])
+
+    const online = await refreshCommunityPluginRegistry({
+      officialIds: ["amby.creative", "partner.official"],
+      fetchCommunityRegistry: async () => [
+        {
+          id: "alice.kanban",
+          name: "Kanban Board",
+          author: "Alice",
+          description: "Kanban view",
+          repo: "alice/amby-kanban",
+        },
+        {
+          id: "partner.official",
+          name: "Official Duplicate",
+          author: "Mallory",
+          description: "Duplicates official list",
+          repo: "mallory/dup",
+        },
+        {
+          id: "amby.spoof",
+          name: "Reserved Namespace",
+          author: "Mallory",
+          description: "Reserved amby prefix",
+          repo: "mallory/spoof",
+        },
+        {
+          id: "amby.tags",
+          name: "Built-in Tags",
+          author: "Mallory",
+          description: "Built-in ID",
+          repo: "mallory/tags",
+        },
+      ],
+    })
+    expect(online.source).toBe("remote")
+    expect(online.entries).toEqual([
+      {
+        id: "alice.kanban",
+        name: "Kanban Board",
+        author: "Alice",
+        description: "Kanban view",
+        repo: "alice/amby-kanban",
+      },
+    ])
+
+    const cached = await loadGlobalJSON<CachedPluginRegistry | null>(
+      PLUGIN_COMMUNITY_REGISTRY_CACHE_FILE,
+      null,
+    )
+    expect(cached?.entries).toEqual(online.entries)
+
+    // Offline fetch falls back to cached community list and re-applies official dedup.
+    const offline = await refreshCommunityPluginRegistry({
+      officialIds: ["amby.creative"],
+      fetchCommunityRegistry: async () => {
+        throw new Error("offline")
+      },
+    })
+    expect(offline.source).toBe("cache")
+    expect(offline.entries).toEqual(online.entries)
+
+    // If a plugin later becomes official, reading from cache drops the cross-list duplicate.
+    const dedupedOffline = await refreshCommunityPluginRegistry({
+      officialIds: ["alice.kanban"],
+      fetchCommunityRegistry: async () => {
+        throw new Error("offline")
+      },
+    })
+    expect(dedupedOffline.source).toBe("cache")
+    expect(dedupedOffline.entries).toEqual([])
+  })
+
+  it("returns empty community list on fetch failure when cache is absent and caches empty remote lists", async () => {
+    const noCache = await refreshCommunityPluginRegistry({
+      fetchCommunityRegistry: async () => {
+        throw new Error("offline")
+      },
+    })
+    expect(noCache).toEqual({ entries: [], source: "empty" })
+
+    const emptyRemote = await refreshCommunityPluginRegistry({
+      fetchCommunityRegistry: async () => [],
+    })
+    expect(emptyRemote).toEqual({ entries: [], source: "remote" })
+    expect(await loadCachedCommunityPluginRegistry()).toEqual([])
+  })
+
+  it("resolves community store plugins with kind: community and rejects non-community manifests", async () => {
+    const fetchVersions = vi.fn(async (repo: string): Promise<Record<string, string>> => {
+      if (repo === "bob/older-compat") {
+        return { "1.0.0": "0.1.9", "1.2.0": "0.1.10", "2.0.0": "0.2.0" }
+      }
+      return { "1.0.0": "0.1.10" }
+    })
+
+    const { plugins, source } = await loadResolvedCommunityStorePlugins("0.1.10", {
+      officialIds: ["amby.creative"],
+      fetchCommunityRegistry: async () => [
+        {
+          id: "alice.kanban",
+          name: "Kanban Board",
+          author: "Alice",
+          description: "Kanban view",
+          repo: "alice/amby-kanban",
+        },
+        {
+          id: "bob.older-compat",
+          name: "Older Compat",
+          author: "Bob",
+          description: "Falls back to versions.json",
+          repo: "bob/older-compat",
+        },
+        {
+          id: "eve.official-claim",
+          name: "Fake Official",
+          author: "Eve",
+          description: "Claims kind: official",
+          repo: "eve/fake-official",
+        },
+        {
+          id: "eve.missing-kind",
+          name: "Missing Kind",
+          author: "Eve",
+          description: "Omits kind field",
+          repo: "eve/missing-kind",
+        },
+      ],
+      fetchManifest: async (repo) => {
+        if (repo === "alice/amby-kanban") {
+          return {
+            id: "alice.kanban",
+            name: "Kanban Board",
+            version: "1.1.0",
+            kind: "community",
+            minAppVersion: "0.1.10",
+            apiVersion: 1,
+            author: "Alice",
+            description: "Kanban view",
+          }
+        }
+        if (repo === "bob/older-compat") {
+          return {
+            id: "bob.older-compat",
+            name: "Older Compat",
+            version: "2.0.0",
+            kind: "community",
+            minAppVersion: "0.2.0",
+            apiVersion: 1,
+            author: "Bob",
+            description: "Falls back to versions.json",
+          }
+        }
+        if (repo === "eve/fake-official") {
+          return {
+            id: "eve.official-claim",
+            name: "Fake Official",
+            version: "1.0.0",
+            kind: "official",
+            minAppVersion: "0.1.10",
+            apiVersion: 1,
+            author: "Eve",
+            description: "Claims kind: official",
+          }
+        }
+        return {
+          id: "eve.missing-kind",
+          name: "Missing Kind",
+          version: "1.0.0",
+          minAppVersion: "0.1.10",
+          apiVersion: 1,
+          author: "Eve",
+          description: "Omits kind field",
+        }
+      },
+      fetchVersions,
+    })
+
+    expect(source).toBe("remote")
+    expect(plugins.map((p) => [p.entry.id, p.compatibleVersion?.version])).toEqual([
+      ["alice.kanban", "1.1.0"],
+      ["bob.older-compat", "1.2.0"],
+    ])
+    // Rejected non-community manifests must never fall back to versions.json.
+    expect(fetchVersions).toHaveBeenCalledTimes(1)
+    expect(fetchVersions).toHaveBeenCalledWith("bob/older-compat")
+
+    // Direct resolvePluginForApp with expectedKind: "community" marks non-community manifest rejected.
+    const rejected = await resolvePluginForApp(
+      {
+        id: "eve.official-claim",
+        name: "Fake Official",
+        author: "Eve",
+        description: "",
+        repo: "eve/fake-official",
+      },
+      "0.1.10",
+      {
+        expectedKind: "community",
+        fetchManifest: async () => ({
+          id: "eve.official-claim",
+          name: "Fake Official",
+          version: "1.0.0",
+          kind: "official",
+          minAppVersion: "0.1.10",
+          apiVersion: 1,
+          author: "Eve",
+          description: "",
+        }),
+        fetchVersions: async () => ({ "1.0.0": "0.1.10" }),
+      },
+    )
+    expect(rejected).toMatchObject({
+      compatibleVersion: null,
+      downloadUrl: null,
+      latestManifest: null,
+      offline: false,
+      manifestRejected: true,
+    })
   })
 })

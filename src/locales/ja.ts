@@ -396,6 +396,12 @@ export const ja = {
       store: "プラグインストア",
       storeDescription: "利用可能なプラグイン",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "公式",
+      storeTabCommunity: "コミュニティ",
+      storeCommunityEmptyTitle: "コミュニティプラグインはまだありません",
+      storeCommunityEmptyDescription:
+        "コミュニティレジストリに公開されたサードパーティ製プラグインがここに表示されます。",
+      storeCommunitySubmitLink: "プラグインの公開方法",
       empty: "プラグインがインストールされていません。",
       install: "インストール",
       installing: "インストール中…",

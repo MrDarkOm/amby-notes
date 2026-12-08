@@ -389,6 +389,12 @@ export const en = {
       store: "Plugin Store",
       storeDescription: "Available plugins",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "Official",
+      storeTabCommunity: "Community",
+      storeCommunityEmptyTitle: "No community plugins yet",
+      storeCommunityEmptyDescription:
+        "Third-party plugins published to the community registry will appear here.",
+      storeCommunitySubmitLink: "How to submit a plugin",
       empty: "No plugins installed.",
       install: "Install",
       installing: "Installing…",

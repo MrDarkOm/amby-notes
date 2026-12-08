@@ -398,6 +398,12 @@ export const pl = {
       store: "Sklep z wtyczkami",
       storeDescription: "Dostępne wtyczki",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "Oficjalne",
+      storeTabCommunity: "Społeczność",
+      storeCommunityEmptyTitle: "Brak wtyczek społeczności",
+      storeCommunityEmptyDescription:
+        "Wtyczki zewnętrzne opublikowane w rejestrze społeczności pojawią się tutaj.",
+      storeCommunitySubmitLink: "Jak zgłosić wtyczkę",
       empty: "Brak zainstalowanych wtyczek.",
       install: "Zainstaluj",
       installing: "Instalowanie…",

@@ -31,10 +31,12 @@ pub const TRUSTED_OFFICIAL_RENDERER_MODULES: &[&str] = &["amby.creative"];
 /// `src/lib/modules/package-manager/validator.ts`.
 pub const PLUGIN_API_VERSION: u32 = 1;
 
-/// Official plugin registry GitHub repository (`owner/name`) and fixed HTTPS URL.
+/// Official plugin registry GitHub repository (`owner/name`) and fixed HTTPS URLs.
 pub const PLUGIN_REGISTRY_REPO: &str = "MrDarkOm/AmbyNotes-Plugins";
 pub const PLUGIN_REGISTRY_URL: &str =
     "https://raw.githubusercontent.com/MrDarkOm/AmbyNotes-Plugins/HEAD/plugins.json";
+pub const PLUGIN_COMMUNITY_REGISTRY_URL: &str =
+    "https://raw.githubusercontent.com/MrDarkOm/AmbyNotes-Plugins/HEAD/community-plugins.json";
 const MAX_REGISTRY_BYTES: usize = 2 * 1024 * 1024;
 const MAX_PLUGIN_META_BYTES: usize = 512 * 1024;
 const METADATA_FETCH_TIMEOUT_SECS: u64 = 15;
@@ -143,6 +145,8 @@ pub struct PluginRepoManifest {
     pub id: String,
     pub name: String,
     pub version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
     #[serde(rename = "minAppVersion")]
     pub min_app_version: String,
     #[serde(
@@ -1092,6 +1096,19 @@ fn parse_plugin_registry_json(bytes: &[u8]) -> Result<Vec<PluginRegistryEntry>, 
     Ok(entries)
 }
 
+fn parse_community_plugin_registry_json(bytes: &[u8]) -> Result<Vec<PluginRegistryEntry>, String> {
+    let entries = parse_plugin_registry_json(bytes)?;
+    for entry in &entries {
+        if is_reserved_community_id(&entry.id) {
+            return Err(format!(
+                "Community registry entry {} uses a reserved Amby id",
+                entry.id
+            ));
+        }
+    }
+    Ok(entries)
+}
+
 fn parse_plugin_repo_manifest_json(bytes: &[u8]) -> Result<PluginRepoManifest, String> {
     let manifest: PluginRepoManifest =
         serde_json::from_slice(bytes).map_err(|e| format!("Invalid plugin manifest JSON: {e}"))?;
@@ -1128,7 +1145,26 @@ fn parse_plugin_versions_json(bytes: &[u8]) -> Result<BTreeMap<String, String>, 
     Ok(versions)
 }
 
-async fn fetch_allowed_json_bytes(url: reqwest::Url, limit: usize) -> Result<Vec<u8>, String> {
+fn check_metadata_response_status(
+    status: reqwest::StatusCode,
+    allow_not_found: bool,
+) -> Result<bool, String> {
+    if allow_not_found && status == reqwest::StatusCode::NOT_FOUND {
+        return Ok(false);
+    }
+    if !status.is_success() {
+        return Err(format!(
+            "Plugin metadata request failed with HTTP status {status}"
+        ));
+    }
+    Ok(true)
+}
+
+async fn fetch_allowed_json_bytes_with(
+    url: reqwest::Url,
+    limit: usize,
+    allow_not_found: bool,
+) -> Result<Option<Vec<u8>>, String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(METADATA_FETCH_TIMEOUT_SECS))
         .connect_timeout(std::time::Duration::from_secs(
@@ -1146,11 +1182,8 @@ async fn fetch_allowed_json_bytes(url: reqwest::Url, limit: usize) -> Result<Vec
         .await
         .map_err(|e| format!("Network error while fetching plugin metadata: {e}"))?;
 
-    if !response.status().is_success() {
-        return Err(format!(
-            "Plugin metadata request failed with HTTP status {}",
-            response.status()
-        ));
+    if !check_metadata_response_status(response.status(), allow_not_found)? {
+        return Ok(None);
     }
 
     if response
@@ -1160,7 +1193,15 @@ async fn fetch_allowed_json_bytes(url: reqwest::Url, limit: usize) -> Result<Vec
         return Err(METADATA_TOO_LARGE.to_string());
     }
 
-    read_body_limited_with_error(&mut ResponseChunks(response), limit, METADATA_TOO_LARGE).await
+    read_body_limited_with_error(&mut ResponseChunks(response), limit, METADATA_TOO_LARGE)
+        .await
+        .map(Some)
+}
+
+async fn fetch_allowed_json_bytes(url: reqwest::Url, limit: usize) -> Result<Vec<u8>, String> {
+    fetch_allowed_json_bytes_with(url, limit, false)
+        .await?
+        .ok_or_else(|| "Plugin metadata request returned no content".to_string())
 }
 
 pub async fn fetch_plugin_registry() -> Result<Vec<PluginRegistryEntry>, String> {
@@ -1168,6 +1209,26 @@ pub async fn fetch_plugin_registry() -> Result<Vec<PluginRegistryEntry>, String>
         .map_err(|e| format!("Invalid registry URL: {e}"))?;
     let bytes = fetch_allowed_json_bytes(url, MAX_REGISTRY_BYTES).await?;
     parse_plugin_registry_json(&bytes)
+}
+
+#[cfg(test)]
+fn decode_community_registry_response(
+    status: reqwest::StatusCode,
+    bytes: &[u8],
+) -> Result<Vec<PluginRegistryEntry>, String> {
+    if !check_metadata_response_status(status, true)? {
+        return Ok(Vec::new());
+    }
+    parse_community_plugin_registry_json(bytes)
+}
+
+pub async fn fetch_community_plugin_registry() -> Result<Vec<PluginRegistryEntry>, String> {
+    let url = reqwest::Url::parse(PLUGIN_COMMUNITY_REGISTRY_URL)
+        .map_err(|e| format!("Invalid community registry URL: {e}"))?;
+    match fetch_allowed_json_bytes_with(url, MAX_REGISTRY_BYTES, true).await? {
+        None => Ok(Vec::new()),
+        Some(bytes) => parse_community_plugin_registry_json(&bytes),
+    }
 }
 
 pub async fn fetch_plugin_manifest(repo: String) -> Result<PluginRepoManifest, String> {
@@ -4082,6 +4143,88 @@ mod tests {
             Some("0.1.10-beta.1")
         );
         assert!(parse_plugin_versions_json(br#"{"not-semver":"0.1.10"}"#).is_err());
+    }
+
+    #[test]
+    fn community_registry_treats_404_as_empty_and_rejects_reserved_or_invalid_ids() {
+        assert_eq!(
+            PLUGIN_COMMUNITY_REGISTRY_URL,
+            "https://raw.githubusercontent.com/MrDarkOm/AmbyNotes-Plugins/HEAD/community-plugins.json"
+        );
+
+        // Missing file (404) is a valid empty community list, not an error.
+        let missing = decode_community_registry_response(reqwest::StatusCode::NOT_FOUND, b"404")
+            .expect("404 should return an empty list");
+        assert!(missing.is_empty());
+
+        // Non-404 HTTP errors still fail.
+        assert!(decode_community_registry_response(
+            reqwest::StatusCode::INTERNAL_SERVER_ERROR,
+            b"err"
+        )
+        .is_err());
+        assert!(check_metadata_response_status(reqwest::StatusCode::NOT_FOUND, false).is_err());
+
+        // Valid community entries parse cleanly and tolerate unknown fields.
+        let valid_bytes = br#"[
+            {
+                "id": "alice.kanban",
+                "name": "Kanban Board",
+                "author": "Alice",
+                "description": "Simple kanban view",
+                "repo": "alice/amby-kanban",
+                "extraField": 123
+            }
+        ]"#;
+        let entries = decode_community_registry_response(reqwest::StatusCode::OK, valid_bytes)
+            .expect("valid community entries");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].id, "alice.kanban");
+        assert_eq!(entries[0].repo, "alice/amby-kanban");
+
+        // Built-in IDs, short built-in IDs, and amby.* namespace are rejected.
+        for bad_id in [
+            "amby.tags",
+            "tags",
+            "amby.sync",
+            "amby.creative",
+            "amby.custom",
+            "AMBY.custom",
+            "amby",
+            "../evil",
+        ] {
+            let payload = format!(
+                r#"[{{"id":"{bad_id}","name":"Bad","author":"Mallory","description":"","repo":"mallory/bad"}}]"#
+            );
+            assert!(
+                parse_community_plugin_registry_json(payload.as_bytes()).is_err(),
+                "expected community registry to reject id {bad_id}"
+            );
+        }
+
+        // Duplicate IDs, empty name, or bad repo are rejected.
+        assert!(parse_community_plugin_registry_json(
+            br#"[
+                {"id":"alice.one","name":"One","author":"Alice","description":"","repo":"alice/one"},
+                {"id":"alice.one","name":"One Dup","author":"Alice","description":"","repo":"alice/one-2"}
+            ]"#
+        )
+        .is_err());
+        assert!(parse_community_plugin_registry_json(
+            br#"[{"id":"alice.one","name":"   ","author":"Alice","description":"","repo":"alice/one"}]"#
+        )
+        .is_err());
+        assert!(parse_community_plugin_registry_json(
+            br#"[{"id":"alice.one","name":"One","author":"Alice","description":"","repo":"../evil"}]"#
+        )
+        .is_err());
+
+        // Repo manifest preserves optional kind ("community" / "official" / omitted).
+        let comm_manifest = parse_plugin_repo_manifest_json(
+            br#"{"id":"alice.kanban","name":"Kanban","version":"1.0.0","kind":"community","minAppVersion":"0.1.10","apiVersion":1,"author":"Alice","description":"Board"}"#,
+        )
+        .unwrap();
+        assert_eq!(comm_manifest.kind.as_deref(), Some("community"));
     }
 
     #[test]

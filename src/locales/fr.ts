@@ -406,6 +406,12 @@ export const fr = {
       store: "Boutique d’extensions",
       storeDescription: "Extensions disponibles",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "Officielles",
+      storeTabCommunity: "Communauté",
+      storeCommunityEmptyTitle: "Aucune extension de la communauté pour le moment",
+      storeCommunityEmptyDescription:
+        "Les extensions tierces publiées dans le registre de la communauté apparaîtront ici.",
+      storeCommunitySubmitLink: "Comment proposer une extension",
       empty: "Aucune extension installée.",
       install: "Installer",
       installing: "Installation…",

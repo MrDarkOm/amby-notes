@@ -401,6 +401,12 @@ export const ptBR = {
       store: "Loja de plugins",
       storeDescription: "Plugins disponíveis",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "Oficiais",
+      storeTabCommunity: "Comunidade",
+      storeCommunityEmptyTitle: "Nenhum plugin da comunidade ainda",
+      storeCommunityEmptyDescription:
+        "Plugins de terceiros publicados no registro da comunidade aparecerão aqui.",
+      storeCommunitySubmitLink: "Como enviar um plugin",
       empty: "Nenhum plugin instalado.",
       install: "Instalar",
       installing: "Instalando…",

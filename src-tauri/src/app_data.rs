@@ -105,6 +105,7 @@ const APP_DATA_FILES: &[&str] = &[
     "modules.json",
     "module-catalog.json",
     "plugin-registry-cache.json",
+    "plugin-community-registry-cache.json",
 ];
 
 /// Names the renderer may use inside `.amby/` (`app-config.ts`, `graph-layout-store.ts`,
@@ -526,6 +527,8 @@ mod tests {
             "module-catalog.json",
             "plugin-registry-cache.json",
             "plugin-registry-cache.json.corrupt-1700000000000.json",
+            "plugin-community-registry-cache.json",
+            "plugin-community-registry-cache.json.corrupt-1700000000000.json",
             "settings.json.corrupt-1700000000000.json",
             "notice-journal/0123456789abcdef.json",
         ] {
@@ -566,6 +569,10 @@ mod tests {
             (
                 include_str!("../../src/lib/modules/package-manager/registry.ts"),
                 "PLUGIN_REGISTRY_CACHE_FILE",
+            ),
+            (
+                include_str!("../../src/lib/modules/package-manager/registry.ts"),
+                "PLUGIN_COMMUNITY_REGISTRY_CACHE_FILE",
             ),
         ] {
             let prefix = format!("export const {constant} = \"");
