@@ -50,6 +50,9 @@ The protocol is appendix Б of the plan (decisions П1–П41). The suite starts
 always use their own server in the process. Stage report with the red run, the implementation and the
 mutation run: `sync-e2-report.md` (local archive).
 
+Bearer authentication (П5) accepts any ASCII casing of the scheme and one or more spaces before the
+token. The HTTP regression test lives in [conformance/tests/auth.rs](conformance/tests/auth.rs).
+
 Inside [server/src/](server/src/lib.rs):
 
 | File                                            | Owns                                                                                                                  |

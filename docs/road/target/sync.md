@@ -77,13 +77,6 @@ Item 1 is done by the owner; it does not block items 2 and 3 — the rules and t
    will not have copies of vaults. Hetzner "Omlet", domain and HTTPS
    through Caddy, data on a separate volume, only ports 80 and 443 open, backups.
 
-## Open protocol questions
-
-- **П5 (authorization).** Should the server accept case-insensitive Bearer scheme names and one or
-  more separating spaces for HTTP interoperability? `authenticate` requires the literal prefix
-  `Bearer ` and rejects alternate casing or spacing with `401 unauthorized`.
-  [Server authentication](../../../sync/server/src/http/util.rs), [RFC 9110 §11.1–11.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-11.1).
-
 ## Properties (appendix З): loose ends
 
 - Manual check on two computers — item 1 above. On 6 November it found two bugs, fixed in the branch (З.13 of the plan, З64–З66): groups did not get into sync (the `VaultFs` walk did not enter `.amby/properties`) and the panel did not re-read properties after other people's changes. Repeat the check: an appearance edit on one computer reaches `state.db`, the server and is visible in the other's open panel. The repeat check on 6 November: groups sync within seconds, but the sync notices owner was not connected to the app (З67) — fixed; look with your own eyes at the notices about a conflict, a deleted and a returned note, which were not shown at all before.
