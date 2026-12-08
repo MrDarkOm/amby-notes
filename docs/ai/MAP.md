@@ -18,7 +18,7 @@ This is an ownership index of the working code, not a feature-completion claim.
 | Excalidraw scenes, embedded notes                              | [Sketch](../../src/components/workspace/sketch/MAP.md)                                                       |
 | IPC, storage contracts, web fallback                           | [Storage](../../src/lib/storage/MAP.md)                                                                      |
 | Module lifecycle, capabilities, profiles, package installation | [Modules](../../src/lib/modules/MAP.md)                                                                      |
-| Plugin API package for plugin authors (`@amby/plugin-api`)     | [Plugin API](../../packages/plugin-api/README.md), host side in [Modules](../../src/lib/modules/MAP.md)      |
+| Plugin API package for plugin authors (amby plugin-api)        | [Plugin API](../../packages/plugin-api/README.md), host side in [Modules](../../src/lib/modules/MAP.md)      |
 | AI client, updater, diagnostics, recovery helpers              | [Shared services](../../src/lib/MAP.md)                                                                      |
 | Themes, CSS, icons, localization                               | [Appearance](../../src/themes/MAP.md)                                                                        |
 | Vault I/O, IDs, indexing, links, bundles, history, trash       | [Rust core](../../crates/amby-core/src/MAP.md)                                                               |
