@@ -31,7 +31,7 @@ import type { DatabaseViewChoice } from "./database-view-picker-model"
 import { viewLabel, type LinkedView } from "./linked-block"
 
 const ROW =
-  "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+  "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
 
 /** The picker in a popover: the shortcut's "which database, shown how" choice. */
 export function PickerPopover({

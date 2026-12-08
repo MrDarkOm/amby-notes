@@ -388,7 +388,7 @@ export function AttachMenu({
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={t("ai.attach.searchNotes")}
                   aria-label={t("ai.attach.searchNotes")}
-                  className="h-6 w-full min-w-0 rounded-md bg-transparent pl-6 pr-5 text-xs text-foreground outline-none placeholder:text-muted-foreground"
+                  className="h-6 w-full min-w-0 rounded-md bg-transparent pl-6 pr-5 text-xs text-foreground outline-hidden placeholder:text-muted-foreground"
                 />
                 {query && (
                   <button

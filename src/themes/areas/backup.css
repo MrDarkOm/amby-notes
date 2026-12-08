@@ -1,0 +1,99 @@
+.backup-panel {
+  container-type: inline-size;
+  padding: 12px 0;
+  display: grid;
+  gap: 12px;
+}
+.backup-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.backup-intro > p,
+.backup-caption {
+  font-size: 12px;
+  line-height: 1.65;
+  color: hsl(var(--muted-foreground));
+}
+.backup-list {
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  overflow: hidden;
+}
+/* Text first at full width, the actions on their own line under it: side by side the buttons
+   squeezed the title into a narrow column. */
+.backup-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 8px;
+  padding: 12px;
+}
+.backup-row + .backup-row {
+  border-top: 1px solid hsl(var(--border));
+}
+.backup-symbol {
+  padding-top: 2px;
+  color: hsl(var(--muted-foreground));
+  flex-shrink: 0;
+}
+.backup-row-text {
+  min-width: 0;
+}
+.backup-row-text h4 {
+  font-size: 12px;
+  font-weight: 500;
+}
+.backup-row-text p {
+  margin-top: 3px;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+.backup-condition {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+}
+.backup-condition[data-state="verified"] {
+  color: var(--editor-text-green);
+}
+.backup-condition[data-state="damaged"],
+.backup-condition[data-state="missing"] {
+  color: hsl(var(--destructive));
+}
+.backup-actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  /* Ghost buttons carry their own inset: line their text up with the row's text. */
+  margin-left: -8px;
+}
+.backup-actions button {
+  font-size: 11px;
+}
+.backup-result {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  background: hsl(var(--muted) / 0.35);
+  font-size: 12px;
+}
+.backup-result p {
+  color: hsl(var(--muted-foreground));
+  line-height: 1.65;
+}
+.backup-result code {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  user-select: text;
+}
+.backup-result > button {
+  justify-self: start;
+}

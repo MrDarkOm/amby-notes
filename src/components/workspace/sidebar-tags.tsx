@@ -41,7 +41,7 @@ function readTagSort(): TagSort {
 }
 
 const rowClassName =
-  "amby-density-inline-padding-left amby-tree-row flex w-full items-center gap-1.5 rounded py-1 pr-[23px] text-left text-[13px] hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+  "amby-density-inline-padding-left amby-tree-row flex w-full items-center gap-1.5 rounded py-1 pr-[23px] text-left text-[13px] hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
 
 interface SidebarTagsProps {
   items: TreeItem[]

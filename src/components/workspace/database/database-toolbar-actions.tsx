@@ -168,7 +168,7 @@ export function DatabaseToolbarActions({
               <div className="ml-2 inline-flex items-stretch">
                 <Button
                   size="sm"
-                  className="h-8 rounded-l-md rounded-r-none bg-primary px-3 text-xs text-primary-foreground shadow-sm hover:bg-primary/90"
+                  className="h-8 rounded-l-md rounded-r-none bg-primary px-3 text-xs text-primary-foreground shadow-xs hover:bg-primary/90"
                   disabled={isDatabaseLocked || vaultGeneration === null}
                   onClick={() => openRowDialog({ kind: "default" })}
                 >
@@ -179,7 +179,7 @@ export function DatabaseToolbarActions({
                   <DropdownMenuTrigger asChild>
                     <Button
                       size="icon-sm"
-                      className="h-8 w-8 rounded-l-none rounded-r-md border-l border-primary-foreground/25 bg-primary text-primary-foreground shadow-sm hover:bg-primary/90"
+                      className="h-8 w-8 rounded-l-none rounded-r-md border-l border-primary-foreground/25 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
                       disabled={isDatabaseLocked || vaultGeneration === null}
                       aria-label={t("databaseWorkspace.chooseTemplate")}
                       title={t("databaseWorkspace.chooseTemplate")}
@@ -226,7 +226,7 @@ export function DatabaseToolbarActions({
       </PopoverAnchor>
       <PopoverContent
         align="end"
-        className="w-[28rem] max-w-[calc(100vw-2rem)] p-3"
+        className="w-md max-w-[calc(100vw-2rem)] p-3"
         aria-label={queryPanel === "sort" ? t("databaseSort.title") : t("databaseFilter.title")}
       >
         {queryPanel === "filter" && (

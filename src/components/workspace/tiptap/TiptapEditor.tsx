@@ -317,7 +317,7 @@ export function TiptapEditor({
 
   const headingHints = React.useContext(HeadingHintsContext)
   const editor = useEditor({
-    // The base rules are in themes/prosemirror-base.css: the same on every system.
+    // The base rules are in themes/base/prosemirror-base.css: the same on every system.
     injectCSS: false,
     editable,
     extensions,
@@ -947,7 +947,7 @@ export function TiptapEditor({
         createPortal(
           <button
             type="button"
-            className="fixed z-[85] flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-foreground shadow-lg hover:bg-accent"
+            className="fixed z-85 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-foreground shadow-lg hover:bg-accent"
             style={{ left: inlineUnlink.left, top: inlineUnlink.top }}
             onPointerEnter={keepInlineUnlinkOpen}
             onPointerLeave={closeInlineUnlinkSoon}

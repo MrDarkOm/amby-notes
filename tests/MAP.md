@@ -50,6 +50,15 @@ one retry and the traces of failed cases kept as an artifact. `asset-csp.spec.ts
 asset URLs and checks that unrelated image hosts remain blocked. The browser
 suite does not cover the native window, the Rust side or the system webview's own painting.
 
+Visual regression suite: `npm run test:visual` runs [screens.spec.ts](visual/screens.spec.ts)
+in WebKit against the same production browser build. It captures the workspace,
+file tree, menus, Settings, Quick Open and help in four appearance variants.
+Create the local baseline with `npm run test:visual -- --update-snapshots` on the
+reference commit. The PNGs live in the ignored `tests/visual/__screenshots__/` (runtime)
+directory. Run `npm run test:visual` without the flag to compare against them.
+The ordinary browser suite only discovers specs in `tests/e2e/`. CI does not run
+the visual suite.
+
 Native contract in CI (TOOL-08): the "Native contract (macOS, experimental)" job of
 [verify.yml](../.github/workflows/verify.yml) runs `npm run test:storage:live` on `macos-latest`,
 only for pushes to `dev` and manual runs (not pull requests), with `continue-on-error: true` and

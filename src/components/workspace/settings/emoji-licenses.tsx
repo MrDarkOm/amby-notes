@@ -32,7 +32,7 @@ export function EmojiLicenses() {
               <summary className="cursor-pointer text-foreground hover:text-foreground/80">
                 {file}
               </summary>
-              <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border p-3 text-[11px] text-muted-foreground">
+              <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md border border-border p-3 text-[11px] text-muted-foreground">
                 {text}
               </pre>
             </details>

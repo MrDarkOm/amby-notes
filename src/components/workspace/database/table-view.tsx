@@ -637,7 +637,7 @@ export function TableView({
         aria-rowcount={tableRows.length}
         aria-colcount={visibleProperties.length + 3}
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-x-auto overflow-y-auto rounded-xl outline-none amby-table-scroll"
+        className="min-h-0 flex-1 overflow-x-auto overflow-y-auto rounded-xl outline-hidden amby-table-scroll"
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
       >
@@ -645,13 +645,13 @@ export function TableView({
           <div
             ref={headerRef}
             role="row"
-            className="sticky top-0 z-10 grid border-b border-border bg-[var(--note-surface)] text-xs font-medium text-muted-foreground"
+            className="sticky top-0 z-10 grid border-b border-border bg-(--note-surface) text-xs font-medium text-muted-foreground"
             style={{ gridTemplateColumns, ...tableWidthStyle }}
           >
             <div
               role="columnheader"
               className={cn(
-                "relative flex h-full min-w-0 items-center justify-start bg-[var(--note-surface)] p-0 text-left",
+                "relative flex h-full min-w-0 items-center justify-start bg-(--note-surface) p-0 text-left",
                 hasFrozenColumns && "sticky left-0 z-20",
                 frozenColumnKey === "title" && "database-frozen-edge",
               )}
@@ -721,7 +721,7 @@ export function TableView({
                   key={property.propertyId}
                   role="columnheader"
                   className={cn(
-                    "relative flex h-full min-w-0 items-center bg-[var(--note-surface)] p-0",
+                    "relative flex h-full min-w-0 items-center bg-(--note-surface) p-0",
                     frozen && "sticky z-20",
                     frozenColumnKey === property.propertyId && "database-frozen-edge",
                   )}
@@ -986,7 +986,7 @@ export function TableView({
                       className={cn(
                         "group relative flex items-center justify-start truncate border-r border-border/60 px-2 text-left font-medium",
                         hasFrozenColumns &&
-                          "sticky left-0 z-10 bg-[var(--database-row-bg,var(--note-surface))]",
+                          "sticky left-0 z-10 bg-(--database-row-bg,var(--note-surface))",
                         frozenColumnKey === "title" && "database-frozen-edge",
                       )}
                     >
@@ -1016,8 +1016,8 @@ export function TableView({
                           <motion.button
                             type="button"
                             className={cn(
-                              "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-[var(--note-surface)] text-muted-foreground opacity-0 shadow-sm group-hover:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                              isRowOpenInPeek && "!opacity-100 bg-accent/80 text-foreground",
+                              "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-(--note-surface) text-muted-foreground opacity-0 shadow-xs group-hover:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
+                              isRowOpenInPeek && "opacity-100! bg-accent/80 text-foreground",
                             )}
                             // Shown at once on hover, never faded: a fading button over the
                             // title is a layer, and Windows thins the title's text while it fades.
@@ -1066,7 +1066,7 @@ export function TableView({
                           data-property-id={property.propertyId}
                           className={cn(
                             "h-full min-w-0 border-r border-border/60",
-                            frozen && "sticky z-10 bg-[var(--database-row-bg,var(--note-surface))]",
+                            frozen && "sticky z-10 bg-(--database-row-bg,var(--note-surface))",
                             frozenColumnKey === property.propertyId && "database-frozen-edge",
                           )}
                           style={

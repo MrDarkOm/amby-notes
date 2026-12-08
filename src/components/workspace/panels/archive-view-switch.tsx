@@ -39,7 +39,7 @@ export function ArchiveViewSwitch({
             className={cn(
               "flex size-6 cursor-pointer items-center justify-center rounded-md select-none",
               active
-                ? "border border-border/80 bg-[var(--note-surface)] text-foreground shadow-xs"
+                ? "border border-border/80 bg-(--note-surface) text-foreground shadow-xs"
                 : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
             )}
           >

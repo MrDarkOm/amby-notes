@@ -820,7 +820,7 @@ export function ModulesTab({
               value={newPresetName}
               onChange={(e) => setNewPresetName(e.target.value)}
               placeholder={t("settings.modules.newPresetDefaultName")}
-              className="h-8 w-full rounded-md border border-border bg-card px-2.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-8 w-full rounded-md border border-border bg-card px-2.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-hidden focus:ring-1 focus:ring-ring"
               autoFocus
               onKeyDown={(e) => {
                 if (isEnterKey(e)) void handleCreateNewPreset()
@@ -871,7 +871,7 @@ export function ModulesTab({
               type="text"
               value={renamePresetName}
               onChange={(e) => setRenamePresetName(e.target.value)}
-              className="h-8 w-full rounded-md border border-border bg-card px-2.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-8 w-full rounded-md border border-border bg-card px-2.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-hidden focus:ring-1 focus:ring-ring"
               autoFocus
               onKeyDown={(e) => {
                 if (isEnterKey(e)) void handleSaveRenamePreset()

@@ -641,7 +641,7 @@ export function DatabaseWorkspace({
 
   if (catalogStatus === "ready" && !database) {
     return (
-      <section className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-[var(--note-surface)] p-8 text-center text-muted-foreground">
+      <section className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-(--note-surface) p-8 text-center text-muted-foreground">
         <Database className="size-10 stroke-1 text-muted-foreground/60" />
         <p className="text-sm font-medium">{t("databaseWorkspace.notFound")}</p>
       </section>
@@ -661,13 +661,13 @@ export function DatabaseWorkspace({
     <OptionActionsProvider value={optionActions}>
       <section
         ref={sectionRef}
-        className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-[var(--note-surface)] text-foreground"
+        className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-(--note-surface) text-foreground"
       >
         {/* Hidden measuring container to determine unconstrained width of all view tabs */}
         <div
           ref={viewsMeasureRef}
           aria-hidden="true"
-          className="pointer-events-none invisible absolute -left-[9999px] top-0 flex items-center gap-1"
+          className="pointer-events-none invisible absolute left-[-9999px] top-0 flex items-center gap-1"
         >
           {database?.views.map((view) => {
             const viewDisplayMode = viewDisplayModes[`${databaseId}:${view.viewId}`] ?? "both"
@@ -696,7 +696,7 @@ export function DatabaseWorkspace({
         </div>
         <div
           // The left padding leaves room for the row grips that hang beside the table.
-          className="mx-auto flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pl-[4.5rem] pr-3 sm:pr-8 lg:pr-12"
+          className="mx-auto flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pl-18 pr-3 sm:pr-8 lg:pr-12"
           style={{ maxWidth: EDITOR_CONTENT_WIDTH[contentWidth] }}
         >
           {!hideHeader && (

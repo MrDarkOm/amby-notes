@@ -72,8 +72,10 @@ export function ArchivePreview({
     >
       <DialogContent className="flex max-h-[85vh] min-h-0 flex-col sm:max-w-3xl">
         <div className="min-w-0 pr-8">
-          <DialogTitle className="break-words">{title}</DialogTitle>
-          <DialogDescription className="mt-2 break-words">{entry.originalPath}</DialogDescription>
+          <DialogTitle className="wrap-break-word">{title}</DialogTitle>
+          <DialogDescription className="mt-2 wrap-break-word">
+            {entry.originalPath}
+          </DialogDescription>
           <p className="mt-1 text-xs text-muted-foreground">{t("archivePanel.previewReadOnly")}</p>
         </div>
         {path && (
@@ -127,7 +129,7 @@ export function ArchivePreview({
                     ) : (
                       <FileText className="size-4 shrink-0 text-muted-foreground" />
                     )}
-                    <span className="min-w-0 break-words">{child.name}</span>
+                    <span className="min-w-0 wrap-break-word">{child.name}</span>
                   </button>
                 ))}
               </div>

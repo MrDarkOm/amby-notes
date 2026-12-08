@@ -9,7 +9,7 @@ import { reportOperationError } from "@/lib/operation-errors"
 import { isEnterKey } from "@/lib/keyboard"
 
 const ITEM =
-  "flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] outline-none hover:bg-accent focus-visible:bg-accent disabled:opacity-50"
+  "flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] outline-hidden hover:bg-accent focus-visible:bg-accent disabled:opacity-50"
 
 interface OptionEditMenuProps {
   draft: OptionDraft
@@ -53,7 +53,7 @@ export function OptionEditMenu({ draft, status, onChange, onRemove, onDone }: Op
         maxLength={80}
         aria-label={t("databaseOptions.name")}
         placeholder={t("databaseOptions.namePlaceholder")}
-        className="mb-1 h-9 w-full rounded-md border border-border bg-muted/40 px-2.5 text-[13px] font-medium outline-none focus:border-ring focus:bg-background"
+        className="mb-1 h-9 w-full rounded-md border border-border bg-muted/40 px-2.5 text-[13px] font-medium outline-hidden focus:border-ring focus:bg-background"
         onFocus={(event) => event.currentTarget.select()}
         onChange={(event) => setName(event.target.value)}
         onBlur={() => void commitName()}

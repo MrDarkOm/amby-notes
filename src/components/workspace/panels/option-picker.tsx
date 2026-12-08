@@ -137,7 +137,7 @@ export function OptionPicker({
             create()
           }
         }}
-        className="h-7 min-w-0 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
+        className="h-7 min-w-0 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-hidden focus:ring-1 focus:ring-ring"
       />
       <div data-testid="option-list" className="grid gap-0.5">
         {text ? (

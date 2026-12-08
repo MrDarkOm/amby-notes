@@ -33,7 +33,7 @@ export function StarterPicker({ selectedId, onSelect, className }: StarterPicker
             aria-checked={isSelected}
             onClick={() => onSelect(starter.id)}
             className={cn(
-              "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
               isSelected
                 ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary"
                 : "border-border bg-card text-muted-foreground hover:bg-accent/40",

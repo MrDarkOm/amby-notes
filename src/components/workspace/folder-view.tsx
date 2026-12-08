@@ -90,7 +90,7 @@ export function FolderView({
     // The same panel as a note, so the selected tab joins its surface.
     <div
       className={cn(
-        "amby-workspace-surface relative mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]",
+        "amby-workspace-surface relative mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-(--note-surface)",
         !isFocusMode && "mb-2",
       )}
       style={{ boxShadow: "var(--note-surface-shadow)" }}
@@ -102,7 +102,7 @@ export function FolderView({
               <div ref={iconTriggerRef} className="relative mb-3 w-fit">
                 <motion.button
                   type="button"
-                  className="flex size-12 items-center justify-center rounded-2xl bg-accent text-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="flex size-12 items-center justify-center rounded-2xl bg-accent text-foreground focus:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                   whileTap={{ scale: 0.96 }}
                   transition={motionTransitions.default}
                   title={t("docEditor.changeIcon")}
@@ -188,7 +188,7 @@ export function FolderView({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("folderView.search")}
-              className="amby-inset-icon-input h-10 w-full rounded-xl border border-border bg-card pl-10 pr-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring/40"
+              className="amby-inset-icon-input h-10 w-full rounded-xl border border-border bg-card pl-10 pr-4 text-sm text-foreground outline-hidden placeholder:text-muted-foreground focus:ring-1 focus:ring-ring/40"
             />
           </div>
 

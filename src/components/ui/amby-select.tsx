@@ -118,7 +118,7 @@ export function AmbySelect({
       tabIndex={-1}
       onClick={() => pick(option.value)}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] outline-none focus-visible:bg-accent hover:bg-accent disabled:pointer-events-none disabled:opacity-50",
+        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] outline-hidden focus-visible:bg-accent hover:bg-accent disabled:pointer-events-none disabled:opacity-50",
         isActive && "bg-primary/10 font-medium",
       )}
     >
@@ -152,7 +152,7 @@ export function AmbySelect({
           disabled={disabled}
           title={title ?? active?.label}
           className={cn(
-            "flex w-full min-w-0 items-center justify-between gap-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60",
+            "flex w-full min-w-0 items-center justify-between gap-1.5 text-left outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60",
             size === "sm" ? "h-7 text-xs" : "h-8 text-[13px]",
             variant === "field"
               ? "rounded-lg border border-input bg-background px-2.5 hover:border-foreground/30"
@@ -243,7 +243,7 @@ export function AmbySelect({
                   setOpen(false)
                   action.onSelect()
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:bg-accent"
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] outline-hidden hover:bg-accent focus-visible:bg-accent"
               >
                 {action.icon && (
                   <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">

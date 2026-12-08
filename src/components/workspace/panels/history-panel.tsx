@@ -219,9 +219,9 @@ function HistoryContents({
                     aria-label={t("historyPanel.viewVersion", {
                       date: `${dateFormat.format(entry.createdAtMs)}, ${timeFormat.format(entry.createdAtMs)}`,
                     })}
-                    className="group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                   >
-                    <span className="absolute -left-[13px] top-[19px] size-2 rounded-full border-2 border-border bg-[var(--note-surface)]" />
+                    <span className="absolute left-[-13px] top-[19px] size-2 rounded-full border-2 border-border bg-(--note-surface)" />
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
                         <span className="font-medium tabular-nums">
@@ -231,7 +231,7 @@ function HistoryContents({
                           {formatHistorySize(entry.sizeBytes, locale)}
                         </span>
                       </p>
-                      <p className="mt-1 whitespace-normal break-words text-[11px] leading-4 text-muted-foreground [overflow-wrap:anywhere]">
+                      <p className="mt-1 whitespace-normal text-[11px] leading-4 text-muted-foreground wrap-anywhere">
                         {t(historyReasonKey(entry.reason))}
                       </p>
                       {onServerBySnapshot.has(entry.id) && (
@@ -269,7 +269,7 @@ function HistoryContents({
                   aria-label={t("historyPanel.viewVersion", {
                     date: `${dateFormat.format(version.committedMs)}, ${timeFormat.format(version.committedMs)}`,
                   })}
-                  className="group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
@@ -317,7 +317,7 @@ function HistoryContents({
         )}
       </div>
       <footer className="flex shrink-0 items-center gap-1 border-t bg-muted/20 px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">
-        <p className="min-w-0 flex-1 break-words">
+        <p className="min-w-0 flex-1 wrap-break-word">
           {t("historyPanel.storageVersions", { count: history.stats.snapshotCount })} ·{" "}
           {t("historyPanel.storageNotes", { count: history.stats.noteCount })}
           <br />

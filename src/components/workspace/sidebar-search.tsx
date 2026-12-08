@@ -328,13 +328,13 @@ export function SidebarSearch({
           </span>
           {result.path && (
             // The folder gives way before the name does.
-            <span className="min-w-[3rem] shrink-[4] truncate text-[11px] text-muted-foreground">
+            <span className="min-w-12 shrink-4 truncate text-[11px] text-muted-foreground">
               {result.path}
             </span>
           )}
         </div>
         {result.snippet && (
-          <p className="line-clamp-2 w-full pl-6 text-[11px] leading-snug text-primary/70 [overflow-wrap:anywhere]">
+          <p className="line-clamp-2 w-full pl-6 text-[11px] leading-snug text-primary/70 wrap-anywhere">
             {result.matchType === "tag" ? result.snippet : highlight(result.snippet, nameQuery)}
           </p>
         )}
@@ -400,7 +400,7 @@ export function SidebarSearch({
               ? t("search.scopedPlaceholder", { name: activeScope.name })
               : t("search.placeholder")
           }
-          className="min-w-0 flex-1 bg-transparent text-[18px] text-foreground placeholder:text-muted-foreground outline-none"
+          className="min-w-0 flex-1 bg-transparent text-[18px] text-foreground placeholder:text-muted-foreground outline-hidden"
         />
         {query && (
           <button
@@ -419,7 +419,7 @@ export function SidebarSearch({
 
       {/* Filters: what to look for, and where. */}
       <div className="flex h-9 shrink-0 items-center gap-1 border-t border-border px-3">
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scrollbar-none">
           {kinds.map((k) => (
             <button
               key={k}

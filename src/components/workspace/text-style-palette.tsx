@@ -27,7 +27,7 @@ function ColorButton({
     <motion.button
       type="button"
       title={title}
-      className="size-5 rounded border border-border focus:outline-none focus:ring-1 focus:ring-foreground/30"
+      className="size-5 rounded border border-border focus:outline-hidden focus:ring-1 focus:ring-foreground/30"
       whileTap={{ scale: 0.94 }}
       transition={motionTransitions.fast}
       style={{ backgroundColor: color }}

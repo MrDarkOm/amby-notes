@@ -83,7 +83,7 @@ export function DatabaseSettingsToggle({
         </PopoverAnchor>
         <PopoverContent
           align="end"
-          className="w-[28rem] max-w-[calc(100vw-2rem)] p-3"
+          className="w-md max-w-[calc(100vw-2rem)] p-3"
           aria-label={queryPanel === "sort" ? t("databaseSort.title") : t("databaseFilter.title")}
         >
           {queryPanel === "filter" && (

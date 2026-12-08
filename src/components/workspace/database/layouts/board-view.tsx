@@ -179,7 +179,7 @@ export function BoardView({
         createPortal(
           <motion.div
             aria-hidden="true"
-            className="pointer-events-none fixed left-0 top-0 z-[200] rounded-xl border border-primary/50 bg-card px-3 py-2.5 text-xs shadow-2xl"
+            className="pointer-events-none fixed left-0 top-0 z-200 rounded-xl border border-primary/50 bg-card px-3 py-2.5 text-xs shadow-2xl"
             initial={{ scale: 1, rotate: 0 }}
             animate={{ scale: 1.04, rotate: 2 }}
             transition={motionTransition(cardSpring)}
@@ -410,7 +410,7 @@ function BoardLane({
             type="button"
             onClick={() => onCreateCard(laneKey)}
             // A quiet dashed card right under the last card, in the lane's own colour.
-            className="mt-1 flex h-10 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-muted-foreground outline-none hover:bg-background/60 focus-visible:ring-1 focus-visible:ring-ring"
+            className="mt-1 flex h-10 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-muted-foreground outline-hidden hover:bg-background/60 focus-visible:ring-1 focus-visible:ring-ring"
             style={
               tint
                 ? { color: tint, borderColor: `color-mix(in srgb, ${tint} 45%, transparent)` }

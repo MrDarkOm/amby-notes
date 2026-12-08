@@ -360,7 +360,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
                   title={t("sync.account.rowActions")}
                   aria-label={t("sync.account.rowActions")}
                   disabled={deleting}
-                  className="flex size-6 shrink-0 items-center justify-center rounded outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                  className="flex size-6 shrink-0 items-center justify-center rounded outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
                 >
                   <MoreHorizontal className="size-3.5 text-muted-foreground" />
                 </button>

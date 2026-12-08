@@ -35,8 +35,8 @@ const SIDES: Array<{ side: "top" | "right" | "bottom" | "left"; pos: Position }>
 
 export function SideHandles({ visible }: { visible: boolean }) {
   const base = cn(
-    "!size-2.5 !rounded-full !border-2 !border-background !bg-muted-foreground",
-    visible ? "!opacity-100" : "!opacity-0 pointer-events-none",
+    "size-2.5! rounded-full! border-2! border-background! bg-muted-foreground!",
+    visible ? "opacity-100!" : "opacity-0! pointer-events-none",
   )
   return (
     <>
@@ -79,8 +79,8 @@ export function TextNode({ id, data, selected }: NodeProps) {
         minWidth={140}
         minHeight={80}
         isVisible={!isLocked && !!selected}
-        lineClassName="!border-primary/60"
-        handleClassName="!size-2.5 !bg-primary !border-background !rounded-full"
+        lineClassName="border-primary/60!"
+        handleClassName="size-2.5! bg-primary! border-background! rounded-full!"
       />
       <SideHandles visible={!isLocked && (hover || !!selected || !!connectorMode)} />
       {editing ? (
@@ -88,7 +88,7 @@ export function TextNode({ id, data, selected }: NodeProps) {
           autoFocus
           value={d.text ?? ""}
           placeholder={t("canvas.textPlaceholder")}
-          className="nodrag nowheel h-full w-full resize-none bg-transparent p-3 text-sm text-foreground outline-none placeholder:text-muted-foreground font-sans leading-relaxed"
+          className="nodrag nowheel h-full w-full resize-none bg-transparent p-3 text-sm text-foreground outline-hidden placeholder:text-muted-foreground font-sans leading-relaxed"
           onChange={(e) => updateNodeData(id, { text: e.target.value })}
           onBlur={() => setEditing(false)}
           onKeyDown={(e) => {
@@ -218,8 +218,8 @@ export function FileNode({ data, selected }: NodeProps) {
         minWidth={160}
         minHeight={100}
         isVisible={!isLocked && !!selected}
-        lineClassName="!border-primary/60"
-        handleClassName="!size-2.5 !bg-primary !border-background !rounded-full"
+        lineClassName="border-primary/60!"
+        handleClassName="size-2.5! bg-primary! border-background! rounded-full!"
       />
       <SideHandles visible={!isLocked && (hover || !!selected || !!connectorMode)} />
 
@@ -341,8 +341,8 @@ export function UnknownNode({ data, selected }: NodeProps) {
         minWidth={140}
         minHeight={80}
         isVisible={!isLocked && !!selected}
-        lineClassName="!border-primary/60"
-        handleClassName="!size-2.5 !bg-primary !border-background !rounded-full"
+        lineClassName="border-primary/60!"
+        handleClassName="size-2.5! bg-primary! border-background! rounded-full!"
       />
       <div className="text-sm font-medium text-foreground">
         {t("canvas.unknownNodeTitle", { type: d.originalType })}
@@ -387,7 +387,7 @@ export function GroupNode({ id, data, selected }: NodeProps) {
         minHeight={140}
         isVisible={!isLocked && !!selected}
         color={customAccent ?? undefined}
-        handleClassName="!size-2.5 !border-background !rounded-full"
+        handleClassName="size-2.5! border-background! rounded-full!"
       />
       <SideHandles visible={!isLocked && (hover || !!selected || !!connectorMode)} />
 
@@ -397,7 +397,7 @@ export function GroupNode({ id, data, selected }: NodeProps) {
             autoFocus
             value={d.label ?? ""}
             placeholder={t("canvas.groupPlaceholder")}
-            className="nodrag rounded bg-background/90 px-2 py-0.5 text-xs font-medium text-foreground outline-none ring-1 ring-ring"
+            className="nodrag rounded bg-background/90 px-2 py-0.5 text-xs font-medium text-foreground outline-hidden ring-1 ring-ring"
             onChange={(e) => updateNodeData(id, { label: e.target.value })}
             onBlur={() => setEditing(false)}
             onKeyDown={(e) => {

@@ -228,7 +228,7 @@ export const TreeNode = React.memo(
           onClick={(e) => e.stopPropagation()}
           aria-invalid={hintText ? true : undefined}
           aria-describedby={hintText ? `rename-hint-${item.id}` : undefined}
-          className="w-full min-w-0 bg-transparent p-0 text-[13px] text-foreground outline-none selection:bg-primary/25"
+          className="w-full min-w-0 bg-transparent p-0 text-[13px] text-foreground outline-hidden selection:bg-primary/25"
         />
         {hintText && (
           <RenameHint
@@ -620,11 +620,11 @@ export const TreeNode = React.memo(
     )
 
     const buttonCls = cn(
-      "amby-density-inline-padding-left amby-tree-row flex w-full items-center gap-1.5 rounded pl-0 py-1 pr-[23px] text-left text-[13px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+      "amby-density-inline-padding-left amby-tree-row flex w-full items-center gap-1.5 rounded pl-0 py-1 pr-[23px] text-left text-[13px] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
       // Hover stays a step lighter than selection, so a hovered row never reads as selected.
       isSelected ? "bg-accent" : "hover:bg-accent/60",
       isEditing &&
-        "relative bg-background outline outline-1 -outline-offset-1 outline-primary/60 hover:bg-background",
+        "relative bg-background outline-solid outline-1 -outline-offset-1 outline-primary/60 hover:bg-background",
       isDragSource && "opacity-40",
     )
     const selectedAttr = isSelected ? { "data-tree-selected": "true" } : {}
@@ -634,7 +634,7 @@ export const TreeNode = React.memo(
         <TreeItemIcon item={item} className={mainIconClassName} />
         <button
           type="button"
-          className="amby-tree-folder-toggle absolute inset-0 z-10 flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="amby-tree-folder-toggle absolute inset-0 z-10 flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
           aria-label={isOpen ? t("tree.collapse") : t("tree.expand")}
           title={isOpen ? t("tree.collapse") : t("tree.expand")}
           onPointerDown={(event) => event.stopPropagation()}

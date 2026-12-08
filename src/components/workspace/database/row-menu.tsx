@@ -53,7 +53,7 @@ export interface RowMenuModel {
 type Page = "main" | "open" | "move" | "properties" | "icon"
 
 const ITEM =
-  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-none hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50"
+  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-hidden hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50"
 
 interface RowGrabProps {
   row: DatabaseRow
@@ -117,7 +117,7 @@ export function RowGrab({
             data-no-drag=""
             style={{ touchAction: "none" }}
             className={cn(
-              "flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground/70 outline-none hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring",
+              "flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground/70 outline-hidden hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring",
               reorderEnabled ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
               open && "bg-accent text-foreground",
               faded && !open && "opacity-0",
@@ -387,7 +387,7 @@ function PageShell({
           type="button"
           aria-label={t("databaseRowMenu.back")}
           title={t("databaseRowMenu.back")}
-          className="flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex size-6 items-center justify-center rounded-md text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
           onClick={onBack}
         >
           <ChevronLeft className="size-4" />
@@ -442,7 +442,7 @@ function RowHeader({
           type="button"
           aria-label={t("databaseCard.changeIcon")}
           title={t("databaseCard.changeIcon")}
-          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-muted/40 outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-muted/40 outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
           onClick={onPickIcon}
         >
           <PageIcon noteId={row.noteId} />
@@ -455,7 +455,7 @@ function RowHeader({
           aria-describedby={hintText ? "row-menu-rename-hint" : undefined}
           aria-label={t("databaseRowMenu.name")}
           placeholder={t("databaseRowMenu.name")}
-          className="h-8 min-w-0 flex-1 rounded-md border border-border bg-muted/40 px-2.5 text-[13px] font-medium outline-none hover:bg-muted/70 focus:border-ring focus:bg-background disabled:opacity-70"
+          className="h-8 min-w-0 flex-1 rounded-md border border-border bg-muted/40 px-2.5 text-[13px] font-medium outline-hidden hover:bg-muted/70 focus:border-ring focus:bg-background disabled:opacity-70"
           onChange={(event) => setName(event.target.value)}
           onBlur={commit}
           onKeyDown={(event) => {
@@ -526,7 +526,7 @@ function MovePage({
           value={query}
           placeholder={t("databaseRowMenu.searchDatabases")}
           aria-label={t("databaseRowMenu.searchDatabases")}
-          className="amby-inset-icon-input h-8 w-full rounded-md border border-border bg-transparent pl-8 pr-2 text-[13px] outline-none focus:border-ring"
+          className="amby-inset-icon-input h-8 w-full rounded-md border border-border bg-transparent pl-8 pr-2 text-[13px] outline-hidden focus:border-ring"
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>

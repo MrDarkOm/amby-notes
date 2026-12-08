@@ -5,7 +5,7 @@
 import React from "react"
 import ReactDOM from "react-dom/client"
 import "@/lib/i18n"
-import "@/themes/app.css"
+import "@/themes/index.css"
 import { DesktopAdapter } from "../../src/lib/storage/desktop-adapter"
 import { joinStoragePath } from "../../src/lib/storage/storage-path"
 import { SettingsDialog } from "@/components/workspace/settings-dialog"

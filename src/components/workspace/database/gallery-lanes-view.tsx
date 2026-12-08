@@ -213,7 +213,7 @@ export function GalleryLanesView({
                       onClick={() => {
                         void Promise.resolve(onCreateCard(lane.key)).finally(() => board.reload())
                       }}
-                      className="flex min-h-[5.5rem] items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-none hover:bg-accent/30 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                      className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-hidden hover:bg-accent/30 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       <Plus className="size-4" />
                       {t("databaseWorkspace.newPage")}

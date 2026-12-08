@@ -126,14 +126,14 @@ export function VaultManager({
                         if (e.key === "Escape") setRenamingId(null)
                         e.stopPropagation()
                       }}
-                      className="min-w-0 flex-1 rounded bg-accent px-1.5 py-0.5 text-[13px] text-foreground outline-none ring-1 ring-ring"
+                      className="min-w-0 flex-1 rounded bg-accent px-1.5 py-0.5 text-[13px] text-foreground outline-hidden ring-1 ring-ring"
                     />
                   ) : (
                     <button
                       type="button"
                       title={vault.path}
                       onClick={() => onSelect(vault.path)}
-                      className="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:bg-accent/70"
+                      className="min-w-0 flex-1 rounded-md text-left outline-hidden focus-visible:bg-accent/70"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <span className="truncate text-[13px] text-foreground">{vault.name}</span>
@@ -154,7 +154,7 @@ export function VaultManager({
                         type="button"
                         title={t("vaultPicker.actions")}
                         aria-label={t("vaultPicker.actions")}
-                        className="flex size-6 shrink-0 items-center justify-center rounded outline-none hover:bg-background/60 focus-visible:ring-1 focus-visible:ring-ring"
+                        className="flex size-6 shrink-0 items-center justify-center rounded outline-hidden hover:bg-background/60 focus-visible:ring-1 focus-visible:ring-ring"
                       >
                         <MoreHorizontal className="size-3.5 text-muted-foreground" />
                       </button>
@@ -212,7 +212,7 @@ export function VaultManager({
       <button
         type="button"
         onClick={onOpenVault}
-        className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
       >
         <FolderOpen className="size-4" />
         {t("vaultPicker.choose")}

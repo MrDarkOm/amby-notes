@@ -46,7 +46,7 @@ export function CanvasMinimapPanel({
       </button>
       <div className="overflow-hidden rounded-lg border border-border/60">
         <MiniMap
-          className="!relative !inset-auto !m-0 !border-none !bg-card"
+          className="relative! inset-auto! m-0! border-none! bg-card!"
           maskColor={maskColor}
           nodeColor={nodeColor}
           pannable

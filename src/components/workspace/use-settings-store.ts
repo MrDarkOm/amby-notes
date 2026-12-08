@@ -143,7 +143,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
 
 /**
  * Hydrates the settings store once, then reflects preferences onto the DOM:
- * theme (next-themes), accent (data-accent → CSS vars in themes/app.css), font size
+ * theme (next-themes), accent (data-accent → CSS vars in themes/tokens/color.css), font size
  * (--app-font-scale / --editor-font-size), density (data-density) and i18n language. Must be
  * mounted inside ThemeProvider. Returns whether hydration has completed.
  */

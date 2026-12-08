@@ -15,7 +15,7 @@ react-i18next 18, `@xyflow/react` 13, and `specta` 2.0.0-rc.28 / `tauri-specta` 
 
 | Package                          | Experiment result | Data risk | Decision                                      |
 | -------------------------------- | ----------------- | --------- | --------------------------------------------- |
-| tailwindcss 4                    | worked, 155 files | none      | take as a separate PR after checking screens  |
+| tailwindcss 4                    | done, 4.3.5 in `dev` | none      | merged 2026-12-08 after the owner's check     |
 | rusqlite 0.41 + sha2 0.11        | worked, ~20 lines | medium    | take together, with a check on a copy         |
 | hkdf 0.13, hmac 0.13, argon2 0.6 | worked, 1 line    | high      | take after checking against vectors           |
 | chacha20poly1305 0.11            | did not work      | high      | do not take: the `stream` feature was removed |
@@ -27,8 +27,8 @@ react-i18next 18, `@xyflow/react` 13, and `specta` 2.0.0-rc.28 / `tauri-specta` 
 ## Decisions of 8 December 2026
 
 - **Tailwind 4.3** moves first, as the base of the [design system](../design-system.md) (stage 1), before
-  stable 0.1.10 (owner, 2026-12-08). No Tailwind 3 rewrites of the 4-only classes in `ui/` in the meantime. It lets host utilities sit in layers ordered before plugin layers, which fixes
-  plugin styling. A 4.3.5 test build still emits the older-WebKit fallbacks (an `@property` defaults block and
+  stable 0.1.10 (owner, 2026-12-08). Merged into `dev` on 2026-12-08 after screenshot comparison and the owner's native check. Plugin
+  layers sit below host utilities until stage 5 scopes plugin styles. A 4.3.5 test build still emits the older-WebKit fallbacks (an `@property` defaults block and
   `srgb` `color-mix` before `oklab`), so macOS 13.0 stays supported.
 - **TypeScript 7** still waits: `typescript-eslint` 8.75 accepts `typescript >=4.8.4 <6.1.0`. Move as a whole
   once it supports 7; no side-by-side compilers.
@@ -36,6 +36,8 @@ react-i18next 18, `@xyflow/react` 13, and `specta` 2.0.0-rc.28 / `tauri-specta` 
   before stable 0.1.10 (now listed under "Already in `dev`" above). **TypeScript 7 and happy-dom 21 are not updated.**
 
 ## Tailwind 4
+
+Done and merged into `dev` on 2026-12-08 (upgraded to `tailwindcss` 4.3.5 and `@tailwindcss/postcss` 4.3.5, with shared `packages/plugin-api/theme.css`, `@layer theme, base, components, plugins, utilities;`, Tailwind 4 plugin utility builder, and migrated Creative Workshop branch `chore/tailwind-4`). The notes below describe the November experiment and stay as a record.
 
 What the official upgrader (`npx @tailwindcss/upgrade`) did:
 

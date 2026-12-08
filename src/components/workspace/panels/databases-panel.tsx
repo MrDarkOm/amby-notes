@@ -83,7 +83,7 @@ function DiagnosticHint({ message }: { message: string }) {
       </PopoverAnchor>
       <PopoverContent
         align="end"
-        className="whitespace-pre-line break-words text-xs"
+        className="whitespace-pre-line wrap-break-word text-xs"
         onInteractOutside={(event) => {
           if (event.target instanceof Node && trigger.current?.contains(event.target))
             event.preventDefault()
@@ -176,7 +176,7 @@ export function DatabasesPanel({
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 text-center">
           <AlertTriangle className="size-7 text-amber-600 dark:text-amber-500" />
           <p className="text-xs font-medium">{t("databasePanel.loadFailed")}</p>
-          <p className="break-words text-[11px] text-muted-foreground">{error}</p>
+          <p className="wrap-break-word text-[11px] text-muted-foreground">{error}</p>
         </div>
       ) : databases.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-5 text-center">
@@ -194,7 +194,7 @@ export function DatabasesPanel({
             {visibleDatabases.map(({ database, item, location, warnings }) => (
               <div
                 key={database.databaseId}
-                className="flex items-center gap-1 rounded-md hover:bg-accent/40 has-[[aria-current=page]]:bg-accent/40"
+                className="flex items-center gap-1 rounded-md hover:bg-accent/40 has-aria-[current=page]:bg-accent/40"
               >
                 <button
                   type="button"
@@ -208,11 +208,11 @@ export function DatabasesPanel({
                     fallback={<Database className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block whitespace-normal break-words text-xs leading-4 [overflow-wrap:anywhere]">
+                    <span className="block whitespace-normal text-xs leading-4 wrap-anywhere">
                       {database.title}
                     </span>
                     <span
-                      className="block whitespace-normal break-words text-[10px] leading-4 text-muted-foreground [overflow-wrap:anywhere]"
+                      className="block whitespace-normal text-[10px] leading-4 text-muted-foreground wrap-anywhere"
                       title={location || undefined}
                     >
                       {location || t("databasePanel.locationUnavailable")}

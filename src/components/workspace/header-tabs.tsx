@@ -482,7 +482,7 @@ export function TabItem({
       {showDivider && !isHovered && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -right-[2.5px] inset-y-0 my-auto h-3.5 w-px bg-border/60 rounded-full"
+          className="pointer-events-none absolute right-[-2.5px] inset-y-0 my-auto h-3.5 w-px bg-border/60 rounded-full"
         />
       )}
       <ContextMenu>
@@ -973,14 +973,14 @@ export function HeaderTabs({
               <motion.button
                 type="button"
                 title={t("vaultPicker.vaults")}
-                className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left outline-none hover:bg-accent"
+                className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left outline-hidden hover:bg-accent"
                 onMouseDown={(e) => e.stopPropagation()}
                 whileTap={{ scale: 0.98 }}
                 transition={motionTransitions.fast}
               >
                 <FolderOpen className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block whitespace-nowrap text-[8px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
+                  <span className="block whitespace-nowrap text-[8px] font-medium uppercase tracking-widest text-muted-foreground">
                     {t("vaultPicker.workspaceLabel")}
                   </span>
                   <span className="block truncate text-sm font-medium text-foreground">

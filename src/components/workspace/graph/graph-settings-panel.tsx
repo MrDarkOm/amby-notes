@@ -96,7 +96,7 @@ export function GraphSettingsPanel({
               onChange={(e) => onChange({ search: e.target.value })}
               placeholder={t("graph.settings.searchPlaceholder")}
               title={t("graph.settings.queryHint")}
-              className="min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 bg-transparent text-[12px] outline-hidden placeholder:text-muted-foreground"
             />
           </label>
           <Toggle
@@ -133,7 +133,7 @@ export function GraphSettingsPanel({
                 onChange={(e) => updateGroup(group.id, { query: e.target.value })}
                 placeholder={t("graph.settings.groupPlaceholder")}
                 title={t("graph.settings.queryHint")}
-                className="h-8 min-w-0 flex-1 rounded-lg border border-border/80 bg-background/60 px-2.5 text-[12px] outline-none placeholder:text-muted-foreground focus:border-ring"
+                className="h-8 min-w-0 flex-1 rounded-lg border border-border/80 bg-background/60 px-2.5 text-[12px] outline-hidden placeholder:text-muted-foreground focus:border-ring"
               />
               <label
                 title={t("graph.settings.groupColor")}

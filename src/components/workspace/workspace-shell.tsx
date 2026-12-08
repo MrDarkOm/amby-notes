@@ -29,7 +29,7 @@ function DebugIndicator() {
         type="button"
         onClick={() => setOpen(true)}
         title={t("settings.debug.statusActive", { count: eventCount })}
-        className="fixed bottom-2 right-2 z-50 flex items-center gap-1.5 rounded-full border border-purple-500/40 bg-purple-950/80 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-purple-300 shadow-lg backdrop-blur-sm hover:scale-105 hover:bg-purple-900"
+        className="fixed bottom-2 right-2 z-50 flex items-center gap-1.5 rounded-full border border-purple-500/40 bg-purple-950/80 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-purple-300 shadow-lg backdrop-blur-xs hover:scale-105 hover:bg-purple-900"
       >
         {dropped > 0 ? (
           <CircleAlert className="size-3 text-amber-300" />

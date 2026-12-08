@@ -93,7 +93,7 @@ function ConfirmDialog({ question }: { question: PendingConfirm }) {
         }}
         className={cn(
           "border-border bg-popover p-5 text-foreground",
-          checkboxes ? "w-[28rem] max-w-[92vw]" : "w-96",
+          checkboxes ? "w-md max-w-[92vw]" : "w-96",
         )}
       >
         <DialogHeader>

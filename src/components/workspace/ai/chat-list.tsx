@@ -91,7 +91,7 @@ export function ChatList({
           ariaLabel={t("ai.searchChats")}
         />
       )}
-      <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
+      <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">
         <div className="space-y-3 px-3 pb-3">
           {error && <NoticeLine role="alert" text={t("ai.chatSaveFailed")} />}
           {filtered.length === 0 && (

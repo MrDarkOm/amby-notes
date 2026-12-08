@@ -174,7 +174,7 @@ export function ListView({
               role="listitem"
               data-reorder-id={row.noteId}
               className={cn(
-                "group/row relative col-span-full grid min-h-10 cursor-pointer grid-cols-subgrid items-center gap-x-3 rounded-lg px-2 py-1 text-left outline-none hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring",
+                "group/row relative col-span-full grid min-h-10 cursor-pointer grid-cols-subgrid items-center gap-x-3 rounded-lg px-2 py-1 text-left outline-hidden hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring",
                 index === dragFrom && "database-row-lifted",
               )}
               onOpen={() => onRowSelect?.(row)}

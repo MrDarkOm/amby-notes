@@ -86,7 +86,7 @@ export function CanvasEdge({
                   setEditing(false)
                 }
               }}
-              className="rounded-md border border-border bg-card px-2 py-0.5 text-xs text-foreground outline-none ring-1 ring-ring"
+              className="rounded-md border border-border bg-card px-2 py-0.5 text-xs text-foreground outline-hidden ring-1 ring-ring"
             />
           </div>
         ) : d.label ? (

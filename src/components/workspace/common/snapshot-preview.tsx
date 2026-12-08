@@ -64,7 +64,7 @@ export function SnapshotPreview({
 }) {
   const { t } = useTranslation()
   const source = (
-    <pre className="select-text whitespace-pre-wrap break-words p-4 font-mono text-xs leading-6 [overflow-wrap:anywhere]">
+    <pre className="select-text whitespace-pre-wrap p-4 font-mono text-xs leading-6 wrap-anywhere">
       {content}
     </pre>
   )

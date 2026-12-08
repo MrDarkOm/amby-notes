@@ -1,6 +1,7 @@
 # Design system on Tailwind 4.3: tokens by category, shared components, themes and plugins
 
-Status as of 2026-12-08: **planned**. Owner's request: replace the single `app.css` with styles split by
+Status as of 2026-12-08: **stages 0–2 done and merged into `dev`** (visual baseline and audit; Tailwind 4.3.5;
+`app.css` split into `src/themes/index.css` and category folders). Next: stage 3. Owner's request: replace the single `app.css` with styles split by
 category (all colours in one place, and so on), build a deliberate design system, and give user themes and
 plugins an API to add or change their own values. Move to Tailwind 4.3 first and build the system on it.
 

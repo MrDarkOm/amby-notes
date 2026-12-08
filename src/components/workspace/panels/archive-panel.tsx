@@ -319,7 +319,7 @@ function ArchiveContents({ vault }: { vault: string }) {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
                           align="end"
-                          className="min-w-[12rem]"
+                          className="min-w-48"
                           onCloseAutoFocus={(event) => {
                             if (
                               previewOpening.current ||

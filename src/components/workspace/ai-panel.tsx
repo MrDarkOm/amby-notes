@@ -720,7 +720,7 @@ export function AiPanel({
       ) : (
         <>
           {/* The scroll area sizes its content like a table, so a long line would widen the whole chat past the panel. */}
-          <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
+          <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">
             <div className="flex flex-col gap-4 px-3 py-3">
               {(!chat || chat.messages.length === 0) && !loading && (
                 <EmptyChat

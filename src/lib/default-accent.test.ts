@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { ACCENTS, DEFAULT_PREFS, normalizeAppPreferences } from "@/components/workspace/app-config"
 
 // Vitest turns a `?raw` import of a stylesheet into an empty string, so the file is read from disk.
-const css = readFileSync(join(import.meta.dirname, "../themes/app.css"), "utf8")
+const css = readFileSync(join(import.meta.dirname, "../themes/tokens/color.css"), "utf8")
 
 /** The declarations of every rule whose selector is exactly `selector`, joined. */
 function declarationsOf(selector: string): string {

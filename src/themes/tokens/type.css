@@ -1,0 +1,16 @@
+@layer base {
+  :root {
+    /* Editor/preview base font size — overridden at runtime by font-scale
+           preference (see use-settings-store.ts). */
+    --app-font-scale: 1;
+    --editor-font-size: 1.02rem;
+  }
+}
+
+:root {
+  /* One monospace stack for code everywhere: the fonts people install first, then each
+     system's own (macOS, Windows, Linux), so code never falls back to Courier. */
+  --font-mono:
+    "JetBrains Mono", "Fira Code", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
+    "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
+}

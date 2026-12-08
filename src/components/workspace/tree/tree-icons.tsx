@@ -196,7 +196,7 @@ export function TreeItemStatusIcon({
         "ml-auto inline-flex size-5 -mr-0.5 shrink-0 items-center justify-center",
         isFavoriteItem ? "text-primary" : "text-muted-foreground/40",
         isInteractive &&
-          "cursor-pointer rounded-sm hover:bg-accent/80 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "cursor-pointer rounded-sm hover:bg-accent/80 hover:text-primary focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
         className,
       )}
     >

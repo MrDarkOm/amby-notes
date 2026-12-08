@@ -72,7 +72,7 @@ export function IconPickerButton({
         aria-expanded={position !== null}
         data-no-drag=""
         className={cn(
-          "flex shrink-0 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none",
+          "flex shrink-0 items-center justify-center rounded-md outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none",
           className,
         )}
         onPointerDown={(event) => event.stopPropagation()}
@@ -88,7 +88,7 @@ export function IconPickerButton({
       {position &&
         createPortal(
           <div
-            className="fixed z-[300]"
+            className="fixed z-300"
             style={{ left: position.left, top: position.top }}
             onClick={(event) => event.stopPropagation()}
             onPointerDown={(event) => event.stopPropagation()}

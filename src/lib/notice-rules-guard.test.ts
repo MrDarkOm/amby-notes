@@ -353,7 +353,7 @@ describe("colours of a notice (docs/notices.md §11)", () => {
     expect(
       found,
       "A level has one colour in every theme: use NoticeLevel / the `--notice-<level>-{bg,fg,border}` tokens " +
-        "(src/themes/app.css), not `text-amber-500` and the like (docs/notices.md §11).",
+        "(src/themes/tokens/color.css), not `text-amber-500` and the like (docs/notices.md §11).",
     ).toEqual([])
   })
 })

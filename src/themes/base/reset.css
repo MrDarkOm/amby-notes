@@ -1,0 +1,120 @@
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+html,
+body {
+  font-family: var(
+    --app-font-family,
+    Inter,
+    ui-sans-serif,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif
+  );
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color-scheme: light;
+}
+
+@layer base {
+  /* The browser's own focus ring (the blue or grey "auto" outline) is never drawn anywhere
+     in the app. `:where` keeps this at zero specificity inside @layer base, so a component's
+     own focus style (an outline, a ring, a highlighted background) still shows. */
+  :where(*):focus,
+  :where(*):focus-visible {
+    outline: none;
+  }
+}
+
+/* Suppress colored focus outlines/rings on interactive controls unless the user explicitly
+   navigated with Tab (`data-keyboard-nav="true"`). Chromium/WebView2 otherwise matches
+   `:focus-visible` after typing, Escape, or programmatic focus restoration on menu close. */
+html:not([data-keyboard-nav="true"])
+  :where(
+    button,
+    a[href],
+    summary,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="treeitem"],
+    [role="menuitem"],
+    [role="option"],
+    [data-slot="scroll-area-viewport"],
+    [tabindex]:not(input):not(textarea):not([contenteditable="true"])
+  ):is(:focus, :focus-visible) {
+  outline: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+/* Tab-driven keyboard focus on a control without its own focus style gets the accent ring,
+   so the dock, tabs and toolbars clearly show focus during keyboard navigation. */
+html[data-keyboard-nav="true"]
+  :where(button, a[href], summary, [role="button"], [role="tab"], [role="switch"]):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+}
+
+::selection {
+  background: hsl(var(--primary) / 0.24);
+  color: hsl(var(--foreground));
+}
+
+::highlight(amby-selection) {
+  background-color: hsl(var(--primary) / 0.24);
+  color: hsl(var(--foreground));
+}
+
+@layer base {
+  /* Interface chrome (sidebar, tabs, buttons, labels, empty states) is not
+     selectable: only user content is. Child elements inherit `auto` from a
+     `text` container, so opt content in on its root only. WebKit needs the
+     explicit `text` on form controls and editable surfaces. */
+  body {
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable]:not([contenteditable="false"]),
+  .ProseMirror,
+  .cm-editor .cm-content {
+    user-select: text;
+  }
+}

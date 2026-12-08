@@ -328,9 +328,9 @@ export function DatabaseCell({
           title={error ?? undefined}
           rows={compact ? 1 : 2}
           className={cn(
-            "min-w-0 w-full cursor-pointer resize-none bg-transparent text-left outline-none placeholder:text-muted-foreground/45 focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
+            "min-w-0 w-full cursor-pointer resize-none bg-transparent text-left outline-hidden placeholder:text-muted-foreground/45 focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
             compact
-              ? "min-h-7 overflow-hidden rounded-md px-1.5 py-1 text-[13px] leading-5 whitespace-pre-wrap break-words hover:bg-accent/40"
+              ? "min-h-7 overflow-hidden rounded-md px-1.5 py-1 text-[13px] leading-5 whitespace-pre-wrap wrap-break-word hover:bg-accent/40"
               : "h-full px-2 py-2 text-sm leading-5",
             error && noticeTextClass("warning"),
           )}
@@ -367,7 +367,7 @@ export function DatabaseCell({
         placeholder={placeholder}
         title={error ?? undefined}
         className={cn(
-          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left outline-none placeholder:text-muted-foreground/45 focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
+          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left outline-hidden placeholder:text-muted-foreground/45 focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
           compact ? "h-7 px-1.5 text-[13px] hover:bg-accent/40" : "h-full min-h-8 px-2 text-sm",
           error && noticeTextClass("warning"),
         )}

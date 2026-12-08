@@ -137,7 +137,7 @@ export function FindBar({ editor, initialQuery, request, onClose }: FindBarProps
           value={query}
           aria-label={t("editor.find.placeholder")}
           placeholder={t("editor.find.placeholder")}
-          className="w-44 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          className="w-44 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground"
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (isEnterKey(event)) {
@@ -152,7 +152,7 @@ export function FindBar({ editor, initialQuery, request, onClose }: FindBarProps
         />
         <span
           aria-live="polite"
-          className="min-w-[4.5rem] text-right text-[11px] tabular-nums text-muted-foreground"
+          className="min-w-18 text-right text-[11px] tabular-nums text-muted-foreground"
         >
           {status}
         </span>

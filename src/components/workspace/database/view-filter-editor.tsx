@@ -16,7 +16,7 @@ import {
 import { fieldKey, TITLE_KEY, type ViewCondition } from "./view-config"
 
 const CONTROL =
-  "h-8 min-w-0 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
+  "h-8 min-w-0 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
 
 interface Row {
   id: number

@@ -21,6 +21,7 @@ export default tseslint.config(
       "src/lib/bindings.ts",
       "*.config.js",
       "*.config.ts",
+      "!playwright.visual.config.ts",
     ],
   },
   js.configs.recommended,

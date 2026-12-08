@@ -92,7 +92,7 @@ function OptionRow({
             type="button"
             disabled={locked}
             aria-label={`${t("databaseOptions.moreActions")}: ${draft.name}`}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 pr-1 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 pr-1 text-left outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
           >
             <StatusBadge
               chip={{
@@ -271,7 +271,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
                   disabled={locked}
                   aria-label={`${t("databaseOptions.add")}: ${t(`databaseOptions.group_${group}`)}`}
                   title={t("databaseOptions.add")}
-                  className="flex size-6 items-center justify-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40"
+                  className="flex size-6 items-center justify-center rounded text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40"
                   onClick={() => {
                     setGroupName("")
                     setAddingGroup(group)
@@ -308,7 +308,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
                   maxLength={80}
                   aria-label={t("databaseOptions.newOption")}
                   placeholder={t("databaseOptions.newOption")}
-                  className="mt-0.5 h-8 w-full rounded-lg border border-input bg-transparent px-2 text-[13px] outline-none focus:border-ring"
+                  className="mt-0.5 h-8 w-full rounded-lg border border-input bg-transparent px-2 text-[13px] outline-hidden focus:border-ring"
                   onChange={(event) => setGroupName(event.target.value)}
                   onBlur={() => addToGroup(group)}
                   onKeyDown={(event) => {
@@ -375,7 +375,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
             maxLength={80}
             aria-label={t("databaseOptions.newOption")}
             placeholder={t("databaseOptions.newOption")}
-            className="amby-inset-icon-input h-8 w-full rounded-lg border border-dashed border-input bg-transparent pl-7 pr-2 text-[13px] outline-none placeholder:text-muted-foreground hover:border-foreground/30 focus:border-solid focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
+            className="amby-inset-icon-input h-8 w-full rounded-lg border border-dashed border-input bg-transparent pl-7 pr-2 text-[13px] outline-hidden placeholder:text-muted-foreground hover:border-foreground/30 focus:border-solid focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
             onChange={(event) => setNewName(event.target.value)}
             onKeyDown={(event) => {
               if (!isEnterKey(event)) return
@@ -390,7 +390,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
           aria-label={t("databaseOptions.add")}
           title={t("databaseOptions.add")}
           className={cn(
-            "flex h-8 shrink-0 items-center rounded-lg border border-input px-2.5 text-xs outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40",
+            "flex h-8 shrink-0 items-center rounded-lg border border-input px-2.5 text-xs outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40",
           )}
           onClick={add}
         >
