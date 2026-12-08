@@ -65,10 +65,13 @@ and attachments. SQLite is rebuildable; durable sidecars and recovery data are n
 - Update `updates/upd_next.md` (in English) for every meaningful change, including
   docs and tooling. Preserve accumulated entries. Do not bump versions routinely.
 - Format touched files with Prettier / Rustfmt. Run `npm run docs:check` when
-  changing maps, entry points or mapped paths. Run `npm run build` after every
-  batch, including docs-only work; run `npm run verify` before requesting review.
-  Rust changes also require `npm run rust:test`; backend-heavy changes require
-  strict Clippy. Report failed or unavailable checks accurately.
+  changing maps, entry points or mapped paths. Checks match the change, not the
+  repository: run `npm run build` plus the tests that cover what changed (typecheck,
+  lint, the focused Vitest/e2e/cargo tests). Rust changes also require the focused
+  Rust tests; backend-heavy changes require strict Clippy. Do not run the full
+  `npm run verify` per batch — CI runs it on every push to `dev`, and it runs
+  locally once when changes are gathered for a release (owner's decision,
+  2026-12-08). Report failed or unavailable checks accurately.
 - Storage/IPC/windowing/watcher/dialog changes need targeted browser and native
   testing. Tauri configuration, plugins, permissions, IPC, packaging or updater
   changes also need a native build, or an explicit reason it could not run.

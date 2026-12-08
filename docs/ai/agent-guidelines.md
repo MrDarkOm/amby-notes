@@ -34,13 +34,13 @@ Use Node.js 20.19+ or 22.12+ and npm 10+.
 - `npm run dev` starts browser-only Vite development; Tauri-only behavior is unavailable and storage uses the web fallback.
 - `npm run tauri dev` runs the complete desktop application.
 - `npm run build` runs TypeScript checking and creates the frontend production bundle.
-- `npm run verify` is the required full local gate; see `package.json` for its current expansion. `npm run verify:fast` is a shorter development gate and does not replace the full gate.
+- `npm run verify` is the full gate, run in CI on every push and locally before a release; see `package.json` for its current expansion. `npm run verify:fast` is a shorter development gate.
 - `npm run test` runs the Vitest suite once; `npm run test:watch` runs it interactively.
 - `npm run lint`, `npm run format:check`, and `npm run knip` run focused frontend checks.
 - `npm run rust:check`, `npm run rust:clippy`, `npm run rust:fmt`, and `npm run rust:test` run focused Rust checks.
 - `npm run tauri build` creates production desktop bundles.
 
-Run `npm run verify` before requesting review. After Rust changes, also run `npm run rust:test`; run strict Clippy for backend-heavy changes. Use targeted manual testing in both `npm run dev` and `npm run tauri dev` when storage, IPC, windowing, filesystem watching, dialogs, or desktop behavior changes.
+Match checks to the change: `npm run build` plus the typecheck, lint and focused tests that cover what changed. After Rust changes, run the focused Rust tests (`npm run rust:test` when IPC types or bindings change); run strict Clippy for backend-heavy changes. Do not run the full `npm run verify` for each batch: CI runs it on every push to `dev`, and it runs locally once when the accumulated changes are prepared for a release (owner's decision, 2026-12-08). Use targeted manual testing in both `npm run dev` and `npm run tauri dev` when storage, IPC, windowing, filesystem watching, dialogs, or desktop behavior changes.
 
 After every completed implementation batch, run `npm run build` and record the result. Documentation-only changes still require the build so the handoff always describes a verified repository state. When Tauri configuration, plugins, permissions, IPC, packaging, or updater behavior changes, also run an appropriate native build or explain exactly why it could not be run.
 
