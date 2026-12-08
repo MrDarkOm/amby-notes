@@ -1,6 +1,8 @@
-import type { Config } from "tailwindcss"
+export type TailwindContentEntry = string | { raw: string; extension?: string }
+
+export type TailwindContent = TailwindContentEntry[] | { files: TailwindContentEntry[] }
 
 export function buildTailwindUtilities(options: {
   pluginId: string
-  content: Config["content"]
+  content: TailwindContent
 }): Promise<string>

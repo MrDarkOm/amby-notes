@@ -8,7 +8,7 @@ Plugins may import only `@amby/plugin-api` (plus `@amby/plugin-api/testing` in t
 
 - `@amby/plugin-api` — runtime surface and full TypeScript types.
 - `@amby/plugin-api/testing` — test utilities for plugin unit and component tests.
-- `@amby/plugin-api/tailwind-preset` and `@amby/plugin-api/build-tailwind` — build-time Tailwind 3 preset and utility compiler.
+- `@amby/plugin-api/theme.css` and `@amby/plugin-api/build-tailwind` — shared Tailwind 4 theme tokens and build-time utility compiler.
 
 ## Exports (`@amby/plugin-api`)
 
@@ -168,7 +168,7 @@ Restart the dev server to change the checkout list or entry paths.
 
 An optional UTF-8 `styles.css` file is supported in both official and community plugins. The host injects it as `<style data-amby-module-style="<plugin-id>">` when the plugin activates and removes it on deactivation or uninstall.
 
-Build your utilities locally so the CSS includes every class used by your plugin. The build helper uses Tailwind 3, PostCSS, and Autoprefixer from your build environment. Point it at your own sources and append your custom stylesheet.
+Build your utilities locally so the CSS includes every class used by your plugin. The build helper uses Tailwind 4 (`@tailwindcss/postcss`) and PostCSS from your build environment. Point it at your own sources (glob paths or `{ raw: "…" }` entries) and append your custom stylesheet.
 
 ```js
 import { readFile, writeFile } from "node:fs/promises"
@@ -182,7 +182,16 @@ const styles = await readFile("src/styles.css", "utf8")
 await writeFile("dist/styles.css", utilities + styles)
 ```
 
-With a custom build, use `presets: [preset]` with the default export of `@amby/plugin-api/tailwind-preset`. Set `corePlugins: { preflight: false }` and compile an input containing `@tailwind utilities;`. Wrap the resulting CSS in a per-plugin cascade layer such as `@layer plugin.hello-world { … }` (the plugin ID with dots replaced by dashes) after Tailwind runs. Keep plugin-scoped custom rules outside the utility layer and avoid important utilities. Normal declarations in the unlayered host and custom styles take precedence over layered utilities, including when a host declaration and a plugin-only responsive variant set the same property. Use non-overlapping variants or plugin-specific custom rules for those combinations. Amby serves the provided stylesheet as-is.
+With a custom Tailwind 4 build, import Tailwind's theme by reference, import `@amby/plugin-api/theme.css`, and emit utilities into a per-plugin sublayer under the host's `plugins` layer using `@source` directives:
+
+```css
+@import "tailwindcss/theme.css" theme(reference);
+@import "@amby/plugin-api/theme.css";
+@import "tailwindcss/utilities.css" layer(plugins.example-hello-world) source(none);
+@source "./src/**/*.{ts,tsx}";
+```
+
+The host declares `@layer theme, base, components, utilities, plugins;`, so utilities in `@layer plugins.<layer-id>` (the plugin ID with dots replaced by dashes) take precedence over host utilities while unlayered host and plugin custom rules still win. Keep plugin-scoped custom rules outside the utility layer and avoid `!important` utilities (the build helper strips `!important`). Amby serves the provided stylesheet as-is.
 
 **Scoping guidance**
 
