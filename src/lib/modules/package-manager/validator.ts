@@ -380,6 +380,14 @@ export function canonicalManifestBytes(manifest: PackageManifest): Uint8Array {
   return new TextEncoder().encode(JSON.stringify(payload))
 }
 
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(hex.length / 2)
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16)
+  }
+  return bytes
+}
+
 /**
  * Cryptographically verifies an Ed25519 signature over a byte message.
  */
@@ -401,8 +409,9 @@ export async function verifyEd25519Signature(
       return false
     }
 
-    const pubBytes = Uint8Array.from(Buffer.from(publicKeyHex, "hex"))
-    const sigBytes = Uint8Array.from(Buffer.from(cleanSig, "hex"))
+    // Plain hex decoding: the app's webview has no Node `Buffer`.
+    const pubBytes = hexToBytes(publicKeyHex)
+    const sigBytes = hexToBytes(cleanSig)
 
     const key = await crypto.subtle.importKey("raw", pubBytes, { name: "Ed25519" }, false, [
       "verify",
