@@ -49,3 +49,17 @@ fn argument_validation_is_strict() {
         Err("unknownTool")
     );
 }
+
+#[test]
+fn create_database_row_schema_offers_an_optional_string_description() {
+    let tools = super::write_definitions(&|_| true);
+    let schema = &tools
+        .iter()
+        .find(|tool| tool["name"] == "create_database_row")
+        .unwrap()["inputSchema"];
+    assert_eq!(schema["properties"]["description"]["type"], "string");
+    assert_eq!(
+        schema["required"],
+        serde_json::json!(["databaseId", "title"])
+    );
+}

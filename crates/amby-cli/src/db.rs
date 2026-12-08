@@ -357,17 +357,27 @@ fn create(root: &Path, database: &str, title: &str, options: &Options) -> Result
     if let Some(template) = &options.template {
         request["template"] = json!(template);
     }
+    if let Some(path) = options.file.as_deref() {
+        request["description"] = json!(edit::read_input(Some(path))?);
+    }
     let request: Mutation = serde_json::from_value(request).map_err(|_| "invalidArguments")?;
     let data = if options.dry_run {
         vault_tools::preview(root, "", &request).map_err(|code| refused(root, code, &request))?
     } else {
         mcp_tools::execute_explained(root, "", request).map_err(failed)?
     };
-    let text = line(
+    let mut text = line(
         data["handle"].as_str().unwrap_or("-"),
         data["title"].as_str().unwrap_or_default(),
         data["values"].as_object(),
     );
+    if let Some(description) = data["description"].as_str() {
+        text.push('\n');
+        for line in description.lines() {
+            text.push_str(&stdout_field(line));
+            text.push('\n');
+        }
+    }
     Ok(Output::new(data, text))
 }
 
@@ -543,10 +553,19 @@ fn create_database(
     parent: &str,
     name: &str,
     options: &Options,
+    ru: bool,
 ) -> Result<Output, Error> {
     let mut request = json!({"kind": "createDatabase", "parent": parent, "name": name});
     if options.kind.as_deref() == Some("task-board") {
         request["databaseKind"] = json!("taskBoard");
+        if ru {
+            request["labels"] = Value::Object(
+                crate::RUSSIAN_TASK_BOARD_LABELS
+                    .into_iter()
+                    .map(|(key, label)| (key.to_owned(), json!(label)))
+                    .collect(),
+            );
+        }
     }
     let request: Mutation = serde_json::from_value(request).map_err(|_| "invalidArguments")?;
     let data = if options.dry_run {
@@ -890,7 +909,7 @@ fn dispatch(root: &Path, command: Db, options: &Options, ru: bool) -> Result<Out
         Db::Append { database, row } => append(root, &database, &row, options),
         Db::Rows(name) => rows(root, &name, options, ru),
         Db::New { database, title } => create(root, &database, &title, options),
-        Db::Create { parent, name } => create_database(root, &parent, &name, options),
+        Db::Create { parent, name } => create_database(root, &parent, &name, options, ru),
         Db::ViewAdd { database, name } => add_view(root, &database, &name, options),
         Db::Rename { database, name } => rename(root, &database, &name, options),
         Db::FieldRename {

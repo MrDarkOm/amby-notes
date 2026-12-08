@@ -80,7 +80,7 @@ pub const DOMAIN_READS: [DomainTool; 9] = [
 pub const DOMAIN_WRITES: [DomainTool; 16] = [
     ("create_database", "Create a standalone database in an existing folder. Use . for the vault root. kind is empty (the default) or taskBoard: a ready task board with Status (To Do, In Progress, Review, Done), Assignee, Labels, Depends on / Blocks, Session, a Board view grouped by Status, a Table view and a task template.", &["parent", "name"], Some(Module::Databases)),
     ("create_database_view", "Add a view to a database given by ID or name, using the current database revision. A board or gallery is grouped by a Select or Status property given by name. Use dryRun to check the view without adding it.", &["databaseId", "name", "layout", "expectedRevision"], Some(Module::Databases)),
-    ("create_database_row", "Create a row in a database: its title, optional starting values by property name, and a template (the database's default one when omitted). A title the database already has is refused unless duplicate is true. Use dryRun to check the row without creating it.", &["databaseId", "title"], Some(Module::Databases)),
+    ("create_database_row", "Create a row in a database: its title, optional starting values by property name, an optional Markdown description, and a template (the database's default one when omitted). A title the database already has is refused unless duplicate is true. Use dryRun to check the row without creating it.", &["databaseId", "title"], Some(Module::Databases)),
     ("delete_database_row", "Move a database row's note to the system trash, where the user can restore it. Use dryRun to list what would be removed.", &["databaseId", "noteId"], Some(Module::Databases)),
     ("rename_database", "Rename a database's display title using its current manifest revision.", &["databaseId", "name", "expectedRevision"], Some(Module::Databases)),
     ("rename_database_property", "Rename a property label while retaining its storage key and values.", &["databaseId", "propertyId", "name", "expectedRevision"], Some(Module::Databases)),
@@ -158,8 +158,9 @@ pub fn domain_definition(name: &str, description: &str, fields: &[&str], read_on
                 }}
             });
             properties["template"] = json!({"type":"string","minLength":1,"maxLength":1024,"description":"A database template by name; the database's default template when omitted."});
+            properties["description"] = json!({"type":"string","description":"Markdown for the template's Description section, or for the whole note body when there is no Description heading."});
             properties["duplicate"] = json!({"type":"boolean","description":"Allow a title the database already has (default false: rowExists)."});
-            properties["dryRun"] = json!({"type":"boolean","description":"Check the row and show its values without creating it."});
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the row and show its values and description without creating it."});
         }
         "create_database_relation" => {
             properties["maxItems"] =

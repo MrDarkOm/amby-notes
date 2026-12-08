@@ -97,7 +97,7 @@ pub const IGNORED_FLAGS: &[(&str, &str)] = &[
     ("--mouse", "terminal presentation of `view`"),
     (
         "--file",
-        "CLI input source; MCP takes the text as an argument",
+        "CLI input source; db new maps its optional description explicitly",
     ),
     (
         "--yes",
@@ -297,6 +297,7 @@ pub const ROWS: &[Row] = &[
     both("db append --only-if", "append_note.onlyIf"),
     both("db new --set", "create_database_row.values"),
     both("db new --template", "create_database_row.template"),
+    both("db new --file", "create_database_row.description"),
     both("db new --duplicate", "create_database_row.duplicate"),
     both("db new --dry-run", "create_database_row.dryRun"),
     both("db create --dry-run", "create_database.dryRun"),
@@ -374,7 +375,8 @@ mod tests {
                 let Some(spec) = help::FLAGS.iter().find(|spec| spec.id == *flag) else {
                     continue;
                 };
-                if !IGNORED_FLAGS.iter().any(|(name, _)| *name == spec.name) {
+                let row_description = command.path == "db new" && spec.name == "--file";
+                if row_description || !IGNORED_FLAGS.iter().any(|(name, _)| *name == spec.name) {
                     refs.insert(format!("{} {}", command.path, spec.name));
                 }
             }

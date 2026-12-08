@@ -410,7 +410,7 @@ amby db view Tasks 3f9a1c --props
 amby db append Tasks 3f9a1c --file progress.txt
 amby db rows Tasks --where "Status!=Done" --where "Labels=characters" --sort "Status" --limit 100
 amby db new Tasks "Fix the helmet" --set "Status=To Do" --set "Labels=characters" --set "Labels=props"
-amby db new Tasks "Fix the helmet" --template "Bug" --dry-run
+amby db new Tasks "Fix the helmet" --template "Bug" --file description.md --dry-run
 amby db set Tasks "Fix the helmet" Status "In Progress" --if "To Do"
 amby db set Tasks "Fix the helmet" Status "In Progress" --if "To Do" --also "Session=agent-7"
 amby db append Tasks 3f9a1c --file progress.txt --only-if "Session=agent-7"
@@ -436,8 +436,8 @@ checks what it is given before it writes, and a refusal changes nothing.
 
 `db create PARENT NAME [--kind empty|task-board]` makes a database in a folder (`.` is the vault
 root; the folder must exist and `NAME` must be free). `task-board` is the ready board of
-[MCP](mcp.md#ready-databases-and-views) with its English names; `--kind` other than these two is a
-usage error (exit 2). `db view add DB NAME [--layout table|board|list|gallery|chart] [--group NAME]`
+[MCP](mcp.md#ready-databases-and-views) with Russian labels when the CLI language is Russian and
+English labels otherwise. An unknown `--kind` is a usage error (exit 2). `db view add DB NAME [--layout table|board|list|gallery|chart] [--group NAME]`
 adds a view (`table` by default); a group that is not a Select or Status property is `invalidGroup`
 (exit 2) and an unknown one `propertyNotFound` (3). Both take `--dry-run`, print one line
 (`name`, folder or layout, ID) and need the Databases module.
@@ -540,6 +540,9 @@ are unique: that stays with the person or the agent that writes them.
   happen under one hold of the vault, so six identical commands at once create one row. Unlike
   `new` for a note, the output is the new row's handle, title and values; `--json` has `path`,
   `noteId` and `revision` too.
+  `--file PATH` reads UTF-8 Markdown from a path relative to the current folder. It fills
+  the template's localized Description section or supplies the note body when there is no
+  Description heading. `--dry-run` shows the supplied text without writing the row.
 - `set DB ROW NAME [VALUE]...` changes one cell. No value clears it; several values are only for a
   multi-select. Without `--if` the command reads the cell first and writes only if it still holds
   what it read, so a change by someone else in between is `valueChanged`, never overwritten.
@@ -574,7 +577,7 @@ are unique: that stays with the person or the agent that writes them.
   If the open desktop refuses the request as unreadable, the CLI reports its
   error and a compatibility hint. It sends the deletion only once.
 - Every database write that MCP can preview takes `--dry-run`, and so does MCP: `db new` is
-  `create_database_row` with `values`, `template`, `duplicate` and `dryRun`, `db set --also/--only-if` is
+  `create_database_row` with `values`, `template`, `description`, `duplicate` and `dryRun`, `db set --also/--only-if` is
   `set_database_value` with `also`, `onlyIf` and `dryRun`, `db append --only-if` is `append_note` with
   `database` and `onlyIf`, `db guide` is `read_database_guide`, and `db create` and `db view add` are
   `create_database` and `create_database_view` with `dryRun` (see [MCP](mcp.md#database-values)).

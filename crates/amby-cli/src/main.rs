@@ -42,6 +42,29 @@ use serde_json::{json, Value};
 use args::{Command, Options};
 use terminal_field::{stderr_field, stdout_field};
 
+// Keep these in sync with the task-board labels in src/locales/ru.ts.
+const RUSSIAN_TASK_BOARD_LABELS: [(&str, &str); 19] = [
+    ("property:status", "Статус"),
+    ("status:todo", "К выполнению"),
+    ("status:inProgress", "В работе"),
+    ("status:review", "На проверке"),
+    ("status:done", "Готово"),
+    ("property:assignee", "Исполнитель"),
+    ("assignee:agent", "Агент"),
+    ("assignee:owner", "Владелец"),
+    ("property:labels", "Метки"),
+    ("property:dependsOn", "Зависит от"),
+    ("property:blocks", "Блокирует"),
+    ("property:session", "Сессия"),
+    ("view:board", "Доска"),
+    ("view:table", "Таблица"),
+    ("template:task", "Задача"),
+    ("heading:description", "Описание"),
+    ("heading:criteria", "Критерии приёмки"),
+    ("heading:notes", "Заметки"),
+    ("item:criterion", "Что должно быть готово"),
+];
+
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 struct Error {
