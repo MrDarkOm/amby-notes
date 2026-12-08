@@ -48,9 +48,9 @@ walkdir = "2"
 notify = "8"
 # keyring 3 has no default backend; without these features it silently uses mock storage.
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
-specta = { version = "=2.0.0-rc.22", features = ["derive", "serde_json"] }
-specta-typescript = "0.0.9"
-tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }
+specta = { version = "=2.0.0-rc.28", features = ["derive", "serde_json"] }
+specta-typescript = "0.0.15"
+tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 sha2 = "0.10"
 ring = "0.17"
 flate2 = "1"

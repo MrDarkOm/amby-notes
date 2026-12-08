@@ -29,7 +29,7 @@ export function CardEditToggle({ editing, active, onToggle }: CardEditToggleProp
       aria-pressed={editing}
       data-no-drag=""
       variants={pencilVariants}
-      initial="rest"
+      initial={false}
       animate={editing || active ? "hover" : "rest"}
       whileFocus="hover"
       whileTap={{ scale: 0.88 }}

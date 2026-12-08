@@ -1,4 +1,5 @@
 import * as React from "react"
+import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
@@ -42,7 +43,7 @@ function openSyncSettings(): void {
 /** The title, the one line under it and the main button of a record (docs/notices.md, section 10). */
 function entryWords(
   entry: CentreEntry,
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: TFunction,
   language: string,
 ): { title: string; line: string; button: string | null } {
   const name = entry.name ?? ""
@@ -52,7 +53,7 @@ function entryWords(
         ? stopTitle(entry.stop)
         : { key: "notices.centre.stopUnknown", params: { count: 0 } }
       return {
-        title: t(key, params),
+        title: t(key, params ?? {}),
         line: t("notices.centre.stopLine"),
         button: t("notices.centre.openSyncSettings"),
       }
@@ -108,7 +109,7 @@ function entryWords(
       }
     case "app-notice":
       return {
-        title: entry.appNotice ? t(entry.appNotice.titleKey, entry.appNotice.params) : "",
+        title: entry.appNotice ? t(entry.appNotice.titleKey, entry.appNotice.params ?? {}) : "",
         line: entry.appNotice ? t(entry.appNotice.lineKey) : "",
         button: entry.appNotice?.action ? t(entry.appNotice.action.labelKey) : null,
       }
@@ -218,10 +219,7 @@ function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext
 }
 
 /** What an entry of the journal says, in the language of the person now. */
-function journalWords(
-  entry: JournalEntry,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
+function journalWords(entry: JournalEntry, t: TFunction): string {
   const name = entry.params.name ?? ""
   switch (entry.kind) {
     case "restored":
@@ -343,7 +341,7 @@ function JournalRow({ entry }: { entry: JournalEntry }) {
         </div>
         {outcome === "saveFirst" && <NoticeLine text={t("notices.journal.restoreSaveFirst")} />}
         {outcome === "failed" && <NoticeLine text={t("notices.journal.restoreFailed")} />}
-        {undoRefusal && <NoticeLine text={t(undoRefusal.key, undoRefusal.params)} />}
+        {undoRefusal && <NoticeLine text={t(undoRefusal.key, undoRefusal.params ?? {})} />}
       </div>
     </li>
   )

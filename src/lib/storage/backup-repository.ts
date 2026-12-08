@@ -3,9 +3,9 @@ import {
   type BackupCatalog,
   type BackupInfo,
   type RestoredBackup,
-  type Result,
   type SyncError,
 } from "../bindings"
+import type { Result } from "./ipc-result"
 export type { BackupCatalog, BackupInfo }
 
 export class BackupOperationError extends Error {

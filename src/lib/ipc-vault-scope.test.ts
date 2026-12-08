@@ -10,9 +10,9 @@ const source = bindings["./bindings.ts"]
 
 describe("vault-scoped IPC bindings", () => {
   it("keeps candidate roots only on activation commands", () => {
-    expect(source).toContain("async loadVault(vaultPath: string)")
-    expect(source).toContain("async preflightVault(vaultPath: string)")
-    expect(source).toContain("async applyIdMigration(vaultPath: string)")
+    expect(source).toContain("loadVault: (vaultPath: string, options?: InvokeOptions) =>")
+    expect(source).toContain("preflightVault: (vaultPath: string, options?: InvokeOptions) =>")
+    expect(source).toContain("applyIdMigration: (vaultPath: string, options?: InvokeOptions) =>")
 
     for (const command of [
       "listFiles",
@@ -28,8 +28,9 @@ describe("vault-scoped IPC bindings", () => {
       "importAsset",
       "importAssetBytes",
     ]) {
-      const signature = source.match(new RegExp(`async ${command}\\(([^)]*)\\)`))?.[1] ?? ""
-      expect(signature).not.toContain("vaultPath")
+      const match = source.match(new RegExp(`\\b${command}: \\(([^)]*)\\) =>`))
+      expect(match, `expected command binding for ${command}`).not.toBeNull()
+      expect(match![1]).not.toContain("vaultPath")
     }
   })
 })

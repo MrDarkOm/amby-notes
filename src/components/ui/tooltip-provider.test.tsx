@@ -97,7 +97,7 @@ describe("TooltipProvider", () => {
     expect(tooltip.textContent).toContain("Обновить")
   })
 
-  it("dismisses a tooltip when its trigger starts an interaction", () => {
+  it("dismisses a tooltip when its trigger starts an interaction", async () => {
     vi.useFakeTimers()
     const { container } = render(
       <>
@@ -111,12 +111,12 @@ describe("TooltipProvider", () => {
     act(() => vi.advanceTimersByTime(1000))
     expect(screen.getByRole("tooltip").textContent).toBe("Настройки")
 
+    vi.useRealTimers()
     fireEvent.pointerDown(trigger)
-    act(() => vi.advanceTimersByTime(300))
-    expect(screen.getByRole("tooltip").style.opacity).toBe("0")
+    await vi.waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull())
   })
 
-  it("dismisses a tooltip when the window loses focus", () => {
+  it("dismisses a tooltip when the window loses focus", async () => {
     vi.useFakeTimers()
     const { container } = render(
       <>
@@ -130,9 +130,9 @@ describe("TooltipProvider", () => {
     act(() => vi.advanceTimersByTime(1000))
     expect(screen.getByRole("tooltip").textContent).toBe("Поиск")
 
+    vi.useRealTimers()
     fireEvent(window, new Event("blur"))
-    act(() => vi.advanceTimersByTime(300))
-    expect(screen.getByRole("tooltip").style.opacity).toBe("0")
+    await vi.waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull())
   })
 
   it("does not reopen a tooltip when a click focuses the trigger, but allows keyboard focus", () => {

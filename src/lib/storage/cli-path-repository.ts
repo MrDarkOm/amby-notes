@@ -3,8 +3,8 @@ import {
   type CliPathError,
   type CliPathSettingsStatus,
   type CliPathStatus,
-  type Result,
 } from "../bindings"
+import type { Result } from "./ipc-result"
 export type { CliPathSettingsStatus, CliPathStatus }
 
 /** A failed change of the `amby` command; the code is turned into text by the interface. */

@@ -1,10 +1,10 @@
 import {
   commands,
-  type Result,
   type StartOverOptions,
   type StartOverRefusal,
   type StartOverReport,
 } from "../bindings"
+import type { Result } from "./ipc-result"
 
 export type { StartOverOptions, StartOverRefusal, StartOverReport }
 

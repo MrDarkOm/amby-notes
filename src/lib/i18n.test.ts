@@ -113,4 +113,10 @@ describe("interface language", () => {
       new Intl.DateTimeFormat(i18n.language, { month: "long" }).format(new Date(2026, 0, 5)),
     ).toBe("一月")
   })
+
+  it("keeps intentionally empty translations empty and interpolates context values", async () => {
+    await setLanguage("en")
+    expect(i18n.t("help.guide.tips.content.description")).toBe("")
+    expect(i18n.t("actions.helpWithContext", { context: "Editor" })).toBe("Help (Editor)")
+  })
 })

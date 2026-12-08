@@ -133,7 +133,7 @@ describe("handleMoveItem reports how the move ended", () => {
     const message = useTreeMessageStore.getState().message
     expect(message).not.toBeNull()
     expect(message?.level).toBe("warning")
-    const text = i18n.t(message!.titleKey, message!.params)
+    const text = i18n.t(message!.titleKey, message!.params ?? {})
     expect(text).toContain("Идея")
     expect(text).not.toContain("exists")
     expect(text).not.toContain("/secret")
@@ -161,7 +161,7 @@ describe("handleMoveItem reports how the move ended", () => {
     expect(confirm).not.toHaveBeenCalled()
     const message = useTreeMessageStore.getState().message
     expect(message?.action?.labelKey).toBe("notices.journal.restore")
-    expect(i18n.t(message!.lineKey!, message!.params)).toBe("Ссылки обновлены в 2 заметках.")
+    expect(i18n.t(message!.lineKey!, message!.params ?? {})).toBe("Ссылки обновлены в 2 заметках.")
     const entry = useNoticeJournalStore.getState().entries[0]
     expect(entry.kind).toBe("movedWithLinks")
     expect(JSON.parse(entry.params.undo)).toEqual(MOVE_UNDO)
@@ -206,7 +206,7 @@ describe("handleRenameFile reports how the rename ended", () => {
     })
     expect(confirm).not.toHaveBeenCalled()
     const message = useTreeMessageStore.getState().message
-    expect(i18n.t(message!.titleKey, message!.params)).toBe("Переименовано в «Новое»")
+    expect(i18n.t(message!.titleKey, message!.params ?? {})).toBe("Переименовано в «Новое»")
     await act(async () => {
       await message!.action!.run()
     })
@@ -378,8 +378,8 @@ describe("the offer to carry the properties of a moved note to the database", ()
     await move(ref)
     const message = useTreeMessageStore.getState().message
     expect(message?.level).toBe("warning")
-    expect(i18n.t(message!.titleKey, message!.params)).toContain("Идея")
-    expect(i18n.t(message!.titleKey, message!.params)).not.toContain("SQLITE")
+    expect(i18n.t(message!.titleKey, message!.params ?? {})).toContain("Идея")
+    expect(i18n.t(message!.titleKey, message!.params ?? {})).not.toContain("SQLITE")
     expect(message?.action?.labelKey).toBe("notices.tree.propertiesRetry")
     expect(screen.queryByText("Перенести свойства заметки?")).toBeNull()
     expect(backupCustomProperties).not.toHaveBeenCalled()
@@ -537,7 +537,9 @@ describe("handleMergeFile", () => {
     expect(deleteItem).not.toHaveBeenCalled()
     expect(handleApplyMutation).toHaveBeenCalledWith(archived)
     const message = useTreeMessageStore.getState().message
-    expect(i18n.t(message!.titleKey, message!.params)).toBe("Текст «Черновик» добавлен в «Итог»")
+    expect(i18n.t(message!.titleKey, message!.params ?? {})).toBe(
+      "Текст «Черновик» добавлен в «Итог»",
+    )
     expect(useNoticeJournalStore.getState().entries[0].kind).toBe("notesMerged")
   })
 })
@@ -592,8 +594,8 @@ describe("a move of several items is undone with one «Вернуть»", () => 
     expect(entries[0].kind).toBe("movedManyWithLinks")
     expect(JSON.parse(entries[0].params.undo)).toEqual([first, second])
     const message = useTreeMessageStore.getState().message!
-    expect(i18n.t(message.titleKey, message.params)).toBe("Перенесено выбранное (2) в «B»")
-    expect(i18n.t(message.lineKey!, message.params)).toBe("Ссылки обновлены в 2 заметках.")
+    expect(i18n.t(message.titleKey, message.params ?? {})).toBe("Перенесено выбранное (2) в «B»")
+    expect(i18n.t(message.lineKey!, message.params ?? {})).toBe("Ссылки обновлены в 2 заметках.")
   })
 
   it("undoes the moves in reverse order and marks the entry done", async () => {
@@ -621,7 +623,7 @@ describe("a move of several items is undone with one «Вернуть»", () => 
       await useTreeMessageStore.getState().message!.action!.run()
     })
     const message = useTreeMessageStore.getState().message!
-    expect(i18n.t(message.lineKey!, message.params)).toBe(
+    expect(i18n.t(message.lineKey!, message.params ?? {})).toBe(
       "Вернулось 1 из 2, остальное осталось на новом месте. Ничего не потеряно.",
     )
     const entry = useNoticeJournalStore.getState().entries[0]

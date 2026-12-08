@@ -389,8 +389,8 @@ function CanvasEditorInner({
       }`}
     >
       <CanvasCtx.Provider value={ctx}>
-        <ReactFlow
-          nodes={doc.nodes as Node[]}
+        <ReactFlow<CanvasFlowNode, Edge>
+          nodes={doc.nodes}
           edges={doc.edges}
           onNodesChange={doc.onNodesChange}
           onEdgesChange={doc.onEdgesChange}
@@ -403,7 +403,7 @@ function CanvasEditorInner({
           onSelectionDragStop={doc.onSelectionDragStop}
           nodeTypes={NODE_TYPES}
           edgeTypes={EDGE_TYPES}
-          colorMode={themeMode}
+          forceColorMode={themeMode}
           fitView
           panOnDrag={effectiveMode === "hand" ? true : [1, 2]}
           selectionOnDrag={effectiveMode === "select"}

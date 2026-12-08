@@ -3,10 +3,10 @@ import packageJson from "../../../../package.json"
 import { findModule } from "@/components/workspace/modules"
 import { useAppNoticesStore } from "@/components/workspace/notices/use-app-notices-store"
 import { isTauri, type DevelopmentPlugin } from "@/lib/storage"
+import type { Result } from "@/lib/storage/ipc-result"
 import {
   commands,
   type PluginPackageError,
-  type Result,
   type VerifiedCommunityModuleBundle,
   type VerifiedOfficialModuleBundle,
 } from "@/lib/bindings"
