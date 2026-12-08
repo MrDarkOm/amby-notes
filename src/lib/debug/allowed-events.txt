@@ -182,10 +182,14 @@ module_host.installed_module_execution_disabled
 module_host.missing_dependency
 module_host.official_plugin_load_failed
 module_host.safe_mode_plugin_skipped
+modules.catalog_cache_read_failed
+modules.catalog_cache_write_failed
 modules.install_failed
 modules.plugin_change_failed
 modules.plugin_download_notice_failed
 modules.plugin_metadata_fetch_failed
+modules.registry_cache_read_failed
+modules.registry_cache_write_failed
 modules.registry_fetch_failed
 modules.registry_load_failed
 modules.registry_save_failed

@@ -97,13 +97,14 @@ fn vault_meta_root(context: &VaultContext) -> Result<PathBuf, String> {
 /// Names the renderer may use in the app-data area. Everything else there (the
 /// sign-in files of Codex and Claude, for one) is out of reach of these commands.
 /// Keep in step with the constants in `app-config.ts`, `modules/types.ts`,
-/// `package-manager/catalog.ts` and `notices/journal-storage.ts`.
+/// `package-manager/catalog.ts`, `package-manager/registry.ts` and `notices/journal-storage.ts`.
 const APP_DATA_FILES: &[&str] = &[
     "workspaces.json",
     "settings.json",
     "ai-connections.json",
     "modules.json",
     "module-catalog.json",
+    "plugin-registry-cache.json",
 ];
 
 /// Names the renderer may use inside `.amby/` (`app-config.ts`, `graph-layout-store.ts`,
@@ -523,6 +524,8 @@ mod tests {
             "ai-connections.json",
             "modules.json",
             "module-catalog.json",
+            "plugin-registry-cache.json",
+            "plugin-registry-cache.json.corrupt-1700000000000.json",
             "settings.json.corrupt-1700000000000.json",
             "notice-journal/0123456789abcdef.json",
         ] {
@@ -542,6 +545,42 @@ mod tests {
             "",
         ] {
             assert!(!app_data_name_allowed(rel), "{rel} must be refused");
+        }
+    }
+
+    #[test]
+    fn frontend_global_file_constants_are_allowed() {
+        let config = include_str!("../../src/components/workspace/app-config.ts");
+        for (source, constant) in [
+            (config, "WORKSPACES_FILE"),
+            (config, "SETTINGS_FILE"),
+            (config, "AI_CONNECTIONS_FILE"),
+            (
+                include_str!("../../src/lib/modules/types.ts"),
+                "MODULES_REGISTRY_FILE",
+            ),
+            (
+                include_str!("../../src/lib/modules/package-manager/catalog.ts"),
+                "MODULE_CATALOG_FILE",
+            ),
+            (
+                include_str!("../../src/lib/modules/package-manager/registry.ts"),
+                "PLUGIN_REGISTRY_CACHE_FILE",
+            ),
+        ] {
+            let prefix = format!("export const {constant} = \"");
+            let file = source
+                .lines()
+                .find_map(|line| {
+                    line.strip_prefix(&prefix)?
+                        .split_once('"')
+                        .map(|(file, _)| file)
+                })
+                .unwrap_or_else(|| panic!("missing static frontend filename for {constant}"));
+            assert!(
+                app_data_name_allowed(file),
+                "{constant} ({file}) must be allowed"
+            );
         }
     }
 

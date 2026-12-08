@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
+import { getCurrentAppVersion } from "@/lib/app-updater"
 import type { CommunityInstallResult } from "@/lib/bindings"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
@@ -165,7 +166,7 @@ export function PluginsTab({
 
   const refreshStore = useCallback(async (isCancelled?: () => boolean) => {
     try {
-      const { plugins } = await loadResolvedStorePlugins(packageJson.version)
+      const { plugins } = await loadResolvedStorePlugins(await getCurrentAppVersion())
       if (!isCancelled?.() && plugins.length > 0) {
         setStorePlugins(plugins)
       }
