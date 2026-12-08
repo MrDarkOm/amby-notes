@@ -3,7 +3,7 @@
 import { IS_SITE_DEMO } from "@/lib/site-demo"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { AnimatePresence, motion, type MotionValue } from "motion/react"
+import { AnimatePresence, motion, type MotionStyle, type MotionValue } from "motion/react"
 import {
   Calendar,
   Columns2,
@@ -285,6 +285,8 @@ interface HeaderTabsProps {
   /** How far each side panel is open (Motion); the header columns follow it. */
   leftPanelProgress?: MotionValue<number>
   rightPanelProgress?: MotionValue<number>
+  /** Shared with the page card to morph the first tab's left foot. */
+  leftEdgeJoin?: MotionValue<number>
   /** Where native window controls live. Defaults to platform + Tauri detection. */
   windowControlsSide?: WindowControlsSide
   /** Enabled item types for the header "Create" button's right-click context menu. */
@@ -467,8 +469,8 @@ export function TabItem({
     >
       {isSelected && (
         <motion.div
-          initial={{ scaleY: 0.35, opacity: 0.6 }}
-          animate={{ scaleY: 1, opacity: 1 }}
+          initial={{ scaleY: 0.35 }}
+          animate={{ scaleY: 1 }}
           transition={motionTransition(motionTransitions.fast)}
           style={{ originY: 1 }}
           className={cn(
@@ -601,6 +603,7 @@ export function HeaderTabs({
   onUnsplitAll,
   hideCenterTabsWhenSplit = false,
   leftPanelProgress,
+  leftEdgeJoin,
   rightPanelProgress,
   windowControlsSide,
   createMenuCapabilities,
@@ -996,11 +999,9 @@ export function HeaderTabs({
       {hideCenterStrip ? (
         <div className="pointer-events-none flex min-w-0 flex-1" />
       ) : (
-        <div
+        <motion.div
           data-pane-tab-bar={paneId}
-          // When the left dock is pinned, `--amby-edge-join` (driven by leftPanel.progress on the
-          // workspace root) smoothly morphs the main surface's top-left corner and the first tab's
-          // concave foot between rounded (panel closed, 0) and flush (panel open, 1).
+          style={{ "--amby-edge-join": leftEdgeJoin } as MotionStyle}
           data-pane-edge-aligned={isLeftDockPinned && leftTreeWidth > 0 ? true : undefined}
           className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1 pl-0 pr-1"
         >
@@ -1047,7 +1048,7 @@ export function HeaderTabs({
           </motion.button>
 
           <div className="h-full flex-1 cursor-default" onMouseDown={handleEmptySpaceMouseDown} />
-        </div>
+        </motion.div>
       )}
 
       {/* View controls cluster — kept in the flex flow, so the editor strip
