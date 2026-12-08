@@ -35,6 +35,7 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 
 - **Choose where the lists live.** The feather button switches between files and the Workshop in the file panel by default. In Workshop settings, you can give the lists their own “Workshop tree” dock button.
 - **Workshop navigation.** The “Workshop” dock button opens the main Workshop page. Links to the Workshop tree open it in your chosen panel. Saved layouts move the old Workshop panel to that location when reopened.
+- **Complete Workshop styling.** The plugin ships the styles its views use, so story lists, notes boards and galleries keep their grid layout.
 - **Workshop search.** The lists, story headers and search results use tree rows. In the file panel, the same search covers files and the Workshop.
 
 ## 🌍 Languages
@@ -133,6 +134,7 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 - **Deleting notes.** Deleting an open note no longer asks about unsaved changes that are already saved.
 - **Shared vault access.** Commands wait briefly for another agent to finish using the vault.
 - **Windows display.** Sharper rendering on high-DPI screens, and the settings window comes back in front when Amby is restored.
+- **Long menus scroll.** Drop-down lists such as the interface language list scroll inside compact windows, so every option can be reached.
 
 ## 🔒 Security
 
@@ -140,7 +142,7 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 
 ## For developers
 
-- **Plugin API.** `@amby/plugin-api` v1 includes testing helpers and a community starter. Plugins can ship scoped CSS and register their own translations.
+- **Plugin API.** `@amby/plugin-api` v1 includes testing helpers and a community starter. Plugins can ship scoped CSS, register their own translations, and build Tailwind utilities against the shared Amby theme preset.
 - **Plugin repositories.** The Creative Workshop builds and releases independently in `AmbyNotes-CreativeWorkshop`. `AmbyNotes-Plugins` hosts the registry, and the store selects releases compatible with the app and API.
 - **CLI and MCP contracts.** JSON stays at schema version 1. MCP accepts names for database operations and supports creating Task boards and views. Property writes save history when history is enabled. Text and section edits always save a version.
 - **CI and documentation.** Updated GitHub Actions, restored sync dependency auditing, expanded tool parity and tree coverage, and refreshed the English release notes archive.
