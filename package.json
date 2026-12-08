@@ -112,7 +112,7 @@
     "cmdk": "^1.1.1",
     "d3-force": "^3.0.0",
     "emoji-mart": "^5.6.0",
-    "i18next": "^26.3.0",
+    "i18next": "^27.2.11",
     "katex": "^0.19.1",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.14.0",
@@ -123,7 +123,7 @@
     "prosemirror-markdown": "^1.13.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-i18next": "^17.0.8",
+    "react-i18next": "^18.0.3",
     "semver": "^7.8.5",
     "tailwind-merge": "^3.5.0",
     "zustand": "^5.0.13"

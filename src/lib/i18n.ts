@@ -15,6 +15,7 @@ void i18n.use(initReactI18next).init({
   lng: "ru",
   // This also applies to namespaced keys from plugins with English and Russian bundles.
   fallbackLng: (code) => (code === "ru" || code === "en" ? ["ru"] : ["en", "ru"]),
+  returnEmptyString: true,
   interpolation: { escapeValue: false },
   react: { bindI18nStore: "added removed" },
 })

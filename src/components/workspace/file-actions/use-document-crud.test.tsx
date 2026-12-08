@@ -108,7 +108,7 @@ describe("a failed deletion", () => {
     const message = useTreeMessageStore.getState().message
     expect(message).not.toBeNull()
     expect(message?.level).toBe("warning")
-    const text = i18n.t(message!.titleKey, message!.params)
+    const text = i18n.t(message!.titleKey, message!.params ?? {})
     expect(text).toContain("2")
     expect(JSON.stringify(message)).not.toContain("EACCES")
     expect(JSON.stringify(message)).not.toContain("secret")

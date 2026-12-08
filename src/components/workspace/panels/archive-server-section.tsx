@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import type { TFunction } from "i18next"
 import { Loader2, RotateCcw } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
@@ -26,10 +27,7 @@ function serverFileLabel(path: string): { title: string; parent: string } {
 }
 
 /** The one line under the button (docs/notices.md: the answer stays where the action was). */
-function resultLine(
-  outcome: RestoreDeletedOutcome,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
+function resultLine(outcome: RestoreDeletedOutcome, t: TFunction): string {
   const renamed = outcome.results.filter(
     (result) => result.status === "restoredRenamed" && result.finalPath,
   )
