@@ -68,14 +68,21 @@ Item 1 is done by the owner; it does not block items 2 and 3 — the rules and t
    `RUSTSEC-2026-0459` in bundled SQLite was closed on 12 November: `rusqlite` 0.41 (SQLite 3.54) with
    `fallible_uint` in the app and in `sync/`; all tests of both workspaces are green, `cargo deny` is clean.
    It will reach the Omlet server with the next image update.
-6. **Э5: public documentation** for one's own server, the `docs/sync-format.md` contract (the file does not exist yet),
-   a security review of the whole stage. The format contract `docs/sync-format.md` was written on 13 November and checked against the code (plan discrepancies —
-   [sync-format-discrepancies.md](sync-format-discrepancies.md)). The security review was carried out on 13 November: [sync-security-review.md](sync-security-review.md)
-   (findings Б1–Б11, fixes — tests first, by the owner's decision). Publishing the Docker image and a release — only with separate permission.
+6. **Э5: public documentation and security review.** The [protocol and format contract](../../sync-format.md)
+   was written on November 13. The [sync plan](../../sync-plan.md#public-contract-november-13-2026) was
+   checked against the implementation on December 8. The [November 13 security review](sync-security-review.md)
+   tracked findings Б1–Б11. Publishing the Docker image and a release requires separate permission.
 7. **One's own server on the internet** (before giving sync to others). Conditions: **only after item 6**
    (the security review); the properties migration measurement was done on 6 November (З68) — other people
    will not have copies of vaults. Hetzner "Omlet", domain and HTTPS
    through Caddy, data on a separate volume, only ports 80 and 443 open, backups.
+
+## Open protocol questions
+
+- **П5 (authorization).** Should the server accept case-insensitive Bearer scheme names and one or
+  more separating spaces for HTTP interoperability? `authenticate` requires the literal prefix
+  `Bearer ` and rejects alternate casing or spacing with `401 unauthorized`.
+  [Server authentication](../../../sync/server/src/http/util.rs), [RFC 9110 §11.1–11.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-11.1).
 
 ## Properties (appendix З): loose ends
 

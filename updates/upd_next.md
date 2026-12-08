@@ -4,3 +4,4 @@
 - Developers can load multiple plugin checkouts directly from source in Amby development builds.
 - Updated core localization, animation, canvas, and IPC binding dependencies (`i18next` 27, `react-i18next` 18, `motion` 15, `@xyflow/react` 13, `specta` 2.0.0-rc.28 / `tauri-specta` 2.0.0-rc.29).
 - Developers can load unpacked community plugin folders in the desktop app and reload them automatically as they build.
+- Updated the sync protocol documentation to reflect the server and client behavior, including commit limits and registration.
