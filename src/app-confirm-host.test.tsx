@@ -16,7 +16,12 @@ vi.mock("./components/workspace/use-settings-store", () => ({
   useApplyPreferences: () => true,
   useWindowStatePersistence: () => true,
   useSettingsStore: (select: (state: unknown) => unknown) =>
-    select({ prefs: { updates: { autoUpdate: false, channel: "stable" } } }),
+    select({
+      prefs: {
+        updates: { autoUpdate: false, channel: "stable" },
+        onboarding: { completed: true },
+      },
+    }),
 }))
 vi.mock("./lib/app-updater", () => ({ runAutomaticAppUpdate: vi.fn() }))
 vi.mock("./components/theme-provider", () => ({

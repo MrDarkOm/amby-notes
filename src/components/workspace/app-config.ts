@@ -16,6 +16,7 @@ import {
   loadVaultJSON,
   saveGlobalJSON,
   saveVaultJSON,
+  settingsRepository,
   vaultFileMissing,
 } from "@/lib/storage"
 import { errorType, logger } from "@/lib/logger"
@@ -34,7 +35,7 @@ export {
   type AiSettings,
   type ProviderInfo,
 } from "./ai/providers"
-import i18n, { SUPPORTED_LANGUAGES, type LanguageCode } from "@/lib/i18n"
+import i18n, { isLanguageCode, type LanguageCode } from "@/lib/i18n"
 import {
   BUILTIN_THEMES,
   isThemeId,
@@ -49,11 +50,24 @@ import {
 } from "./keyboard-shortcuts"
 import {
   applyProfileToWorkspace,
+  installBundledPlugin,
+  PRESET_MIGRATION_VERSION,
   readWorkspaceModuleConfig,
-  type ProfileId,
+  toCanonicalModuleId,
+  toShortModuleId,
+  STANDARD_CATALOG_REVISION,
   type WorkspaceProfileState,
 } from "@/lib/modules"
+import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
+import { findModule } from "./modules"
 import type { DebugConfig } from "@/lib/debug/types"
+import {
+  createOwnPreset,
+  DEFAULT_STARTER_ID,
+  findStarter,
+  STARTER_IDS,
+  type StarterId,
+} from "./starter-presets"
 
 export const WORKSPACES_FILE = "workspaces.json"
 export const SETTINGS_FILE = "settings.json"
@@ -329,6 +343,16 @@ export interface FilePrefs {
   folderClickToggles: boolean
 }
 
+/** The welcome wizard of the first launch and what it chose. */
+export interface OnboardingPrefs {
+  /** The wizard was finished or skipped; it is not shown again. */
+  completed: boolean
+  /** The set of modules a new vault starts from. */
+  starter: StarterId
+  /** The wizard connected a sync account: the next opened vault shows sync settings once. */
+  syncOfferPending: boolean
+}
+
 export interface StartupPrefs {
   reopenLastVault: boolean
   restoreSession: boolean
@@ -387,11 +411,16 @@ export interface AppPreferences {
   favoritesInTree: boolean
   /** Bookmarks also get a tab of their own on the dock (needs the favorites module). */
   favoritesPanel: boolean
+  /** Debug: show the system (webview) context menu where Amby has no menu of its own. */
+  systemContextMenu: boolean
+  /** Global switch for unsigned third-party community plugins (Obsidian restricted mode). */
+  thirdPartyPluginsEnabled: boolean
   density: Density
   tooltipDelayMs: number
   language: Language
   editor: EditorPrefs
   startup: StartupPrefs
+  onboarding: OnboardingPrefs
   files: FilePrefs
   updates: UpdatePrefs
   debug: DebugPrefs
@@ -402,7 +431,7 @@ export interface AppPreferences {
 
 export const DEFAULT_PREFS: AppPreferences = {
   theme: "dark",
-  accent: "violet",
+  accent: "rose",
   fontScale: "md",
   fontSize: FONT_SIZE.default,
   fontFamily: "system",
@@ -411,6 +440,8 @@ export const DEFAULT_PREFS: AppPreferences = {
   autoRevealFile: false,
   favoritesInTree: true,
   favoritesPanel: false,
+  systemContextMenu: false,
+  thirdPartyPluginsEnabled: false,
   density: "comfortable",
   tooltipDelayMs: 1000,
   language: "ru",
@@ -422,6 +453,12 @@ export const DEFAULT_PREFS: AppPreferences = {
     notePages: "flagged",
   },
   startup: { reopenLastVault: true, restoreSession: true },
+  // A fresh install starts here; settings saved by an older build are read as finished.
+  onboarding: {
+    completed: false,
+    starter: DEFAULT_STARTER_ID,
+    syncOfferPending: false,
+  },
   files: { deleteMode: "system", folderClickToggles: false },
   updates: { autoUpdate: true, channel: "stable" },
   debug: { ...DEFAULT_DEBUG_PREFS },
@@ -446,6 +483,24 @@ function boundedNumber(value: unknown, min: number, max: number, fallback: numbe
     : fallback
 }
 
+function systemLanguages(): readonly string[] {
+  const nav = typeof navigator === "undefined" ? undefined : navigator
+  return nav?.languages?.length ? nav.languages : nav?.language ? [nav.language] : []
+}
+
+export function systemLanguage(preferred: readonly string[] = systemLanguages()): Language {
+  for (const tag of preferred) {
+    const [base, ...subtags] = tag.toLowerCase().split(/[-_]/u)
+    if (base === "zh") {
+      if (subtags.some((part) => ["hant", "tw", "hk", "mo"].includes(part))) continue
+      return "zh-CN"
+    }
+    if (base === "pt") return "pt-BR"
+    if (isLanguageCode(base)) return base
+  }
+  return "en"
+}
+
 export function normalizeAppPreferences(
   raw: unknown,
   legacyTheme: string | null = null,
@@ -453,6 +508,7 @@ export function normalizeAppPreferences(
   const d = (raw ?? {}) as Partial<AppPreferences>
   const ed = (d.editor ?? {}) as Partial<EditorPrefs>
   const su = (d.startup ?? {}) as Partial<StartupPrefs>
+  const ob = (d.onboarding ?? {}) as Partial<OnboardingPrefs>
   const up = (d.updates ?? {}) as Partial<UpdatePrefs>
   const fi = (d.files ?? {}) as Partial<FilePrefs>
   const dbg = (d.debug ?? {}) as Partial<DebugPrefs>
@@ -474,7 +530,7 @@ export function normalizeAppPreferences(
   const fontScale = oneOf<FontScale>(d.fontScale, ["sm", "md", "lg"], DEFAULT_PREFS.fontScale)
   return {
     // Migrate pre-prefs `defaultTheme` if no explicit theme was stored yet.
-    theme: isThemeId(migratedTheme) || migratedTheme === "system" ? migratedTheme : "dark",
+    theme: isThemeId(migratedTheme) ? migratedTheme : "dark",
     accent: oneOf<AccentId>(d.accent, ACCENTS, DEFAULT_PREFS.accent),
     fontScale,
     // Settings saved before the percent slider keep the size their three-step value stood for.
@@ -494,13 +550,15 @@ export function normalizeAppPreferences(
     autoRevealFile: typeof d.autoRevealFile === "boolean" ? d.autoRevealFile : false,
     favoritesInTree: typeof d.favoritesInTree === "boolean" ? d.favoritesInTree : true,
     favoritesPanel: typeof d.favoritesPanel === "boolean" ? d.favoritesPanel : false,
+    systemContextMenu: typeof d.systemContextMenu === "boolean" ? d.systemContextMenu : false,
+    thirdPartyPluginsEnabled: d.thirdPartyPluginsEnabled === true,
     density: oneOf<Density>(d.density, ["comfortable", "compact"], DEFAULT_PREFS.density),
     tooltipDelayMs,
-    language: oneOf<Language>(
-      d.language,
-      SUPPORTED_LANGUAGES.map((language) => language.code),
-      DEFAULT_PREFS.language,
-    ),
+    language: isLanguageCode(d.language)
+      ? d.language
+      : d.language === undefined
+        ? systemLanguage()
+        : DEFAULT_PREFS.language,
     editor: {
       defaultViewMode: oneOf<ViewModePref>(ed.defaultViewMode, ["source", "live", "read"], "live"),
       contentWidth: oneOf<ContentWidth>(ed.contentWidth, ["normal", "wide", "full"], "normal"),
@@ -515,6 +573,12 @@ export function normalizeAppPreferences(
     startup: {
       reopenLastVault: typeof su.reopenLastVault === "boolean" ? su.reopenLastVault : true,
       restoreSession: typeof su.restoreSession === "boolean" ? su.restoreSession : true,
+    },
+    onboarding: {
+      // Saved settings without the field come from a build before the wizard: not a first launch.
+      completed: typeof ob.completed === "boolean" ? ob.completed : true,
+      starter: oneOf<StarterId>(ob.starter, STARTER_IDS, DEFAULT_STARTER_ID),
+      syncOfferPending: ob.syncOfferPending === true,
     },
     files: {
       deleteMode: oneOf<DeleteModePref>(
@@ -617,6 +681,7 @@ export async function loadSettings(): Promise<GlobalSettings> {
         (v): v is Record<Side, PanelId | null> => !!v && typeof v === "object",
       ),
     }
+    const hasLegacyLayout = Boolean(layout.activePresetId || layout.buttons || layout.activeBySide)
     const settings: GlobalSettings = {
       schemaVersion: SETTINGS_SCHEMA_VERSION,
       panelScope: "global",
@@ -624,12 +689,14 @@ export async function loadSettings(): Promise<GlobalSettings> {
       layout,
       experimental: DEFAULT_EXPERIMENTAL,
       ai: DEFAULT_AI,
-      prefs: DEFAULT_PREFS,
+      prefs: hasLegacyLayout
+        ? { ...DEFAULT_PREFS, onboarding: { ...DEFAULT_PREFS.onboarding, completed: true } }
+        : { ...DEFAULT_PREFS, language: systemLanguage() },
       themes: [],
     }
     const stored = await readConnectionsFile()
     if (stored) settings.ai = projectAiConnections(readAiConnections(stored))
-    if (layout.activePresetId || layout.buttons || layout.activeBySide) {
+    if (hasLegacyLayout) {
       const { ai: _ai, ...toSave } = settings
       void _ai
       await saveGlobalJSON(SETTINGS_FILE, toSave)
@@ -798,6 +865,8 @@ export function saveSettingsPatch(
 
 export interface WorkspaceConfig {
   schemaVersion: number
+  /** Set once the vault runs its own preset (versioned marker for `preset-own-v1`). */
+  presetMigrationVersion?: number
   theme: string | null
   customPresets: Preset[]
   /** Used when panelScope === "workspace". */
@@ -820,51 +889,67 @@ function writeGeneration(): number | null {
   return useVaultStore.getState().backendGeneration
 }
 
-let pendingWorkspaceProfile: ProfileId | null = null
-
-export function setPendingWorkspaceProfile(profile: ProfileId | null): void {
-  pendingWorkspaceProfile = profile
-}
-
-export function getPendingWorkspaceProfile(): ProfileId | null {
-  return pendingWorkspaceProfile
-}
-
 export async function loadWorkspaceConfig(): Promise<WorkspaceConfig> {
   const generation = writeGeneration()
   if (await vaultFileMissing(WORKSPACE_FILE)) {
     // Custom presets were a single global list pre-tier; each vault inherits a copy.
     const customPresets = parseLS<Preset[]>("amby:user-presets:v1", Array.isArray) ?? []
-    const requestedProfile = pendingWorkspaceProfile
-    pendingWorkspaceProfile = null
+    // The first open can follow the wizard's optimistic preference update. Wait for its
+    // queued save before reading the starter that all windows share.
+    await settingsWriteChain
+    const settings = await loadGlobalJSON<Partial<GlobalSettings>>(SETTINGS_FILE, {})
+    const starter = findStarter(settings.prefs?.onboarding?.starter)
 
-    const baseConfig = requestedProfile
-      ? applyProfileToWorkspace(requestedProfile)
-      : applyProfileToWorkspace("standard")
+    // A new vault runs a preset of its own, made from the chosen set of modules.
+    const baseConfig = applyProfileToWorkspace(starter.profile, {
+      enabledModules: [...starter.modules],
+    })
+    const own = createOwnPreset(baseConfig.enabledModules)
 
     const layout: LayoutConfig = {
       ...EMPTY_LAYOUT,
-      activePresetId: baseConfig.profile.id === "minimal" ? "simple" : "standard",
+      activePresetId: own.id,
       activeModules: baseConfig.enabledModules,
     }
 
     const cfg: WorkspaceConfig = {
       schemaVersion: WORKSPACE_SCHEMA_VERSION,
+      presetMigrationVersion: PRESET_MIGRATION_VERSION,
       theme: null,
-      customPresets,
+      customPresets: [...customPresets, own],
       layout,
       confirmations: { confirmFileDelete: true },
       profile: baseConfig.profile,
       enabledModules: baseConfig.enabledModules,
       moduleSettings: baseConfig.moduleSettings,
     }
-    await saveVaultJSON(WORKSPACE_FILE, cfg, generation)
-    return cfg
+    if (await settingsRepository.compareWriteWorkspaceConfig(null, cfg, generation)) {
+      if (!isPackagedPluginInstall()) {
+        const starterPlugins = baseConfig.enabledModules
+          .map(toCanonicalModuleId)
+          .filter((id) => Boolean(findModule(id)?.plugin))
+        if (starterPlugins.includes("amby.creative")) {
+          const { loadDevCreativeModuleDefinition } =
+            await import("@/lib/modules/host/dev-creative-source")
+          if (await loadDevCreativeModuleDefinition()) {
+            await installBundledPlugin("amby.creative")
+          }
+        }
+      }
+      return cfg
+    }
   }
   const d = await loadVaultJSON<Partial<WorkspaceConfig>>(WORKSPACE_FILE, {})
+  return normalizeWorkspaceConfig(d)
+}
+
+function normalizeWorkspaceConfig(d: Partial<WorkspaceConfig>): WorkspaceConfig {
   const config = readWorkspaceModuleConfig(d)
   const result: WorkspaceConfig = {
     schemaVersion: typeof d.schemaVersion === "number" ? d.schemaVersion : WORKSPACE_SCHEMA_VERSION,
+    ...(typeof d.presetMigrationVersion === "number"
+      ? { presetMigrationVersion: d.presetMigrationVersion }
+      : {}),
     theme: typeof d.theme === "string" ? d.theme : null,
     customPresets: Array.isArray(d.customPresets) ? d.customPresets : [],
     layout: { ...EMPTY_LAYOUT, ...(d.layout ?? {}) },
@@ -881,61 +966,108 @@ export async function loadWorkspaceConfig(): Promise<WorkspaceConfig> {
   return result
 }
 
-export function saveWorkspaceConfigPatch(patch: Partial<WorkspaceConfig>): Promise<void> {
+function decodeWorkspaceConfig(raw: string): Partial<WorkspaceConfig> {
+  const value: unknown = JSON.parse(raw.replace(/^\uFEFF/, ""))
+  if (!isRecord(value)) throw new Error("moduleSettingsUnavailable")
+  return value
+}
+
+/** Read-only reload for watcher events, including removal and malformed external edits. */
+export async function readExistingWorkspaceConfig(): Promise<WorkspaceConfig | null> {
+  const raw = await settingsRepository.readVaultRaw(WORKSPACE_FILE)
+  return raw === null ? null : normalizeWorkspaceConfig(decodeWorkspaceConfig(raw))
+}
+
+type WorkspaceConfigPatch = Partial<Omit<WorkspaceConfig, "layout">> & {
+  layout?: Partial<LayoutConfig>
+  moduleSwitch?: { id: string; enabled: boolean }
+}
+
+function queueWorkspaceUpdate(
+  update: (raw: Partial<WorkspaceConfig>) => Partial<WorkspaceConfig>,
+): Promise<void> {
   const generation = writeGeneration()
   const write = async () => {
-    const cur = await loadWorkspaceConfig()
-    await saveVaultJSON(
-      WORKSPACE_FILE,
-      {
-        ...cur,
-        ...patch,
-        profile: patch.profile
-          ? {
-              ...patch.profile,
-              catalogRevision: patch.profile.catalogRevision ?? cur.profile?.catalogRevision,
-            }
-          : cur.profile,
-        schemaVersion: WORKSPACE_SCHEMA_VERSION,
-      },
-      generation,
-    )
+    let raw = await settingsRepository.readVaultRaw(WORKSPACE_FILE)
+    if (raw === null) {
+      await loadWorkspaceConfig()
+      raw = await settingsRepository.readVaultRaw(WORKSPACE_FILE)
+    }
+    if (raw === null) throw new Error("mutationConflict")
+    const current = decodeWorkspaceConfig(raw)
+    const next = { ...current, ...update(current), schemaVersion: WORKSPACE_SCHEMA_VERSION }
+    if (!(await settingsRepository.compareWriteWorkspaceConfig(raw, next, generation))) {
+      throw new Error("mutationConflict")
+    }
   }
   const next = workspaceConfigWriteChain.then(write, write)
-  workspaceConfigWriteChain = next.catch((err) => {
-    emitSettingsSaveError(WORKSPACE_FILE, err)
-  })
+  workspaceConfigWriteChain = next.catch((err) => emitSettingsSaveError(WORKSPACE_FILE, err))
   return next
 }
 
-/**
- * Records which preset runs and with which modules in the vault's own file, beside its list of
- * presets. The settings window reads the active preset from there, so what the app runs and what
- * the settings show cannot drift apart. The rest of the layout is left as it is.
- */
+function moduleSwitchPatch(
+  current: Partial<WorkspaceConfig>,
+  switchChange: NonNullable<WorkspaceConfigPatch["moduleSwitch"]>,
+): Partial<WorkspaceConfig> {
+  const saved = readWorkspaceModuleConfig(current).enabledModules
+  const id = toCanonicalModuleId(switchChange.id)
+  const enabledModules = switchChange.enabled
+    ? [...new Set([...saved, id])]
+    : saved.filter((module) => module !== id)
+  const activePresetId = current.layout?.activePresetId
+  return {
+    enabledModules,
+    layout: { ...EMPTY_LAYOUT, ...current.layout, activeModules: enabledModules },
+    ...(current.customPresets
+      ? {
+          customPresets: current.customPresets.map((preset) =>
+            preset.id === activePresetId
+              ? { ...preset, activeModules: enabledModules.map(toShortModuleId) }
+              : preset,
+          ),
+        }
+      : {}),
+  }
+}
+
+export function saveWorkspaceConfigPatch({
+  moduleSwitch,
+  profile,
+  ...patch
+}: WorkspaceConfigPatch): Promise<void> {
+  return queueWorkspaceUpdate((current) => {
+    const next: Partial<WorkspaceConfig> = {
+      ...patch,
+      layout: { ...EMPTY_LAYOUT, ...current.layout, ...patch.layout },
+      ...(moduleSwitch ? moduleSwitchPatch(current, moduleSwitch) : {}),
+    }
+    if (profile) {
+      next.profile = {
+        ...current.profile,
+        ...profile,
+        catalogRevision:
+          profile.catalogRevision ?? current.profile?.catalogRevision ?? STANDARD_CATALOG_REVISION,
+      }
+      if (profile.snapshot) {
+        const snapshot = { ...current.profile?.snapshot, ...profile.snapshot }
+        // Keep unknown snapshot fields and drop only the obsolete placeholder.
+        if ("signature" in snapshot) delete snapshot.signature
+        next.profile.snapshot = snapshot
+      }
+    }
+    return next
+  })
+}
+
+/** Record the running preset and its switches as part of an explicit preset or module action. */
 export function saveWorkspaceActivePreset(
   activePresetId: string,
   activeModules: string[],
 ): Promise<void> {
-  const generation = writeGeneration()
-  const write = async () => {
-    const cur = await loadWorkspaceConfig()
-    await saveVaultJSON(
-      WORKSPACE_FILE,
-      {
-        ...cur,
-        enabledModules: activeModules,
-        layout: { ...cur.layout, activePresetId, activeModules },
-        schemaVersion: WORKSPACE_SCHEMA_VERSION,
-      },
-      generation,
-    )
-  }
-  const next = workspaceConfigWriteChain.then(write, write)
-  workspaceConfigWriteChain = next.catch((err) => {
-    emitSettingsSaveError(WORKSPACE_FILE, err)
-  })
-  return next
+  return queueWorkspaceUpdate((current) => ({
+    enabledModules: activeModules,
+    layout: { ...EMPTY_LAYOUT, ...current.layout, activePresetId, activeModules },
+  }))
 }
 
 // ── Per-vault: session.json (requires an open vault) ─────────────────────────
@@ -1052,7 +1184,15 @@ export async function saveLayout(
   layout: LayoutConfig,
 ): Promise<void> {
   if (scope === "workspace" && hasVault) {
-    await saveWorkspaceConfigPatch({ layout })
+    // Dock edits never republish module switches from renderer state.
+    await queueWorkspaceUpdate((current) => ({
+      layout: {
+        ...EMPTY_LAYOUT,
+        ...current.layout,
+        buttons: layout.buttons,
+        activeBySide: layout.activeBySide,
+      },
+    }))
     return
   }
   await saveSettingsPatch({ layout })

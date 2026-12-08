@@ -190,6 +190,7 @@ fn validate_selected_model_locked(
 /// Capture a credential under the same lock as key deletion and settings writes.
 pub(crate) fn capture_selected_credential(
     root: &Path,
+    credentials: &crate::credentials::AiCredentials,
     config: &super::AiConfig,
     wants_tools: bool,
 ) -> Result<Option<String>, String> {
@@ -198,7 +199,7 @@ pub(crate) fn capture_selected_credential(
     Ok(if super::is_cli_provider(&config.provider) {
         None
     } else {
-        super::credential_key(config)
+        super::credential_key(credentials, config)
     })
 }
 

@@ -1,5 +1,7 @@
 # Amby CLI
 
+> Looking for a friendly guide with examples? See the [CLI and MCP user guide](guide/cli.md) ([Русский](guide/cli.ru.md)). This file is the technical contract.
+
 ## Installation
 
 The desktop installer includes the standalone CLI. Its location depends on the
@@ -224,7 +226,13 @@ amby write 'Projects/Meeting.md' --file new-body.md
 amby edit 'Projects/Meeting.md'
 amby patch 'Projects/Meeting.md' --old 'Draft' --new 'Final' --dry-run
 amby patch 'Projects/Meeting.md' --old 'TODO' --new 'DONE' --all
+amby section 'Task' 'Acceptance criteria' --check 2
+amby section 'Task' 'Notes' --append '- Called the supplier'
+amby section 'Task' 'Notes' --replace - --file notes.md --dry-run
 ```
+
+A note named by a path may leave out `.md` (`Projects/Meeting`) in every command that takes a note; an
+exact existing path is tried first, then the path with `.md`, then a title or ID.
 
 `new`, `append` and `write` take UTF-8 from stdin or `--file`. A new note takes a
 vault-relative path in an existing folder, adds `.md` when needed, and creates
@@ -251,6 +259,30 @@ follow the note's own convention. Missing fragments return `textNotFound`
 (exit 3); multiple matches require `--all` or return `textNotUnique` (exit 4).
 `--json` adds `replacements` alongside the standard edit fields.
 
+`section NOTE HEADING` with one of the edit options changes a section found by its
+heading, so the caller does not have to copy exact text. The heading is matched as in the read
+form (case-insensitive, leading `#` optional, `--occurrence N` for equal headings;
+`headingNotFound` exit 3 and `headingNotUnique` exit 4). The section is the heading line
+and everything under it up to the next heading of the same or a higher level, subsections included.
+
+- `--append TEXT` adds the text after the last non-blank line of the section, so the blank
+  lines before the next heading stay. In an empty section it goes after one blank line. It does not
+  add a blank line between paragraphs: begin the text with a line break for that.
+- `--replace TEXT` replaces the body under the heading (subsections included). The heading line
+  and the blank lines directly after it and before the next heading are kept.
+- `--check N` and `--uncheck N` (repeatable) tick or untick the Nth checklist item (`- [ ]`,
+  `* [x]`, `1. [ ]`; nested items count, code blocks do not) of the section, counted from 1. Only
+  that one character changes, and an item already in the wanted state is left alone. A number the
+  section has no item for is `itemNotFound` (exit 3).
+- `TEXT` may be `-`: the text is then read from `--file PATH`, or from stdin when there is no `--file`.
+  `--file` with anything else is a usage error. Give one of `--append`, `--replace` or
+  `--check`/`--uncheck` at a time; without any of them `section` only reads.
+
+Only the bytes of the change are written: the header, a BOM, the other sections and the note's
+line endings stay as they were (the text is converted to the note's own line endings). A changed
+note gets a `cli-edit` snapshot like `patch`, `--dry-run` prints the diff, and a concurrent change is
+`revisionConflict`. `--json` has the same fields as `patch` (`changed`, `snapshotId`, `diff`).
+
 A changed existing note gets a byte-exact history snapshot before publication,
 including when automatic history is disabled. CLI snapshots carry `cli-edit`.
 A no-op creates no snapshot. `--dry-run` prints a unified diff and creates
@@ -259,6 +291,37 @@ When desktop Amby is open, an edit from the CLI arrives as an external change.
 The normal conflict flow protects unsaved edits. A conflicting `write` returns
 `revisionConflict` so the caller can read the latest bytes and retry; `append`
 [repeats itself](#several-commands-at-once).
+
+## Workspace modules
+
+`amby modules` opens a checkbox list when both input and output are terminals.
+Use ↑/↓ or j/k to move, Space to toggle and Enter to review the pending
+changes. Press Enter again to save, or Esc or q to cancel. A nonempty
+`NO_COLOR` disables the terminal styling.
+
+When redirected, the command prints tab-separated ID, checkbox, name,
+prerequisites and dependents. `amby modules --json` returns the same
+`modules` data as the MCP and AI panel's `list_modules` tool. Each entry
+contains `id`, `name`, `description`, `enabled`, `requires` and `requiredBy`.
+
+```sh
+amby modules --json
+amby modules enable creative daily --dry-run --json
+amby modules enable creative daily
+amby modules disable databases --with-dependents
+```
+
+Names in either UI language and short or canonical IDs match
+case-insensitively. Enabling Creative Studio also enables Databases.
+Disabling Databases while Creative Studio is selected returns
+`moduleRequired` with its dependent IDs unless you include the dependent
+modules in the command or pass `--with-dependents`. Use `--dry-run` to
+inspect the whole change without writing.
+
+The command changes the running preset in the selected workspace. With
+the workspace open in Amby, it sends the change to the desktop. With the
+workspace closed, an older workspace without the own-preset marker must be
+opened and updated by Amby before the CLI can change it.
 
 ## Templates and daily notes
 
@@ -321,8 +384,10 @@ and `url`. `prop style` changes only the presentation and leaves the header byte
 they are. It needs at least one of `--type`, `--icon` and `--settings`. `prop order`
 puts the named properties first, in that order; the others follow.
 
-Every write rewrites only the affected header line, keeps the BOM and line endings,
-and takes a history snapshot of the previous note first. A note without `amby-id`
+Every write rewrites only the affected header line and keeps the BOM and line endings.
+It takes a history snapshot of the previous note first only when the vault's history is on (the
+`cli-property` version of a property write follows Settings → History, unlike the `cli-edit`
+version of `append`, `write`, `patch` and `section`, which is kept even when history is off). A note without `amby-id`
 accepts value edits and deletions in its header (no ID is added) but not styling or
 renames, which are keyed by the ID. A vault whose properties Amby has not yet
 migrated is read-only until the desktop opens it once. When desktop Amby has the
@@ -355,6 +420,12 @@ amby db link Tasks "Fix the helmet" Epic "Launch"
 amby db link Tasks "Fix the helmet" "Depends on" "Miner work clothes" 3f9a1c
 amby db create . Tasks --kind task-board
 amby db create Projects Notes --dry-run
+amby db rename Tasks Backlog
+amby db field add Tasks Estimate --type number
+amby db field rename Tasks Estimate "Story points"
+amby db relation add Tasks Epics Epic Tasks --single
+amby db field add Tasks Area --type select --option Web --option API
+amby db option add Tasks Status Blocked --group inProgress
 amby db view add Tasks "By person" --layout board --group Assignee
 ```
 
@@ -371,6 +442,35 @@ adds a view (`table` by default); a group that is not a Select or Status propert
 (exit 2) and an unknown one `propertyNotFound` (3). Both take `--dry-run`, print one line
 (`name`, folder or layout, ID) and need the Databases module.
 
+`db field add DB NAME --type TYPE [--option NAME]... [--dry-run]` adds a field to the schema. `TYPE` is
+`text`, `number`, `checkbox`, `date`, `url`, `select`, `multi-select` or `status` (`multiSelect` works too;
+anything else is `unsupportedProperty`, exit 1, and a missing `--type` a usage error). `--option`
+(repeatable) gives a select, multi-select or status field its first options; a Status takes the first
+as not started, the last as done and the others as in progress, like MCP `add_database_property`, which
+runs the same code. A name the database already has (in any case) is `propertyExists` (exit 6). The
+change is checked against the manifest revision read a moment before, so a change in between is
+`revisionConflict`, not overwritten. The line is name, type and ID.
+
+`db rename DB NAME` changes a database's title (MCP `rename_database`): the folder, the ID and the rows are
+untouched. `db field rename DB PROPERTY NAME` changes a field's label (MCP `rename_database_property`):
+the storage key and the values stay, so an old name that is also the key still finds the field. A taken
+label (in any case) is refused and nothing is written. `db relation add DB TARGET_DB NAME INVERSE_NAME
+[--single]` adds a relation field to `DB` and the matching `INVERSE_NAME` field to `TARGET_DB` in one
+operation (MCP `create_database_relation`; `--single` is `maxItems: 1`). The three read the manifest
+revisions a moment before, so a change in between is `revisionConflict`, and use `--json`, desktop
+delegation and the Databases module like `db field add`. They have no `--dry-run`, like their MCP tools.
+
+`db option add DB PROPERTY NAME [--color #RRGGBB] [--group notStarted|inProgress|done] [--dry-run]`
+adds one option at the end of a select, multi-select or status field. Existing options, their IDs and
+every stored value stay as they are. Without `--color` the least used colour of the app's palette is
+chosen; `--group` is only for a Status option (`notStarted` by default). A name the property has (in any
+case) is `optionExists` (exit 6), a bad colour or group `invalidValue` (2), and a property without options
+`unsupportedProperty`. This is the only way to add an option from the terminal: `db set`, `db new --set`
+and `prop set` still refuse a value that is not an option (`unknownOption`), so a typo never becomes an
+option. An agent should add an option only when the person asked for it. MCP has the same
+operation as `add_database_option`. When desktop Amby holds the vault, both run in the app; an Amby
+older than this version cannot read the request and the command says so (`invalidArguments`).
+
 Names are looked up in one place for the CLI, MCP and the AI panel. A database (`DB`) is its
 ID, its title in any case, or its folder (`./Tasks` for the folder from the vault root, when
 two databases share a title). A row (`ROW`) is its ID, its path, its title in any case, or its
@@ -378,6 +478,15 @@ short handle: the last 6 characters of its ID, which `rows` prints first and whi
 keeps. A property (`NAME`) is its ID or name in any case. An option is its ID, name or former
 name in any case and script. Several matches are an error that lists the candidates
 (`ambiguousNote`, `ambiguousDatabase`, `ambiguousProperty`).
+
+A database may also give its rows short keys such as `TASK-124`: add a text field named `Key`
+(or `Ключ`, in any case; the first such field counts) and write the key into it
+(`amby db field add Tasks Key --type text`, then `amby db new Tasks "Fix" --set "Key=TASK-124"`).
+A row is then named by its key wherever a row is named by a title, handle or path
+(`amby db set Tasks TASK-124 Status Done`, `db cat`, `db link`, the targets of a relation, MCP
+`noteId`). The key is tried last, after path, title and handle: first exactly, then in any case; two
+rows with the same key are `ambiguousNote` with their paths. Amby does not number the keys or check that they
+are unique: that stays with the person or the agent that writes them.
 
 - `list` prints each database's title, folder and ID. `show DB` prints its properties with
   their types and options; a relation's target is part of the `--json` output.
@@ -464,7 +573,12 @@ name in any case and script. Several matches are an error that lists the candida
   `--json` returns `path`, `affectedPaths`, `destination` and `dryRun`.
   If the open desktop refuses the request as unreadable, the CLI reports its
   error and a compatibility hint. It sends the deletion only once.
-- `--dry-run` (for `new`, `set`, `link` and `delete`) writes nothing, not even service files, and prints what
+- Every database write that MCP can preview takes `--dry-run`, and so does MCP: `db new` is
+  `create_database_row` with `values`, `template`, `duplicate` and `dryRun`, `db set --also/--only-if` is
+  `set_database_value` with `also`, `onlyIf` and `dryRun`, `db append --only-if` is `append_note` with
+  `database` and `onlyIf`, `db guide` is `read_database_guide`, and `db create` and `db view add` are
+  `create_database` and `create_database_view` with `dryRun` (see [MCP](mcp.md#database-values)).
+- `--dry-run` (for `new`, `set`, `link`, `delete`, `field add` and `option add`) writes nothing, not even service files, and prints what
   would happen with the same refusals as the real run. Its `new` line has `-` instead of a handle.
 
 A stored value the property cannot read completely (a list in a Status, `[1, 2]` or a repeated item in a Multi-select, a date mapping with a part that is not text, `1.50` in a Text, `three` in a Number, a mapping in a
@@ -479,15 +593,43 @@ is reserved (`amby-...`) or is not a header key cannot be written by `new` or `s
 
 A Status that has options is never empty: clearing it (`db set ... Status` with no value, `--also "Status="`, `db new --set "Status="`, `prop set` or `prop delete` of it on a database row, `bulk` property edits) is refused with `statusRequired`, exit code 2, naming the property and the `default` option a row without a value reads as; nothing is written. A row without a stored Status reads as that default everywhere (`db rows`, `--where`, `--sort`, `--if`, `--only-if`) and its file is not rewritten. `db new` writes the default once when nothing else gives the value.
 
-A refusal says what to do: `unknownOption` has `property` and `options`, `propertyNotFound` has
+A refusal says what to do: `unknownOption` has `property` and `options` (an empty list means the property
+has no options yet, and the text then says how to add one with `db option add`), `invalidTitle` (a row
+title with `/ \ : * ? " < > |`, which a file name cannot hold) has `characters`, `propertyNotFound` has
 `properties`, `unknownTemplate` and `ambiguousTemplate` have `templates`, `valueChanged` has
 `property` and `current`, `rowExists` has `existing` (`noteId`, `handle`, `title`, `path`),
 `ambiguousNote` and `ambiguousDatabase` have `candidates`. The same lines are on stderr in
 readable text, in English or Russian; the first line ends with the stable code in brackets
-(`The cell does not hold the value you expected. ... [valueChanged]`), so what the guide and these
+(`The cell does not hold the value you expected, so nothing was written. ... [valueChanged]`), so what the guide and these
 documents say about a code can be found. JSON and exit codes are unchanged, and no tool of Amby parses
 this text. Put `--` before a value that starts with `-`.
 Writes wait for the vault like the other commands ([Several commands at once](#several-commands-at-once)).
+
+## Creative Workshop
+
+Workshop commands require both the Creative and Databases modules. Use the exact IDs returned by
+the matching read commands. All eight commands support `--json` with the usual CLI envelope around
+the shared MCP result.
+
+| Command                                                                                                        | Use                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workshop list`                                                                                                | List workshops with IDs, paths and revisions.                                                                                                             |
+| `workshop show WORKSHOP_ID`                                                                                    | Read a workshop, its current revision, its sections and its stories.                                                                                      |
+| `workshop story show STORY_ID`                                                                                 | Read a story's database ID, ordered text level IDs, format IDs and property IDs.                                                                          |
+| `workshop new PARENT NAME --operation-id ID`                                                                   | Create a workshop and its starter databases. Use `.` for the vault root or name an existing vault-relative folder.                                        |
+| `workshop update WORKSHOP_ID --expected-revision REVISION --operation-id ID [--name NAME] [--tags JSON_ARRAY]` | Change the display name, replace the tags, or do both. Pass a JSON array of strings for tags, or `[]` to clear them.                                      |
+| `workshop section add WORKSHOP_ID NAME --expected-revision REVISION --operation-id ID`                         | Create a custom section and its database.                                                                                                                 |
+| `workshop story new WORKSHOP_ID TITLE --operation-id ID`                                                       | Create a story card and its text database.                                                                                                                |
+| `workshop page new STORY_ID TITLE --level-id ID --order-key KEY [--parent-note-id ID] [--format-id ID]`        | Create a text page at a story level. The order key takes 1–64 ASCII letters or digits. An optional parent must be at a shallower level of the same story. |
+
+Use the revision from `workshop show --json` or the latest write result for a guarded edit.
+After a revision conflict, read the workshop again before changing the request. Each journaled
+write takes an operation ID. Repeat the same request with the same ID to retrieve its saved result
+and use a fresh ID when changing the request. Page creation returns a `noteId` for use as a parent
+and takes effect immediately, so check the story's text database before repeating an unconfirmed
+page creation. Workshop writes take effect when the command succeeds and currently have no
+`--dry-run` option, matching the MCP tools. When desktop Amby holds the vault lease, the CLI
+delegates the same mutation through [local IPC](cli-ipc.md).
 
 ## Links, orphans and note info
 
@@ -507,6 +649,8 @@ file is not unresolved. Both take `--folder` and `--limit`.
 
 ```sh
 amby attachments 'Plan'
+amby attachments read 'assets/agenda.txt'
+amby attachments read 'assets/chart.png' --raw > chart.png
 amby attach 'Plan' ~/Downloads/report.pdf
 amby attach 'Plan' ~/Pictures/chart.png --name 'Q3 chart.png' --no-link
 ```
@@ -516,6 +660,14 @@ amby attach 'Plan' ~/Pictures/chart.png --name 'Q3 chart.png' --no-link
 and wiki embeds of files that exist. External URLs are not attachments. Each entry has
 a vault-relative path, a kind (`image`, `pdf`, `audio`, `video` or `file`), whether it
 exists and its size.
+
+`attachments read PATH [--raw]` reads one attachment by its vault-relative path (any visible folder,
+`assets/` included) with the limits of MCP `read_attachment`: an image up to 10 MiB, another file up
+to 128 KiB (`resultTooLarge`), and a Markdown note is `notAnAttachment` (use `cat`). A text file is
+printed as text. Any other file is written as its exact bytes when stdout is a file or a pipe or with
+`--raw`, and in an interactive terminal described in one line (path, MIME type, size, kind) so that
+binary data never reaches the screen. `--json` returns `path`, `mimeType`, `size`, `kind` and the whole
+file as base64 `data` (images too).
 
 `attach` copies a file into the note's assets folder under a new random name, as the
 editor does, and appends a link to the note (an image is embedded). It never replaces
@@ -553,6 +705,9 @@ amby delete 'Planning Notes/Old.md'
 amby recover
 ```
 
+`recover` and MCP `recover_operations` run the same function (the vault's lease, or the desktop when it
+holds it); `--json` has `recovered`.
+
 Supply vault-relative paths. Rename takes a new stem for a file or a new
 name for a folder. Move takes an existing folder or `.` for the vault root.
 Rename and move update affected links and include the sidecars of a note
@@ -561,7 +716,10 @@ name (`[[Meeting]]` becomes `[[Planning]]`) when the new name means this note al
 and a link by path gets the new path. When the name would be ambiguous, the full path
 is written so the link keeps pointing at the same note. Archive moves an item and its contents into the vault archive. Restore
 takes an archive-relative path and chooses a free name if the original location
-is occupied.
+is occupied. The text output names where the item really is: `archive` prints
+`Projects/Plan.md → .amby/archive/Projects/Plan.md` and `restore` prints
+`.amby/archive/Projects/Plan.md → Projects/Plan.md`. `--json` keeps `source` and `destination` as
+identifiers (`restore` takes the archive-relative one).
 
 When desktop Amby has the selected vault open, the CLI sends structural writes
 to that app instance through a [local connection](cli-ipc.md) for the same
@@ -670,6 +828,26 @@ Empty POSIX locale variables are skipped. A non-empty POSIX locale such as `C`
 or `de_DE` selects English. An invalid `AMBY_LANG` or an unavailable desktop
 preference lets resolution continue. CLI language selection never writes
 desktop settings.
+
+## Parity
+
+The CLI and MCP offer the same capabilities. Most logic is shared in `amby-core`,
+but the surfaces are declared separately, so a table keeps them in step:
+`crates/amby-cli/src/parity.rs` maps every CLI command and capability flag to the
+MCP tool (or tool argument) that provides it, for example `section --append` to
+`edit_section.append`. A unit test (`cargo test -p amby-cli parity`) compares the
+table with the real command metadata in `help.rs` and with what `tools/list`
+returns to a session with a vault-wide write grant, and fails with the row to add.
+
+Every new command, flag or tool goes to both surfaces, or into the table as an
+exception with a reason (a terminal viewer, a prompt, a protocol feature), or as a
+known gap that should be closed later. Never leave it unlisted. The same rule is in
+the [MCP contract](mcp.md#parity).
+
+The desktop AI panel is a third surface of the same table: every MCP tool must be a panel
+read or write proposal, or a row of `ai_tools::PANEL_EXCEPTIONS` with its reason, and a new
+write tool needs a row in `ai_proposals/tool.rs` `POLICIES` (its approval kind and scope).
+`cargo test -p amby-cli parity` fails on an unlisted asymmetry.
 
 ## MCP
 

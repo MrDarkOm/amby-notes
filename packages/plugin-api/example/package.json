@@ -1,0 +1,10 @@
+{
+  "name": "amby-example-hello-world",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Minimal community plugin example for Amby Notes",
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

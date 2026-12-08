@@ -1,0 +1,31 @@
+{
+  "name": "@amby/plugin-api",
+  "version": "1.0.0",
+  "description": "Public plugin API contract for Amby Notes plugins.",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./tailwind-preset": "./tailwind-preset.mjs",
+    "./build-tailwind": "./build-tailwind.mjs",
+    "./testing": {
+      "types": "./src/testing.ts",
+      "default": "./src/testing.ts"
+    }
+  },
+  "files": [
+    "src",
+    "tailwind-preset.mjs",
+    "tailwind-preset.d.mts",
+    "build-tailwind.mjs",
+    "build-tailwind.d.mts",
+    "README.md"
+  ],
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

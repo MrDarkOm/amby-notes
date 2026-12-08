@@ -134,6 +134,11 @@ export interface SidebarTreeProps {
   sketchEnabled?: boolean
   /** Open the folders around the selected item and scroll to it whenever it changes. */
   autoReveal?: boolean
+  /**
+   * The element that scrolls the tree together with other content around it. Absent, the tree
+   * scrolls in a box of its own; `null` means the scroller is not mounted yet.
+   */
+  scrollElement?: HTMLElement | null
 }
 
 export type FlatRow = { item: TreeItem; level: number; branchIndex: number | null }

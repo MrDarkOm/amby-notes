@@ -48,6 +48,12 @@ const closeBox = (page: Page) =>
 const row = (page: Page, name: string) =>
   page.getByRole("tree").getByRole("treeitem").filter({ hasText: name }).first()
 
+const viewOptions = (page: Page) =>
+  page.getByRole("button", { name: text.viewOptions, exact: true })
+
+const autoReveal = (page: Page) =>
+  page.getByRole("menuitemcheckbox", { name: text.autoReveal, exact: true })
+
 test("the tree opens the folder of the file that becomes active", async ({ page }) => {
   await seed(page)
   await row(page, "Inner").click()
@@ -61,15 +67,18 @@ test("the tree opens the folder of the file that becomes active", async ({ page 
   await expect(row(page, "Inner")).toHaveCount(0)
 
   // Off by default: back on the tab with the inner note, the tree is left as it is.
-  const toggle = page.getByRole("button", { name: text.autoReveal })
-  await expect(toggle).toHaveAttribute("aria-pressed", "false")
+  await viewOptions(page).click()
+  await expect(autoReveal(page)).toHaveAttribute("aria-checked", "false")
+  await page.keyboard.press("Escape")
   await tab(page, "Inner").click()
   await expect(page.locator(".ProseMirror:visible")).toContainText("Inner note")
   await expect(row(page, "Inner")).toHaveCount(0)
 
   // Switched on, it shows the current file at once.
-  await toggle.click()
-  await expect(toggle).toHaveAttribute("aria-pressed", "true")
+  await viewOptions(page).click()
+  await autoReveal(page).click()
+  await expect(autoReveal(page)).toHaveAttribute("aria-checked", "true")
+  await page.keyboard.press("Escape")
   await expect(row(page, "Inner")).toBeVisible()
 
   // And from then on the folder of the file that becomes active opens by itself.
@@ -85,7 +94,6 @@ test("empty tree area menu shares sorting, filters and expansion with the panel"
   page,
 }) => {
   await seed(page)
-  const files = page.locator('[data-help-scope="files"]')
   const openRootMenu = async () => {
     const bounds = await page.getByRole("tree").boundingBox()
     if (!bounds) throw new Error("Tree is missing")
@@ -101,11 +109,10 @@ test("empty tree area menu shares sorting, filters and expansion with the panel"
   await expect(row(page, "Inner")).toBeVisible()
 
   await openRootMenu()
-  await page.getByRole("menuitemcheckbox", { name: text.autoReveal, exact: true }).click()
-  await expect(files.getByRole("button", { name: text.autoReveal })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  )
+  await autoReveal(page).click()
+  await viewOptions(page).click()
+  await expect(autoReveal(page)).toHaveAttribute("aria-checked", "true")
+  await page.keyboard.press("Escape")
 
   await openRootMenu()
   await page.getByRole("menuitem", { name: text.sortOrder, exact: true }).hover()

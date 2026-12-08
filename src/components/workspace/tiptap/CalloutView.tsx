@@ -110,7 +110,6 @@ export function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
           <motion.button
             type="button"
             className="amby-callout-emoji-btn"
-            whileHover={editor.isEditable ? { scale: 1.15 } : undefined}
             whileTap={editor.isEditable ? { scale: 0.96 } : undefined}
             transition={motionTransitions.default}
             onClick={(e) => {

@@ -360,6 +360,11 @@ impl SyncSession {
         self.shared.snapshot()
     }
 
+    /// True while a sync pass or conflict resolution is actively running.
+    pub fn is_busy(&self) -> bool {
+        self.shared.work.try_lock().is_err() || self.status().phase == SyncPhase::Running
+    }
+
     /// What the history of the server needs to talk to it (appendix И). `None` when the identity
     /// of this device is not a 16-byte id.
     pub fn history_link(&self) -> Option<crate::sync::server_history::HistoryLink> {

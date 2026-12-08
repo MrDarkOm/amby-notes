@@ -2,6 +2,27 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keep the pre-vault panel fitted to the window and scroll longer steps from the top. */
+.amby-startup-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.amby-startup-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 45rem;
+  min-height: 100%;
+  margin-inline: auto;
+  padding: 1.25rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  background: hsl(var(--card));
+}
+
 /* Interface emoji inherit each existing slot's optical size, never its foreground colour. */
 .amby-emoji-glyph {
   display: inline-flex;
@@ -443,8 +464,13 @@
 
   /* Accent palette — set via data-accent on <html> (useApplyPreferences).
        Overrides interactive tokens (--primary / --ring) used by shadcn-style
-       primitives. Defaults to violet to match DEFAULT_PREFS. */
+       primitives. Defaults to rose to match DEFAULT_PREFS. */
   :root,
+  [data-accent="rose"] {
+    --primary: 347 77% 50%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 347 77% 50%;
+  }
   [data-accent="violet"] {
     --primary: 262 83% 58%;
     --primary-foreground: 0 0% 100%;
@@ -469,11 +495,6 @@
     --primary: 35 92% 34%;
     --primary-foreground: 0 0% 100%;
     --ring: 35 92% 34%;
-  }
-  [data-accent="rose"] {
-    --primary: 350 89% 60%;
-    --primary-foreground: 0 0% 100%;
-    --ring: 350 89% 60%;
   }
 
   * {
@@ -664,9 +685,7 @@
 }
 
 /* Give the tab row breathing room when it follows the title directly. */
-.amby-page-title:has(~ * [data-note-pages-active]):not(
-    :has(~ .amby-nested-notes-top, ~ [data-dossier-frame] header)
-  ) {
+.amby-page-title:has(~ * [data-note-pages-active]):not(:has(~ .amby-nested-notes-top)) {
   margin-bottom: 2.25rem;
 }
 
@@ -3178,8 +3197,13 @@ amby-emoji-picker {
 
 /* ── Activity bar buttons (left/right vertical rails) ────────────────────── */
 
-/* Allow the tab's small bridge to cross the header edge while keeping long tab rows clipped. */
-[data-pane-tab-bar],
+/* Allow the tab's small bridge and first-tab concave foot to cross the header edge
+   while keeping long tab rows clipped. */
+[data-pane-tab-bar] {
+  overflow: visible;
+  clip-path: inset(0 0 -2px -0.625rem);
+}
+
 [data-pane-tab-bar] > div:first-child {
   overflow: visible;
   clip-path: inset(0 0 -2px 0);
@@ -3189,10 +3213,10 @@ amby-emoji-picker {
   z-index: 2;
 }
 
-/* At a pane's left edge the selected first tab and the surface share one border. */
-body:has(header [data-pane-edge-aligned] > div:first-child > [data-active-tab]:first-child)
-  .amby-workspace-frame:not([data-split])
-  .amby-workspace-surface,
+/* In split panes the first selected tab shares the pane's top-left border.
+   In single-pane mode `workspace-normal-layout.tsx` drives `border-top-left-radius` directly on
+   `.amby-workspace-surface` from `leftPanel.progress` so opening/closing does not trigger a
+   root-level style recalculation. */
 [data-pane-id]:has(> [data-pane-edge-aligned] > div:first-child > [data-active-tab]:first-child)
   .amby-workspace-surface {
   border-top-left-radius: 0;
@@ -3209,7 +3233,7 @@ html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
 
 /* The selected tab grows into the document below, with shallow concave feet. */
 [data-active-tab] > .amby-active-tab-surface {
-  bottom: -2px;
+  bottom: -1px;
 }
 
 .amby-active-tab-surface {
@@ -3222,24 +3246,43 @@ html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
 .amby-active-tab-surface::after {
   position: absolute;
   bottom: 0;
-  width: 0.5rem;
+  width: calc(0.5rem + 1px);
   height: 0.5rem;
   content: "";
   pointer-events: none;
 }
 
 .amby-active-tab-surface::before {
-  left: -0.5rem;
-  background: radial-gradient(circle at top left, transparent 0.45rem, var(--note-surface) 0.5rem);
+  left: calc(-0.5rem - 1px);
+  transform-origin: right bottom;
+  background: radial-gradient(
+    circle at 0 0,
+    transparent calc(0.5rem - 0.75px),
+    hsl(var(--border) / 0.8) 0.5rem,
+    var(--note-surface) calc(0.5rem + 0.75px)
+  );
 }
 
-[data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab-surface::before {
+header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab-surface::before {
+  opacity: calc(1 - var(--amby-edge-join, 1));
+  transform: scaleX(calc(1 - var(--amby-edge-join, 1)));
+}
+
+[data-pane-id]
+  [data-pane-edge-aligned]
+  [data-tab-item-key]:first-child
+  .amby-active-tab-surface::before {
   opacity: 0;
 }
 
 .amby-active-tab-surface::after {
-  right: -0.5rem;
-  background: radial-gradient(circle at top right, transparent 0.45rem, var(--note-surface) 0.5rem);
+  right: calc(-0.5rem - 1px);
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent calc(0.5rem - 0.75px),
+    hsl(var(--border) / 0.8) 0.5rem,
+    var(--note-surface) calc(0.5rem + 0.75px)
+  );
 }
 
 .amby-activity-button[data-dragging="true"] {
@@ -3412,8 +3455,8 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   --editor-strong: #171a21;
   --editor-em: #596170;
   --editor-del: #8d96a5;
-  --code-bg: #f1edff;
-  --code-fg: #6839aa;
+  --code-bg: hsl(var(--accent-ink) / 0.07);
+  --code-fg: hsl(var(--accent-ink));
   --code-border: #ded7f6;
   --pre-bg: #f7f7f9;
   --pre-border: #e0e3e9;
@@ -3427,14 +3470,14 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   --table-border: #d5dae2;
   --table-cell-border: #e2e5ea;
   --table-row-even: #fafbfc;
-  --link-color: hsl(var(--primary));
-  --link-hover-color: hsl(var(--primary) / 0.8);
+  --link-color: hsl(var(--accent-ink));
+  --link-hover-color: hsl(var(--accent-ink) / 0.8);
   --underline-color: hsl(var(--primary));
   --placeholder-color: #9aa3b1;
   --caret-color: hsl(var(--primary));
   --editor-caret-color: hsl(var(--primary));
   --tag-bg: hsl(var(--primary) / 0.08);
-  --tag-fg: hsl(var(--primary));
+  --tag-fg: hsl(var(--accent-ink));
   --wikilink-bg: hsl(var(--primary) / 0.065);
   --wikilink-fg: hsl(var(--primary));
   --wikilink-underline: hsl(var(--primary) / 0.42);
@@ -3543,8 +3586,8 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   --editor-strong: #f5f5f7;
   --editor-em: #b8bbc5;
   --editor-del: #777b86;
-  --code-bg: #29233a;
-  --code-fg: #d4bfff;
+  --code-bg: hsl(var(--accent-ink) / 0.12);
+  --code-fg: hsl(var(--accent-ink));
   --code-border: #463b5d;
   --pre-bg: #171717;
   --pre-border: #343434;
@@ -3558,14 +3601,14 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   --table-border: #454545;
   --table-cell-border: #363636;
   --table-row-even: #202020;
-  --link-color: hsl(var(--primary));
-  --link-hover-color: hsl(var(--primary) / 0.82);
+  --link-color: hsl(var(--accent-ink));
+  --link-hover-color: hsl(var(--accent-ink) / 0.82);
   --underline-color: hsl(var(--primary));
   --placeholder-color: #777b86;
   --caret-color: hsl(var(--primary));
   --editor-caret-color: hsl(var(--primary));
   --tag-bg: hsl(var(--primary) / 0.12);
-  --tag-fg: hsl(var(--primary));
+  --tag-fg: hsl(var(--accent-ink));
   --wikilink-bg: hsl(var(--primary) / 0.1);
   --wikilink-fg: hsl(var(--primary));
   --wikilink-underline: hsl(var(--primary) / 0.52);
@@ -3613,18 +3656,23 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   --slash-search-placeholder: #9699a3;
 }
 
-/* Keep all selectable accent colors on the same interaction scale. */
+/* Keep all selectable accent colors on the same interaction scale. The bare `html` rules are
+   the default accent (rose, DEFAULT_PREFS) before data-accent is set. */
 html {
-  --tree-gradient-start: hsl(262 83% 58%);
-  --tree-gradient-end: hsl(199 89% 48%);
+  /* Accent text (links, inline code, tags): deep enough to read on the note at 4.5:1. */
+  --accent-ink: 345 83% 41%;
+  --tree-gradient-start: hsl(350 89% 60%);
+  --tree-gradient-end: hsl(262 83% 58%);
 }
 
 html.dark {
-  --tree-gradient-start: hsl(262 83% 71%);
-  --tree-gradient-end: hsl(199 89% 67%);
+  --accent-ink: 350 89% 70%;
+  --tree-gradient-start: hsl(350 89% 70%);
+  --tree-gradient-end: hsl(262 83% 71%);
 }
 
 html[data-accent="violet"] {
+  --accent-ink: 262 83% 58%;
   --primary: 262 83% 58%;
   --primary-foreground: 0 0% 100%;
   --ring: 262 83% 58%;
@@ -3632,6 +3680,7 @@ html[data-accent="violet"] {
   --tree-gradient-end: hsl(199 89% 48%);
 }
 html[data-accent="sky"] {
+  --accent-ink: 201 96% 32%;
   --primary: 199 89% 48%;
   --primary-foreground: 0 0% 100%;
   --ring: 199 89% 48%;
@@ -3639,6 +3688,7 @@ html[data-accent="sky"] {
   --tree-gradient-end: hsl(173 80% 40%);
 }
 html[data-accent="teal"] {
+  --accent-ink: 175 84% 26%;
   --primary: 173 80% 40%;
   --primary-foreground: 0 0% 100%;
   --ring: 173 80% 40%;
@@ -3646,6 +3696,7 @@ html[data-accent="teal"] {
   --tree-gradient-end: hsl(160 84% 39%);
 }
 html[data-accent="emerald"] {
+  --accent-ink: 163 94% 24%;
   --primary: 160 84% 39%;
   --primary-foreground: 0 0% 100%;
   --ring: 160 84% 39%;
@@ -3653,21 +3704,26 @@ html[data-accent="emerald"] {
   --tree-gradient-end: hsl(38 92% 50%);
 }
 html[data-accent="amber"] {
+  --accent-ink: 26 90% 37%;
   --primary: 38 92% 50%;
   --primary-foreground: 31 40% 12%;
   --ring: 38 92% 50%;
   --tree-gradient-start: hsl(38 92% 50%);
   --tree-gradient-end: hsl(350 89% 60%);
 }
+/* Rose is one step deeper than its swatch (#f43f5e) on the light theme, so accent text and a
+   white label on an accent button stay readable (4.5:1). */
 html[data-accent="rose"] {
-  --primary: 350 89% 60%;
+  --accent-ink: 345 83% 41%;
+  --primary: 347 77% 50%;
   --primary-foreground: 0 0% 100%;
-  --ring: 350 89% 60%;
+  --ring: 347 77% 50%;
   --tree-gradient-start: hsl(350 89% 60%);
   --tree-gradient-end: hsl(262 83% 58%);
 }
 
 html.dark[data-accent="violet"] {
+  --accent-ink: 262 83% 76%;
   --primary: 262 83% 71%;
   --primary-foreground: 262 42% 13%;
   --ring: 262 83% 71%;
@@ -3675,6 +3731,7 @@ html.dark[data-accent="violet"] {
   --tree-gradient-end: hsl(199 89% 67%);
 }
 html.dark[data-accent="sky"] {
+  --accent-ink: 199 89% 67%;
   --primary: 199 89% 67%;
   --primary-foreground: 199 45% 12%;
   --ring: 199 89% 67%;
@@ -3682,6 +3739,7 @@ html.dark[data-accent="sky"] {
   --tree-gradient-end: hsl(173 80% 60%);
 }
 html.dark[data-accent="teal"] {
+  --accent-ink: 173 80% 60%;
   --primary: 173 80% 60%;
   --primary-foreground: 173 45% 11%;
   --ring: 173 80% 60%;
@@ -3689,6 +3747,7 @@ html.dark[data-accent="teal"] {
   --tree-gradient-end: hsl(160 84% 60%);
 }
 html.dark[data-accent="emerald"] {
+  --accent-ink: 160 84% 60%;
   --primary: 160 84% 60%;
   --primary-foreground: 160 45% 10%;
   --ring: 160 84% 60%;
@@ -3696,6 +3755,7 @@ html.dark[data-accent="emerald"] {
   --tree-gradient-end: hsl(38 92% 64%);
 }
 html.dark[data-accent="amber"] {
+  --accent-ink: 38 92% 64%;
   --primary: 38 92% 64%;
   --primary-foreground: 31 45% 10%;
   --ring: 38 92% 64%;
@@ -3703,6 +3763,7 @@ html.dark[data-accent="amber"] {
   --tree-gradient-end: hsl(350 89% 70%);
 }
 html.dark[data-accent="rose"] {
+  --accent-ink: 350 89% 70%;
   --primary: 350 89% 70%;
   --primary-foreground: 350 45% 12%;
   --ring: 350 89% 70%;
@@ -3777,6 +3838,11 @@ html[data-rainbow-tree="true"]
   .amby-tree-virtual-row[data-tree-branch]
   .amby-tree-row[data-tree-selected="true"] {
   background-color: color-mix(in srgb, var(--tree-branch-color) 16%, transparent);
+}
+
+/* Tactile pressed surface for tree/favorites rows (paired with GPU icon scale in press-hold.ts). */
+.amby-tree-row--pressed {
+  background-color: hsl(var(--accent));
 }
 
 .amby-tree-folder-toggle {
@@ -5149,33 +5215,6 @@ html:not(.dark) button[data-amby-icon-color="#38bdf8"] {
 .amby-graph text[data-hovered] {
   fill: hsl(var(--foreground));
   font-weight: 600;
-}
-
-/* A barely visible backing in the surface colour keeps nodes from showing through the graph's buttons. */
-.amby-creative-gallery-card {
-  padding: 0.75rem;
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.75rem;
-  background-color: hsl(var(--card));
-}
-
-button.amby-creative-gallery-card:hover {
-  border-color: hsl(var(--primary) / 0.4);
-  background-color: hsl(var(--accent) / 0.3);
-}
-
-button.amby-creative-gallery-card:focus-visible {
-  outline: 1px solid hsl(var(--ring));
-}
-
-.amby-creative-gallery-create-card {
-  border-style: dashed;
-  background-color: transparent;
-  color: hsl(var(--muted-foreground));
-}
-
-button.amby-creative-gallery-create-card:hover {
-  color: hsl(var(--foreground));
 }
 
 .amby-nested-notes-top {
@@ -6829,27 +6868,13 @@ button.amby-creative-gallery-create-card:hover {
   z-index: -1;
 }
 
-.amby-desk-packed {
-  grid-auto-rows: 4px;
-  row-gap: 0;
-}
-
-/* A name of the world on a page of a story's text: quiet, so reading is not disturbed. */
-.ProseMirror .amby-entity-name {
-  text-decoration-line: underline;
-  text-decoration-style: dotted;
-  text-decoration-color: hsl(var(--muted-foreground) / 0.6);
-  text-underline-offset: 0.2em;
-}
-
 .ProseMirror .amby-heading-hint {
   color: hsl(var(--muted-foreground));
   font-size: 0.875em;
   pointer-events: none;
 }
 
-.amby-tiptap .ProseMirror > [data-note-page-hidden],
-[data-dossier-frame]:has([data-note-pages-active]) [data-dossier-sections] {
+.amby-tiptap .ProseMirror > [data-note-page-hidden] {
   display: none;
 }
 

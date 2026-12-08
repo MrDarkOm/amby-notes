@@ -15,14 +15,38 @@ import { MotionConfig } from "motion/react"
 import { MotionPulse } from "./lib/motion"
 import { motionTransitions } from "./lib/motion-config"
 import { runAutomaticAppUpdate, type StartupUpdateResult } from "./lib/app-updater"
+import { isTauri } from "./lib/storage"
 
-const isSettingsWindow = new URLSearchParams(window.location.search).get("ambyView") === "settings"
+// Shown once, on the first launch: kept out of the startup bundle.
+const WelcomeWizard = React.lazy(() =>
+  import("./components/workspace/welcome/welcome-wizard").then((module) => ({
+    default: module.WelcomeWizard,
+  })),
+)
+
+const startParams = new URLSearchParams(window.location.search)
+const isSettingsWindow = startParams.get("ambyView") === "settings"
+/** The welcome wizard belongs to the desktop app; the browser build shows it on `?ambyWelcome`. */
+const welcomeAllowed = isTauri() || startParams.has("ambyWelcome")
+
+function StartupPulse() {
+  return (
+    <main
+      aria-busy="true"
+      className="flex h-screen items-center justify-center bg-background text-muted-foreground"
+      style={{ background: "hsl(var(--background, 220 20% 97%))" }}
+    >
+      <MotionPulse className="size-5 rounded-full bg-muted" />
+    </main>
+  )
+}
 
 function PreferencesGate() {
   const preferencesReady = useApplyPreferences()
   const windowStateReady = useWindowStatePersistence(!isSettingsWindow)
   const autoUpdate = useSettingsStore((state) => state.prefs.updates.autoUpdate)
   const updateChannel = useSettingsStore((state) => state.prefs.updates.channel)
+  const onboardingDone = useSettingsStore((state) => state.prefs.onboarding.completed)
   const startupUpdateRef = React.useRef<Promise<StartupUpdateResult> | null>(null)
   const [startupUpdateReady, setStartupUpdateReady] = React.useState(isSettingsWindow)
 
@@ -42,18 +66,15 @@ function PreferencesGate() {
     }
   }, [autoUpdate, preferencesReady, updateChannel])
 
-  if (!preferencesReady || !windowStateReady || !startupUpdateReady) {
+  if (!preferencesReady || !windowStateReady || !startupUpdateReady) return <StartupPulse />
+  if (isSettingsWindow) return <StandaloneSettingsWindow />
+  if (welcomeAllowed && !onboardingDone) {
     return (
-      <main
-        aria-busy="true"
-        className="flex h-screen items-center justify-center bg-background text-muted-foreground"
-        style={{ background: "hsl(var(--background, 220 20% 97%))" }}
-      >
-        <MotionPulse className="size-5 rounded-full bg-muted" />
-      </main>
+      <React.Suspense fallback={<StartupPulse />}>
+        <WelcomeWizard />
+      </React.Suspense>
     )
   }
-  if (isSettingsWindow) return <StandaloneSettingsWindow />
   return (
     <>
       <Workspace />
@@ -64,14 +85,6 @@ function PreferencesGate() {
 }
 
 export default function App() {
-  React.useEffect(() => {
-    const preventSystemContextMenu = (event: MouseEvent) => {
-      event.preventDefault()
-    }
-    window.addEventListener("contextmenu", preventSystemContextMenu)
-    return () => window.removeEventListener("contextmenu", preventSystemContextMenu)
-  }, [])
-
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={true}>
       <MotionConfig reducedMotion="user" transition={motionTransitions.default}>

@@ -1663,7 +1663,7 @@ async openWebAddress(address: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async cliPathStatus() : Promise<Result<CliPathStatus, CliPathError>> {
+async cliPathStatus() : Promise<Result<CliPathSettingsStatus, CliPathError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("cli_path_status") };
 } catch (e) {
@@ -1706,6 +1706,14 @@ async mcpClientConnect(client: McpClient, vault: string, write: boolean) : Promi
 async mcpClientDisconnect(client: McpClient) : Promise<Result<McpClientStatus, McpClientError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("mcp_client_disconnect", { client }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async startOver(options: StartOverOptions) : Promise<Result<StartOverReport, StartOverRefusal>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_over", { options }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1810,6 +1818,14 @@ async readVaultMeta(rel: string) : Promise<Result<string | null, string>> {
 async writeVaultMeta(rel: string, contents: string, expectedGeneration: number | null) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("write_vault_meta", { rel, contents, expectedGeneration }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async compareWriteWorkspaceConfig(expected: string | null, contents: string, expectedGeneration: number | null) : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("compare_write_workspace_config", { expected, contents, expectedGeneration }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2340,6 +2356,78 @@ async getModuleEntryPath(moduleId: string) : Promise<Result<string, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async readVerifiedOfficialModule(moduleId: string) : Promise<Result<VerifiedOfficialModuleBundle, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_verified_official_module", { moduleId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async pickPluginPackageFile() : Promise<Result<string | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("pick_plugin_package_file") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async inspectCommunityPluginFile(path: string) : Promise<Result<CommunityPluginPreview, PluginPackageError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("inspect_community_plugin_file", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async installCommunityPluginFile(path: string) : Promise<Result<CommunityInstallResult, PluginPackageError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("install_community_plugin_file", { path }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async installCommunityPluginFromGithub(repo: string, version: string) : Promise<Result<CommunityInstallResult, PluginPackageError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("install_community_plugin_from_github", { repo, version }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async readCommunityModule(moduleId: string) : Promise<Result<VerifiedCommunityModuleBundle, PluginPackageError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_community_module", { moduleId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async fetchPluginRegistry() : Promise<Result<PluginRegistryEntry[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fetch_plugin_registry") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async fetchPluginManifest(repo: string) : Promise<Result<PluginRepoManifest, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fetch_plugin_manifest", { repo }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async fetchPluginVersions(repo: string) : Promise<Result<Partial<{ [key in string]: string }>, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fetch_plugin_versions", { repo }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async verifyModuleSignature(publicKeyHex: string, messageHex: string, signatureStr: string) : Promise<Result<boolean, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("verify_module_signature", { publicKeyHex, messageHex, signatureStr }) };
@@ -2517,6 +2605,13 @@ export type AiTurnResult = { content: string; steps: ChatStep[]; sources: ChatSo
  */
 export type AppUpdateInfo = { rid: number; currentVersion: string; version: string; body: string | null }
 /**
+ * How the approval mode treats a change: `Content` applies at once under Automatic and
+ * Without stops; `Structural` (moves, renames, archives, bulk and schema changes) only under
+ * Without stops; `Always` waits for the user in every mode (deletions, recovery, anything
+ * unknown).
+ */
+export type ApprovalClass = "content" | "structural" | "always"
+/**
  * The answer to a stop of Р8 (Д60). Each lasts one pass.
  */
 export type ApprovalKind = 
@@ -2592,7 +2687,8 @@ export type CliOpenNote = { vault: string; path: string }
 /**
  * Stable codes for the interface; never raw OS text.
  */
-export type CliPathError = "unavailable" | "taken" | "failed"
+export type CliPathError = "isolatedProfile" | "unavailable" | "taken" | "failed"
+export type CliPathSettingsStatus = { isolatedProfile: boolean; status: CliPathStatus | null }
 /**
  * Where the `amby` command stands for this person.
  */
@@ -2631,6 +2727,8 @@ profile: string | null }
  * What the settings screen shows about the user's Codex.
  */
 export type CodexStatus = { installed: boolean; supported: boolean; signedIn: boolean }
+export type CommunityInstallResult = { moduleId: string; name: string; version: string; author: string; description: string; authorUrl: string | null; trust: string; source: string; previousVersion: string | null; installPath: string; hasStyles: boolean }
+export type CommunityPluginPreview = { id: string; name: string; version: string; author: string; description: string; authorUrl: string | null; trust: string; source: string; hasStyles: boolean; alreadyInstalledVersion: string | null }
 /**
  * Adds what a workshop made before is missing: bases of the seven roles and their links.
  */
@@ -3280,7 +3378,7 @@ export type IndexedNote = { id: string; path: string; title: string; modified: n
  * The workshop's name is the name of the folder.
  */
 export type InitWorkshopRequest = { expectedGeneration: number; operationId: string; path: string; labels?: Partial<{ [key in string]: string }> }
-export type InstalledModuleInfo = { moduleId: string; activeVersion: string; installedVersions: string[]; installPath: string; entryPath: string; sizeBytes: number }
+export type InstalledModuleInfo = { moduleId: string; activeVersion: string; installedVersions: string[]; installPath: string; entryPath: string; sizeBytes: number; trust: string; source: string | null; name: string; author: string; description: string | null; authorUrl: string | null }
 export type JsonValue = null | boolean | number | string | JsonValue[] | Partial<{ [key in string]: JsonValue }>
 export type LayerResult = { notePath: string; layerPath: string; kind: string; pathChanges: PathChange[] }
 export type LayoutStatus = { pendingDatabases: number }
@@ -3334,9 +3432,9 @@ export type McpClientError =
  */
 "clientMissing" | 
 /**
- * Cursor removes servers in its own settings.
+ * Reserved for compatibility with older clients.
  */
-"unsupported" | "failed"
+"unsupported" | "failed" | "isolatedProfile"
 export type McpClientStatus = { client: McpClient; 
 /**
  * The client is installed on this computer.
@@ -3358,7 +3456,7 @@ write: boolean | null }
  * A value of the old file that differs from the header of the note (З58).
  */
 export type MismatchView = { noteId: string; name: string; fileValue: string; headerValue: string }
-export type ModuleManifest = { formatVersion: number; id: string; name: string; version: string; publisher: string; kind: string; minAppVersion: string; maxAppVersion: string | null; entry: string; permissions: string[]; checksums: Partial<{ [key in string]: string }>; signature: ModuleSignature; dependencies: Partial<{ [key in string]: string }> | null }
+export type ModuleManifest = { formatVersion: number; id: string; name: string; version: string; publisher: string; kind: string; apiVersion?: number | null; minAppVersion: string; maxAppVersion: string | null; entry: string; style?: string | null; permissions: string[]; checksums: Partial<{ [key in string]: string }>; signature: ModuleSignature; dependencies: Partial<{ [key in string]: string }> | null; description?: string | null; authorUrl?: string | null }
 export type ModuleSignature = { keyId: string; sig: string }
 export type MoveTextPageRequest = { expectedGeneration: number; operationId: string; storyId: string; noteId: string; newParentNoteId?: string | null; orderKey: string; expectedRevision: string }
 export type MovedTextPage = { databaseId: string; noteId: string; parentNoteId: string | null; orderKey: string; revision: string; warnings: string[] }
@@ -3619,6 +3717,14 @@ export type PlotLinksTarget =
  */
 "anchors"
 /**
+ * Structured, localized-code error returned by community plugin commands.
+ * `code` is a stable `InstallErrorCode` mapped in the frontend dictionary;
+ * `detail` is for diagnostic logs only and never shown to the user.
+ */
+export type PluginPackageError = { code: string; detail: string }
+export type PluginRegistryEntry = { id: string; name: string; author: string; description: string; repo: string }
+export type PluginRepoManifest = { id: string; name: string; version: string; minAppVersion: string; maxAppVersion?: string | null; apiVersion?: number | null; author: string; description: string; authorUrl?: string | null }
+/**
  * The recovery code of a prepared account and the groups the person has to type back.
  */
 export type PreparedAccountView = { 
@@ -3693,9 +3799,17 @@ oldVersionWarning: string | null }
 export type PropertyTemplate = { version: number; properties: TemplateEntry[] }
 export type ProposalCard = { id: string; path: string; 
 /**
- * `new`, `append` or `replace`.
+ * `new`, `append`, `replace` and so on; `tool` for a change made by a shared write tool.
  */
-kind: string; diff: string; diffTruncated: boolean; 
+kind: string; 
+/**
+ * The shared write tool of a `tool` card; empty for the other kinds.
+ */
+tool: string; 
+/**
+ * How the approval mode treats the change: applied at once, or only without stops, or never.
+ */
+approval: ApprovalClass; diff: string; diffTruncated: boolean; 
 /**
  * Every file a move, rename, archive or deletion touches; empty for other changes.
  */
@@ -4108,6 +4222,49 @@ seq: number;
  */
 createdMs: number }
 export type StagedPackageInfo = { stagingId: string; manifest: ModuleManifest; stagingPath: string }
+export type StartOverItemKind = "settings" | "workspaces" | "noticeJournal" | "cliConfig" | "logs" | "syncConnection" | "syncKeychain" | "aiConnections" | "aiKeychain" | "aiProviderConfig" | "aiProviderHistory" | "preSyncBackups" | "cliPath" | "mcpClaudeCode" | "mcpCodex" | "mcpCursor" | "mcpAntigravity"
+export type StartOverItemResult = { item: StartOverItemKind; status: StartOverItemStatus }
+export type StartOverItemStatus = "removed" | "skipped" | "skippedIsolated" | "notFound" | "failed"
+export type StartOverOptions = { 
+/**
+ * Sign out locally and delete sync secrets from the OS keychain; server account stays.
+ */
+removeSyncAccount: boolean; 
+/**
+ * Remove AI connections (`ai-connections.json`, `com.ambynotes.ai` keys, provider configs/sign-ins).
+ */
+removeAiConnections: boolean; 
+/**
+ * Remove provider session data in `claude/` and `codex/` inside the app root. Vault-local AI
+ * chats (`.amby/ai/chats`, `consents.json`) are never touched. Ignored when `remove_ai_connections` is false.
+ */
+removeAiChatHistory: boolean; 
+/**
+ * Remove pre-sync backups (`backups/` inside the app root).
+ */
+removePreSyncBackups: boolean }
+export type StartOverRefusal = 
+/**
+ * A vault write, database/project mutation, or app-data write is in progress.
+ */
+"busy" | 
+/**
+ * Encrypted sync is currently running a pass or mutating sync state.
+ */
+"syncInProgress" | 
+/**
+ * An editor in at least one window has unsaved changes that have not been written to disk.
+ */
+"unsavedChanges" | 
+/**
+ * At least one recovery draft exists and must be restored or discarded first.
+ */
+"recoveryDraftExists" | 
+/**
+ * Application data root could not be resolved.
+ */
+"appDataUnavailable"
+export type StartOverReport = { items: StartOverItemResult[]; hadFailures: boolean; isolatedProfile: boolean }
 /**
  * Why synchronisation stopped and waits for the person (Р8, Д60).
  */
@@ -4611,6 +4768,8 @@ itemErrors: number;
  * What the last pass did.
  */
 last: PassSummary | null }
+export type VerifiedCommunityModuleBundle = { manifest: ModuleManifest; entrySource: string; styleSource: string | null; trust: string; source: string | null }
+export type VerifiedOfficialModuleBundle = { manifest: ModuleManifest; entrySource: string; styleSource: string | null }
 /**
  * Whose change a version is (И1).
  */

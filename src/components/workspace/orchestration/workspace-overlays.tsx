@@ -31,7 +31,12 @@ export interface WorkspaceOverlaysProps {
   handleDeleteVault: (id: string) => Promise<void>
   handleMoveVault: (id: string) => Promise<void>
   activeModules: string[]
-  setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
+  setModuleEnabled: (
+    id: string,
+    enabled: boolean,
+    ctx: ModuleContext,
+    rememberInPreset?: boolean,
+  ) => Promise<boolean>
   adoptPreset: (id: string) => Promise<void>
   currentHelpContext: HelpContext
   /** Only the normal layout can save a preset; the focus layout has no such dialog. */
@@ -158,7 +163,9 @@ function SettingsOverlay({ activeModules, setModuleEnabled, adoptPreset }: Works
       vault={vault}
       navigationTarget={target}
       activeModules={activeModules}
-      onModuleEnabledChange={(id, enabled) => setModuleEnabled(id, enabled, { vault })}
+      onModuleEnabledChange={(id, enabled, rememberInPreset) =>
+        setModuleEnabled(id, enabled, { vault }, rememberInPreset)
+      }
       onPresetChange={(id) => void adoptPreset(id)}
     />
   )

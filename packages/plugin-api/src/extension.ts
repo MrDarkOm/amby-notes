@@ -1,0 +1,498 @@
+import type * as React from "react"
+import type { Extension as CodeMirrorExtension } from "@codemirror/state"
+import type { AnyExtension, Editor as TiptapEditorInstance } from "@tiptap/core"
+import type { TFunction } from "i18next"
+import type { CustomProperty, PathChange, TreeItem } from "./storage"
+
+/**
+ * Major version of the public `@amby/plugin-api` contract.
+ * Matches `PLUGIN_API_VERSION` in the Amby host and package manifests.
+ */
+export const PLUGIN_API_VERSION = 1 as const
+
+export type ModuleKind = "official" | "community"
+
+export type ModulePermission =
+  | "vault.read"
+  | "vault.write"
+  | "vault.watch"
+  | "workspace.tabs"
+  | "workspace.commands"
+  | "network"
+  | "clipboard.read"
+  | "clipboard.write"
+  | "external.open"
+  | "secrets.use"
+  | "background.run"
+  | "ui-panel"
+  | "ui-action"
+  | "read-notes"
+  | "write-notes"
+  | "read-vault-meta"
+  | "read-databases"
+  | "write-databases"
+
+export interface ModuleManifest {
+  formatVersion: number
+  id: string
+  name: string
+  version: string
+  publisher: string
+  kind: ModuleKind
+  apiVersion?: number
+  minAppVersion: string
+  maxAppVersion?: string
+  entry?: string
+  style?: string
+  permissions: ModulePermission[]
+  dependencies?: Record<string, string>
+  contributions?: {
+    fileHandlers?: string[]
+    commands?: string[]
+    panels?: string[]
+    settings?: boolean
+    translations?: string[]
+  }
+  data?: {
+    namespace: string
+    uninstallPolicy: "preserve" | "purge"
+  }
+}
+
+export interface ModuleHostContext {
+  moduleId: string
+  vault: string | null
+  isSafeMode: boolean
+}
+
+export interface FileHandlerDefinition {
+  extension: string
+  moduleId: string
+  viewKind: string
+  openDocument?: (path: string, ctx: ModuleHostContext) => void
+  renderFallback?: (path: string) => React.ReactNode
+}
+
+export interface BackgroundTaskHandle {
+  id: string
+  moduleId: string
+  stop: () => void | Promise<void>
+}
+
+// ── Page chrome & tab types ────────────────────────────────────────────────────
+
+export interface HeaderTab {
+  key: string
+  fileId: string
+  title: string
+  icon?: string
+  Icon?: React.ComponentType<{ className?: string }>
+}
+
+export interface PageCrumb {
+  key: string
+  label: string
+  icon?: React.ReactNode
+  onOpen?: () => void
+}
+
+export interface PageMenuItem {
+  id: string
+  label: React.ReactNode
+  icon?: React.ReactNode
+  growLabel?: boolean
+  checked?: boolean
+  checkStyle?: "mark" | "icon"
+  submenu?: PageMenuItem[][]
+  submenuWidth?: string
+  destructive?: boolean
+  disabled?: boolean
+  onSelect?: () => void
+}
+
+export type PageMenuGroup = PageMenuItem[]
+
+export interface PageFocusTabs {
+  title: string
+  tabs: HeaderTab[]
+  activeTabKey?: string
+  activeFileId?: string
+  favorites?: Set<string>
+  onTabChange?: (key: string) => void
+  onToggleFavorite?: (id: string) => void
+  onCloseAllTabs?: () => void
+}
+
+export type TabKind =
+  "document" | "folder" | "graph" | "canvas" | "database" | "sketch" | "creative"
+
+export interface Tab {
+  key: string
+  kind: TabKind
+  fileId: string
+  title: string
+  history: string[]
+  historyIndex: number
+}
+
+export type TabTarget = Pick<Tab, "fileId" | "title"> & {
+  kind: TabKind
+}
+
+export type PanelId =
+  | "files"
+  | "tags"
+  | "favorites"
+  | "databases"
+  | "archive"
+  | "info"
+  | "attachments"
+  | "history"
+  | "links"
+  | "ai"
+  | "creativeTree"
+
+export type SettingsSectionId =
+  | "general"
+  | "appearance"
+  | "interface"
+  | "editor"
+  | "shortcuts"
+  | "modules"
+  | "plugins"
+  | "sync"
+  | "about"
+
+export interface SettingsNavigationTarget {
+  section: SettingsSectionId
+  moduleId?: string
+}
+
+export type RenameOutcome =
+  { status: "renamed" } | { status: "skipped" } | { status: "failed"; text: string }
+
+export interface PanelRenderProps {
+  treeItems: TreeItem[]
+  selectedId: string | null
+  vault: string | null
+  onSelect: (id: string) => void
+  onOpenVault: () => void
+  onRename?: (id: string, newName: string) => void | Promise<RenameOutcome | void>
+  onDelete?: (id: string, mode?: "archive") => void
+  onDeleteMany?: (ids: string[]) => void
+  onNewFile?: (parentId: string | null) => void
+  onCreateNoteFromText?: (content: string) => void | Promise<void>
+  onNewFolder?: (parentId: string | null) => void
+  onNewCanvas?: (parentId: string | null) => void
+  onNewSketch?: (parentId: string | null) => void
+  onNewDatabase?: (
+    parentId: string | null,
+    name: string,
+    kind?: "empty" | "taskBoard",
+  ) => void | Promise<void>
+  onAttachCanvas?: (id: string) => void
+  onAttachSketch?: (id: string) => void
+  onOpenInNewTab?: (id: string) => void
+  onOpenSplitRight?: (id: string) => void
+  onOpenSplitDown?: (id: string) => void
+  onOpenInNewWindow?: (id: string) => void
+  onCloneFile?: (id: string) => void
+  onConvertFolderToNote?: (id: string) => void
+  onOpenInExplorer?: (id: string) => void
+  onMoveItem?: (
+    sourceIds: string[],
+    targetFolderId: string | null,
+  ) => void | Promise<"moved" | "skipped" | "failed">
+  onSetIcon?: (id: string, icon: string) => void
+  deleteMode?: "system" | "archive" | "permanent"
+  triggerRenameId?: string | null
+  readFile?: (path: string) => Promise<string>
+  favorites?: Set<string>
+  onToggleFavorite?: (id: string) => void
+  supernotesEnabled?: boolean
+  canCreateDatabaseLayer?: boolean
+  databaseRuntimeEnabled?: boolean
+  canvasEnabled?: boolean
+  sketchEnabled?: boolean
+  favoritesEnabled?: boolean
+  creativeEnabled?: boolean
+  onOpenDatabase?: (databaseId: string, title: string, inNewTab?: boolean) => void
+  onOpenTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+  onRefreshWorkspace?: () => Promise<void>
+  onOpenCreativeProject?: (projectId: string, sectionId?: string) => void
+  onCreativeChanged?: () => Promise<void>
+  fileTreeItems?: TreeItem[]
+  onOpenSettings?: (target?: SettingsNavigationTarget) => void
+  currentDocId?: string | null
+  currentDocPath?: string | null
+  onSelectLink?: (id: string) => void
+  onUpsertCustomProperty?: (property: CustomProperty) => Promise<CustomProperty>
+  onDeleteCustomProperty?: (propertyId: string) => Promise<void>
+  onReorderCustomProperties?: (propertyIds: string[]) => Promise<void>
+}
+
+export interface PanelDef {
+  id: PanelId
+  labelKey: string
+  icon: React.ComponentType<{ className?: string }>
+  kind: "view"
+  legacyIds?: readonly string[]
+  isDockVisible?: () => boolean
+  subscribeVisibility?: (listener: () => void) => () => void
+  render: (props: PanelRenderProps) => React.ReactNode
+}
+
+export interface ActionContext {
+  openGraphTab: () => void
+  refreshVault: () => void
+  openSearch: () => void
+  openSettings: (target?: SettingsNavigationTarget) => void
+  openHelp?: () => void
+  openDailyNote?: () => void
+  activatePanel?: (panelId: PanelId) => void
+  openTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+  openWorkshop?: () => void
+}
+
+export interface ActionDef {
+  id: string
+  labelKey: string
+  icon: React.ComponentType<{ className?: string }>
+  kind: "action"
+  persistent?: boolean
+  invoke?: (ctx: ActionContext) => void
+}
+
+// ── Contribution contracts ─────────────────────────────────────────────────────
+
+export interface TreeDecorationContext {
+  vault: string | null
+}
+
+export interface TreeContextMenuItem {
+  id: string
+  label: string
+  icon?: React.ComponentType<{ className?: string }>
+  onSelect: (item: TreeItem) => void
+}
+
+export interface TreeItemDecoration {
+  icon?: string
+  statusIcon?: string
+  label?: string
+  hidden?: boolean
+  sortGroup?: number
+  extraChildren?: TreeItem[]
+  contextMenuItems?: TreeContextMenuItem[]
+}
+
+export interface TreeItemSelectContext {
+  vault: string | null
+  activatePanel: (panelId: PanelId) => void
+  openTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+}
+
+export interface TreeDecorationProvider {
+  id: string
+  subscribe?: (listener: () => void) => () => void
+  decorateItem?: (
+    item: TreeItem,
+    ctx: TreeDecorationContext,
+  ) => TreeItemDecoration | null | undefined
+  decorateTree?: (items: TreeItem[], ctx: TreeDecorationContext) => TreeItem[]
+  onSelectItem?: (item: TreeItem, ctx: TreeItemSelectContext) => boolean
+  getRevealTarget?: (vault: string | null) => { folderId: string } | null
+  clearRevealTarget?: (vault: string | null) => void
+}
+
+export interface FilesPanelViewContribution {
+  id: string
+  titleKey: string
+  openLabelKey: string
+  closeLabelKey?: string
+  icon: React.ComponentType<{ className?: string }>
+  isVisible?: () => boolean
+  subscribe?: (listener: () => void) => () => void
+  onSearchChange?: (query: string) => void
+  getSearch?: () => string
+  render: (props: PanelRenderProps) => React.ReactNode
+}
+
+export interface CreateSectionOption {
+  id: string
+  dataId?: string
+  icon: React.ComponentType<{ className?: string }>
+  title: string
+  hint?: string
+  group?: string
+  onSelect: () => void
+}
+
+export interface CreateSectionDropdownGroup {
+  dataId?: string
+  labelKey: string
+  icon: React.ComponentType<{ className?: string }>
+}
+
+export interface CreateSectionProvider {
+  id: string
+  titleKey: string
+  icon: React.ComponentType<{ className?: string }>
+  getOptions: () => CreateSectionOption[]
+  dropdownGroups?: Record<string, CreateSectionDropdownGroup>
+  subscribe?: (listener: () => void) => () => void
+}
+
+export interface EmptyTabActionContext {
+  activatePanel: (panelId: PanelId) => void
+  openTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+}
+
+export interface EmptyTabAction {
+  id: string
+  labelKey: string
+  icon: React.ComponentType<{ className?: string }>
+  run: (ctx: EmptyTabActionContext) => void
+}
+
+export interface EmptyTabSection {
+  id: string
+  titleKey: string
+  actions: EmptyTabAction[]
+}
+
+export interface TabHeaderIcon {
+  icon?: string
+  Icon?: React.ComponentType<{ className?: string }>
+}
+
+export interface TabRenderHost {
+  tab: Tab
+  paneId?: string
+  vault: string | null
+  onBack: () => void
+  onForward: () => void
+  canGoBack: boolean
+  canGoForward: boolean
+  isFocusMode: boolean
+  onToggleFocusMode: () => void
+  focusTabs: Omit<PageFocusTabs, "title">
+  onOpenTarget: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+  onSplitRight: () => void
+  onSplitDown: () => void
+  onRetitleTab: (title: string) => void
+  onOpenNote: (noteId: string) => void
+  onOpenDatabase: (databaseId: string, title: string, inNewTab?: boolean) => void
+  onToggleFavorite: (noteId: string) => void
+  onShowInExplorer: (vaultRelativePath: string) => void
+  activatePanel: (panelId: PanelId) => void
+  refreshWorkspace: () => Promise<void>
+}
+
+export interface TabKindContribution {
+  kind: TabKind
+  isVirtual?: boolean
+  resolveHistoryTarget?: (fileId: string, t: TFunction) => TabTarget | null
+  resolveLinkTarget?: (target: string, t: TFunction) => TabTarget | null
+  getTabIcon?: (tab: Tab) => TabHeaderIcon | null
+  subscribe?: (listener: () => void) => () => void
+  render: (host: TabRenderHost) => React.ReactNode
+}
+
+export type AppendHeadingsResult = "added" | "unchanged" | "blocked"
+
+export interface EditorFrameProps {
+  noteId: string
+  vaultPath?: string
+  locked?: boolean
+  content: string
+  scrollToHeading: (index: number) => void
+  canJump: boolean
+  appendMissingHeadings?: (titles: readonly string[]) => AppendHeadingsResult
+  onOpenNote?: (noteId: string) => void
+  children: React.ReactNode
+}
+
+export interface NoteTrailProps {
+  noteId: string | undefined
+  folderCrumbs: PageCrumb[]
+  onOpenPage?: (pageId: string, sectionId?: string) => void
+  onOpenTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+  onOpenNote?: (noteId: string) => void
+  render: (crumbs: PageCrumb[]) => React.ReactElement | null
+}
+
+export interface NoteProviderProps {
+  noteId: string | null
+  children: React.ReactNode
+}
+
+export interface EditorExtensionContribution {
+  id: string
+  tiptapExtensions?: AnyExtension[]
+  TiptapPluginBridge?: React.ComponentType<{ editor: TiptapEditorInstance }>
+  codeMirrorExtensions?: CodeMirrorExtension[]
+  NoteProvider?: React.ComponentType<NoteProviderProps>
+  EditorFrame?: React.ComponentType<EditorFrameProps>
+  NoteTrail?: React.ComponentType<NoteTrailProps>
+  getHiddenDatabasePropertyIds?: (databaseId: string) => readonly string[]
+  subscribe?: (listener: () => void) => () => void
+}
+
+export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
+
+/**
+ * Host API passed to `ModuleDefinition.activate(api)`.
+ * Every contribution registered through `api` is automatically unregistered on deactivation.
+ */
+export interface ExtensionApi {
+  context: ModuleHostContext
+  hasPermission: (permission: ModulePermission) => boolean
+  requirePermission: (permission: ModulePermission) => void
+
+  readFile: (relPath: string) => Promise<string>
+  writeFile: (relPath: string, contents: string) => Promise<void>
+
+  /** Plugin-scoped localization bundles registered under the plugin's own namespace (`context.moduleId`). */
+  i18n: {
+    addResources: (lang: string, bundle: Record<string, unknown>) => void
+  }
+
+  files: {
+    register: (handler: FileHandlerDefinition) => () => void
+  }
+  panels: {
+    register: (panel: PanelDef) => () => void
+    registerFilesView: (view: FilesPanelViewContribution) => () => void
+    registerCreateSection: (section: CreateSectionProvider) => () => void
+    registerEmptyTabSection: (section: EmptyTabSection) => () => void
+  }
+  commands: {
+    register: (action: ActionDef) => () => void
+  }
+  tasks: {
+    register: (task: BackgroundTaskHandle) => () => void
+  }
+  treeDecorations: {
+    register: (provider: TreeDecorationProvider) => () => void
+  }
+  tabKinds: {
+    register: (contribution: TabKindContribution) => () => void
+  }
+  editorExtensions: {
+    register: (contribution: EditorExtensionContribution) => () => void
+  }
+  workspaceEvents: {
+    onPathsMoved: (listener: PathsMovedListener) => () => void
+  }
+}
+
+export interface ModuleDefinition {
+  manifest: ModuleManifest
+  activate: (api: ExtensionApi) => void | Promise<void>
+  deactivate?: () => void | Promise<void>
+  dispose?: () => void | Promise<void>
+  settings?: React.ComponentType
+  /** Optional language → bundle map used when rendering `settings` outside an active workspace. */
+  resources?: Readonly<Record<string, Record<string, unknown>>>
+}

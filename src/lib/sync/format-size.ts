@@ -1,5 +1,6 @@
 // Sizes of the plans and of the storages in decimal units, like Finder (docs/sync-plan.md,
-// appendix Е, У2): 1 KB is 1000 bytes, never 1024.
+// appendix Е, У2): 1 KB is 1000 bytes, never 1024. Russian and Ukrainian write the units in
+// Cyrillic; every other language in Latin letters.
 
 const UNITS: Record<"ru" | "en", string[]> = {
   ru: ["Б", "КБ", "МБ", "ГБ", "ТБ"],
@@ -10,11 +11,11 @@ const UNITS: Record<"ru" | "en", string[]> = {
  * Bytes as a person reads them: under 1000 as "950 B"; from there the largest unit that keeps the
  * number at least 1 (KB, MB, GB, TB), one decimal while the number is under 10 (a trailing ".0" is
  * dropped), none from 10 up, rounded to the nearest. The decimal separator and the names of the
- * units follow `language` ("1,5 МБ" in Russian, "1.5 MB" in English).
+ * units follow `language` ("1,5 МБ" in Russian, "1,5 MB" in German, "1.5 MB" in English).
  */
 export function formatSize(bytes: number, language: string): string {
-  const units = language.toLowerCase().startsWith("ru") ? UNITS.ru : UNITS.en
-  const separator = language.toLowerCase().startsWith("ru") ? "," : "."
+  const units = /^(ru|uk)\b/u.test(language.toLowerCase()) ? UNITS.ru : UNITS.en
+  const separator = decimalSeparator(language)
   const whole = Math.max(0, Math.round(bytes))
   if (whole < 1000) return `${whole} ${units[0]}`
   let unit = 1
@@ -30,4 +31,15 @@ export function formatSize(bytes: number, language: string): string {
     ? String(rounded)
     : rounded.toFixed(1).replace(".", separator)
   return `${text} ${units[unit]}`
+}
+
+function decimalSeparator(language: string): string {
+  try {
+    const part = new Intl.NumberFormat(language)
+      .formatToParts(1.5)
+      .find((item) => item.type === "decimal")
+    return part?.value ?? "."
+  } catch {
+    return "."
+  }
 }

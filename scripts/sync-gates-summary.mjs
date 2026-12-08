@@ -6,8 +6,8 @@
 //   node scripts/sync-gates-summary.mjs mutants <dir> <expected shards> [out.md]
 //   node scripts/sync-gates-summary.mjs sim <dir> <expected logs> [out.md]
 //
-// <dir> holds one sub-directory per downloaded artifact. Mutants: `<dir>/*/outcomes.json` of
-// cargo-mutants. Simulation: `<dir>/*/*.log` of `amby-sync-simrun`.
+// Multiple artifacts are extracted into subdirectories. A single match is extracted
+// directly into <dir>. Each artifact contains outcomes.json or simulation .log files.
 import console from "node:console"
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -20,11 +20,14 @@ if (!["mutants", "sim"].includes(mode) || !dir || !Number.isInteger(expected)) {
   process.exit(2)
 }
 
-const subdirs = existsSync(dir)
-  ? readdirSync(dir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => join(dir, entry.name))
-      .sort()
+const artifactDirs = existsSync(dir)
+  ? [
+      dir,
+      ...readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => join(dir, entry.name))
+        .sort(),
+    ]
   : []
 
 const lines = []
@@ -37,7 +40,7 @@ if (mode === "mutants") {
   const timeouts = []
   let shards = 0
   let wallSeconds = 0
-  for (const shard of subdirs) {
+  for (const shard of artifactDirs) {
     const file = join(shard, "outcomes.json")
     if (!existsSync(file)) continue
     shards += 1
@@ -145,7 +148,7 @@ if (mode === "mutants") {
   const failures = []
   const infra = []
   const byMode = new Map()
-  for (const shard of subdirs) {
+  for (const shard of artifactDirs) {
     for (const name of readdirSync(shard).filter((f) => f.endsWith(".log"))) {
       const text = readFileSync(join(shard, name), "utf8")
       const lastLine = text.trim().split("\n").at(-1) ?? ""

@@ -1,0 +1,158 @@
+[
+  {
+    "id": "amby.tags",
+    "requires": [],
+    "ru": {
+      "name": "Теги",
+      "description": "Собирает теги из заметок и добавляет навигацию по ним в боковую панель."
+    },
+    "en": {
+      "name": "Tags",
+      "description": "Collects tags from notes and adds tag navigation to the sidebar."
+    }
+  },
+  {
+    "id": "amby.favorites",
+    "requires": [],
+    "ru": {
+      "name": "Избранное",
+      "description": "Хранит быстрый доступ к избранным заметкам текущего хранилища."
+    },
+    "en": {
+      "name": "Favorites",
+      "description": "Keeps quick access to favorite notes in the current vault."
+    }
+  },
+  {
+    "id": "amby.databases",
+    "requires": [],
+    "ru": {
+      "name": "Базы данных",
+      "description": "Табличные представления заметок и их свойств."
+    },
+    "en": {
+      "name": "Databases",
+      "description": "Table views for notes and their properties."
+    }
+  },
+  {
+    "id": "amby.history",
+    "requires": [],
+    "ru": {
+      "name": "История",
+      "description": "Создаёт локальные версии заметок и позволяет восстановить прежнее содержимое."
+    },
+    "en": {
+      "name": "History",
+      "description": "Creates local note versions and restores earlier content."
+    }
+  },
+  {
+    "id": "amby.links",
+    "requires": [],
+    "ru": {
+      "name": "Ссылки",
+      "description": "Показывает входящие и исходящие связи открытой заметки."
+    },
+    "en": {
+      "name": "Links",
+      "description": "Shows incoming and outgoing links for the open note."
+    }
+  },
+  {
+    "id": "amby.graph",
+    "requires": [],
+    "ru": {
+      "name": "Граф связей",
+      "description": "Открывает интерактивный граф связей между заметками."
+    },
+    "en": {
+      "name": "Link graph",
+      "description": "Opens an interactive graph of links between notes."
+    }
+  },
+  {
+    "id": "amby.ai",
+    "requires": [],
+    "ru": {
+      "name": "AI",
+      "description": "Локальные и облачные модели для работы с содержимым заметок."
+    },
+    "en": {
+      "name": "AI",
+      "description": "Local and cloud models for working with note content."
+    }
+  },
+  {
+    "id": "amby.excalidraw",
+    "requires": [],
+    "ru": {
+      "name": "Набросок",
+      "description": "Быстрые зарисовки, схемы и скетчи от руки."
+    },
+    "en": {
+      "name": "Draw",
+      "description": "Hand-drawn diagrams, sketches, and visual notes."
+    }
+  },
+  {
+    "id": "amby.canvas",
+    "requires": [],
+    "ru": {
+      "name": "Canvas",
+      "description": "Визуальная бесконечная доска с карточками заметок, связями и медиа."
+    },
+    "en": {
+      "name": "Canvas",
+      "description": "Visual infinite canvas with note cards, connections, and media."
+    }
+  },
+  {
+    "id": "amby.supernotes",
+    "requires": [],
+    "ru": {
+      "name": "Мультизаметки",
+      "description": "Объединяйте текст, вложенные заметки, холст, эскиз и базу данных в одной заметке. Превращайте папки в мультизаметки. Когда модуль выключен, мультизаметки отображаются как папки. Связанные файлы можно удалять отдельно, а переименовывать и переносить вместе с папкой."
+    },
+    "en": {
+      "name": "Bundles",
+      "description": "Group text, nested notes, a canvas, a sketch, and a database in one bundle. Convert folders into bundles. When the module is off, bundles appear as folders. Delete linked files individually, or use the folder to rename or move the group."
+    }
+  },
+  {
+    "id": "amby.templates",
+    "requires": [],
+    "ru": {
+      "name": "Шаблоны",
+      "description": "Новые заметки из заготовок в папке шаблонов: дата, время и название подставляются сами."
+    },
+    "en": {
+      "name": "Templates",
+      "description": "New notes from the notes in the templates folder, with the date, time and title filled in."
+    }
+  },
+  {
+    "id": "amby.daily",
+    "requires": [],
+    "ru": {
+      "name": "Ежедневные заметки",
+      "description": "Одна заметка на каждый день. Кнопка «Сегодня» открывает её или создаёт."
+    },
+    "en": {
+      "name": "Daily notes",
+      "description": "One note for each day. The Today button opens it or creates it."
+    }
+  },
+  {
+    "id": "amby.creative",
+    "requires": ["amby.databases"],
+    "ru": {
+      "name": "Творческая мастерская",
+      "description": "Инструменты для писателей: персонажи, локации, сюжетные связи, пробковые доски и структура рукописи."
+    },
+    "en": {
+      "name": "Creative Studio",
+      "description": "Writers' studio: characters, locations, narrative relations, corkboards, and manuscript outlines."
+    }
+  }
+]

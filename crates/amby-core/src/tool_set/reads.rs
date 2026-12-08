@@ -43,7 +43,10 @@ pub fn domain_read(root: &Path, name: &str, arguments: &Value) -> Result<Value, 
 /// A refused [`domain_read`]: its code and what it leaves to choose from.
 pub fn explain_read(root: &Path, code: &str, name: &str, arguments: &Value, whole: bool) -> Value {
     let mut reply = json!({"error": code});
-    if !matches!(name, "read_database" | "query_database") {
+    if !matches!(
+        name,
+        "read_database" | "read_database_guide" | "query_database"
+    ) {
         return reply;
     }
     let Ok(input) = argument(arguments, "databaseId") else {
@@ -94,8 +97,14 @@ pub fn domain_read_within(
             entries.truncate(vault_tools::MAX_ITEMS);
             Ok(json!({"entries":entries, "truncated": truncated}))
         }
+        "list_modules" => Ok(Modules::read(root)?.list()),
         "list_databases" => vault_tools::database::list(root),
         "read_database" => vault_tools::database::read(root, argument(arguments, "databaseId")?),
+        "read_database_guide" => {
+            let guide =
+                vault_tools::database_guide::read(root, argument(arguments, "databaseId")?)?;
+            serde_json::to_value(guide).map_err(|_| "invalidArguments")
+        }
         "query_database" => {
             let limit = arguments.get("limit").map_or(Ok(25), |limit| {
                 limit
@@ -146,8 +155,18 @@ pub fn note_read(root: &Path, name: &str, arguments: &Value) -> Result<Value, &'
             )
         }
         "list_versions" => {
-            validate_fields(arguments, &["path"], &[])?;
-            crate::note_versions::list(root, argument(arguments, "path")?)
+            validate_fields(arguments, &["path"], &["limit"])?;
+            let limit =
+                arguments
+                    .get("limit")
+                    .map_or(Ok(crate::note_versions::MAX_VERSIONS), |limit| {
+                        limit
+                            .as_u64()
+                            .filter(|n| (1..=1000).contains(n))
+                            .map(|n| n as usize)
+                            .ok_or("invalidArguments")
+                    })?;
+            crate::note_versions::list_limited(root, argument(arguments, "path")?, limit)
         }
         "read_version" => {
             validate_fields(arguments, &["id"], &[])?;

@@ -920,7 +920,12 @@ export {
   type BackupInfo,
 } from "./backup-repository"
 export const resolveBackupPort = () => createBackupPort(isTauri())
-export { CliPathOperationError, type CliPathPort, type CliPathStatus } from "./cli-path-repository"
+export {
+  CliPathOperationError,
+  type CliPathPort,
+  type CliPathSettingsStatus,
+  type CliPathStatus,
+} from "./cli-path-repository"
 export const resolveCliPathPort = () => createCliPathPort(isTauri())
 export {
   McpClientOperationError,

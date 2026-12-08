@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest"
 import {
   BUILTIN_THEME_FAMILIES,
   BUILTIN_THEMES,
+  builtinThemeFamilyForId,
   migrateThemeId,
   parseThemeDefinition,
+  resolveThemePalette,
   themeById,
   withUniqueThemeId,
 } from "./themes"
@@ -55,17 +57,31 @@ describe("portable themes", () => {
     expect(migrateThemeId("custom-theme")).toBe("custom-theme")
   })
 
-  it("provides light and dark variants for the themed palettes", () => {
-    expect(BUILTIN_THEME_FAMILIES).toEqual(
-      expect.arrayContaining([
-        { id: "catppuccin", variants: { light: "catppuccin-light", dark: "catppuccin" } },
-        { id: "gruvbox", variants: { light: "gruvbox-light", dark: "gruvbox" } },
-      ]),
-    )
-    expect(themeById("catppuccin-light", [])).toMatchObject({ name: "Catppuccin", mode: "light" })
-    expect(themeById("gruvbox-light", [])).toMatchObject({
-      name: "Material Gruvbox",
-      mode: "light",
-    })
+  it.each(["catppuccin-system", "gruvbox-system"])("preserves imported theme ID %s", (id) => {
+    const theme = parseThemeDefinition({ ...validTheme, id })!
+    expect(withUniqueThemeId(theme, [])).toBe(theme)
+    expect(themeById(id, [theme])).toBe(theme)
+  })
+
+  it.each(["catppuccin:system", "gruvbox:system"])("reserves theme ID %s for Amby", (id) => {
+    expect(parseThemeDefinition({ ...validTheme, id })).toBeNull()
+  })
+
+  it.each([
+    ["amby", "light", "dark", "system"],
+    ["catppuccin", "catppuccin-light", "catppuccin", "catppuccin:system"],
+    ["gruvbox", "gruvbox-light", "gruvbox", "gruvbox:system"],
+  ])("provides all three modes for %s", (id, light, dark, system) => {
+    const family = BUILTIN_THEME_FAMILIES.find((item) => item.id === id)
+    expect(family).toEqual({ id, variants: { light, dark, system } })
+    for (const variant of [light, dark, system]) {
+      expect(builtinThemeFamilyForId(variant)).toBe(family)
+    }
+
+    const systemTheme = themeById(system, [])
+    expect(systemTheme).toMatchObject({ id: system, mode: "system" })
+    expect(resolveThemePalette(systemTheme, "light")).toBe(themeById(light, []))
+    expect(resolveThemePalette(systemTheme, "dark")).toBe(themeById(dark, []))
+    expect(resolveThemePalette(themeById(light, []), "dark")).toBe(themeById(light, []))
   })
 })

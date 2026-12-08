@@ -329,20 +329,70 @@ pub fn create_row(
     ))
 }
 
-pub fn add_property(
+/// The manifest of a writable database and its revision, for a schema change.
+fn schema(
     root: &Path,
     scope: &Path,
-    watcher: &SelfWriteTracker,
+    id: &str,
+) -> Result<
+    (
+        DiscoveredDatabase,
+        crate::database::format::ParsedJson<crate::database::format::DatabaseManifest>,
+        String,
+    ),
+    &'static str,
+> {
+    let database = writable_database(root, scope, id)?;
+    let bytes = fs::read(&database.manifest_path).map_err(|_| "unavailable")?;
+    let parsed = parse_manifest(&bytes).map_err(|_| "invalidDatabase")?;
+    let revision = parsed.revision.clone();
+    Ok((database, parsed, revision))
+}
+
+/// The checks of a new property that do not need to write anything: the type, a free name (in any
+/// case) and the manifest revision the caller read.
+fn check_new_property(
     request: &CreateDatabasePropertyRequest,
-) -> Result<Published, &'static str> {
-    let database = writable_database(root, scope, &request.database_id)?;
+    manifest: &crate::database::format::DatabaseManifest,
+    revision: &str,
+) -> Result<(), &'static str> {
     if !matches!(
         request.property_type.as_str(),
         "text" | "number" | "checkbox" | "date" | "url" | "select" | "multiSelect" | "status"
     ) {
         return Err("unsupportedProperty");
     }
-    let result = create_database_property(root, watcher, request).map_err(domain_error)?;
+    let name = request.name.trim();
+    if name.is_empty() {
+        return Err("invalidArguments");
+    }
+    if request.expected_manifest_revision != revision {
+        return Err("revisionConflict");
+    }
+    let taken = manifest.properties.iter().any(|property| {
+        property
+            .name()
+            .is_some_and(|existing| existing.trim().to_lowercase() == name.to_lowercase())
+    });
+    if taken {
+        return Err("propertyExists");
+    }
+    Ok(())
+}
+
+pub fn add_property(
+    root: &Path,
+    scope: &Path,
+    watcher: &SelfWriteTracker,
+    request: &CreateDatabasePropertyRequest,
+) -> Result<Published, &'static str> {
+    let (database, parsed, revision) = schema(root, scope, &request.database_id)?;
+    check_new_property(request, &parsed.value, &revision)?;
+    let request = CreateDatabasePropertyRequest {
+        database_id: database.database_id.clone(),
+        ..request.clone()
+    };
+    let result = create_database_property(root, watcher, &request).map_err(domain_error)?;
     Ok(Published::one(
         json!({
             "databaseId": result.database_id, "propertyId": result.property_id,
@@ -352,6 +402,126 @@ pub fn add_property(
     ))
 }
 
+/// What [`add_property`] would make, checked as far as it can be without writing.
+pub fn preview_add_property(
+    root: &Path,
+    scope: &Path,
+    request: &CreateDatabasePropertyRequest,
+) -> Result<Value, &'static str> {
+    let (database, parsed, revision) = schema(root, scope, &request.database_id)?;
+    check_new_property(request, &parsed.value, &revision)?;
+    Ok(json!({
+        "dryRun": true, "databaseId": database.database_id, "name": request.name.trim(),
+        "propertyType": request.property_type, "options": request.options,
+        "path": database.relative_container_path,
+        "affectedPaths": [relative(root, &database.manifest_path)?]
+    }))
+}
+
+/// A new option of a Select, Multi-select or Status property, by the database's ID, name or
+/// folder and the property's name or ID. The color is optional; a Status option may name its group.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NewOption {
+    pub database_id: String,
+    pub property_id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    pub expected_revision: String,
+}
+
+/// The code of a refused option change, from the engine's message.
+fn option_error(message: String) -> &'static str {
+    match message.as_str() {
+        "An option with this name already exists" => "optionExists",
+        "This property has no options" | "Only a Status option has a group" => {
+            "unsupportedProperty"
+        }
+        "Option color must be a #rrggbb value" | "Unknown status group" => "invalidValue",
+        "Option name is required" | "Too many options" => "invalidArguments",
+        "Property not found" => "propertyNotFound",
+        _ => domain_error(message),
+    }
+}
+
+fn option_target(
+    root: &Path,
+    scope: &Path,
+    request: &NewOption,
+) -> Result<
+    (
+        DiscoveredDatabase,
+        String,
+        crate::database::mutations::DatabaseOptionInput,
+    ),
+    &'static str,
+> {
+    let (database, parsed, revision) = schema(root, scope, &request.database_id)?;
+    if request.expected_revision != revision {
+        return Err("revisionConflict");
+    }
+    let property =
+        super::database_values::find_property(&parsed.value.properties, &request.property_id)?;
+    let (_, added) = crate::database::mutations::plan_added_option(
+        property,
+        &request.name,
+        request.color.as_deref(),
+        request.group.as_deref(),
+    )
+    .map_err(option_error)?;
+    let id = property.id().ok_or("unsupportedProperty")?.to_owned();
+    Ok((database, id, added))
+}
+
+pub fn add_option(
+    root: &Path,
+    scope: &Path,
+    watcher: &SelfWriteTracker,
+    request: &NewOption,
+) -> Result<Published, &'static str> {
+    let (database, property_id, planned) = option_target(root, scope, request)?;
+    let added = crate::database::mutations::add_database_property_option(
+        root,
+        watcher,
+        &database.database_id,
+        &property_id,
+        &request.expected_revision,
+        &planned.name,
+        Some(&planned.color),
+        planned.group.as_deref(),
+    )
+    .map_err(option_error)?;
+    let revision = crate::database::format::raw_revision(
+        &fs::read(&database.manifest_path).map_err(|_| "unavailable")?,
+    );
+    Ok(Published::one(
+        json!({
+            "databaseId": database.database_id, "propertyId": property_id,
+            "option": {"id": added.id, "name": added.name, "color": added.color, "group": added.group},
+            "revision": revision, "path": database.relative_container_path
+        }),
+        database.manifest_path,
+    ))
+}
+
+/// What [`add_option`] would add, checked the same way and written nowhere.
+pub fn preview_add_option(
+    root: &Path,
+    scope: &Path,
+    request: &NewOption,
+) -> Result<Value, &'static str> {
+    let (database, property_id, planned) = option_target(root, scope, request)?;
+    Ok(json!({
+        "dryRun": true, "databaseId": database.database_id, "propertyId": property_id,
+        "option": {"name": planned.name, "color": planned.color, "group": planned.group},
+        "path": database.relative_container_path,
+        "affectedPaths": [relative(root, &database.manifest_path)?]
+    }))
+}
+
 pub fn rename(
     root: &Path,
     scope: &Path,
@@ -359,7 +529,12 @@ pub fn rename(
     request: &crate::database::mutations::RenameDatabaseRequest,
 ) -> Result<Published, &'static str> {
     let database = writable_database(root, scope, &request.database_id)?;
-    let result = crate::database::mutations::rename_database(root, watcher, request)
+    // The database was given by ID or by name; the engine takes the ID.
+    let request = crate::database::mutations::RenameDatabaseRequest {
+        database_id: database.database_id.clone(),
+        ..request.clone()
+    };
+    let result = crate::database::mutations::rename_database(root, watcher, &request)
         .map_err(domain_error)?;
     Ok(Published::one(
         json!({
@@ -370,14 +545,68 @@ pub fn rename(
     ))
 }
 
+/// What [`rename`] would do, checked as far as that goes without writing: the database, its
+/// revision and the new name.
+pub fn preview_rename(
+    root: &Path,
+    scope: &Path,
+    request: &crate::database::mutations::RenameDatabaseRequest,
+) -> Result<Value, &'static str> {
+    let (database, _, revision) = schema(root, scope, &request.database_id)?;
+    if request.expected_manifest_revision != revision {
+        return Err("revisionConflict");
+    }
+    let name = request.name.trim();
+    if name.is_empty() || name.len() > 1024 {
+        return Err("invalidArguments");
+    }
+    Ok(json!({
+        "dryRun": true, "databaseId": database.database_id, "name": name,
+        "path": database.relative_container_path,
+        "affectedPaths": [relative(root, &database.manifest_path)?]
+    }))
+}
+
+/// What [`rename_property`] would do, checked as far as that goes without writing.
+pub fn preview_rename_property(
+    root: &Path,
+    scope: &Path,
+    request: &crate::database::mutations::RenameDatabasePropertyRequest,
+) -> Result<Value, &'static str> {
+    let (database, parsed, revision) = schema(root, scope, &request.database_id)?;
+    if request.expected_manifest_revision != revision {
+        return Err("revisionConflict");
+    }
+    let property =
+        super::database_values::find_property(&parsed.value.properties, &request.property_id)?;
+    let name = request.name.trim();
+    if name.is_empty() || name.len() > 1024 {
+        return Err("invalidArguments");
+    }
+    Ok(json!({
+        "dryRun": true, "databaseId": database.database_id,
+        "propertyId": property.id().ok_or("unsupportedProperty")?, "name": name,
+        "path": database.relative_container_path,
+        "affectedPaths": [relative(root, &database.manifest_path)?]
+    }))
+}
+
 pub fn rename_property(
     root: &Path,
     scope: &Path,
     watcher: &SelfWriteTracker,
     request: &crate::database::mutations::RenameDatabasePropertyRequest,
 ) -> Result<Published, &'static str> {
-    let database = writable_database(root, scope, &request.database_id)?;
-    let result = crate::database::mutations::rename_database_property(root, watcher, request)
+    let (database, parsed, _) = schema(root, scope, &request.database_id)?;
+    // The database and the property were given by ID or by name; the engine takes the IDs.
+    let property =
+        super::database_values::find_property(&parsed.value.properties, &request.property_id)?;
+    let request = crate::database::mutations::RenameDatabasePropertyRequest {
+        database_id: database.database_id.clone(),
+        property_id: property.id().ok_or("unsupportedProperty")?.to_owned(),
+        ..request.clone()
+    };
+    let result = crate::database::mutations::rename_database_property(root, watcher, &request)
         .map_err(domain_error)?;
     Ok(Published::one(
         json!({
@@ -451,6 +680,38 @@ pub fn create_relation(
         archive_changed: false,
         properties_changed: false,
     })
+}
+
+/// What [`create_relation`] would do, checked as far as that goes without writing: both
+/// databases, their revisions and the names.
+pub fn preview_create_relation(
+    root: &Path,
+    scope: &Path,
+    request: &super::RelationSchema,
+) -> Result<Value, &'static str> {
+    let (source, _, revision) = schema(root, scope, &request.database_id)?;
+    let (target, _, target_revision) = schema(root, scope, &request.target_database_id)?;
+    if !matches!(request.max_items, None | Some(1)) {
+        return Err("invalidArguments");
+    }
+    if request.expected_revision != revision || request.expected_target_revision != target_revision
+    {
+        return Err("revisionConflict");
+    }
+    for name in [&request.name, &request.inverse_name] {
+        if name.trim().is_empty() || name.len() > 1024 {
+            return Err("invalidArguments");
+        }
+    }
+    let mut affected = vec![relative(root, &source.manifest_path)?];
+    if request.database_id != request.target_database_id {
+        affected.push(relative(root, &target.manifest_path)?);
+    }
+    Ok(json!({
+        "dryRun": true, "databaseId": source.database_id, "targetDatabaseId": target.database_id,
+        "name": request.name.trim(), "inverseName": request.inverse_name.trim(),
+        "affectedPaths": affected
+    }))
 }
 
 /// Replaces the targets of a relation. The database, the row, the property and the targets may be

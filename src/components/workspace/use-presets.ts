@@ -4,6 +4,7 @@ import type { ActivityButton, PanelId, Side } from "./panel-registry"
 import {
   BASE_DEF_IDS,
   DEFAULT_MODULE_AVAILABILITY,
+  MODULE_REGISTRY,
   availableModuleIds,
   contributedDefIds,
   findModule,
@@ -11,7 +12,11 @@ import {
   type ModuleContext,
   type ModuleAvailability,
 } from "./modules"
-import { transitionModuleLifecycle } from "./module-lifecycle"
+import {
+  commitModuleLifecycle,
+  prepareModuleDeactivation,
+  transitionModuleLifecycle,
+} from "./module-lifecycle"
 import {
   BUILTIN_PRESETS,
   DEFAULT_PRESET_ID,
@@ -29,6 +34,7 @@ import {
   loadLayout,
   loadSettings,
   loadWorkspaceConfig,
+  readExistingWorkspaceConfig,
   saveLayout,
   saveSettingsPatch,
   saveWorkspaceActivePreset,
@@ -39,11 +45,25 @@ import {
 import {
   toCanonicalModuleId,
   toShortModuleId,
+  isBuiltinModuleId,
   moduleHost,
   getInstalledModuleIds,
+  getPluginIdsNeedingDownload,
   isModuleInstalled,
   STANDARD_MODULES,
 } from "@/lib/modules"
+import { isValidPackageModuleId } from "@/lib/modules/package-manager/validator"
+import { useSettingsStore } from "./use-settings-store"
+import { ensureOwnPreset } from "./starter-presets"
+import { migrateWorkspacePresetOnOpen } from "./preset-migration"
+import { onPresetMigrationRequested, onWorkspaceConfigChanged } from "./workspace-config-events"
+import { useVaultStore } from "./use-vault-store"
+import { usePanelContributionsVersion } from "@/lib/modules/host/use-contributions"
+import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
+import {
+  dismissPluginDownloadNotice,
+  maybeNotifyPluginNeedsDownload,
+} from "@/lib/modules/host/plugin-download-notice"
 
 export interface ImportResult {
   ok: boolean
@@ -63,8 +83,13 @@ export interface UsePresets {
   /** Whether the active layout is shared globally or per-workspace. */
   panelScope: PanelScope
   setPanelScope: (scope: PanelScope) => void
-  /** Enable or disable one built-in module in the current layout. */
-  setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
+  /** Enable or disable a feature in the current layout, optionally editing the active custom preset. */
+  setModuleEnabled: (
+    id: string,
+    enabled: boolean,
+    ctx: ModuleContext,
+    rememberInPreset?: boolean,
+  ) => Promise<boolean>
   /** The settings window chose this preset: make it the running one without changing modules. */
   adoptPreset: (id: string) => Promise<void>
   /** Hot-swap to another preset: run module lifecycle, then apply its layout. */
@@ -85,11 +110,30 @@ export interface UsePresets {
   resetActivePreset: (ctx: ModuleContext) => Promise<boolean>
 }
 
+const CORE_PANEL_IDS = new Set<string>(["files", "archive", "info", "attachments"])
+const BUILTIN_MODULE_PANEL_IDS = new Set<string>(
+  MODULE_REGISTRY.filter((mod) => !mod.plugin).flatMap((mod) => mod.panels ?? []),
+)
+
 const sanitizeSide = (saved: Record<Side, PanelId | null>): Record<Side, PanelId | null> => {
-  // "search" is no longer a panel (now a spotlight action) — sanitize stale state.
-  const fix = (v: PanelId | null, fallback: PanelId): PanelId | null =>
-    (v as string) === "search" ? fallback : v
-  return { left: fix(saved.left, "files"), right: fix(saved.right, "info") }
+  // Sanitize stale or hidden panel IDs in saved layouts using the panel contribution registry:
+  // - "search" is no longer a panel (now a spotlight action).
+  // - Registered panels may declare `legacyIds` and dynamic `isDockVisible()`.
+  // - Built-in non-plugin panels are preserved while they activate; unknown/unregistered plugin
+  //   panels fall back to the side's default ("files" on left, "info" on right).
+  const panels = moduleHost?.panels
+  const fix = (v: PanelId | null, fallback: PanelId): PanelId | null => {
+    if (v === null) return null
+    if ((v as string) === "search") return fallback
+    const resolved = panels?.resolvePanelId(v) ?? null
+    if (resolved) return resolved.visible ? resolved.panelId : fallback
+    if (CORE_PANEL_IDS.has(v) || BUILTIN_MODULE_PANEL_IDS.has(v)) return v
+    return fallback
+  }
+  const left = fix(saved.left, "files")
+  const right = fix(saved.right, "info")
+  // A layout saved before that mapping existed may hold the file panel on both sides.
+  return { left, right: right !== null && right === left ? null : right }
 }
 
 /**
@@ -106,10 +150,12 @@ export function usePresets(
 ): UsePresets {
   const hasVault = !!vault
   const availableIds = React.useMemo(() => availableModuleIds(experimental), [experimental])
+  const thirdPartyPluginsEnabled = useSettingsStore((s) => s.prefs.thirdPartyPluginsEnabled)
 
   const [panelScope, setPanelScopeState] = React.useState<PanelScope>("global")
   const [userPresets, setUserPresets] = React.useState<Preset[]>([])
-  const presets = React.useMemo(() => [...BUILTIN_PRESETS, ...userPresets], [userPresets])
+  // Built-ins are only fallbacks: the switcher lists the person's own presets.
+  const presets = userPresets
 
   const [activePresetId, setActivePresetId] = React.useState<string>(() => getPreset(null).id)
   const [activeModules, setActiveModules] = React.useState<string[]>(
@@ -144,9 +190,27 @@ export function usePresets(
     activeBySideRef.current = activeBySide
   }, [activeBySide])
 
+  // A contributed panel may leave the dock (e.g. its placement setting changed): sanitize at once.
+  const panelRegistryVersion = usePanelContributionsVersion()
+  React.useEffect(() => {
+    setActiveBySide((current) => {
+      const next = sanitizeSide(current)
+      return next.left === current.left && next.right === current.right ? current : next
+    })
+  }, [panelRegistryVersion])
+
   // Suppress persistence until the current (scope, vault) finishes hydrating, so
   // an async load never races a save that would clobber the file with stale state.
   const hydratedRef = React.useRef(false)
+  const toggleChainRef = React.useRef<Promise<unknown>>(Promise.resolve())
+  const reloadedLayout = React.useRef<{
+    buttons: ActivityButton[]
+    sides: Record<Side, PanelId | null>
+  } | null>(null)
+  // Plugins enabled in workspace.json that are not downloaded yet: kept out of live activeModules
+  // until installed, but preserved when persisting workspace.json so opening a vault never drops them.
+  const heldBackPluginsRef = React.useRef<string[]>([])
+  const setModuleEnabledRef = React.useRef<UsePresets["setModuleEnabled"] | null>(null)
 
   // One-time: read the panelScope toggle from the global settings.
   React.useEffect(() => {
@@ -164,66 +228,233 @@ export function usePresets(
   React.useEffect(() => {
     let cancelled = false
     hydratedRef.current = false
-    ;(async () => {
+    const hydration = (async () => {
+      const globalFallbackLayout =
+        hasVault && panelScope === "global" ? await loadLayout("global", false) : null
+      const migration = hasVault
+        ? await migrateWorkspacePresetOnOpen({
+            fallbackLayout: globalFallbackLayout,
+            generation: useVaultStore.getState().backendGeneration,
+            adoptUnmarkedOwnPreset: true,
+          })
+        : null
       const wsConfig = hasVault ? await loadWorkspaceConfig() : null
-      const userP = wsConfig?.customPresets ?? []
+      const savedPresets = wsConfig?.customPresets ?? []
       const layout = await loadLayout(panelScope, hasVault)
       if (cancelled) return
-      const all = [...BUILTIN_PRESETS, ...userP]
+      const all = [...BUILTIN_PRESETS, ...savedPresets]
       // The vault's file is where the settings window records the choice and where this hook
       // mirrors it, so it wins over the global layout, which may still name an older preset.
       const fromVault = wsConfig?.layout?.activePresetId
-      const activeId =
+      const savedActiveId =
         (fromVault && all.some((p) => p.id === fromVault) ? fromVault : null) ??
         layout.activePresetId ??
         fromVault ??
         DEFAULT_PRESET_ID
-      const preset = all.find((p) => p.id === activeId) ?? getPreset(activeId)
+      const savedPreset = all.find((p) => p.id === savedActiveId) ?? getPreset(savedActiveId)
       const rawStored =
         wsConfig?.enabledModules ??
-        (activeId === "standard"
+        (savedActiveId === "standard"
           ? STANDARD_MODULES.map(toShortModuleId)
-          : activeId === "minimal" || activeId === "simple"
+          : savedActiveId === "minimal" || savedActiveId === "simple"
             ? []
             : Array.isArray(layout.activeModules)
               ? layout.activeModules
-              : preset.activeModules)
+              : savedPreset.activeModules)
       const installedSet = await getInstalledModuleIds()
+      if (cancelled) return
+      const heldBackPlugins = Array.from(
+        new Set(
+          rawStored
+            .map(toCanonicalModuleId)
+            .filter((id) => Boolean(findModule(id)?.plugin) && !installedSet.has(id)),
+        ),
+      )
+      heldBackPluginsRef.current = heldBackPlugins
       const storedModules = rawStored
         .filter((id) => installedSet.has(toCanonicalModuleId(id)))
         .map((id) => (id.startsWith("amby.") ? id.slice(5) : id))
-        .filter((id): id is string => typeof id === "string" && availableIds.includes(id))
+        .filter(
+          (id): id is string =>
+            typeof id === "string" &&
+            (availableIds.includes(id) ||
+              (!findModule(id) &&
+                !isBuiltinModuleId(id) &&
+                installedSet.has(toCanonicalModuleId(id)))),
+        )
+      // A vault always runs a preset of the person's own: migrated on open above. If migration
+      // could not run because there was no on-disk file yet (or in mocked tests), fall back
+      // cleanly; if migration failed/rolled back/was blocked, never overwrite workspace.json.
+      const migrationAborted =
+        migration?.status === "failed" ||
+        migration?.status === "rolled_back" ||
+        migration?.status === "blocked"
+      const persistedStored = Array.from(
+        new Set([...storedModules, ...heldBackPlugins.map(toShortModuleId)]),
+      )
+      const persistedCanonical = Array.from(
+        new Set([...storedModules.map(toCanonicalModuleId), ...heldBackPlugins]),
+      )
+      const own =
+        hasVault && !migrationAborted
+          ? ensureOwnPreset(savedActiveId, savedPresets, persistedStored, undefined, {
+              layout: layout.buttons ?? [],
+              activeBySide: sanitizeSide(layout.activeBySide ?? savedPreset.activeBySide),
+            })
+          : null
+      const userP = own?.presets ?? savedPresets
+      const activeId = own?.activeId ?? savedActiveId
+      if (cancelled) return
+      if (own?.created) void saveWorkspaceConfigPatch({ customPresets: userP })
+      if (own) void saveWorkspaceActivePreset(activeId, persistedCanonical)
+      const found = userP.find((p) => p.id === activeId) ?? getPreset(activeId)
+      // A preset of the person's own may keep only its modules: it takes the standard dock.
+      const preset = found.layout.length > 0 ? found : { ...found, layout: STANDARD_PRESET.layout }
       setUserPresets(userP)
-      presetsRef.current = all
+      presetsRef.current = [...BUILTIN_PRESETS, ...userP]
       setActivePresetId(activeId)
       activeModulesRef.current = storedModules
       setActiveModules(storedModules)
       setActivityButtons(
-        layout.buttons
-          ? mergeMissingButtons(layout.buttons, preset, storedModules)
-          : visibleLayout({ ...preset, activeModules: storedModules }),
+        mergeMissingButtons(
+          layout.buttons ?? visibleLayout({ ...preset, activeModules: storedModules }),
+          preset,
+          storedModules,
+        ),
       )
-      setActiveBySide(sanitizeSide(layout.activeBySide ?? preset.activeBySide))
       await moduleHost.syncWithWorkspace(storedModules, vault)
+      if (cancelled) return
+      setActiveBySide(sanitizeSide(layout.activeBySide ?? preset.activeBySide))
       hydratedRef.current = true
+      if (hasVault && isPackagedPluginInstall()) {
+        const registryNeedsDownload = await getPluginIdsNeedingDownload()
+        if (cancelled) return
+        const pendingPlugins = new Set([...registryNeedsDownload, ...heldBackPlugins])
+        for (const pluginId of pendingPlugins) {
+          maybeNotifyPluginNeedsDownload(pluginId, {
+            onInstalled: () => {
+              void setModuleEnabledRef.current?.(toShortModuleId(pluginId), true, { vault })
+            },
+          })
+        }
+      }
     })()
+    const reload = async () => {
+      await hydration
+      const generation = useVaultStore.getState().backendGeneration
+      const ws = await readExistingWorkspaceConfig()
+      if (cancelled || !ws || !ws.enabledModules) return
+      const installed = await getInstalledModuleIds()
+      const nextHeldBack = Array.from(
+        new Set(
+          ws.enabledModules
+            .map(toCanonicalModuleId)
+            .filter((id) => Boolean(findModule(id)?.plugin) && !installed.has(id)),
+        ),
+      )
+      const next = ws.enabledModules
+        .filter((id) => installed.has(toCanonicalModuleId(id)))
+        .map(toShortModuleId)
+        .filter(
+          (id) =>
+            availableIds.includes(id) ||
+            (!findModule(id) && !isBuiltinModuleId(id) && installed.has(toCanonicalModuleId(id))),
+        )
+      const id = ws.layout.activePresetId ?? presetIdRef.current
+      const preset = ws.customPresets.find((p) => p.id === id) ?? getPreset(id)
+      const allowed = contributedDefIds(next)
+      const saved = panelScope === "workspace" ? ws.layout.buttons : buttonsRef.current
+      const dock = preset.layout.length > 0 ? preset : { ...preset, layout: STANDARD_PRESET.layout }
+      const visible = visibleLayout({ ...dock, activeModules: next })
+      const buttons = visibleLayout({
+        ...dock,
+        layout: mergeMissingButtons(saved ?? visible, dock, next),
+        activeModules: next,
+      })
+      const savedSides =
+        panelScope === "workspace" ? ws.layout.activeBySide : activeBySideRef.current
+      const sides = sanitizeSide(savedSides ?? preset.activeBySide)
+      if (sides.left && !allowed.has(sides.left)) sides.left = null
+      if (sides.right && !allowed.has(sides.right)) sides.right = null
+      if (cancelled || generation !== useVaultStore.getState().backendGeneration) return
+      if (
+        next.length !== activeModulesRef.current.length ||
+        next.some((module, index) => module !== activeModulesRef.current[index])
+      ) {
+        const transition = await transitionModuleLifecycle(activeModulesRef.current, next, {
+          vault,
+        })
+        if (!transition.ok) throw transition.error
+        if (cancelled || generation !== useVaultStore.getState().backendGeneration) return
+        await moduleHost.syncWithWorkspace(next, vault)
+      }
+      if (cancelled || generation !== useVaultStore.getState().backendGeneration) return
+      reloadedLayout.current = { buttons, sides }
+      heldBackPluginsRef.current = nextHeldBack
+      presetsRef.current = [...BUILTIN_PRESETS, ...ws.customPresets]
+      presetIdRef.current = id
+      activeModulesRef.current = next
+      setUserPresets(ws.customPresets)
+      setActivePresetId(id)
+      setActiveModules(next)
+      setActivityButtons(buttons)
+      setActiveBySide(sides)
+    }
+    const enqueue = (run: () => Promise<void>) => {
+      const queued = toggleChainRef.current.then(run, run)
+      toggleChainRef.current = queued
+      return queued
+    }
+    const stopReload = hasVault ? onWorkspaceConfigChanged(() => enqueue(reload)) : undefined
+    const stopMigration = hasVault
+      ? onPresetMigrationRequested((generation) =>
+          enqueue(async () => {
+            await hydration
+            if (cancelled || generation !== useVaultStore.getState().backendGeneration) return
+            const fallbackLayout =
+              panelScope === "global" ? await loadLayout("global", false) : null
+            if (cancelled || generation !== useVaultStore.getState().backendGeneration) return
+            await migrateWorkspacePresetOnOpen({
+              generation,
+              fallbackLayout,
+              adoptUnmarkedOwnPreset: true,
+            })
+            if (
+              !cancelled &&
+              generation === useVaultStore.getState().backendGeneration &&
+              !(await readExistingWorkspaceConfig())
+            ) {
+              await loadWorkspaceConfig()
+            }
+          }),
+        )
+      : undefined
     return () => {
       cancelled = true
+      stopReload?.()
+      stopMigration?.()
     }
   }, [availableIds, vault, panelScope, hasVault])
 
-  // Persist the working layout to whichever tier panelScope selects, and keep enabledModules in workspace.json.
+  // Keep ModuleHost synchronized with the global third-party plugins switch.
+  React.useEffect(() => {
+    moduleHost.setThirdPartyPluginsEnabled(thirdPartyPluginsEnabled)
+    if (!hydratedRef.current) return
+    void moduleHost.syncWithWorkspace(activeModulesRef.current, vault)
+  }, [thirdPartyPluginsEnabled, vault])
+
+  // Persist local dock edits. A reload has already read its layout from durable state.
   React.useEffect(() => {
     if (!hydratedRef.current) return
+    const loaded = reloadedLayout.current
+    if (loaded?.buttons === activityButtons && loaded.sides === activeBySide) return
+    reloadedLayout.current = null
     saveLayout(panelScope, hasVault, {
       activePresetId,
       activeModules,
       buttons: activityButtons,
       activeBySide,
     } satisfies LayoutConfig)
-    if (hasVault) {
-      void saveWorkspaceActivePreset(activePresetId, activeModules.map(toCanonicalModuleId))
-    }
   }, [activePresetId, activeModules, activityButtons, activeBySide, panelScope, hasVault])
 
   const setPanelScope = React.useCallback((scope: PanelScope) => {
@@ -261,7 +492,10 @@ export function usePresets(
         ...next,
         activeModules: next.activeModules
           .filter((id) => installedSet.has(toCanonicalModuleId(id)))
-          .filter((id) => isModuleAvailable(id, experimental)),
+          .filter(
+            (id) =>
+              isModuleAvailable(id, experimental) || (!findModule(id) && !isBuiltinModuleId(id)),
+          ),
       }
       const prev = { ...resolve(presetIdRef.current), activeModules: activeModulesRef.current }
       if (
@@ -283,6 +517,13 @@ export function usePresets(
       // A preset made in the settings window keeps only its modules; it must not empty the docks,
       // so it takes the standard dock (limited to its modules) and the standard open panels.
       const keepsDock = supportedNext.layout.length > 0
+      heldBackPluginsRef.current = Array.from(
+        new Set(
+          next.activeModules
+            .map(toCanonicalModuleId)
+            .filter((id) => Boolean(findModule(id)?.plugin) && !installedSet.has(id)),
+        ),
+      )
       setActivePresetId(supportedNext.id)
       activeModulesRef.current = supportedNext.activeModules
       setActiveModules(supportedNext.activeModules)
@@ -293,9 +534,13 @@ export function usePresets(
       )
       setActiveBySide(keepsDock ? supportedNext.activeBySide : STANDARD_PRESET.activeBySide)
       if (hasVault) {
-        saveWorkspaceConfigPatch({
-          enabledModules: supportedNext.activeModules.map(toCanonicalModuleId),
-        })
+        const persistedModules = Array.from(
+          new Set([
+            ...supportedNext.activeModules.map(toCanonicalModuleId),
+            ...heldBackPluginsRef.current,
+          ]),
+        )
+        void saveWorkspaceActivePreset(supportedNext.id, persistedModules)
       }
       await moduleHost.syncWithWorkspace(supportedNext.activeModules, ctx.vault)
       return true
@@ -308,58 +553,122 @@ export function usePresets(
     [applyPreset, resolve],
   )
 
-  const setModuleEnabled = React.useCallback(
-    async (id: string, enabled: boolean, ctx: ModuleContext): Promise<boolean> => {
+  const storeUserPresets = React.useCallback((next: Preset[]) => {
+    presetsRef.current = [...BUILTIN_PRESETS, ...next]
+    setUserPresets(next)
+    saveWorkspaceConfigPatch({ customPresets: next })
+  }, [])
+
+  // Switches run one after another: each reads the modules the previous one left, so switching
+  // several at once (a preset chosen in the settings window) loses none of them.
+  const setModuleEnabledNow = React.useCallback(
+    async (
+      id: string,
+      enabled: boolean,
+      ctx: ModuleContext,
+      _rememberInPreset?: boolean,
+    ): Promise<boolean> => {
       const module = findModule(id)
-      if (!module || (enabled && !isModuleAvailable(module.id, experimental))) return false
-      const shortId = module.id
+      const isDynamicCommunity = !module && isValidPackageModuleId(id) && !isBuiltinModuleId(id)
+      if (!module && !isDynamicCommunity) return false
+      if (module && enabled && !isModuleAvailable(module.id, experimental)) return false
+      const shortId = module ? module.id : id
       if (enabled && !(await isModuleInstalled(shortId))) {
         console.warn(`Module "${shortId}" is not installed and cannot be enabled.`)
         return false
       }
       const prevModules = activeModulesRef.current
       const canonicalTarget = toCanonicalModuleId(shortId)
+      const wasHeldBack = heldBackPluginsRef.current.includes(canonicalTarget)
       const wasEnabled = prevModules.some(
         (moduleId) => moduleId === shortId || toCanonicalModuleId(moduleId) === canonicalTarget,
       )
-      if (wasEnabled === enabled) return true
+      if (wasEnabled === enabled) {
+        if (!enabled && wasHeldBack) {
+          const nextHeldBack = heldBackPluginsRef.current.filter(
+            (entry) => entry !== canonicalTarget,
+          )
+          heldBackPluginsRef.current = nextHeldBack
+          const activeId = presetIdRef.current
+          const existingUserPresets = presetsRef.current.filter((p) => !p.builtin)
+          const updatesOwnPreset = existingUserPresets.some((p) => p.id === activeId)
+          const persistedModules = Array.from(
+            new Set([...prevModules.map(toCanonicalModuleId), ...nextHeldBack]),
+          )
+          const updatedUserPresets = updatesOwnPreset
+            ? existingUserPresets.map((p) =>
+                p.id === activeId
+                  ? { ...p, activeModules: persistedModules.map(toShortModuleId) }
+                  : p,
+              )
+            : existingUserPresets
+          if (updatesOwnPreset) {
+            presetsRef.current = [...BUILTIN_PRESETS, ...updatedUserPresets]
+            setUserPresets(updatedUserPresets)
+          }
+          if (hasVault) {
+            await saveWorkspaceConfigPatch({
+              ...(updatesOwnPreset ? { customPresets: updatedUserPresets } : {}),
+              enabledModules: persistedModules,
+              layout: { activePresetId: activeId, activeModules: persistedModules },
+            })
+          }
+        }
+        return true
+      }
 
       const nextModules = enabled
         ? [...prevModules, shortId]
         : prevModules.filter(
             (moduleId) => moduleId !== shortId && toCanonicalModuleId(moduleId) !== canonicalTarget,
           )
-      const transition = await transitionModuleLifecycle(prevModules, nextModules, ctx)
-      if (!transition.ok) {
-        console.error("Failed to flush module before deactivation", transition.error)
+      const nextHeldBack = heldBackPluginsRef.current.filter((entry) => entry !== canonicalTarget)
+      const persistedCanonical = Array.from(
+        new Set([...nextModules.map(toCanonicalModuleId), ...nextHeldBack]),
+      )
+      const activeId = presetIdRef.current
+      const moduleDefIds = new Set([...(module?.panels ?? []), ...(module?.actions ?? [])])
+      const nextPreset = { ...resolve(activeId), activeModules: nextModules }
+      const existingUserPresets = presetsRef.current.filter((p) => !p.builtin)
+      const updatesOwnPreset = existingUserPresets.some((p) => p.id === activeId)
+      const updatedUserPresets = updatesOwnPreset
+        ? existingUserPresets.map((p) =>
+            p.id === activeId
+              ? { ...p, activeModules: persistedCanonical.map(toShortModuleId) }
+              : p,
+          )
+        : existingUserPresets
+      try {
+        await prepareModuleDeactivation(prevModules, nextModules, ctx)
+        if (hasVault) {
+          await saveWorkspaceConfigPatch({
+            ...(updatesOwnPreset ? { customPresets: updatedUserPresets } : {}),
+            enabledModules: persistedCanonical,
+            layout: { activePresetId: activeId, activeModules: persistedCanonical },
+            moduleSwitch: { id: shortId, enabled },
+          })
+        }
+      } catch (error) {
+        console.error("Failed to apply module switch", error)
         return false
       }
-      const moduleDefIds = new Set([...(module.panels ?? []), ...(module.actions ?? [])])
-      const nextPreset = { ...resolve(presetIdRef.current), activeModules: nextModules }
+      commitModuleLifecycle(prevModules, nextModules, ctx)
       activeModulesRef.current = nextModules
+      heldBackPluginsRef.current = nextHeldBack
+      if (enabled && (module?.plugin || isDynamicCommunity)) {
+        dismissPluginDownloadNotice(canonicalTarget)
+      }
       setActiveModules(nextModules)
-      if (hasVault) {
-        saveWorkspaceConfigPatch({
-          enabledModules: nextModules.map(toCanonicalModuleId),
-        })
+      if (updatesOwnPreset) {
+        presetsRef.current = [...BUILTIN_PRESETS, ...updatedUserPresets]
+        setUserPresets(updatedUserPresets)
       }
       await moduleHost.syncWithWorkspace(nextModules, ctx.vault)
-      setActivityButtons((current) => {
-        if (!enabled) return current.filter((button) => !moduleDefIds.has(button.defId))
-
-        const existing = new Set(current.map((button) => button.defId))
-        const orderBySide: Record<string, number> = {}
-        for (const button of current)
-          orderBySide[button.side] = Math.max(orderBySide[button.side] ?? -1, button.order)
-        const additions = visibleLayout(nextPreset)
-          .filter((button) => moduleDefIds.has(button.defId) && !existing.has(button.defId))
-          .map((button) => {
-            const order = (orderBySide[button.side] ?? -1) + 1
-            orderBySide[button.side] = order
-            return { ...button, order }
-          })
-        return [...current, ...additions]
-      })
+      setActivityButtons((current) =>
+        enabled
+          ? mergeMissingButtons(current, nextPreset, nextModules)
+          : current.filter((button) => !moduleDefIds.has(button.defId)),
+      )
       const allowed = contributedDefIds(nextModules)
       setActiveBySide((current) => ({
         left: current.left && allowed.has(current.left) ? current.left : null,
@@ -369,6 +678,25 @@ export function usePresets(
     },
     [experimental, hasVault, resolve],
   )
+  const setModuleEnabled = React.useCallback(
+    (
+      id: string,
+      enabled: boolean,
+      ctx: ModuleContext,
+      rememberInPreset?: boolean,
+    ): Promise<boolean> => {
+      const run = () => setModuleEnabledNow(id, enabled, ctx, rememberInPreset)
+      const next = toggleChainRef.current.then(run, run)
+      // Clean-up only: the caller of this switch gets its failure from `next`; the queue goes on.
+      toggleChainRef.current = next.catch(() => {})
+      return next
+    },
+    [setModuleEnabledNow],
+  )
+
+  React.useEffect(() => {
+    setModuleEnabledRef.current = setModuleEnabled
+  }, [setModuleEnabled])
 
   // The settings window chose a preset (or changed one of the user's own): take it as the running
   // one, with the vault's current list of presets, which only that window may have changed.
@@ -420,45 +748,57 @@ export function usePresets(
     const stored = activePreset.activeModules
       .map(toShortModuleId)
       .filter((id) => availableIds.includes(id))
+    const effectiveActive = Array.from(
+      new Set([...activeModules, ...heldBackPluginsRef.current.map(toShortModuleId)]),
+    )
     // A preset made by the settings window keeps only its modules, so its dock is not compared.
     const storedButtons =
       activePreset.layout.length > 0
         ? visibleLayout({ ...activePreset, activeModules: activeModules })
         : activityButtons
     return (
-      presetFingerprint(stored, storedButtons) !== presetFingerprint(activeModules, activityButtons)
+      presetFingerprint(stored, storedButtons) !==
+      presetFingerprint(effectiveActive, activityButtons)
     )
   }, [activePreset, activeModules, activityButtons, availableIds])
   const canSaveActive = !activePreset.builtin && !activePreset.locked
 
-  const storeUserPresets = React.useCallback((next: Preset[]) => {
-    presetsRef.current = [...BUILTIN_PRESETS, ...next]
-    setUserPresets(next)
-    saveWorkspaceConfigPatch({ customPresets: next })
-  }, [])
-
   const savePresetAs = React.useCallback(
     (label: string) => {
+      const persistedShort = Array.from(
+        new Set([
+          ...activeModulesRef.current.map(toShortModuleId),
+          ...heldBackPluginsRef.current.map(toShortModuleId),
+        ]),
+      )
       const preset: Preset = {
         id: `custom-${Date.now()}`,
         label: label.trim(),
         builtin: false,
         locked: false,
-        activeModules: activeModulesRef.current.map(toShortModuleId),
+        activeModules: persistedShort,
         layout: buttonsRef.current,
         activeBySide: activeBySideRef.current,
       }
       storeUserPresets([...presetsRef.current.filter((p) => !p.builtin), preset])
       presetIdRef.current = preset.id
       setActivePresetId(preset.id)
+      if (hasVault)
+        void saveWorkspaceActivePreset(preset.id, persistedShort.map(toCanonicalModuleId))
     },
-    [storeUserPresets],
+    [hasVault, storeUserPresets],
   )
 
   const saveActivePreset = React.useCallback(() => {
     const id = presetIdRef.current
     const target = presetsRef.current.find((preset) => preset.id === id)
     if (!target || target.builtin || target.locked) return
+    const persistedShort = Array.from(
+      new Set([
+        ...activeModulesRef.current.map(toShortModuleId),
+        ...heldBackPluginsRef.current.map(toShortModuleId),
+      ]),
+    )
     storeUserPresets(
       presetsRef.current
         .filter((preset) => !preset.builtin)
@@ -466,7 +806,7 @@ export function usePresets(
           preset.id === id
             ? {
                 ...preset,
-                activeModules: activeModulesRef.current.map(toShortModuleId),
+                activeModules: persistedShort,
                 layout: buttonsRef.current,
                 activeBySide: activeBySideRef.current,
               }

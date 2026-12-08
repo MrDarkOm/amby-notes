@@ -1862,6 +1862,14 @@ export class WebAdapterCore implements StoragePort {
     })
   }
 
+  async compareWriteWorkspaceConfig(expected: string | null, contents: string): Promise<boolean> {
+    return withWebStorage(() => {
+      if (metadataStorage.readVault("workspace.json") !== expected) return false
+      metadataStorage.writeVault("workspace.json", contents)
+      return true
+    })
+  }
+
   async readVaultRaw(rel: string): Promise<string | null> {
     return withWebStorage(() => metadataStorage.readVault(rel))
   }

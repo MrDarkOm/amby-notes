@@ -1,4 +1,6 @@
 export * from "./types"
 export * from "./validator"
+export * from "./registry"
 export * from "./catalog"
 export * from "./installer"
+export * from "./community-install"

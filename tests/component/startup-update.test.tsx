@@ -16,8 +16,16 @@ vi.mock("@/lib/app-updater", () => ({ runAutomaticAppUpdate: startup.run }))
 vi.mock("@/components/workspace/use-settings-store", () => ({
   useApplyPreferences: () => startup.preferencesReady,
   useWindowStatePersistence: () => startup.windowStateReady,
-  useSettingsStore: (select: (state: unknown) => unknown) =>
-    select({ prefs: { updates: { autoUpdate: startup.autoUpdate, channel: startup.channel } } }),
+  useSettingsStore: Object.assign(
+    (select: (state: unknown) => unknown) =>
+      select({
+        prefs: {
+          updates: { autoUpdate: startup.autoUpdate, channel: startup.channel },
+          onboarding: { completed: true },
+        },
+      }),
+    { getState: () => ({ prefs: { systemContextMenu: false } }) },
+  ),
 }))
 vi.mock("@/components/theme-provider", () => ({
   ThemeProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -151,12 +159,16 @@ describe("workspace startup update gate", () => {
 
   it("suppresses the default system context menu across the window", async () => {
     startup.autoUpdate = false
+    // The entry point (main.tsx) installs the one window-level guard for every window.
+    const { installContextMenuGuard } = await import("@/lib/context-menu-guard")
+    const removeGuard = installContextMenuGuard()
     const { default: App } = await import("@/App")
     render(<App />)
     await act(async () => {})
     const workspace = screen.getByTestId("workspace")
     const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
     workspace.dispatchEvent(event)
+    removeGuard()
     expect(event.defaultPrevented).toBe(true)
   })
 })

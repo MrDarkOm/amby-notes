@@ -109,7 +109,23 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   made before this layout (`Name.<id>-conflict.md` beside the file) stay where they are and are still
   listed as conflicts. The indexer does not read this folder.
 - `migrations/database-layout-v2/<ULID>/` — the log and immutable source copies of the explicit upgrade of databases to a single JSON and a shared `assets/` folder. They are kept after completion, are not a cache, and are not synchronised.
+- `migrations/preset-own-v1/` — the automatic one-time migration of a vault from a built-in preset (`minimal`, `simple`, `standard`) to its own editable preset (`My preset`), preserving enabled modules, dock layout and unknown keys in `.amby/workspace.json` (`presetMigrationVersion: 1`). `backup.json` holds the exact pre-migration `workspace.json` bytes (written before any mutation; never overwritten on retry) and `outcome.json` records versioned progress (`in_progress`, `completed`, `rolled_back`, `failed`). Both stay on this device and are not synchronised; explicit rollback (`rollbackPresetMigration`) restores `backup.json` verbatim.
 - future versioned, documented metadata files.
+
+### Editing a workspace's module switches
+
+In a workspace migrated to its own preset, the CLI updates canonical IDs in
+`enabledModules` and `layout.activeModules`, and short built-in IDs in
+`customPresets[].activeModules` for the preset named by `layout.activePresetId`.
+It preserves the active preset ID, migration version, profile and its snapshot,
+dock layout, other presets and unknown fields. It compares the original
+workspace bytes immediately before atomically replacing the file. The
+desktop reloads external changes without publishing its old switches.
+
+New profile snapshots are unsigned. Readers ignore legacy `profile.snapshot.signature`
+values. When the desktop replaces a snapshot, it drops the legacy signature and
+preserves unknown snapshot fields. Reads and other workspace writes retain the
+stored snapshot.
 
 ### Which files of `.amby/` are synchronised
 

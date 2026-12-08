@@ -9,7 +9,7 @@ import { remapLayerAutosave } from "./autosave/remap-layer-autosave"
 
 import { useTagFocusStore } from "./tags/tag-focus-store"
 import { findModule } from "./modules"
-import { GRAPH_TAB_FILE_ID, useTabsStore } from "./use-tabs-store"
+import { GRAPH_TAB_FILE_ID, useTabsStore, type TabTarget } from "./use-tabs-store"
 import type { ActionContext } from "./panel-registry"
 import { computeSplitLayout } from "./split-tree"
 import {
@@ -18,7 +18,6 @@ import {
   nextAvailableNoteName,
   noteLayerPath,
 } from "./workspace-tree-utils"
-import { parseCreativeFileId } from "./creative/creative-history"
 import { flushEditorSerializations } from "./tiptap/editor-serialization-lifecycle"
 import {
   rebuildDatabaseProjection,
@@ -47,12 +46,13 @@ import { useVaultStore } from "./use-vault-store"
 import type { DocumentViewMode } from "./document-editor"
 import { TemplateNoteDialog } from "./note-modules/template-note-dialog"
 import { useNoteModulesStore } from "./note-modules/note-modules-store"
-import { type WindowPreferences, setPendingWorkspaceProfile } from "./app-config"
+import { type WindowPreferences } from "./app-config"
 import type { HeaderTab } from "./header-tabs"
 import { spotlightCreateActions } from "./spotlight-create-actions"
 import type { HelpContext } from "./help-modal"
-import { WorkspaceProfileModal } from "./modules/workspace-profile-modal"
-import type { ProfileId } from "@/lib/modules"
+import { useVaultSyncOffer } from "./welcome/use-vault-sync-offer"
+import { useCompactWindow } from "./windows/use-compact-window"
+import { MAIN_WINDOW_LABEL } from "./windows/vault-window-lifecycle"
 import { useOpenPanelRequests } from "./panel-navigation"
 import { useCliOpenRequests } from "./windows/use-cli-open-requests"
 import { useOpenNoteRequests } from "./notices/note-open-request"
@@ -77,12 +77,7 @@ import { emitAutosaveConflictResolution } from "./autosave/conflict-events"
 import { errorType, logger } from "@/lib/logger"
 import type { TreeItem } from "./sidebar-tree"
 import { useDatabaseController } from "./database/use-database-controller"
-import { useProjectController } from "./creative/use-project-controller"
-import { refreshAfterWorkshopMove, useProjectStore } from "./creative/project-store"
-import { useCollectionFolderSelect } from "./creative/use-collection-folder-select"
-import { useCreativeTreeItems } from "./creative/use-creative-tree-items"
-import { resolveProjectTarget } from "./creative/project-tree-model"
-import { projectTargetIcon } from "./creative/section-icons"
+import { moduleHost, useDecoratedTree, useTabKindsVersion } from "@/lib/modules/host"
 import { useDatabaseStore } from "./database/database-store"
 import type { DatabaseRowActions } from "./database/use-row-menu"
 import { remapRecoveryDraft } from "@/lib/recovery-drafts"
@@ -107,7 +102,6 @@ import { usePanelRenderProps } from "./orchestration/use-panel-render-props"
 import { useWorkspaceSplits } from "./orchestration/use-workspace-splits"
 import { useLayerLoadEffects } from "./orchestration/use-layer-load-effects"
 import { useWorkspaceDock } from "./orchestration/use-workspace-dock"
-import { useCreativeNavigation } from "./orchestration/use-creative-navigation"
 
 export const AMBY_MANUAL_SAVE_EVENT = "amby:manual-save"
 
@@ -168,7 +162,7 @@ export function WorkspaceOrchestration() {
 
   const onPathsMoved = React.useCallback(
     (changes: Array<{ oldPath: string; newPath: string }>) => {
-      if (vault) refreshAfterWorkshopMove(vault, changes)
+      if (vault) moduleHost.workspaceEvents.emitPathsMoved(vault, changes)
       remapExternalLayers(
         changes,
         [
@@ -361,17 +355,9 @@ export function WorkspaceOrchestration() {
     enabled: databasesEnabled,
     vaultGeneration: backendGeneration,
   })
-  useProjectController({
-    enabled: databasesEnabled && creativeEnabled,
-    vaultGeneration: backendGeneration,
-  })
-  const projectCatalog = useProjectStore((state) => state.catalog)
-  // The module presents its folders in the file panel only while it is on.
-  const fileTreeItems = useCreativeTreeItems(
-    displayTreeItems,
-    vault,
-    databasesEnabled && creativeEnabled,
-  )
+  // Tree decoration providers (contributed by active plugins) may project/decorate the file panel's tree.
+  const fileTreeItems = useDecoratedTree(displayTreeItems, vault)
+  const tabKindsVersion = useTabKindsVersion()
   const presetOptions = React.useMemo(
     () =>
       presets.map((p) => {
@@ -428,10 +414,33 @@ export function WorkspaceOrchestration() {
       .openItem({ kind: "graph", fileId: GRAPH_TAB_FILE_ID, title: t("workspace.graphTab") })
   }
 
-  const { openDatabaseTab, openCreativeTab, stableOpenCreativeTab, openCreativeSection } =
-    useCreativeNavigation({
-      projectCatalog,
-    })
+  const openTab = React.useCallback(
+    (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => {
+      flushEditorSerializations()
+      useTabsStore
+        .getState()
+        .openItem(
+          target,
+          options?.newTab ?? false,
+          options?.inPlace ? { inPlace: true } : undefined,
+        )
+    },
+    [],
+  )
+  const openTabRef = React.useRef(openTab)
+  openTabRef.current = openTab
+  const stableOpenTab = React.useCallback(
+    (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) =>
+      openTabRef.current(target, options),
+    [],
+  )
+  const openDatabaseTab = React.useCallback(
+    (databaseId: string, title: string, inNewTab = false) => {
+      const target = { kind: "database" as const, fileId: databaseId, title }
+      useTabsStore.getState().openItem(target, inNewTab)
+    },
+    [],
+  )
 
   async function loadCanvas(path: string) {
     if (openCanvases[path] === undefined) {
@@ -493,6 +502,8 @@ export function WorkspaceOrchestration() {
     openSettings,
     openHelp: () => useOverlaysStore.getState().setHelpOpen(true),
     openDailyNote: () => void handleOpenDailyNote(),
+    activatePanel: (panelId) => activatePanelAnywhere(panelId),
+    openTab,
   }
 
   const {
@@ -654,7 +665,7 @@ export function WorkspaceOrchestration() {
       : false
     if (!patched) setTreeItems((prev) => applyTreePatch(prev, result))
     if (!hasChanges) return patched
-    if (vault) refreshAfterWorkshopMove(vault, result.pathChanges)
+    if (vault) moduleHost.workspaceEvents.emitPathsMoved(vault, result.pathChanges)
 
     const deleted = new Set(deletedIds)
     // Fan out to each store with the same deletedIds.
@@ -877,6 +888,7 @@ export function WorkspaceOrchestration() {
   })
 
   useCliOpenRequests(windowLabel, startupResolved, loadVault, openNotePath)
+  useCompactWindow(vault, startupResolved)
 
   // Embedded database views open pages and databases through the app, not on their own.
   React.useEffect(
@@ -888,9 +900,8 @@ export function WorkspaceOrchestration() {
     [handleSelect, openDatabaseTab],
   )
 
-  // A project or section creates folders and databases without a watcher event
-  // (the app's own writes are not echoed), so the tree and the catalog are re-read.
-  const refreshAfterCreativeWrite = React.useCallback(async () => {
+  // A plugin write may create folders and databases without a watcher echo, so tree and databases re-read.
+  const refreshAfterWorkspaceWrite = React.useCallback(async () => {
     await refreshTree()
     await refreshDatabaseCatalog()
   }, [refreshDatabaseCatalog, refreshTree])
@@ -1078,18 +1089,11 @@ export function WorkspaceOrchestration() {
     toggleSidebar,
   ])
 
-  const [pendingVaultPath, setPendingVaultPath] = React.useState<string | null>(null)
-
-  const handleConfirmProfile = React.useCallback(
-    async (profileId: ProfileId) => {
-      if (!pendingVaultPath) return
-      const target = pendingVaultPath
-      setPendingVaultPath(null)
-      setPendingWorkspaceProfile(profileId)
-      await loadVault(target)
-    },
-    [loadVault, pendingVaultPath],
+  const openSyncSettings = React.useCallback(
+    () => openSettings({ section: "sync" }),
+    [openSettings],
   )
+  useVaultSyncOffer(windowLabel === MAIN_WINDOW_LABEL ? vault : null, openSyncSettings)
 
   const { handleDeleteVault, handleMoveVault, handleOpenVault, handleRenameVault } =
     useVaultActions({
@@ -1097,7 +1101,6 @@ export function WorkspaceOrchestration() {
       setVaults,
       vault,
       vaults,
-      onRequestProfileSelection: (path) => setPendingVaultPath(path),
       onOpenRestored: () => useOverlaysStore.getState().setSettingsOpen(false),
     })
 
@@ -1284,10 +1287,7 @@ export function WorkspaceOrchestration() {
     () =>
       tabs.map((tab) => {
         const item = treeItemById.get(tab.fileId)
-        const creativeTarget =
-          tab.kind === "creative"
-            ? resolveProjectTarget(projectCatalog, parseCreativeFileId(tab.fileId)?.projectId ?? "")
-            : null
+        const tabKindIcon = moduleHost.tabKinds.getTabIcon(tab)
         return {
           key: tab.key,
           fileId: tab.fileId,
@@ -1295,31 +1295,16 @@ export function WorkspaceOrchestration() {
           icon:
             tab.kind === "folder"
               ? (item?.icon ?? "folder") // a known icon: drawn like note tabs, not as the 📁 emoji
-              : tab.kind === "creative"
-                ? creativeTarget?.kind === "workshop"
-                  ? (creativeTarget.workshop.icon ?? undefined)
-                  : undefined
+              : tabKindIcon
+                ? tabKindIcon.icon
                 : item?.icon,
-          Icon:
-            tab.kind === "creative"
-              ? creativeTarget?.kind === "workshop" && creativeTarget.workshop.icon
-                ? undefined
-                : projectTargetIcon(creativeTarget?.kind ?? "workshop")
-              : undefined,
+          Icon: tabKindIcon?.Icon,
         }
       }),
-    [projectCatalog, tabs, treeItemById],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tabKindsVersion tracks contributed tab icon changes
+    [tabKindsVersion, tabs, treeItemById],
   )
 
-  // panelRenderProps is memoised so that sidebar panels don't re-render when only
-  // the editor content changes (openDocs/currentDoc). The deps list covers every value
-  // the sidebar panels actually *display* or *act on*.
-  // The folder of a universe opens the workshop on it; everything else selects as usual.
-  const itemById = React.useCallback((id: string) => treeItemById.get(id), [treeItemById])
-  const showCreativePanel = React.useCallback(
-    () => activatePanelAnywhere("creative"),
-    [activatePanelAnywhere],
-  )
   // Shown as icons next to "Create a new note" in the Spotlight window.
   const quickOpenCreateActions = spotlightCreateActions({
     t,
@@ -1337,15 +1322,23 @@ export function WorkspaceOrchestration() {
     onNewSketch: () => handleNewSketchIn(null),
   })
 
-  const handleTreeSelect = useCollectionFolderSelect({
-    enabled: databasesEnabled && creativeEnabled,
-    vault,
-    catalog: projectCatalog,
-    itemById,
-    fallback: handleSelect,
-    showPanel: showCreativePanel,
-    openProject: openCreativeTab,
-  })
+  const handleTreeSelect = React.useCallback(
+    (id: string) => {
+      const item = treeItemById.get(id)
+      if (
+        item &&
+        moduleHost.treeDecorations.handleSelectItem(item, {
+          vault,
+          activatePanel: activatePanelAnywhere,
+          openTab,
+        })
+      ) {
+        return
+      }
+      void handleSelect(id)
+    },
+    [activatePanelAnywhere, handleSelect, openTab, treeItemById, vault],
+  )
   const { handleOpenSplitRight, handleOpenSplitDown, paneDnd } = useWorkspaceSplits({
     displayTreeItems,
     vault,
@@ -1391,9 +1384,10 @@ export function WorkspaceOrchestration() {
     canvasEnabled,
     sketchEnabled,
     favoritesEnabled,
+    creativeEnabled,
     openDatabaseTab,
-    openCreativeTab,
-    refreshAfterCreativeWrite,
+    openTab,
+    refreshAfterWorkspaceWrite,
     openSettings,
     currentProperties,
     propertyError,
@@ -1425,7 +1419,7 @@ export function WorkspaceOrchestration() {
 
   const leftDockPinned = isDockPinned("left")
   const rightDockPinned = isDockPinned("right")
-  const { renderCreativeProject, activeFolder, renderCachedTabSurfaces, renderPaneLeaf } =
+  const { renderContributedTab, activeFolder, renderCachedTabSurfaces, renderPaneLeaf } =
     usePaneRenderers({
       treeItemById,
       activeTabKey,
@@ -1497,7 +1491,8 @@ export function WorkspaceOrchestration() {
       setModuleEnabled,
       handleOpenCanvasNote,
       scrollPositionsRef,
-      stableOpenCreativeTab,
+      openTab,
+      stableOpenTab,
       databaseTitleLabels,
       setDatabaseTitleLabel,
       handleRenameDatabaseTab,
@@ -1515,10 +1510,8 @@ export function WorkspaceOrchestration() {
       headerTabs,
       stableHandleTabChange,
       stableHandleCloseAllTabs,
-      openCreativeSection,
-      openCreativeTab,
       retitleTab,
-      refreshAfterCreativeWrite,
+      refreshAfterWorkspaceWrite,
       isFocusMode,
       graphEnabled,
       activePaneId,
@@ -1533,24 +1526,11 @@ export function WorkspaceOrchestration() {
       refreshLinkGraph,
     })
 
-  const workspaceProfileDialog = (
-    <WorkspaceProfileModal
-      open={Boolean(pendingVaultPath)}
-      workspaceName={
-        pendingVaultPath
-          ? pendingVaultPath.replace(/\\/g, "/").split("/").filter(Boolean).pop() || undefined
-          : undefined
-      }
-      onConfirm={handleConfirmProfile}
-      onCancel={() => setPendingVaultPath(null)}
-    />
-  )
-
   if (!vault) {
     return (
       <WorkspaceLayout
         deleteConfirmationDialog={null}
-        dialogs={workspaceProfileDialog}
+        dialogs={null}
         focusContent={null}
         focusLeftOverlay={null}
         focusRightOverlay={null}
@@ -1600,7 +1580,7 @@ export function WorkspaceOrchestration() {
         canGoForward={canGoForward}
         setModuleEnabled={setModuleEnabled}
         creativeEnabled={creativeEnabled}
-        renderCreativeProject={renderCreativeProject}
+        renderContributedTab={renderContributedTab}
         activeFolder={activeFolder}
         handleNewFileIn={handleNewFileIn}
         handleNewFolderIn={handleNewFolderIn}
@@ -1629,7 +1609,6 @@ export function WorkspaceOrchestration() {
         handleMoveVault={handleMoveVault}
         activeModules={activeModules}
         adoptPreset={adoptPreset}
-        workspaceProfileDialog={workspaceProfileDialog}
         deleteConfirmationDialog={fileDialogs}
         propertyMigrationDialog={propertyMigrationDialog}
       />
@@ -1693,7 +1672,6 @@ export function WorkspaceOrchestration() {
       activeModules={activeModules}
       setModuleEnabled={setModuleEnabled}
       adoptPreset={adoptPreset}
-      workspaceProfileDialog={workspaceProfileDialog}
       savePresetAs={savePresetAs}
     />
   )

@@ -240,23 +240,58 @@ fn cat(root: &Path, database: &str, row: &str, options: &Options) -> Result<Outp
 /// `amby append` on the note of a row: the existing append, on the path and with the ID of the
 /// resolved row, so it can never write into another note.
 fn append(root: &Path, database: &str, row: &str, options: &Options) -> Result<Output, Error> {
-    let database_values::RowNote {
-        note_id: id, path, ..
-    } = row_note(root, database, row)?;
     let only_if = guards(&options.only_if)?;
+    // The row is looked up first, so a wrong database or row is named before the input is read.
+    row_note(root, database, row)?;
     let content = edit::read_input(options.file.as_deref())?;
-    // Every cell of `--only-if` must hold now, in the very text the append is committed against.
-    let check = |text: &str| -> Result<(), &'static str> {
-        database_values::guard_row(root, database, text, &only_if).map_err(|refusal| refusal.code)
-    };
-    let result = edit::execute_for(
+    let result = append_to_row(
         root,
         None,
+        (database, row),
+        &only_if,
+        (&content, options.dry_run, false),
+    )
+    .map_err(failed)?;
+    let text = result
+        .diff
+        .clone()
+        .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
+    Ok(Output::new(json!(result), text))
+}
+
+/// Appends `content` to the note of a row of a database, checking that every cell of `only_if`
+/// holds its value in the very text the append is committed against. The one implementation of
+/// `amby db append` and of `append_note` with `database` and `onlyIf`; `scope` is the folder the
+/// caller may write in (the whole vault when `None`), and the last argument is the text, whether
+/// to only preview it and whether an AI client asks. A refusal carries what it leaves to see.
+pub fn append_to_row(
+    root: &Path,
+    scope: Option<&Path>,
+    (database, row): (&str, &str),
+    only_if: &[(String, Value)],
+    (content, dry_run, ai): (&str, bool, bool),
+) -> Result<edit::EditResult, Failure> {
+    let database_values::RowNote {
+        note_id: id, path, ..
+    } = database_values::row_note(root, database, row).map_err(|code| {
+        match set_request(database, row, "", &Value::Null, None) {
+            Ok(request) => {
+                Failure::explained(root, code.to_owned(), &Mutation::SetDatabaseValue(request))
+            }
+            Err(_) => Failure::from(code),
+        }
+    })?;
+    let check = |text: &str| -> Result<(), &'static str> {
+        database_values::guard_row(root, database, text, only_if).map_err(|refusal| refusal.code)
+    };
+    edit::execute_for(
+        root,
+        scope,
         EditKind::Append,
         &path,
-        &content,
-        options.dry_run,
-        false,
+        content,
+        dry_run,
+        ai,
         Some(&id),
         (!only_if.is_empty()).then_some(&check),
     )
@@ -264,20 +299,12 @@ fn append(root: &Path, database: &str, row: &str, options: &Options) -> Result<O
         // What the refusal leaves to see: the cell and what it holds, read again.
         let detail = fs::read_to_string(root.join(&path))
             .ok()
-            .and_then(|text| database_values::guard_row(root, database, &text, &only_if).err())
+            .and_then(|text| database_values::guard_row(root, database, &text, only_if).err())
             .filter(|refusal| refusal.code == code)
             .map(|refusal| refusal.detail)
             .unwrap_or_default();
-        Error {
-            detail,
-            ..Error::from(known_code(code))
-        }
-    })?;
-    let text = result
-        .diff
-        .clone()
-        .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
-    Ok(Output::new(json!(result), text))
+        Failure::with_detail(code.to_owned(), detail)
+    })
 }
 
 fn rows(root: &Path, name: &str, options: &Options, ru: bool) -> Result<Output, Error> {
@@ -570,6 +597,219 @@ fn add_view(root: &Path, database: &str, name: &str, options: &Options) -> Resul
     Ok(Output::new(data, text))
 }
 
+/// The type of a new field as the command line spells it (`multi-select`, `multiselect`, …).
+fn field_type(text: &str, ru: bool) -> Result<&'static str, Error> {
+    let compact: String = text
+        .chars()
+        .filter(|ch| !matches!(ch, '-' | '_' | ' '))
+        .collect::<String>()
+        .to_lowercase();
+    Ok(match compact.as_str() {
+        "text" => "text",
+        "number" => "number",
+        "checkbox" => "checkbox",
+        "date" => "date",
+        "url" => "url",
+        "select" => "select",
+        "multiselect" => "multiSelect",
+        "status" => "status",
+        _ => {
+            let hint = if ru {
+                "Типы: text, number, checkbox, date, url, select, multi-select, status."
+            } else {
+                "Types: text, number, checkbox, date, url, select, multi-select, status."
+            };
+            return Err(with_hint("unsupportedProperty", hint));
+        }
+    })
+}
+
+fn with_hint(code: &'static str, hint: &str) -> Error {
+    let mut error = Error::from(code);
+    error.detail.insert("hint".into(), json!(hint));
+    error
+}
+
+/// The ID and the manifest revision of a database named by the command line; the schema change is
+/// checked against that revision, so a change in between is refused, not overwritten.
+fn schema_target(root: &Path, database: &str) -> Result<(String, String), Error> {
+    let data = database::read(root, database)
+        .map_err(|code| read_failed(root, code, database, &Query::all(1)))?;
+    let text = |key: &str| {
+        data["database"][key]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    Ok((text("databaseId"), text("revision")))
+}
+
+fn run_schema(root: &Path, request: &Mutation, options: &Options) -> Result<Value, Error> {
+    if options.dry_run {
+        vault_tools::preview(root, "", request).map_err(|code| refused(root, code, request))
+    } else {
+        mcp_tools::execute_explained(root, "", copy_of(request)?).map_err(failed)
+    }
+}
+
+fn copy_of(request: &Mutation) -> Result<Mutation, Error> {
+    serde_json::to_value(request)
+        .and_then(serde_json::from_value)
+        .map_err(|_| Error::from("invalidArguments"))
+}
+
+fn field_add(
+    root: &Path,
+    database: &str,
+    name: &str,
+    options: &Options,
+    ru: bool,
+) -> Result<Output, Error> {
+    let kind = field_type(options.property_type.as_deref().unwrap_or_default(), ru)?;
+    if !options.choices.is_empty() && !matches!(kind, "select" | "multiSelect" | "status") {
+        let hint = if ru {
+            "--option подходит только для select, multi-select и status."
+        } else {
+            "--option applies only to select, multi-select and status fields."
+        };
+        return Err(with_hint("unsupportedProperty", hint));
+    }
+    let (id, revision) = schema_target(root, database)?;
+    let request: Mutation = serde_json::from_value(json!({
+        "kind": "addDatabaseProperty", "databaseId": id, "name": name, "propertyType": kind,
+        "expectedRevision": revision, "options": options.choices
+    }))
+    .map_err(|_| "invalidArguments")?;
+    let data = run_schema(root, &request, options)?;
+    let text = format!(
+        "{}\t{}\t{}\n",
+        stdout_field(data["name"].as_str().unwrap_or_default()),
+        data["propertyType"].as_str().unwrap_or_default(),
+        data["propertyId"].as_str().unwrap_or("-")
+    );
+    Ok(Output::new(data, text))
+}
+
+/// A database's title: `rename_database`, with the revision read now.
+fn rename(root: &Path, database: &str, name: &str, options: &Options) -> Result<Output, Error> {
+    let (id, revision) = schema_target(root, database)?;
+    let request: Mutation = serde_json::from_value(json!({
+        "kind": "renameDatabase", "databaseId": id, "name": name, "expectedRevision": revision
+    }))
+    .map_err(|_| "invalidArguments")?;
+    let data = run_schema(root, &request, options)?;
+    let text = format!(
+        "{}\t{}\t{}\n",
+        stdout_field(data["name"].as_str().unwrap_or_default()),
+        stdout_field(data["path"].as_str().unwrap_or_default()),
+        data["databaseId"].as_str().unwrap_or("-")
+    );
+    Ok(Output::new(data, text))
+}
+
+/// A field's label: `rename_database_property`, with the revision read now.
+fn field_rename(
+    root: &Path,
+    (database, property, name): (&str, &str, &str),
+    options: &Options,
+) -> Result<Output, Error> {
+    let (id, revision) = schema_target(root, database)?;
+    let request: Mutation = serde_json::from_value(json!({
+        "kind": "renameDatabaseProperty", "databaseId": id, "propertyId": property,
+        "name": name, "expectedRevision": revision
+    }))
+    .map_err(|_| "invalidArguments")?;
+    let data = run_schema(root, &request, options).map_err(|mut error| {
+        if error.code == "propertyNotFound" {
+            if let Ok(all) = database::read(root, database) {
+                let names: Vec<_> = all["properties"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|property| property["name"].as_str())
+                    .collect();
+                error.detail.insert("properties".into(), json!(names));
+            }
+        }
+        error
+    })?;
+    let text = format!(
+        "{}\t{}\n",
+        stdout_field(data["name"].as_str().unwrap_or_default()),
+        data["propertyId"].as_str().unwrap_or("-")
+    );
+    Ok(Output::new(data, text))
+}
+
+/// A reciprocal relation: `create_database_relation`, with both revisions read now.
+fn relation_add(
+    root: &Path,
+    (database, target, name, inverse): (&str, &str, &str, &str),
+    options: &Options,
+) -> Result<Output, Error> {
+    let (id, revision) = schema_target(root, database)?;
+    let (target_id, target_revision) = schema_target(root, target)?;
+    let mut request = json!({
+        "kind": "createDatabaseRelation", "databaseId": id, "targetDatabaseId": target_id,
+        "name": name, "inverseName": inverse, "expectedRevision": revision,
+        "expectedTargetRevision": target_revision, "operationId": operation_id()
+    });
+    if options.single {
+        request["maxItems"] = json!(1);
+    }
+    let request: Mutation = serde_json::from_value(request).map_err(|_| "invalidArguments")?;
+    let data = run_schema(root, &request, options)?;
+    let text = format!(
+        "{}\t{}\t{}\n",
+        stdout_field(name),
+        data["propertyId"].as_str().unwrap_or("-"),
+        data["inversePropertyId"].as_str().unwrap_or("-")
+    );
+    Ok(Output::new(data, text))
+}
+
+fn option_add(
+    root: &Path,
+    (database, property, name): (&str, &str, &str),
+    options: &Options,
+) -> Result<Output, Error> {
+    let (id, revision) = schema_target(root, database)?;
+    let mut request = json!({
+        "kind": "addDatabaseOption", "databaseId": id, "propertyId": property, "name": name,
+        "expectedRevision": revision
+    });
+    if let Some(color) = &options.color {
+        request["color"] = json!(color);
+    }
+    if let Some(group) = &options.group {
+        request["group"] = json!(group);
+    }
+    let request: Mutation = serde_json::from_value(request).map_err(|_| "invalidArguments")?;
+    let mut data = run_schema(root, &request, options).map_err(|mut error| {
+        if error.code == "propertyNotFound" {
+            if let Ok(all) = database::read(root, database) {
+                let names: Vec<_> = all["properties"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|property| property["name"].as_str())
+                    .collect();
+                error.detail.insert("properties".into(), json!(names));
+            }
+        }
+        error
+    })?;
+    data["property"] = json!(property);
+    let option = &data["option"];
+    let text = format!(
+        "{}\t{}\t{}\n",
+        stdout_field(property),
+        stdout_field(option["name"].as_str().unwrap_or_default()),
+        option["color"].as_str().unwrap_or_default()
+    );
+    Ok(Output::new(data, text))
+}
+
 /// An operation ID that differs between commands.
 fn operation_id() -> String {
     let now = SystemTime::now()
@@ -652,6 +892,24 @@ fn dispatch(root: &Path, command: Db, options: &Options, ru: bool) -> Result<Out
         Db::New { database, title } => create(root, &database, &title, options),
         Db::Create { parent, name } => create_database(root, &parent, &name, options),
         Db::ViewAdd { database, name } => add_view(root, &database, &name, options),
+        Db::Rename { database, name } => rename(root, &database, &name, options),
+        Db::FieldRename {
+            database,
+            property,
+            name,
+        } => field_rename(root, (&database, &property, &name), options),
+        Db::RelationAdd {
+            database,
+            target,
+            name,
+            inverse,
+        } => relation_add(root, (&database, &target, &name, &inverse), options),
+        Db::FieldAdd { database, name } => field_add(root, &database, &name, options, ru),
+        Db::OptionAdd {
+            database,
+            property,
+            name,
+        } => option_add(root, (&database, &property, &name), options),
         Db::Set {
             database,
             row,

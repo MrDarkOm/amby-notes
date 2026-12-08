@@ -251,7 +251,7 @@ fn an_ambiguous_row_or_database_is_an_error_that_lists_the_candidates() {
     tasks.vault.tool(
         WRITE,
         "create_database_row",
-        json!({"databaseId":tasks.database,"title":"Miner clothes"}),
+        json!({"databaseId":tasks.database,"title":"Miner clothes","duplicate":true}),
     );
     let before = tasks.bytes();
     let refused = tasks.call(json!({"noteId":"Miner clothes","propertyId":"Status",

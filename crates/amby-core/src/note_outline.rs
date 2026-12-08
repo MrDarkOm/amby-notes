@@ -68,11 +68,13 @@ fn lines(source: &str) -> (Vec<&str>, usize) {
     (lines, body_start)
 }
 
-fn headings(lines: &[&str], body_start: usize) -> Vec<Heading> {
-    let mut found = Vec::new();
+/// For each line: whether it is a code fence line or lies inside a fenced code block.
+pub(crate) fn fenced_lines(lines: &[&str], body_start: usize) -> Vec<bool> {
+    let mut fenced = vec![false; lines.len()];
     let mut open: Option<(char, usize)> = None;
     for (index, line) in lines.iter().enumerate().skip(body_start) {
         if let Some((mark, run)) = fence(line) {
+            fenced[index] = true;
             match open {
                 None => open = Some((mark, run)),
                 Some((open_mark, open_run))
@@ -86,14 +88,24 @@ fn headings(lines: &[&str], body_start: usize) -> Vec<Heading> {
             }
             continue;
         }
-        if open.is_none() {
-            if let Some((level, text)) = heading(line) {
-                found.push(Heading {
-                    level,
-                    text,
-                    line: index,
-                });
-            }
+        fenced[index] = open.is_some();
+    }
+    fenced
+}
+
+fn headings(lines: &[&str], body_start: usize) -> Vec<Heading> {
+    let fenced = fenced_lines(lines, body_start);
+    let mut found = Vec::new();
+    for (index, line) in lines.iter().enumerate().skip(body_start) {
+        if fenced[index] {
+            continue;
+        }
+        if let Some((level, text)) = heading(line) {
+            found.push(Heading {
+                level,
+                text,
+                line: index,
+            });
         }
     }
     found
@@ -122,17 +134,28 @@ pub fn outline(root: &Path, relative: &str) -> Result<Value, &'static str> {
     Ok(json!({ "path": relative, "headings": items, "total": total, "lines": lines.len() }))
 }
 
-/// The heading line and everything under it up to the next heading of the same or a higher level.
-/// The heading text is compared without case; `occurrence` (1-based) picks one of several equal
-/// headings, which are otherwise refused as ambiguous.
-pub fn section(
-    root: &Path,
-    relative: &str,
+/// A heading section found in a source text.
+pub(crate) struct Located<'a> {
+    /// The lines of the whole source, each with its line break.
+    pub lines: Vec<&'a str>,
+    /// The first body line (after the header).
+    pub body_start: usize,
+    /// 0-based index of the heading line.
+    pub start: usize,
+    /// 0-based index after the last line of the section.
+    pub end: usize,
+    pub level: usize,
+    pub text: String,
+}
+
+/// Finds the section of a heading: the heading text is compared without case, `occurrence`
+/// (1-based) picks one of several equal headings, which are otherwise `headingNotUnique`.
+pub(crate) fn locate<'a>(
+    source: &'a str,
     wanted: &str,
     occurrence: Option<usize>,
-) -> Result<Value, &'static str> {
-    let (relative, text) = source(root, relative)?;
-    let (lines, body_start) = lines(&text);
+) -> Result<Located<'a>, &'static str> {
+    let (lines, body_start) = lines(source);
     let found = headings(&lines, body_start);
     let wanted = wanted.trim().trim_start_matches('#').trim().to_lowercase();
     let matches: Vec<usize> = found
@@ -154,16 +177,38 @@ pub fn section(
         .iter()
         .find(|h| h.level <= start.level)
         .map_or(lines.len(), |h| h.line);
-    let content: String = lines[start.line..end].concat();
+    let (level, text, start) = (start.level, start.text.clone(), start.line);
+    Ok(Located {
+        lines,
+        body_start,
+        start,
+        end,
+        level,
+        text,
+    })
+}
+
+/// The heading line and everything under it up to the next heading of the same or a higher level.
+/// The heading text is compared without case; `occurrence` (1-based) picks one of several equal
+/// headings, which are otherwise refused as ambiguous.
+pub fn section(
+    root: &Path,
+    relative: &str,
+    wanted: &str,
+    occurrence: Option<usize>,
+) -> Result<Value, &'static str> {
+    let (relative, text) = source(root, relative)?;
+    let found = locate(&text, wanted, occurrence)?;
+    let content: String = found.lines[found.start..found.end].concat();
     if content.len() > MAX_SECTION_BYTES {
         return Err("resultTooLarge");
     }
     Ok(json!({
         "path": relative,
-        "heading": start.text,
-        "level": start.level,
-        "startLine": start.line + 1,
-        "endLine": end,
+        "heading": found.text,
+        "level": found.level,
+        "startLine": found.start + 1,
+        "endLine": found.end,
         "content": content,
     }))
 }

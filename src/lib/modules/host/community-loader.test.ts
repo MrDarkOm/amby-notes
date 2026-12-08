@@ -1,0 +1,185 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { VerifiedCommunityModuleBundle } from "@/lib/bindings"
+import { useAppNoticesStore } from "@/components/workspace/notices/use-app-notices-store"
+import { sha256Hex } from "../package-manager/validator"
+import { ModuleHost } from "./module-host"
+import { QuarantineManager, SafeModeState } from "./safe-mode"
+import { SHARED_MODULES_GLOBAL_KEY } from "./shared-modules"
+import type { ModuleDefinition } from "./sdk"
+
+const ENTRY_SOURCE = "export default { manifest: { id: 'dev.hello' }, activate() {} };"
+const STYLE_SOURCE = ".dev-hello-banner { opacity: 0.9; }"
+
+async function makeCommunityBundle(opts?: {
+  id?: string
+  entrySource?: string
+  styleSource?: string | null
+  tamperEntry?: boolean
+}): Promise<VerifiedCommunityModuleBundle> {
+  const id = opts?.id ?? "dev.hello"
+  const entrySource = opts?.entrySource ?? ENTRY_SOURCE
+  const styleSource = opts?.styleSource === undefined ? STYLE_SOURCE : opts.styleSource
+  const checksums: Record<string, string> = {
+    "main.js": await sha256Hex(entrySource),
+  }
+  if (styleSource !== null) {
+    checksums["styles.css"] = await sha256Hex(styleSource)
+  }
+  return {
+    manifest: {
+      formatVersion: 1,
+      id,
+      name: "Hello Community",
+      version: "1.0.0",
+      publisher: "Dev",
+      kind: "community",
+      apiVersion: 1,
+      minAppVersion: "0.1.10",
+      maxAppVersion: null,
+      entry: "main.js",
+      style: styleSource !== null ? "styles.css" : null,
+      permissions: [],
+      checksums,
+      signature: { keyId: "", sig: "" },
+      dependencies: null,
+      description: "Demo",
+      authorUrl: null,
+    },
+    entrySource: opts?.tamperEntry ? `${entrySource}\n// tampered` : entrySource,
+    styleSource,
+    trust: "community",
+    source: "zip",
+  }
+}
+
+function makeDef(
+  id: string,
+  activate: ModuleDefinition["activate"] = vi.fn(),
+  deactivate: ModuleDefinition["deactivate"] = vi.fn(),
+): ModuleDefinition {
+  return {
+    manifest: {
+      formatVersion: 1,
+      id,
+      name: "Hello Community",
+      version: "1.0.0",
+      publisher: "Dev",
+      kind: "community",
+      apiVersion: 1,
+      minAppVersion: "0.1.10",
+      permissions: [],
+    },
+    activate,
+    deactivate,
+  }
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  useAppNoticesStore.setState({ notices: [] })
+  document.head.querySelectorAll("style[data-amby-module-style]").forEach((el) => el.remove())
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe("community plugin loader and plugin style lifecycle in ModuleHost", () => {
+  it("refuses to read or import a community plugin when the global third-party switch is off", async () => {
+    const readCommunityBundle = vi.fn()
+    const importBlobModule = vi.fn()
+
+    const host = new ModuleHost({
+      quarantine: new QuarantineManager(),
+      safeMode: new SafeModeState(),
+      appVersion: "0.1.10",
+      isThirdPartyPluginsEnabled: () => false,
+      readCommunityBundle,
+      importBlobModule,
+    })
+
+    expect(await host.loadInstalledModule("dev.hello")).toBeNull()
+    await host.syncWithWorkspace(["dev.hello"], "/vault")
+    expect(host.isModuleActive("dev.hello")).toBe(false)
+    expect(readCommunityBundle).not.toHaveBeenCalled()
+    expect(importBlobModule).not.toHaveBeenCalled()
+    expect(document.head.querySelector('style[data-amby-module-style="dev.hello"]')).toBeNull()
+    // Staying off is not an error notice.
+    expect(useAppNoticesStore.getState().notices).toEqual([])
+  })
+
+  it("loads via revoked blob URL with shared modules, injects style on activate, and removes on deactivate/switch-off", async () => {
+    const bundle = await makeCommunityBundle()
+    const activate = vi.fn()
+    const deactivate = vi.fn()
+    const def = makeDef("dev.hello", activate, deactivate)
+
+    let thirdPartyOn = true
+    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:community-1")
+    const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+    const importBlobModule = vi.fn(async (url: string) => {
+      expect(url).toBe("blob:community-1")
+      expect((globalThis as Record<string, unknown>)[SHARED_MODULES_GLOBAL_KEY]).toBeDefined()
+      return { default: def }
+    })
+
+    const host = new ModuleHost({
+      quarantine: new QuarantineManager(),
+      safeMode: new SafeModeState(),
+      appVersion: "0.1.10",
+      isThirdPartyPluginsEnabled: () => thirdPartyOn,
+      readCommunityBundle: async () => ({ status: "ok", data: bundle }),
+      importBlobModule,
+    })
+
+    // Built-in module alongside community plugin
+    const builtinActivate = vi.fn()
+    host.registerModule({
+      manifest: {
+        formatVersion: 1,
+        id: "amby.tags",
+        name: "Tags",
+        version: "1.0.0",
+        publisher: "Amby",
+        kind: "official",
+        minAppVersion: "0.1.5",
+        permissions: [],
+      },
+      activate: builtinActivate,
+    })
+
+    // Loading alone does NOT inject CSS until activation.
+    const loaded = await host.loadInstalledModule("dev.hello")
+    expect(loaded).toBe(def)
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:community-1")
+    expect(document.head.querySelector('style[data-amby-module-style="dev.hello"]')).toBeNull()
+
+    // Activation injects the tagged <style> element.
+    await host.syncWithWorkspace(["amby.tags", "dev.hello"], "/vault")
+    expect(host.isModuleActive("dev.hello")).toBe(true)
+    expect(activate).toHaveBeenCalledOnce()
+    expect(
+      document.head.querySelector('style[data-amby-module-style="dev.hello"]')?.textContent,
+    ).toBe(STYLE_SOURCE)
+
+    // Deactivation removes the <style> element; re-activation injects it again.
+    await host.deactivateModule("dev.hello")
+    expect(deactivate).toHaveBeenCalledTimes(1)
+    expect(document.head.querySelector('style[data-amby-module-style="dev.hello"]')).toBeNull()
+
+    await host.activateModule("dev.hello", "/vault")
+    expect(
+      document.head.querySelector('style[data-amby-module-style="dev.hello"]')?.textContent,
+    ).toBe(STYLE_SOURCE)
+
+    // Turning the global switch OFF deactivates & disposes community plugins without touching built-ins.
+    thirdPartyOn = false
+    await host.syncWithWorkspace(["amby.tags", "dev.hello"], "/vault")
+    expect(host.isModuleActive("dev.hello")).toBe(false)
+    expect(host.getModuleDefinition("dev.hello")).toBeUndefined()
+    expect(document.head.querySelector('style[data-amby-module-style="dev.hello"]')).toBeNull()
+    expect(host.isModuleActive("amby.tags")).toBe(true)
+  })
+})

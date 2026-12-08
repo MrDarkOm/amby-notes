@@ -57,6 +57,9 @@ pub enum Action {
         path: String,
         id: String,
     },
+    SetModules {
+        change: crate::vault_tools::modules::Change,
+    },
     Tool {
         grant: String,
         request: crate::vault_tools::Mutation,
@@ -70,9 +73,11 @@ impl Action {
             Self::Move { path, folder } => Operation::Move { path, folder },
             Self::Archive { path } => Operation::Archive { path },
             Self::Restore { path } => Operation::Restore { path },
-            Self::Recover | Self::Status | Self::RestoreVersion { .. } | Self::Tool { .. } => {
-                return None
-            }
+            Self::Recover
+            | Self::Status
+            | Self::RestoreVersion { .. }
+            | Self::SetModules { .. }
+            | Self::Tool { .. } => return None,
         })
     }
 }
@@ -112,6 +117,7 @@ pub enum Payload {
     },
     RestoreVersion(serde_json::Value),
     Tool(serde_json::Value),
+    Modules(crate::vault_tools::modules::Plan),
 }
 
 async fn read_frame<T: DeserializeOwned>(

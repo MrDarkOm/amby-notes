@@ -53,6 +53,8 @@ specta-typescript = "0.0.9"
 tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }
 sha2 = "0.10"
 ring = "0.17"
+flate2 = "1"
+crc32fast = "1"
 # Encrypted sync (docs/sync-plan.md, stage Э4): the sign-in client, the cryptography and the wire constants.
 amby-sync-client = { path = "../sync/client" }
 amby-sync-core = { path = "../sync/core" }

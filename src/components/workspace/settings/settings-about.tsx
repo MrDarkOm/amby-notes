@@ -6,6 +6,7 @@ import { getCurrentAppVersion } from "@/lib/app-updater"
 import { openWebAddressInBrowser } from "../tiptap/external-open"
 import { Row, SettingsGroup } from "./settings-common"
 import { EmojiLicenses } from "./emoji-licenses"
+import { StartOverSettings } from "./settings-start-over"
 
 const SOURCE_CODE_URL = "https://github.com/MrDarkOm/amby-notes"
 
@@ -44,6 +45,7 @@ export function AboutSettings({ children }: { children?: React.ReactNode }) {
             {t("settings.updates.sourceAction")}
           </Button>
         </Row>
+        <StartOverSettings />
       </SettingsGroup>
       {children}
       <SettingsGroup title={t("settings.updates.thirdPartyLicenses")} icon={Scale}>

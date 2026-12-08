@@ -19,6 +19,7 @@ import { isTauri, revealAppDataFolder } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 import {
   DEFAULT_PREFS,
+  systemLanguage,
   DELETE_MODES,
   type DeleteModePref,
   loadWorkspaceConfig,
@@ -99,7 +100,8 @@ export function DataTab({ vault }: { vault: string | null }) {
           size="sm"
           className={actionButton}
           onClick={async () => {
-            if (await confirm(confirmations.resetSettings())) setPrefs({ ...DEFAULT_PREFS })
+            if (await confirm(confirmations.resetSettings()))
+              setPrefs({ ...DEFAULT_PREFS, language: systemLanguage() })
           }}
         >
           <RotateCcw />

@@ -22,6 +22,7 @@ import { motionTransitions } from "@/lib/motion-config"
 import { motion, useTransform } from "motion/react"
 import { useOverlaysStore } from "../use-overlays-store"
 import { WorkspaceOverlays } from "./workspace-overlays"
+import { GlobalCreateDialogs } from "./global-create-dialogs"
 import { type PanelPresence, usePanelLength, usePanelPresence } from "./use-panel-presence"
 
 interface WorkspaceNormalLayoutProps {
@@ -101,11 +102,17 @@ interface WorkspaceNormalLayoutProps {
   handleDeleteVault: (id: string) => Promise<void>
   handleMoveVault: (id: string) => Promise<void>
   activeModules: string[]
-  setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
+  setModuleEnabled: (
+    id: string,
+    enabled: boolean,
+    ctx: ModuleContext,
+    rememberInPreset?: boolean,
+  ) => Promise<boolean>
   adoptPreset: (id: string) => Promise<void>
-  workspaceProfileDialog: React.JSX.Element
   savePresetAs: (label: string) => void
 }
+
+const LEFT_PANEL_PRELOAD_IDS: readonly PanelId[] = ["files"]
 
 export function WorkspaceNormalLayout({
   headerTabs,
@@ -160,7 +167,6 @@ export function WorkspaceNormalLayout({
   activeModules,
   setModuleEnabled,
   adoptPreset,
-  workspaceProfileDialog,
   savePresetAs,
 }: WorkspaceNormalLayoutProps) {
   // One progress per side, for the pinned panel, its overlay and the header alike.
@@ -176,8 +182,57 @@ export function WorkspaceNormalLayout({
   const leftOverlayX = useTransform(leftPanel.progress, [0, 1], ["-100%", "0%"])
   const rightOverlayOpacity = useTransform(rightPanel.progress, [0, 0.12, 1], [0, 1, 1])
   const rightOverlayX = useTransform(rightPanel.progress, [0, 1], ["100%", "0%"])
+  const canJoinLeftEdge = leftDockPinned && !isCompactLayout && leftWidth > 0
+  const activeTabKey = useTabsStore((s) => s.activeTabKey)
+  const firstTabActive =
+    !isMultiPane && headerTabs.length > 0 && headerTabs[0]?.key === activeTabKey
+  const rootRef = React.useRef<HTMLDivElement>(null)
+
+  const [leftPanelWarm, setLeftPanelWarm] = React.useState(leftPanel.mounted)
+  React.useEffect(() => {
+    if (leftPanel.mounted) {
+      setLeftPanelWarm(true)
+      return
+    }
+    if (leftPanelWarm || !leftDockPinned || isCompactLayout) return
+    const warm = () => setLeftPanelWarm(true)
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 600 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const timer = globalThis.setTimeout(warm, 120)
+    return () => globalThis.clearTimeout(timer)
+  }, [isCompactLayout, leftDockPinned, leftPanel.mounted, leftPanelWarm])
+
+  // Drive the main panel's top-left corner and the first active tab's concave foot directly from
+  // `leftPanel.progress` without mutating a CSS variable on the app root (which would trigger a
+  // full-document style recalc across ProseMirror/Tiptap on every animation frame).
+  React.useEffect(() => {
+    const apply = (progressValue: number) => {
+      const root = rootRef.current
+      if (!root) return
+      const join = canJoinLeftEdge ? Math.min(1, Math.max(0, progressValue / 0.45)) : 0
+      const tabBar = root.querySelector<HTMLElement>(":scope > header [data-pane-tab-bar]")
+      if (tabBar) {
+        tabBar.style.setProperty("--amby-edge-join", String(join))
+      }
+      const surface = mainStageRef.current?.querySelector<HTMLElement>(".amby-workspace-surface")
+      if (surface) {
+        const isCompactDensity = document.documentElement.dataset.density === "compact"
+        if (firstTabActive && canJoinLeftEdge && !isCompactDensity) {
+          surface.style.borderTopLeftRadius = `${((1 - join) * 0.75).toFixed(4)}rem`
+        } else {
+          surface.style.borderTopLeftRadius = ""
+        }
+      }
+    }
+
+    apply(leftPanel.progress.get())
+    return leftPanel.progress.on("change", apply)
+  }, [activeTabKey, canJoinLeftEdge, firstTabActive, leftPanel.progress, mainStageRef])
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
+    <div ref={rootRef} className="amby-workspace-root flex h-screen flex-col overflow-hidden">
       <ConnectedHeaderTabs
         tabs={headerTabs}
         onTabChange={handleTabChange}
@@ -193,6 +248,13 @@ export function WorkspaceNormalLayout({
         onSetLeftDockPinned={(pinned) => setDockPinned("left", pinned)}
         onSetRightDockPinned={(pinned) => setDockPinned("right", pinned)}
         onOpenPlusModal={() => useOverlaysStore.getState().setQuickOpenMode("new")}
+        createMenuCapabilities={{
+          canvasEnabled: panelRenderProps.canvasEnabled,
+          sketchEnabled: panelRenderProps.sketchEnabled,
+          canCreateDatabase: Boolean(
+            panelRenderProps.databaseRuntimeEnabled ?? panelRenderProps.canCreateDatabaseLayer,
+          ),
+        }}
         onSwitchVault={loadVault}
         onAddVault={handleOpenVault}
         onManageVaults={() => useOverlaysStore.getState().setVaultManagerOpen(true)}
@@ -244,24 +306,28 @@ export function WorkspaceNormalLayout({
           className="amby-workspace-frame flex min-h-0 min-w-0 flex-1"
           data-split={isMultiPane || undefined}
         >
-          {leftDockPinned && leftPanel.mounted && (
-            <>
-              <PinnedSidePanel
+          {leftDockPinned && (isCompactLayout ? leftPanel.mounted : leftPanelWarm) && (
+            <PinnedSidePanel
+              side="left"
+              presence={leftPanel}
+              compact={isCompactLayout}
+              onHoverChange={(hover) => setSidebarHover("left", hover)}
+            >
+              <PanelHost
                 side="left"
-                presence={leftPanel}
-                compact={isCompactLayout}
-                onHoverChange={(hover) => setSidebarHover("left", hover)}
-              >
-                <PanelHost side="left" activeId={activeBySide.left} props={panelRenderProps} />
-                {!isCompactLayout && (
-                  <ResizeHandle
-                    side="right"
-                    active={resizingSide === "left"}
-                    onMouseDown={startResize("left")}
-                  />
-                )}
-              </PinnedSidePanel>
-            </>
+                activeId={activeBySide.left}
+                props={panelRenderProps}
+                hidden={!leftPanel.mounted}
+                preloadIds={LEFT_PANEL_PRELOAD_IDS}
+              />
+              {!isCompactLayout && leftPanel.mounted && (
+                <ResizeHandle
+                  side="right"
+                  active={resizingSide === "left"}
+                  onMouseDown={startResize("left")}
+                />
+              )}
+            </PinnedSidePanel>
           )}
 
           {!leftDockPinned && (
@@ -484,7 +550,7 @@ export function WorkspaceNormalLayout({
         currentHelpContext={currentHelpContext}
         savePresetAs={savePresetAs}
       />
-      {workspaceProfileDialog}
+      <GlobalCreateDialogs props={panelRenderProps} />
     </div>
   )
 }
@@ -509,10 +575,9 @@ function PinnedSidePanel({
 }) {
   const width = `var(--amby-${side}-panel-width, 300px)`
   const animatedWidth = usePanelLength(presence.progress, "0px", width)
-  const panelOpacity = useTransform(presence.progress, [0, 0.15, 1], [0, 0.25, 1])
-  const panelScale = useTransform(presence.progress, [0, 1], [0.985, 1])
+  const panelOpacity = useTransform(presence.progress, [0, 0.25, 1], [0, 0.65, 1])
   const compactOverlayOpacity = useTransform(presence.progress, [0, 0.2, 1], [0, 0.45, 1])
-  const compactOverlayScale = useTransform(presence.progress, [0, 1], [1.03, 1])
+  const compactOverlayScale = useTransform(presence.progress, [0, 1], [1.02, 1])
   const hover = {
     onMouseEnter: () => onHoverChange(true),
     onMouseLeave: () => onHoverChange(false),
@@ -541,23 +606,26 @@ function PinnedSidePanel({
     )
   }
 
+  const hidden = !presence.mounted
   return (
     <motion.div
       data-help-area={`${side}-panel`}
+      aria-hidden={hidden || undefined}
       className={cn(
         "relative z-0 flex shrink-0",
+        (!presence.settled || hidden) && "overflow-hidden",
+        hidden && "invisible pointer-events-none",
         side === "left" ? "justify-start" : "justify-end",
       )}
       style={{ width: animatedWidth }}
-      {...hover}
+      {...(hidden ? {} : hover)}
     >
       <motion.div
         className="relative h-full shrink-0"
         style={{
           width,
           opacity: panelOpacity,
-          scale: panelScale,
-          transformOrigin: side === "left" ? "left center" : "right center",
+          contain: "layout style",
         }}
       >
         {children}

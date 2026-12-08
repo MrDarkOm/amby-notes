@@ -80,6 +80,13 @@ impl AiStreamState {
         Ok(receiver)
     }
 
+    pub(crate) fn has_active(&self) -> bool {
+        self.0
+            .lock()
+            .map(|map| map.values().any(|sender| !sender.is_closed()))
+            .unwrap_or(false)
+    }
+
     fn cancel(&self, id: &str) -> Result<bool, String> {
         if id.is_empty() || id.len() > 128 {
             return Ok(false);
@@ -406,9 +413,12 @@ fn provider_base_url(config: &AiConfig, default: &str) -> Result<Url, String> {
     Ok(url)
 }
 
-fn credential_key(config: &AiConfig) -> Option<String> {
+fn credential_key(
+    credentials: &crate::credentials::AiCredentials,
+    config: &AiConfig,
+) -> Option<String> {
     if let Some(cred_id) = &config.credential_id {
-        if let Ok(secret) = crate::credentials::get_credential(cred_id) {
+        if let Ok(Some(secret)) = credentials.get(cred_id) {
             let trimmed = secret.trim();
             if !trimmed.is_empty() {
                 return Some(trimmed.to_string());
@@ -424,12 +434,12 @@ fn credential_key(config: &AiConfig) -> Option<String> {
 }
 
 fn clean_key(config: &AiConfig) -> Option<String> {
-    match config.api_key.as_deref() {
-        Some(key) => Some(key.trim())
-            .filter(|key| !key.is_empty())
-            .map(str::to_owned),
-        None => credential_key(config),
-    }
+    config
+        .api_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+        .map(str::to_owned)
 }
 
 fn role_messages(messages: &[AiMessage], system: Option<&str>) -> Vec<Value> {
@@ -992,6 +1002,7 @@ pub fn cancel_ai_request(
 pub async fn ai_model_catalog(
     app: tauri::AppHandle,
     state: tauri::State<'_, AiStreamState>,
+    credentials: tauri::State<'_, crate::credentials::AiCredentials>,
     config: AiConfig,
     stream_id: String,
 ) -> Result<Vec<catalog::CatalogModel>, AiChatError> {
@@ -1063,7 +1074,7 @@ pub async fn ai_model_catalog(
             .map_err(|e| error(claude_code::error_code(&e)));
     }
     tokio::select! {
-        result = catalog::fetch_catalog(&config) => result.map_err(error),
+        result = catalog::fetch_catalog(&config, &credentials) => result.map_err(error),
         _ = rx.changed() => Err(error(AiErrorCode::Cancelled)),
     }
 }
@@ -1073,6 +1084,7 @@ pub async fn ai_model_catalog(
 pub async fn ai_chat(
     app: tauri::AppHandle,
     state: tauri::State<'_, AiStreamState>,
+    credentials: tauri::State<'_, crate::credentials::AiCredentials>,
     mut config: AiConfig,
     messages: Vec<AiMessage>,
     system: Option<String>,
@@ -1080,18 +1092,11 @@ pub async fn ai_chat(
 ) -> Result<String, AiChatError> {
     let root = crate::app_data::app_root(&app)
         .map_err(|_| ai_chat_error(&config.provider, "request failed"))?;
-    let captured_key =
-        connections::capture_selected_credential(&root, &config, false).map_err(|_| {
-            AiChatError {
-                code: AiErrorCode::InvalidConfiguration,
-                provider: config.provider.clone(),
-            }
+    config.api_key = connections::capture_selected_credential(&root, &credentials, &config, false)
+        .map_err(|_| AiChatError {
+            code: AiErrorCode::InvalidConfiguration,
+            provider: config.provider.clone(),
         })?;
-    config.api_key = if !is_cli_provider(&config.provider) && config.credential_id.is_some() {
-        Some(captured_key.unwrap_or_default())
-    } else {
-        captured_key
-    };
     // 1. Validate payload limits
     if messages.len() > MAX_MESSAGES_COUNT {
         return Err(ai_chat_error(

@@ -70,4 +70,50 @@ describe("flushing the edits of every window", () => {
     expect(await flushEditingWindows()).toBe(true)
     bus.labels = ["main", "settings", "note-a"]
   })
+
+  it("disk flush refuses when a window only saved to recovery and not to disk", async () => {
+    const mod = await import("./flush-all-windows")
+    await mod.answerFlushRequests("main", async () => true, {
+      flushToDisk: async () => false,
+    })
+    await mod.answerFlushRequests("note-a", async () => true, {
+      flushToDisk: async () => true,
+    })
+    expect(await mod.flushEditingWindowsToDisk()).toBe(false)
+  })
+
+  it("disk flush succeeds only when every editing window saves to disk", async () => {
+    const mod = await import("./flush-all-windows")
+    await mod.answerFlushRequests("main", async () => true, {
+      flushToDisk: async () => true,
+    })
+    await mod.answerFlushRequests("note-a", async () => true, {
+      flushToDisk: async () => true,
+    })
+    expect(await mod.flushEditingWindowsToDisk()).toBe(true)
+  })
+
+  it("answers start-over clean verification requests from in-memory state", async () => {
+    const mod = await import("./flush-all-windows")
+    const replies: unknown[] = []
+    bus.handlers.set(
+      "amby:start-over-verify-reply",
+      new Set([(event) => replies.push(event.payload)]),
+    )
+    await mod.answerFlushRequests("main", async () => true, {
+      flushToDisk: async () => true,
+      isClean: () => true,
+    })
+    await mod.answerFlushRequests("note-a", async () => true, {
+      flushToDisk: async () => true,
+      isClean: () => false,
+    })
+    for (const handler of [...(bus.handlers.get("amby:start-over-verify-clean") ?? [])]) {
+      handler({ payload: { id: "req-1" } })
+    }
+    expect(replies).toEqual([
+      { id: "req-1", label: "main", clean: true },
+      { id: "req-1", label: "note-a", clean: false },
+    ])
+  })
 })

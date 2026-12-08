@@ -11,8 +11,7 @@ import { findTabTreeItem, treeItemTabTarget } from "./tab-target"
 import type { TreeItem } from "./sidebar-tree"
 import { flushEditorSerializations } from "./tiptap/editor-serialization-lifecycle"
 import { logger } from "@/lib/logger"
-import { creativeHistoryTarget } from "./creative/creative-history"
-import { useProjectStore } from "./creative/project-store"
+import { moduleHost } from "@/lib/modules/host"
 import { useDocStore } from "./use-doc-store"
 
 /** The last back/forward step asked of each tab: a slower read never overrides a later step. */
@@ -49,12 +48,17 @@ export function useTabActions({
 }: UseTabActionsParams) {
   const { setTabs, setActiveTabKey, splitPane } = useTabsStore.getState()
 
-  /** A history entry is a file of the tree, a page without a file (the graph, a workshop page). */
+  /** A history entry is a file of the tree, a built-in virtual page (graph), or a plugin tab. */
   function historyTarget(fileId: string): TabTarget | null {
     if (fileId === GRAPH_TAB_FILE_ID)
       return { kind: "graph", fileId, title: i18n.t("workspace.graphTab") }
-    const creative = creativeHistoryTarget(fileId, useProjectStore.getState().catalog, i18n.t)
-    if (creative) return creative
+    const contributed = moduleHost.tabKinds.resolveHistoryTarget(fileId, i18n.t)
+    if (contributed) return contributed
+    // When a plugin is disabled or removed, a previously recorded creative history entry still
+    // resolves to a creative tab so the tab displays the plugin-required fallback screen.
+    if (fileId.startsWith("creative:")) {
+      return { kind: "creative", fileId, title: i18n.t("settings.modules.creative") }
+    }
     const item = findTabTreeItem(treeItems, fileId)
     return item ? treeItemTabTarget(item) : null
   }
@@ -77,13 +81,13 @@ export function useTabActions({
     // shows an empty page while the file loads. Every step outdates a read still on its way.
     const request = (historyRequests.get(targetTab.key) ?? 0) + 1
     historyRequests.set(targetTab.key, request)
-    if (
+    const isVirtual =
       target.kind === "graph" ||
       target.kind === "creative" ||
-      useDocStore.getState().openDocs[fileId]
-    ) {
+      moduleHost.tabKinds.isVirtualKind(target.kind)
+    if (isVirtual || useDocStore.getState().openDocs[fileId]) {
       step()
-      if (target.kind !== "graph" && target.kind !== "creative") void navigateToFile(fileId)
+      if (!isVirtual) void navigateToFile(fileId)
       return
     }
     try {

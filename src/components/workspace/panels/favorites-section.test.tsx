@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
-import { fireEvent, render } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { TreeItem } from "@/lib/storage"
 import { collectFavoriteItems } from "./favorites-items"
@@ -18,6 +18,7 @@ const folder: TreeItem = {
 
 describe("FavoritesSection", () => {
   beforeEach(() => localStorage.clear())
+  afterEach(cleanup)
 
   it("collects bookmarked items including folders at any depth", () => {
     expect(collectFavoriteItems([folder], new Set(["n1", "f1"])).map((i) => i.id)).toEqual([
@@ -32,7 +33,13 @@ describe("FavoritesSection", () => {
     expect(container.firstChild).toBeNull()
   })
 
-  it("opens a note, removes a bookmark and remembers the fold", () => {
+  it("grows with its bookmarks instead of scrolling inside itself", () => {
+    const { container } = render(<FavoritesSection items={[note]} onSelect={() => {}} />)
+    const list = container.querySelector("ul") as HTMLElement
+    expect(list.className).not.toMatch(/overflow|max-h/)
+  })
+
+  it("opens a note, removes a bookmark and remembers the fold", async () => {
     const onSelect = vi.fn()
     const onToggleFavorite = vi.fn()
     const { container, getByText } = render(
@@ -48,7 +55,8 @@ describe("FavoritesSection", () => {
     expect(onSelect).toHaveBeenCalledTimes(1)
 
     fireEvent.click(container.querySelector("button[aria-expanded]")!)
-    expect(container.textContent).not.toContain("Starred note")
+    // The list folds shut by its height before it leaves.
+    await waitFor(() => expect(container.textContent).not.toContain("Starred note"))
     expect(localStorage.getItem("amby:favorites-section-open")).toBe("false")
   })
 })

@@ -2,23 +2,85 @@
 //!
 //! Keys are stored securely in the platform credential manager (macOS Keychain,
 //! Windows Credential Manager, Linux Secret Service) under the service name
-//! `com.ambynotes.ai` keyed by `credential_id` (a stable UUID).
+//! `com.ambynotes.ai` keyed by `credential_id` (a stable UUID) in regular profiles.
+//! Isolated profiles keep their keys in memory.
 //! Plaintext secrets are never stored in settings.json or exposed in full to the renderer.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
+
+use crate::sync::secrets::{self, SecretError, SecretStore};
 
 pub const SERVICE_NAME: &str = "com.ambynotes.ai";
 const KEYCHAIN_ERROR: &str = "OS credential storage unavailable";
 
-// Never format keyring errors into IPC: platform errors can contain credential attributes.
-fn credential_error(_: keyring::Error) -> String {
-    KEYCHAIN_ERROR.to_string()
+/// The desktop AI key store. OS errors are kept at this boundary because they
+/// can contain credential attributes.
+struct KeyringCredentials;
+
+impl SecretStore for KeyringCredentials {
+    fn get(&self, name: &str) -> Result<Option<String>, SecretError> {
+        match crate::keychain_access::access(true, || {
+            keyring::Entry::new(SERVICE_NAME, name)?.get_password()
+        }) {
+            Ok(value) => Ok(Some(value)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(_) => Err(SecretError),
+        }
+    }
+
+    fn set(&self, name: &str, secret: &str) -> Result<(), SecretError> {
+        crate::keychain_access::access(true, || {
+            keyring::Entry::new(SERVICE_NAME, name)?.set_password(secret)
+        })
+        .map_err(|_| SecretError)?;
+        // A fresh entry must see the stored value. This also detects entry-local mock storage.
+        match self.get(name)? {
+            Some(stored) if stored == secret => Ok(()),
+            _ => Err(SecretError),
+        }
+    }
+
+    fn delete(&self, name: &str) -> Result<(), SecretError> {
+        match crate::keychain_access::access(true, || {
+            keyring::Entry::new(SERVICE_NAME, name)?.delete_credential()
+        }) {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(_) => Err(SecretError),
+        }
+    }
 }
 
-fn read_credential(credential_id: &str) -> keyring::Result<String> {
-    crate::keychain_access::access(true, || {
-        keyring::Entry::new(SERVICE_NAME, credential_id)?.get_password()
-    })
+pub struct AiCredentials(Arc<dyn SecretStore>);
+
+impl AiCredentials {
+    pub(crate) fn for_profile(isolated: bool) -> Self {
+        Self(secrets::for_profile(isolated, || KeyringCredentials))
+    }
+
+    pub(crate) fn get(&self, name: &str) -> Result<Option<String>, SecretError> {
+        self.0.get(name)
+    }
+
+    fn store(&self, name: &str, secret: &str) -> Result<(), String> {
+        if secret.trim().is_empty() {
+            return self.delete(name);
+        }
+        self.0.set(name, secret).map_err(|_| KEYCHAIN_ERROR.into())
+    }
+
+    pub(crate) fn delete(&self, name: &str) -> Result<(), String> {
+        self.0.delete(name).map_err(|_| KEYCHAIN_ERROR.into())
+    }
+
+    fn inspect(&self, name: &str) -> Result<CredentialInfo, String> {
+        let secret = self.get(name).map_err(|_| KEYCHAIN_ERROR)?;
+        Ok(CredentialInfo {
+            exists: secret.is_some(),
+            masked: secret.as_deref().map(mask_key),
+        })
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -42,66 +104,25 @@ pub fn mask_key(secret: &str) -> String {
     format!("{prefix}••••{suffix}")
 }
 
-pub fn get_credential(credential_id: &str) -> Result<String, String> {
-    read_credential(credential_id).map_err(credential_error)
-}
-
-pub fn set_credential(credential_id: &str, secret: &str) -> Result<(), String> {
-    crate::keychain_access::access(true, || {
-        keyring::Entry::new(SERVICE_NAME, credential_id)?.set_password(secret)
-    })
-    .map_err(credential_error)?;
-    // A fresh entry must see the exact stored value before store reports success.
-    // This also prevents an accidental switch back to entry-local mock storage.
-    match read_credential(credential_id) {
-        Ok(stored) if stored == secret => Ok(()),
-        _ => Err(KEYCHAIN_ERROR.to_string()),
-    }
-}
-
-pub fn delete_credential_entry(credential_id: &str) -> Result<(), String> {
-    match crate::keychain_access::access(true, || {
-        keyring::Entry::new(SERVICE_NAME, credential_id)?.delete_credential()
-    }) {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(error) => Err(credential_error(error)),
-    }
-}
-
-fn store_or_delete_credential<S, D>(
-    credential_id: &str,
-    secret: &str,
-    store: S,
-    delete: D,
-) -> Result<(), String>
-where
-    S: FnOnce(&str, &str) -> Result<(), String>,
-    D: FnOnce(&str) -> Result<(), String>,
-{
-    if secret.trim().is_empty() {
-        delete(credential_id)
-    } else {
-        store(credential_id, secret)
-    }
+#[tauri::command]
+#[specta::specta]
+pub fn store_ai_credential(
+    credentials: tauri::State<AiCredentials>,
+    credential_id: String,
+    secret: String,
+) -> Result<(), String> {
+    let _guard = crate::app_data::lock_app_data_writes()?;
+    credentials.store(&credential_id, &secret)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn store_ai_credential(credential_id: String, secret: String) -> Result<(), String> {
+pub fn delete_ai_credential(
+    credentials: tauri::State<AiCredentials>,
+    credential_id: String,
+) -> Result<(), String> {
     let _guard = crate::app_data::lock_app_data_writes()?;
-    store_or_delete_credential(
-        &credential_id,
-        &secret,
-        set_credential,
-        delete_credential_entry,
-    )
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn delete_ai_credential(credential_id: String) -> Result<(), String> {
-    let _guard = crate::app_data::lock_app_data_writes()?;
-    delete_credential_entry(&credential_id)
+    credentials.delete(&credential_id)
 }
 
 /// Whether any section of AI settings still names the credential. A section that cannot be read
@@ -146,6 +167,7 @@ fn credential_referenced(
 #[specta::specta]
 pub fn delete_unreferenced_ai_credential(
     app: tauri::AppHandle,
+    credentials: tauri::State<AiCredentials>,
     credential_id: String,
 ) -> Result<bool, String> {
     let _guard = crate::app_data::lock_app_data_writes()?;
@@ -154,33 +176,75 @@ pub fn delete_unreferenced_ai_credential(
     if credential_referenced(&sections, &credential_id)? {
         return Ok(false);
     }
-    delete_credential_entry(&credential_id)?;
+    credentials.delete(&credential_id)?;
     Ok(true)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn inspect_ai_credential(credential_id: String) -> Result<CredentialInfo, String> {
-    credential_info(read_credential(&credential_id))
-}
-
-fn credential_info(result: keyring::Result<String>) -> Result<CredentialInfo, String> {
-    match result {
-        Ok(secret) => Ok(CredentialInfo {
-            exists: true,
-            masked: Some(mask_key(&secret)),
-        }),
-        Err(keyring::Error::NoEntry) => Ok(CredentialInfo {
-            exists: false,
-            masked: None,
-        }),
-        Err(error) => Err(credential_error(error)),
-    }
+pub fn inspect_ai_credential(
+    credentials: tauri::State<AiCredentials>,
+    credential_id: String,
+) -> Result<CredentialInfo, String> {
+    credentials.inspect(&credential_id)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn isolated_ai_credentials_use_only_the_profile_store() {
+        use crate::sync::secrets::{for_profile, SecretError, SecretStore};
+        use std::sync::{Arc, Mutex};
+
+        #[derive(Default)]
+        struct RecordingStore(Mutex<Vec<&'static str>>);
+        impl SecretStore for Arc<RecordingStore> {
+            fn get(&self, _: &str) -> Result<Option<String>, SecretError> {
+                self.0.lock().unwrap().push("read");
+                Ok(Some("real-secret-4321".into()))
+            }
+            fn set(&self, _: &str, _: &str) -> Result<(), SecretError> {
+                self.0.lock().unwrap().push("write");
+                Ok(())
+            }
+            fn delete(&self, _: &str) -> Result<(), SecretError> {
+                self.0.lock().unwrap().push("delete");
+                Ok(())
+            }
+        }
+
+        let system = Arc::new(RecordingStore::default());
+        let isolated = AiCredentials(for_profile(true, || system.clone()));
+        let other_profile = AiCredentials(for_profile(true, || system.clone()));
+        assert!(!isolated.inspect("same-id").unwrap().exists);
+        isolated.store("same-id", "test-secret-1234").unwrap();
+        assert_eq!(
+            isolated.get("same-id").unwrap().as_deref(),
+            Some("test-secret-1234")
+        );
+        assert_eq!(
+            isolated.inspect("same-id").unwrap().masked.as_deref(),
+            Some("tes••••1234")
+        );
+        assert!(!other_profile.inspect("same-id").unwrap().exists);
+        isolated.store("same-id", "  ").unwrap();
+        assert!(!isolated.inspect("same-id").unwrap().exists);
+        isolated.store("same-id", "another-test-key").unwrap();
+        isolated.delete("same-id").unwrap();
+        assert!(!isolated.inspect("same-id").unwrap().exists);
+        assert!(system.0.lock().unwrap().is_empty());
+
+        let normal = AiCredentials(for_profile(false, || system.clone()));
+        assert_eq!(
+            normal.inspect("same-id").unwrap().masked.as_deref(),
+            Some("rea••••4321")
+        );
+        normal.store("same-id", "new-key").unwrap();
+        normal.delete("same-id").unwrap();
+        assert_eq!(*system.0.lock().unwrap(), ["read", "write", "delete"]);
+    }
 
     #[test]
     fn test_mask_key() {
@@ -214,34 +278,24 @@ mod tests {
 
     #[test]
     fn inspect_distinguishes_missing_from_storage_failure_without_leaking_details() {
-        let missing = credential_info(Err(keyring::Error::NoEntry)).unwrap();
+        struct Unavailable;
+        impl SecretStore for Unavailable {
+            fn get(&self, _: &str) -> Result<Option<String>, SecretError> {
+                Err(SecretError)
+            }
+            fn set(&self, _: &str, _: &str) -> Result<(), SecretError> {
+                Err(SecretError)
+            }
+            fn delete(&self, _: &str) -> Result<(), SecretError> {
+                Err(SecretError)
+            }
+        }
+
+        let missing = AiCredentials::for_profile(true).inspect("missing").unwrap();
         assert!(!missing.exists);
         assert!(missing.masked.is_none());
-        let error = credential_info(Err(keyring::Error::NoStorageAccess(Box::new(
-            std::io::Error::other("sensitive platform details"),
-        ))))
-        .unwrap_err();
-        assert_eq!(error, KEYCHAIN_ERROR);
-    }
-
-    #[test]
-    fn empty_credential_update_deletes_existing_entry() {
-        let operation = std::cell::RefCell::new(None);
-        store_or_delete_credential(
-            "credential-id",
-            "   ",
-            |_, _| {
-                *operation.borrow_mut() = Some("store");
-                Ok(())
-            },
-            |_| {
-                *operation.borrow_mut() = Some("delete");
-                Ok(())
-            },
-        )
-        .unwrap();
-
-        assert_eq!(*operation.borrow(), Some("delete"));
+        let unavailable = AiCredentials(Arc::new(Unavailable));
+        assert_eq!(unavailable.inspect("unknown").unwrap_err(), KEYCHAIN_ERROR);
     }
 
     #[cfg(target_os = "windows")]
@@ -251,7 +305,7 @@ mod tests {
         struct Cleanup(String);
         impl Drop for Cleanup {
             fn drop(&mut self) {
-                let _ = delete_credential_entry(&self.0);
+                let _ = AiCredentials::for_profile(false).delete(&self.0);
             }
         }
 
@@ -266,14 +320,18 @@ mod tests {
         let cleanup = Cleanup(credential_id.clone());
         let synthetic_secret = "amby-synthetic-key-123456789";
 
-        set_credential(&credential_id, synthetic_secret).unwrap();
-        let info = inspect_ai_credential(credential_id.clone()).unwrap();
+        let credentials = AiCredentials::for_profile(false);
+        credentials.store(&credential_id, synthetic_secret).unwrap();
+        let info = credentials.inspect(&credential_id).unwrap();
         assert!(info.exists);
         assert_eq!(info.masked.as_deref(), Some("amb••••6789"));
-        assert_eq!(get_credential(&credential_id).unwrap(), synthetic_secret);
+        assert_eq!(
+            credentials.get(&credential_id).unwrap().as_deref(),
+            Some(synthetic_secret)
+        );
 
-        delete_credential_entry(&credential_id).unwrap();
-        let info = inspect_ai_credential(credential_id.clone()).unwrap();
+        credentials.delete(&credential_id).unwrap();
+        let info = credentials.inspect(&credential_id).unwrap();
         assert!(!info.exists);
         assert!(info.masked.is_none());
         std::mem::forget(cleanup);

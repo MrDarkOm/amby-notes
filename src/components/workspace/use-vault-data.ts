@@ -17,7 +17,7 @@ import {
   SESSION_SCHEMA_VERSION,
   WORKSPACES_SCHEMA_VERSION,
 } from "./app-config"
-import { remapRecoveryDraft } from "@/lib/recovery-drafts"
+import { inspectRecoveryQueue, remapRecoveryDraft } from "@/lib/recovery-drafts"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
 import { useAppNoticesStore } from "./notices/use-app-notices-store"
@@ -61,9 +61,11 @@ import {
   flushAutosaveGeneration,
   flushBeforeLeaving,
   hasUnsavedAutosave,
+  inspectAutosaveGeneration,
   mayLeaveAfterFlush,
   waitForInFlightAutosave,
 } from "./autosave/autosave-lifecycle"
+import { flushEditorSerializations } from "./tiptap/editor-serialization-lifecycle"
 import { isUnchangedNoteRevision } from "./external-note-reconciliation"
 import {
   activationMatchesCurrentVault,
@@ -138,7 +140,6 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
   const lockedFileIds = useViewStateStore((s) => s.lockedFileIds)
   const iconOverrides = useViewStateStore((s) => s.iconOverrides)
   const primaryLayers = useViewStateStore((s) => s.primaryLayers)
-  const closedTreeIds = useViewStateStore((s) => s.closedTreeIds)
   const { hydrateFromSession } = useViewStateStore.getState()
 
   const [treeItems, setTreeItemsState] = React.useState<TreeItem[]>([])
@@ -531,14 +532,68 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     return () => document.removeEventListener("visibilitychange", onVisibilityChange)
   }, [])
 
-  // Another window (the update in the settings window) asks every editing window to save before the
-  // program is replaced (SAVE-04): the same flush as the close handler below.
+  // Another window (updates or Start over in the settings window) asks every editing window to
+  // save before the program is replaced or reset (SAVE-04). Updates accept recovery drafts (`safe`),
+  // while Start over requires every edit to reach disk (`flushToDisk`) and re-verifies cleanliness
+  // (`isClean`) while Rust holds `mutation_gate`.
   React.useEffect(() => {
     if (!desktop) return
+    const windowLabel = getCurrentWindow().label
+    const isClean = () => {
+      flushEditorSerializations()
+      const generation = useVaultStore.getState().generation
+      const autosave = inspectAutosaveGeneration(generation)
+      const recovery = inspectRecoveryQueue()
+      const docState = useDocStore.getState()
+      const hasDirtyDoc =
+        docState.unsavedFileIds.size > 0 || Object.keys(docState.externalConflicts).length > 0
+      return (
+        !hasDirtyDoc &&
+        autosave.dirty === 0 &&
+        autosave.scheduled === 0 &&
+        autosave.inFlight === 0 &&
+        autosave.paused === 0 &&
+        recovery.pending === 0 &&
+        recovery.failed === 0
+      )
+    }
+    const flushToDisk = async () => {
+      const generation = useVaultStore.getState().generation
+      const result = await flushBeforeLeaving(generation)
+      if (!result.flushed || !isClean()) return false
+      const currentVault = useVaultStore.getState().vault
+      if (currentVault && ownsWorkspacePersistence(desktop, windowLabel)) {
+        const tabsState = useTabsStore.getState()
+        const viewState = useViewStateStore.getState()
+        const documents = tabsState.tabs.filter((tab) => tab.kind === "document")
+        const active = documents.find((tab) => tab.key === tabsState.activeTabKey)
+        try {
+          await saveSession({
+            schemaVersion: SESSION_SCHEMA_VERSION,
+            tabs: documents.map((tab) => ({ fileId: tab.fileId, title: tab.title })),
+            activeFileId: active?.fileId ?? documents[0]?.fileId ?? "",
+            favorites: [...viewState.favorites],
+            viewModes: viewState.viewModes,
+            primaryLayers: viewState.primaryLayers,
+            contentWidths: viewState.contentWidths,
+            databaseTitleLabels: viewState.databaseTitleLabels,
+            nestedNotesPlacements: viewState.nestedNotesPlacements,
+            locked: [...viewState.lockedFileIds],
+            icons: viewState.iconOverrides,
+            closedTreeIds: [...viewState.closedTreeIds],
+          })
+        } catch (error) {
+          logger.warn("flush_request.failed", { errorType: errorType(error) })
+          return false
+        }
+      }
+      return isClean()
+    }
     return adoptAsyncDisposer(
       answerFlushRequests(
-        getCurrentWindow().label,
+        windowLabel,
         async () => (await flushBeforeLeaving(useVaultStore.getState().generation)).safe,
+        { flushToDisk, isClean },
       ),
       (error) => logger.warn("flush_request.listen_failed", { errorType: errorType(error) }),
     )
@@ -634,12 +689,15 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
 
   // Debounced session persistence (tabs + favorites + view-modes + content widths + database labels + locked + icons).
   // Gated on sessionHydratedRef so loadVault's hydration doesn't echo back.
+  // The folded folders are read when saving, not subscribed to: folding one must not re-render
+  // the whole workspace. Their own subscription below saves them through the same writer.
+  const saveSessionRef = React.useRef<(() => void) | null>(null)
   React.useEffect(() => {
     if (!ownsPersistence || !vault || !sessionHydratedRef.current) return
     const docTabs = tabs.filter((t) => t.kind === "document")
     const entries = docTabs.map((t) => ({ fileId: t.fileId, title: t.title }))
     const active = docTabs.find((t) => t.key === activeTabKey)
-    const timer = setTimeout(() => {
+    const save = () =>
       saveSession({
         schemaVersion: SESSION_SCHEMA_VERSION,
         tabs: entries,
@@ -652,10 +710,14 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
         nestedNotesPlacements,
         locked: [...lockedFileIds],
         icons: iconOverrides,
-        closedTreeIds: [...closedTreeIds],
+        closedTreeIds: [...useViewStateStore.getState().closedTreeIds],
       })
-    }, 400)
-    return () => clearTimeout(timer)
+    saveSessionRef.current = save
+    const timer = setTimeout(save, 400)
+    return () => {
+      clearTimeout(timer)
+      saveSessionRef.current = null
+    }
   }, [
     vault,
     tabs,
@@ -668,9 +730,20 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     nestedNotesPlacements,
     lockedFileIds,
     iconOverrides,
-    closedTreeIds,
     ownsPersistence,
   ])
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const unsubscribe = useViewStateStore.subscribe((state, previous) => {
+      if (state.closedTreeIds === previous.closedTreeIds) return
+      clearTimeout(timer)
+      timer = setTimeout(() => saveSessionRef.current?.(), 400)
+    })
+    return () => {
+      unsubscribe()
+      clearTimeout(timer)
+    }
+  }, [])
 
   // The Rust watcher is process-wide. Only the main window owns its lifecycle;
   // detached note windows subscribe to the same emitted events below.

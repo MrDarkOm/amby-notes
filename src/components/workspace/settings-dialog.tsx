@@ -21,6 +21,7 @@ import {
   Monitor,
   Palette,
   PencilLine,
+  Puzzle,
   RefreshCw,
   Search,
   Sparkles,
@@ -88,6 +89,7 @@ import {
   SearchResults,
   DebugSettings,
 } from "./settings"
+import { PluginsTab, type ChangeModuleEnabled } from "./settings/settings-plugins"
 import { SmoothSlider } from "./settings/smooth-slider"
 import { FONT_SIZE, fontScaleOf } from "@/themes/preferences"
 import { SyncSettings } from "./sync/sync-settings"
@@ -108,6 +110,7 @@ let settingsWindowQueue: Promise<unknown> = Promise.resolve()
 interface ModuleChangePayload {
   id: string
   enabled: boolean
+  rememberInPreset?: boolean
 }
 
 interface SettingsContextPayload {
@@ -250,6 +253,7 @@ const SETTINGS_NAV = [
   { id: "editor", labelKey: "settings.tabs.editor", icon: PencilLine },
   { id: "shortcuts", labelKey: "settings.tabs.shortcuts", icon: Keyboard },
   { id: "modules", labelKey: "settings.tabs.modules", icon: Blocks },
+  { id: "plugins", labelKey: "settings.tabs.plugins", icon: Puzzle },
   { id: "sync", labelKey: "settings.tabs.sync", icon: RefreshCw },
   { id: "about", labelKey: "settings.tabs.about", icon: Info },
 ] as const
@@ -261,7 +265,7 @@ interface SettingsDialogProps {
   vault: string | null
   navigationTarget?: SettingsNavigationTarget | null
   activeModules: string[]
-  onModuleEnabledChange: (id: string, enabled: boolean) => void
+  onModuleEnabledChange: ChangeModuleEnabled
   /** The user picked or edited a preset in the settings: the app should run that one. */
   onPresetChange?: (id: string) => void
 }
@@ -402,7 +406,16 @@ export function SettingsDialog({
       {
         section: "general",
         label: t("settings.groups.workspace"),
-        description: `${t("settings.appearance.language")} · ${t("settings.general.confirmFileDelete")}`,
+        description: t("settings.general.confirmFileDelete"),
+      },
+      {
+        section: "appearance",
+        label: t("settings.appearance.language"),
+        description: [
+          t("settings.appearance.russian"),
+          t("settings.appearance.english"),
+          ...SUPPORTED_LANGUAGES.map(({ nativeName }) => nativeName),
+        ].join(" · "),
       },
       {
         section: "general",
@@ -440,7 +453,7 @@ export function SettingsDialog({
         description: `${t("sync.wizard.server.address")} · ${t("sync.wizard.choice.create")} · ${t("sync.recovery.title")} · ${t("sync.connected.devices")}`,
       },
       ...MODULE_REGISTRY.map((module) => ({
-        section: "modules" as const,
+        section: module.plugin ? ("plugins" as const) : ("modules" as const),
         label: t(module.labelKey),
         description: t(module.descriptionKey),
         targetId: module.id,
@@ -455,7 +468,11 @@ export function SettingsDialog({
     if (standalone || !isTauri()) return
     return adoptAsyncDisposer(
       listen<ModuleChangePayload>(SETTINGS_MODULE_CHANGE_EVENT, (event) => {
-        onModuleEnabledChange(event.payload.id, event.payload.enabled)
+        onModuleEnabledChange(
+          event.payload.id,
+          event.payload.enabled,
+          event.payload.rememberInPreset,
+        )
       }),
     )
   }, [onModuleEnabledChange, standalone])
@@ -573,7 +590,7 @@ export function SettingsDialog({
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("settings.search.placeholder")}
               aria-label={t("settings.search.placeholder")}
-              className="amby-inset-icon-input h-8 bg-card pl-8 text-[12px]"
+              className="amby-inset-icon-input h-8 min-w-0 bg-background pl-8 text-xs dark:bg-background"
             />
           </div>
           {saveError && (
@@ -597,7 +614,7 @@ export function SettingsDialog({
         <div
           className={cn(
             "settings-section-panel m-3 ml-0 min-w-0 flex-1 rounded-xl border border-border bg-[var(--panel-bg)] shadow-sm",
-            activeSection === "modules" && !query.trim()
+            (activeSection === "modules" || activeSection === "plugins") && !query.trim()
               ? "flex flex-col overflow-hidden p-0"
               : "overflow-y-auto px-4 py-5 sm:px-7",
           )}
@@ -617,23 +634,6 @@ export function SettingsDialog({
               {/* ── General ──────────────────────────────────────────────── */}
               <TabsContent value="general" className="space-y-6">
                 <SettingsGroup title={t("settings.groups.workspace")} icon={Monitor}>
-                  <Row label={t("settings.appearance.language")}>
-                    <Select
-                      value={prefs.language}
-                      onValueChange={(v) => setPrefs({ language: v as Language })}
-                    >
-                      <SelectTrigger className={selectTrigger}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SUPPORTED_LANGUAGES.map((language) => (
-                          <SelectItem key={language.code} value={language.code}>
-                            {t(language.labelKey)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Row>
                   <DeleteModeSetting />
                   <FolderClickSetting />
                   <DeleteConfirmationSetting vault={vault} />
@@ -671,6 +671,32 @@ export function SettingsDialog({
                     onSelect={(theme: ThemePref) => setPrefs({ theme })}
                     onThemesChange={setThemes}
                   />
+                </SettingsGroup>
+                <SettingsGroup title={t("settings.groups.interface")} icon={Monitor}>
+                  <Row label={t("settings.appearance.language")}>
+                    <Select
+                      value={prefs.language}
+                      onValueChange={(v) => setPrefs({ language: v as Language })}
+                    >
+                      <SelectTrigger
+                        className={selectTrigger}
+                        aria-label={t("settings.appearance.language")}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SUPPORTED_LANGUAGES.map((language) => (
+                          <SelectItem
+                            key={language.code}
+                            value={language.code}
+                            lang={language.code}
+                          >
+                            {language.nativeName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Row>
                 </SettingsGroup>
                 <SettingsGroup title={t("settings.groups.colorsEffects")} icon={SwatchBook}>
                   <Row label={t("settings.appearance.accent")}>
@@ -944,11 +970,25 @@ export function SettingsDialog({
                 </AboutSettings>
               </TabsContent>
 
-              <TabsContent value="modules" className="flex min-h-0 flex-1 flex-col">
+              <TabsContent
+                value="modules"
+                className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+              >
                 <ModulesTab
                   activeModules={activeModules}
                   onModuleEnabledChange={onModuleEnabledChange}
                   onPresetChange={onPresetChange}
+                  selectedId={selectedModuleId}
+                  onSelectedChange={setSelectedModuleId}
+                />
+              </TabsContent>
+              <TabsContent
+                value="plugins"
+                className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+              >
+                <PluginsTab
+                  activeModules={activeModules}
+                  onModuleEnabledChange={onModuleEnabledChange}
                   selectedId={selectedModuleId}
                   onSelectedChange={setSelectedModuleId}
                 />
@@ -968,7 +1008,10 @@ function initialSettingsModules(): string[] {
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
     const known = new Set(MODULE_REGISTRY.map((module) => module.id))
-    return parsed.filter((id): id is string => typeof id === "string" && known.has(id))
+    return parsed.filter(
+      (id): id is string =>
+        typeof id === "string" && (known.has(id) || /^[a-z0-9][a-z0-9._+-]*$/i.test(id)),
+    )
   } catch {
     return []
   }
@@ -1049,16 +1092,23 @@ export function StandaloneSettingsWindow() {
     setGeneration(useVaultStore.getState().backendGeneration)
   }, isTauri())
 
-  const handleModuleEnabledChange = React.useCallback((id: string, enabled: boolean) => {
-    setActiveModules((current) =>
-      enabled
-        ? current.includes(id)
-          ? current
-          : [...current, id]
-        : current.filter((moduleId) => moduleId !== id),
-    )
-    void emitTo<ModuleChangePayload>("main", SETTINGS_MODULE_CHANGE_EVENT, { id, enabled })
-  }, [])
+  const handleModuleEnabledChange = React.useCallback<ChangeModuleEnabled>(
+    async (id, enabled, rememberInPreset) => {
+      await emitTo<ModuleChangePayload>("main", SETTINGS_MODULE_CHANGE_EVENT, {
+        id,
+        enabled,
+        rememberInPreset,
+      })
+      setActiveModules((current) =>
+        enabled
+          ? current.includes(id)
+            ? current
+            : [...current, id]
+          : current.filter((moduleId) => moduleId !== id),
+      )
+    },
+    [],
+  )
 
   const handlePresetChange = React.useCallback((id: string) => {
     void emitTo("main", SETTINGS_PRESET_CHANGE_EVENT, { id })

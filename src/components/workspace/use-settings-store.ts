@@ -4,7 +4,7 @@ import { useTheme } from "next-themes"
 import { emitTo, listen } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { LogicalSize } from "@tauri-apps/api/dpi"
-import i18n from "@/lib/i18n"
+import { setLanguage } from "@/lib/i18n"
 import { isTauri } from "@/lib/storage"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { errorType, logger, configureLogger } from "@/lib/logger"
@@ -13,6 +13,7 @@ import {
   EDITOR_CONTENT_WIDTH,
   EDITOR_FONT_SIZE,
   THEME_TOKENS,
+  resolveThemePalette,
   themeById,
   type ThemeDefinition,
 } from "@/lib/themes"
@@ -20,12 +21,15 @@ import {
   DEFAULT_EXPERIMENTAL,
   DEFAULT_PREFS,
   loadSettings,
+  loadWorkspaces,
   saveSettingsPatch,
   type AppPreferences,
   type DockPreferences,
   type ExperimentalSettings,
   type WindowPreferences,
 } from "./app-config"
+import { moduleHost } from "@/lib/modules"
+import { compactWindow, isWindowCompact } from "./windows/compact-window"
 
 interface SettingsStore {
   prefs: AppPreferences
@@ -87,6 +91,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     if (s.prefs.debug) {
       configureLogger(s.prefs.debug)
     }
+    moduleHost.setThirdPartyPluginsEnabled(s.prefs.thirdPartyPluginsEnabled)
     set({ prefs: s.prefs, experimental: s.experimental, themes: s.themes, hydrated: true })
   },
   setPrefs: async (patch) => {
@@ -97,6 +102,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     if (prefs.debug) {
       configureLogger(prefs.debug)
     }
+    moduleHost.setThirdPartyPluginsEnabled(prefs.thirdPartyPluginsEnabled)
     set({ prefs, lastSaveError: null })
     try {
       await saveSettingsPatch({ prefs })
@@ -146,7 +152,9 @@ export function useApplyPreferences(): boolean {
   const themes = useSettingsStore((s) => s.themes)
   const hydrated = useSettingsStore((s) => s.hydrated)
   const [applied, setApplied] = React.useState(false)
-  const { setTheme } = useTheme()
+  const { setTheme, systemTheme } = useTheme()
+  const theme = themeById(prefs.theme, themes)
+  const palette = resolveThemePalette(theme, systemTheme)
 
   React.useEffect(() => {
     void useSettingsStore.getState().hydrate()
@@ -162,6 +170,7 @@ export function useApplyPreferences(): boolean {
           if (event.payload.prefs.debug) {
             configureLogger(event.payload.prefs.debug)
           }
+          moduleHost.setThirdPartyPluginsEnabled(event.payload.prefs.thirdPartyPluginsEnabled)
         }
         if (event.payload.experimental) patch.experimental = event.payload.experimental
         if (event.payload.themes) patch.themes = event.payload.themes
@@ -184,32 +193,30 @@ export function useApplyPreferences(): boolean {
     root.style.setProperty("--app-font-scale", String(prefs.fontSize / 100))
     root.style.setProperty("--editor-font-size", EDITOR_FONT_SIZE)
     root.style.setProperty("--content-max-width", EDITOR_CONTENT_WIDTH[prefs.editor.contentWidth])
-    const theme = themeById(prefs.theme, themes)
     setTheme(theme.mode)
     root.dataset.ambyTheme = theme.id
     // Remove a previously selected theme before applying the next one. Theme
     // tokens are a strict allow-list, so an imported file cannot affect layout
     // or load remote content through arbitrary CSS.
     for (const token of THEME_TOKENS) root.style.removeProperty(token)
-    for (const [token, value] of Object.entries(theme.tokens)) root.style.setProperty(token, value)
+    for (const [token, value] of Object.entries(palette.tokens))
+      root.style.setProperty(token, value)
     // Keep the early bootstrap in sync so a Vite/Tauri full reload starts in
     // the same light/dark mode instead of exposing an unstyled white canvas.
     try {
       localStorage.setItem("amby:theme-mode", theme.mode)
-      localStorage.setItem("amby:theme-background", theme.tokens["--background"] ?? "")
+      localStorage.setItem("amby:theme-background", palette.tokens["--background"] ?? "")
       localStorage.setItem("theme", theme.mode)
     } catch {
       // Storage can be unavailable in restricted browser contexts.
     }
-    const languageChange =
-      i18n.language !== prefs.language ? i18n.changeLanguage(prefs.language) : Promise.resolve()
-    void languageChange.finally(() => {
+    void setLanguage(prefs.language).finally(() => {
       if (!cancelled) setApplied(true)
     })
     return () => {
       cancelled = true
     }
-  }, [hydrated, prefs, setTheme, themes])
+  }, [hydrated, palette, prefs, setTheme, theme])
 
   return hydrated && applied
 }
@@ -248,13 +255,26 @@ export function useWindowStatePersistence(enabled: boolean): boolean {
     }
     void (async () => {
       try {
-        const saved = useSettingsStore.getState().prefs.window
+        const { prefs } = useSettingsStore.getState()
+        // No vault will open on its own (first launch, no last vault, or reopening is off): the
+        // window starts small and stays so until a vault opens (see use-compact-window).
+        const reopens =
+          prefs.onboarding.completed &&
+          prefs.startup.reopenLastVault &&
+          Boolean((await loadWorkspaces()).lastOpened)
+        if (!reopens) {
+          await compactWindow()
+          return
+        }
+        const saved = prefs.window
         const currentlyMaximized = await win.isMaximized()
         if (saved.maximized) {
           if (!currentlyMaximized) await win.maximize()
         } else {
           if (currentlyMaximized) await win.unmaximize()
           await win.setSize(new LogicalSize(saved.width, saved.height))
+          // The position is not kept between launches: the window opens in the middle of its screen.
+          await win.center()
         }
       } catch (error) {
         logger.warn("window_state.restore_failed", { errorType: errorType(error) })
@@ -307,33 +327,29 @@ export function useWindowStatePersistence(enabled: boolean): boolean {
       }
     }
 
-    function schedule(patch: Partial<WindowPreferences>) {
-      pending = { ...pending, ...patch }
+    // The size is read when the save is due, not taken from the event: a resize reported late
+    // (after the window left its compact size) must not save a size the window no longer has.
+    function schedule() {
       if (saveTimer) clearTimeout(saveTimer)
       saveTimer = setTimeout(() => {
         saveTimer = undefined
-        const next = pending
-        pending = null
-        if (!disposed && next) void mergeAndPersist(next)
+        if (disposed || isWindowCompact()) return
+        void readCurrentState()
+          .then((current) => {
+            const next = { ...pending, ...current }
+            pending = null
+            if (!disposed && !isWindowCompact()) return mergeAndPersist(next)
+          })
+          .catch((error) =>
+            logger.warn("window_state.read_size_failed", { errorType: errorType(error) }),
+          )
       }, 250)
     }
 
-    const onResized = (event: { payload: { width: number; height: number } }) => {
-      void Promise.all([win.scaleFactor(), win.isMaximized()])
-        .then(([scaleFactor, maximized]) => {
-          if (maximized) {
-            schedule({ maximized: true })
-            return
-          }
-          schedule({
-            width: Math.round(event.payload.width / scaleFactor),
-            height: Math.round(event.payload.height / scaleFactor),
-            maximized: false,
-          })
-        })
-        .catch((error) =>
-          logger.warn("window_state.read_size_failed", { errorType: errorType(error) }),
-        )
+    const onResized = () => {
+      // The compact window of the start screens is not the person's size.
+      if (isWindowCompact()) return
+      schedule()
     }
 
     const cleanupResize = adoptAsyncDisposer(win.onResized(onResized), (error) =>
@@ -345,6 +361,7 @@ export function useWindowStatePersistence(enabled: boolean): boolean {
         clearTimeout(saveTimer)
         saveTimer = undefined
       }
+      if (isWindowCompact()) return
       try {
         const current = await readCurrentState()
         const latest = { ...pending, ...current }

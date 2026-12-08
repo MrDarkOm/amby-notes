@@ -2,7 +2,8 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { ArrowLeft, MessagesSquare, Settings2, SquarePen } from "lucide-react"
+import { languageEnglishName } from "@/lib/i18n"
+import { ArrowLeft, MessageSquarePlus, MessagesSquare, Settings2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -272,7 +273,7 @@ export function AiPanel({
         openDocs: useDocStore.getState().openDocs,
         vault,
         generation: backendGeneration,
-        language: i18n.language === "ru" ? "Russian" : "English",
+        language: languageEnglishName(i18n.language),
       })
         .then((result) => {
           if (active) {
@@ -367,7 +368,7 @@ export function AiPanel({
           openDocs: useDocStore.getState().openDocs,
           vault,
           generation,
-          language: i18n.language === "ru" ? "Russian" : "English",
+          language: languageEnglishName(i18n.language),
           files,
           approvalMode: mode,
         })
@@ -410,6 +411,7 @@ export function AiPanel({
                   autoApplies(
                     useProposalStore.getState().modes[chatId] ?? "manual",
                     (payload as ProposalCard).kind,
+                    (payload as ProposalCard).approval,
                   ),
                 )
             }
@@ -665,7 +667,7 @@ export function AiPanel({
                 setScreen("chat")
               }}
             >
-              <SquarePen className="size-4" />
+              <MessageSquarePlus className="size-4" />
             </Button>
             <Button
               variant="ghost"

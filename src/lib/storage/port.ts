@@ -190,6 +190,11 @@ export interface StoragePort extends DatabasePort, ProjectPort, NoteModulesPort,
   writeGlobalRaw(file: string, contents: string): Promise<void>
   compareWriteGlobalRaw(file: string, expected: string | null, contents: string): Promise<boolean>
   readVaultRaw(rel: string): Promise<string | null>
+  compareWriteWorkspaceConfig(
+    expected: string | null,
+    contents: string,
+    expectedGeneration: number | null,
+  ): Promise<boolean>
   writeVaultRaw(rel: string, contents: string, expectedGeneration?: number | null): Promise<void>
   deleteVaultMeta(rel: string): Promise<void>
 

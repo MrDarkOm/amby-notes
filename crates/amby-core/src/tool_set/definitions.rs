@@ -65,27 +65,30 @@ type DomainTool = (
     Option<Module>,
 );
 
-pub const DOMAIN_READS: [DomainTool; 7] = [
+pub const DOMAIN_READS: [DomainTool; 9] = [
     ("list_archive", "List up to 100 restorable entries, using paths relative to the vault's archive.", &[], None),
+    ("list_modules", "List workspace modules and their enabled state and dependencies.", &[], None),
     ("list_databases", "List up to 100 databases using their durable IDs.", &[], Some(Module::Databases)),
     ("read_database", "Read the properties, types, options and manifest revision of a database given by ID or name.", &["databaseId"], Some(Module::Databases)),
+    ("read_database_guide", "Read the working instructions for an agent that works in a database given by ID or name: its properties, options, rules and the commands for them. The same text as `amby db guide`.", &["databaseId"], Some(Module::Databases)),
     ("query_database", "Query rows of a database given by ID or name. Each row has its title, short handle, raw revision and display: values by property name. Filter with where, order with sort, search titles, and page with cursor.", &["databaseId"], Some(Module::Databases)),
     ("list_workshops", "List up to 100 creative workshops.", &[], Some(Module::Creative)),
     ("read_workshop", "Read a workshop's sections, stories and revision.", &["workshopId"], Some(Module::Creative)),
     ("read_story", "Read a story's text levels, formats, property IDs and database ID.", &["storyId"], Some(Module::Creative)),
 ];
 
-pub const DOMAIN_WRITES: [DomainTool; 15] = [
+pub const DOMAIN_WRITES: [DomainTool; 16] = [
     ("create_database", "Create a standalone database in an existing folder. Use . for the vault root. kind is empty (the default) or taskBoard: a ready task board with Status (To Do, In Progress, Review, Done), Assignee, Labels, Depends on / Blocks, Session, a Board view grouped by Status, a Table view and a task template.", &["parent", "name"], Some(Module::Databases)),
-    ("create_database_view", "Add a view to a database given by ID or name, using the current database revision. A board or gallery is grouped by a Select or Status property given by name.", &["databaseId", "name", "layout", "expectedRevision"], Some(Module::Databases)),
-    ("create_database_row", "Create a blank row in a database.", &["databaseId", "title"], Some(Module::Databases)),
+    ("create_database_view", "Add a view to a database given by ID or name, using the current database revision. A board or gallery is grouped by a Select or Status property given by name. Use dryRun to check the view without adding it.", &["databaseId", "name", "layout", "expectedRevision"], Some(Module::Databases)),
+    ("create_database_row", "Create a row in a database: its title, optional starting values by property name, and a template (the database's default one when omitted). A title the database already has is refused unless duplicate is true. Use dryRun to check the row without creating it.", &["databaseId", "title"], Some(Module::Databases)),
     ("delete_database_row", "Move a database row's note to the system trash, where the user can restore it. Use dryRun to list what would be removed.", &["databaseId", "noteId"], Some(Module::Databases)),
     ("rename_database", "Rename a database's display title using its current manifest revision.", &["databaseId", "name", "expectedRevision"], Some(Module::Databases)),
     ("rename_database_property", "Rename a property label while retaining its storage key and values.", &["databaseId", "propertyId", "name", "expectedRevision"], Some(Module::Databases)),
     ("add_database_property", "Create a scalar or choice property using the current database revision.", &["databaseId", "name", "propertyType", "expectedRevision"], Some(Module::Databases)),
+    ("add_database_option", "Add one option to a select, multi-select or status property given by ID or name, using the current database revision. Existing options and stored values are unchanged. Add an option only when the person asked for it: a value that is not an option is refused so that typos are caught.", &["databaseId", "propertyId", "name", "expectedRevision"], Some(Module::Databases)),
     ("create_database_relation", "Create a reciprocal relation between two databases using both manifest revisions.", &["databaseId", "targetDatabaseId", "name", "inverseName", "expectedRevision", "expectedTargetRevision", "operationId"], Some(Module::Databases)),
     ("set_database_relation", "Replace a row's relation targets, or clear it with an empty array. Previews include added and removed inverse records.", &["databaseId", "noteId", "propertyId", "targetNoteIds", "expectedRevision", "operationId"], Some(Module::Databases)),
-    ("set_database_value", "Set a value on a row, or clear it with null. Databases, properties and rows may be given by ID or by name. Give expectedValue (the value the cell holds now) or expectedRevision. An option the property does not have is refused with the list of its options.", &["databaseId", "noteId", "propertyId", "value"], Some(Module::Databases)),
+    ("set_database_value", "Set a value on a row, or clear it with null. Databases, properties and rows may be given by ID or by name. Give expectedValue (the value the cell holds now) or expectedRevision. An option the property does not have is refused with the list of its options. also writes further cells of the same row in the same single write, and onlyIf refuses the whole change unless other cells hold the given values; both need expectedValue. Use dryRun to check the change without writing.", &["databaseId", "noteId", "propertyId", "value"], Some(Module::Databases)),
     ("create_workshop", "Create a workshop and its starter databases in an existing folder. Use . for the vault root.", &["parent", "name", "operationId"], Some(Module::Creative)),
     ("create_story", "Create a story and its attached text database in a workshop.", &["workshopId", "title", "operationId"], Some(Module::Creative)),
     ("update_workshop", "Set a workshop's name, tags, or both using its current revision.", &["workshopId", "expectedRevision", "operationId"], Some(Module::Creative)),
@@ -132,10 +135,39 @@ pub fn domain_definition(name: &str, description: &str, fields: &[&str], read_on
             for key in ["expectedRevision", "operationId"] {
                 properties[key] = json!({"type":"string","minLength":1,"maxLength":1024});
             }
+            let cells = |description: &str| {
+                json!({
+                    "type":"array","maxItems":100,"description":description,
+                    "items":{"type":"object","additionalProperties":false,"required":["property","value"],"properties":{
+                        "property":{"type":"string","minLength":1,"maxLength":1024},
+                        "value":{"type":["string","number","boolean","array","null"],"items":{"type":["string","number","boolean"]}}
+                    }}
+                })
+            };
+            properties["also"] = cells("Further cells of the same row, as plain values by property name, written together with value in one write. Requires expectedValue.");
+            properties["onlyIf"] = cells("Cells of the same row that must hold these plain values now (null is an empty cell); otherwise valueChanged is returned with the property and what it holds, and nothing is written. Requires expectedValue.");
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the change and show the cells without changing the vault."});
+        }
+        "create_database_row" => {
+            properties["values"] = json!({
+                "type":"array","maxItems":100,
+                "description":"Starting values as plain values by property name; a template's value is replaced by these. null is an empty cell. A relation is set afterwards with set_database_relation.",
+                "items":{"type":"object","additionalProperties":false,"required":["property","value"],"properties":{
+                    "property":{"type":"string","minLength":1,"maxLength":1024},
+                    "value":{"type":["string","number","boolean","array","null"],"items":{"type":["string","number","boolean"]}}
+                }}
+            });
+            properties["template"] = json!({"type":"string","minLength":1,"maxLength":1024,"description":"A database template by name; the database's default template when omitted."});
+            properties["duplicate"] = json!({"type":"boolean","description":"Allow a title the database already has (default false: rowExists)."});
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the row and show its values without creating it."});
         }
         "create_database_relation" => {
             properties["maxItems"] =
                 json!({"type":"integer","enum":[1],"description":"Omit for multiple targets."});
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the relation and show the databases it changes without changing the vault."});
+        }
+        "rename_database" | "rename_database_property" => {
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the new name without changing the vault."});
         }
         "delete_database_row" => {
             properties["dryRun"] = json!({"type":"boolean","description":"Show the affected paths without changing the vault."});
@@ -162,15 +194,23 @@ pub fn domain_definition(name: &str, description: &str, fields: &[&str], read_on
                 "description":"Names for a taskBoard in the language of the person: property:status, status:todo, status:inProgress, status:review, status:done, property:assignee, assignee:agent, assignee:owner, property:labels, property:dependsOn, property:blocks, property:session, view:board, view:table, template:task, heading:description, heading:criteria, heading:notes, item:criterion (the text of the first acceptance criterion). Missing keys use the English names.",
                 "additionalProperties":{"type":"string","minLength":1,"maxLength":100}
             });
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the database and show where it would be made without changing the vault."});
         }
         "create_database_view" => {
             properties["layout"] = json!({"enum":["table","board","list","gallery","chart"]});
             properties["group"] = json!({"type":"string","minLength":1,"maxLength":1024,"description":"A Select or Status property, by name or ID, that splits the view into columns."});
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the view without changing the vault."});
+        }
+        "add_database_option" => {
+            properties["color"] = json!({"type":"string","pattern":"^#[0-9A-Fa-f]{6}$","description":"A #rrggbb colour. Without it the least used colour of the app's palette is chosen."});
+            properties["group"] = json!({"enum":["notStarted","inProgress","done"],"description":"Status only: the group of the new option (notStarted by default)."});
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the option without changing the vault."});
         }
         "add_database_property" => {
             properties["propertyType"] = json!({"enum":["text","number","checkbox","date","url","select","multiSelect","status"]});
             properties["options"] =
                 json!({"type":"array","items":{"type":"string","maxLength":1024},"maxItems":100});
+            properties["dryRun"] = json!({"type":"boolean","description":"Check the property without changing the vault."});
         }
         _ => {}
     }
@@ -279,7 +319,7 @@ pub fn notes_read_definitions() -> Vec<Value> {
     vec![
         tool("get_outline", "List a note's headings with their level and line, to read a long note by parts.", schema(json!({"path":path_field()}), &["path"]), true, false),
         tool("read_section", "Read one section of a note: its heading line and everything under it up to the next heading of the same or a higher level. Headings are matched without case; use occurrence when several are equal.", schema(json!({"path":path_field(),"heading":{"type":"string","minLength":1,"maxLength":1024},"occurrence":{"type":"integer","minimum":1,"maximum":1000}}), &["path","heading"]), true, false),
-        tool("list_versions", "List the earlier versions history keeps of a note, newest first (at most 50). Every AI edit leaves one with reason ai-edit.", schema(json!({"path":path_field()}), &["path"]), true, false),
+        tool("list_versions", "List the earlier versions history keeps of a note, newest first (at most 50). Every AI edit leaves one with reason ai-edit.", schema(json!({"path":path_field(),"limit":{"type":"integer","minimum":1,"maximum":1000,"description":"At most this many versions; 50 when omitted."}}), &["path"]), true, false),
         tool("read_version", "Read the text of one earlier version of a note.", schema(json!({"id":id_field()}), &["id"]), true, false),
         tool("open_in_amby", "Show a note to the user in desktop Amby. Nothing in the vault changes.", schema(json!({"path":path_field()}), &["path"]), true, false),
     ]
@@ -294,6 +334,16 @@ pub fn notes_write_definitions() -> Vec<Value> {
             "replaceAll":{"type":"boolean"},
             "dryRun":{"type":"boolean","description":"Return a diff without writing."}
         }), &["path","oldText","newText"]), false, false),
+        tool("edit_section", "Edit one section of a note by its heading, without copying text: append lines at the end of the section, replace its body, or tick and untick its checklist items by their 1-based position. Prefer it over edit_note for task and checklist sections. Give exactly one of append or replace, or check and/or uncheck. A section runs to the next heading of the same or a higher level, subsections included; headings are matched without case (use occurrence when several are equal). A ticked item stays as it is. The header (frontmatter) is not edited here. The previous text stays in the note's history.", schema(json!({
+            "path":path_field(),
+            "heading":{"type":"string","minLength":1,"maxLength":1024},
+            "occurrence":{"type":"integer","minimum":1,"maximum":1000},
+            "append":{"type":"string","description":"Lines to add after the last line of the section."},
+            "replace":{"type":"string","description":"The new body under the heading."},
+            "check":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"integer","minimum":1},"description":"Positions of checklist items to tick."},
+            "uncheck":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"integer","minimum":1},"description":"Positions of checklist items to untick."},
+            "dryRun":{"type":"boolean","description":"Return a diff without writing."}
+        }), &["path","heading"]), false, false),
         tool("restore_version", "Put an earlier version back as the note's text. The current text is kept as a new version first, so the restore can be undone the same way.", schema(json!({
             "id":id_field(),
             "dryRun":{"type":"boolean","description":"Check the version without writing."}
@@ -339,6 +389,7 @@ pub fn extra_write_definitions() -> Vec<Value> {
             "path":path,"name":{"type":"string","minLength":1,"maxLength":255,"description":"The original file name; its extension sets the type."},
             "data":{"type":"string","description":"Base64 contents, up to 25 MiB decoded."},
             "link":{"type":"boolean","description":"Append a link to the note (default true)."}}), &["path","name","data"]), false),
+        plain_tool("recover_operations", "Finish an interrupted rename, move, archive or restore from its journal, or report that there is none (recovered: false). The same check as `amby recover`; needs write access to the whole vault, and asks desktop Amby when it holds the vault.", schema(json!({}), &[]), false),
         plain_tool("new_note_from_template", "Create a note at a vault-relative path from a template (a name from list_templates or a vault path). The note gets its own ID; the template is not changed.", schema(json!({
             "path":path,"template":{"type":"string","minLength":1,"maxLength":1024},"dryRun":dry_run}), &["path","template"]), false),
         plain_tool("daily_note", "Open the note for a day (Daily/YYYY-MM-DD.md, created when missing, from a template if given) and optionally append Markdown to it.", schema(json!({

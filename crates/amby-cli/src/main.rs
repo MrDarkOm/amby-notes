@@ -14,10 +14,14 @@ mod mcp;
 mod mcp_extra;
 mod mcp_notes;
 mod mcp_tools;
+mod modules;
+#[cfg(test)]
+mod parity;
 mod terminal_field;
 mod terminal_markdown;
 mod terminal_table;
 mod terminal_viewer;
+mod workshop;
 
 use std::env;
 use std::fs;
@@ -32,6 +36,7 @@ use amby_core::note_edit::EditKind;
 use amby_core::structural::{self, Operation};
 use amby_core::vault::scan::normalize_rel_path;
 use amby_core::vault_tools::{self, properties, Mutation};
+use base64::Engine as _;
 use serde_json::{json, Value};
 
 use args::{Command, Options};
@@ -65,14 +70,16 @@ impl busy::Coded for Error {
 impl Error {
     fn exit_code(&self) -> u8 {
         match self.code {
-            "usage" | "invalidArguments" | "vaultRequired" => 2,
+            "usage" | "invalidArguments" | "vaultRequired" | "unknownModule" => 2,
+            "moduleRequired" => 6,
             "vaultNotFound" | "notFound" | "propertyNotFound" | "unknownTemplate"
-            | "headingNotFound" | "textNotFound" => 3,
+            | "headingNotFound" | "textNotFound" | "itemNotFound" => 3,
             "ambiguousNote" | "ambiguousProperty" | "ambiguousDatabase" | "ambiguousTemplate"
             | "headingNotUnique" | "textNotUnique" => 4,
             "accessDenied" | "outsideWriteScope" => 5,
             "alreadyExists" | "revisionConflict" | "mutationConflict" | "rowExists"
-            | "valueChanged" | "unreadableValue" => 6,
+            | "valueChanged" | "unreadableValue" | "propertyExists" | "optionExists"
+            | "operationIdReused" => 6,
             "vaultBusy" | "vaultNotActive" | "recoveryRequired" => 7,
             "invalidEncoding"
             | "invalidFrontmatter"
@@ -86,13 +93,46 @@ impl Error {
             | "tooManyRelationTargets"
             | "unwritableProperty"
             | "statusRequired"
+            | "invalidTitle"
             | "invalidGroup" => 2,
             _ => 1,
         }
     }
 
     fn message(&self, ru: bool) -> &'static str {
+        let listed = |key: &str| {
+            self.detail
+                .get(key)
+                .and_then(Value::as_array)
+                .is_some_and(|items| !items.is_empty())
+        };
         let (english, russian) = match self.code {
+            // A property without options has nothing to choose from: say how to add one.
+            "unknownOption" if self.detail.get("options").is_some() && !listed("options") => (
+                "This property has no options yet. Add one with: amby db option add DATABASE PROPERTY NAME",
+                "У этого свойства пока нет вариантов. Добавьте вариант командой: amby db option add БАЗА СВОЙСТВО ИМЯ",
+            ),
+            "unknownModule" => ("Unknown workspace module.", "Неизвестный модуль хранилища."),
+            "moduleRequired" => (
+                "Other enabled modules require this module. Disable them too, or use --with-dependents.",
+                "Этот модуль нужен другим включённым модулям. Выключите их тоже или добавьте --with-dependents.",
+            ),
+            "presetMigrationRequired" => (
+                "Open this workspace in Amby once to update its setup, then try again",
+                "Откройте это хранилище в Amby, чтобы обновить его настройки, и повторите попытку",
+            ),
+            "moduleSettingsUnavailable" => (
+                "Amby could not read or update this workspace's module settings.",
+                "Не удалось прочитать или обновить настройки модулей хранилища.",
+            ),
+            "terminalUnavailable" => (
+                "Could not open the terminal module switcher.",
+                "Не удалось открыть список переключателей модулей в терминале.",
+            ),
+            "invalidTitle" => (
+                "A row title is also a file name, so it cannot contain the characters below. Use a dash or another word instead, for example \"Fix - the helmet\" instead of \"Fix: the helmet\".",
+                "Заголовок строки — это имя файла, поэтому в нём нельзя использовать символы ниже. Замените их тире или другим словом, например «Починить - шлем» вместо «Починить: шлем».",
+            ),
             "usage" => (
                 "Invalid command. Run amby --help.",
                 "Неверная команда. Выполните amby --help.",
@@ -131,8 +171,20 @@ impl Error {
                 "Найдено несколько баз данных. Укажите папку с ./ (например ./Tasks) или ID:",
             ),
             "valueChanged" => (
-                "The cell does not hold the value you expected. Read the row again with amby db rows and decide:",
-                "В ячейке не то значение, которое вы ожидали. Прочитайте строку снова командой amby db rows и решите:",
+                "The cell does not hold the value you expected, so nothing was written. Its current value is shown below; read the row again with amby db rows and decide whether to repeat the change.",
+                "В ячейке не то значение, которое вы ожидали, поэтому ничего не записано. Текущее значение показано ниже; прочитайте строку снова командой amby db rows и решите, повторять ли изменение.",
+            ),
+            "propertyExists" => (
+                "The database already has a field with that name.",
+                "В базе данных уже есть поле с таким именем.",
+            ),
+            "optionExists" => (
+                "The property already has an option with that name.",
+                "У свойства уже есть вариант с таким именем.",
+            ),
+            "itemNotFound" => (
+                "The section has no checklist item with that number. Items are counted from 1 within the section.",
+                "В разделе нет пункта чек-листа с таким номером. Пункты нумеруются с 1 внутри раздела.",
             ),
             "rowExists" => (
                 "A row with this title already exists. Work with that row, or add --duplicate to create another one:",
@@ -199,8 +251,8 @@ impl Error {
                 "Файл по этому пути уже существует.",
             ),
             "revisionConflict" => (
-                "The note changed during the operation. Read it again and retry.",
-                "Заметка изменилась во время операции. Прочитайте её снова и повторите попытку.",
+                "The item changed during the operation. Read it again and retry.",
+                "Объект изменился во время операции. Прочитайте его снова и повторите попытку.",
             ),
             "invalidEncoding" => (
                 "Input and note must be UTF-8.",
@@ -280,8 +332,8 @@ impl Error {
                 "Amby не подтвердил результат. Проверьте хранилище перед повтором команды.",
             ),
             "mutationConflict" => (
-                "The requested move or rename conflicts with the current vault paths.",
-                "Перенос или переименование конфликтует с текущими путями хранилища.",
+                "The requested change conflicts with an existing path in the vault.",
+                "Изменение конфликтует с существующим путём в хранилище.",
             ),
             "recoveryRequired" => (
                 "Vault recovery is required. Run amby recover.",
@@ -327,9 +379,25 @@ impl Error {
                 "The filter finds more than 200 notes. Narrow it.",
                 "Фильтр находит больше 200 заметок. Сузьте его.",
             ),
+            "notAnAttachment" => (
+                "A note is not an attachment. Read it with amby cat.",
+                "Заметка не является вложением. Прочитайте её командой amby cat.",
+            ),
             "attachmentTooLarge" => (
                 "The file is larger than the attachment limit.",
                 "Файл больше допустимого размера вложения.",
+            ),
+            "operationIdReused" => (
+                "This operation ID was used for a different request. Use a fresh ID.",
+                "Этот ID операции уже использован для другого запроса. Укажите новый ID.",
+            ),
+            "rolledBack" => (
+                "The operation failed and its changes were rolled back.",
+                "Операция завершилась ошибкой, её изменения отменены.",
+            ),
+            "textNotConfigured" => (
+                "This story has no text database configured.",
+                "У этой истории не настроена база текстовых страниц.",
             ),
             "moduleDisabled" => (
                 "This module is turned off in the workspace. Turn it on in Amby: Settings → Modules.",
@@ -350,6 +418,8 @@ struct Output {
     text: String,
     /// Non-zero when the command ran but some of its items failed.
     exit: u8,
+    /// Bytes written instead of `text` (an attachment that is not text), unless `--json`.
+    raw: Option<Vec<u8>>,
 }
 
 impl Output {
@@ -358,6 +428,7 @@ impl Output {
             data,
             text,
             exit: 0,
+            raw: None,
         }
     }
 }
@@ -381,6 +452,14 @@ fn choose_note(vault: &ReadVault, reference: &str) -> Result<IndexedNote, Error>
     if let Some(note) = notes
         .iter()
         .find(|note| relative(root, &note.path).is_ok_and(|path| path == target))
+    {
+        return Ok(note.clone());
+    }
+    // The same path without its `.md` (an exact path always wins, above).
+    let with_extension = format!("{target}.md");
+    if let Some(note) = notes
+        .iter()
+        .find(|note| relative(root, &note.path).is_ok_and(|path| path == with_extension))
     {
         return Ok(note.clone());
     }
@@ -499,6 +578,12 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
     if let Db(command) = command {
         return db::run(&root, command, options, ru);
     }
+    if let Modules(command) = command {
+        return modules::run(&root, command, options, ru);
+    }
+    if let Workshop(command) = command {
+        return workshop::run(&root, command, options, ru);
+    }
     if let History(command) = command {
         return history::run(&root, command, options, ru);
     }
@@ -555,6 +640,11 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             .clone()
             .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
         return Ok(Output::new(json!(result), text));
+    }
+    if let Section { note, heading } = &command {
+        if options.edits_section() {
+            return run_section_edit(&root, note, heading, options);
+        }
     }
     if let Patch(note) = command {
         let path = if visible_note(&root, &note.replace('\\', "/")).is_ok() {
@@ -691,14 +781,7 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
             return Ok(Output::new(json!({ "entries": entries }), text));
         }
         Recover => {
-            let recovered = busy::run::<_, Error>(
-                || structural::recover(&root),
-                || match request_desktop(&root, Action::Recover)? {
-                    Payload::Recovery(recovered) => Ok(recovered),
-                    _ => Err("desktopRequestInterrupted".into()),
-                },
-                false,
-            )?;
+            let recovered = recover_vault(&root)?;
             let text = match (ru, recovered) {
                 (true, true) => "Операция восстановлена.\n",
                 (false, true) => "Operation recovered.\n",
@@ -717,17 +800,79 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         },
         false,
     )?;
-    let mut text = format!(
-        "{} → {}\n",
-        stdout_field(&result.source),
-        stdout_field(&result.destination)
-    );
+    // An archived item is named by its path inside the archive: say where it really is.
+    let (from, to) = match &command {
+        Archive(_) => (
+            result.source.clone(),
+            format!(".amby/archive/{}", result.destination),
+        ),
+        Restore(_) => (
+            format!(".amby/archive/{}", result.source),
+            result.destination.clone(),
+        ),
+        _ => (result.source.clone(), result.destination.clone()),
+    };
+    let mut text = format!("{} → {}\n", stdout_field(&from), stdout_field(&to));
     text.extend(
         result
             .rewritten_paths
             .iter()
             .map(|path| format!("  {}\n", stdout_field(path))),
     );
+    Ok(Output::new(json!(result), text))
+}
+
+/// The vault-relative path of the note a command names: a path with or without `.md`, a title or
+/// an ID.
+fn note_path(root: &Path, note: &str) -> Result<String, Error> {
+    let note = note.replace('\\', "/");
+    if visible_note(root, &note).is_ok() {
+        return Ok(note);
+    }
+    Ok(relative(
+        root,
+        &choose_note(&ReadVault::open(root)?, &note)?.path,
+    )?)
+}
+
+/// `amby section NOTE HEADING` with `--append`, `--replace`, `--check` or `--uncheck`.
+fn run_section_edit(
+    root: &Path,
+    note: &str,
+    heading: &str,
+    options: &Options,
+) -> Result<Output, Error> {
+    use amby_core::note_section_edit::SectionEdit;
+    let path = note_path(root, note)?;
+    // The text is the value, or `-` for `--file` or stdin.
+    let text = match options.append.as_deref().or(options.replace.as_deref()) {
+        Some("-") => edit::read_input(options.file.as_deref())?,
+        Some(text) => text.to_owned(),
+        None => String::new(),
+    };
+    let section = if options.append.is_some() {
+        SectionEdit::Append(&text)
+    } else if options.replace.is_some() {
+        SectionEdit::Replace(&text)
+    } else {
+        SectionEdit::Items {
+            check: &options.check,
+            uncheck: &options.uncheck,
+        }
+    };
+    let edit = amby_core::note_edit::Edit::prepare_section(
+        root,
+        &path,
+        None,
+        heading,
+        options.occurrence,
+        &section,
+    )?;
+    let result = edit::finish(&edit, root, None, options.dry_run, false)?;
+    let text = result
+        .diff
+        .clone()
+        .unwrap_or_else(|| format!("{}\n", stdout_field(&result.path)));
     Ok(Output::new(json!(result), text))
 }
 
@@ -781,6 +926,19 @@ fn read_stdin_note() -> Result<Output, Error> {
     ))
 }
 
+/// Finishes an interrupted structural operation: under the vault's lease, or by asking the
+/// desktop that holds it. The one implementation of `amby recover` and of `recover_operations`.
+fn recover_vault(root: &Path) -> Result<bool, Error> {
+    busy::run::<_, Error>(
+        || structural::recover(root),
+        || match request_desktop(root, Action::Recover)? {
+            Payload::Recovery(recovered) => Ok(recovered),
+            _ => Err("desktopRequestInterrupted".into()),
+        },
+        false,
+    )
+}
+
 fn request_desktop(root: &Path, action: Action) -> Result<Payload, Error> {
     let profile = config::app_data()?;
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -802,6 +960,9 @@ fn request_desktop(root: &Path, action: Action) -> Result<Payload, Error> {
                 "mutationConflict" => "mutationConflict",
                 "operationTooLarge" => "operationTooLarge",
                 "recoveryRequired" => "recoveryRequired",
+                "presetMigrationRequired" => "presetMigrationRequired",
+                "moduleSettingsUnavailable" => "moduleSettingsUnavailable",
+                "unknownModule" => "unknownModule",
                 "vaultBusy" => "vaultBusy",
                 "vaultNotActive" => "vaultNotActive",
                 "desktopProtocolVersion" => "desktopProtocolVersion",
@@ -927,6 +1088,37 @@ fn run_read(command: Command, vault: &ReadVault, options: &Options) -> Result<Ou
                 info["attachments"]["missing"],
             );
             Ok(Output::new(info, text))
+        }
+        Command::AttachmentRead(path) => {
+            let read = vault_tools::attachments::read(root, &path)?;
+            let data = json!({
+                "path": read.path, "mimeType": read.mime_type, "size": read.size, "kind": read.kind,
+                "data": base64::engine::general_purpose::STANDARD.encode(&read.bytes)
+            });
+            // Text is shown as text. Another file is written as it is where it cannot hurt a
+            // terminal (a file, a pipe, `--raw`) and described where it could.
+            let text = std::str::from_utf8(&read.bytes)
+                .ok()
+                .filter(|text| !read.image && !text.contains('\0'))
+                .map(str::to_owned);
+            if let Some(text) = text {
+                return Ok(Output::new(data, text));
+            }
+            let output = if options.raw || !terminal_field::stdout_is_terminal() {
+                let mut output = Output::new(data, String::new());
+                output.raw = Some(read.bytes);
+                output
+            } else {
+                let text = format!(
+                    "{}\t{}\t{}\t{}\n",
+                    stdout_field(&read.path),
+                    read.mime_type,
+                    read.size,
+                    read.kind
+                );
+                Output::new(data, text)
+            };
+            Ok(output)
         }
         Command::Attachments(reference) => {
             let note = choose_note(vault, &reference)?;
@@ -1073,9 +1265,14 @@ fn known_code(code: &str) -> &'static str {
         "invalidDatabase",
         "operationIdReused",
         "rolledBack",
+        "textNotConfigured",
         "unreadableValue",
         "unwritableProperty",
         "statusRequired",
+        "propertyExists",
+        "optionExists",
+        "invalidTitle",
+        "itemNotFound",
     ];
     CODES
         .iter()
@@ -1257,6 +1454,17 @@ fn print_detail(err: &mut impl Write, error: &Error, ru: bool) {
             stderr_field(property.unwrap_or_default())
         );
     }
+    if let Some(characters) = list("characters") {
+        let _ = writeln!(
+            err,
+            "  {}: {characters}",
+            if ru {
+                "Недопустимые символы"
+            } else {
+                "Not allowed"
+            }
+        );
+    }
     if let Some(names) = list("properties") {
         let _ = writeln!(
             err,
@@ -1409,6 +1617,8 @@ fn main() -> ExitCode {
                     &mut out,
                     json!({ "schemaVersion": 1, "ok": true, "data": reply.data }),
                 )
+            } else if let Some(raw) = &reply.raw {
+                out.write_all(raw)
             } else if is_view {
                 let tty_out =
                     out.is_terminal() && env::var_os("TERM").is_none_or(|value| value != "dumb");

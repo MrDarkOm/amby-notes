@@ -95,4 +95,34 @@ describe("mergeMissingButtons", () => {
     const without = mergeMissingButtons(saved, custom, ["tags", "graph"])
     expect(without.map((button) => button.defId)).not.toContain("daily")
   })
+
+  it("does not show the saved button of a module that is off", () => {
+    const withWorkshop = [...saved, { defId: "creative", side: "left" as const, order: 5 }]
+    const off = mergeMissingButtons(withWorkshop, custom, ["tags", "graph", "daily"])
+    expect(off.map((button) => button.defId)).not.toContain("creative")
+    const on = mergeMissingButtons(withWorkshop, custom, ["tags", "graph", "daily", "creative"])
+    expect(on.find((button) => button.defId === "creative")).toEqual(withWorkshop[3])
+  })
+})
+
+describe("the workshop's buttons", () => {
+  it("both belong to the creative module and go with it", () => {
+    const mod = findModule("creative")
+    expect(mod?.actions).toContain("creative")
+    expect(mod?.panels).toContain("creativeTree")
+    const base = [{ defId: "files", side: "left" as const, order: 0 }]
+    const on = mergeMissingButtons(base, STANDARD_PRESET, [
+      ...STANDARD_PRESET.activeModules,
+      "creative",
+    ])
+    const ids = on.map((button) => button.defId)
+    expect(ids).toContain("creative")
+    expect(ids).toContain("creativeTree")
+    expect(on.find((b) => b.defId === "creativeTree")?.side).toBe(
+      on.find((b) => b.defId === "creative")?.side,
+    )
+    const off = mergeMissingButtons(on, STANDARD_PRESET, STANDARD_PRESET.activeModules)
+    expect(off.map((button) => button.defId)).not.toContain("creative")
+    expect(off.map((button) => button.defId)).not.toContain("creativeTree")
+  })
 })

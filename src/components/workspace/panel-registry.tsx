@@ -10,6 +10,7 @@ import type {
 import type { AttachableLayer, NodeLayers } from "./tree/tree-types"
 import type { SettingsNavigationTarget } from "./settings-navigation"
 import type { DeleteModePref } from "./app-config"
+import type { TabTarget } from "./use-tabs-store"
 
 export type Side = "left" | "right"
 
@@ -24,7 +25,7 @@ export type PanelId =
   | "history"
   | "links"
   | "ai"
-  | "creative"
+  | "creativeTree"
 
 export interface AttachmentItem {
   id: string
@@ -141,7 +142,13 @@ export interface PanelRenderProps {
   sketchEnabled?: boolean
   /** Shows the bookmarks block above the file tree. */
   favoritesEnabled?: boolean
+  /** Whether the creative workshop is on: the file panel offers its button, if the workshop is placed there. */
+  creativeEnabled?: boolean
   onOpenDatabase?: (databaseId: string, title: string, inNewTab?: boolean) => void
+  /** Opens any tab target through the workspace tab strip. */
+  onOpenTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+  /** Re-reads the file tree and databases after a plugin-originated write. */
+  onRefreshWorkspace?: () => Promise<void>
   /** Opens a creative project's page, optionally on one of its sections. */
   onOpenCreativeProject?: (projectId: string, sectionId?: string) => void
   /** Re-reads the file tree and databases after a project or section was written. */
@@ -188,6 +195,12 @@ export interface ActionContext {
   openHelp?: () => void
   /** Daily notes: opens today's note, creating it when missing. */
   openDailyNote?: () => void
+  /** Activates a dock panel on whichever side holds it. */
+  activatePanel?: (panelId: PanelId) => void
+  /** Opens a tab target through the workspace tab strip. */
+  openTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+  /** Creative workshop: opens the workshop's desk; with none yet, shows the workshop where it lives. */
+  openWorkshop?: () => void
 }
 
 export interface PanelDef {
@@ -195,6 +208,12 @@ export interface PanelDef {
   labelKey: string
   icon: React.ComponentType<{ className?: string }>
   kind: "view"
+  /** Legacy panel IDs in saved layouts that migrate to this panel when visible. */
+  legacyIds?: readonly string[]
+  /** Whether this panel currently appears in the dock (defaults to true). */
+  isDockVisible?: () => boolean
+  /** Optional subscription fired when `isDockVisible()` changes. */
+  subscribeVisibility?: (listener: () => void) => () => void
   render: (props: PanelRenderProps) => React.ReactNode
 }
 

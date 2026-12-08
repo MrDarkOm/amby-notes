@@ -12,7 +12,9 @@ mod mcp_clients;
 pub mod package_manager;
 mod page_info;
 mod path_grants;
+mod plugin_zip;
 mod shadow_check;
+mod start_over;
 mod state;
 pub mod sync;
 mod system_open;
@@ -94,6 +96,42 @@ fn remember_window_dropped_paths<R: tauri::Runtime>(
 /// Single source of truth for the command set — drives both the runtime
 /// invoke handler and the generated TypeScript bindings (so the frontend IPC
 /// types can't drift from the Rust signatures).
+// A single expansion embeds the macOS debug Info.plist once, including in harness builds.
+fn desktop_context() -> tauri::Context<tauri::Wry> {
+    tauri::generate_context!()
+}
+
+/// Register the same profile-scoped services in the desktop app and both native harnesses.
+pub(crate) fn manage_profile_services(app: &tauri::App) -> Result<(), String> {
+    use std::sync::Arc;
+    use tauri::Manager;
+
+    let (root, isolated) = app_data::app_root_with_isolation(app.handle())?;
+    app.manage(credentials::AiCredentials::for_profile(isolated));
+
+    // Pre-sync copies of vaults live in app data, never beside a vault.
+    sync::backup::set_home(root.join("backups"));
+    let secrets = sync::secrets::for_profile(isolated, || {
+        sync::secrets::BundledSecrets::new(sync::secrets::KeyringStore)
+    });
+    let connection: Arc<dyn sync::connection::ConnectionStore> = Arc::new(
+        sync::connection::FileConnectionStore::new(root.join(sync::connection::CONNECTION_FILE)),
+    );
+    app.manage(sync::service::SyncService::new(
+        secrets.clone(),
+        connection.clone(),
+    ));
+    let batch = app.state::<WatcherState>().batch.clone();
+    app.manage(sync::runtime::SyncRuntime::new(
+        secrets,
+        connection,
+        tauri::async_runtime::handle().inner().clone(),
+        sync::session::Schedule::production(),
+        Arc::new(sync::app_hooks::AppHooks::new(app.handle().clone(), batch)),
+    ));
+    Ok(())
+}
+
 fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![
         updater::app_release_version,
@@ -292,6 +330,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::mcp_clients::mcp_clients_status,
         commands::mcp_clients::mcp_client_connect,
         commands::mcp_clients::mcp_client_disconnect,
+        commands::start_over::start_over,
         commands::external::fetch_page_info,
         commands::assets::import_asset,
         commands::assets::import_asset_bytes,
@@ -304,6 +343,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         app_data::compare_write_app_data,
         app_data::read_vault_meta,
         app_data::write_vault_meta,
+        app_data::compare_write_workspace_config,
         app_data::delete_vault_meta,
         credentials::store_ai_credential,
         credentials::delete_ai_credential,
@@ -357,6 +397,15 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::modules::uninstall_module_package,
         commands::modules::list_installed_module_packages,
         commands::modules::get_module_entry_path,
+        commands::modules::read_verified_official_module,
+        commands::modules::pick_plugin_package_file,
+        commands::modules::inspect_community_plugin_file,
+        commands::modules::install_community_plugin_file,
+        commands::modules::install_community_plugin_from_github,
+        commands::modules::read_community_module,
+        commands::modules::fetch_plugin_registry,
+        commands::modules::fetch_plugin_manifest,
+        commands::modules::fetch_plugin_versions,
         commands::modules::verify_module_signature,
         commands::debug::open_log_folder,
         commands::debug::toggle_devtools,
@@ -433,38 +482,7 @@ pub fn run() {
                 Err(_) => debug.set_file_error("AppDataUnavailable"),
             }
 
-            {
-                // Encrypted sync (stage Э4): the key store holds AK and the token, the app data
-                // holds the address and the name (docs/sync-plan.md, Р5).
-                use tauri::Manager;
-                let root = app_data::app_root(app.handle())?;
-                // Pre-sync copies of vaults live here, never beside a vault.
-                sync::backup::set_home(root.join("backups"));
-                let secrets: std::sync::Arc<dyn sync::secrets::SecretStore> = std::sync::Arc::new(
-                    sync::secrets::BundledSecrets::new(sync::secrets::KeyringStore),
-                );
-                let connection: std::sync::Arc<dyn sync::connection::ConnectionStore> =
-                    std::sync::Arc::new(sync::connection::FileConnectionStore::new(
-                        root.join(sync::connection::CONNECTION_FILE),
-                    ));
-                app.manage(sync::service::SyncService::new(
-                    secrets.clone(),
-                    connection.clone(),
-                ));
-                // The sync of the open vault (stage Э4): the engine, its session and the hooks
-                // that tell the windows.
-                let batch = app.state::<WatcherState>().batch.clone();
-                app.manage(sync::runtime::SyncRuntime::new(
-                    secrets,
-                    connection,
-                    tauri::async_runtime::handle().inner().clone(),
-                    sync::session::Schedule::production(),
-                    std::sync::Arc::new(sync::app_hooks::AppHooks::new(
-                        app.handle().clone(),
-                        batch,
-                    )),
-                ));
-            }
+            manage_profile_services(app)?;
 
             cli_structural::start(app.handle());
 
@@ -487,7 +505,7 @@ pub fn run() {
             app.set_menu(app_menu(app.handle())?)?;
             show_and_focus_main_window(app.handle())
         })
-        .build(tauri::generate_context!());
+        .build(desktop_context());
 
     let app = match result {
         Ok(app) => app,

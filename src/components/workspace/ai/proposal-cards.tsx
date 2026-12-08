@@ -2,7 +2,16 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Archive, FilePlus2, FilePen, FileText, FolderInput, Pencil, Trash2 } from "lucide-react"
+import {
+  Archive,
+  FilePlus2,
+  FilePen,
+  FileText,
+  FolderInput,
+  Pencil,
+  Trash2,
+  Wrench,
+} from "lucide-react"
 import { aiProposalAction, ProposalError, type ProposalAction } from "@/lib/ai"
 import { cn } from "@/lib/utils"
 import { NoticeLine } from "../notices/notice-line"
@@ -120,7 +129,9 @@ function Card({
     }
     return false
   })
-  const structural = isStructuralKind(card.kind)
+  // A change by a shared tool lists the files it touches, as a structural one does.
+  const generic = card.kind === "tool"
+  const structural = isStructuralKind(card.kind) || generic
   const run = async (action: ProposalAction) => {
     setBusy(true)
     setFailure(null)
@@ -171,7 +182,9 @@ function Card({
               ? Archive
               : card.kind === "delete"
                 ? Trash2
-                : FilePen
+                : generic
+                  ? Wrench
+                  : FilePen
   const button =
     "rounded-md border border-border px-2 py-0.5 text-xs hover:bg-accent disabled:opacity-40"
   return (
@@ -185,7 +198,9 @@ function Card({
           {fileName(card.path)}
         </span>
         <span className="ml-auto shrink-0 text-muted-foreground">
-          {t(`ai.proposal.kind.${card.kind}`, { defaultValue: card.kind })}
+          {generic
+            ? t(`ai.proposal.tools.${card.tool}`, { defaultValue: card.tool.replace(/_/g, " ") })
+            : t(`ai.proposal.kind.${card.kind}`, { defaultValue: card.kind })}
         </span>
       </div>
       {(card.state === "pending" || card.state === "applied") && <DiffView diff={card.diff} />}
@@ -193,11 +208,16 @@ function Card({
         <p className="text-muted-foreground">{t("ai.proposal.truncated")}</p>
       )}
       {(card.state === "pending" || card.state === "applied") && <AffectedList card={card} />}
-      {card.state === "pending" && card.kind === "delete" && (
-        <p role="note" className="text-muted-foreground">
-          {t(archiveDeletes ? "ai.proposal.deleteWarningArchive" : "ai.proposal.deleteWarning")}
-        </p>
-      )}
+      {card.state === "pending" &&
+        (card.kind === "delete" || card.tool === "delete_database_row") && (
+          <p role="note" className="text-muted-foreground">
+            {t(
+              archiveDeletes && card.kind === "delete"
+                ? "ai.proposal.deleteWarningArchive"
+                : "ai.proposal.deleteWarning",
+            )}
+          </p>
+        )}
       {card.state === "pending" && unsaved && (
         <p role="status" className="text-muted-foreground">
           {t("ai.proposal.waitForSave")}
@@ -235,9 +255,13 @@ function Card({
                     ? "ai.proposal.state.appliedRow"
                     : card.kind === "setDatabaseValue"
                       ? "ai.proposal.state.appliedCell"
-                      : structural
-                        ? "ai.proposal.state.appliedStructural"
-                        : "ai.proposal.state.applied",
+                      : generic
+                        ? card.canUndo
+                          ? "ai.proposal.state.applied"
+                          : "ai.proposal.state.appliedTool"
+                        : structural
+                          ? "ai.proposal.state.appliedStructural"
+                          : "ai.proposal.state.applied",
               )}
             </span>
             {card.canUndo && (

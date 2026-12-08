@@ -10,8 +10,9 @@
       {
         "label": "main",
         "title": "Amby",
-        "width": 1280,
-        "height": 800,
+        "width": 720,
+        "height": 560,
+        "center": true,
         "decorations": true,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,

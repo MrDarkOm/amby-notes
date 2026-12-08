@@ -53,6 +53,8 @@ await run(process.execPath, [
   "tests/native/vite.task-board-ui.config.ts",
 ])
 await copyFile(path.join(dist, "tests/native/task-board-ui.html"), path.join(dist, "index.html"))
+// The step "cli-set" runs target/debug/amby; `cargo run` below builds only the application.
+await run("cargo", ["build", "--locked", "-p", "amby-cli"])
 
 const app = spawn(
   "cargo",
@@ -150,9 +152,11 @@ while (!finished && Date.now() < deadline) {
       names.status,
       names.review,
     ])
-    console.log(`amby db set: exit ${result.status} ${result.stdout.trim().slice(0, 200)}`)
+    console.log(`amby db set: exit ${result.status} ${(result.stdout ?? "").trim().slice(0, 200)}`)
     if (result.status !== 0) {
-      failure = `the command line refused: ${result.stdout} ${result.stderr}`
+      failure = result.error
+        ? `the command line did not start: ${result.error.message}`
+        : `the command line refused: ${result.stdout} ${result.stderr}`
       break
     }
   }

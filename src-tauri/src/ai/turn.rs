@@ -9,7 +9,7 @@ use tauri::Emitter;
 
 use super::chats::{ChatSource, ChatStep};
 use super::provider_stream::{StreamDecoder, ToolCall};
-use super::tools::{panel_mcp_definitions_with as mcp_tools, ToolBudget, ToolScope, Writes};
+use super::tools::{panel_tool_definitions, ToolBudget, ToolScope, Writes};
 use super::{AiChatError, AiConfig, AiErrorCode, AiMessage, AiStreamState, StreamGuard};
 use crate::vault_context::VaultContext;
 
@@ -95,8 +95,14 @@ fn check(
     }
 }
 
-fn definitions(search: bool, writes: Writes, anthropic: bool) -> Vec<Value> {
-    mcp_tools(search, writes)
+/// The tools of a turn for the vault `root` (its enabled modules decide which exist).
+fn definitions_in(
+    root: Option<&std::path::Path>,
+    search: bool,
+    writes: Writes,
+    anthropic: bool,
+) -> Vec<Value> {
+    panel_tool_definitions(root, search, writes)
         .into_iter()
         .map(|tool| {
             let (name, description, schema) = (&tool["name"], &tool["description"], &tool["inputSchema"]);
@@ -107,6 +113,23 @@ fn definitions(search: bool, writes: Writes, anthropic: bool) -> Vec<Value> {
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+fn definitions(search: bool, writes: Writes, anthropic: bool) -> Vec<Value> {
+    definitions_in(None, search, writes, anthropic)
+}
+
+#[cfg(test)]
+fn mcp_tools(search: bool, writes: Writes) -> Vec<Value> {
+    panel_tool_definitions(None, search, writes)
+}
+
+/// The root of the vault a turn belongs to, while that activation is the open one.
+fn turn_root(context: &VaultContext, generation: u64) -> Option<std::path::PathBuf> {
+    let active = context.conn.lock().ok()?;
+    let active = active.as_ref()?;
+    (active.generation == generation).then(|| active.root.clone())
 }
 
 fn proposal_sink(app: &tauri::AppHandle, generation: u64) -> ProposalSink {
@@ -156,6 +179,7 @@ fn request_body(
     tools: bool,
     search: bool,
     writes: Writes,
+    root: Option<&std::path::Path>,
 ) -> Value {
     let anthropic = config.provider == "anthropic";
     let mut body = json!({"model": config.model, "messages": messages, "stream": true});
@@ -173,7 +197,7 @@ fn request_body(
         }
     }
     if tools {
-        body["tools"] = json!(definitions(search, writes, anthropic));
+        body["tools"] = json!(definitions_in(root, search, writes, anthropic));
     }
     body
 }
@@ -291,7 +315,16 @@ async fn provider_round(
         }
         _ => return Err("invalidConfiguration"),
     };
-    let body = request_body(config, messages, system, tools, search, writes);
+    let root = turn_root(context, generation);
+    let body = request_body(
+        config,
+        messages,
+        system,
+        tools,
+        search,
+        writes,
+        root.as_deref(),
+    );
     let mut response = None;
     for (index, url) in urls.iter().enumerate() {
         let mut request = turn_client().post(url.clone()).json(&body);
@@ -573,7 +606,10 @@ struct VaultToolHost {
 
 impl super::codex::mcp::ToolHost for VaultToolHost {
     fn tools(&self) -> Vec<Value> {
-        mcp_tools(self.search, self.scope.writes)
+        use tauri::Manager;
+        let context = self.app.state::<VaultContext>();
+        let root = turn_root(&context, self.generation);
+        panel_tool_definitions(root.as_deref(), self.search, self.scope.writes)
     }
 
     fn call(&self, name: &str, arguments: &Value) -> Value {
@@ -746,24 +782,19 @@ pub async fn ai_run_turn(
     app: tauri::AppHandle,
     context: tauri::State<'_, VaultContext>,
     state: tauri::State<'_, AiStreamState>,
+    credentials: tauri::State<'_, crate::credentials::AiCredentials>,
     mut request: AiTurnRequest,
 ) -> Result<AiTurnResult, AiChatError> {
     let provider = request.config.provider.clone();
     let fail = |code| error(&provider, code);
     let root = crate::app_data::app_root(&app).map_err(|_| fail(AiErrorCode::RequestFailed))?;
-    let captured_key = super::connections::capture_selected_credential(
+    request.config.api_key = super::connections::capture_selected_credential(
         &root,
+        &credentials,
         &request.config,
         request.supports_tools,
     )
     .map_err(|_| fail(AiErrorCode::InvalidConfiguration))?;
-    request.config.api_key = if !super::is_cli_provider(&request.config.provider)
-        && request.config.credential_id.is_some()
-    {
-        Some(captured_key.unwrap_or_default())
-    } else {
-        captured_key
-    };
     if request.stream_id.len() > 128
         || request.stream_id.is_empty()
         || request.messages.len() > super::MAX_MESSAGES_COUNT
@@ -1124,29 +1155,38 @@ mod tests {
                 .map(|tool| tool["name"].as_str().unwrap().to_owned())
                 .collect::<Vec<_>>()
         };
-        let notes = [
+        // The reads come from the shared tool set, not from a list kept here.
+        let context_reads = [
             "read_note",
             "get_links",
+            "get_properties",
             "get_outline",
             "read_section",
-            "get_properties",
-            "get_note_info",
             "list_versions",
             "read_version",
+            "get_note_info",
+            "list_attachments",
+            "list_modules",
             "read_database",
+            "read_database_guide",
             "query_database",
         ];
-        assert_eq!(names(false), notes);
-        let mut all = vec![
-            "read_note",
-            "get_links",
+        assert_eq!(names(false), context_reads);
+        let wide = names(true);
+        for name in [
             "search_notes",
             "list_folder",
             "list_tags",
-        ];
-        all.extend(&notes[2..]);
-        all.push("list_databases");
-        assert_eq!(names(true), all);
+            "list_databases",
+            "find_orphans",
+        ] {
+            assert!(wide.iter().any(|offered| offered == name), "{name}");
+        }
+        assert!(!wide.iter().any(|offered| offered == "open_in_amby"));
+        assert_eq!(
+            wide.len(),
+            amby_core::tool_set::read_definitions().len() - 1
+        );
     }
 
     #[test]

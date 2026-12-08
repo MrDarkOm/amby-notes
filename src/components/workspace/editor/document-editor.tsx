@@ -5,6 +5,8 @@ import * as React from "react"
 
 import type { EditorHandle } from "../tiptap/constants"
 import type { MarkdownSelection } from "../tiptap/markdown-selection"
+import type { EmptyTabActionContext } from "@/lib/modules/host"
+import type { TabTarget } from "../use-tabs-store"
 import type { HeaderTab } from "../header-tabs"
 import { CLOSE_BLOCK_MENUS_EVENT, CLOSE_EDITOR_MENUS_EVENT } from "../tiptap/floating-menu-events"
 import type { TreeItem } from "../sidebar-tree"
@@ -71,6 +73,8 @@ export interface DocumentEditorProps {
   onNewCanvas?: () => void
   onNewSketch?: () => void
   onQuickOpen?: () => void
+  /** Context handed to plugin-contributed empty-tab actions. */
+  emptyTabActionContext?: EmptyTabActionContext
   /** Creative actions the empty tab offers; absent while the creative module is off. */
   creativeActions?: {
     onNewStory: () => void
@@ -131,6 +135,7 @@ export interface DocumentEditorProps {
   editorFrame?: React.ComponentType<EditorFrameProps>
   /** The module's path for a note in the header, in place of its folders (the workshop's). */
   noteTrail?: React.ComponentType<NoteTrailProps>
+  onOpenTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   onOpenWorkshopPage?: (projectId: string, sectionId?: string) => void
   editorSurfaceOwner?: EditorSurface
   /** Optional content rendered directly below the document title inside the scroll canvas (e.g. database peek properties). */
@@ -172,6 +177,7 @@ export function DocumentEditor({
   onNewCanvas,
   onNewSketch,
   onQuickOpen,
+  emptyTabActionContext,
   creativeActions,
   onOpenVault,
   onTagClick,
@@ -225,6 +231,7 @@ export function DocumentEditor({
   databaseBody,
   editorFrame,
   noteTrail,
+  onOpenTab,
   onOpenWorkshopPage,
   editorSurfaceOwner = "document",
   afterTitle,
@@ -434,6 +441,7 @@ export function DocumentEditor({
   const headerElement = (
     <DocumentHeader
       NoteTrail={noteTrail}
+      onOpenTab={onOpenTab}
       onOpenWorkshopPage={onOpenWorkshopPage}
       hasDocument={Boolean(document)}
       docId={document?.id}
@@ -542,6 +550,7 @@ export function DocumentEditor({
           onNewDatabase={databasesEnabled ? onNewDatabase : undefined}
           onNewCanvas={canvasEnabled ? onNewCanvas : undefined}
           onNewSketch={sketchEnabled ? onNewSketch : undefined}
+          pluginActionContext={emptyTabActionContext}
           creative={creativeActions}
           onQuickOpen={onQuickOpen}
           onOpenVault={onOpenVault}

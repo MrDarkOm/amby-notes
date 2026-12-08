@@ -19,9 +19,21 @@ import {
   WORKSPACES_SCHEMA_VERSION,
   SETTINGS_SAVE_ERROR_EVENT,
   normalizeAppPreferences,
+  systemLanguage,
+  DEFAULT_PREFS,
 } from "./app-config"
-import { readGlobalSettingsResult } from "@/lib/storage"
+import {
+  BUILTIN_MODULE_IDS,
+  MODULES_REGISTRY_FILE,
+  STANDARD_MODULES,
+  toShortModuleId,
+  WRITER_MODULES,
+} from "@/lib/modules"
+import * as devCreativeSource from "@/lib/modules/host/dev-creative-source"
+import * as pluginControls from "@/lib/modules/package-manager/controls"
+import { readGlobalSettingsResult, settingsRepository } from "@/lib/storage"
 import { projectAiConnections } from "./ai/connections"
+import { SUPPORTED_LANGUAGES } from "@/lib/i18n"
 
 describe("app-config & settings storage resilience (WP-19)", () => {
   const store = new Map<string, string>()
@@ -90,6 +102,24 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     const session = await loadSession("/test/vault")
     expect(session.schemaVersion).toBe(SESSION_SCHEMA_VERSION)
     expect(session.tabs).toEqual([])
+  })
+
+  it.each([
+    "light",
+    "dark",
+    "system",
+    "catppuccin-light",
+    "catppuccin",
+    "catppuccin:system",
+    "gruvbox-light",
+    "gruvbox",
+    "gruvbox:system",
+  ])("keeps the saved theme ID %s in global and vault settings", async (theme) => {
+    await saveSettingsPatch({ prefs: { ...DEFAULT_PREFS, theme } })
+    await saveWorkspaceConfigPatch({ theme })
+
+    expect((await loadSettings()).prefs.theme).toBe(theme)
+    expect((await loadWorkspaceConfig()).theme).toBe(theme)
   })
 
   it("reads the font size in percent, from the earlier three sizes when it is missing", async () => {
@@ -602,5 +632,265 @@ describe("editor.notePages", () => {
     expect(normalizeAppPreferences({ editor: { notePages: "h2" } }).editor.notePages).toBe(
       "flagged",
     )
+  })
+})
+
+describe("the first launch and new vaults", () => {
+  const store = new Map<string, string>()
+  // The browser adapter has one vault. Scope its metadata to simulate switching vaults
+  // while keeping the same global settings.
+  let vault: string
+  const keyFor = (key: string) => (key.startsWith("amby:vmeta:") ? vault + ":" + key : key)
+  const workspaceKey = () => keyFor("amby:vmeta:" + WORKSPACE_FILE)
+
+  beforeEach(() => {
+    vault = "/first"
+    store.clear()
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(keyFor(key)) ?? null,
+      setItem: (key: string, value: string) => store.set(keyFor(key), value),
+      removeItem: (key: string) => store.delete(keyFor(key)),
+      key: (index: number) => [...store.keys()][index] ?? null,
+      get length() {
+        return store.size
+      },
+      clear: () => store.clear(),
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("shows the welcome wizard on a fresh install only", async () => {
+    expect((await loadSettings()).prefs.onboarding.completed).toBe(false)
+    // Settings written by a build before the wizard: that person is not new.
+    store.set("amby:g:" + SETTINGS_FILE, JSON.stringify({ prefs: { theme: "light" } }))
+    expect((await loadSettings()).prefs.onboarding).toEqual({
+      completed: true,
+      starter: "standard",
+      syncOfferPending: false,
+    })
+    expect(
+      normalizeAppPreferences({ onboarding: { completed: false, starter: "writer" } }).onboarding,
+    ).toMatchObject({ completed: false, starter: "writer" })
+    expect(normalizeAppPreferences({ onboarding: { starter: "other" } }).onboarding.starter).toBe(
+      "standard",
+    )
+  })
+
+  it.each([
+    ["writer", WRITER_MODULES, "custom"],
+    ["minimal", [], "minimal"],
+    ["standard", STANDARD_MODULES, "standard"],
+    [undefined, STANDARD_MODULES, "standard"],
+  ])("seeds each new vault from %s", async (starter, modules, profile) => {
+    store.set(
+      "amby:g:" + SETTINGS_FILE,
+      JSON.stringify({
+        prefs: { onboarding: { completed: true, starter } },
+      }),
+    )
+    for (vault of ["/first", "/second"]) {
+      expect(store.has(workspaceKey())).toBe(false)
+      const config = await loadWorkspaceConfig()
+      expect(config).toMatchObject({
+        presetMigrationVersion: 1,
+        profile: { id: profile },
+        enabledModules: modules,
+        layout: { activeModules: modules },
+      })
+      const [own] = config.customPresets
+      expect(config.customPresets).toHaveLength(1)
+      expect(own).toMatchObject({
+        builtin: false,
+        locked: false,
+        activeModules: modules.map(toShortModuleId),
+        layout: [],
+      })
+      expect(config.layout.activePresetId).toBe(own.id)
+      const saved = JSON.parse(store.get(workspaceKey())!)
+      expect(saved.profile.snapshot.modules).toEqual(modules)
+      expect(saved.profile.snapshot).not.toHaveProperty("signature")
+      expect(await loadWorkspaceConfig()).toMatchObject({
+        customPresets: [own],
+        enabledModules: modules,
+        layout: config.layout,
+      })
+    }
+  })
+
+  it("ignores a legacy signature on read and drops it only when replacing the snapshot", async () => {
+    const snapshot = {
+      version: "1.0.0",
+      catalogRevision: "2026-11-21",
+      appliedAt: "2026-11-21T00:00:00.000Z",
+      modules: ["amby.tags"],
+      futureSnapshot: { keep: true },
+    }
+    const signature = {
+      keyId: "amby-official-2026-11",
+      sig: "ed25519:6c9bf88d5e87a2d9c0e2a3456789abcdef0123456789abcdef0123456789abcdef",
+    }
+    const profile = {
+      id: "standard",
+      catalogRevision: snapshot.catalogRevision,
+      snapshot,
+      futureProfile: true,
+    } as const
+    const workspace = {
+      presetMigrationVersion: 1,
+      enabledModules: snapshot.modules,
+      futureWorkspace: true,
+      profile,
+    }
+    store.set(workspaceKey(), JSON.stringify(workspace))
+    const unsigned = await loadWorkspaceConfig()
+    const legacy = JSON.stringify({
+      ...workspace,
+      profile: { ...profile, snapshot: { ...snapshot, signature } },
+    })
+    store.set(workspaceKey(), legacy)
+    expect(await loadWorkspaceConfig()).toEqual(unsigned)
+    expect(unsigned.profile).toEqual({ id: "standard", catalogRevision: snapshot.catalogRevision })
+    expect(unsigned.enabledModules).toEqual(["amby.tags"])
+    expect(store.get(workspaceKey())).toBe(legacy)
+
+    await saveWorkspaceConfigPatch({ theme: "light" })
+    expect(JSON.parse(store.get(workspaceKey())!).profile.snapshot).toEqual({
+      ...snapshot,
+      signature,
+    })
+
+    const replacement = {
+      version: snapshot.version,
+      catalogRevision: snapshot.catalogRevision,
+      appliedAt: "2026-11-22T00:00:00.000Z",
+      modules: snapshot.modules,
+    }
+    await saveWorkspaceConfigPatch({ profile: { id: "standard", snapshot: replacement } })
+    const saved = JSON.parse(store.get(workspaceKey())!)
+    expect(saved).toMatchObject({ ...workspace, theme: "light", profile: { futureProfile: true } })
+    expect(saved.profile.snapshot).toEqual({ ...snapshot, ...replacement })
+  })
+
+  it("uses the wizard choice when opening starts before its settings save completes", async () => {
+    const save = saveSettingsPatch({
+      prefs: {
+        ...DEFAULT_PREFS,
+        onboarding: { completed: true, starter: "writer", syncOfferPending: false },
+      },
+    })
+    const [config] = await Promise.all([loadWorkspaceConfig(), save])
+    expect(config.enabledModules).toEqual(WRITER_MODULES)
+  })
+
+  it("keeps the existing preset when another writer initializes the vault first", async () => {
+    const existing = {
+      layout: { activePresetId: "existing" },
+      customPresets: [{ id: "existing", activeModules: ["tags"], layout: [] }],
+      enabledModules: ["amby.tags"],
+      presetMigrationVersion: 1,
+    }
+    const original = JSON.stringify(existing)
+    const compareWrite = settingsRepository.compareWriteWorkspaceConfig.bind(settingsRepository)
+    const write = vi
+      .spyOn(settingsRepository, "compareWriteWorkspaceConfig")
+      .mockImplementationOnce((expected, config, generation) => {
+        store.set(workspaceKey(), original)
+        return compareWrite(expected, config, generation)
+      })
+    try {
+      expect(await loadWorkspaceConfig()).toMatchObject(existing)
+      expect(store.get(workspaceKey())).toBe(original)
+    } finally {
+      write.mockRestore()
+    }
+  })
+
+  it.each([
+    {
+      layout: { activePresetId: "mine" },
+      customPresets: [{ id: "mine", activeModules: ["tags"], layout: [] }],
+      enabledModules: ["amby.tags"],
+      presetMigrationVersion: 1,
+    },
+    { layout: { activePresetId: "standard" }, customPresets: [] },
+  ])("leaves an existing workspace to its own preset or migration", async (existing) => {
+    store.set(
+      "amby:g:" + SETTINGS_FILE,
+      JSON.stringify({
+        prefs: { onboarding: { completed: true, starter: "minimal" } },
+      }),
+    )
+    const original = JSON.stringify({ ...existing, unknown: true }, null, 2)
+    store.set(workspaceKey(), original)
+    expect(await loadWorkspaceConfig()).toMatchObject(existing)
+    expect(store.get(workspaceKey())).toBe(original)
+  })
+
+  it("registers Creative Workshop from the local dev checkout when seeding a Writer vault in dev mode, but not in packaged mode", async () => {
+    store.set(
+      "amby:g:" + SETTINGS_FILE,
+      JSON.stringify({
+        prefs: { onboarding: { completed: true, starter: "writer" } },
+      }),
+    )
+    const devDef = {
+      manifest: {
+        formatVersion: 1,
+        id: "amby.creative",
+        name: "Creative Studio",
+        version: "0.1.10",
+        publisher: "Amby",
+        kind: "official" as const,
+        apiVersion: 1,
+        minAppVersion: "0.1.10",
+        permissions: [],
+      },
+      activate: () => {},
+    }
+
+    // 1. Packaged build: Writer keeps amby.creative in workspace.json, never registers bundled source.
+    vi.spyOn(pluginControls, "isPackagedPluginInstall").mockReturnValue(true)
+    const devSpy = vi
+      .spyOn(devCreativeSource, "loadDevCreativeModuleDefinition")
+      .mockResolvedValue(devDef)
+    vault = "/writer-packaged"
+    const packagedConfig = await loadWorkspaceConfig()
+    expect(packagedConfig.enabledModules).toEqual(WRITER_MODULES)
+    expect(packagedConfig.customPresets[0].activeModules).toContain("creative")
+    expect(devSpy).not.toHaveBeenCalled()
+    expect(store.has("amby:g:" + MODULES_REGISTRY_FILE)).toBe(false)
+
+    // 2. Dev build with local checkout: registers amby.creative in modules.json so it activates.
+    vi.mocked(pluginControls.isPackagedPluginInstall).mockReturnValue(false)
+    vault = "/writer-dev"
+    const devConfig = await loadWorkspaceConfig()
+    expect(devConfig.enabledModules).toEqual(WRITER_MODULES)
+    expect(devSpy).toHaveBeenCalledTimes(1)
+    const reg = JSON.parse(store.get("amby:g:" + MODULES_REGISTRY_FILE)!)
+    expect(Object.keys(reg.installed)).toEqual(
+      expect.arrayContaining([...BUILTIN_MODULE_IDS, "amby.creative"]),
+    )
+    expect(reg.installed["amby.creative"].source).toBe("builtin")
+  })
+})
+
+describe("interface language preferences", () => {
+  it("accepts every registered language and preserves the previous fallback for unknown codes", () => {
+    for (const { code } of SUPPORTED_LANGUAGES) {
+      expect(normalizeAppPreferences({ language: code }).language).toBe(code)
+    }
+    expect(normalizeAppPreferences({ language: "xx-ZZ" }).language).toBe(DEFAULT_PREFS.language)
+  })
+
+  it("uses the first supported system language when a preference is absent", () => {
+    expect(systemLanguage(["fi-FI", "de-AT", "en-US"])).toBe("de")
+    expect(systemLanguage(["zh-Hant-HK", "ja-JP"])).toBe("ja")
+    expect(systemLanguage(["zh-Hans-CN"])).toBe("zh-CN")
+    expect(systemLanguage(["pt-PT"])).toBe("pt-BR")
+    expect(systemLanguage(["ko-KR"])).toBe("ko")
+    expect(systemLanguage(["fi-FI"])).toBe("en")
+    expect(normalizeAppPreferences({}).language).toBe(systemLanguage())
   })
 })

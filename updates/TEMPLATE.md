@@ -16,6 +16,13 @@ Rules:
   commands, codes or work stages: those belong in "For developers".
 - What a user must know before updating (data, compatibility) goes in an
   "Important" quote.
+- Write plainly. Say what the user can now do or what was fixed, in concrete
+  terms ("Drag a tab to reorder pages", "Backspace before a heading no longer
+  deletes it"). No filler or marketing words ("seamless", "powerful",
+  "intuitive", "now better", "improved experience"), no claims a reader cannot
+  check. Name the setting, button or shortcut when there is one.
+- One fact per bullet. Drop internal causes (race conditions, re-renders,
+  component names); say what the user saw before and what happens now.
 - Remove empty sections. "For developers" is last and short.
 - Do not wrap lines by hand: GitHub turns every line break into a break. A bullet or paragraph is one line (Prettier enforces this in updates/).
 - The "Installation" block is added to the GitHub release automatically; do not write it.

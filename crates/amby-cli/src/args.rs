@@ -10,21 +10,37 @@ pub enum Command {
     VaultUse(PathBuf),
     VaultCurrent,
     Doctor,
+    Modules(Option<(bool, Vec<String>)>),
     List(String),
     Cat(String),
     View(String),
     Outline(String),
-    Section { note: String, heading: String },
+    Section {
+        note: String,
+        heading: String,
+    },
     History(History),
     Search(Option<String>),
-    Links { note: String, incoming: bool },
+    Links {
+        note: String,
+        incoming: bool,
+    },
     Tags,
     Open(String),
-    Edit { kind: EditKind, note: String },
+    Edit {
+        kind: EditKind,
+        note: String,
+    },
     InteractiveEdit(String),
     Patch(String),
-    Rename { path: String, name: String },
-    Move { path: String, folder: String },
+    Rename {
+        path: String,
+        name: String,
+    },
+    Move {
+        path: String,
+        folder: String,
+    },
     Archive(String),
     ArchiveList,
     Restore(String),
@@ -37,11 +53,30 @@ pub enum Command {
     Unresolved,
     Info(String),
     Attachments(String),
-    Attach { note: String, file: PathBuf },
+    /// An attachment read whole, by its vault-relative path.
+    AttachmentRead(String),
+    Attach {
+        note: String,
+        file: PathBuf,
+    },
     Bulk(Bulk),
     Templates,
-    Daily { append: bool },
+    Daily {
+        append: bool,
+    },
     Db(Db),
+    Workshop(Workshop),
+}
+
+pub enum Workshop {
+    List,
+    Show(String),
+    ShowStory(String),
+    New { parent: String, name: String },
+    Update(String),
+    AddSection { workshop_id: String, name: String },
+    NewStory { workshop_id: String, title: String },
+    NewPage { story_id: String, title: String },
 }
 
 pub enum History {
@@ -84,6 +119,35 @@ pub enum Db {
     /// A view of a database.
     ViewAdd {
         database: String,
+        name: String,
+    },
+    /// A database's title.
+    Rename {
+        database: String,
+        name: String,
+    },
+    /// A field's label.
+    FieldRename {
+        database: String,
+        property: String,
+        name: String,
+    },
+    /// A relation field and its inverse between two databases.
+    RelationAdd {
+        database: String,
+        target: String,
+        name: String,
+        inverse: String,
+    },
+    /// A field (property) of a database.
+    FieldAdd {
+        database: String,
+        name: String,
+    },
+    /// An option of a select, multi-select or status field.
+    OptionAdd {
+        database: String,
+        property: String,
         name: String,
     },
     Set {
@@ -151,6 +215,7 @@ pub struct Options {
     pub mouse: bool,
     pub file: Option<PathBuf>,
     pub dry_run: bool,
+    pub with_dependents: bool,
     pub write_access: Option<WriteAccess>,
     /// `search` filters.
     pub tags: Vec<String>,
@@ -164,9 +229,13 @@ pub struct Options {
     /// `bulk`: a text query, and the confirmation that the edit may run.
     pub query: Option<String>,
     pub yes: bool,
-    /// `attach`.
+    /// `attach` and `workshop update`.
     pub name: Option<String>,
     pub no_link: bool,
+    /// `attachments read`: write the bytes as they are.
+    pub raw: bool,
+    /// `db relation add`: at most one target row.
+    pub single: bool,
     /// `new` and `daily`: the template to start from.
     pub template: Option<String>,
     /// `daily`: the day, `YYYY-MM-DD`.
@@ -194,6 +263,23 @@ pub struct Options {
     pub old: Option<String>,
     pub new: Option<String>,
     pub all: bool,
+    /// `db field add`: the options of a select, multi-select or status field.
+    pub choices: Vec<String>,
+    /// `db option add`: the colour of the new option (`--group` gives a Status option its group).
+    pub color: Option<String>,
+    /// `section`: text to add, text to replace the body with, and checklist items to tick or untick.
+    pub append: Option<String>,
+    pub replace: Option<String>,
+    pub check: Vec<usize>,
+    pub uncheck: Vec<usize>,
+    /// Workshop write arguments.
+    pub operation_id: Option<String>,
+    pub expected_revision: Option<String>,
+    pub workshop_tags: Option<Vec<String>>,
+    pub level_id: Option<String>,
+    pub order_key: Option<String>,
+    pub parent_note_id: Option<String>,
+    pub format_id: Option<String>,
 }
 
 #[derive(Debug)]
@@ -213,6 +299,11 @@ enum Problem {
     FileWithValue,
     FileWithNew,
     MissingOld,
+    MissingFieldType,
+    MissingRequiredFlag(&'static str),
+    MissingWorkshopUpdate,
+    SectionConflict,
+    SectionFile,
     InvalidArguments,
 }
 
@@ -246,6 +337,11 @@ impl ParseError {
             FileWithValue => ("conflictingArguments", Some("--file")),
             FileWithNew => ("conflictingFlags", Some("--file")),
             MissingOld => ("missingRequiredFlag", Some("--old")),
+            MissingFieldType => ("missingRequiredFlag", Some("--type")),
+            MissingRequiredFlag(flag) => ("missingRequiredFlag", Some(*flag)),
+            MissingWorkshopUpdate => ("missingRequiredFlag", None),
+            SectionConflict => ("conflictingFlags", None),
+            SectionFile => ("conflictingFlags", Some("--file")),
             InvalidArguments => return serde_json::Map::new(),
         };
         let mut detail = serde_json::Map::from_iter([
@@ -346,6 +442,27 @@ impl ParseError {
                 "Give patch an exact fragment with --old.".to_owned(),
                 "Укажите заменяемый фрагмент через --old.".to_owned(),
             ),
+            MissingFieldType => (
+                "Give the field a type with --type.".to_owned(),
+                "Укажите тип поля через --type.".to_owned(),
+            ),
+            MissingRequiredFlag(flag) => (
+                format!("Give this command the required option '{flag}'."),
+                format!("Укажите обязательный параметр «{flag}»."),
+            ),
+            MissingWorkshopUpdate => (
+                "Use --name, --tags, or both.".to_owned(),
+                "Укажите --name, --tags или оба параметра.".to_owned(),
+            ),
+            SectionConflict => (
+                "Use one of --append, --replace, or --check/--uncheck.".to_owned(),
+                "Укажите что-то одно: --append, --replace или --check/--uncheck.".to_owned(),
+            ),
+            SectionFile => (
+                "--file needs --append - or --replace - to say where its text goes.".to_owned(),
+                "--file нужен вместе с --append - или --replace -: так видно, куда вставить текст."
+                    .to_owned(),
+            ),
             InvalidArguments => return None,
         };
         let help = self.help_command();
@@ -438,8 +555,11 @@ impl Options {
             Plain => self.plain = true,
             Mouse => self.mouse = true,
             DryRun => self.dry_run = true,
+            WithDependents => self.with_dependents = true,
             Yes => self.yes = true,
             NoLink => self.no_link = true,
+            Raw => self.raw = true,
+            Single => self.single = true,
             Duplicate => self.duplicate = true,
             All => self.all = true,
             AllowWrite => {
@@ -480,6 +600,16 @@ impl Options {
                     Settings => self.settings = Some(value),
                     Query if !value.trim().is_empty() => self.query = Some(value),
                     Name => self.name = Some(value),
+                    OperationId if !value.is_empty() => self.operation_id = Some(value),
+                    ExpectedRevision if !value.is_empty() => self.expected_revision = Some(value),
+                    WorkshopTags => {
+                        self.workshop_tags =
+                            Some(serde_json::from_str(&value).map_err(|_| invalid())?);
+                    }
+                    LevelId if !value.is_empty() => self.level_id = Some(value),
+                    OrderKey if !value.is_empty() => self.order_key = Some(value),
+                    ParentNoteId if !value.is_empty() => self.parent_note_id = Some(value),
+                    FormatId if !value.is_empty() => self.format_id = Some(value),
                     Template if !value.trim().is_empty() => self.template = Some(value),
                     Date => self.date = Some(value),
                     Where => self.conditions.push(value),
@@ -499,11 +629,52 @@ impl Options {
                     }
                     Old if !value.is_empty() => self.old = Some(value),
                     New => self.new = Some(value),
+                    Choice if !value.trim().is_empty() => self.choices.push(value),
+                    Color if !value.trim().is_empty() => self.color = Some(value),
+                    Append => self.append = Some(value),
+                    Replace => self.replace = Some(value),
+                    Check | Uncheck => {
+                        let number = value.parse().ok().filter(|n| *n >= 1).ok_or_else(invalid)?;
+                        if flag.id == Check {
+                            self.check.push(number);
+                        } else {
+                            self.uncheck.push(number);
+                        }
+                    }
                     _ => return Err(invalid()),
                 }
             }
         }
         Ok(())
+    }
+
+    fn validate_workshop(&self, command: &Workshop) -> Result<(), Problem> {
+        use Workshop::*;
+        let required = |value: &Option<String>, flag| {
+            value
+                .as_ref()
+                .map(|_| ())
+                .ok_or(Problem::MissingRequiredFlag(flag))
+        };
+        match command {
+            New { .. } | NewStory { .. } => required(&self.operation_id, "--operation-id"),
+            Update(_) | AddSection { .. } => {
+                required(&self.expected_revision, "--expected-revision")?;
+                required(&self.operation_id, "--operation-id")?;
+                if matches!(command, Update(_))
+                    && self.name.is_none()
+                    && self.workshop_tags.is_none()
+                {
+                    return Err(Problem::MissingWorkshopUpdate);
+                }
+                Ok(())
+            }
+            NewPage { .. } => {
+                required(&self.level_id, "--level-id")?;
+                required(&self.order_key, "--order-key")
+            }
+            List | Show(_) | ShowStory(_) => Ok(()),
+        }
     }
 
     fn validate_combination(&self, command: &Command) -> Result<(), Problem> {
@@ -521,11 +692,41 @@ impl Options {
             }
             Command::Bulk(_) if self.dry_run == self.yes => Err(Problem::BulkConfirmation),
             Command::Bulk(_) if !filters && self.query.is_none() => Err(Problem::MissingBulkFilter),
+            Command::Db(Db::FieldAdd { .. }) if self.property_type.is_none() => {
+                Err(Problem::MissingFieldType)
+            }
+            Command::Workshop(command) => self.validate_workshop(command),
+            Command::Section { .. } => self.validate_section(),
             Command::Patch(_) if self.old.is_none() => Err(Problem::MissingOld),
             Command::Patch(_) if self.new.is_some() && self.file.is_some() => {
                 Err(Problem::FileWithNew)
             }
             _ => Ok(()),
+        }
+    }
+}
+
+impl Options {
+    /// Whether `section` was told to edit instead of read.
+    pub fn edits_section(&self) -> bool {
+        self.append.is_some()
+            || self.replace.is_some()
+            || !self.check.is_empty()
+            || !self.uncheck.is_empty()
+    }
+
+    /// `section` reads unless it is told to edit; one kind of edit at a time, and `--file` only
+    /// where an edit says its text comes from there.
+    fn validate_section(&self) -> Result<(), Problem> {
+        let items = !self.check.is_empty() || !self.uncheck.is_empty();
+        let kinds = [self.append.is_some(), self.replace.is_some(), items];
+        if kinds.iter().filter(|kind| **kind).count() > 1 {
+            return Err(Problem::SectionConflict);
+        }
+        let text = self.append.as_deref().or(self.replace.as_deref());
+        match (&self.file, text) {
+            (Some(_), Some("-")) | (None, _) => Ok(()),
+            (Some(_), _) => Err(Problem::SectionFile),
         }
     }
 }
@@ -696,6 +897,13 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 ["vault", "list"] => Ok(VaultList),
                 ["vault", "current"] => Ok(VaultCurrent),
                 ["doctor"] => Ok(Doctor),
+                ["modules"] => Ok(Modules(None)),
+                ["modules", verb @ ("enable" | "disable"), ids @ ..] if !ids.is_empty() => {
+                    Ok(Modules(Some((
+                        *verb == "enable",
+                        ids.iter().map(|id| (*id).into()).collect(),
+                    ))))
+                }
                 ["ls"] => Ok(List(String::new())),
                 ["ls", _] => Ok(List(text(&args[1])?)),
                 ["cat", _] => Ok(Cat(text(&args[1])?)),
@@ -754,6 +962,7 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 ["orphans"] => Ok(Orphans),
                 ["unresolved"] => Ok(Unresolved),
                 ["info", note] => Ok(Info((*note).into())),
+                ["attachments", "read", path] => Ok(AttachmentRead((*path).into())),
                 ["attachments", note] => Ok(Attachments((*note).into())),
                 ["attach", note, _] => Ok(Attach {
                     note: (*note).into(),
@@ -794,6 +1003,30 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 ["templates"] => Ok(Templates),
                 ["daily"] => Ok(Daily { append: false }),
                 ["daily", "append"] => Ok(Daily { append: true }),
+                ["workshop", "list"] => Ok(Workshop(self::Workshop::List)),
+                ["workshop", "show", id] => Ok(Workshop(self::Workshop::Show((*id).into()))),
+                ["workshop", "story", "show", id] => {
+                    Ok(Workshop(self::Workshop::ShowStory((*id).into())))
+                }
+                ["workshop", "new", parent, name] => Ok(Workshop(self::Workshop::New {
+                    parent: (*parent).into(),
+                    name: (*name).into(),
+                })),
+                ["workshop", "update", id] => Ok(Workshop(self::Workshop::Update((*id).into()))),
+                ["workshop", "section", "add", id, name] => {
+                    Ok(Workshop(self::Workshop::AddSection {
+                        workshop_id: (*id).into(),
+                        name: (*name).into(),
+                    }))
+                }
+                ["workshop", "story", "new", id, title] => Ok(Workshop(self::Workshop::NewStory {
+                    workshop_id: (*id).into(),
+                    title: (*title).into(),
+                })),
+                ["workshop", "page", "new", id, title] => Ok(Workshop(self::Workshop::NewPage {
+                    story_id: (*id).into(),
+                    title: (*title).into(),
+                })),
                 ["db", "list"] => Ok(Db(self::Db::List)),
                 ["db", "show", database] => Ok(Db(self::Db::Show((*database).into()))),
                 ["db", "guide", database] => Ok(Db(self::Db::Guide((*database).into()))),
@@ -816,6 +1049,34 @@ fn parse_command(args: &[OsString]) -> Result<Command, &'static str> {
                 })),
                 ["db", "view", "add", database, name] => Ok(Db(self::Db::ViewAdd {
                     database: (*database).into(),
+                    name: (*name).into(),
+                })),
+                ["db", "rename", database, name] => Ok(Db(self::Db::Rename {
+                    database: (*database).into(),
+                    name: (*name).into(),
+                })),
+                ["db", "field", "rename", database, property, name] => {
+                    Ok(Db(self::Db::FieldRename {
+                        database: (*database).into(),
+                        property: (*property).into(),
+                        name: (*name).into(),
+                    }))
+                }
+                ["db", "relation", "add", database, target, name, inverse] => {
+                    Ok(Db(self::Db::RelationAdd {
+                        database: (*database).into(),
+                        target: (*target).into(),
+                        name: (*name).into(),
+                        inverse: (*inverse).into(),
+                    }))
+                }
+                ["db", "field", "add", database, name] => Ok(Db(self::Db::FieldAdd {
+                    database: (*database).into(),
+                    name: (*name).into(),
+                })),
+                ["db", "option", "add", database, property, name] => Ok(Db(self::Db::OptionAdd {
+                    database: (*database).into(),
+                    property: (*property).into(),
                     name: (*name).into(),
                 })),
                 ["db", "view", database, row] => Ok(Db(self::Db::View {

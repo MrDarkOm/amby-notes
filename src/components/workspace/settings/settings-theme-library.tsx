@@ -36,8 +36,10 @@ function builtinThemeName(theme: BuiltinTheme, t: (key: string) => string): stri
     system: "settings.appearance.themeSystem",
     catppuccin: "settings.appearance.themeCatppuccin",
     "catppuccin-light": "settings.appearance.themeCatppuccin",
+    "catppuccin:system": "settings.appearance.themeCatppuccin",
     gruvbox: "settings.appearance.themeMaterialGruvbox",
     "gruvbox-light": "settings.appearance.themeMaterialGruvbox",
+    "gruvbox:system": "settings.appearance.themeMaterialGruvbox",
   }
   return t(key[theme.id])
 }

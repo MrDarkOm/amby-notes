@@ -158,7 +158,7 @@ pub fn run(options: &Options, ru: bool) -> Result<Output, Error> {
         ("bundles", Module::Supernotes, "Supernotes", "Суперзаметки"),
         ("creative", Module::Creative, "Creative", "Творчество"),
     ] {
-        let value = modules.map(|modules| modules.includes(module));
+        let value = modules.as_ref().map(|modules| modules.includes(module));
         module_values.insert(key.into(), json!(value));
         let _ = writeln!(
             text,

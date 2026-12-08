@@ -14,8 +14,9 @@
       {
         "label": "main",
         "title": "Amby",
-        "width": 1280,
-        "height": 800,
+        "width": 720,
+        "height": 560,
+        "center": true,
         "decorations": false,
         "dataDirectory": "WebView",
         "minWidth": 720,
@@ -23,7 +24,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' asset: http://asset.localhost https://asset.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost https://asset.localhost data: blob:; font-src 'self' data:; connect-src 'self'",
+      "csp": "default-src 'self' asset: http://asset.localhost https://asset.localhost; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost https://asset.localhost data: blob:; font-src 'self' data:; connect-src 'self'",
       "assetProtocol": {
         "enable": true,
         "scope": []

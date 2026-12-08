@@ -1016,12 +1016,11 @@ export function TableView({
                           <motion.button
                             type="button"
                             className={cn(
-                              "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-[var(--note-surface)]/95 text-muted-foreground shadow-sm backdrop-blur-sm hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                              "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-[var(--note-surface)] text-muted-foreground opacity-0 shadow-sm group-hover:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                               isRowOpenInPeek && "!opacity-100 bg-accent/80 text-foreground",
                             )}
-                            variants={{ rest: { opacity: 0 }, hover: { opacity: 1 } }}
-                            whileFocus={{ opacity: 1 }}
-                            transition={motionTransitions.fast}
+                            // Shown at once on hover, never faded: a fading button over the
+                            // title is a layer, and Windows thins the title's text while it fades.
                             title={openButtonLabel}
                             aria-label={openButtonLabel}
                             aria-pressed={isRowOpenInPeek || undefined}

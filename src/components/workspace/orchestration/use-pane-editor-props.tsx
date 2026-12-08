@@ -13,7 +13,7 @@ import {
 } from "../use-view-state-store"
 import type { NoteLayers } from "@/lib/storage/types"
 import type { PanelId } from "../panel-registry"
-import type { SplitPaneOptions, Tab } from "../use-tabs-store"
+import type { SplitPaneOptions, Tab, TabTarget } from "../use-tabs-store"
 import type { ViewModePref, ContentWidth } from "../app-config"
 import { isLayerDocument, visibleDocumentLayer } from "../layer-documents"
 import * as React from "react"
@@ -41,9 +41,7 @@ import {
   wsPathDir,
 } from "../workspace-tree-utils"
 import type { TreeItem } from "../sidebar-tree"
-import { DossierFrame } from "../creative/dossier/dossier-frame"
-import { CreativeNoteTrail } from "../creative/note-trail-header"
-import { useCreativeNavStore } from "../creative/creative-nav-store"
+import { useEditorExtensions } from "@/lib/modules/host"
 import type { DatabaseRowActions } from "../database/use-row-menu"
 import { ModuleRequiredFallback } from "../editor/module-required-fallback"
 import type { DatabaseSummary } from "@/lib/storage/database-types"
@@ -82,7 +80,6 @@ interface UsePaneEditorPropsParams {
   handleNewSketchIn: (parentId: string | null) => Promise<void>
   supernotesEnabled: boolean
   databasesEnabled: boolean
-  creativeEnabled: boolean
   activatePanelAnywhere: (panelId: PanelId) => void
   handleNewDatabase: (parentId: string | null, name: string) => Promise<void>
   displayTreeItems: TreeItem[]
@@ -127,7 +124,7 @@ interface UsePaneEditorPropsParams {
   setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
   handleOpenCanvasNote: (file: string) => void
   scrollPositionsRef: React.RefObject<Record<string, number>>
-  stableOpenCreativeTab: (projectId: string, sectionId?: string) => void
+  stableOpenTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   databaseTitleLabels: Record<string, string>
   setDatabaseTitleLabel: (id: string, label: string) => void
   handleRenameDatabaseTab: (tabKey: string, title: string) => void
@@ -165,7 +162,6 @@ export function usePaneEditorProps({
   handleNewSketchIn,
   supernotesEnabled,
   databasesEnabled,
-  creativeEnabled,
   activatePanelAnywhere,
   handleNewDatabase,
   displayTreeItems,
@@ -210,7 +206,7 @@ export function usePaneEditorProps({
   setModuleEnabled,
   handleOpenCanvasNote,
   scrollPositionsRef,
-  stableOpenCreativeTab,
+  stableOpenTab,
   databaseTitleLabels,
   setDatabaseTitleLabel,
   handleRenameDatabaseTab,
@@ -223,6 +219,18 @@ export function usePaneEditorProps({
   loadDoc,
 }: UsePaneEditorPropsParams) {
   const { t } = useTranslation()
+  const editorExtensionContributions = useEditorExtensions()
+  const activeEditorFrame =
+    editorExtensionContributions.find((entry) => entry.EditorFrame)?.EditorFrame ?? undefined
+  const activeNoteTrail =
+    editorExtensionContributions.find((entry) => entry.NoteTrail)?.NoteTrail ?? undefined
+  const emptyTabActionContext = React.useMemo(
+    () => ({
+      activatePanel: activatePanelAnywhere,
+      openTab: stableOpenTab,
+    }),
+    [activatePanelAnywhere, stableOpenTab],
+  )
   // Build editor props for a given tab. The primary pane (active tab) keeps full
   // functionality; split panes also get independent navigation, editing, view-mode,
   // and autosave.
@@ -364,20 +372,7 @@ export function usePaneEditorProps({
       onNewFile: () => handleNewFileIn(null),
       onNewCanvas: () => handleNewCanvasIn(null),
       onNewSketch: () => handleNewSketchIn(null),
-      creativeActions:
-        databasesEnabled && creativeEnabled
-          ? {
-              onNewStory: () => {
-                activatePanelAnywhere("creative")
-                useCreativeNavStore.getState().requestCreate("story")
-              },
-              onNewUniverse: () => {
-                activatePanelAnywhere("creative")
-                useCreativeNavStore.getState().requestCreate("universe")
-              },
-              onOpenWorkshop: () => activatePanelAnywhere("creative"),
-            }
-          : undefined,
+      emptyTabActionContext,
       onNewDatabase: () =>
         void handleNewDatabase(
           null,
@@ -541,13 +536,13 @@ export function usePaneEditorProps({
             }
           }
         : undefined,
-      editorFrame: creativeEnabled ? DossierFrame : undefined,
-      noteTrail: creativeEnabled ? CreativeNoteTrail : undefined,
-      onOpenWorkshopPage: creativeEnabled ? stableOpenCreativeTab : undefined,
+      editorFrame: activeEditorFrame,
+      noteTrail: activeNoteTrail,
+      onOpenTab: stableOpenTab,
       databaseBody:
         canRenderLayer && doc && attachedDatabase ? (
           databasesEnabled ? (
-            <React.Suspense fallback={<LazyEditorFallback />}>
+            <React.Suspense fallback={<LazyEditorFallback bare />}>
               <DatabaseWorkspace
                 databaseId={attachedDatabase.databaseId}
                 title={attachedDatabase.title}

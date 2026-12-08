@@ -316,7 +316,6 @@ export function BlockInsertPanel({
                       onMouseMove={(event) => {
                         if (pointerReallyMoved(pointerRef, event)) setActive(idx)
                       }}
-                      whileHover={disabled ? undefined : { x: 2 }}
                       whileTap={disabled ? undefined : { scale: 0.99 }}
                       transition={motionTransitions.fast}
                       onClick={() => choose(item)}

@@ -1,10 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { collectDocumentBufferUsage } from "./document-buffer-lifecycle"
 import { useTabActions } from "./use-tab-actions"
-import { creativeFileId, creativeTabTarget } from "./creative/creative-history"
-import { useProjectStore } from "./creative/project-store"
-import { catalog, storySummary, workshopSummary } from "./creative/project-fixtures.test-support"
-import i18n from "@/lib/i18n"
+import { moduleHost } from "@/lib/modules/host"
 import { GRAPH_TAB_FILE_ID, useTabsStore, type Tab } from "./use-tabs-store"
 import type { TreeItem } from "./sidebar-tree"
 
@@ -210,23 +207,37 @@ describe("useTabActions buffer ownership", () => {
   })
 })
 
-describe("workshop pages in the tab history", () => {
+describe("contributed virtual tab kinds in the tab history", () => {
+  const TEST_PLUGIN_ID = "amby.test-tab-kind"
   const treeItems: TreeItem[] = [{ id: "note", path: "/vault/Note.md", name: "Note", type: "file" }]
-  beforeEach(async () => {
-    await i18n.changeLanguage("ru")
-    useTabsStore.setState({ tabs: [], activeTabKey: "" })
-    useProjectStore.getState().setCatalog(
-      catalog([
-        workshopSummary("w1", {
-          name: "Мастерская",
-          stories: [storySummary("hills", { name: "Холмы", workshopId: "w1" })],
-        }),
-      ]),
-    )
+  const titles: Record<string, string> = { w1: "Мастерская", hills: "Холмы" }
+  const creativeFileId = (projectId: string, sectionId?: string) =>
+    sectionId ? `creative:${projectId}#${sectionId}` : `creative:${projectId}`
+  const target = (projectId: string, sectionId?: string) => ({
+    kind: "creative" as const,
+    fileId: creativeFileId(projectId, sectionId),
+    title: titles[projectId] ?? projectId,
   })
 
-  const target = (projectId: string, sectionId?: string) =>
-    creativeTabTarget(useProjectStore.getState().catalog, i18n.t, projectId, sectionId)
+  beforeEach(() => {
+    useTabsStore.setState({ tabs: [], activeTabKey: "" })
+    moduleHost.tabKinds.register(
+      {
+        kind: "creative",
+        isVirtual: true,
+        resolveHistoryTarget: (fileId) => {
+          if (!fileId.startsWith("creative:")) return null
+          const [projectId] = fileId.slice("creative:".length).split("#")
+          return { kind: "creative", fileId, title: titles[projectId] ?? projectId }
+        },
+        render: () => null,
+      },
+      TEST_PLUGIN_ID,
+    )
+  })
+  afterEach(() => {
+    moduleHost.tabKinds.unregisterAllForModule(TEST_PLUGIN_ID)
+  })
 
   function stepper() {
     const loaded: string[] = []

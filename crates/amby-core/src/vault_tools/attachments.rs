@@ -231,6 +231,56 @@ pub fn visible_attachment(root: &Path, relative: &str) -> Result<PathBuf, &'stat
 
 /// The attachments of a note, in the order the note first names them: Markdown links and
 /// images to local files (missing ones too), and wiki embeds of files that exist.
+/// Images up to this size are read whole.
+pub const MAX_IMAGE_BYTES: u64 = 10 * 1024 * 1024;
+/// Other files are read whole up to this size, so that the answer stays small.
+pub const MAX_INLINE_BYTES: u64 = 128 * 1024;
+
+/// An attachment read whole: what `read_attachment` and `amby attachments read` answer.
+pub struct AttachmentRead {
+    pub path: String,
+    pub mime_type: &'static str,
+    pub kind: &'static str,
+    pub size: u64,
+    /// An image the clients show as one (an SVG is text).
+    pub image: bool,
+    pub bytes: Vec<u8>,
+}
+
+/// Reads the attachment at a vault-relative path. A note is not an attachment; an image may be up
+/// to [`MAX_IMAGE_BYTES`] and any other file up to [`MAX_INLINE_BYTES`] (`resultTooLarge`).
+pub fn read(root: &Path, relative: &str) -> Result<AttachmentRead, &'static str> {
+    let path = relative.replace('\\', "/");
+    let file = visible_attachment(root, &path)?;
+    if file
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown"))
+    {
+        return Err("notAnAttachment");
+    }
+    let size = std::fs::metadata(&file).map_err(|_| "unavailable")?.len();
+    let mime_type = mime_of(&path);
+    let image = kind_of(&path) == "image" && mime_type != "image/svg+xml";
+    if size
+        > if image {
+            MAX_IMAGE_BYTES
+        } else {
+            MAX_INLINE_BYTES
+        }
+    {
+        return Err("resultTooLarge");
+    }
+    let bytes = std::fs::read(&file).map_err(|_| "unavailable")?;
+    Ok(AttachmentRead {
+        kind: kind_of(&path),
+        path,
+        mime_type,
+        size,
+        image,
+        bytes,
+    })
+}
+
 pub fn list(root: &Path, note: &Path, content: &str) -> Vec<Attachment> {
     let base = note.parent().unwrap_or(root);
     let mut by_name = None;

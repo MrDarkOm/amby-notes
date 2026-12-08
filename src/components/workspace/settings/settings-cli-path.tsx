@@ -9,6 +9,7 @@ import {
   CliPathOperationError,
   resolveCliPathPort,
   type CliPathPort,
+  type CliPathSettingsStatus,
   type CliPathStatus,
   type McpClientsPort,
 } from "@/lib/storage"
@@ -31,38 +32,46 @@ export function CliPathSettings({
 }) {
   const { t } = useTranslation()
   const port = React.useMemo(() => given ?? resolveCliPathPort(), [given])
-  const [status, setStatus] = React.useState<CliPathStatus | null>(null)
+  const [profile, setProfile] = React.useState<CliPathSettingsStatus | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const isolationHintId = React.useId()
 
   React.useEffect(() => {
     if (!port.available) return
     let alive = true
     port.status().then(
-      (next) => alive && setStatus(next),
-      () => alive && setStatus(null),
+      (next) => alive && setProfile(next),
+      () => alive && setProfile(null),
     )
     return () => {
       alive = false
     }
   }, [port])
 
-  if (!port.available || !status || status.state === "unavailable") return null
+  if (!port.available || !profile) return null
+  const { status, isolatedProfile } = profile
+  if (!isolatedProfile && (!status || status.state === "unavailable")) return null
 
   const run = async (action: () => Promise<CliPathStatus>) => {
     setBusy(true)
     setError(null)
     try {
-      setStatus(await action())
+      setProfile({ status: await action(), isolatedProfile: false })
     } catch (caught) {
       const code = caught instanceof CliPathOperationError ? caught.code : "failed"
-      setError(t(`settings.cliPath.errors.${code}`))
+      if (code === "isolatedProfile") {
+        setProfile({ status: null, isolatedProfile: true })
+      } else {
+        setError(t(`settings.cliPath.errors.${code}`))
+      }
     } finally {
       setBusy(false)
     }
   }
 
   const add = async () => {
+    if (!status) return
     const location = status.location ?? ""
     const change = status.profile
       ? t("settings.cliPath.changeProfile", { location, profile: status.profile })
@@ -73,13 +82,13 @@ export function CliPathSettings({
     await run(() => port.install())
   }
 
-  const on = status.state === "on" || status.state === "needsPath"
+  const on = status?.state === "on" || status?.state === "needsPath"
   const hint =
-    status.state === "on"
+    status?.state === "on"
       ? t("settings.cliPath.on")
-      : status.state === "needsPath"
+      : status?.state === "needsPath"
         ? t("settings.cliPath.needsPath", { location: status.location ?? "" })
-        : status.state === "taken"
+        : status?.state === "taken"
           ? t("settings.cliPath.taken", { location: status.location ?? "" })
           : t("settings.cliPath.off")
 
@@ -88,20 +97,25 @@ export function CliPathSettings({
       <Row
         label={t("settings.cliPath.label")}
         hint={
-          <>
-            <span data-testid="cli-path-state" data-state={status.state}>
-              {hint}
-            </span>
-            {error && <NoticeLine role="alert" text={error} />}
-          </>
+          isolatedProfile ? (
+            <span id={isolationHintId}>{t("settings.systemChangesIsolated")}</span>
+          ) : (
+            <>
+              <span data-testid="cli-path-state" data-state={status?.state}>
+                {hint}
+              </span>
+              {error && <NoticeLine role="alert" text={error} />}
+            </>
+          )
         }
       >
-        {status.state !== "taken" && (
+        {status?.state !== "taken" && (
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={busy}
+            disabled={isolatedProfile || busy}
+            aria-describedby={isolatedProfile ? isolationHintId : undefined}
             aria-busy={busy}
             onClick={() => void (on ? run(() => port.remove()) : add())}
           >
@@ -114,7 +128,11 @@ export function CliPathSettings({
           </Button>
         )}
       </Row>
-      <McpClientsSettings vault={vault} port={clientsPort} />
+      <McpClientsSettings
+        vault={vault}
+        port={clientsPort}
+        isolationHintId={isolatedProfile ? isolationHintId : undefined}
+      />
     </SettingsGroup>
   )
 }

@@ -51,6 +51,7 @@ import {
 import { type ActivityButton, type ButtonDef, type PanelId, type Side } from "./panel-registry"
 import { findButtonDef, buttonsForSide } from "./panel-definitions"
 import { canHideButton } from "./activity-buttons"
+import { moduleHost, usePanelContributionsVersion } from "@/lib/modules/host"
 import {
   settingsLabelKeyForActivityButton,
   settingsTargetForActivityButton,
@@ -144,7 +145,11 @@ export function ActivityBar({
   const stackOpen = useNoticesStackStore((state) => state.isOpen)
   const [isAutoHideHover, setIsAutoHideHover] = React.useState(false)
   const isExpanded = pinned || autoHideReveal || isAutoHideHover
-  const sideButtons = buttonsForSide(buttons, side)
+  // Subscribe to panel registry changes (e.g. a plugin toggling whether its panel lives in the dock).
+  usePanelContributionsVersion()
+  const sideButtons = buttonsForSide(buttons, side).filter((button) =>
+    moduleHost.panels.isDockVisible(button.defId),
+  )
   // Every zone keeps its hidden buttons: its menu lists them so they can be shown again.
   const zoneButtons = (zone: ActivityZone) =>
     sideButtons.filter((button) => findDef(button.defId)?.kind === zone)
@@ -408,7 +413,6 @@ export function ActivityBar({
             ? "border-border/70 bg-[var(--note-surface)] text-foreground shadow-inner font-medium"
             : "border-transparent hover:border-border/40 hover:bg-[var(--note-surface)] hover:text-foreground hover:shadow-xs",
         )}
-        whileHover={{ scale: 1.04 }}
         whileTap={{ scale: 0.88, y: 1 }}
         transition={motionTransitions.fast}
       >

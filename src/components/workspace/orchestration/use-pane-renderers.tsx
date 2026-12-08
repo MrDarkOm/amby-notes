@@ -12,12 +12,12 @@ import {
   isLayerLocked,
 } from "../use-view-state-store"
 import type { NoteLayers } from "@/lib/storage/types"
-import { type SplitPaneOptions, useTabsStore, type Tab } from "../use-tabs-store"
+import { type SplitPaneOptions, useTabsStore, type Tab, type TabTarget } from "../use-tabs-store"
 import type { ViewModePref, ContentWidth } from "../app-config"
 import { isLayerDocument, visibleDocumentLayer } from "../layer-documents"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { GraphTabView, ProjectPage, SurfaceSuspense } from "./lazy-surfaces"
+import { GraphTabView, LazyEditorFallback, SurfaceSuspense } from "./lazy-surfaces"
 import { ConnectedCachedDocumentEditor, DocumentEditor } from "./cached-document-editor"
 import { createFallbackDocument } from "./fallback-document"
 import { databaseContentWidthKey, NOOP } from "./workspace-constants"
@@ -31,12 +31,14 @@ import { ConnectedPaneTabBar } from "./connected-tab-bars"
 import { canvasLayerPath, sketchLayerPath } from "../workspace-tree-utils"
 import { FolderView } from "../folder-view"
 import type { TreeItem } from "../sidebar-tree"
-import { parseCreativeFileId } from "../creative/creative-history"
 import type { DatabaseRowActions } from "../database/use-row-menu"
-import { ModuleRequiredFallback } from "../editor/module-required-fallback"
+import {
+  CreativePluginRequiredFallback,
+  ModuleRequiredFallback,
+} from "../editor/module-required-fallback"
+import { moduleHost, useIsModuleFailed, useTabKindsVersion } from "@/lib/modules/host"
 import type { DatabaseSummary } from "@/lib/storage/database-types"
 import { type DatabaseRow } from "@/lib/storage"
-import { useCreativeNavStore } from "../creative/creative-nav-store"
 import { showInFileManager } from "../show-in-file-manager"
 import { flushEditorSerializations } from "../tiptap/editor-serialization-lifecycle"
 import { usePaneEditorProps } from "./use-pane-editor-props"
@@ -118,7 +120,8 @@ interface UsePaneRenderersParams {
   setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
   handleOpenCanvasNote: (file: string) => void
   scrollPositionsRef: React.RefObject<Record<string, number>>
-  stableOpenCreativeTab: (projectId: string, sectionId?: string) => void
+  openTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+  stableOpenTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   databaseTitleLabels: Record<string, string>
   setDatabaseTitleLabel: (id: string, label: string) => void
   handleRenameDatabaseTab: (tabKey: string, title: string) => void
@@ -136,10 +139,8 @@ interface UsePaneRenderersParams {
   headerTabs: HeaderTab[]
   stableHandleTabChange: (key: string) => void
   stableHandleCloseAllTabs: () => void
-  openCreativeSection: (projectId: string, sectionId: string) => void
-  openCreativeTab: (projectId: string, sectionId?: string, inNewTab?: boolean) => void
   retitleTab: (tabKey: string, title: string) => void
-  refreshAfterCreativeWrite: () => Promise<void>
+  refreshAfterWorkspaceWrite: () => Promise<void>
   isFocusMode: boolean
   graphEnabled: boolean
   activePaneId: string
@@ -225,7 +226,8 @@ export function usePaneRenderers({
   setModuleEnabled,
   handleOpenCanvasNote,
   scrollPositionsRef,
-  stableOpenCreativeTab,
+  openTab,
+  stableOpenTab,
   databaseTitleLabels,
   setDatabaseTitleLabel,
   handleRenameDatabaseTab,
@@ -243,10 +245,8 @@ export function usePaneRenderers({
   headerTabs,
   stableHandleTabChange,
   stableHandleCloseAllTabs,
-  openCreativeSection,
-  openCreativeTab,
   retitleTab,
-  refreshAfterCreativeWrite,
+  refreshAfterWorkspaceWrite,
   isFocusMode,
   graphEnabled,
   activePaneId,
@@ -261,6 +261,8 @@ export function usePaneRenderers({
   refreshLinkGraph,
 }: UsePaneRenderersParams) {
   const { t } = useTranslation()
+  useTabKindsVersion()
+  const creativeFailed = useIsModuleFailed("amby.creative")
   const { paneEditorProps } = usePaneEditorProps({
     treeItemById,
     activeTabKey,
@@ -286,7 +288,6 @@ export function usePaneRenderers({
     handleNewSketchIn,
     supernotesEnabled,
     databasesEnabled,
-    creativeEnabled,
     activatePanelAnywhere,
     handleNewDatabase,
     displayTreeItems,
@@ -331,7 +332,7 @@ export function usePaneRenderers({
     setModuleEnabled,
     handleOpenCanvasNote,
     scrollPositionsRef,
-    stableOpenCreativeTab,
+    stableOpenTab,
     databaseTitleLabels,
     setDatabaseTitleLabel,
     handleRenameDatabaseTab,
@@ -581,65 +582,46 @@ export function usePaneRenderers({
     )
   }
 
-  function renderCreativeProject(targetTab: Tab | null = activeTab, paneId?: string) {
-    if (targetTab?.kind !== "creative") return null
-    const location = parseCreativeFileId(targetTab.fileId)
-    if (!location) return null
-    const { projectId, sectionId } = location
+  function renderContributedTab(targetTab: Tab | null = activeTab, paneId?: string) {
+    if (!targetTab) return null
+    const contribution = moduleHost.tabKinds.get(targetTab.kind)
+    if (!contribution) return null
     const root = vault?.replace(/[\\/]+$/u, "") ?? ""
     const separator = root.includes("\\") ? "\\" : "/"
     const folderPath = (relative: string) =>
       relative ? `${root}${separator}${relative.split("/").join(separator)}` : root
-    return (
-      <ProjectPage
-        key={projectId}
-        projectId={projectId}
-        section={sectionId}
-        onShowSection={(next) => openCreativeSection(projectId, next)}
-        onOpenProject={(id, section) => openCreativeTab(id, section)}
-        onTitle={(title) => retitleTab(targetTab.key, title)}
-        onOpenNote={(noteId) => handleSelect(noteId)}
-        vaultPath={vault ?? null}
-        onChanged={refreshAfterCreativeWrite}
-        onOpenDatabase={(databaseId, title) => openDatabaseTab(databaseId, title, true)}
-        host={{
-          onBack: () => handleBack(targetTab.key),
-          onForward: () => handleForward(targetTab.key),
-          canGoBack: targetTab.historyIndex > 0,
-          canGoForward: targetTab.historyIndex < targetTab.history.length - 1,
-          isFocusMode,
-          onToggleFocusMode: isFocusMode ? handleExitFocusMode : handleEnterFocusMode,
-          focusTabs: {
-            tabs: headerTabs,
-            activeTabKey: targetTab.key,
-            activeFileId: targetTab.fileId,
-            favorites,
-            onTabChange: stableHandleTabChange,
-            onToggleFavorite: handleToggleFavorite,
-            onCloseAllTabs: stableHandleCloseAllTabs,
-          },
-          onOpenInNewTab: () => openCreativeTab(projectId, sectionId ?? undefined, true),
-          onSplitRight: () => handleSplitRight({ tabKey: targetTab.key, paneId }),
-          onSplitDown: () => handleSplitDown({ tabKey: targetTab.key, paneId }),
-          onToggleFavorite: handleToggleFavorite,
-          onShowInExplorer: root
-            ? (relative) => void showInFileManager(folderPath(relative))
-            : undefined,
-          onShowInTree:
-            vault && root
-              ? (relative) => {
-                  useCreativeNavStore.setState({
-                    revealedWorkshop: {
-                      vault,
-                      folderId: `folder:${folderPath(relative)}`,
-                    },
-                  })
-                  activatePanelAnywhere("files")
-                }
-              : undefined,
-        }}
-      />
-    )
+    return contribution.render({
+      tab: targetTab,
+      paneId,
+      vault: vault ?? null,
+      onBack: () => handleBack(targetTab.key),
+      onForward: () => handleForward(targetTab.key),
+      canGoBack: targetTab.historyIndex > 0,
+      canGoForward: targetTab.historyIndex < targetTab.history.length - 1,
+      isFocusMode,
+      onToggleFocusMode: isFocusMode ? handleExitFocusMode : handleEnterFocusMode,
+      focusTabs: {
+        tabs: headerTabs,
+        activeTabKey: targetTab.key,
+        activeFileId: targetTab.fileId,
+        favorites,
+        onTabChange: stableHandleTabChange,
+        onToggleFavorite: handleToggleFavorite,
+        onCloseAllTabs: stableHandleCloseAllTabs,
+      },
+      onOpenTarget: openTab,
+      onSplitRight: () => handleSplitRight({ tabKey: targetTab.key, paneId }),
+      onSplitDown: () => handleSplitDown({ tabKey: targetTab.key, paneId }),
+      onRetitleTab: (title) => retitleTab(targetTab.key, title),
+      onOpenNote: (noteId) => handleSelect(noteId),
+      onOpenDatabase: (databaseId, title, inNewTab) => openDatabaseTab(databaseId, title, inNewTab),
+      onToggleFavorite: handleToggleFavorite,
+      onShowInExplorer: (relative) => {
+        if (root) void showInFileManager(folderPath(relative))
+      },
+      activatePanel: activatePanelAnywhere,
+      refreshWorkspace: refreshAfterWorkspaceWrite,
+    })
   }
 
   function renderCachedTabSurfaces(isFocusMode: boolean, leafItem: LayoutLeafItem | null = null) {
@@ -664,9 +646,13 @@ export function usePaneRenderers({
     const leafGraphMounted =
       graphEnabled &&
       tabs.some((item) => (isMultiPane ? leafTabSet.has(item.key) : true) && item.kind === "graph")
+    const leafContributedTab = leafActiveTab
+      ? moduleHost.tabKinds.get(leafActiveTab.kind)
+      : undefined
     const leafDocumentsActive =
       leafActiveTab?.kind !== "graph" &&
       leafActiveTab?.kind !== "creative" &&
+      !leafContributedTab &&
       leafActiveFolder?.type !== "folder"
     const isPaneFocused = leaf.id === activePaneId
     const leafCanGoBack = (leafActiveTab?.historyIndex ?? 0) > 0
@@ -792,23 +778,22 @@ export function usePaneRenderers({
                 void setModuleEnabled("graph", true, { vault })
               }}
             />
+          ) : leafContributedTab && leafActiveTab ? (
+            <SurfaceSuspense scope={leafActiveTab.kind} resetKey={leafActiveTab.fileId}>
+              <div
+                className="amby-workspace-surface relative mb-2 mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
+                style={{ boxShadow: "var(--note-surface-shadow)" }}
+              >
+                {renderContributedTab(leafActiveTab, leaf.id)}
+              </div>
+            </SurfaceSuspense>
           ) : leafActiveTab?.kind === "creative" ? (
-            creativeEnabled ? (
-              <SurfaceSuspense scope="creative" resetKey={leafActiveTab?.fileId}>
-                <div
-                  className="amby-workspace-surface relative mb-2 mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
-                  style={{ boxShadow: "var(--note-surface-shadow)" }}
-                >
-                  {renderCreativeProject(leafActiveTab, leaf.id)}
-                </div>
-              </SurfaceSuspense>
+            creativeEnabled && !creativeFailed ? (
+              <LazyEditorFallback />
             ) : (
-              <ModuleRequiredFallback
-                moduleId="amby.creative"
-                moduleName={t("creative.welcome.title", "Творческая мастерская")}
-                onEnableModule={() => {
-                  void setModuleEnabled("creative", true, { vault })
-                }}
+              <CreativePluginRequiredFallback
+                vault={vault}
+                onEnableModule={() => setModuleEnabled("creative", true, { vault })}
               />
             )
           ) : leafActiveFolder?.type === "folder" ? (
@@ -837,5 +822,5 @@ export function usePaneRenderers({
       </div>
     )
   }
-  return { renderCreativeProject, activeFolder, renderCachedTabSurfaces, renderPaneLeaf }
+  return { renderContributedTab, activeFolder, renderCachedTabSurfaces, renderPaneLeaf }
 }
