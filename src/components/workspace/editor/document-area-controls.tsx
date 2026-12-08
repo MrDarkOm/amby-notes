@@ -66,7 +66,7 @@ export function DocumentAreaControls({
                 className={cn(
                   "rounded-md py-1 text-center text-xs font-medium",
                   contentWidth === width
-                    ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
+                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                     : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                 )}
               >
@@ -92,7 +92,7 @@ export function DocumentAreaControls({
                 className={cn(
                   "rounded-md py-1 text-center text-xs font-medium",
                   nestedNotesPlacement === placement
-                    ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
+                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                     : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                 )}
               >

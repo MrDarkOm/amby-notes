@@ -91,7 +91,7 @@ export function CanvasEdge({
           </div>
         ) : d.label ? (
           <div
-            className="nodrag nopan absolute z-10 cursor-pointer rounded-md border border-border/60 bg-card/95 px-1.5 py-0.5 text-xs font-medium text-foreground shadow-2xs hover:scale-105"
+            className="nodrag nopan absolute z-10 cursor-pointer rounded-md border border-border/60 bg-card/95 px-1.5 py-0.5 text-xs font-medium text-foreground shadow-xs hover:scale-105"
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
               pointerEvents: "all",
@@ -106,7 +106,7 @@ export function CanvasEdge({
         ) : selected ? (
           <button
             type="button"
-            className="nodrag nopan absolute z-10 cursor-pointer rounded border border-dashed border-border bg-card/80 px-1.5 py-0.5 text-[10px] text-muted-foreground opacity-60 shadow-2xs hover:opacity-100"
+            className="nodrag nopan absolute z-10 cursor-pointer rounded border border-dashed border-border bg-card/80 px-1.5 py-0.5 text-[10px] text-muted-foreground opacity-60 shadow-xs hover:opacity-100"
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
               pointerEvents: "all",

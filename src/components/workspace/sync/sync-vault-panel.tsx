@@ -447,7 +447,7 @@ export function SyncVaultPanel({
           <Button
             type="button"
             size="sm"
-            variant={state === "problem" || state === "pending" ? "default" : "outline-solid"}
+            variant={state === "problem" || state === "pending" ? "default" : "outline"}
             disabled={busy || status.phase === "running"}
             onClick={() => void act(() => port.runNow())}
           >

@@ -188,7 +188,7 @@ export function AttachmentsPanel({
               className="mt-0.5 size-4 shrink-0"
             />
           )}
-          <span className="min-w-0 flex-1 whitespace-normal wrap-break-word leading-4 wrap-anywhere">
+          <span className="min-w-0 flex-1 whitespace-normal leading-4 wrap-anywhere">
             {attachment.name}
           </span>
         </button>
@@ -262,7 +262,7 @@ export function AttachmentsPanel({
         }}
       >
         <DialogContent className="flex h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-3 border-border bg-background/95 p-3 shadow-2xl backdrop-blur-sm">
-          <DialogTitle className="min-w-0 whitespace-normal wrap-break-word px-1 pr-10 text-sm font-medium leading-5 wrap-anywhere">
+          <DialogTitle className="min-w-0 whitespace-normal px-1 pr-10 text-sm font-medium leading-5 wrap-anywhere">
             {previewImage?.name ?? t("attachmentsPanel.preview")}
           </DialogTitle>
           <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/30 p-2">

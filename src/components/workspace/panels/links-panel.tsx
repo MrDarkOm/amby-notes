@@ -77,7 +77,7 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
         <div className="min-w-0 flex-1">
           <p
             className={cn(
-              "wrap-break-word text-[12px] leading-4 wrap-anywhere",
+              "text-[12px] leading-4 wrap-anywhere",
               edge.unresolved ? "text-muted-foreground" : "text-foreground",
             )}
           >
@@ -85,7 +85,7 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
               ? `${source?.label ?? edge.source} → ${target?.label ?? edge.label}`
               : (clickableNode?.label ?? edge.label)}
           </p>
-          <p className="wrap-break-word text-[10px] leading-4 text-muted-foreground wrap-anywhere">
+          <p className="text-[10px] leading-4 text-muted-foreground wrap-anywhere">
             {edge.unresolved
               ? t("linksPanel.unresolved")
               : direction === "in"

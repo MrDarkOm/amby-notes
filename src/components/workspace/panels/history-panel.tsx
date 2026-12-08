@@ -231,7 +231,7 @@ function HistoryContents({
                           {formatHistorySize(entry.sizeBytes, locale)}
                         </span>
                       </p>
-                      <p className="mt-1 whitespace-normal wrap-break-word text-[11px] leading-4 text-muted-foreground wrap-anywhere">
+                      <p className="mt-1 whitespace-normal text-[11px] leading-4 text-muted-foreground wrap-anywhere">
                         {t(historyReasonKey(entry.reason))}
                       </p>
                       {onServerBySnapshot.has(entry.id) && (

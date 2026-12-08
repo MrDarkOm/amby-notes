@@ -12,7 +12,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it("publishes pending Source text during a global flush without blur-sm", async () => {
+it("publishes pending Source text during a global flush without blur", async () => {
   vi.useFakeTimers()
   const onChange = vi.fn()
   const editorRef = React.createRef<EditorHandle>() as React.RefObject<EditorHandle>

@@ -62,10 +62,10 @@ export function TextNode({ id, data, selected }: NodeProps) {
   return (
     <div
       className={cn(
-        "group relative flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-2xs",
+        "group relative flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-xs",
         selected
           ? "border-primary/50 ring-2 ring-primary/40 shadow-md"
-          : "border-border/80 hover:border-border hover:shadow-2xs",
+          : "border-border/80 hover:border-border hover:shadow-xs",
       )}
       style={accent ? { borderLeftWidth: 4, borderLeftColor: accent } : undefined}
       onMouseEnter={() => setHover(true)}
@@ -202,10 +202,10 @@ export function FileNode({ data, selected }: NodeProps) {
   return (
     <div
       className={cn(
-        "group relative flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-2xs",
+        "group relative flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-xs",
         selected
           ? "border-primary/50 ring-2 ring-primary/40 shadow-md"
-          : "border-border/80 hover:border-border hover:shadow-2xs",
+          : "border-border/80 hover:border-border hover:shadow-xs",
         !previewState.exists && "border-destructive/40 bg-destructive/5",
       )}
       style={accent ? { borderLeftWidth: 4, borderLeftColor: accent } : undefined}

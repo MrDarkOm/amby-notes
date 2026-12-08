@@ -102,14 +102,14 @@ export function TableControls({ editor }: { editor: Editor }) {
     update()
     editor.on("transaction", update)
     editor.on("focus", update)
-    editor.on("blur-sm", update)
+    editor.on("blur", update)
     window.addEventListener("scroll", update, true)
     window.addEventListener("resize", update)
     return () => {
       cancelAnimationFrame(frame)
       editor.off("transaction", update)
       editor.off("focus", update)
-      editor.off("blur-sm", update)
+      editor.off("blur", update)
       window.removeEventListener("scroll", update, true)
       window.removeEventListener("resize", update)
     }

@@ -33,6 +33,6 @@ export function initFocusModality(): () => void {
     window.removeEventListener("pointerdown", clearKeyboardNav, true)
     window.removeEventListener("mousedown", clearKeyboardNav, true)
     window.removeEventListener("touchstart", clearKeyboardNav, true)
-    window.removeEventListener("blur-sm", clearKeyboardNav)
+    window.removeEventListener("blur", clearKeyboardNav)
   }
 }

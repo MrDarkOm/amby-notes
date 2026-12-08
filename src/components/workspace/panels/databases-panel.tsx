@@ -194,7 +194,7 @@ export function DatabasesPanel({
             {visibleDatabases.map(({ database, item, location, warnings }) => (
               <div
                 key={database.databaseId}
-                className="flex items-center gap-1 rounded-md hover:bg-accent/40 has-aria-[aria-current=page]:bg-accent/40"
+                className="flex items-center gap-1 rounded-md hover:bg-accent/40 has-aria-[current=page]:bg-accent/40"
               >
                 <button
                   type="button"
@@ -208,11 +208,11 @@ export function DatabasesPanel({
                     fallback={<Database className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block whitespace-normal wrap-break-word text-xs leading-4 wrap-anywhere">
+                    <span className="block whitespace-normal text-xs leading-4 wrap-anywhere">
                       {database.title}
                     </span>
                     <span
-                      className="block whitespace-normal wrap-break-word text-[10px] leading-4 text-muted-foreground wrap-anywhere"
+                      className="block whitespace-normal text-[10px] leading-4 text-muted-foreground wrap-anywhere"
                       title={location || undefined}
                     >
                       {location || t("databasePanel.locationUnavailable")}

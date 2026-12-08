@@ -411,7 +411,7 @@ export function ActivityBar({
           "amby-activity-button relative flex size-8 items-center justify-center rounded-md border text-muted-foreground",
           isActive
             ? "border-border/70 bg-(--note-surface) text-foreground shadow-inner font-medium"
-            : "border-transparent hover:border-border/40 hover:bg-(--note-surface) hover:text-foreground hover:shadow-2xs",
+            : "border-transparent hover:border-border/40 hover:bg-(--note-surface) hover:text-foreground hover:shadow-xs",
         )}
         whileTap={{ scale: 0.88, y: 1 }}
         transition={motionTransitions.fast}

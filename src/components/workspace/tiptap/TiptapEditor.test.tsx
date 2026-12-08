@@ -226,7 +226,7 @@ it("flushes a pending edit when the editor loses focus", async () => {
   edit()
   expect(onChange).not.toHaveBeenCalled()
   act(() => {
-    editor.emit("blur", { editor, event: new FocusEvent("blur-sm"), transaction: editor.state.tr })
+    editor.emit("blur", { editor, event: new FocusEvent("blur"), transaction: editor.state.tr })
   })
   expect(onChange).toHaveBeenCalledTimes(1)
   expect(onChange).toHaveBeenCalledWith("Origxinal text")

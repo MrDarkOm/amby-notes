@@ -82,7 +82,7 @@ export function FavoritesPanel({
                 }}
               >
                 <TreeItemIcon item={item} className="mt-0.5 text-muted-foreground" />
-                <span className="min-w-0 flex-1 whitespace-normal wrap-break-word text-[13px] leading-4 text-foreground wrap-anywhere">
+                <span className="min-w-0 flex-1 whitespace-normal text-[13px] leading-4 text-foreground wrap-anywhere">
                   {item.name}
                 </span>
                 <motion.button

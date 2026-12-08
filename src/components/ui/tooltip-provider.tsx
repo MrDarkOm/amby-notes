@@ -308,7 +308,7 @@ export function TooltipProvider() {
       document.removeEventListener("keydown", onKeyDown, true)
       document.removeEventListener("visibilitychange", dismissWhenHidden)
       document.removeEventListener("mouseleave", hide)
-      window.removeEventListener("blur-sm", hide)
+      window.removeEventListener("blur", hide)
       window.removeEventListener("resize", reposition)
       window.removeEventListener("scroll", hide, true)
     }
