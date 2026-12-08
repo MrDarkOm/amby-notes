@@ -440,7 +440,7 @@ pub fn render(vault_name: &str, manifest: &DatabaseManifest) -> String {
         "Record progress: write the text to a UTF-8 file, then `amby db append {id} HANDLE --file \"PATH\"{only_if}` (keep the quotes). Text piped from a shell can lose non-English letters on Windows, so use a file. Over MCP: `append_note(path, content{mcp_append_guard})` (row `path` from `query_database`)."
     ));
     steps.push(format!(
-        "Create a task: `amby db new {id} \"TITLE\"`; `--set \"NAME=VALUE\"` adds values, and the database's defaults apply. Over MCP: `create_database_row(databaseId:\"{id}\", title:\"TITLE\")` (`values:[{{property, value}}]`, `template`)."
+        "Create a task: `amby db new {id} \"TITLE\"`; `--file PATH` fills in the description from a UTF-8 Markdown file and `--set \"NAME=VALUE\"` adds values. The database's template and defaults apply. Over MCP: `create_database_row(databaseId:\"{id}\", title:\"TITLE\")` (`description`, `values:[{{property, value}}]`, `template`)."
     ));
     match (&reference, review, working) {
         (Some(property), Some(review), working) => {

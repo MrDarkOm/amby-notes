@@ -56,7 +56,7 @@ versions.
 | `bulk_move`                             | `filter`, `folder` and optional `dryRun`                                                                                                          |
 | `create_database`                       | `parent`, `name` and optional `kind`, `labels`, `dryRun`                                                                                          |
 | `create_database_view`                  | `databaseId`, `name`, `layout`, `expectedRevision` and optional `group`, `dryRun`                                                                 |
-| `create_database_row`                   | `databaseId`, `title` and optional `values`, `template`, `duplicate`, `dryRun`                                                                    |
+| `create_database_row`                   | `databaseId`, `title` and optional `values`, `template`, `description`, `duplicate`, `dryRun`                                                     |
 | `rename_database`                       | `databaseId`, `name`, `expectedRevision`                                                                                                          |
 | `rename_database_property`              | `databaseId`, `propertyId`, `name`, `expectedRevision`                                                                                            |
 | `add_database_property`                 | `databaseId`, `name`, `propertyType`, `expectedRevision` and optional `options`, `dryRun`                                                         |
@@ -281,7 +281,9 @@ text the append is committed against (`amby db append --only-if`). Both are one 
 
 `create_database_row` is `amby db new`: `values` (a list of `{property, value}`, as `--set`; a bad option
 is `unknownOption`, a relation `relationValue`), `template` (a name; the database's default one when
-omitted) and `dryRun`. **A title the database already has (trimmed, any case) is refused with `rowExists`
+omitted), `description` (Markdown) and `dryRun`. The description fills the template's localized
+Description section or becomes the note body when there is no Description heading. A dry run
+returns the supplied description and creates no row. **A title the database already has (trimmed, any case) is refused with `rowExists`
 unless `duplicate` is true.** Before this change `create_database_row` made an empty row with the
 database's default options and no title check, so a retry could make a second row; now it makes the row
 of `amby db new`, with the default template applied. `read_database_guide` returns the text of
@@ -331,7 +333,7 @@ default; To Do is not started, In Progress and Review are started, Done is done)
 (Agent, Owner), Labels (a multi-select with no options), Depends on / Blocks (one relation of the
 database to itself, with its reverse side), Session (text), the views Board (first and default,
 grouped by Status) and Table, and a default row template with the headings Description, Acceptance
-criteria (with one unchecked item, `- [ ] What must be true when this is done`) and Notes. Every new row starts at To Do (the default option). The template is applied by the toolbar "New" and the "+" buttons of the views in the app and by `amby db new` (the column's own Status wins over the template's); `create_database_row` makes a row without it. The reply carries `kind`.
+criteria (with one unchecked item, `- [ ] What must be true when this is done`) and Notes. Every new row starts at To Do (the default option). The template is applied by the toolbar "New" and the "+" buttons of the views in the app and by `amby db new` and `create_database_row` (the column's own Status wins over the template's). The reply carries `kind`.
 
 `labels` names the parts in the language of the person; a missing key is the English name. Keys:
 `property:status`, `status:todo`, `status:inProgress`, `status:review`, `status:done`,

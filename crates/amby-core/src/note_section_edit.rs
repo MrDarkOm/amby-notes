@@ -34,6 +34,14 @@ pub fn apply(
     let lines = &found.lines;
     let mut next = String::with_capacity(source.len());
     let join = |range: std::ops::Range<usize>| lines[range].concat();
+    let push_tail = |next: &mut String, trailing: usize, has_text: bool| {
+        if has_text && found.end < lines.len() {
+            next.push_str(eol);
+            next.push_str(&join(found.end..lines.len()));
+        } else {
+            next.push_str(&join(trailing..lines.len()));
+        }
+    };
     match edit {
         SectionEdit::Append(text) => {
             let text = text_block(text, eol);
@@ -52,7 +60,7 @@ pub fn apply(
                 next.push_str(eol);
             }
             next.push_str(&text);
-            next.push_str(&join(last + 1..lines.len()));
+            push_tail(&mut next, last + 1, true);
         }
         SectionEdit::Replace(text) => {
             let text = text_block(text, eol);
@@ -61,38 +69,33 @@ pub fn apply(
             next.push_str(&join(0..found.start + 1));
             match first {
                 None => {
-                    // An empty section: one blank line after the heading, the text, and the
-                    // blank lines that were there, or one before the next heading.
                     if !has_eol(lines[found.start]) {
                         next.push_str(eol);
                     }
-                    let blanks = found.end - (found.start + 1);
-                    match blanks {
-                        0 => next.push_str(eol),
-                        _ => next.push_str(&join(found.start + 1..found.start + 2)),
-                    }
+                    let body_start = found.start + 1;
+                    let trailing = if body_start < found.end {
+                        next.push_str(lines[body_start]);
+                        body_start + 1
+                    } else {
+                        next.push_str(eol);
+                        body_start
+                    };
                     next.push_str(&text);
-                    match blanks {
-                        0 if found.end < lines.len() => next.push_str(eol),
-                        0 | 1 => {}
-                        _ => next.push_str(&join(found.start + 2..found.end)),
-                    }
-                    next.push_str(&join(found.end..lines.len()));
+                    push_tail(&mut next, trailing, !text.is_empty());
                 }
                 Some(first) => {
                     let last = body
-                        .clone()
                         .rev()
                         .find(|&index| !is_blank(lines[index]))
                         .unwrap_or(first);
                     next.push_str(&join(found.start + 1..first));
                     let tail_closed = has_eol(lines[last]) || last + 1 < lines.len();
-                    next.push_str(&if tail_closed {
-                        text
+                    next.push_str(if tail_closed {
+                        &text
                     } else {
-                        text.trim_end_matches(['\r', '\n']).to_owned()
+                        text.trim_end_matches(['\r', '\n'])
                     });
-                    next.push_str(&join(last + 1..lines.len()));
+                    push_tail(&mut next, last + 1, !text.is_empty());
                 }
             }
         }
@@ -158,11 +161,13 @@ fn text_block(text: &str, eol: &str) -> String {
         .strip_prefix('\u{feff}')
         .unwrap_or(text)
         .replace("\r\n", "\n");
-    let text = text.trim_end_matches('\n');
-    if text.is_empty() {
+    let Some(last_text) = text.rfind(|ch: char| !ch.is_whitespace()) else {
         return String::new();
-    }
-    format!("{}{eol}", text.replace('\n', eol))
+    };
+    let end = text[last_text..]
+        .find('\n')
+        .map_or(text.len(), |offset| last_text + offset);
+    format!("{}{eol}", text[..end].replace('\n', eol))
 }
 
 /// The byte offset of the state character of a checklist item line (`- [ ] text`, `1. [x] text`).
@@ -230,9 +235,38 @@ mod tests {
     #[test]
     fn append_to_an_empty_section_leaves_a_blank_line_after_the_heading() {
         let next = run("## A\n## B\nx\n", "A", SectionEdit::Append("text")).unwrap();
-        assert_eq!(next, "## A\n\ntext\n## B\nx\n");
+        assert_eq!(next, "## A\n\ntext\n\n## B\nx\n");
         let eof = run("## A", "A", SectionEdit::Append("text")).unwrap();
         assert_eq!(eof, "## A\n\ntext\n");
+    }
+
+    #[test]
+    fn text_edits_leave_one_blank_line_before_the_next_heading() {
+        for eol in ["\n", "\r\n"] {
+            for tail in ["", "\n", "\n\n\n"] {
+                let note = format!("## A\nold\n{tail}## B\nnext\n").replace('\n', eol);
+                for payload in ["new", "new\n", "new\n\n", "new\r\n\r\n"] {
+                    for (edit, expected) in [
+                        (SectionEdit::Replace(payload), "## A\nnew\n\n## B\nnext\n"),
+                        (
+                            SectionEdit::Append(payload),
+                            "## A\nold\nnew\n\n## B\nnext\n",
+                        ),
+                    ] {
+                        assert_eq!(run(&note, "A", edit).unwrap(), expected.replace('\n', eol));
+                    }
+                }
+            }
+        }
+        let last = "## A\nold\n";
+        assert_eq!(
+            run(last, "A", SectionEdit::Replace("new\n\n")).unwrap(),
+            "## A\nnew\n"
+        );
+        assert_eq!(
+            run(last, "A", SectionEdit::Append("new\n\n")).unwrap(),
+            "## A\nold\nnew\n"
+        );
     }
 
     #[test]
@@ -278,7 +312,7 @@ mod tests {
         let next = run("## A\n## B\nx\n", "A", SectionEdit::Replace("text")).unwrap();
         assert_eq!(next, "## A\n\ntext\n\n## B\nx\n");
         let spaced = run("## A\n\n## B\n", "A", SectionEdit::Replace("text")).unwrap();
-        assert_eq!(spaced, "## A\n\ntext\n## B\n");
+        assert_eq!(spaced, "## A\n\ntext\n\n## B\n");
     }
 
     #[test]

@@ -1982,7 +1982,7 @@ fn an_option_belongs_only_to_the_commands_that_use_it() {
         vec!["db", "new", "Tasks", "T", "--limit", "5"],
         vec!["db", "new", "Tasks", "T", "--sort", "a"],
         vec!["db", "new", "Tasks", "T", "--if", "x"],
-        vec!["db", "new", "Tasks", "T", "--file", "f"],
+        vec!["db", "guide", "Tasks", "--file", "f"],
         vec!["db", "set", "Tasks", "R", "Status", "--set", "a=b"],
         vec!["db", "set", "Tasks", "R", "Status", "--template", "x"],
         vec!["db", "set", "Tasks", "R", "Status", "--duplicate"],
@@ -2049,6 +2049,8 @@ fn a_desktop_with_the_vault_open_gets_the_new_requests() {
     // A desktop that holds the lease is asked for a row with values; it answers with the code
     // of a refusal, which the CLI explains by reading the vault.
     let board = Board::new();
+    let description = board.vault.root.join("description.md");
+    fs::write(&description, "Starting text.\n").unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -2068,6 +2070,8 @@ fn a_desktop_with_the_vault_open_gets_the_new_requests() {
                 "Via desktop",
                 "--set",
                 "Status=Review",
+                "--file",
+                description.to_str().unwrap(),
             ])
         });
         runtime.block_on(async {
@@ -2085,7 +2089,9 @@ fn a_desktop_with_the_vault_open_gets_the_new_requests() {
     });
     let sent = seen[0].to_string();
     assert!(
-        sent.contains("createDatabaseRow") && sent.contains("Status"),
+        sent.contains("createDatabaseRow")
+            && sent.contains("Status")
+            && sent.contains(r#""description":"Starting text.\n""#),
         "{sent}"
     );
 }

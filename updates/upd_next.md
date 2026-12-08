@@ -4,3 +4,8 @@
 - Developers can load multiple plugin checkouts directly from source in Amby development builds.
 - Updated core localization, animation, canvas, and IPC binding dependencies (`i18next` 27, `react-i18next` 18, `motion` 15, `@xyflow/react` 13, `specta` 2.0.0-rc.28 / `tauri-specta` 2.0.0-rc.29).
 - Developers can load unpacked community plugin folders in the desktop app and reload them automatically as they build.
+- Long database row titles now produce readable filenames without trailing spaces or periods. Numbered duplicates still keep their full display titles.
+- Replacing or appending section text with the CLI keeps one blank line before the following heading and uses the note's line endings.
+- New task boards created with the CLI use Russian labels and templates when the CLI language is Russian.
+- Create a database row with its starting Markdown using `amby db new --file` or the MCP row tool's `description` argument. A dry run shows the supplied text.
+- On Windows, system-trash deletion checks that the item can fit in an enabled Recycle Bin on a fixed local drive before asking Windows to recycle it. The check supports OneDrive files and counts links without scanning their targets.

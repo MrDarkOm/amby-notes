@@ -148,6 +148,18 @@ pub(crate) struct Located<'a> {
     pub text: String,
 }
 
+/// Finds the first visible heading accepted by the caller, in document order.
+pub(crate) fn first_matching_heading(
+    source: &str,
+    matches: impl Fn(&str) -> bool,
+) -> Option<String> {
+    let (lines, body_start) = lines(source);
+    headings(&lines, body_start)
+        .into_iter()
+        .find(|heading| matches(&heading.text))
+        .map(|heading| heading.text)
+}
+
 /// Finds the section of a heading: the heading text is compared without case, `occurrence`
 /// (1-based) picks one of several equal headings, which are otherwise `headingNotUnique`.
 pub(crate) fn locate<'a>(

@@ -589,7 +589,7 @@ fn load_template_file(
 }
 
 fn safe_row_stem(title: &str) -> String {
-    let mut readable = title
+    let readable = title
         .chars()
         .map(|character| {
             if character.is_control() || matches!(character, '/' | '\\' | ':') {
@@ -599,33 +599,38 @@ fn safe_row_stem(title: &str) -> String {
             }
         })
         .collect::<String>();
-    while readable.ends_with(['.', ' ']) {
-        readable.pop();
+    let stem = truncate_row_stem(readable.trim(), MAX_ROW_STEM_BYTES);
+    let uppercase = stem.to_ascii_uppercase();
+    let reserved = matches!(uppercase.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || matches!(
+            uppercase.as_bytes(),
+            [b'C', b'O', b'M', b'1'..=b'9'] | [b'L', b'P', b'T', b'1'..=b'9']
+        );
+    if reserved || stem.is_empty() {
+        "row".to_owned()
+    } else {
+        stem.to_owned()
     }
-    let reserved = matches!(
-        readable.to_ascii_uppercase().as_str(),
-        "CON" | "PRN" | "AUX" | "NUL"
-    ) || (readable.len() == 4
-        && (readable.to_ascii_uppercase().starts_with("COM")
-            || readable.to_ascii_uppercase().starts_with("LPT"))
-        && readable
-            .as_bytes()
-            .get(3)
-            .is_some_and(|byte| (b'1'..=b'9').contains(byte)));
-    if reserved {
-        readable = "row".to_owned();
-    }
-    let readable = readable.trim();
-    let readable = if readable.is_empty() { "row" } else { readable };
-    let max_readable = 96usize;
-    let mut prefix = String::new();
-    for character in readable.chars() {
-        if prefix.len() + character.len_utf8() > max_readable.max(1) {
-            break;
-        }
-        prefix.push(character);
+}
+
+const MAX_ROW_STEM_BYTES: usize = 96;
+
+fn truncate_row_stem(stem: &str, limit: usize) -> &str {
+    let end = stem.floor_char_boundary(limit);
+    let prefix = &stem[..end];
+    let trimmed = prefix.trim_end_matches(|ch: char| ch.is_whitespace() || ch == '.');
+    if end == stem.len()
+        || trimmed.len() != prefix.len()
+        || stem[end..].starts_with(char::is_whitespace)
+    {
+        return trimmed;
     }
     prefix
+        .rfind(char::is_whitespace)
+        .filter(|&boundary| boundary >= limit.saturating_sub(24) && boundary > 0)
+        .map_or(trimmed, |boundary| {
+            prefix[..boundary].trim_end_matches(|ch: char| ch.is_whitespace() || ch == '.')
+        })
 }
 
 fn unique_row_path(container: &Path, stem: &str) -> Result<std::path::PathBuf, String> {
@@ -635,14 +640,7 @@ fn unique_row_path(container: &Path, stem: &str) -> Result<std::path::PathBuf, S
         } else {
             format!(" {number}")
         };
-        let max_stem_len = 96usize.saturating_sub(suffix.len());
-        let mut base = String::new();
-        for character in stem.chars() {
-            if base.len() + character.len_utf8() > max_stem_len {
-                break;
-            }
-            base.push(character);
-        }
+        let base = truncate_row_stem(stem, MAX_ROW_STEM_BYTES - suffix.len());
         let candidate = container.join(format!("{base}{suffix}.md"));
         if !candidate.exists() {
             return Ok(candidate);
@@ -678,6 +676,49 @@ mod tests {
         let path = std::env::temp_dir().join(format!("amby-db-row-{}", ulid::Ulid::generate()));
         fs::create_dir_all(&path).unwrap();
         path
+    }
+
+    #[test]
+    fn row_filename_truncation_respects_word_boundaries_and_suffixes() {
+        let vault = temp_vault();
+        let cyrillic = "публикация ".repeat(4);
+        let latin = "Implementation ".repeat(6);
+        for (prefix, tail, expected) in [
+            (
+                cyrillic.as_str(),
+                "Tailwind testing",
+                format!("{cyrillic}Tailwind"),
+            ),
+            (
+                latin.as_str(),
+                "verification continues",
+                latin.trim_end().to_owned(),
+            ),
+            (&format!("{} ", "a".repeat(95)), "zipped", "a".repeat(95)),
+            (&format!("{}.", "a".repeat(95)), "zipped", "a".repeat(95)),
+            ("", &"я".repeat(60), "я".repeat(48)),
+        ] {
+            let title = format!("{prefix}{tail}");
+            let stem = safe_row_stem(&title);
+            let first = unique_row_path(&vault, &stem).unwrap();
+            assert_eq!(
+                first.file_name().unwrap(),
+                format!("{expected}.md").as_str()
+            );
+            fs::write(&first, "").unwrap();
+            let second = unique_row_path(&vault, &stem).unwrap();
+            let expected_base = if expected.len() > 94 {
+                &expected[..94]
+            } else {
+                &expected
+            };
+            assert_eq!(
+                second.file_name().unwrap(),
+                format!("{expected_base} 2.md").as_str()
+            );
+            fs::remove_file(first).unwrap();
+        }
+        fs::remove_dir_all(vault).unwrap();
     }
 
     #[test]
