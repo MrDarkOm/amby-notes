@@ -91,13 +91,10 @@ describe("the calm look of a card (docs/notices.md, section 11)", () => {
       const classes = card.getAttribute("class") ?? ""
       // No fill and no coloured frame: the background and the border are the neutral ones.
       expect(classes).not.toMatch(/--notice-[a-z]+-bg/)
-      expect(classes).not.toMatch(
-        new RegExp(`(?<!border-l-\\[color:)var\\(--notice-${level}-border\\)`),
-      )
       expect(classes).not.toMatch(/--notice-[a-z]+-border/)
       expect(classes).toContain("bg-card")
       // The stripe on the left is the colour of the level.
-      expect(classes).toContain("border-l-[color:" + "var(--notice-" + level + "-fg)]")
+      expect(classes).toContain(`border-l-(--notice-${level}-fg)`)
       expect(card.getAttribute("data-level")).toBe(level)
     },
   )
