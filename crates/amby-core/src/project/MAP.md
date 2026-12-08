@@ -4,28 +4,28 @@ Owns discovery of creative workshops (`amby-workshop.json`), their rebuildable S
 index, and the journaled creation of workshops, sections, and stories. The contract is
 [creative format](../../../../docs/creative-format.md); IPC is
 [commands/project.rs](../../../../src-tauri/src/commands/project.rs) (commands: format §10); the renderer port is
-[project-port.ts](../../../../src/lib/storage/project-port.ts). The Creative Workshop UI plugin lives in `MrDarkOm/AmbyNotes-CreativeWorkshop`.
+[project-port.ts](../../../../src/lib/storage/project-port.ts). The Creative Workshop UI plugin lives in `MrDarkOm/AmbyNotes-CreativeWorkshop` (external plugin repository).
 
-| Concern                                                        | Owner                                             |
-| -------------------------------------------------------------- | ------------------------------------------------- |
-| IPC types, typed `ProjectError`, catalog shapes                | [model.rs](model.rs)                              |
-| Workshop and story file parse/rewrite (unknown fields kept)    | [format.rs](format.rs)                            |
-| Read-only discovery, diagnostics                               | [discovery.rs](discovery.rs)                      |
-| SQLite projection and catalog read                             | [index.rs](index.rs); tables in `index/schema.rs` |
-| Initialize workshop / create story / section, preflight, apply | [create.rs](create.rs)                            |
-| Make a workshop of earlier stages whole (`complete_workshop`)  | [complete.rs](complete.rs)                        |
-| Story, universe and plot links, pages born linked              | [links.rs](links.rs)                              |
-| Workshop settings, section order/remove, levels, text status   | [settings.rs](settings.rs)                        |
-| Operation journal (`.amby/recovery/creative/`)                 | [journal.rs](journal.rs)                          |
-| Conditional cleanup and activation recovery                    | [recovery.rs](recovery.rs)                        |
-| Section presets (properties, gallery view, dossier template)   | [presets.rs](presets.rs), [props.rs](props.rs)    |
-| Relations of one note, both ways (dossier)                     | [references.rs](references.rs)                    |
-| Text schema (5 properties + plot links, `text` block)          | [text_schema.rs](text_schema.rs)                  |
-| Text pages: create, move, loop check                           | [text.rs](text.rs)                                |
-| Words, modified and created times of a database's pages        | [text_stats.rs](text_stats.rs)                    |
-| Folder-name, tag and icon validation                           | [names.rs](names.rs)                              |
-| Existing note imports                                          | [workshop_import.rs](workshop_import.rs)          |
-| Watcher path classification (`project:changed`)                | [events.rs](events.rs)                            |
+| Concern                                                        | Owner                                          |
+| -------------------------------------------------------------- | ---------------------------------------------- |
+| IPC types, typed `ProjectError`, catalog shapes                | [model.rs](model.rs)                           |
+| Workshop and story file parse/rewrite (unknown fields kept)    | [format.rs](format.rs)                         |
+| Read-only discovery, diagnostics                               | [discovery.rs](discovery.rs)                   |
+| SQLite projection and catalog read                             | [index.rs](index.rs)                           |
+| Initialize workshop / create story / section, preflight, apply | [create.rs](create.rs)                         |
+| Make a workshop of earlier stages whole (`complete_workshop`)  | [complete.rs](complete.rs)                     |
+| Story, universe and plot links, pages born linked              | [links.rs](links.rs)                           |
+| Workshop settings, section order/remove, levels, text status   | [settings.rs](settings.rs)                     |
+| Operation journal (`.amby/recovery/creative/`)                 | [journal.rs](journal.rs)                       |
+| Conditional cleanup and activation recovery                    | [recovery.rs](recovery.rs)                     |
+| Section presets (properties, gallery view, dossier template)   | [presets.rs](presets.rs), [props.rs](props.rs) |
+| Relations of one note, both ways (dossier)                     | [references.rs](references.rs)                 |
+| Text schema (5 properties + plot links, `text` block)          | [text_schema.rs](text_schema.rs)               |
+| Text pages: create, move, loop check                           | [text.rs](text.rs)                             |
+| Words, modified and created times of a database's pages        | [text_stats.rs](text_stats.rs)                 |
+| Folder-name, tag and icon validation                           | [names.rs](names.rs)                           |
+| Existing note imports                                          | [workshop_import.rs](workshop_import.rs)       |
+| Watcher path classification (`project:changed`)                | [events.rs](events.rs)                         |
 
 **Discovery.** Any `amby-workshop.json` outside hidden/service folders is a workshop. Peer
 databases (`stories`, `characters`, `locations`, `universes`, `arcs`, `anchors`, `notes`) live
@@ -34,7 +34,7 @@ under the workshop folder; a story is a folder `<Workshop>/Истории/<Name>
 Section `path` is a hint: the catalog matches a section to its database by `databaseId` through
 `db_databases`, so a moved database works (`moved`) and a missing one is shown `missing`.
 
-**Index.** `project_*` tables are a cache rebuilt in one transaction by `rebuild_project_index` (activation,
+**Index.** The `project_*` tables in `../index/schema.rs` are a cache rebuilt in one transaction by `rebuild_project_index` (activation,
 `refresh_projects`, every creation). The watcher emits `project:changed`; the renderer debounces it and refreshes.
 
 **Names.** A story title, a section name and the labels of the base sections become folder and file
@@ -56,7 +56,8 @@ before the first write. `resolve_workshop_folder` turns a dialog's folder into t
 (the three bases of stages 2 to 7) is `cfg(test)` only, so tests can build an earlier workshop and check what `complete.rs` adds:
 `create_workshop_section` for the absent Universes, Arcs, Anchors, Notes (in that order), then `add_story_links` and
 `ensure_plot_links`, each journaled; what cannot be done is `skipped`, a repeat writes nothing. Which marker is the
-workshop is the interface's decision (`workshop-location.ts`); discovery lists them all.
+workshop is decided by the interface. Discovery lists them all.
+The selector lives in `src/workshop-location.ts` (external Creative Workshop plugin repository).
 
 **Creation.** `init_workshop`, `create_story`, and `create_workshop_section` run one journaled operation:
 preflight without writes (generation, names, parent, case-insensitive collision, revision), then the journal

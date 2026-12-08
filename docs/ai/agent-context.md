@@ -25,8 +25,8 @@ is only an app interface language. Older Russian documents are translated over t
 | Tool                           | Entry point in this repository                               |
 | ------------------------------ | ------------------------------------------------------------ |
 | Codex                          | Root `AGENTS.md`                                             |
-| Claude Code                    | `CLAUDE.md` imports only `@./AGENTS.md`                      |
-| Gemini CLI                     | `GEMINI.md` imports only `@./AGENTS.md`                      |
+| Claude Code                    | `CLAUDE.md` imports only @`./AGENTS.md`                      |
+| Gemini CLI                     | `GEMINI.md` imports only @`./AGENTS.md`                      |
 | Another agent that reads files | Tell it: "Start with AGENTS.md and pick the route in MAP.md" |
 
 Claude Code has three project skills in `.claude/skills/`: `amby-ipc-change` (an IPC command or

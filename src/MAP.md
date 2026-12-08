@@ -17,7 +17,7 @@ choose [workspace](components/workspace/MAP.md) instead.
 After startup gates, [EmojiPickerWarmup](components/workspace/emoji-picker-warmup.tsx)
 prepares the single retained picker owned by [the appearance route](themes/MAP.md).
 
-Use function components, the `@/` alias, existing primitives and `cn()` from
+Use function components, the @/ alias, existing primitives and `cn()` from
 [utils.ts](lib/utils.ts). Put behavior in the owning hook/store, not shared UI.
 User-facing text comes from the dictionaries in [locales/](locales/resources.ts) (one file per language); do not hard-code
 it in TSX. Avoid eagerly importing large editors into startup.

@@ -50,9 +50,9 @@ After every completed implementation batch, run `npm run build` and record the r
 
 ## Coding Style and Boundaries
 
-Use TypeScript, React function components, existing local patterns, and the `@/` import alias. Use kebab-case component filenames and PascalCase exported components. Prefer Tailwind utilities and `cn()` from `src/lib/utils.ts` for conditional classes.
+Use TypeScript, React function components, existing local patterns, and the @/ import alias. Use kebab-case component filenames and PascalCase exported components. Prefer Tailwind utilities and `cn()` from `src/lib/utils.ts` for conditional classes.
 
-Keep reusable primitives in `components/ui`, workspace behavior in `components/workspace`, editor-format logic in `components/workspace/tiptap`, and filesystem/domain behavior in the relevant Rust module. Keep `lib.rs` focused on Tauri state, command boundaries, and registration rather than growing domain implementations there.
+Keep reusable primitives in `src/components/ui`, workspace behavior in `src/components/workspace`, editor-format logic in `src/components/workspace/tiptap`, and filesystem/domain behavior in the relevant Rust module. Keep `lib.rs` focused on Tauri state, command boundaries, and registration rather than growing domain implementations there.
 
 Folder selection opens a `folder` workspace tab rendered by `folder-view.tsx`; derive its cards, counts, and properties from the current `TreeItem` hierarchy instead of reading the filesystem or creating a second folder-state model. Folder icon changes use the shared `EmojiPickerPanel`, `IconValue`, and view-state icon overrides, exactly like note icons.
 
@@ -100,7 +100,7 @@ Anything that tells the person about an error, a warning, a conflict, an event o
 
 - Treat Markdown and attachments as the source of truth; the SQLite index must always remain rebuildable.
 - Custom note properties keep their values in the note's frontmatter and their presentation in `.amby/properties/` (groups, marks, layout; see `docs/vault-format.md`); the SQLite property table is only a rebuildable cache. `.amby/properties.json` is the old format: the app only reads it to carry the values over and never writes it, and the writers in `property_store.rs` exist for tests only.
-- Keep `.obsidian/`, `.git/`, `.trash/`, `assets/`, and `.amby/` out of note indexing. Never silently mutate another application's metadata.
+- Keep `.obsidian/`, `.git/`, `.trash/`, `assets/` (runtime vault directory), and `.amby/` out of note indexing. Never silently mutate another application's metadata.
 - Preserve unknown Markdown, YAML, HTML, Canvas, and Excalidraw content. Add or update round-trip fixtures before admitting new syntax to Live Preview; if rewriting a block would lose anything, the block must be kept as its source text (or the note Source-only).
 - Amby columns serialize as invisible `amby:columns` HTML comments around ordinary Markdown. Preserve those markers, column order, explicit widths, empty blocks, and byte-exact round trips when changing drag, resize, parsing, or serialization.
 - Preserve UTF-8 BOMs and line endings. Use the established atomic-write and no-replace creation helpers; do not replace them with direct truncating writes.
@@ -126,7 +126,7 @@ For Markdown/editor changes, add a focused round-trip test or fixture and verify
 
 Keep Tauri permissions narrow in `src-tauri/capabilities/default.json`. Vault access is granted dynamically for the selected canonical vault; do not add broad static filesystem scopes. Validate and canonicalize paths through the existing vault guards, and treat filesystem access, asset protocol scopes, imported themes, AI credentials, and external URL/path opening as security-sensitive.
 
-Capabilities restrict only core and plugin commands. App commands have no permission manifest (`src-tauri/permissions/` does not exist), so every window, including note and settings windows, can call every registered app command. Each command therefore validates its own input: vault paths through `paths::guard`, web addresses through `parse_web_address`, openable files through the attachment allowlist in `commands/external.rs`. Never pass a raw frontend string to `std::process::Command` or a system opener.
+Capabilities restrict only core and plugin commands. App commands have no separate permission manifest, so every window, including note and settings windows, can call every registered app command. Each command therefore validates its own input: vault paths through `paths::guard`, web addresses through `parse_web_address`, openable files through the attachment allowlist in `src-tauri/src/commands/external.rs`. Never pass a raw frontend string to `std::process::Command` or a system opener.
 
 Do not enable `app.security.freezePrototype` as it stands: on 2026-11-15 a bundle with `Object.prototype` frozen (exactly what Tauri injects) failed all 103 browser tests at startup, because d3-color assigns `prototype.constructor` while loading. Instead, keep records keyed by user data (property, tag, folder or option names) in a `Map` or an `Object.create(null)` object. Never write `obj[userKey][x] = …` on a plain object: a key of `__proto__` would change `Object.prototype` for the whole app.
 

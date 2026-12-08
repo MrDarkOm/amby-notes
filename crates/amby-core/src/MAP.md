@@ -46,7 +46,7 @@ BOMs and line endings. Use the existing vault guards, snapshots, atomic writes
 and journal recovery.
 
 `.amby/properties*` and relation journals in `.amby/recovery/database_relations/`
-and `database_relation_schemas/` are durable. Activation preflights both journal
+and `.amby/recovery/database_relation_schemas/` are durable. Activation preflights both journal
 families before conditional rollback and index loading, and propagates errors.
 Keep excluded metadata directories out of indexing.
 
