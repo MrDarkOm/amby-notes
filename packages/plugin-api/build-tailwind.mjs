@@ -23,7 +23,7 @@ export async function buildTailwindUtilities({ pluginId, content }) {
   })
 
   if (!result.css.trim()) return ""
-  // Escape dots so plugin IDs with a common prefix have independent layers.
-  const layerId = pluginId.replaceAll(".", "\\.")
-  return `@layer amby-plugin.plugin-${layerId} {\n${result.css}\n}\n`
+  // One sublayer per plugin under the shared `plugin` layer: `amby.creative` → `plugin.amby-creative`.
+  const layerId = pluginId.replaceAll(".", "-")
+  return `@layer plugin.${layerId} {\n${result.css}\n}\n`
 }
