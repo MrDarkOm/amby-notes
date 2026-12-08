@@ -1,0 +1,576 @@
+/* The note keeps its place when the scrollbar comes and goes: without a bar its
+   width is padded back in (the hook sets data-scrollbar; 11px matches the bar below). */
+.amby-editor-scroll[data-scrollbar="off"] {
+  padding-right: 11px;
+}
+
+/* Editor scrollbar: inset from the panel edge with a visible recessed track. */
+.amby-editor-scroll::-webkit-scrollbar {
+  width: 11px;
+}
+
+.amby-editor-scroll::-webkit-scrollbar-track {
+  margin-top: 10px;
+  margin-bottom: 60px;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--scrollbar-thumb) 24%, transparent);
+  background-clip: content-box;
+}
+
+.amby-editor-scroll::-webkit-scrollbar-thumb {
+  min-height: 40px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+  background-clip: content-box;
+}
+
+.amby-editor-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: content-box;
+}
+
+/* Tiptap editor (Live + Read) */
+.amby-tiptap {
+  background: transparent;
+}
+
+.amby-page-title {
+  padding-inline-start: var(--amby-editor-inline-pad);
+}
+
+/* Give the tab row breathing room when it follows the title directly. */
+.amby-page-title:has(~ * [data-note-pages-active]):not(:has(~ .amby-nested-notes-top)) {
+  margin-bottom: 2.25rem;
+}
+
+.amby-tiptap .ProseMirror {
+  min-height: 320px;
+  padding: 0.5rem var(--amby-editor-inline-pad) 5rem;
+  outline: none;
+  /* A tab typed with the Tab key is a real tab character. */
+  tab-size: 4;
+  /* The browser caret follows the line box. Keep prose comfortably readable
+       without turning the insertion caret into a tall visual divider. */
+  line-height: 1.35;
+  color: var(--editor-fg);
+  font-size: var(--editor-font-size, 1.02rem);
+  /* Keep a single browser-native caret. It follows text selection, IME and
+     drag interactions without drifting away from ProseMirror's real cursor. */
+  caret-color: var(--editor-caret-color, var(--caret-color));
+  overflow-wrap: anywhere;
+}
+
+/* Page icons belong to the page itself, not to the block controls. Keep the
+   add affordance tucked beside an untitled icon slot until the title is in use. */
+.amby-page-emoji-add {
+  opacity: 0;
+  transform: scale(0.92);
+}
+
+.amby-page-title:hover .amby-page-emoji-add,
+.amby-page-emoji-add:focus-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.amby-tiptap .ProseMirror p {
+  margin: 0.75rem 0;
+}
+
+.amby-tiptap .ProseMirror h1,
+.amby-tiptap .ProseMirror h2,
+.amby-tiptap .ProseMirror h3,
+.amby-tiptap .ProseMirror h4,
+.amby-tiptap .ProseMirror h5,
+.amby-tiptap .ProseMirror h6 {
+  color: var(--editor-heading);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+
+.amby-tiptap .ProseMirror h1 {
+  font-size: 1.875rem;
+  font-weight: 700;
+  margin: 1.5rem 0 0.75rem;
+  border-bottom: 1px solid var(--rule-color);
+  padding-bottom: 0.4rem;
+}
+
+.amby-tiptap .ProseMirror > h1:first-child,
+.amby-tiptap .ProseMirror > h2:first-child,
+.amby-tiptap .ProseMirror > h3:first-child,
+.amby-tiptap .ProseMirror > h4:first-child,
+.amby-tiptap .ProseMirror > h5:first-child,
+.amby-tiptap .ProseMirror > h6:first-child {
+  margin-top: 0.5rem;
+}
+
+.amby-tiptap .ProseMirror h2 {
+  font-size: 1.5rem;
+  margin: 1.4rem 0 0.6rem;
+  color: var(--editor-heading-h2);
+  border-bottom: 1px solid var(--rule-color);
+  padding-bottom: 0.3rem;
+}
+
+.amby-tiptap .ProseMirror h3 {
+  font-size: 1.25rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--editor-heading-h3);
+}
+
+.amby-tiptap .ProseMirror h4 {
+  font-size: 1.1rem;
+  margin: 1rem 0 0.4rem;
+  color: var(--editor-heading-h4);
+}
+
+.amby-tiptap .ProseMirror h5 {
+  font-size: 1rem;
+  margin: 0.8rem 0 0.3rem;
+  color: var(--editor-heading-muted);
+}
+
+.amby-tiptap .ProseMirror h6 {
+  font-size: 0.9rem;
+  margin: 0.7rem 0 0.25rem;
+  color: color-mix(in srgb, var(--editor-heading-muted) 86%, var(--editor-fg));
+  letter-spacing: 0.025em;
+}
+
+.amby-tiptap .ProseMirror strong {
+  color: var(--editor-strong);
+  font-weight: 700;
+}
+
+.amby-tiptap .ProseMirror em {
+  color: var(--editor-em);
+  font-style: italic;
+}
+
+.amby-tiptap .ProseMirror del {
+  color: var(--editor-del);
+}
+
+.amby-tiptap .ProseMirror u {
+  text-decoration-color: var(--underline-color);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* Background colours remain portable hex values in Markdown. In the editor,
+   map our marker palette to theme tokens so existing highlights adapt as soon
+   as the user switches between light and dark appearance. */
+.amby-tiptap .ProseMirror [data-amby-highlight="#7f1d1d"] {
+  background-color: var(--highlight-red) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-highlight="#7c2d12"] {
+  background-color: var(--highlight-orange) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-highlight="#713f12"] {
+  background-color: var(--highlight-yellow) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-highlight="#14532d"] {
+  background-color: var(--highlight-green) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-highlight="#164e63"] {
+  background-color: var(--highlight-cyan) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-highlight="#1e3a8a"] {
+  background-color: var(--highlight-blue) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-highlight="#4c1d95"] {
+  background-color: var(--highlight-purple) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-highlight="#831843"] {
+  background-color: var(--highlight-pink) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-highlight="#3f3f46"] {
+  background-color: var(--highlight-gray) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#ef4444"] {
+  color: var(--editor-text-red) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#f97316"] {
+  color: var(--editor-text-orange) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#eab308"] {
+  color: var(--editor-text-yellow) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#22c55e"] {
+  color: var(--editor-text-green) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#06b6d4"] {
+  color: var(--editor-text-cyan) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#3b82f6"] {
+  color: var(--editor-text-blue) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#a855f7"] {
+  color: var(--editor-text-purple) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#f472b6"] {
+  color: var(--editor-text-pink) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#e5e7eb"] {
+  color: var(--editor-text-gray) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#f59e0b"] {
+  color: var(--editor-text-amber) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#14b8a6"] {
+  color: var(--editor-text-teal) !important;
+}
+
+.amby-tiptap .ProseMirror [data-amby-color="#10b981"] {
+  color: var(--editor-text-emerald) !important;
+}
+
+.amby-tiptap .ProseMirror a {
+  color: var(--link-color);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  /* A click on a link opens it (see link-open.ts). */
+  cursor: pointer;
+}
+
+.amby-tiptap .ProseMirror a:hover {
+  color: var(--link-hover-color);
+}
+
+.amby-tiptap .ProseMirror code {
+  border: 1px solid var(--code-border);
+  border-radius: 4px;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  padding: 0.15em 0.4em;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+.amby-tiptap .ProseMirror pre {
+  border: 1px solid var(--pre-border);
+  border-radius: 8px;
+  background: var(--pre-bg);
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.amby-tiptap .ProseMirror blockquote {
+  border-left: 3px solid var(--blockquote-border-color);
+  border-radius: 0 5px 5px 0;
+  background: var(--blockquote-bg);
+  color: var(--blockquote-fg);
+  margin: 1rem 0;
+  padding: 0.35rem 1rem;
+}
+
+.amby-tiptap .ProseMirror ul,
+.amby-tiptap .ProseMirror ol {
+  padding-left: 1.5rem;
+  margin: 0.75rem 0;
+}
+
+.amby-tiptap .ProseMirror ul {
+  list-style: disc;
+}
+
+.amby-tiptap .ProseMirror ol {
+  list-style: decimal;
+}
+
+.amby-tiptap .ProseMirror li {
+  margin: 0.3rem 0;
+}
+
+.amby-tiptap .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.amby-tiptap .ProseMirror ul[data-type="taskList"] li {
+  display: flex;
+  align-items: center;
+  min-height: 1.65rem;
+  gap: 0.55rem;
+  margin: 0.4rem 0;
+}
+
+.amby-tiptap .ProseMirror ul[data-type="taskList"] li > label {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  line-height: 1;
+}
+
+.amby-tiptap .ProseMirror ul[data-type="taskList"] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.amby-tiptap .ProseMirror ul[data-type="taskList"] li > div > p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.amby-tiptap .ProseMirror input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin: 0;
+  cursor: pointer;
+  place-content: center;
+  border: 1px solid hsl(var(--muted-foreground) / 0.45);
+  border-radius: 0.28rem;
+  background: hsl(var(--background) / 0.55);
+}
+
+.amby-tiptap .ProseMirror input[type="checkbox"]::after {
+  width: 0.3rem;
+  height: 0.55rem;
+  content: "";
+  transform: rotate(45deg) scale(0);
+  border-right: 2px solid hsl(var(--primary-foreground));
+  border-bottom: 2px solid hsl(var(--primary-foreground));
+}
+
+.amby-tiptap .ProseMirror input[type="checkbox"]:checked {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+  box-shadow: 0 1px 5px hsl(var(--primary) / 0.24);
+}
+
+.amby-tiptap .ProseMirror input[type="checkbox"]:checked::after {
+  transform: rotate(45deg) scale(1);
+}
+
+.amby-tiptap .ProseMirror input[type="checkbox"]:focus-visible {
+  outline: 1px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.amby-tiptap .ProseMirror hr {
+  border: none;
+  border-top: 1px solid var(--rule-color);
+  margin: 1.5rem 0;
+}
+
+.amby-tiptap .ProseMirror img {
+  max-width: 100%;
+  border-radius: 6px;
+  /* The line the picture is on keeps the space around it (p.amby-image-line). */
+  margin: 0;
+}
+
+.amby-tiptap .ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+.amby-tiptap .ProseMirror th {
+  background: var(--table-header-bg);
+  color: var(--table-header-fg);
+  font-weight: 600;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--table-border);
+  text-align: left;
+}
+
+.amby-tiptap .ProseMirror td {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--table-cell-border);
+}
+
+/* The alignment of a column, as the delimiter row of the table says (`:---`, `:---:`,
+   `---:`). */
+.amby-tiptap .ProseMirror th.amby-cell-left,
+.amby-tiptap .ProseMirror td.amby-cell-left {
+  text-align: left;
+}
+
+.amby-tiptap .ProseMirror th.amby-cell-center,
+.amby-tiptap .ProseMirror td.amby-cell-center {
+  text-align: center;
+}
+
+.amby-tiptap .ProseMirror th.amby-cell-right,
+.amby-tiptap .ProseMirror td.amby-cell-right {
+  text-align: right;
+}
+
+.amby-tiptap .ProseMirror tr:nth-child(even) {
+  background: var(--table-row-even);
+}
+
+.amby-tiptap .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--placeholder-color);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* The slash hint belongs to the cursor: once the editor loses focus it goes away. */
+.amby-tiptap .ProseMirror:not(.ProseMirror-focused) p.is-empty:not(.is-editor-empty)::before {
+  display: none;
+}
+
+/* The hint on the empty line the cursor is on: fainter than the empty-note text. */
+.amby-tiptap .ProseMirror p.is-empty:not(.is-editor-empty)::before {
+  content: attr(data-placeholder);
+  color: var(--placeholder-color);
+  opacity: 0.6;
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Find in note: every match, and the one the user is on. */
+.amby-tiptap .amby-find-match {
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--highlight-yellow) 55%, transparent);
+}
+
+.amby-tiptap .amby-find-match.amby-find-current {
+  background-color: var(--highlight-orange);
+  box-shadow: 0 0 0 1px var(--highlight-orange);
+}
+
+.amby-tiptap .amby-live-tag {
+  border-radius: 999px;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  padding: 0.05rem 0.35rem;
+  font-size: 0.86em;
+  font-weight: 600;
+}
+
+.amby-tiptap .amby-live-wikilink-source {
+  display: none;
+}
+
+.amby-tiptap .amby-live-wikilink-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  border: 1px solid var(--wikilink-underline);
+  border-radius: 999px;
+  background: var(--wikilink-bg);
+  color: var(--wikilink-fg);
+  text-decoration: none;
+  padding: 0.08em 0.48em;
+  font-size: 0.9em;
+  font-weight: 600;
+  line-height: 1.45;
+  cursor: pointer;
+  vertical-align: baseline;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  user-select: none;
+}
+
+.amby-tiptap .amby-live-wikilink-button::before {
+  content: "↗";
+  font-size: 0.82em;
+  opacity: 0.72;
+}
+
+.amby-tiptap .amby-live-wikilink-button:hover {
+  background: color-mix(in srgb, var(--wikilink-bg) 65%, var(--wikilink-fg));
+  border-color: var(--wikilink-fg);
+  color: var(--link-hover-color);
+}
+
+/* CodeMirror source editor */
+.amby-source-editor {
+  background: var(--source-editor-bg);
+  padding: 1rem clamp(0.75rem, 2vw, 1.25rem);
+}
+
+.amby-source-editor .cm-editor {
+  background: transparent;
+}
+
+.amby-source-editor .cm-scroller {
+  font-family: var(--font-mono);
+}
+
+/* Block-link IDs are retained in the document and shown only in Source mode. */
+.amby-block-anchor-marker {
+  display: none;
+}
+
+/* The editor draws its own text selection (tiptap/selection-highlight.ts): the webview's
+   native paint also fills the space between blocks. */
+.amby-tiptap .ProseMirror.amby-custom-selection::selection,
+.amby-tiptap .ProseMirror.amby-custom-selection ::selection {
+  background: transparent;
+}
+
+/* A picture is never tinted by the browser: the browser's tint of a selected picture is not
+   always repainted when the selection leaves it, and stays on screen. The editor draws its
+   own (data-in-selection, is-selected). */
+.amby-tiptap .ProseMirror .amby-image-wrap::selection,
+.amby-tiptap .ProseMirror .amby-image-wrap ::selection {
+  background: transparent;
+}
+
+/* The editor sheet is the visual anchor inside the lighter #2e2e2e workspace. */
+.amby-source-editor,
+.amby-tiptap {
+  border-radius: 0.75rem;
+}
+
+.amby-tiptap .ProseMirror {
+  letter-spacing: 0.002em;
+}
+
+.amby-tiptap .ProseMirror h1 {
+  letter-spacing: -0.025em;
+}
+
+.amby-tiptap .ProseMirror h2 {
+  letter-spacing: -0.018em;
+}
+
+.ProseMirror .amby-heading-hint {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875em;
+  pointer-events: none;
+}
+
+.amby-tiptap .ProseMirror > [data-note-page-hidden] {
+  display: none;
+}
+
+/* An empty page of a note (its heading is on the tab): a quiet invitation to start writing. */
+.amby-tiptap .ProseMirror .amby-note-page-empty {
+  color: var(--editor-placeholder, hsl(var(--muted-foreground)));
+  cursor: text;
+  user-select: none;
+}

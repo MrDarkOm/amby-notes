@@ -1,0 +1,79 @@
+/* Browser fallback for the native settings window controls. */
+.settings-traffic-light {
+  border: 1px solid rgb(0 0 0 / 10%);
+}
+
+.settings-traffic-light--close {
+  background: #ff5f57;
+}
+
+.settings-traffic-light--minimize {
+  background: #febc2e;
+}
+
+.settings-traffic-light--maximize {
+  background: #28c840;
+}
+
+.settings-traffic-light-icon {
+  color: rgb(0 0 0 / 60%);
+}
+
+.settings-traffic-light-glyph {
+  border-color: rgb(0 0 0 / 50%);
+}
+
+/* Inset the scrollbar thumb from rounded panel edges without adding phantom side gutters. */
+.settings-section-panel,
+.settings-section-panel .overflow-y-auto {
+  scrollbar-gutter: auto;
+}
+/* WebKit reserves the gutter only while the section scrolls, so a long section (Sync) sat narrower
+   than a short one (Editor). An always-present, transparent track keeps every section's edges equal. */
+.settings-section-panel.overflow-y-auto {
+  overflow-y: scroll;
+}
+.settings-section-panel::-webkit-scrollbar,
+.settings-section-panel .overflow-y-auto::-webkit-scrollbar {
+  width: 11px;
+}
+.settings-section-panel::-webkit-scrollbar-track,
+.settings-section-panel .overflow-y-auto::-webkit-scrollbar-track {
+  margin-block: 12px;
+  background: transparent;
+}
+.settings-section-panel::-webkit-scrollbar-thumb,
+.settings-section-panel .overflow-y-auto::-webkit-scrollbar-thumb {
+  min-height: 36px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+  background-clip: content-box;
+}
+.settings-section-panel::-webkit-scrollbar-thumb:hover,
+.settings-section-panel .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: content-box;
+}
+.settings-section-panel [data-slot="scroll-area-scrollbar"][data-orientation="vertical"] {
+  width: 11px;
+  padding: 12px 3px;
+  border: 0;
+}
+.settings-section-panel [data-slot="scroll-area-thumb"] {
+  min-height: 36px;
+  background: var(--scrollbar-thumb);
+}
+.settings-section-panel [data-slot="scroll-area-thumb"]:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+.settings-section-panel .ai-models-scroll::-webkit-scrollbar-track {
+  margin-block: 4px;
+}
+
+/* All settings sections share a readable content width, including search and modules. */
+.settings-section-panel > * {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}

@@ -1,0 +1,262 @@
+/* A block kept as its own Markdown source (see docs/markdown-compatibility.md): a
+   paragraph or a list as text, so it wraps like prose instead of scrolling sideways. */
+.amby-tiptap .ProseMirror pre.amby-opaque-markdown {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: visible;
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+  color: var(--pre-fg);
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  line-height: 1.6;
+}
+
+/* A code block: the language and Copy sit over its top edge, outside the note's text. */
+.amby-tiptap .ProseMirror .amby-code-block {
+  position: relative;
+  margin: 1rem 0;
+}
+
+.amby-tiptap .ProseMirror .amby-code-block > pre {
+  margin: 0;
+  padding-top: 1.75rem;
+}
+
+.amby-tiptap .ProseMirror .amby-code-block-bar {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.5rem;
+  left: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.68rem;
+  line-height: 1;
+  color: var(--panel-hint-fg);
+  user-select: none;
+}
+
+.amby-tiptap .ProseMirror .amby-code-block-language {
+  font-family: var(--font-mono);
+}
+
+.amby-tiptap .ProseMirror .amby-code-block-copy {
+  padding: 0.2rem 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.amby-tiptap .ProseMirror .amby-code-block:hover .amby-code-block-copy,
+.amby-tiptap .ProseMirror .amby-code-block-copy:focus-visible {
+  opacity: 1;
+}
+
+.amby-tiptap .ProseMirror .amby-code-block-copy:hover {
+  border-color: var(--pre-border);
+  color: var(--pre-fg);
+}
+
+/* Display math: the formula; its source shows when the block is selected or the
+   formula could not be drawn. */
+.amby-tiptap .ProseMirror .amby-math-block {
+  margin: 0.75rem 0;
+  border-radius: 6px;
+}
+
+.amby-tiptap .ProseMirror .amby-math-block .amby-math-render {
+  display: none;
+  padding: 0.25rem 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.amby-tiptap .ProseMirror .amby-math-block.is-drawn .amby-math-render {
+  display: block;
+}
+
+.amby-tiptap .ProseMirror .amby-math-block.is-drawn:not(.is-selected) > pre {
+  display: none;
+}
+
+.amby-tiptap .ProseMirror .amby-math-block.is-selected {
+  outline: 1px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+
+.amby-tiptap .ProseMirror .amby-math-block:not(.is-writing) .amby-math-render {
+  cursor: pointer;
+}
+
+.amby-tiptap .ProseMirror .amby-math-block.is-empty .amby-math-render {
+  color: var(--placeholder-color);
+  font-size: 0.875em;
+}
+
+/* The TeX of a formula while it is being written: the formula above follows it. */
+.amby-tiptap .ProseMirror .amby-math-block.is-writing {
+  outline: 1px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+
+.amby-tiptap .ProseMirror .amby-math-block.is-writing > pre {
+  display: none;
+}
+
+.amby-tiptap .ProseMirror .amby-math-editor {
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+
+.amby-tiptap .ProseMirror .amby-math-input {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  background: var(--pre-bg);
+  color: var(--pre-fg);
+  padding: 0.5rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  line-height: 1.6;
+  outline: none;
+}
+
+.amby-tiptap .ProseMirror .amby-math-hint,
+.amby-tiptap .ProseMirror .amby-math-error {
+  margin: 0.25rem 0 0;
+  font-size: 0.75em;
+  line-height: 1.4;
+  color: hsl(var(--muted-foreground));
+}
+
+.amby-tiptap .ProseMirror .amby-math-error {
+  color: hsl(var(--destructive));
+}
+
+/* An inline formula: drawn in place of its text until the cursor touches it. */
+.amby-tiptap .ProseMirror .amby-math-source {
+  display: none;
+}
+
+.amby-tiptap .ProseMirror .amby-math-inline {
+  cursor: text;
+}
+
+/* Footnotes: a raised reference, an inline note in brackets, and the definition with
+   its label in front (the label is drawn from the node, it is not text of the note). */
+.amby-tiptap .ProseMirror .amby-footnote-ref {
+  padding: 0 0.2em;
+  border-radius: 4px;
+  background: var(--wikilink-bg);
+  color: var(--wikilink-fg);
+  font-size: 0.72em;
+  font-weight: 600;
+  cursor: default;
+}
+
+.amby-tiptap .ProseMirror .amby-footnote-inline {
+  padding: 0 0.25em;
+  border-radius: 4px;
+  background: var(--wikilink-bg);
+  color: var(--blockquote-fg);
+  font-size: 0.78em;
+}
+
+.amby-tiptap .ProseMirror .amby-footnote-inline::before {
+  content: "^ ";
+  color: var(--wikilink-fg);
+  font-weight: 600;
+}
+
+.amby-tiptap .ProseMirror .amby-footnote-ref.ProseMirror-selectednode,
+.amby-tiptap .ProseMirror .amby-footnote-inline.ProseMirror-selectednode {
+  outline: 1px solid hsl(var(--primary));
+}
+
+.amby-tiptap .ProseMirror .amby-footnote-def {
+  position: relative;
+  margin: 0.35rem 0;
+  padding-left: 2.6em;
+  color: var(--blockquote-fg);
+  font-size: 0.9em;
+  min-height: 1.5em;
+}
+
+.amby-tiptap .ProseMirror .amby-footnote-def::before {
+  content: attr(data-footnote-def);
+  position: absolute;
+  left: 0;
+  max-width: 2.3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wikilink-fg);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+/* Syntax colours, from the palette of the theme. */
+.amby-tiptap .ProseMirror pre .hljs-comment,
+.amby-tiptap .ProseMirror pre .hljs-quote,
+.amby-tiptap .ProseMirror pre .hljs-meta {
+  color: var(--blockquote-fg);
+  font-style: italic;
+}
+
+.amby-tiptap .ProseMirror pre .hljs-keyword,
+.amby-tiptap .ProseMirror pre .hljs-selector-tag,
+.amby-tiptap .ProseMirror pre .hljs-literal,
+.amby-tiptap .ProseMirror pre .hljs-doctag {
+  color: var(--code-fg);
+}
+
+.amby-tiptap .ProseMirror pre .hljs-string,
+.amby-tiptap .ProseMirror pre .hljs-regexp,
+.amby-tiptap .ProseMirror pre .hljs-addition,
+.amby-tiptap .ProseMirror pre .hljs-attribute {
+  color: var(--editor-em);
+}
+
+.amby-tiptap .ProseMirror pre .hljs-number,
+.amby-tiptap .ProseMirror pre .hljs-built_in,
+.amby-tiptap .ProseMirror pre .hljs-type,
+.amby-tiptap .ProseMirror pre .hljs-symbol,
+.amby-tiptap .ProseMirror pre .hljs-variable {
+  color: var(--link-hover-color);
+}
+
+.amby-tiptap .ProseMirror pre .hljs-title,
+.amby-tiptap .ProseMirror pre .hljs-section,
+.amby-tiptap .ProseMirror pre .hljs-name,
+.amby-tiptap .ProseMirror pre .hljs-attr,
+.amby-tiptap .ProseMirror pre .hljs-selector-id,
+.amby-tiptap .ProseMirror pre .hljs-selector-class {
+  color: var(--link-color);
+}
+
+.amby-tiptap .ProseMirror pre .hljs-deletion {
+  color: var(--editor-del);
+}
+
+.amby-tiptap .ProseMirror pre .hljs-emphasis {
+  font-style: italic;
+}
+
+.amby-tiptap .ProseMirror pre .hljs-strong {
+  font-weight: 700;
+}
+
+.amby-tiptap .ProseMirror pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--pre-fg);
+  font-size: 0.875em;
+}

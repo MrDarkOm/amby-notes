@@ -1,0 +1,47 @@
+@layer theme, base, components, plugins, utilities;
+
+@import "tailwindcss" source(none);
+@import "../../packages/plugin-api/theme.css";
+
+@source "../../index.html";
+@source "..";
+
+/* Tokens */
+@import "./tokens/color.css";
+@import "./tokens/type.css";
+@import "./tokens/space.css";
+@import "./tokens/elevation.css";
+
+/* Base */
+@import "./base/reset.css";
+@import "./base/typography.css";
+@import "./base/scrollbars.css";
+
+/* Components & areas (import order preserves the original cascade) */
+@import "./components/primitives.css";
+@import "./areas/startup.css";
+@import "./areas/database.css";
+@import "./areas/sidebar-tree.css";
+@import "./areas/editor.css";
+@import "./areas/ai.css";
+@import "./areas/code-and-math.css";
+@import "./areas/mermaid.css";
+@import "./areas/editor-blocks.css";
+@import "./areas/editor-menus.css";
+@import "./areas/editor-media.css";
+@import "./areas/editor-wikilinks.css";
+@import "./areas/emoji.css";
+@import "./components/density.css";
+@import "./areas/window-chrome.css";
+@import "./areas/settings.css";
+@import "./areas/sketch.css";
+@import "./areas/debug.css";
+@import "./areas/graph.css";
+@import "./areas/notices.css";
+@import "./areas/sync.css";
+@import "./areas/sync-auth.css";
+@import "./areas/backup.css";
+@import "./areas/help.css";
+@import "./areas/history.css";
+@import "./components/overlays.css";
+@import "./areas/sync-account.css";

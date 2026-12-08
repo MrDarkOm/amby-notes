@@ -1,0 +1,64 @@
+/* Scale text tokens independently from rem-based spacing and control sizes. */
+html[data-font-scale] body {
+  font-size: calc(1rem * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where([class~="text-xs"], [class~="text-[12px]"]) {
+  font-size: calc(0.75rem * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where([class~="text-sm"], [class~="text-[14px]"]) {
+  font-size: calc(0.875rem * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where([class~="text-base"]) {
+  font-size: calc(1rem * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where([class~="text-lg"]) {
+  font-size: calc(1.125rem * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where([class~="text-xl"]) {
+  font-size: calc(1.25rem * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where([class~="text-2xl"]) {
+  font-size: calc(1.5rem * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where([class~="text-3xl"]) {
+  font-size: calc(1.875rem * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where([class~="text-[8px]"]) {
+  font-size: calc(0.5rem * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where([class~="text-[10px]"]) {
+  font-size: calc(0.625rem * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where([class~="text-[11px]"]) {
+  font-size: calc(0.6875rem * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where([class~="text-[13px]"]) {
+  font-size: calc(0.8125rem * var(--app-font-scale, 1));
+}
+
+.text-\[13px\] {
+  font-size: 0.8125rem;
+}
+
+.text-\[12px\] {
+  font-size: 0.75rem;
+}
+
+.text-\[11px\] {
+  font-size: 0.6875rem;
+}
+
+.text-\[10px\] {
+  font-size: 0.625rem;
+}
