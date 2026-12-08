@@ -6,8 +6,10 @@ carried over: each update is redone from `dev`, as a separate PR, following the 
 
 ## Already in `dev`
 
-KaTeX 0.19, markdown-it 15, Mermaid 12, Motion 14, Vitest 5, notify 8 and TypeScript 6. The pins remain
-(without them tests and `knip` break): `happy-dom` 20.11.2, `@tanstack/react-virtual` 3.14.9, `knip` 6.31.0.
+KaTeX 0.19, markdown-it 15, Mermaid 12, Motion 15, Vitest 5, notify 8, TypeScript 6, i18next 27,
+react-i18next 18, `@xyflow/react` 13, and `specta` 2.0.0-rc.28 / `tauri-specta` 2.0.0-rc.29
+(`specta-typescript` 0.0.15). The pins remain (without them tests and `knip` break): `happy-dom`
+20.11.2, `@tanstack/react-virtual` 3.14.9, `knip` 6.31.0.
 
 ## Results for the remaining ones
 
@@ -29,8 +31,8 @@ KaTeX 0.19, markdown-it 15, Mermaid 12, Motion 14, Vitest 5, notify 8 and TypeSc
   fallbacks (an `@property` defaults block and `srgb` `color-mix` before `oklab`), so macOS 13.0 stays supported.
 - **TypeScript 7** still waits: `typescript-eslint` 8.75 accepts `typescript >=4.8.4 <6.1.0`. Move as a whole
   once it supports 7; no side-by-side compilers.
-- **i18next 27, react-i18next 18, motion 15, @xyflow/react 13, specta rc.28 / tauri-specta rc.29** — owner moved
-  them before stable 0.1.10 so it ships on current versions. **TypeScript 7 and happy-dom 21 are not updated.**
+- **i18next 27, react-i18next 18, motion 15, @xyflow/react 13, specta rc.28 / tauri-specta rc.29** — updated
+  before stable 0.1.10 (now listed under "Already in `dev`" above). **TypeScript 7 and happy-dom 21 are not updated.**
 
 ## Tailwind 4
 
