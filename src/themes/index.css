@@ -3,9 +3,6 @@
 @import "tailwindcss" source(none);
 @import "../../packages/plugin-api/theme.css";
 
-@source "../../index.html";
-@source "..";
-
 /* Tokens */
 @import "./tokens/color.css";
 @import "./tokens/type.css";
@@ -45,3 +42,6 @@
 @import "./areas/history.css";
 @import "./components/overlays.css";
 @import "./areas/sync-account.css";
+
+@source "../../index.html";
+@source "..";

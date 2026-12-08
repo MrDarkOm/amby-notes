@@ -55,7 +55,7 @@ Interface help: [help-modal.tsx](help-modal.tsx) composes the modal map;
 [use-help-targets.ts](use-help-targets.ts) measures visible controls of the active pane,
 [help-overlay-layout.ts](help-overlay-layout.ts) owns clipping and leaders, and
 [help-shortcuts.tsx](help-shortcuts.tsx) reads configured bindings. Anchors are `data-help-target`;
-visuals live in [app.css](../../themes/app.css).
+visuals live in [help.css](../../themes/areas/help.css).
 
 A tab's history is a list of ids: notes, `__graph__` (`GRAPH_TAB_FILE_ID`) and plugin virtual tabs such as `creative:<projectId>` or
 `creative:<projectId>#<sectionId>` (resolved by the plugin's `tabKinds` contribution). A step within a page, such as a workshop section, goes through `openItem(target, false, { inPlace: true })`

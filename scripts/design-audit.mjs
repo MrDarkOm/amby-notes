@@ -8,7 +8,7 @@ import postcss from "postcss"
 import ts from "typescript"
 
 const root = new URL("../", import.meta.url)
-const themePath = "src/themes/app.css"
+const excludedThemeCss = new Set(["emoji-mart-base.css", "base/prosemirror-base.css"])
 const paletteUtility =
   /(?:^|:)!?(?:bg|text|border|ring|outline|fill|stroke|from|to|via|divide|placeholder|decoration|shadow)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+|white|black)(?:\/(?:[\w.%]+|\[[^\]]+\]))?$/
 const arbitraryColorUtility =
@@ -133,9 +133,15 @@ function runAudit() {
     )
     .sort()
 
-  for (const path of [...paths.map((path) => `src/${path}`), themePath]) {
+  const themePaths = readdirSync(new URL("src/themes/", root), { recursive: true })
+    .map((path) => String(path).replaceAll("\\", "/"))
+    .filter((path) => path.endsWith(".css") && !excludedThemeCss.has(path))
+    .sort()
+    .map((path) => `src/themes/${path}`)
+
+  for (const path of [...paths.map((path) => `src/${path}`), ...themePaths]) {
     const source = readFileSync(new URL(path, root), "utf8")
-    const counts = path === themePath ? auditCss(source) : auditTsx(source, path)
+    const counts = path.endsWith(".css") ? auditCss(source) : auditTsx(source, path)
     for (const [name, count] of Object.entries(counts)) {
       if (name === "zIndexValues") {
         for (const value of count) zIndexValues.add(value)

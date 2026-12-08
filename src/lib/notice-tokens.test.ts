@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { THEME_TOKENS, parseThemeDefinition } from "./themes"
 
 // Vitest turns a `?raw` import of a stylesheet into an empty string, so the file is read from disk.
-const css = readFileSync(join(import.meta.dirname, "../themes/app.css"), "utf8")
+const css = readFileSync(join(import.meta.dirname, "../themes/tokens/color.css"), "utf8")
 
 const LEVELS = ["danger", "decision", "warning", "info", "success"] as const
 const PARTS = ["bg", "fg", "border"] as const

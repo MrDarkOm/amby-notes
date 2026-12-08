@@ -16,3 +16,4 @@
 - The sync server accepts any casing of the Bearer scheme and one or more spaces before the device token.
 - Added a local WebKit screenshot baseline and a design-system audit for the Tailwind migration.
 - Migrated the application stylesheet, compact density PostCSS scaling, and `@amby/plugin-api` utility builder to Tailwind CSS 4.3 with a shared `theme.css` contract and `@layer plugins.<id>` ordering.
+- Split `src/themes/app.css` into `src/themes/index.css` plus categorized stylesheets under `tokens/`, `base/`, `components/`, and `areas/` as a pure move verified by `scripts/css-split-check.mjs`.

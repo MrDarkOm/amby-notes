@@ -3,7 +3,7 @@ import path from "node:path"
 import { expect, test } from "@playwright/test"
 import { buildTailwindUtilities } from "../../packages/plugin-api/build-tailwind.mjs"
 
-const appCssPath = path.resolve(import.meta.dirname, "../../src/themes/app.css")
+const appCssPath = path.resolve(import.meta.dirname, "../../src/themes/index.css")
 
 function readHostLayerOrder(): string {
   const css = readFileSync(appCssPath, "utf8")

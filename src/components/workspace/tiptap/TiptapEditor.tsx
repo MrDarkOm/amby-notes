@@ -317,7 +317,7 @@ export function TiptapEditor({
 
   const headingHints = React.useContext(HeadingHintsContext)
   const editor = useEditor({
-    // The base rules are in themes/prosemirror-base.css: the same on every system.
+    // The base rules are in themes/base/prosemirror-base.css: the same on every system.
     injectCSS: false,
     editable,
     extensions,

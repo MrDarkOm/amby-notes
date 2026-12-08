@@ -1,6 +1,6 @@
 /*
  * Shared Tailwind 4 theme contract for Amby Notes and its plugins.
- * Imported by src/themes/app.css and by @amby/plugin-api/build-tailwind so
+ * Imported by src/themes/index.css and by @amby/plugin-api/build-tailwind so
  * host and plugin utilities map the exact same semantic CSS custom properties.
  */
 @custom-variant dark (&:where(.dark, .dark *));

@@ -6,7 +6,7 @@ export type NoticeLevel = "danger" | "decision" | "warning" | "info" | "success"
 
 /**
  * What a level looks like: the icon, the colour of the icon and the frame. The colours are the theme
- * tokens `--notice-{level}-{bg,fg,border}` (src/themes/app.css), never a palette class. Every class is
+ * tokens `--notice-{level}-{bg,fg,border}` (src/themes/tokens/color.css), never a palette class. Every class is
  * written out in full so that Tailwind can find it.
  */
 export const NOTICE_LOOK: Record<
