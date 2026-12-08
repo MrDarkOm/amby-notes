@@ -71,6 +71,13 @@ function splitTopLevel(value) {
   return parts
 }
 
+function isNegativeSpacing(part) {
+  const trimmed = part.trim()
+  if (trimmed.startsWith("-")) return true
+  // Tailwind 4 emits negative utilities as `calc(var(--spacing) * -2)` or `calc(10px * -1)`.
+  return /^calc\(/i.test(trimmed) && /[(*/]\s*-(?:\d|\.)/.test(trimmed)
+}
+
 function scaleSpacingValue(value, property) {
   const minimum = property.startsWith("padding")
     ? "var(--app-density-padding-min, 0.25rem)"
@@ -87,7 +94,7 @@ function scaleSpacingValue(value, property) {
       // Keep tiny icon/button hit areas and one-pixel visual gaps usable. The
       // minimum only applies to positive spacing; negative margins still scale
       // exactly so positioning hacks retain their direction and intent.
-      return minimum && !part.trim().startsWith("-") ? `max(${minimum}, ${scaled})` : scaled
+      return minimum && !isNegativeSpacing(part) ? `max(${minimum}, ${scaled})` : scaled
     })
     .join(" ")
 }
