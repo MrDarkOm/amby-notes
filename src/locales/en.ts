@@ -410,7 +410,7 @@ export const en = {
       toggleFailed: "Could not change the plugin state. Try again.",
       removeFailed: "Could not remove the plugin. Try again.",
       presetMissingTitle: "Installation Required",
-      presetMissingDescription: "The “{{name}}” preset needs the following plugins or modules.",
+      presetMissingDescription: "The “{{name}}” preset needs the following plugins.",
       presetInstallAction: "Install All",
       presetInstallProgress: "Installing ({{current}}/{{total}})…",
       addOwn: "Add your own plugin",
@@ -471,13 +471,13 @@ export const en = {
       noSettings: "This module has no additional options. Use the switch above to manage it.",
       packages: {
         failures: {
-          CATALOG_ERROR: "The module or its previous version was not found. Nothing changed.",
+          CATALOG_ERROR: "The plugin or its previous version was not found. Nothing changed.",
           INCOMPATIBLE_VERSION:
-            "The module does not fit this version of Amby, so it was not installed. Update Amby or take another version of the module.",
+            "The plugin is incompatible with this version of Amby, so it was not installed. Update Amby or choose another version of the plugin.",
           UNSATISFIED_DEPENDENCIES:
-            "The module needs other modules that are missing. Install them and try again; nothing changed.",
+            "This plugin requires other plugins that are missing or incompatible. Install compatible versions and try again. Nothing changed.",
           PATH_TRAVERSAL:
-            "The package has paths that are not allowed, so it was not installed. Your notes and modules are untouched.",
+            "The package has paths that are not allowed, so it was not installed. Your notes and plugins are untouched.",
           CHECKSUM_MISMATCH:
             "The files of the package are damaged (the checksum does not match). Nothing was installed; download the package again.",
           INVALID_SIGNATURE:
@@ -485,11 +485,11 @@ export const en = {
           STAGING_FAILED:
             "The package could not be fetched or checked. Check the file and the connection and try again; nothing changed.",
           PUBLISH_FAILED:
-            "The package was checked but could not be installed. The previous version of the module stays. Try again.",
+            "The package was checked but could not be installed. The previous version of the plugin is still in place. Try again.",
           UNINSTALL_FAILED:
-            "The module could not be removed. Your notes and the data of the module are intact. Try again.",
+            "The plugin could not be removed. Your notes and the plugin’s data are intact. Try again.",
           INVALID_PACKAGE:
-            "This is not an Amby module package: the file has no description of a module. Nothing was installed.",
+            "The file is missing the plugin description required in an Amby plugin package. Nothing was installed.",
           NOT_FOR_AMBY:
             "This plugin is not made for Amby (missing apiVersion in manifest.json). Obsidian plugins are not compatible with Amby; nothing was installed.",
           RESERVED_ID:
@@ -504,7 +504,7 @@ export const en = {
             "Third-party plugins are turned off. Turn them on in Plugins settings to run third-party plugins.",
           VERSION_NOT_NEWER: "This version (or a newer one) is already installed. Nothing changed.",
           general:
-            "The action on the module failed. Nothing changed. Try again; if it fails again, report the code: {{code}}.",
+            "The plugin operation failed. Nothing changed. Try again. If it fails again, report this code {{code}}.",
         },
       },
       tags: "Tags",
@@ -719,7 +719,7 @@ export const en = {
       backupsLabel: "Backups made before the first sync",
       backupsHint: "Vault copies in the backups/ folder (auto-deleted after 14 days).",
       vaultsStay:
-        "Your vaults, notes, attachments, each vault’s .amby folder, and installed modules stay untouched.",
+        "Your vaults, notes, attachments, each vault’s .amby folder, and installed plugins stay untouched.",
       confirm: "Remove and restart",
     },
     connectMcpClient: {
@@ -3669,7 +3669,7 @@ export const en = {
       journalProblem:
         "The journal of an unfinished operation cannot be read. Close and reopen the vault, then try again; if that does not help, contact support.",
       folderNotEmpty:
-        "This folder is not empty and is not a workshop. A workshop is not mixed with other files: choose another folder in the module settings.",
+        "This folder is not empty and is not a workshop. A workshop is not mixed with other files: choose another folder in the plugin settings.",
       sectionNotFound: "The section was not found in the workshop.",
       cannotRemoveTextSection: "The story's text section cannot be removed from the workshop.",
       textNotConfigured: "The story has no text set up: levels and formats were not created.",

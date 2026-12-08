@@ -397,7 +397,7 @@ export const zhCN = {
       toggleFailed: "无法更改插件状态。请重试。",
       removeFailed: "无法移除插件。请重试。",
       presetMissingTitle: "需要安装",
-      presetMissingDescription: "预设“{{name}}”需要以下插件或模块。",
+      presetMissingDescription: "预设“{{name}}”需要以下插件。",
       presetInstallAction: "全部安装",
       presetInstallProgress: "正在安装（{{current}}/{{total}}）…",
       addOwn: "添加自己的插件",
@@ -452,17 +452,18 @@ export const zhCN = {
       noSettings: "此模块没有其他选项。请使用上方的开关来管理它。",
       packages: {
         failures: {
-          CATALOG_ERROR: "未找到该模块或其先前版本。未做任何更改。",
+          CATALOG_ERROR: "未找到该插件或其先前版本。未做任何更改。",
           INCOMPATIBLE_VERSION:
-            "该模块与此版本的 Amby 不兼容，因此未安装。请更新 Amby 或选用该模块的其他版本。",
-          UNSATISFIED_DEPENDENCIES: "该模块需要其他缺失的模块。请先安装它们再重试；未做任何更改。",
-          PATH_TRAVERSAL: "软件包含有不允许的路径，因此未安装。你的笔记和模块均未受影响。",
+            "该插件与此版本的 Amby 不兼容，因此未安装。请更新 Amby 或选用该插件的其他版本。",
+          UNSATISFIED_DEPENDENCIES:
+            "此插件依赖其他未安装或不兼容的插件。请安装兼容版本后重试。未做任何更改。",
+          PATH_TRAVERSAL: "软件包包含不允许的路径，因此未安装。你的笔记和插件均未受影响。",
           CHECKSUM_MISMATCH: "软件包文件已损坏（校验和不匹配）。未安装任何内容；请重新下载软件包。",
           INVALID_SIGNATURE: "软件包的签名未通过验证，因此未安装。请仅使用来自可信来源的软件包。",
           STAGING_FAILED: "无法获取或检查该软件包。请检查文件和网络连接后重试；未做任何更改。",
-          PUBLISH_FAILED: "软件包已通过检查，但无法安装。模块将保留先前的版本。请重试。",
-          UNINSTALL_FAILED: "无法移除该模块。你的笔记和该模块的数据完好无损。请重试。",
-          INVALID_PACKAGE: "这不是 Amby 模块软件包：文件中没有模块的描述。未安装任何内容。",
+          PUBLISH_FAILED: "软件包已通过检查，但无法安装。插件将保留先前的版本。请重试。",
+          UNINSTALL_FAILED: "无法移除该插件。你的笔记和该插件的数据完好无损。请重试。",
+          INVALID_PACKAGE: "这不是 Amby 插件软件包：文件中没有插件的描述。未安装任何内容。",
           NOT_FOR_AMBY:
             "此插件并非为 Amby 制作（manifest.json 中缺少 apiVersion）。Obsidian 插件与 Amby 不兼容。未安装任何内容。",
           RESERVED_ID: "此插件 ID 由 Amby 保留，第三方插件无法使用。未安装任何内容。",
@@ -474,7 +475,7 @@ export const zhCN = {
             "此 GitHub 仓库中未找到兼容的插件版本。请检查链接和网络连接。未安装任何内容。",
           THIRD_PARTY_DISABLED: "第三方插件已关闭。请在插件设置中开启后再使用。",
           VERSION_NOT_NEWER: "已安装此版本或更新版本。未做任何更改。",
-          general: "对模块的操作失败。未做任何更改。请重试；如果再次失败，请报告此代码：{{code}}。",
+          general: "对插件的操作失败。未做任何更改。请重试；如果再次失败，请报告此代码：{{code}}。",
         },
       },
       tags: "标签",
@@ -679,7 +680,7 @@ export const zhCN = {
         "Amby 的 claude/ 和 codex/ 文件夹中的服务提供商会话数据。库中的 AI 聊天会保留。",
       backupsLabel: "首次同步前创建的备份",
       backupsHint: "backups/ 文件夹内的库副本（14 天后自动删除）。",
-      vaultsStay: "你的库、笔记、附件、每个库的 .amby 文件夹和已安装的模块都保持不变。",
+      vaultsStay: "你的库、笔记、附件、每个库的 .amby 文件夹和已安装的插件都保持不变。",
       confirm: "删除并重启",
     },
     connectMcpClient: {
@@ -3601,7 +3602,7 @@ export const zhCN = {
       journalProblem:
         "无法读取未完成操作的日志。请关闭并重新打开库后重试；如果仍无法解决，请联系支持。",
       folderNotEmpty:
-        "此文件夹不是空的，也不是工坊。工坊不能与其他文件混放：请在模块设置中选择其他文件夹。",
+        "此文件夹不是空的，也不是工坊。工坊不能与其他文件混放：请在插件设置中选择其他文件夹。",
       sectionNotFound: "在工坊中未找到该分区。",
       cannotRemoveTextSection: "故事的文本分区无法从工坊中移除。",
       textNotConfigured: "故事尚未设置文本：未创建层级和格式。",

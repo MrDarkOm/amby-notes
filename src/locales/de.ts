@@ -427,8 +427,7 @@ export const de = {
       toggleFailed: "Der Plugin-Status konnte nicht geändert werden. Versuchen Sie es erneut.",
       removeFailed: "Das Plugin konnte nicht entfernt werden. Versuchen Sie es erneut.",
       presetMissingTitle: "Installation erforderlich",
-      presetMissingDescription:
-        "Die Voreinstellung „{{name}}“ benötigt die folgenden Plugins oder Module.",
+      presetMissingDescription: "Die Voreinstellung „{{name}}“ benötigt die folgenden Plugins.",
       presetInstallAction: "Alle installieren",
       presetInstallProgress: "Wird installiert ({{current}}/{{total}})…",
       addOwn: "Eigenes Plugin hinzufügen",
@@ -492,13 +491,13 @@ export const de = {
       packages: {
         failures: {
           CATALOG_ERROR:
-            "Das Modul oder seine vorherige Version wurde nicht gefunden. Es wurde nichts geändert.",
+            "Das Plugin oder seine vorherige Version wurde nicht gefunden. Es wurde nichts geändert.",
           INCOMPATIBLE_VERSION:
-            "Das Modul passt nicht zu dieser Amby-Version und wurde daher nicht installiert. Aktualisieren Sie Amby oder wählen Sie eine andere Version des Moduls.",
+            "Das Plugin passt nicht zu dieser Amby-Version und wurde daher nicht installiert. Aktualisieren Sie Amby oder wählen Sie eine andere Version des Plugins.",
           UNSATISFIED_DEPENDENCIES:
-            "Das Modul benötigt weitere Module, die fehlen. Installieren Sie sie und versuchen Sie es erneut; es wurde nichts geändert.",
+            "Andere Plugins, die dieses Plugin benötigt, fehlen oder sind nicht kompatibel. Installieren Sie passende Versionen und versuchen Sie es erneut. Es wurde nichts geändert.",
           PATH_TRAVERSAL:
-            "Das Paket enthält unzulässige Pfade und wurde daher nicht installiert. Ihre Notizen und Module sind unverändert.",
+            "Das Paket enthält unzulässige Pfade und wurde daher nicht installiert. Ihre Notizen und Plugins sind unverändert.",
           CHECKSUM_MISMATCH:
             "Die Dateien des Pakets sind beschädigt (die Prüfsumme stimmt nicht überein). Es wurde nichts installiert; laden Sie das Paket erneut herunter.",
           INVALID_SIGNATURE:
@@ -506,11 +505,11 @@ export const de = {
           STAGING_FAILED:
             "Das Paket konnte nicht abgerufen oder geprüft werden. Prüfen Sie die Datei und die Verbindung und versuchen Sie es erneut; es wurde nichts geändert.",
           PUBLISH_FAILED:
-            "Das Paket wurde geprüft, ließ sich aber nicht installieren. Die vorherige Version des Moduls bleibt erhalten. Versuchen Sie es erneut.",
+            "Das Paket wurde geprüft, ließ sich aber nicht installieren. Die vorherige Version des Plugins bleibt erhalten. Versuchen Sie es erneut.",
           UNINSTALL_FAILED:
-            "Das Modul konnte nicht entfernt werden. Ihre Notizen und die Daten des Moduls sind unversehrt. Versuchen Sie es erneut.",
+            "Das Plugin konnte nicht entfernt werden. Ihre Notizen und die Daten des Plugins sind unversehrt. Versuchen Sie es erneut.",
           INVALID_PACKAGE:
-            "Dies ist kein Amby-Modulpaket: Die Datei enthält keine Modulbeschreibung. Es wurde nichts installiert.",
+            "Dies ist kein Amby-Plugin-Paket: Die Datei enthält keine Plugin-Beschreibung. Es wurde nichts installiert.",
           NOT_FOR_AMBY:
             "Dieses Plugin ist nicht für Amby bestimmt (apiVersion fehlt in manifest.json). Obsidian-Plugins sind nicht mit Amby kompatibel. Es wurde nichts installiert.",
           RESERVED_ID:
@@ -526,7 +525,7 @@ export const de = {
           VERSION_NOT_NEWER:
             "Diese oder eine neuere Version ist bereits installiert. Es wurde nichts geändert.",
           general:
-            "Die Aktion für das Modul ist fehlgeschlagen. Es wurde nichts geändert. Versuchen Sie es erneut; wenn es wieder fehlschlägt, melden Sie den Code: {{code}}.",
+            "Die Aktion für das Plugin ist fehlgeschlagen. Es wurde nichts geändert. Versuchen Sie es erneut; wenn es wieder fehlschlägt, melden Sie den Code: {{code}}.",
         },
       },
       tags: "Tags",
@@ -752,7 +751,7 @@ export const de = {
       backupsLabel: "Sicherungen vor der ersten Synchronisierung",
       backupsHint: "Vault-Kopien im Ordner backups/ (werden nach 14 Tagen automatisch gelöscht).",
       vaultsStay:
-        "Ihre Vaults, Notizen, Anhänge, die .amby-Ordner in den Vaults und die installierten Module bleiben unverändert.",
+        "Ihre Vaults, Notizen, Anhänge, die .amby-Ordner in den Vaults und die installierten Plugins bleiben unverändert.",
       confirm: "Entfernen und neu starten",
     },
     connectMcpClient: {
@@ -3889,7 +3888,7 @@ export const de = {
       journalProblem:
         "Das Journal eines unvollständigen Vorgangs kann nicht gelesen werden. Schließen Sie den Vault und öffnen Sie ihn erneut, versuchen Sie es dann noch einmal; wenn das nicht hilft, wenden Sie sich an den Support.",
       folderNotEmpty:
-        "Dieser Ordner ist nicht leer und keine Werkstatt. Eine Werkstatt wird nicht mit anderen Dateien vermischt: Wählen Sie in den Moduleinstellungen einen anderen Ordner.",
+        "Dieser Ordner ist nicht leer und keine Werkstatt. Eine Werkstatt wird nicht mit anderen Dateien vermischt: Wählen Sie in den Plugin-Einstellungen einen anderen Ordner.",
       sectionNotFound: "Der Bereich wurde in der Werkstatt nicht gefunden.",
       cannotRemoveTextSection:
         "Der Textbereich der Geschichte kann nicht aus der Werkstatt entfernt werden.",

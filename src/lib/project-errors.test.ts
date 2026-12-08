@@ -62,7 +62,7 @@ describe("projectErrorText", () => {
   it("words the failed codes a person can act on", () => {
     expect(
       projectErrorText(t, failure({ kind: "failed", code: "folderNotEmpty", message: "x" })),
-    ).toMatch(/не пуста/)
+    ).toMatch(/не пуста.*в настройках плагина/)
     expect(
       projectErrorText(t, failure({ kind: "failed", code: "sectionAlreadyExists", message: "x" })),
     ).toMatch(/уже есть/)

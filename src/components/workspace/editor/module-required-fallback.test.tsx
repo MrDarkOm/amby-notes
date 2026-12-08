@@ -59,6 +59,21 @@ afterEach(() => {
 })
 
 describe("ModuleRequiredFallback", () => {
+  it("uses module wording for a built-in feature", () => {
+    render(
+      <ModuleRequiredFallback
+        moduleId="amby.canvas"
+        moduleName="Canvas"
+        onEnableModule={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByRole("heading", { name: "Для этого файла требуется модуль «Canvas»" }),
+    ).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Включить модуль" })).toBeTruthy()
+  })
+
   it("shows Install button when plugin is missing or needs download, preserving source toggle and file guarantee", () => {
     const onInstall = vi.fn()
     render(
@@ -71,7 +86,11 @@ describe("ModuleRequiredFallback", () => {
       />,
     )
 
-    expect(screen.getByText(/Творческая мастерская/)).toBeTruthy()
+    expect(
+      screen.getByRole("heading", {
+        name: "Для этого файла требуется плагин «Творческая мастерская»",
+      }),
+    ).toBeTruthy()
     expect(screen.getByText(/Гарантия сохранности/)).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Установить" }))
     expect(onInstall).toHaveBeenCalledTimes(1)
@@ -138,6 +157,11 @@ describe("CreativePluginRequiredFallback", () => {
     render(<CreativePluginRequiredFallback vault="/vault" onEnableModule={onEnable} />)
 
     const button = await screen.findByRole("button", { name: "Установить" })
+    expect(
+      screen.getByRole("heading", {
+        name: "Для этого файла требуется плагин «Творческая мастерская»",
+      }),
+    ).toBeTruthy()
     fireEvent.click(button)
 
     await waitFor(() => expect(mocks.installPluginPackage).toHaveBeenCalledWith("amby.creative"))
