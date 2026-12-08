@@ -417,6 +417,12 @@ export class ModuleHost {
       return null
     }
 
+    const community = this.isCommunityModule(canonicalId)
+    if (community && !this.isThirdPartyPluginsEnabled()) {
+      logger.info("module_host.community_plugin_disabled", { moduleId: canonicalId })
+      return null
+    }
+
     const existing = this.definitions.get(canonicalId)
     if (existing) {
       return existing
@@ -426,29 +432,28 @@ export class ModuleHost {
       return null
     }
 
-    // Narrow trusted official path: only explicitly allow-listed official packages may load
-    // into the renderer, after Rust + TypeScript verification, via a revoked blob: URL.
-    // In development/test builds (when no explicit official bundle reader is injected),
-    // the dev source loader provides `amby.creative` directly from source.
-    if (isTrustedOfficialRendererModule(canonicalId)) {
-      if (!this.readOfficialBundle && canonicalId === "amby.creative") {
-        const { loadDevCreativeSource } = await import("./dev-creative-source")
-        const devSource = await loadDevCreativeSource()
-        if (devSource) {
-          this.registerModule(devSource.definition, devSource.styleSource)
-          return devSource.definition
-        }
+    const official = isTrustedOfficialRendererModule(canonicalId)
+    if (!this.readOfficialBundle && (official || community)) {
+      const { loadDevPluginSource } = await import("./dev-plugin-sources")
+      const source = await loadDevPluginSource(
+        canonicalId,
+        community ? () => this.isThirdPartyPluginsEnabled() : undefined,
+      )
+      if (community && !this.isThirdPartyPluginsEnabled()) return null
+      if (source) {
+        this.clearPluginFailure(canonicalId)
+        if (community) this.loadedCommunityIds.add(canonicalId)
+        this.registerModule(source.definition, source.styleSource)
+        return source.definition
       }
+    }
+
+    // Installed official packages require allow-list membership and Rust + TypeScript verification.
+    if (official) {
       return this.loadTrustedOfficialModule(canonicalId)
     }
 
-    // Community plugin path (Obsidian trust model): unsigned, gated by the global
-    // "Third-party plugins" switch and local checksum/manifest checks in both Rust and TS.
-    if (isCommunityPluginId(canonicalId)) {
-      if (!this.isThirdPartyPluginsEnabled()) {
-        logger.info("module_host.community_plugin_disabled", { moduleId: canonicalId })
-        return null
-      }
+    if (community) {
       return this.loadCommunityModule(canonicalId)
     }
 

@@ -91,6 +91,26 @@ Amby follows the Obsidian distribution and trust model for third-party plugins: 
 
 See the minimal working starter under [`example/`](example/) (`node packages/plugin-api/example/build.mjs`).
 
+### Run your plugin from source
+
+From the Amby repository, set `AMBY_DEV_PLUGINS` to your checkout directories and start
+`npm run dev` or `npm run tauri dev`. Use absolute paths or paths relative to the Amby repository.
+Separate multiple paths with the platform path delimiter (`:` on macOS and Linux, `;` on Windows).
+
+```sh
+AMBY_DEV_PLUGINS="../my-plugin:../another-plugin" npm run dev
+```
+
+Amby reads the ID from the checkout's `manifest.json`. Export a matching `ModuleDefinition` as
+the default or a named export from `src/main.tsx`. To use another entry, add
+`"amby": { "devEntry": "src/entry.ts" }` to the checkout's `package.json`.
+Amby generates Tailwind utilities from the checkout's `src/` and includes its optional
+`src/styles.css`. Bare dependencies resolve against the host first, so React and the plugin API
+share the app's runtime.
+
+Open a vault, turn on **Third-party plugins** in **Settings → Plugins**, then enable your plugin.
+Restart the dev server to change the checkout list or entry paths.
+
 ### 1. Manifest (`manifest.json`)
 
 ```json

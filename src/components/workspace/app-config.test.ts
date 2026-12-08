@@ -29,7 +29,7 @@ import {
   toShortModuleId,
   WRITER_MODULES,
 } from "@/lib/modules"
-import * as devCreativeSource from "@/lib/modules/host/dev-creative-source"
+import * as devPluginSources from "@/lib/modules/host/dev-plugin-sources"
 import * as pluginControls from "@/lib/modules/package-manager/controls"
 import { readGlobalSettingsResult, settingsRepository } from "@/lib/storage"
 import { projectAiConnections } from "./ai/connections"
@@ -853,8 +853,8 @@ describe("the first launch and new vaults", () => {
     // 1. Packaged build: Writer keeps amby.creative in workspace.json, never registers bundled source.
     vi.spyOn(pluginControls, "isPackagedPluginInstall").mockReturnValue(true)
     const devSpy = vi
-      .spyOn(devCreativeSource, "loadDevCreativeModuleDefinition")
-      .mockResolvedValue(devDef)
+      .spyOn(devPluginSources, "loadDevPluginSource")
+      .mockResolvedValue({ definition: devDef, styleSource: null })
     vault = "/writer-packaged"
     const packagedConfig = await loadWorkspaceConfig()
     expect(packagedConfig.enabledModules).toEqual(WRITER_MODULES)
@@ -868,6 +868,7 @@ describe("the first launch and new vaults", () => {
     const devConfig = await loadWorkspaceConfig()
     expect(devConfig.enabledModules).toEqual(WRITER_MODULES)
     expect(devSpy).toHaveBeenCalledTimes(1)
+    expect(devSpy).toHaveBeenCalledWith("amby.creative")
     const reg = JSON.parse(store.get("amby:g:" + MODULES_REGISTRY_FILE)!)
     expect(Object.keys(reg.installed)).toEqual(
       expect.arrayContaining([...BUILTIN_MODULE_IDS, "amby.creative"]),
