@@ -19,7 +19,7 @@ import { PaneDropOverlay, SplitResizeHandle } from "../pane-tab-bar"
 import type { TreeItem } from "../sidebar-tree"
 import { flushEditorSerializations } from "../tiptap/editor-serialization-lifecycle"
 import { motionTransitions } from "@/lib/motion-config"
-import { motion, useTransform } from "motion/react"
+import { motion, type MotionStyle, useTransform } from "motion/react"
 import { useOverlaysStore } from "../use-overlays-store"
 import { WorkspaceOverlays } from "./workspace-overlays"
 import { GlobalCreateDialogs } from "./global-create-dialogs"
@@ -183,10 +183,10 @@ export function WorkspaceNormalLayout({
   const rightOverlayOpacity = useTransform(rightPanel.progress, [0, 0.12, 1], [0, 1, 1])
   const rightOverlayX = useTransform(rightPanel.progress, [0, 1], ["100%", "0%"])
   const canJoinLeftEdge = leftDockPinned && !isCompactLayout && leftWidth > 0
+  const leftEdgeJoin = useTransform(leftPanel.progress, [0, 0.45], [0, 1])
   const activeTabKey = useTabsStore((s) => s.activeTabKey)
   const firstTabActive =
     !isMultiPane && headerTabs.length > 0 && headerTabs[0]?.key === activeTabKey
-  const rootRef = React.useRef<HTMLDivElement>(null)
 
   const [leftPanelWarm, setLeftPanelWarm] = React.useState(leftPanel.mounted)
   React.useEffect(() => {
@@ -204,35 +204,8 @@ export function WorkspaceNormalLayout({
     return () => globalThis.clearTimeout(timer)
   }, [isCompactLayout, leftDockPinned, leftPanel.mounted, leftPanelWarm])
 
-  // Drive the main panel's top-left corner and the first active tab's concave foot directly from
-  // `leftPanel.progress` without mutating a CSS variable on the app root (which would trigger a
-  // full-document style recalc across ProseMirror/Tiptap on every animation frame).
-  React.useEffect(() => {
-    const apply = (progressValue: number) => {
-      const root = rootRef.current
-      if (!root) return
-      const join = canJoinLeftEdge ? Math.min(1, Math.max(0, progressValue / 0.45)) : 0
-      const tabBar = root.querySelector<HTMLElement>(":scope > header [data-pane-tab-bar]")
-      if (tabBar) {
-        tabBar.style.setProperty("--amby-edge-join", String(join))
-      }
-      const surface = mainStageRef.current?.querySelector<HTMLElement>(".amby-workspace-surface")
-      if (surface) {
-        const isCompactDensity = document.documentElement.dataset.density === "compact"
-        if (firstTabActive && canJoinLeftEdge && !isCompactDensity) {
-          surface.style.borderTopLeftRadius = `${((1 - join) * 0.75).toFixed(4)}rem`
-        } else {
-          surface.style.borderTopLeftRadius = ""
-        }
-      }
-    }
-
-    apply(leftPanel.progress.get())
-    return leftPanel.progress.on("change", apply)
-  }, [activeTabKey, canJoinLeftEdge, firstTabActive, leftPanel.progress, mainStageRef])
-
   return (
-    <div ref={rootRef} className="amby-workspace-root flex h-screen flex-col overflow-hidden">
+    <div className="amby-workspace-root flex h-screen flex-col overflow-hidden">
       <ConnectedHeaderTabs
         tabs={headerTabs}
         onTabChange={handleTabChange}
@@ -260,6 +233,7 @@ export function WorkspaceNormalLayout({
         onManageVaults={() => useOverlaysStore.getState().setVaultManagerOpen(true)}
         onCloseAllTabs={handleCloseAllTabs}
         leftTreeWidth={isCompactLayout ? 0 : leftWidth}
+        leftEdgeJoin={canJoinLeftEdge ? leftEdgeJoin : undefined}
         rightPanelWidth={isCompactLayout || !rightDockPinned || !rightPanelEnabled ? 0 : rightWidth}
         rightPanelEnabled={rightPanelEnabled}
         onToggleFavorite={handleToggleFavorite}
@@ -400,9 +374,15 @@ export function WorkspaceNormalLayout({
             </>
           )}
 
-          <main
+          <motion.main
             data-help-area="content"
+            data-join-first-tab={(firstTabActive && canJoinLeftEdge) || undefined}
             ref={mainStageRef}
+            style={
+              firstTabActive && canJoinLeftEdge
+                ? ({ "--amby-edge-join": leftEdgeJoin } as MotionStyle)
+                : undefined
+            }
             className={cn(
               "amby-workspace-stage relative z-10 flex flex-1 gap-0 overflow-hidden bg-background",
               !leftDockPinned && "pl-2",
@@ -427,7 +407,7 @@ export function WorkspaceNormalLayout({
               leaves={splitLayout.leaves}
               tabDrag={paneDnd.tabDrag}
             />
-          </main>
+          </motion.main>
 
           {rightPanelEnabled && rightDockPinned && rightPanel.mounted && (
             <>
