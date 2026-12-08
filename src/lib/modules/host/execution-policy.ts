@@ -187,7 +187,7 @@ export async function evaluateCommunityPluginExecution(
     return { allowed: false, reason: "not_community" }
   }
 
-  if (manifest.apiVersion === undefined) {
+  if (manifest.apiVersion == null) {
     return { allowed: false, reason: "missing_api_version" }
   }
 

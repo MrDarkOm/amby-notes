@@ -123,7 +123,7 @@ export function validateManifest(
     return { valid: false, error: "Manifest kind must be 'official' or 'community'" }
   }
 
-  if (m.apiVersion !== undefined) {
+  if (m.apiVersion != null) {
     if (typeof m.apiVersion !== "number" || !Number.isInteger(m.apiVersion) || m.apiVersion < 1) {
       return { valid: false, error: "Manifest apiVersion must be a positive integer" }
     }
@@ -134,7 +134,7 @@ export function validateManifest(
     return { valid: false, error: minVersionError }
   }
 
-  if (m.maxAppVersion !== undefined) {
+  if (m.maxAppVersion != null) {
     const maxVersionError = validateVersionField(m.maxAppVersion, "maxAppVersion")
     if (maxVersionError) {
       return { valid: false, error: maxVersionError }
@@ -172,7 +172,7 @@ export function validateManifest(
     }
   }
 
-  if (m.dependencies !== undefined) {
+  if (m.dependencies != null) {
     if (!m.dependencies || typeof m.dependencies !== "object" || Array.isArray(m.dependencies)) {
       return { valid: false, error: "Manifest dependencies must be a module-to-version map" }
     }
@@ -209,11 +209,12 @@ export function validateApiCompatibility(
 ): { compatible: boolean; reason?: string } {
   const current = strictVersion(currentAppVersion)
   const min = strictVersion(manifest.minAppVersion)
-  const max = manifest.maxAppVersion !== undefined ? strictVersion(manifest.maxAppVersion) : null
+  // The native staging step serializes an absent bound as `null`; both mean "no upper bound".
+  const max = manifest.maxAppVersion != null ? strictVersion(manifest.maxAppVersion) : null
   if (
     !current ||
     !min ||
-    (manifest.maxAppVersion !== undefined && !max) ||
+    (manifest.maxAppVersion != null && !max) ||
     (max && semver.gt(min, max))
   ) {
     return {
@@ -222,7 +223,7 @@ export function validateApiCompatibility(
     }
   }
 
-  if (manifest.apiVersion === undefined) {
+  if (manifest.apiVersion == null) {
     if (!max || semver.compare(current, min) !== 0 || semver.compare(current, max) !== 0) {
       return {
         compatible: false,
@@ -356,7 +357,7 @@ export function canonicalManifestBytes(manifest: PackageManifest): Uint8Array {
   }
 
   const payload: Record<string, unknown> = {}
-  if (manifest.apiVersion !== undefined) {
+  if (manifest.apiVersion != null) {
     payload.apiVersion = manifest.apiVersion
   }
   payload.checksums = sortedChecksums
@@ -364,7 +365,7 @@ export function canonicalManifestBytes(manifest: PackageManifest): Uint8Array {
   payload.formatVersion = manifest.formatVersion
   payload.id = manifest.id
   payload.kind = manifest.kind
-  if (manifest.maxAppVersion !== undefined) {
+  if (manifest.maxAppVersion != null) {
     payload.maxAppVersion = manifest.maxAppVersion
   }
   payload.minAppVersion = manifest.minAppVersion

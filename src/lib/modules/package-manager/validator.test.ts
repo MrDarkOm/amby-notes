@@ -103,6 +103,20 @@ describe("package SemVer contract", () => {
     }
   })
 
+  it("treats a null maxAppVersion from the native staging step as no upper bound", () => {
+    // Rust serializes `max_app_version: None` as `null`; a beta app must still install the plugin.
+    const staged = {
+      ...manifestBase,
+      apiVersion: 1,
+      minAppVersion: "0.1.10-beta.2",
+      maxAppVersion: null,
+      dependencies: null,
+    } as unknown as PackageManifest
+    expect(validateApiCompatibility(staged, "0.1.10-beta.3").compatible).toBe(true)
+    expect(validateApiCompatibility(staged, "0.1.10-beta.1").compatible).toBe(false)
+    expect(validateManifest(staged, { requireSignature: false }).valid).toBe(true)
+  })
+
   it("validates manifest app bounds with strict SemVer", () => {
     expect(
       validateManifest({ ...manifestBase, version: "1.0.0-beta.1", minAppVersion: "0.1.5" }).valid,
