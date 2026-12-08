@@ -29,7 +29,14 @@ comments and records both original Git blobs and optimized output hashes. No Pyt
 | Website and real browser demo                                                                                      | [build-site.mjs](build-site.mjs), `npm run build:site`; [website map](../site/MAP.md)                                                                                                                                                                 |
 | Frontend build / tests / unused-code checks                                                                        | [vite.config.ts](../vite.config.ts), [dev-plugin-checkouts.mjs](dev-plugin-checkouts.mjs), [vitest.config.ts](../vitest.config.ts), [knip.json](../knip.json)                                                                                         |
 | Real-browser editor checks (WebKit)                                                                                | [playwright.config.ts](../playwright.config.ts), `npm run test:browser`; first `npm run test:browser:install`. See [the verification map](../tests/MAP.md)                                                                                            |
+| Design-system counts and reference JSON                                                                            | [design-audit.mjs](design-audit.mjs), `npm run design:audit`, [baseline](design-audit-baseline.json)                                                                                                                                                  |
 | CI gates and release automation                                                                                    | [.github/workflows/](../.github/workflows/)                                                                                                                                                                                                           |
+
+The design audit reports counts per TSX file and for the app stylesheet. Use
+`npm run --silent design:audit -- --json` for JSON or add
+`--baseline scripts/design-audit-baseline.json` after the npm argument separator to write the reference.
+Omitted per-file metrics are zero. The audit counts static utility text and inline style
+properties visible in TSX, and literal colors in CSS declarations.
 
 Signing keys come from Keychain or `AMBY_MODULE_SIGNING_KEY`. Plugin `.amby-pkg` builds live in each
 plugin repository, for example `MrDarkOm/AmbyNotes-CreativeWorkshop` (external plugin repository).
