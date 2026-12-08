@@ -44,7 +44,7 @@ export function PanelSectionHeading({
       onClick={onToggle}
       onPointerDown={frame?.onDragStart}
       style={treeRowInsetStyle()}
-      className={`${panelSectionHeadingClassName} group rounded hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
+      className={`${panelSectionHeadingClassName} group rounded hover:bg-accent/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring`}
     >
       <span className="truncate">{title}</span>
       <ChevronRight
@@ -69,7 +69,7 @@ export function PanelSectionHeading({
     <div data-panel-section={frame?.id} className="group/section relative min-w-0">
       {label}
       {actions && (
-        <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center rounded bg-[var(--panel-bg)] opacity-0 focus-within:pointer-events-auto focus-within:opacity-100 group-hover/section:pointer-events-auto group-hover/section:opacity-100">
+        <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center rounded bg-(--panel-bg) opacity-0 focus-within:pointer-events-auto focus-within:opacity-100 group-hover/section:pointer-events-auto group-hover/section:opacity-100">
           {actions}
         </div>
       )}

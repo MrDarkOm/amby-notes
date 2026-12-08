@@ -19,7 +19,7 @@ function deferred() {
 }
 
 describe("renaming a property in its row", () => {
-  it("typing letters sends nothing; Enter and the blur after it send one rename", async () => {
+  it("typing letters sends nothing; Enter and the blur-sm after it send one rename", async () => {
     const slow = deferred()
     const onRename = vi.fn(() => slow.promise)
     render(

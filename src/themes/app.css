@@ -1,144 +1,168 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
 
-/* Keep the pre-vault panel fitted to the window and scroll longer steps from the top. */
-.amby-startup-content {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0.75rem 1rem 1rem;
+@config '../../tailwind.config.ts';
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
 }
 
-.amby-startup-panel {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 45rem;
-  min-height: 100%;
-  margin-inline: auto;
-  padding: 1.25rem;
-  border: 1px solid hsl(var(--border));
-  border-radius: 1rem;
-  background: hsl(var(--card));
-}
+@layer utilities {
+  /* Keep the pre-vault panel fitted to the window and scroll longer steps from the top. */
+  .amby-startup-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.75rem 1rem 1rem;
+  }
 
-/* Interface emoji inherit each existing slot's optical size, never its foreground colour. */
-.amby-emoji-glyph {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  vertical-align: -0.12em;
-  flex-shrink: 0;
-  line-height: 1;
-}
+  .amby-startup-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 45rem;
+    min-height: 100%;
+    margin-inline: auto;
+    padding: 1.25rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: 1rem;
+    background: hsl(var(--card));
+  }
 
-.amby-emoji-glyph > img {
-  display: block;
-  width: 1em;
-  height: 1em;
-  max-width: none;
-  object-fit: contain;
-  user-select: none;
-}
+  /* Interface emoji inherit each existing slot's optical size, never its foreground colour. */
+  .amby-emoji-glyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: -0.12em;
+    flex-shrink: 0;
+    line-height: 1;
+  }
 
-/* Where a dragged database row or card would land. */
-.database-row-drop-before {
-  box-shadow: inset 0 2px 0 hsl(var(--primary)) !important;
-}
+  .amby-emoji-glyph > img {
+    display: block;
+    width: 1em;
+    height: 1em;
+    max-width: none;
+    object-fit: contain;
+    user-select: none;
+  }
 
-.database-row-drop-after {
-  box-shadow: inset 0 -2px 0 hsl(var(--primary)) !important;
-}
+  /* Where a dragged database row or card would land. */
+  .database-row-drop-before {
+    box-shadow: inset 0 2px 0 hsl(var(--primary)) !important;
+  }
 
-.database-row-drop-left {
-  box-shadow: inset 3px 0 0 hsl(var(--primary)) !important;
-}
+  .database-row-drop-after {
+    box-shadow: inset 0 -2px 0 hsl(var(--primary)) !important;
+  }
 
-.database-row-drop-right {
-  box-shadow: inset -3px 0 0 hsl(var(--primary)) !important;
-}
+  .database-row-drop-left {
+    box-shadow: inset 3px 0 0 hsl(var(--primary)) !important;
+  }
 
-/* A row of a table or list lifted by its grip; it follows the pointer and the others make room. */
-.database-row-lifted {
-  position: relative;
-  z-index: 5;
-  background-color: var(--note-surface, #fff);
-  box-shadow: 0 6px 20px hsl(0 0% 0% / 0.18);
-}
+  .database-row-drop-right {
+    box-shadow: inset -3px 0 0 hsl(var(--primary)) !important;
+  }
 
-.database-row-drag-ghost {
-  box-shadow: 0 8px 24px hsl(0 0% 0% / 0.22);
-}
+  /* A row of a table or list lifted by its grip; it follows the pointer and the others make room. */
+  .database-row-lifted {
+    position: relative;
+    z-index: 5;
+    background-color: var(--note-surface, #fff);
+    box-shadow: 0 6px 20px hsl(0 0% 0% / 0.18);
+  }
 
-/* Rows ticked with the checkbox in the gutter. Sticky cells read the same colour, so a frozen
+  .database-row-drag-ghost {
+    box-shadow: 0 8px 24px hsl(0 0% 0% / 0.22);
+  }
+
+  /* Rows ticked with the checkbox in the gutter. Sticky cells read the same colour, so a frozen
    column does not cut a hole in the tint. */
-.database-row-selected {
-  --database-row-bg: color-mix(in srgb, var(--note-surface, #fff) 90%, #2383e2 10%);
-  background-color: var(--database-row-bg);
-}
+  .database-row-selected {
+    --database-row-bg: color-mix(
+      in srgb,
+      var(--note-surface, #fff) 90%,
+      #2383e2 10%
+    );
+    background-color: var(--database-row-bg);
+  }
 
-.database-row-checkbox[aria-checked="true"] {
-  border-color: #2383e2;
-  background-color: #2383e2;
-}
+  .database-row-checkbox[aria-checked='true'] {
+    border-color: #2383e2;
+    background-color: #2383e2;
+  }
 
-/* The last pinned column of a table: a soft edge shows that the columns up to it stay put. */
-.database-frozen-edge {
-  box-shadow: 6px 0 8px -6px hsl(0 0% 0% / 0.22);
-}
+  /* The last pinned column of a table: a soft edge shows that the columns up to it stay put. */
+  .database-frozen-edge {
+    box-shadow: 6px 0 8px -6px hsl(0 0% 0% / 0.22);
+  }
 
-/* Manual tree sorting preview. The indicator lives in the virtual row so it
+  /* Manual tree sorting preview. The indicator lives in the virtual row so it
    follows the same measured slot as the row and never changes tree height. */
-.amby-tree-drop-indicator {
-  position: absolute;
-  z-index: 30;
-  right: 6px;
-  left: calc(6px + (var(--tree-level, 0) * 22px));
-  height: 2px;
-  border-radius: 999px;
-  pointer-events: none;
-  color: var(--tree-branch-color, hsl(var(--primary)));
-  background: currentColor;
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, currentColor 18%, transparent),
-    0 0 9px color-mix(in srgb, currentColor 58%, transparent);
-  transform-origin: center;
-}
+  .amby-tree-drop-indicator {
+    position: absolute;
+    z-index: 30;
+    right: 6px;
+    left: calc(6px + (var(--tree-level, 0) * 22px));
+    height: 2px;
+    border-radius: 999px;
+    pointer-events: none;
+    color: var(--tree-branch-color, hsl(var(--primary)));
+    background: currentColor;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, currentColor 18%, transparent),
+      0 0 9px color-mix(in srgb, currentColor 58%, transparent);
+    transform-origin: center;
+  }
 
-.amby-tree-drop-indicator::before,
-.amby-tree-drop-indicator::after {
-  position: absolute;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  content: "";
-  border-radius: 999px;
-  background: currentColor;
-  box-shadow: 0 0 7px color-mix(in srgb, currentColor 65%, transparent);
-  transform: translateY(-50%);
-}
+  .amby-tree-drop-indicator::before,
+  .amby-tree-drop-indicator::after {
+    position: absolute;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    content: '';
+    border-radius: 999px;
+    background: currentColor;
+    box-shadow: 0 0 7px color-mix(in srgb, currentColor 65%, transparent);
+    transform: translateY(-50%);
+  }
 
-.amby-tree-drop-indicator::before {
-  left: -3px;
-}
+  .amby-tree-drop-indicator::before {
+    left: -3px;
+  }
 
-.amby-tree-drop-indicator::after {
-  right: -3px;
-}
+  .amby-tree-drop-indicator::after {
+    right: -3px;
+  }
 
-.amby-tree-drop-indicator[data-position="before"] {
-  top: -1px;
-}
+  .amby-tree-drop-indicator[data-position='before'] {
+    top: -1px;
+  }
 
-.amby-tree-drop-indicator[data-position="after"] {
-  bottom: 1px;
-}
+  .amby-tree-drop-indicator[data-position='after'] {
+    bottom: 1px;
+  }
 
-.amby-tree-drop-indicator--root {
-  top: 7px;
-  right: 6px;
-  left: 6px;
+  .amby-tree-drop-indicator--root {
+    top: 7px;
+    right: 6px;
+    left: 6px;
+  }
 }
 
 @layer base {

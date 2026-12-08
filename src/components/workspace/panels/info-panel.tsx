@@ -60,7 +60,7 @@ function MetadataSection({
         ].map(([label, value]) => (
           <div key={label} className="flex items-start justify-between gap-3 px-1 py-2">
             <span className="text-muted-foreground">{label}</span>
-            <span className="min-w-0 max-w-[65%] break-words text-right text-foreground">
+            <span className="min-w-0 max-w-[65%] wrap-break-word text-right text-foreground">
               {value}
             </span>
           </div>

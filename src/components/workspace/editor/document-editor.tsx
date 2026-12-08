@@ -633,7 +633,7 @@ export function DocumentEditor({
         className={
           isPeekSurface
             ? "amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-transparent"
-            : `amby-workspace-surface relative ${isFocusMode ? "" : "mb-2"} mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]`
+            : `amby-workspace-surface relative ${isFocusMode ? "" : "mb-2"} mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-(--note-surface)`
         }
         style={isPeekSurface ? undefined : { boxShadow: "var(--note-surface-shadow)" }}
       >

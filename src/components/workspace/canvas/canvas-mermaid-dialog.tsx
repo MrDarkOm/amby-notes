@@ -112,7 +112,7 @@ export function CanvasMermaidDialog({
             onChange={(e) => setCode(e.target.value)}
             placeholder={t("canvas.mermaidCodePlaceholder")}
             rows={8}
-            className="w-full resize-none rounded-md border border-border bg-card p-3 font-mono text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
+            className="w-full resize-none rounded-md border border-border bg-card p-3 font-mono text-xs text-foreground outline-hidden focus:ring-1 focus:ring-ring"
           />
 
           {/* Diagnostics and preview stats */}

@@ -30,7 +30,7 @@ export function Row({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+        "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-hidden hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
         danger && "text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10",
       )}
     >
@@ -89,7 +89,7 @@ export function ChoiceRow({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
         selected && "bg-primary/10",
       )}
     >

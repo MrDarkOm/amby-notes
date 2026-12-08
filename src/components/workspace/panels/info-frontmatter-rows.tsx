@@ -86,7 +86,7 @@ function OptionValue({
           type="button"
           data-testid="option-trigger"
           disabled={disabled}
-          className="flex min-h-7 w-full flex-wrap items-center gap-1 rounded-md px-1 py-1 text-left text-xs outline-none hover:bg-accent/40 focus-visible:bg-accent/40"
+          className="flex min-h-7 w-full flex-wrap items-center gap-1 rounded-md px-1 py-1 text-left text-xs outline-hidden hover:bg-accent/40 focus-visible:bg-accent/40"
         >
           {selected.length > 0 ? (
             selected.map((value) => (
@@ -249,7 +249,7 @@ export function FrontmatterPropertyValue({
             event.currentTarget.blur()
           }
         }}
-        className="amby-property-number h-7 w-full min-w-0 rounded-md bg-transparent px-1 font-mono text-xs tabular-nums text-foreground outline-none focus:bg-accent/40"
+        className="amby-property-number h-7 w-full min-w-0 rounded-md bg-transparent px-1 font-mono text-xs tabular-nums text-foreground outline-hidden focus:bg-accent/40"
       />
     )
   }
@@ -269,7 +269,7 @@ export function FrontmatterPropertyValue({
           }
           if (value !== property.value) void commitValue(value)
         }}
-        className="h-7 w-full min-w-0 rounded-md bg-transparent px-1 text-xs text-foreground outline-none focus:bg-accent/40"
+        className="h-7 w-full min-w-0 rounded-md bg-transparent px-1 text-xs text-foreground outline-hidden focus:bg-accent/40"
       />
     )
   }
@@ -307,7 +307,7 @@ export function FrontmatterPropertyValue({
         type="button"
         disabled={disabled}
         onClick={() => setIsEditingList(true)}
-        className="flex min-h-7 w-full flex-wrap items-center gap-1 rounded-md px-1 py-1 text-left text-xs outline-none hover:bg-accent/40 focus-visible:bg-accent/40"
+        className="flex min-h-7 w-full flex-wrap items-center gap-1 rounded-md px-1 py-1 text-left text-xs outline-hidden hover:bg-accent/40 focus-visible:bg-accent/40"
       >
         {items.length > 0 ? (
           items.map((item, index) => (
@@ -486,7 +486,7 @@ export function FrontmatterPropertyRow({
               type="button"
               disabled={disabled}
               className={cn(
-                "group/property flex h-7 min-h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left outline-none",
+                "group/property flex h-7 min-h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left outline-hidden",
                 !disabled &&
                   "hover:bg-accent/60 focus-visible:ring-1 focus-visible:ring-ring cursor-pointer",
                 popoverOpen && "bg-accent/60",
@@ -558,7 +558,7 @@ export function FrontmatterPropertyRow({
                       value={nameDraft}
                       disabled={isRenaming}
                       aria-label={t("infoPanel.propertyName")}
-                      className="min-w-0 flex-1 bg-transparent text-xs font-medium text-foreground outline-none disabled:opacity-60"
+                      className="min-w-0 flex-1 bg-transparent text-xs font-medium text-foreground outline-hidden disabled:opacity-60"
                       onChange={(e) => setNameDraft(e.target.value)}
                       onBlur={() => void commitRename()}
                       onKeyDown={(e) => {

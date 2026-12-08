@@ -292,8 +292,8 @@ export function DatabaseSidePeek({
       }
       className={
         variant === "center"
-          ? "amby-peek-center flex h-[88vh] w-[min(58rem,92vw)] flex-col overflow-hidden rounded-2xl border border-border/75 bg-[var(--note-surface)] shadow-2xl"
-          : "amby-peek-side absolute inset-y-0 right-0 z-40 flex max-w-full flex-col overflow-hidden border-l border-border/75 bg-[var(--note-surface)]"
+          ? "amby-peek-center flex h-[88vh] w-[min(58rem,92vw)] flex-col overflow-hidden rounded-2xl border border-border/75 bg-(--note-surface) shadow-2xl"
+          : "amby-peek-side absolute inset-y-0 right-0 z-40 flex max-w-full flex-col overflow-hidden border-l border-border/75 bg-(--note-surface)"
       }
     >
       {variant === "side" && (
@@ -433,7 +433,7 @@ export function DatabaseSidePeek({
                     </label>
                     <input
                       id={`yaml-manual-${conflict.propertyId}`}
-                      className="w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-[10px] text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-[10px] text-foreground outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                       value={manualValues[conflict.propertyId] ?? ""}
                       onChange={(event) =>
                         setManualValues((values) => ({

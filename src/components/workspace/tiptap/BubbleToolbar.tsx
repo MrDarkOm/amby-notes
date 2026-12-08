@@ -356,7 +356,7 @@ export function BubbleToolbar({
   return (
     <div
       ref={toolbarRef}
-      className="amby-floating-menu fixed z-50 flex items-center gap-1 rounded-md border border-border bg-popover p-1 shadow-xl backdrop-blur"
+      className="amby-floating-menu fixed z-50 flex items-center gap-1 rounded-md border border-border bg-popover p-1 shadow-xl backdrop-blur-sm"
       style={{ left: resolvedLeft, top, visibility: hidden ? "hidden" : undefined }}
       onMouseDown={(e) => {
         // Prevent editor blur when clicking toolbar buttons; allow it for
@@ -534,7 +534,7 @@ export function BubbleToolbar({
               <input
                 autoFocus
                 type="text"
-                className="w-40 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                className="w-40 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
                 placeholder={t("editorToolbar.tagPlaceholder")}
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
@@ -556,7 +556,7 @@ export function BubbleToolbar({
                 <input
                   autoFocus
                   type="url"
-                  className="w-48 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                  className="w-48 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
                   placeholder={t("editorToolbar.urlPlaceholder")}
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
@@ -573,7 +573,7 @@ export function BubbleToolbar({
                   </span>
                   <input
                     type="text"
-                    className="w-48 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                    className="w-48 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
                     placeholder={t("editorToolbar.linkLabel")}
                     value={linkLabel}
                     onChange={(e) => setLinkLabel(e.target.value)}
@@ -623,7 +623,7 @@ export function BubbleToolbar({
               <input
                 autoFocus
                 type="text"
-                className="w-44 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                className="w-44 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
                 placeholder={t("editorToolbar.noteName")}
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}

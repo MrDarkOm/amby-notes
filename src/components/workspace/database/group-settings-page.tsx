@@ -185,7 +185,7 @@ export function GroupSettingsPage({
                     title={
                       isHidden ? t("databaseWorkspace.showGroup") : t("databaseWorkspace.hideGroup")
                     }
-                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
                     onClick={() => toggle(lane.key)}
                   >
                     {isHidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}

@@ -274,7 +274,7 @@ export function usePanelRenderProps({
           onAdd={handleOpenVault}
           onManage={() => useOverlaysStore.getState().setVaultManagerOpen(true)}
         >
-          <button className="flex w-full items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-2.5 text-left outline-none hover:bg-accent">
+          <button className="flex w-full items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-2.5 text-left outline-hidden hover:bg-accent">
             <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block whitespace-nowrap text-[8px] font-medium uppercase tracking-[0.12em] text-muted-foreground">

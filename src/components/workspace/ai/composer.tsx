@@ -222,7 +222,7 @@ function ContextUsage({ bytes }: { bytes: number }) {
         percent >= 90
           ? "text-destructive"
           : percent >= 75
-            ? "text-[color:var(--notice-warning-fg)]"
+            ? "text-(--notice-warning-fg)"
             : "text-muted-foreground",
       )}
     >
@@ -449,7 +449,7 @@ export function Composer({
         )}
         <div
           data-composer-box
-          className="flex flex-col gap-1.5 rounded-2xl border border-border bg-card px-2.5 py-2 shadow-sm focus-within:border-ring"
+          className="flex flex-col gap-1.5 rounded-2xl border border-border bg-card px-2.5 py-2 shadow-xs focus-within:border-ring"
         >
           {attached && attached.length > 0 && (
             <ul className="flex flex-wrap gap-1.5" aria-label={t("ai.attach.list")}>
@@ -485,7 +485,7 @@ export function Composer({
             }}
             rows={1}
             placeholder={t("ai.messagePlaceholder")}
-            className="max-h-48 min-h-7 w-full min-w-0 resize-none bg-transparent px-1 text-[14px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
+            className="max-h-48 min-h-7 w-full min-w-0 resize-none bg-transparent px-1 text-[14px] leading-relaxed text-foreground outline-hidden placeholder:text-muted-foreground"
           />
           <div data-composer-actions className="flex w-full min-w-0 items-center gap-1">
             <input

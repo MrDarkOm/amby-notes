@@ -77,7 +77,7 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
         <div className="min-w-0 flex-1">
           <p
             className={cn(
-              "break-words text-[12px] leading-4 [overflow-wrap:anywhere]",
+              "wrap-break-word text-[12px] leading-4 wrap-anywhere",
               edge.unresolved ? "text-muted-foreground" : "text-foreground",
             )}
           >
@@ -85,7 +85,7 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
               ? `${source?.label ?? edge.source} → ${target?.label ?? edge.label}`
               : (clickableNode?.label ?? edge.label)}
           </p>
-          <p className="break-words text-[10px] leading-4 text-muted-foreground [overflow-wrap:anywhere]">
+          <p className="wrap-break-word text-[10px] leading-4 text-muted-foreground wrap-anywhere">
             {edge.unresolved
               ? t("linksPanel.unresolved")
               : direction === "in"
@@ -202,7 +202,7 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
                       className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 hover:bg-muted/50"
                     >
                       <button
-                        className="min-w-0 flex-1 truncate rounded text-left text-sm hover:text-primary focus-visible:outline focus-visible:outline-1"
+                        className="min-w-0 flex-1 truncate rounded text-left text-sm hover:text-primary focus-visible:outline-solid focus-visible:outline-1"
                         disabled={!source || source.unresolved}
                         onClick={() => source && select(source.id)}
                       >
@@ -210,7 +210,7 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
                       </button>
                       <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
                       <button
-                        className="min-w-0 flex-1 truncate rounded text-left text-sm hover:text-primary focus-visible:outline focus-visible:outline-1 disabled:text-muted-foreground"
+                        className="min-w-0 flex-1 truncate rounded text-left text-sm hover:text-primary focus-visible:outline-solid focus-visible:outline-1 disabled:text-muted-foreground"
                         disabled={!target || target.unresolved}
                         onClick={() => target && select(target.id)}
                       >

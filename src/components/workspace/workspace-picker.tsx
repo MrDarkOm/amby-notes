@@ -27,7 +27,7 @@ interface WorkspacePickerProps {
 }
 
 const ACTION =
-  "flex w-full items-center gap-2 rounded px-2 py-1.5 text-[13px] text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent"
+  "flex w-full items-center gap-2 rounded px-2 py-1.5 text-[13px] text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:bg-accent"
 
 export function WorkspacePicker({
   children,
@@ -74,7 +74,7 @@ export function WorkspacePicker({
                 setOpen(false)
               }}
               className={cn(
-                "flex items-center gap-2 rounded px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent",
+                "flex items-center gap-2 rounded px-2 py-1.5 text-left outline-hidden hover:bg-accent focus-visible:bg-accent",
                 vault.path === currentPath && "bg-accent/60",
               )}
             >

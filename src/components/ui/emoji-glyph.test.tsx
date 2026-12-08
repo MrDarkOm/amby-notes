@@ -85,7 +85,7 @@ describe("EmojiGlyph", () => {
     expect(container.querySelector("img")).toBeNull()
   })
 
-  it("handles non-bubbling picker image failures inside the shadow root", () => {
+  it("handles non-bubbling picker image failures inside the shadow-sm root", () => {
     const host = document.createElement("div")
     const root = host.attachShadow({ mode: "open" })
     root.innerHTML = '<span class="emoji-mart-emoji"><img alt="🇫🇮" /></span>'

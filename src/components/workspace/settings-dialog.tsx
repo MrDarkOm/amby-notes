@@ -603,7 +603,7 @@ export function SettingsDialog({
               key={id}
               value={id}
               title={t(labelKey)}
-              className="h-10 w-full flex-none justify-center rounded-lg px-0 text-left sm:justify-start sm:px-3 data-[state=active]:bg-card data-[state=active]:shadow-sm"
+              className="h-10 w-full flex-none justify-center rounded-lg px-0 text-left sm:justify-start sm:px-3 data-[state=active]:bg-card data-[state=active]:shadow-xs"
             >
               <Icon className="size-4 shrink-0" />
               <span className="hidden truncate sm:inline">{t(labelKey)}</span>
@@ -613,7 +613,7 @@ export function SettingsDialog({
 
         <div
           className={cn(
-            "settings-section-panel m-3 ml-0 min-w-0 flex-1 rounded-xl border border-border bg-[var(--panel-bg)] shadow-sm",
+            "settings-section-panel m-3 ml-0 min-w-0 flex-1 rounded-xl border border-border bg-(--panel-bg) shadow-xs",
             (activeSection === "modules" || activeSection === "plugins") && !query.trim()
               ? "flex flex-col overflow-hidden p-0"
               : "overflow-y-auto px-4 py-5 sm:px-7",
@@ -918,7 +918,7 @@ export function SettingsDialog({
                         if (Number.isFinite(n))
                           setPrefs({ editor: { ...prefs.editor, autosaveMs: n } })
                       }}
-                      className="h-8 w-24 rounded-md border border-border bg-card px-2 text-right text-[13px] text-foreground outline-none focus:border-border"
+                      className="h-8 w-24 rounded-md border border-border bg-card px-2 text-right text-[13px] text-foreground outline-hidden focus:border-border"
                     />
                   </Row>
 

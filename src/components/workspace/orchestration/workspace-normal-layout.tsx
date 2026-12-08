@@ -577,8 +577,8 @@ function PinnedSidePanel({
         className={cn(
           "fixed bottom-0 top-11 z-40 max-w-[calc(100vw-2.5rem)]",
           side === "left"
-            ? "amby-sidebar-overlay--compact-left left-[var(--amby-dock-width)]"
-            : "amby-sidebar-overlay--compact-right right-[var(--amby-dock-width)]",
+            ? "amby-sidebar-overlay--compact-left left-(--amby-dock-width)"
+            : "amby-sidebar-overlay--compact-right right-(--amby-dock-width)",
         )}
       >
         <div className="relative h-full w-full">{children}</div>

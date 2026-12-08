@@ -96,7 +96,7 @@ export function useGapSelection(
         document.removeEventListener("mousemove", move)
         window.removeEventListener("mouseup", end)
         window.removeEventListener("pointercancel", end)
-        window.removeEventListener("blur", end)
+        window.removeEventListener("blur-sm", end)
         stopDrag = () => {}
       }
       document.addEventListener("mousemove", move)

@@ -147,7 +147,7 @@ export function RelationPickerPopover({
         <input
           ref={inputRef}
           type="text"
-          className="w-full bg-transparent text-xs sm:text-sm outline-none placeholder:text-muted-foreground text-foreground"
+          className="w-full bg-transparent text-xs sm:text-sm outline-hidden placeholder:text-muted-foreground text-foreground"
           placeholder={t("databaseWorkspace.relationSearchPlaceholder")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -269,7 +269,7 @@ export function RelationPickerPopover({
                   aria-selected={isSelected}
                   tabIndex={0}
                   className={cn(
-                    "group flex items-center justify-between gap-2 px-3 py-1.5 text-xs sm:text-sm cursor-pointer hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none select-none",
+                    "group flex items-center justify-between gap-2 px-3 py-1.5 text-xs sm:text-sm cursor-pointer hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-hidden select-none",
                     isSelected && "bg-accent/30 font-medium text-foreground",
                   )}
                   onClick={() => handleToggleNote(item.noteId)}

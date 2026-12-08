@@ -68,7 +68,7 @@ export function AiMarkdown({
 /** The question: a thin plate on the right, not a speech bubble. */
 export function UserMessage({ text }: { text: string }) {
   return (
-    <div className="max-w-[88%] select-text self-end whitespace-pre-wrap break-words rounded-xl bg-muted px-3 py-1.5 text-[13px] leading-relaxed text-foreground">
+    <div className="max-w-[88%] select-text self-end whitespace-pre-wrap wrap-break-word rounded-xl bg-muted px-3 py-1.5 text-[13px] leading-relaxed text-foreground">
       {text}
     </div>
   )
@@ -236,7 +236,7 @@ export function AssistantAnswer({
   const action =
     "rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
   return (
-    <div className="select-text break-words text-[14px] leading-[1.65] text-foreground">
+    <div className="select-text wrap-break-word text-[14px] leading-[1.65] text-foreground">
       {message.steps.length > 0 && (
         <div className="mb-2 flex flex-col">
           {message.steps.map((step, index) => (
@@ -316,7 +316,7 @@ export function LiveAnswer({
 }) {
   const { t } = useTranslation()
   return (
-    <div className={cn("select-text break-words text-[14px] leading-[1.65] text-foreground")}>
+    <div className={cn("select-text wrap-break-word text-[14px] leading-[1.65] text-foreground")}>
       {(steps.length > 0 || status) && (
         <div className="mb-2 flex flex-col">
           {steps.map((step, index) => (

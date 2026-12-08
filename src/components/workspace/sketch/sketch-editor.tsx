@@ -799,7 +799,7 @@ export function SketchEditor({
   return (
     <div
       ref={containerRef}
-      className="amby-sketch-editor relative h-full w-full overflow-hidden bg-[var(--note-surface)]"
+      className="amby-sketch-editor relative h-full w-full overflow-hidden bg-(--note-surface)"
       style={{ width: "100%", height: "100%", position: "relative" }}
       onPointerDown={() => {
         userInteractedRef.current = true

@@ -204,7 +204,7 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                           value={col}
                           disabled={!editable}
                           onChange={(e) => setColumn(c, e.target.value)}
-                          className="w-full bg-transparent px-2 py-1.5 text-foreground outline-none placeholder:text-muted-foreground"
+                          className="w-full bg-transparent px-2 py-1.5 text-foreground outline-hidden placeholder:text-muted-foreground"
                           placeholder={t("dbBlock.columnPlaceholder")}
                         />
                         {editable && data.columns.length > 1 && (
@@ -243,7 +243,7 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                           value={cell}
                           disabled={!editable}
                           onChange={(e) => setCell(r, c, e.target.value)}
-                          className="w-full bg-transparent px-2 py-1.5 outline-none"
+                          className="w-full bg-transparent px-2 py-1.5 outline-hidden"
                         />
                       </td>
                     ))}

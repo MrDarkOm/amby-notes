@@ -199,7 +199,7 @@ function ModelEditor({
   const { t } = useTranslation()
   const provider = findProvider(model.provider)
   const field =
-    "h-8 w-full min-w-0 rounded-lg border border-border bg-background px-2.5 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
+    "h-8 w-full min-w-0 rounded-lg border border-border bg-background px-2.5 text-[13px] text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring"
   const label = "text-xs text-muted-foreground"
   const set = (patch: Partial<AiModel>) => onChange({ ...model, ...patch })
 

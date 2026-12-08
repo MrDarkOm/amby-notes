@@ -52,7 +52,7 @@ export function RelationChip({ view, icon, onOpen, onUnlink, className }: Relati
       {ok && onOpen ? (
         <button
           type="button"
-          className="inline-flex min-w-0 items-center gap-1 py-0.5 hover:underline focus-visible:underline focus-visible:outline-none"
+          className="inline-flex min-w-0 items-center gap-1 py-0.5 hover:underline focus-visible:underline focus-visible:outline-hidden"
           aria-label={t("databaseWorkspace.relationOpenNamed", { title: label })}
           onClick={(event) => {
             event.stopPropagation()
@@ -67,7 +67,7 @@ export function RelationChip({ view, icon, onOpen, onUnlink, className }: Relati
       {onUnlink ? (
         <button
           type="button"
-          className="rounded p-1 text-muted-foreground hover:bg-background/80 hover:text-destructive focus-visible:text-destructive focus-visible:outline-none"
+          className="rounded p-1 text-muted-foreground hover:bg-background/80 hover:text-destructive focus-visible:text-destructive focus-visible:outline-hidden"
           aria-label={unlinkLabel}
           title={t("databaseWorkspace.relationRemoveItem")}
           onClick={(event) => {

@@ -94,7 +94,7 @@ export function SketchNoteEmbeddable({ notePath, vault, onOpenNote }: SketchNote
       )}
 
       {/* Content Preview (Scrollable, full markdown, no truncation) */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:thin] nowheel min-h-0">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin nowheel min-h-0">
         {!previewState.exists ? (
           <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center text-xs text-destructive py-4">
             <FileX className="size-5" />

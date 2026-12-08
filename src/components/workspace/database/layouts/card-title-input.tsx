@@ -88,7 +88,7 @@ export function CardTitleInput({
       aria-invalid={hintText ? true : undefined}
       aria-describedby={hintText ? hintId : undefined}
       className={cn(
-        "min-w-0 rounded bg-transparent px-1 py-0.5 outline-none ring-1 ring-border focus:ring-1 focus:ring-ring disabled:opacity-60",
+        "min-w-0 rounded bg-transparent px-1 py-0.5 outline-hidden ring-1 ring-border focus:ring-1 focus:ring-ring disabled:opacity-60",
         refusalHint ? "w-full" : "flex-1",
         className,
       )}

@@ -31,7 +31,7 @@ export function Row({
 // `data-[size=default]:h-8` beats the trigger's own 36px default, so settings selects match
 // AmbySelect (32px, 14px chevron); a long value truncates instead of pushing the chevron out.
 export const selectTrigger =
-  "h-8 data-[size=default]:h-8 w-44 bg-card border-border text-[13px] text-foreground [&>svg]:size-3.5 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
+  "h-8 data-[size=default]:h-8 w-44 bg-card border-border text-[13px] text-foreground [&>svg]:size-3.5 data-[slot=select-value]:*:block data-[slot=select-value]:*:min-w-0 data-[slot=select-value]:*:truncate"
 
 export function SettingsIntro({ title, description }: { title: string; description: string }) {
   return (

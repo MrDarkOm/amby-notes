@@ -324,7 +324,7 @@ export function CanvasAreaControls({
                       className={cn(
                         "flex h-8 items-center justify-center rounded-lg border",
                         bgVariant === BackgroundVariant.Dots
-                          ? "border-primary bg-primary text-primary-foreground shadow-xs font-semibold"
+                          ? "border-primary bg-primary text-primary-foreground shadow-2xs font-semibold"
                           : "border-border/60 text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
                       )}
                     >
@@ -347,7 +347,7 @@ export function CanvasAreaControls({
                       className={cn(
                         "flex h-8 items-center justify-center rounded-lg border",
                         bgVariant === BackgroundVariant.Lines
-                          ? "border-primary bg-primary text-primary-foreground shadow-xs font-semibold"
+                          ? "border-primary bg-primary text-primary-foreground shadow-2xs font-semibold"
                           : "border-border/60 text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
                       )}
                     >
@@ -370,7 +370,7 @@ export function CanvasAreaControls({
                       className={cn(
                         "flex h-8 items-center justify-center rounded-lg border",
                         bgVariant === BackgroundVariant.Cross
-                          ? "border-primary bg-primary text-primary-foreground shadow-xs font-semibold"
+                          ? "border-primary bg-primary text-primary-foreground shadow-2xs font-semibold"
                           : "border-border/60 text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
                       )}
                     >
@@ -395,7 +395,7 @@ export function CanvasAreaControls({
                       className={cn(
                         "flex h-8 items-center justify-center rounded-lg border",
                         bgVariant === "none"
-                          ? "border-primary bg-primary text-primary-foreground shadow-xs font-semibold"
+                          ? "border-primary bg-primary text-primary-foreground shadow-2xs font-semibold"
                           : "border-border/60 text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
                       )}
                     >

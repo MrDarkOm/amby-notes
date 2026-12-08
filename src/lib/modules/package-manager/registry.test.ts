@@ -362,7 +362,7 @@ describe("plugin registry cache, snapshot, and resolution", () => {
         id: "amby.outline-extra",
         name: "Outline Extra",
         author: "Amby",
-        description: "Extra outline",
+        description: "Extra outline-solid",
         repo: "MrDarkOm/AmbyNotes-OutlineExtra",
       },
     ]

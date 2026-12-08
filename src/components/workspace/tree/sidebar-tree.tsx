@@ -446,8 +446,8 @@ function SidebarTreeView({
         {...treeProps}
         className={
           shared
-            ? "select-none focus:outline-none"
-            : "amby-tree-scroll h-full overflow-y-auto select-none focus:outline-none"
+            ? "select-none focus:outline-hidden"
+            : "amby-tree-scroll h-full overflow-y-auto select-none focus:outline-hidden"
         }
       >
         {/* Virtualized content — absolute-positioned rows inside a sized container */}

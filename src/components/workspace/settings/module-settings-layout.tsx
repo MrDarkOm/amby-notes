@@ -71,7 +71,7 @@ export function ModuleSettingsLayout({
         {list}
       </aside>
       <section className="flex min-h-0 min-w-0 flex-col">
-        <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
+        <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">
           <div className="px-4 pb-6 pt-4 sm:px-5">{details}</div>
         </ScrollArea>
       </section>

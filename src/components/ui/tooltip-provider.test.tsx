@@ -131,7 +131,7 @@ describe("TooltipProvider", () => {
     expect(screen.getByRole("tooltip").textContent).toBe("Поиск")
 
     vi.useRealTimers()
-    fireEvent(window, new Event("blur"))
+    fireEvent(window, new Event("blur-sm"))
     await vi.waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull())
   })
 

@@ -672,7 +672,7 @@ export function FilesPanel(props: PanelRenderProps) {
                                 <DropdownMenuSeparator className="bg-accent" />
                               )}
                               <DropdownMenuItem
-                                className="relative flex items-start gap-2 pr-9 text-[13px] whitespace-normal break-words focus:bg-accent focus:text-white"
+                                className="relative flex items-start gap-2 pr-9 text-[13px] whitespace-normal wrap-break-word focus:bg-accent focus:text-white"
                                 onSelect={() => setSortSelection({ key, direction })}
                               >
                                 <Icon className="size-3.5 text-muted-foreground" />
@@ -968,7 +968,7 @@ export function FilesPanel(props: PanelRenderProps) {
                                     {index > 0 && index % 2 === 0 && <ContextMenuSeparator />}
                                     <ContextMenuRadioItem
                                       value={`${key}:${direction}`}
-                                      className="items-start text-[13px] whitespace-normal break-words"
+                                      className="items-start text-[13px] whitespace-normal wrap-break-word"
                                     >
                                       <Icon className="size-3.5 text-muted-foreground" />
                                       {t(labelKey)}
@@ -1074,7 +1074,7 @@ export function FilesPanel(props: PanelRenderProps) {
           <TreeScrollbar scrollRef={sectionsAreaRef} />
           <TreeMessage />
           {sectionDrag && (
-            <div className="absolute inset-0 z-20 bg-[var(--panel-bg)]">
+            <div className="absolute inset-0 z-20 bg-(--panel-bg)">
               <StackRows
                 order={shownSections}
                 rowHeight={sectionDrag.rowHeight}
@@ -1084,7 +1084,7 @@ export function FilesPanel(props: PanelRenderProps) {
                   <div
                     style={treeRowInsetStyle()}
                     className={`${panelSectionHeadingClassName} h-full rounded ${
-                      dragged ? "cursor-grabbing bg-accent text-foreground shadow-sm" : ""
+                      dragged ? "cursor-grabbing bg-accent text-foreground shadow-xs" : ""
                     }`}
                   >
                     <span className="truncate">{sectionTitles[id]}</span>
@@ -1101,7 +1101,7 @@ export function FilesPanel(props: PanelRenderProps) {
           {createButtonShown && (
             <Button
               data-help-target="create"
-              className="w-full gap-2 border border-foreground/10 bg-foreground/10 font-medium text-foreground shadow-sm hover:bg-foreground/15 hover:shadow-md active:shadow-sm focus-visible:ring-1 focus-visible:ring-foreground/20"
+              className="w-full gap-2 border border-foreground/10 bg-foreground/10 font-medium text-foreground shadow-xs hover:bg-foreground/15 hover:shadow-md active:shadow-xs focus-visible:ring-1 focus-visible:ring-foreground/20"
               whileTap={{ y: 1, scale: 0.99 }}
               onClick={handleNewButtonClick}
             >

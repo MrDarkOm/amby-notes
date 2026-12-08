@@ -2487,7 +2487,7 @@ export const en = {
     reading: "Read “{{query}}”",
     listing: "Listed folder “{{query}}” · {{count}} notes",
     linking: "Checked links for “{{query}}”",
-    outlining: "Looked at the outline of “{{query}}”",
+    outlining: "Looked at the outline-solid of “{{query}}”",
     readingSection: "Read a section of “{{query}}”",
     readingProperties: "Looked at the properties of “{{query}}”",
     readingInfo: "Looked at details of “{{query}}”",

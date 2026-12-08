@@ -167,7 +167,7 @@ export function OptionCell({
           title={error ?? property.name}
           aria-label={property.name}
           className={cn(
-            "flex w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-left outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60",
+            "flex w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-left outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60",
             wrap ? "flex-wrap" : "flex-nowrap overflow-hidden",
             compact ? "min-h-7 px-1 py-0.5 hover:bg-accent/40" : "h-full min-h-8 px-2",
             error && noticeTextClass("warning"),
@@ -196,7 +196,7 @@ export function OptionCell({
         disabled={creating}
         aria-label={t("databaseOptions.searchOrCreate")}
         placeholder={actions ? t("databaseOptions.searchOrCreate") : t("databaseOptions.search")}
-        className="mb-1 h-8 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="mb-1 h-8 w-full rounded-md border border-input bg-background px-2 text-xs outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
           event.stopPropagation()
@@ -226,7 +226,7 @@ export function OptionCell({
                 type="button"
                 role="option"
                 aria-selected={checked}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1.5 text-left text-xs outline-none focus-visible:bg-accent"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1.5 text-left text-xs outline-hidden focus-visible:bg-accent"
                 onClick={() => draft.id && toggle(draft.id)}
               >
                 <StatusBadge chip={chipFor(property, draft.id ?? "")} />
@@ -244,7 +244,7 @@ export function OptionCell({
                     type="button"
                     aria-label={t("databaseOptions.moreActions")}
                     title={t("databaseOptions.moreActions")}
-                    className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 outline-none hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring group-hover/option:opacity-100 data-[state=open]:opacity-100"
+                    className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 outline-hidden hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring group-hover/option:opacity-100 data-[state=open]:opacity-100"
                   >
                     <MoreHorizontal className="size-4" />
                   </button>
@@ -333,7 +333,7 @@ export function OptionCell({
           <button
             type="button"
             disabled={creating}
-            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-60"
+            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-accent focus-visible:bg-accent focus-visible:outline-hidden disabled:opacity-60"
             onClick={() => void createFromQuery()}
           >
             <Plus className="size-3.5 shrink-0 text-muted-foreground" />

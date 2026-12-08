@@ -304,7 +304,7 @@ export const ImagePlacement = Extension.create({
         doc.removeEventListener("pointerup", up)
         doc.removeEventListener("pointercancel", up)
         doc.removeEventListener("keydown", escape)
-        doc.defaultView?.removeEventListener("blur", stopPointer)
+        doc.defaultView?.removeEventListener("blur-sm", stopPointer)
         stopPointer = () => {}
         clear()
       }

@@ -127,7 +127,7 @@ export function DatabaseViewPicker({
             onMouseDown={(event) => event.stopPropagation()}
             placeholder={t("databasePicker.search")}
             aria-label={t("databasePicker.search")}
-            className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground sm:text-sm"
+            className="w-full bg-transparent text-xs outline-hidden placeholder:text-muted-foreground sm:text-sm"
           />
         )}
       </div>
@@ -137,7 +137,7 @@ export function DatabaseViewPicker({
         tabIndex={expanded ? 0 : -1}
         ref={listRef}
         onKeyDown={expanded ? onKeyDown : undefined}
-        className="max-h-[260px] min-h-[96px] flex-1 overflow-y-auto py-1 outline-none"
+        className="max-h-[260px] min-h-[96px] flex-1 overflow-y-auto py-1 outline-hidden"
       >
         {unavailable ? (
           <p className="px-3 py-6 text-center text-xs text-muted-foreground">

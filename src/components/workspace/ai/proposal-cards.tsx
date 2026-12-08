@@ -65,9 +65,9 @@ function DiffView({ diff }: { diff: string }) {
         <div
           key={index}
           className={cn(
-            "whitespace-pre-wrap break-words",
-            line.startsWith("+") && "bg-[color:var(--notice-success-bg)]",
-            line.startsWith("-") && "bg-[color:var(--notice-danger-bg)]",
+            "whitespace-pre-wrap wrap-break-word",
+            line.startsWith("+") && "bg-(--notice-success-bg)",
+            line.startsWith("-") && "bg-(--notice-danger-bg)",
             line.startsWith("@@") && "text-muted-foreground",
           )}
         >

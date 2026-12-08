@@ -384,7 +384,7 @@ function CanvasEditorInner({
     <div
       ref={wrapRef}
       tabIndex={0}
-      className={`relative h-full w-full outline-none ${
+      className={`relative h-full w-full outline-hidden ${
         effectiveMode === "hand" ? (isSpaceDown ? "cursor-grab" : "cursor-grab") : "cursor-default"
       }`}
     >
@@ -422,7 +422,7 @@ function CanvasEditorInner({
           onPaneContextMenu={(e) => openMenu(e as React.MouseEvent, "pane")}
           onNodeContextMenu={(e, n) => openMenu(e, "node", n.id)}
           onEdgeContextMenu={(e, ed) => openMenu(e, "edge", ed.id)}
-          className="bg-[var(--note-surface)]"
+          className="bg-(--note-surface)"
         >
           {bgVariant !== "none" ? (
             <Background

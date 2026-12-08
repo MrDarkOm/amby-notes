@@ -101,7 +101,7 @@ export function PropertyOptionsEditor({
             }}
             onBlur={() => onCommit?.(serializeOptions(rows, chosen, colors))}
             onKeyDown={(event) => event.stopPropagation()}
-            className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
+            className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-hidden focus:ring-1 focus:ring-ring"
           />
           <button
             type="button"

@@ -837,7 +837,7 @@ export function PluginsTab({
                         | "settings.plugins.incompatible"
                         | "settings.plugins.install"
                       let buttonDisabled = busy
-                      let buttonVariant: "default" | "outline" = "default"
+                      let buttonVariant: "default" | "outline-solid" = "default"
 
                       if (isUpdating) {
                         buttonLabelKey = "settings.plugins.updating"
@@ -849,13 +849,13 @@ export function PluginsTab({
                         buttonLabelKey = "settings.plugins.update"
                       } else if (isInstalled) {
                         buttonLabelKey = "settings.plugins.installed"
-                        buttonVariant = "outline"
+                        buttonVariant = "outline-solid"
                         buttonDisabled = true
                       } else if (needsDownload.has(canonicalId)) {
                         buttonLabelKey = "settings.plugins.download"
                       } else if (isIncompatible) {
                         buttonLabelKey = "settings.plugins.incompatible"
-                        buttonVariant = "outline"
+                        buttonVariant = "outline-solid"
                         buttonDisabled = true
                       } else {
                         buttonLabelKey = "settings.plugins.install"
@@ -951,7 +951,7 @@ export function PluginsTab({
                           | "settings.plugins.incompatible"
                           | "settings.plugins.install"
                         let buttonDisabled = busy
-                        let buttonVariant: "default" | "outline" = "default"
+                        let buttonVariant: "default" | "outline-solid" = "default"
 
                         if (isUpdating) {
                           buttonLabelKey = "settings.plugins.updating"
@@ -963,11 +963,11 @@ export function PluginsTab({
                           buttonLabelKey = "settings.plugins.update"
                         } else if (isInstalled) {
                           buttonLabelKey = "settings.plugins.installed"
-                          buttonVariant = "outline"
+                          buttonVariant = "outline-solid"
                           buttonDisabled = true
                         } else if (isIncompatible) {
                           buttonLabelKey = "settings.plugins.incompatible"
-                          buttonVariant = "outline"
+                          buttonVariant = "outline-solid"
                           buttonDisabled = true
                         } else {
                           buttonLabelKey = "settings.plugins.install"

@@ -28,7 +28,7 @@ export function LaneColorMenu({
           type="button"
           aria-label={t("databaseBoard.laneColor")}
           title={t("databaseBoard.laneColor")}
-          className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none hover:bg-background/70 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring group-hover/lane:opacity-100 data-[state=open]:opacity-100"
+          className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-hidden hover:bg-background/70 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring group-hover/lane:opacity-100 data-[state=open]:opacity-100"
         >
           <MoreHorizontal className="size-4" />
         </button>
@@ -50,7 +50,7 @@ export function LaneColorMenu({
               aria-selected={candidate.hex === current}
               aria-label={candidate.id}
               className={cn(
-                "size-6 rounded-full border border-border/70 outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                "size-6 rounded-full border border-border/70 outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
                 candidate.hex === current && "ring-2 ring-primary ring-offset-1",
               )}
               style={{ backgroundColor: candidate.hex }}

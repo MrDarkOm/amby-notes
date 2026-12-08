@@ -59,7 +59,7 @@ export function ModuleRequiredFallback({
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
-      <div className="flex size-14 items-center justify-center rounded-2xl border border-border bg-card shadow-sm">
+      <div className="flex size-14 items-center justify-center rounded-2xl border border-border bg-card shadow-xs">
         <FileQuestion className="size-7 text-muted-foreground" />
       </div>
 

@@ -308,7 +308,7 @@ export function TooltipProvider() {
       document.removeEventListener("keydown", onKeyDown, true)
       document.removeEventListener("visibilitychange", dismissWhenHidden)
       document.removeEventListener("mouseleave", hide)
-      window.removeEventListener("blur", hide)
+      window.removeEventListener("blur-sm", hide)
       window.removeEventListener("resize", reposition)
       window.removeEventListener("scroll", hide, true)
     }
@@ -320,7 +320,7 @@ export function TooltipProvider() {
         <motion.div
           key={`${tooltip.content}:${tooltip.left}:${tooltip.top}`}
           role="tooltip"
-          className="pointer-events-none fixed z-[100] max-w-[320px] break-words whitespace-pre-line rounded-lg border border-border bg-popover px-3 py-1.5 text-[13px] font-medium text-foreground shadow-xl"
+          className="pointer-events-none fixed z-100 max-w-[320px] wrap-break-word whitespace-pre-line rounded-lg border border-border bg-popover px-3 py-1.5 text-[13px] font-medium text-foreground shadow-xl"
           initial={{
             opacity: 0,
             y: tooltip.side === "bottom" ? -4 : tooltip.side === "top" ? 4 : 0,

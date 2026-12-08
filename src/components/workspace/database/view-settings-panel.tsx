@@ -351,7 +351,7 @@ export function ViewSettingsPanel({
                     disabled={locked || mutationBusy}
                     onClick={() => void changeActiveViewLayout(candidate)}
                     className={cn(
-                      "flex flex-col items-center gap-2 rounded-xl border px-3 py-3 text-xs font-medium outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+                      "flex flex-col items-center gap-2 rounded-xl border px-3 py-3 text-xs font-medium outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
                       active
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-border/70 text-foreground",
@@ -817,7 +817,7 @@ export function ViewSettingsPanel({
             aria-label={t("databaseSettings.back")}
             title={t("databaseSettings.back")}
             onClick={back}
-            className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
           >
             <ChevronLeft className="size-4" />
           </button>
@@ -835,7 +835,7 @@ export function ViewSettingsPanel({
           aria-label={t("common.close")}
           title={t("common.close")}
           onClick={onClose}
-          className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
         >
           <X className="size-4" />
         </button>

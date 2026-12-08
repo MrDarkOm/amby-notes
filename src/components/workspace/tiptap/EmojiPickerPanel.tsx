@@ -395,7 +395,7 @@ export function EmojiPickerPanel({
                 value={iconFilter}
                 onChange={(event) => setIconFilter(event.target.value)}
                 placeholder={t("emojiPicker.filter")}
-                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
               />
             </label>
             <button
@@ -461,7 +461,7 @@ export function EmojiPickerPanel({
                   setCropDraft((draft) => (draft ? { ...draft, name: event.target.value } : null))
                 }
                 placeholder={t("emojiPicker.customName")}
-                className="h-9 w-full rounded-lg border border-border bg-transparent px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+                className="h-9 w-full rounded-lg border border-border bg-transparent px-3 text-sm text-foreground outline-hidden placeholder:text-muted-foreground focus:border-primary"
               />
               <div
                 className="relative size-40 touch-none cursor-move overflow-hidden rounded-xl border border-border bg-accent/30"
@@ -572,7 +572,7 @@ export function EmojiPickerPanel({
                 )
               }}
             >
-              <span className="flex size-9 items-center justify-center rounded-full bg-background shadow-sm">
+              <span className="flex size-9 items-center justify-center rounded-full bg-background shadow-xs">
                 {dragging ? <Upload className="size-4" /> : <ImagePlus className="size-4" />}
               </span>
               <span className="text-sm font-medium text-foreground">

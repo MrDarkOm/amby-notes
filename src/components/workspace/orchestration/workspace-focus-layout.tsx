@@ -180,7 +180,7 @@ export function WorkspaceFocusLayout({
         graphEnabled ? (
           <SurfaceSuspense scope="graph">
             <div
-              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
+              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-(--note-surface)"
               style={{ boxShadow: "var(--note-surface-shadow)" }}
             >
               <GraphTabView
@@ -212,7 +212,7 @@ export function WorkspaceFocusLayout({
       ) : activeContributedTab && activeTab ? (
         <SurfaceSuspense scope={activeTab.kind} resetKey={activeTab.fileId}>
           <div
-            className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
+            className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-(--note-surface)"
             style={{ boxShadow: "var(--note-surface-shadow)" }}
           >
             {renderContributedTab()}

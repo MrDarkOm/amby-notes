@@ -110,7 +110,7 @@ export function ModelPicker({
           aria-haspopup="listbox"
           aria-expanded={open}
           title={t("ai.activeModel")}
-          className="group flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md bg-transparent px-1.5 text-left text-xs text-muted-foreground outline-none hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring"
+          className="group flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md bg-transparent px-1.5 text-left text-xs text-muted-foreground outline-hidden hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring"
         >
           <span className="relative flex size-4 shrink-0 items-center justify-center">
             {active ? (
@@ -158,9 +158,9 @@ export function ModelPicker({
         alignOffset={menu?.alignOffset ?? 0}
         style={menu?.width && menu.width > 0 ? { width: menu.width } : undefined}
         className={cn(
-          "flex h-[15rem] max-h-[min(15rem,var(--radix-popover-content-available-height))] gap-0 rounded-xl p-0 shadow-md",
+          "flex h-60 max-h-[min(15rem,var(--radix-popover-content-available-height))] gap-0 rounded-xl p-0 shadow-md",
           menu
-            ? "w-[var(--radix-popover-trigger-width)] max-w-none"
+            ? "w-(--radix-popover-trigger-width) max-w-none"
             : "w-auto max-w-[min(22rem,90vw)]",
         )}
         onOpenAutoFocus={(event) => {
@@ -212,13 +212,13 @@ export function ModelPicker({
             <SlidersHorizontal className="size-4" aria-hidden="true" />
           </button>
         </div>
-        <div className="flex min-h-0 min-w-[11rem] flex-1 flex-col py-2 pl-2 pr-0">
+        <div className="flex min-h-0 min-w-44 flex-1 flex-col py-2 pl-2 pr-0">
           {group && (
             <div className="px-2 pb-1 pr-3 pt-0.5 text-[11px] text-muted-foreground">
               {group.label}
             </div>
           )}
-          <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
+          <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">
             <div
               ref={listRef}
               role="listbox"
@@ -247,7 +247,7 @@ export function ModelPicker({
                   aria-selected={model.value === activeModelId}
                   onClick={() => pick(model.value)}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:bg-accent",
+                    "flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[13px] outline-hidden hover:bg-accent focus-visible:bg-accent",
                     model.value === activeModelId && "bg-accent/60",
                   )}
                 >

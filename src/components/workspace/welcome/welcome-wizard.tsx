@@ -51,7 +51,7 @@ function themeFor(family: FamilyId, mode: ThemeModePreference): string {
 
 const choiceClass = (selected: boolean) =>
   cn(
-    "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
     selected
       ? "border-primary bg-primary/5 font-medium text-foreground ring-1 ring-primary"
       : "border-border bg-card text-foreground hover:bg-accent/40",
@@ -219,7 +219,7 @@ export function WelcomeWizard() {
                         onClick={() => void setPrefs({ accent })}
                         style={{ background: ACCENT_HEX[accent] }}
                         className={cn(
-                          "flex size-8 items-center justify-center rounded-full outline-none ring-2 ring-offset-2 ring-offset-card focus-visible:ring-ring",
+                          "flex size-8 items-center justify-center rounded-full outline-hidden ring-2 ring-offset-2 ring-offset-card focus-visible:ring-ring",
                           selected
                             ? "ring-foreground/80"
                             : "ring-transparent hover:ring-foreground/30",

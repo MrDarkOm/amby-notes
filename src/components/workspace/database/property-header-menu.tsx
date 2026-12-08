@@ -194,7 +194,7 @@ export function PropertyHeaderMenu({
               <IconValue value={iconValue} fallback={PropertyTypeIcon} className="size-4" />
             </button>
             {iconPickerOpen && onIconChange && (
-              <div className="absolute left-0 top-full z-[100] mt-1">
+              <div className="absolute left-0 top-full z-100 mt-1">
                 <EmojiPickerPanel
                   triggerRef={iconTriggerRef}
                   onSelect={(next) => {
@@ -217,7 +217,7 @@ export function PropertyHeaderMenu({
               value={draft}
               disabled={busy}
               aria-label={t("databaseWorkspace.propertyName")}
-              className="min-w-0 flex-1 bg-transparent text-sm font-medium text-foreground outline-none disabled:opacity-60"
+              className="min-w-0 flex-1 bg-transparent text-sm font-medium text-foreground outline-hidden disabled:opacity-60"
               onChange={(event) => setDraft(event.target.value)}
               onBlur={() => void commit()}
               onClick={(event) => event.stopPropagation()}

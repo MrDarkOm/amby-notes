@@ -365,7 +365,7 @@ export function usePropertyNotices(noteId: string): Notice[] {
                   key={String(keepHere)}
                   type="button"
                   size="sm"
-                  variant={keepHere ? "default" : "outline"}
+                  variant={keepHere ? "default" : "outline-solid"}
                   disabled={busy}
                   onClick={() =>
                     void act(async () => {

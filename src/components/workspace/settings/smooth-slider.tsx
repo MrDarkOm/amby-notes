@@ -91,7 +91,7 @@ export function SmoothSlider({
         aria-valuetext={format(shown)}
         aria-disabled={disabled || undefined}
         className={cn(
-          "relative h-6 w-32 shrink-0 touch-none rounded-full px-2 outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "relative h-6 w-32 shrink-0 touch-none rounded-full px-2 outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
           disabled ? "pointer-events-none opacity-50" : "cursor-pointer",
         )}
         onPointerEnter={() => setHover(true)}
@@ -148,7 +148,7 @@ export function SmoothSlider({
           />
           <motion.span
             aria-hidden="true"
-            className="absolute top-1/2 -ml-2 -mt-2 size-4 rounded-full border-2 border-primary bg-background shadow-sm"
+            className="absolute top-1/2 -ml-2 -mt-2 size-4 rounded-full border-2 border-primary bg-background shadow-xs"
             initial={false}
             animate={{
               left: `${ratio * 100}%`,

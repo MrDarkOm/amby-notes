@@ -147,7 +147,7 @@ function PageNameField({
         }}
         onBlur={() => finish(value)}
         size={1}
-        className="col-start-1 row-start-1 w-full min-w-[3ch] bg-transparent outline-none"
+        className="col-start-1 row-start-1 w-full min-w-[3ch] bg-transparent outline-hidden"
       />
     </span>
   )

@@ -224,7 +224,7 @@ export function DatabaseViewTabs({
           onReorder={(next) => setViewOrder(next.map((view) => view.viewId))}
           aria-label={t("databaseWorkspace.views")}
           // No scrollbars: a dragged tab may overflow by a pixel, and the strip scrolls with the wheel.
-          className="flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden scrollbar-none [&::-webkit-scrollbar]:hidden"
         >
           {tabViews.map((view) => {
             const isActive = view.viewId === viewId

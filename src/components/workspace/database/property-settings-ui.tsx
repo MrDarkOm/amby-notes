@@ -46,9 +46,9 @@ export function Segmented<T extends string>({
           disabled={disabled}
           onClick={() => onChange(option.id)}
           className={cn(
-            "min-w-0 flex-1 truncate rounded-md px-2 py-1 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50",
+            "min-w-0 flex-1 truncate rounded-md px-2 py-1 text-xs outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50",
             value === option.id
-              ? "bg-background font-medium shadow-sm"
+              ? "bg-background font-medium shadow-xs"
               : "text-muted-foreground hover:text-foreground",
           )}
         >

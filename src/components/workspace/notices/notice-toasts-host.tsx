@@ -125,7 +125,7 @@ export function NoticeToastHost() {
         <button
           type="button"
           data-testid="notice-toasts-more"
-          className="pointer-events-auto self-start rounded-md border border-border bg-popover px-2 py-1 text-[11px] text-muted-foreground shadow-sm hover:text-foreground"
+          className="pointer-events-auto self-start rounded-md border border-border bg-popover px-2 py-1 text-[11px] text-muted-foreground shadow-xs hover:text-foreground"
           onClick={() => useNoticesStackStore.getState().open()}
         >
           {t("notices.toast.more", { count: hidden })}

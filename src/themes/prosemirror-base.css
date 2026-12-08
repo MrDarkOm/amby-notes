@@ -1,6 +1,6 @@
 /*
  * The base rules of ProseMirror and Tiptap, shipped with the application instead of being
- * injected by Tiptap at run time (`injectCSS: false`). An injected <style> can be refused by
+ * injected by Tiptap at run time (`injectCSS: false`). An injected \3c style> can be refused by
  * the webview's content security policy on one system and kept on another; then a single
  * line break in a note was shown as a space on Windows only. A file of the application is
  * loaded the same way everywhere. Copied from @tiptap/core/src/style.ts; keep it in step

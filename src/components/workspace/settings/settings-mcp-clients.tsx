@@ -208,8 +208,8 @@ export function McpClientsSettings({
                       aria-hidden
                       className={cn(
                         "size-1.5 shrink-0 rounded-full",
-                        state.tone === "on" && "bg-[color:var(--notice-success-fg)]",
-                        state.tone === "other" && "bg-[color:var(--notice-warning-fg)]",
+                        state.tone === "on" && "bg-(--notice-success-fg)",
+                        state.tone === "other" && "bg-(--notice-warning-fg)",
                         (state.tone === "off" || state.tone === "none") && "bg-muted-foreground/40",
                       )}
                     />

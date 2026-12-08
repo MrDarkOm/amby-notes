@@ -265,7 +265,7 @@ export function GalleryView({
                 key="create-card"
                 type="button"
                 onClick={onCreateCard}
-                className="flex min-h-[5.5rem] items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-none"
+                className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-hidden"
               >
                 <Plus className="size-4" />
                 {t("databaseWorkspace.newPage")}
@@ -275,7 +275,7 @@ export function GalleryView({
                 key={item.noteId}
                 layout
                 data-slot-id={item.noteId}
-                className="flex min-w-0 flex-col [&>*]:flex-1"
+                className="flex min-w-0 flex-col *:flex-1"
                 transition={{ layout: motionTransition(motionTransitions.reorder) }}
               >
                 <GalleryCard
@@ -314,7 +314,7 @@ export function GalleryView({
                       key="create-card"
                       type="button"
                       onClick={onCreateCard}
-                      className="flex min-h-[5.5rem] items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-none hover:bg-accent/30 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                      className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-hidden hover:bg-accent/30 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       <Plus className="size-4" />
                       {t("databaseWorkspace.newPage")}
@@ -401,7 +401,7 @@ export function GalleryCard({
         reorder.begin(event, row.noteId, { lift: event.currentTarget, skipInteractive: true })
       }}
       className={cn(
-        "relative flex min-h-36 flex-col rounded-2xl border bg-card p-3.5 text-left shadow-sm",
+        "relative flex min-h-36 flex-col rounded-2xl border bg-card p-3.5 text-left shadow-xs",
         editing
           ? "cursor-default border-primary/40 ring-2 ring-primary/20"
           : "cursor-pointer border-border/60 hover:border-border hover:shadow-md",

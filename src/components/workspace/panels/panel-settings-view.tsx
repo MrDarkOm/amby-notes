@@ -80,14 +80,14 @@ export function PanelSettingsView({
             return (
               <div
                 className={`flex h-full items-center gap-1.5 rounded-md pr-2 pl-0.5 text-[13px] ${
-                  dragged ? "bg-accent shadow-sm" : "hover:bg-accent/50"
+                  dragged ? "bg-accent shadow-xs" : "hover:bg-accent/50"
                 }`}
               >
                 <button
                   type="button"
                   aria-label={t("filesPanel.sectionMove", { name: titles[id] })}
                   title={t("filesPanel.sectionMoveHint")}
-                  className={`flex h-6 w-5 shrink-0 touch-none items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                  className={`flex h-6 w-5 shrink-0 touch-none items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring ${
                     dragged ? "cursor-grabbing" : "cursor-grab"
                   }`}
                   onPointerDown={(event) => {
