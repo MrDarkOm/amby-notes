@@ -14,3 +14,4 @@
 - The documentation checker now reports stale paths written in inline code in project maps and agent guides.
 - Developer code maps: route to the `@amby/plugin-api` package, the Favorites module, and the Workshop location rule now kept in the external plugin repository.
 - The sync server accepts any casing of the Bearer scheme and one or more spaces before the device token.
+- Developer plan for a design system on Tailwind 4.3: style files by category, a token registry, theme format 2 with migration of installed themes, and plugin tokens.

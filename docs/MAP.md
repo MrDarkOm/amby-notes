@@ -38,7 +38,8 @@ than silently changing source data to match a plan.
   [ai-panel-tools](road/ai-panel-tools.md) (the AI panel gets the MCP tool set with proposals and modes),
   [agent-tasks](road/agent-tasks.md) (plan: a task board for people and agents, databases over the CLI and MCP),
   [creative-ux](road/creative-ux.md) (UX fixes of the creative workshop, from a review on 2026-11-23),
-  and [Note Pages](road/note-pages.md) (navigation, tab ordering, and page templates).
+  [Note Pages](road/note-pages.md) (navigation, tab ordering, and page templates),
+  and [design system](road/design-system.md) (Tailwind 4.3, tokens by category, theme format 2, plugin tokens).
   Each file opens with a status table; its parts are
   the former separate plans. Status and counts can reflect an earlier revision; do not bulk-load these files.
 - [audit/](audit/) holds the audits, one folder or file each: [storage](audit/storage-issues-audit.md),

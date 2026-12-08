@@ -26,8 +26,8 @@ react-i18next 18, `@xyflow/react` 13, and `specta` 2.0.0-rc.28 / `tauri-specta` 
 
 ## Decisions of 8 December 2026
 
-- **Tailwind 4.3** moves together with the interface redesign, which ships in stable 0.1.10 (owner,
-  2026-12-08). It lets host utilities sit in layers ordered before plugin layers, which fixes
+- **Tailwind 4.3** moves first, as the base of the [design system](../design-system.md) (stage 1), before
+  stable 0.1.10 (owner, 2026-12-08). No Tailwind 3 rewrites of the 4-only classes in `ui/` in the meantime. It lets host utilities sit in layers ordered before plugin layers, which fixes
   plugin styling. A 4.3.5 test build still emits the older-WebKit fallbacks (an `@property` defaults block and
   `srgb` `color-mix` before `oklab`), so macOS 13.0 stays supported.
 - **TypeScript 7** still waits: `typescript-eslint` 8.75 accepts `typescript >=4.8.4 <6.1.0`. Move as a whole
