@@ -3804,12 +3804,14 @@ body {
   color-scheme: light;
 }
 
-/* The browser's own focus ring (the blue or grey "auto" outline) is never drawn anywhere
-   in the app. `:where` keeps this at zero specificity, so a component's own focus style
-   (an outline, a ring, a highlighted background) still shows. */
-:where(*):focus,
-:where(*):focus-visible {
-  outline: none;
+@layer base {
+  /* The browser's own focus ring (the blue or grey "auto" outline) is never drawn anywhere
+     in the app. `:where` keeps this at zero specificity inside @layer base, so a component's
+     own focus style (an outline, a ring, a highlighted background) still shows. */
+  :where(*):focus,
+  :where(*):focus-visible {
+    outline: none;
+  }
 }
 
 /* Suppress colored focus outlines/rings on interactive controls unless the user explicitly
@@ -4076,11 +4078,13 @@ html.dark {
   color-scheme: dark;
 }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
 }
 
 ::selection {
@@ -4108,20 +4112,22 @@ select {
   color: hsl(var(--foreground));
 }
 
-/* Interface chrome (sidebar, tabs, buttons, labels, empty states) is not
-   selectable: only user content is. Child elements inherit `auto` from a
-   `text` container, so opt content in on its root only. WebKit needs the
-   explicit `text` on form controls and editable surfaces. */
-body {
-  user-select: none;
-}
+@layer base {
+  /* Interface chrome (sidebar, tabs, buttons, labels, empty states) is not
+     selectable: only user content is. Child elements inherit `auto` from a
+     `text` container, so opt content in on its root only. WebKit needs the
+     explicit `text` on form controls and editable surfaces. */
+  body {
+    user-select: none;
+  }
 
-input,
-textarea,
-[contenteditable]:not([contenteditable="false"]),
-.ProseMirror,
-.cm-editor .cm-content {
-  user-select: text;
+  input,
+  textarea,
+  [contenteditable]:not([contenteditable="false"]),
+  .ProseMirror,
+  .cm-editor .cm-content {
+    user-select: text;
+  }
 }
 
 /* Accent hover/focus states should remain readable in the light theme. */

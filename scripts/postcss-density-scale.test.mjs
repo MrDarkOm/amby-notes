@@ -88,6 +88,28 @@ test("preserves zero and keyword spacing values unchanged", async () => {
   )
 })
 
+test("scales Tailwind 4 space-y rules without adding a minimum floor to the zero reverse side", async () => {
+  const css = await transform(`
+    @layer utilities {
+      :where(.space-y-6 > :not(:last-child)) {
+        --tw-space-y-reverse: 0;
+        margin-block-start: calc(calc(var(--spacing) * 6) * var(--tw-space-y-reverse));
+        margin-block-end: calc(calc(var(--spacing) * 6) * calc(1 - var(--tw-space-y-reverse)));
+      }
+    }
+  `)
+
+  assert.match(
+    css,
+    /margin-block-start:\s*calc\(\(calc\(calc\(var\(--spacing\) \* 6\) \* var\(--tw-space-y-reverse\)\)\) \* var\(--app-density-spacing-scale, 0\.5\)\)/,
+  )
+  assert.doesNotMatch(css, /margin-block-start:\s*max\(/)
+  assert.match(
+    css,
+    /margin-block-end:\s*max\(var\(--app-density-margin-min, 0\.125rem\), calc\(\(calc\(calc\(var\(--spacing\) \* 6\) \* calc\(1 - var\(--tw-space-y-reverse\)\)\)\) \* var\(--app-density-spacing-scale, 0\.5\)\)\)/,
+  )
+})
+
 test("skips document content and existing compact rules", async () => {
   const css = await transform(`
     .amby-tiptap p { margin: 1rem; }
