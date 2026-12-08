@@ -28,7 +28,7 @@ hooks and surfaces (pane renderers, layouts, dock, splits: [orchestration/](orch
 | Sync settings and connect screen       | [sync map](sync/MAP.md)                                                                                                                                                                                                                                                                                      |
 | Optional feature registration/profiles | [module host map](../../lib/modules/MAP.md), [modules/](modules/), feature `*-module.tsx` files                                                                                                                                                                                                              |
 
-Templates and daily notes: [note-modules/](note-modules/), [use-note-module-actions.ts](file-actions/use-note-module-actions.ts).
+Favorites: [favorites/](favorites/favorites-module.tsx). Templates and daily notes: [note-modules/](note-modules/), [use-note-module-actions.ts](file-actions/use-note-module-actions.ts).
 
 Crash isolation: [surface-error-boundary.tsx](surface-error-boundary.tsx) (in `panel-host.tsx`, `SurfaceSuspense`).
 

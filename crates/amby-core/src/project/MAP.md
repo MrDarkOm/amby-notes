@@ -56,7 +56,8 @@ before the first write. `resolve_workshop_folder` turns a dialog's folder into t
 (the three bases of stages 2 to 7) is `cfg(test)` only, so tests can build an earlier workshop and check what `complete.rs` adds:
 `create_workshop_section` for the absent Universes, Arcs, Anchors, Notes (in that order), then `add_story_links` and
 `ensure_plot_links`, each journaled; what cannot be done is `skipped`, a repeat writes nothing. Which marker is the
-workshop is the interface's decision (`workshop-location.ts`); discovery lists them all.
+workshop is the interface's decision (`workshop-location.ts` in the external plugin repository
+`MrDarkOm/AmbyNotes-CreativeWorkshop`); discovery lists them all.
 
 **Creation.** `init_workshop`, `create_story`, and `create_workshop_section` run one journaled operation:
 preflight without writes (generation, names, parent, case-insensitive collision, revision), then the journal
