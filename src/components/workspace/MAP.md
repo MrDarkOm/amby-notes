@@ -32,7 +32,7 @@ Tree drops use `src-tauri/src/commands/import_files.rs`. The [editor](editor/MAP
 use the page header and floating bar. Plugins access them through the [plugin API](../../../packages/plugin-api/).
 Graph preferences live in [graph settings](graph/graph-settings.ts).
 
-Templates and daily notes: [note-modules/](note-modules/), [use-note-module-actions.ts](file-actions/use-note-module-actions.ts).
+Favorites: [favorites/](favorites/favorites-module.tsx). Templates and daily notes: [note-modules/](note-modules/), [use-note-module-actions.ts](file-actions/use-note-module-actions.ts).
 
 Crash isolation: [surface-error-boundary.tsx](surface-error-boundary.tsx) (in `panel-host.tsx`, `SurfaceSuspense`).
 
