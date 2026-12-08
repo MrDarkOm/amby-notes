@@ -18,6 +18,7 @@ import type { CommunityInstallResult } from "@/lib/bindings"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
 import { loadGlobalModulesRegistry, uninstallBundledPlugin } from "@/lib/modules/global-registry"
+import { listDevCommunityPlugins } from "@/lib/modules/host/dev-plugin-sources"
 import { getNeedsDownloadPluginIds, getReadyInstalledModuleIds } from "@/lib/modules/plugin-state"
 import { dismissPluginDownloadNotice } from "@/lib/modules/host/plugin-download-notice"
 import { installCommunityPluginFromGithub } from "@/lib/modules/package-manager/community-install"
@@ -286,8 +287,12 @@ export function PluginsTab({
         })
       : Promise.resolve(null)
 
-    void Promise.all([loadGlobalModulesRegistry(), workspacePromise]).then(
-      ([registry, wsConfig]) => {
+    void Promise.all([
+      loadGlobalModulesRegistry(),
+      workspacePromise,
+      listDevCommunityPlugins(),
+    ]).then(
+      ([registry, wsConfig, devPlugins]) => {
         if (!current) return
         const ready = getReadyInstalledModuleIds(registry, packaged)
         const pending = getNeedsDownloadPluginIds(registry, packaged)
@@ -300,6 +305,21 @@ export function PluginsTab({
           }
           if (entry && isCommunityInstalledEntry(canonicalId, entry)) {
             communities[canonicalId] = { ...entry, id: canonicalId }
+          }
+        }
+        for (const { id, name, version, author } of devPlugins) {
+          ready.add(id)
+          if (Object.prototype.hasOwnProperty.call(communities, id)) continue
+          communities[id] = {
+            id,
+            name,
+            author,
+            version: version ?? "",
+            activeVersion: version ?? "",
+            signatureStatus: "unsigned",
+            source: "builtin",
+            trust: "community",
+            installedAt: 0,
           }
         }
         if (packaged && wsConfig?.enabledModules) {
@@ -1011,11 +1031,13 @@ export function PluginsTab({
                   <p className="text-xs text-muted-foreground">{selectedCommunity.description}</p>
                 )}
                 <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-muted-foreground">
-                  <span>
-                    {selectedGithubRepo
-                      ? t("settings.plugins.sourceGithub", { repo: selectedGithubRepo })
-                      : t("settings.plugins.sourceZip")}
-                  </span>
+                  {selectedCommunity.source !== "builtin" && (
+                    <span>
+                      {selectedGithubRepo
+                        ? t("settings.plugins.sourceGithub", { repo: selectedGithubRepo })
+                        : t("settings.plugins.sourceZip")}
+                    </span>
+                  )}
                   {selectedCommunity.authorUrl && (
                     <button
                       type="button"
@@ -1115,14 +1137,16 @@ export function PluginsTab({
               />
             )}
 
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={busy}
-              onClick={() => void remove(selected)}
-            >
-              {t("settings.plugins.remove")}
-            </Button>
+            {(!selectedCommunity || selectedCommunity.source !== "builtin") && (
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={busy}
+                onClick={() => void remove(selected)}
+              >
+                {t("settings.plugins.remove")}
+              </Button>
+            )}
             {error && <NoticeLine text={error} />}
           </div>
         )

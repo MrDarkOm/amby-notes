@@ -172,11 +172,13 @@ export const REVERSE_MODULE_ID_MAP: Record<string, string> = Object.fromEntries(
 )
 
 export function toCanonicalModuleId(id: string): string {
-  return MODULE_ID_MAP[id] ?? id
+  return Object.prototype.hasOwnProperty.call(MODULE_ID_MAP, id) ? MODULE_ID_MAP[id] : id
 }
 
 export function toShortModuleId(id: string): string {
-  return REVERSE_MODULE_ID_MAP[id] ?? id
+  return Object.prototype.hasOwnProperty.call(REVERSE_MODULE_ID_MAP, id)
+    ? REVERSE_MODULE_ID_MAP[id]
+    : id
 }
 
 /** Whether the module is built into the application (always installed, never a package). */

@@ -1,4 +1,4 @@
-import { PACKAGE_FORMAT_VERSION, type PackageManifest } from "./types"
+import { PACKAGE_FORMAT_VERSION, type PackageManifest } from "./types.ts"
 import * as semver from "semver"
 
 /**

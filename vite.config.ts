@@ -1,9 +1,13 @@
-import { defineConfig, type Plugin } from "vite"
+import { defineConfig, normalizePath, type Plugin } from "vite"
 import react from "@vitejs/plugin-react"
 import { existsSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { buildTailwindUtilities } from "./packages/plugin-api/build-tailwind.mjs"
+import {
+  resolveDevPluginCheckouts,
+  type DevPluginCheckout,
+} from "./scripts/dev-plugin-checkouts.mjs"
 
 // @ts-expect-error process is a Node.js global
 const host = process.env.TAURI_DEV_HOST
@@ -44,100 +48,44 @@ const vendorChunks: Record<string, string[]> = {
   "vendor-emoji-data": ["@emoji-mart/data"],
 }
 
-const DEV_CREATIVE_SOURCE = path.resolve(
-  import.meta.dirname,
-  "src/lib/modules/host/dev-creative-source.ts",
-)
-const DEV_CREATIVE_VIRTUAL_SPEC = "virtual:amby-dev-creative"
-const DEV_CREATIVE_STYLE_VIRTUAL_SPEC = "virtual:amby-dev-creative-style"
-const PROD_CREATIVE_VIRTUAL_ID = "\0amby-dev-creative-prod-stub"
-const ABSENT_CREATIVE_VIRTUAL_ID = "\0amby-dev-creative-absent"
-const ABSENT_CREATIVE_STYLE_VIRTUAL_ID = "\0amby-dev-creative-style-absent"
-const DEV_CREATIVE_STYLE_VIRTUAL_ID = "\0amby-dev-creative-style"
+const DEV_PLUGINS_SPEC = "virtual:amby-dev-plugins"
+const DEV_PLUGINS_ID = "\0" + DEV_PLUGINS_SPEC
 
-function resolveDevCreativeCheckout(): {
-  dir: string
-  entry: string
-} | null {
-  // @ts-expect-error process is a Node.js global
-  const envDir = (process.env.AMBY_CREATIVE_DIR ?? "").trim()
-  const dir = envDir
-    ? path.resolve(import.meta.dirname, envDir)
-    : path.resolve(import.meta.dirname, "../AmbyNotes-CreativeWorkshop")
-  const entry = path.join(dir, "src/creative-module.tsx")
-  if (!existsSync(entry)) return null
-  return { dir, entry }
-}
-
-function devCreativePlugin(
-  command: "build" | "serve",
-  checkout: ReturnType<typeof resolveDevCreativeCheckout>,
-): Plugin {
-  const fakeHostImporter = path.join(import.meta.dirname, "__amby_dev_creative_importer__.ts")
-  const checkoutPrefix = checkout ? checkout.dir + path.sep : null
-  const sourceDir = checkout && path.join(checkout.dir, "src")
-  const stylePath = sourceDir && path.join(sourceDir, "styles.css")
+function devPlugins(checkouts: DevPluginCheckout[]): Plugin {
+  const fakeHostImporter = path.join(import.meta.dirname, "__amby_dev_plugin_importer__.ts")
+  const checkoutPrefixes = checkouts.map(({ dir }) => normalizePath(dir) + "/")
+  const sources = checkouts.map(({ dir }) => normalizePath(path.join(dir, "src")))
 
   return {
-    name: "amby-dev-creative-source",
+    name: "amby-dev-plugins",
     enforce: "pre",
     configureServer(server) {
-      if (sourceDir) server.watcher.add(sourceDir)
+      if (sources.length) server.watcher.add(sources)
     },
     hotUpdate({ file, modules }) {
       if (
-        file !== stylePath &&
-        !(sourceDir && file.startsWith(sourceDir + path.sep) && /\.tsx?$/.test(file))
+        sources.some(
+          (dir) =>
+            file === dir + "/styles.css" || (file.startsWith(dir + "/") && /\.tsx?$/.test(file)),
+        )
       ) {
-        return
+        const sourceMap = this.environment.moduleGraph.getModuleById(DEV_PLUGINS_ID)
+        if (sourceMap) return [...modules, sourceMap]
       }
-      const styleModule = this.environment.moduleGraph.getModuleById(DEV_CREATIVE_STYLE_VIRTUAL_ID)
-      if (styleModule) return [...modules, styleModule]
     },
     async resolveId(source, importer, options) {
-      const cleanSource = source.split("?")[0]
-      if (command === "build") {
-        if (cleanSource === DEV_CREATIVE_VIRTUAL_SPEC) {
-          return ABSENT_CREATIVE_VIRTUAL_ID
-        }
-        if (cleanSource === DEV_CREATIVE_STYLE_VIRTUAL_SPEC) {
-          return ABSENT_CREATIVE_STYLE_VIRTUAL_ID
-        }
-        if (
-          cleanSource === "@/lib/modules/host/dev-creative-source" ||
-          cleanSource === "@/lib/modules/host/dev-creative-source.ts" ||
-          cleanSource === DEV_CREATIVE_SOURCE ||
-          `${cleanSource}.ts` === DEV_CREATIVE_SOURCE
-        ) {
-          return PROD_CREATIVE_VIRTUAL_ID
-        }
-        if (importer && cleanSource.startsWith(".")) {
-          const resolved = path.resolve(path.dirname(importer.split("?")[0]), cleanSource)
-          if (resolved === DEV_CREATIVE_SOURCE || `${resolved}.ts` === DEV_CREATIVE_SOURCE) {
-            return PROD_CREATIVE_VIRTUAL_ID
-          }
-        }
-        return null
-      }
+      if (source === DEV_PLUGINS_SPEC) return DEV_PLUGINS_ID
 
-      // Dev server: map `virtual:amby-dev-creative` to the sibling plugin checkout when present.
-      if (cleanSource === DEV_CREATIVE_VIRTUAL_SPEC) {
-        return checkout ? checkout.entry : ABSENT_CREATIVE_VIRTUAL_ID
-      }
-      if (cleanSource === DEV_CREATIVE_STYLE_VIRTUAL_SPEC) {
-        return checkout ? DEV_CREATIVE_STYLE_VIRTUAL_ID : ABSENT_CREATIVE_STYLE_VIRTUAL_ID
-      }
-
-      // Resolve bare npm imports from the external plugin checkout against this repo's node_modules.
+      // Resolve bare npm imports against the host node_modules for every checkout.
       if (
-        checkoutPrefix &&
         importer &&
-        importer.split("?")[0].startsWith(checkoutPrefix) &&
+        checkoutPrefixes.some((prefix) => importer.split("?")[0].startsWith(prefix)) &&
         !source.startsWith(".") &&
         !source.startsWith("/") &&
         !source.startsWith("\0") &&
         !source.startsWith("node:") &&
         !source.startsWith("@/") &&
+        !path.isAbsolute(source) &&
         source !== "@amby/plugin-api" &&
         !source.startsWith("@amby/plugin-api/")
       ) {
@@ -146,40 +94,36 @@ function devCreativePlugin(
       return null
     },
     async load(id) {
-      if (id === PROD_CREATIVE_VIRTUAL_ID) {
-        return (
-          "export async function loadDevCreativeSource() { return null }\n" +
-          "export async function loadDevCreativeModuleDefinition() { return null }\n"
-        )
-      }
-      if (id === ABSENT_CREATIVE_VIRTUAL_ID) {
-        return "export const CREATIVE_MODULE_DEFINITION = null\n"
-      }
-      if (id === ABSENT_CREATIVE_STYLE_VIRTUAL_ID) {
-        return "export default ''\n"
-      }
-      if (id === DEV_CREATIVE_STYLE_VIRTUAL_ID && sourceDir && stylePath) {
-        const [utilities, styles] = await Promise.all([
-          buildTailwindUtilities({
-            pluginId: "amby.creative",
-            content: [
-              path.join(sourceDir, "**/*.{ts,tsx}"),
-              "!" + path.join(sourceDir, "**/*.test.{ts,tsx}"),
-            ],
-          }),
-          existsSync(stylePath) ? readFile(stylePath, "utf8") : "",
-        ])
-        return `export default ${JSON.stringify(utilities + styles)}\n`
-      }
-      return null
+      if (id !== DEV_PLUGINS_ID) return null
+      const entries = await Promise.all(
+        checkouts.map(async ({ id: pluginId, dir, entry, name, version, author }) => {
+          const sourceDir = normalizePath(path.join(dir, "src"))
+          const stylePath = path.join(sourceDir, "styles.css")
+          try {
+            const [utilities, styles] = await Promise.all([
+              buildTailwindUtilities({
+                pluginId,
+                content: [sourceDir + "/**/*.{ts,tsx}", "!" + sourceDir + "/**/*.test.{ts,tsx}"],
+              }),
+              existsSync(stylePath) ? readFile(stylePath, "utf8") : "",
+            ])
+            return `[${JSON.stringify(pluginId)}, { load: () => import(${JSON.stringify(normalizePath(entry))}), style: ${JSON.stringify(utilities + styles)}, metadata: ${JSON.stringify({ id: pluginId, name, version, author })} }]`
+          } catch (error) {
+            this.warn(`[amby-dev-plugins] Skipping "${pluginId}": ${(error as Error).message}`)
+            return null
+          }
+        }),
+      )
+      return `export const devPlugins = new Map([${entries.filter(Boolean).join(",")}])\n`
     },
   }
 }
 
-export default defineConfig(async ({ command }) => {
-  const devCreativeCheckout = command === "serve" ? resolveDevCreativeCheckout() : null
+export default defineConfig(({ command }) => {
+  const checkouts =
+    command === "serve" ? resolveDevPluginCheckouts(import.meta.dirname, process.env) : []
   return {
-    plugins: [react(), devCreativePlugin(command, devCreativeCheckout)],
+    plugins: [react(), devPlugins(checkouts)],
     define: {
       "import.meta.env.VITE_AMBY_RELEASE_TAG": JSON.stringify(
         // @ts-expect-error process is a Node.js global
@@ -239,7 +183,7 @@ export default defineConfig(async ({ command }) => {
       strictPort: true,
       host: host || false,
       fs: {
-        allow: [import.meta.dirname, ...(devCreativeCheckout ? [devCreativeCheckout.dir] : [])],
+        allow: [import.meta.dirname, ...checkouts.map(({ dir }) => dir)],
       },
       hmr: host
         ? {

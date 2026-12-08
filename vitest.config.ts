@@ -1,25 +1,18 @@
 import { defineConfig } from "vitest/config"
 import path from "node:path"
 
-const DEV_CREATIVE_STUB_ID = "\0amby-dev-creative-vitest-stub"
-const DEV_CREATIVE_STYLE_STUB_ID = "\0amby-dev-creative-style-vitest-stub"
+const DEV_PLUGINS_STUB_ID = "\0amby-dev-plugins-vitest-stub"
 
 export default defineConfig({
   plugins: [
     {
-      name: "amby-dev-creative-vitest-stub",
+      name: "amby-dev-plugins-vitest-stub",
       resolveId(source) {
-        if (source === "virtual:amby-dev-creative") return DEV_CREATIVE_STUB_ID
-        if (source === "virtual:amby-dev-creative-style") return DEV_CREATIVE_STYLE_STUB_ID
+        if (source === "virtual:amby-dev-plugins") return DEV_PLUGINS_STUB_ID
         return null
       },
       load(id) {
-        if (id === DEV_CREATIVE_STUB_ID) {
-          return "export const CREATIVE_MODULE_DEFINITION = null\n"
-        }
-        if (id === DEV_CREATIVE_STYLE_STUB_ID) {
-          return "export default ''\n"
-        }
+        if (id === DEV_PLUGINS_STUB_ID) return "export const devPlugins = new Map()\n"
         return null
       },
     },

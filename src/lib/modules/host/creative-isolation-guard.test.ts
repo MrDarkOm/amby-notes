@@ -5,11 +5,7 @@ import { describe, expect, it } from "vitest"
 
 const SRC_ROOT = path.resolve(import.meta.dirname, "../../..")
 const CREATIVE_ROOT = path.join(SRC_ROOT, "components/workspace/creative")
-const DEV_CREATIVE_SOURCE = path.join(SRC_ROOT, "lib/modules/host/dev-creative-source.ts")
-const DEV_CREATIVE_VIRTUALS = new Set([
-  "virtual:amby-dev-creative",
-  "virtual:amby-dev-creative-style",
-])
+const DEV_PLUGIN_SOURCES = path.join(SRC_ROOT, "lib/modules/host/dev-plugin-sources.ts")
 
 function walkAllSources(dir: string): string[] {
   const out: string[] = []
@@ -103,13 +99,15 @@ describe("Creative Workshop isolation guard", () => {
     expect(violations).toEqual([])
   })
 
-  it("restricts virtual:amby-dev-creative imports exclusively to dev-creative-source.ts", () => {
+  it("restricts dev plugin virtual imports to dev-plugin-sources.ts", () => {
     const violations: string[] = []
 
     for (const file of walkAllSources(SRC_ROOT)) {
-      if (file === DEV_CREATIVE_SOURCE) continue
       for (const { specifier, line } of collectSpecifiers(file)) {
-        if (DEV_CREATIVE_VIRTUALS.has(specifier)) {
+        if (
+          (specifier === "virtual:amby-dev-plugins" && file !== DEV_PLUGIN_SOURCES) ||
+          specifier.startsWith("virtual:amby-dev-creative")
+        ) {
           violations.push(`${path.relative(SRC_ROOT, file)}:${line} imports "${specifier}"`)
         }
       }
