@@ -8,6 +8,7 @@ Plugins may import only `@amby/plugin-api` (plus `@amby/plugin-api/testing` in t
 
 - `@amby/plugin-api` — runtime surface and full TypeScript types.
 - `@amby/plugin-api/testing` — test utilities for plugin unit and component tests.
+- `@amby/plugin-api/tailwind-preset` and `@amby/plugin-api/build-tailwind` — build-time Tailwind 3 preset and utility compiler.
 
 ## Exports (`@amby/plugin-api`)
 
@@ -125,7 +126,23 @@ See the minimal working starter under [`example/`](example/) (`node packages/plu
 
 An optional UTF-8 `styles.css` file is supported in both official and community plugins. The host injects it as `<style data-amby-module-style="<plugin-id>">` when the plugin activates and removes it on deactivation or uninstall.
 
-**Scoping guidance (do not break app chrome or themes):**
+Build your utilities locally so the CSS includes every class used by your plugin. The build helper uses Tailwind 3, PostCSS, and Autoprefixer from your build environment. Point it at your own sources and append your custom stylesheet.
+
+```js
+import { readFile, writeFile } from "node:fs/promises"
+import { buildTailwindUtilities } from "@amby/plugin-api/build-tailwind"
+
+const utilities = await buildTailwindUtilities({
+  pluginId: "example.hello-world",
+  content: ["./src/**/*.{ts,tsx}"],
+})
+const styles = await readFile("src/styles.css", "utf8")
+await writeFile("dist/styles.css", utilities + styles)
+```
+
+With a custom build, use `presets: [preset]` with the default export of `@amby/plugin-api/tailwind-preset`. Set `corePlugins: { preflight: false }` and compile an input containing `@tailwind utilities;`. Wrap the resulting CSS in a per-plugin cascade layer such as `@layer amby-plugin.hello-world { … }` after Tailwind runs. Keep plugin-scoped custom rules outside the utility layer and avoid important utilities. Normal declarations in the unlayered host and custom styles take precedence over layered utilities, including when a host declaration and a plugin-only responsive variant set the same property. Use non-overlapping variants or plugin-specific custom rules for those combinations. Amby serves the provided stylesheet as-is.
+
+**Scoping guidance**
 
 - Prefix every custom class and data attribute with your plugin ID (for example `.my-plugin-card`, `[data-my-plugin-panel]`).
 - Use Amby theme tokens (`hsl(var(--background))`, `hsl(var(--card))`, `hsl(var(--foreground))`, `hsl(var(--muted-foreground))`, `hsl(var(--border))`, `hsl(var(--primary))`, `--notice-*`) so your UI matches light, dark, and portable themes.

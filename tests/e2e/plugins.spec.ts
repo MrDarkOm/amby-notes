@@ -21,6 +21,7 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   page,
 }) => {
   const workshopRuntimeLoaded = hasDevWorkshopRuntime()
+  const workshopStyle = page.locator('style[data-amby-module-style="amby.creative"]')
   const markdown = "# Draft\n\nWorkshop content\n"
   await seedVault(page, { Draft: markdown })
   await expect(dock(page, "tags")).toBeVisible()
@@ -47,6 +48,8 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
 
   if (workshopRuntimeLoaded) {
     await expect(dock(page, "creative")).toBeVisible()
+    await expect(workshopStyle).toHaveCount(1)
+    expect(await workshopStyle.textContent()).toContain("grid-template-columns: repeat(auto-fill")
     await dock(page, "creative").click({ button: "right" })
     await page
       .getByRole("menuitem", {
@@ -71,6 +74,7 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   await expect(page.getByText(settings.plugins.empty)).toBeVisible()
   await closeSettings.click()
   await expect(dock(page, "creative")).toHaveCount(0)
+  await expect(workshopStyle).toHaveCount(0)
   expect(await storedMarkdown(page, "Draft")).toBe(markdown)
 
   await page.reload()

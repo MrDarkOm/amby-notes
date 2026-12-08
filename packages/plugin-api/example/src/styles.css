@@ -1,8 +1,5 @@
 /* Scope all rules with your plugin ID prefix and rely on Amby theme tokens. */
 .example-hello-world-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
   padding: 0.75rem 1rem;
   border: 1px solid hsl(var(--border));
   border-radius: 0.5rem;

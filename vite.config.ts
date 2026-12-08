@@ -1,7 +1,9 @@
 import { defineConfig, type Plugin } from "vite"
 import react from "@vitejs/plugin-react"
 import { existsSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import path from "node:path"
+import { buildTailwindUtilities } from "./packages/plugin-api/build-tailwind.mjs"
 
 // @ts-expect-error process is a Node.js global
 const host = process.env.TAURI_DEV_HOST
@@ -51,11 +53,11 @@ const DEV_CREATIVE_STYLE_VIRTUAL_SPEC = "virtual:amby-dev-creative-style"
 const PROD_CREATIVE_VIRTUAL_ID = "\0amby-dev-creative-prod-stub"
 const ABSENT_CREATIVE_VIRTUAL_ID = "\0amby-dev-creative-absent"
 const ABSENT_CREATIVE_STYLE_VIRTUAL_ID = "\0amby-dev-creative-style-absent"
+const DEV_CREATIVE_STYLE_VIRTUAL_ID = "\0amby-dev-creative-style"
 
 function resolveDevCreativeCheckout(): {
   dir: string
   entry: string
-  stylePath: string | null
 } | null {
   // @ts-expect-error process is a Node.js global
   const envDir = (process.env.AMBY_CREATIVE_DIR ?? "").trim()
@@ -64,20 +66,34 @@ function resolveDevCreativeCheckout(): {
     : path.resolve(import.meta.dirname, "../AmbyNotes-CreativeWorkshop")
   const entry = path.join(dir, "src/creative-module.tsx")
   if (!existsSync(entry)) return null
-  const stylesFile = path.join(dir, "src/styles.css")
-  return { dir, entry, stylePath: existsSync(stylesFile) ? stylesFile : null }
+  return { dir, entry }
 }
 
 function devCreativePlugin(
   command: "build" | "serve",
-  checkout: { dir: string; entry: string; stylePath: string | null } | null,
+  checkout: ReturnType<typeof resolveDevCreativeCheckout>,
 ): Plugin {
   const fakeHostImporter = path.join(import.meta.dirname, "__amby_dev_creative_importer__.ts")
   const checkoutPrefix = checkout ? checkout.dir + path.sep : null
+  const sourceDir = checkout && path.join(checkout.dir, "src")
+  const stylePath = sourceDir && path.join(sourceDir, "styles.css")
 
   return {
     name: "amby-dev-creative-source",
     enforce: "pre",
+    configureServer(server) {
+      if (sourceDir) server.watcher.add(sourceDir)
+    },
+    hotUpdate({ file, modules }) {
+      if (
+        file !== stylePath &&
+        !(sourceDir && file.startsWith(sourceDir + path.sep) && /\.tsx?$/.test(file))
+      ) {
+        return
+      }
+      const styleModule = this.environment.moduleGraph.getModuleById(DEV_CREATIVE_STYLE_VIRTUAL_ID)
+      if (styleModule) return [...modules, styleModule]
+    },
     async resolveId(source, importer, options) {
       const cleanSource = source.split("?")[0]
       if (command === "build") {
@@ -109,7 +125,7 @@ function devCreativePlugin(
         return checkout ? checkout.entry : ABSENT_CREATIVE_VIRTUAL_ID
       }
       if (cleanSource === DEV_CREATIVE_STYLE_VIRTUAL_SPEC) {
-        return checkout?.stylePath ? `${checkout.stylePath}?raw` : ABSENT_CREATIVE_STYLE_VIRTUAL_ID
+        return checkout ? DEV_CREATIVE_STYLE_VIRTUAL_ID : ABSENT_CREATIVE_STYLE_VIRTUAL_ID
       }
 
       // Resolve bare npm imports from the external plugin checkout against this repo's node_modules.
@@ -129,7 +145,7 @@ function devCreativePlugin(
       }
       return null
     },
-    load(id) {
+    async load(id) {
       if (id === PROD_CREATIVE_VIRTUAL_ID) {
         return (
           "export async function loadDevCreativeSource() { return null }\n" +
@@ -141,6 +157,19 @@ function devCreativePlugin(
       }
       if (id === ABSENT_CREATIVE_STYLE_VIRTUAL_ID) {
         return "export default ''\n"
+      }
+      if (id === DEV_CREATIVE_STYLE_VIRTUAL_ID && sourceDir && stylePath) {
+        const [utilities, styles] = await Promise.all([
+          buildTailwindUtilities({
+            pluginId: "amby.creative",
+            content: [
+              path.join(sourceDir, "**/*.{ts,tsx}"),
+              "!" + path.join(sourceDir, "**/*.test.{ts,tsx}"),
+            ],
+          }),
+          existsSync(stylePath) ? readFile(stylePath, "utf8") : "",
+        ])
+        return `export default ${JSON.stringify(utilities + styles)}\n`
       }
       return null
     },

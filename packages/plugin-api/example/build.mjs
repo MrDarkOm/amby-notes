@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url"
 import { build as viteBuild } from "vite"
 import react from "@vitejs/plugin-react"
 import ts from "typescript"
+import { buildTailwindUtilities } from "../build-tailwind.mjs"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SHARED_MODULES = new Set(["react", "react-dom", "react/jsx-runtime", "@amby/plugin-api"])
@@ -130,9 +131,13 @@ async function main() {
   mkdirSync(outDir, { recursive: true })
   writeFileSync(path.join(outDir, "main.js"), mainJs, "utf8")
   copyFileSync(path.join(__dirname, "manifest.json"), path.join(outDir, "manifest.json"))
-  copyFileSync(path.join(__dirname, "src/styles.css"), path.join(outDir, "styles.css"))
-
   const manifest = JSON.parse(readFileSync(path.join(__dirname, "manifest.json"), "utf8"))
+  const utilities = await buildTailwindUtilities({
+    pluginId: manifest.id,
+    content: [path.join(__dirname, "src/**/*.{ts,tsx}")],
+  })
+  const styles = readFileSync(path.join(__dirname, "src/styles.css"), "utf8")
+  writeFileSync(path.join(outDir, "styles.css"), utilities + styles, "utf8")
   console.log(`Built ${manifest.id}@${manifest.version} into ${outDir}`)
   console.log(
     "  Zip dist/manifest.json, dist/main.js, dist/styles.css or upload as GitHub Release assets.",

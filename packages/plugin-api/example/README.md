@@ -10,7 +10,7 @@ From the `amby-notes` repository root (after `npm ci`):
 node packages/plugin-api/example/build.mjs
 ```
 
-This emits `dist/manifest.json`, `dist/main.js`, and `dist/styles.css`.
+This emits `dist/manifest.json`, `dist/main.js`, and `dist/styles.css`. The stylesheet combines layered Tailwind utilities from `src/` with the custom rules in `src/styles.css`.
 
 To package as a ZIP for **Settings → Plugins → Add your own plugin**:
 

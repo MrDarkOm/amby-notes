@@ -9,6 +9,8 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./tailwind-preset": "./tailwind-preset.mjs",
+    "./build-tailwind": "./build-tailwind.mjs",
     "./testing": {
       "types": "./src/testing.ts",
       "default": "./src/testing.ts"
@@ -16,6 +18,10 @@
   },
   "files": [
     "src",
+    "tailwind-preset.mjs",
+    "tailwind-preset.d.mts",
+    "build-tailwind.mjs",
+    "build-tailwind.d.mts",
     "README.md"
   ],
   "peerDependencies": {
