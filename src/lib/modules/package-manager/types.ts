@@ -46,6 +46,7 @@ export interface PluginRepoManifest {
   id: string
   name: string
   version: string
+  kind?: string
   minAppVersion: string
   maxAppVersion?: string
   apiVersion?: number
@@ -70,6 +71,7 @@ export interface ResolvedStorePlugin {
   downloadUrl: string | null
   latestManifest: PluginRepoManifest | null
   offline: boolean
+  manifestRejected?: boolean
 }
 
 export interface CachedPluginRegistry {

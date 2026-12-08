@@ -394,6 +394,12 @@ export const tr = {
       store: "Eklenti Mağazası",
       storeDescription: "Kullanılabilir eklentiler",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "Resmî",
+      storeTabCommunity: "Topluluk",
+      storeCommunityEmptyTitle: "Henüz topluluk eklentisi yok",
+      storeCommunityEmptyDescription:
+        "Topluluk dizininde yayımlanan üçüncü taraf eklentileri burada görünür.",
+      storeCommunitySubmitLink: "Eklenti nasıl gönderilir",
       empty: "Yüklü eklenti yok.",
       install: "Yükle",
       installing: "Yükleniyor…",

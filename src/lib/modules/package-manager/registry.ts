@@ -23,7 +23,9 @@ import {
 } from "./validator"
 
 export const PLUGIN_REGISTRY_REPO = "MrDarkOm/AmbyNotes-Plugins"
+export const PLUGIN_REGISTRY_README_URL = "https://github.com/MrDarkOm/AmbyNotes-Plugins#readme"
 export const PLUGIN_REGISTRY_CACHE_FILE = "plugin-registry-cache.json"
+export const PLUGIN_COMMUNITY_REGISTRY_CACHE_FILE = "plugin-community-registry-cache.json"
 
 /**
  * Built-in offline/first-run fallback registry snapshot.
@@ -322,16 +324,154 @@ export async function refreshPluginRegistry(
   return { entries: [...BUILTIN_PLUGIN_REGISTRY_SNAPSHOT], source: "snapshot" }
 }
 
+function toCanonicalIdSet(
+  ids?: ReadonlySet<string> | readonly string[],
+): ReadonlySet<string> | undefined {
+  if (!ids) return undefined
+  const set = new Set<string>()
+  for (const id of ids) {
+    set.add(toCanonicalModuleId(id))
+  }
+  return set
+}
+
+function sanitizeCommunityRegistryEntries(
+  raw: unknown,
+  officialIds?: ReadonlySet<string>,
+): PluginRegistryEntry[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const entries: PluginRegistryEntry[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue
+    const rec = item as Record<string, unknown>
+    const rawId = typeof rec.id === "string" ? rec.id.trim() : ""
+    const id = toCanonicalModuleId(rawId)
+    const name = typeof rec.name === "string" ? rec.name.trim() : ""
+    const author = typeof rec.author === "string" ? rec.author.trim() : ""
+    const description = typeof rec.description === "string" ? rec.description : ""
+    const repo = typeof rec.repo === "string" ? rec.repo.trim() : ""
+    if (
+      !isValidPackageModuleId(id) ||
+      isReservedCommunityPluginId(id) ||
+      officialIds?.has(id) ||
+      !name ||
+      !isValidGithubRepo(repo) ||
+      seen.has(id)
+    ) {
+      continue
+    }
+    seen.add(id)
+    entries.push({ id, name, author, description, repo })
+  }
+  return entries
+}
+
+let communityRegistryCacheWriteChain: Promise<void> = Promise.resolve()
+
+async function readStoredCommunityRegistryCache(
+  officialIds?: ReadonlySet<string>,
+): Promise<PluginRegistryEntry[] | null> {
+  try {
+    const raw = await loadGlobalJSON<Partial<CachedPluginRegistry>>(
+      PLUGIN_COMMUNITY_REGISTRY_CACHE_FILE,
+      {},
+    )
+    if (!Array.isArray(raw?.entries)) return null
+    return sanitizeCommunityRegistryEntries(raw.entries, officialIds)
+  } catch (error) {
+    // Community cache read failure falls back to an empty list without blocking installed plugins.
+    logger.info("modules.registry_cache_read_failed", { errorType: errorType(error) })
+    return null
+  }
+}
+
+function writeStoredCommunityRegistryCache(entries: PluginRegistryEntry[]): Promise<void> {
+  const payload: CachedPluginRegistry = {
+    schemaVersion: 1,
+    fetchedAt: new Date().toISOString(),
+    entries,
+  }
+  const write = async () => {
+    await saveGlobalJSON(PLUGIN_COMMUNITY_REGISTRY_CACHE_FILE, payload)
+  }
+  communityRegistryCacheWriteChain = communityRegistryCacheWriteChain
+    .then(write)
+    .catch((error: unknown) => {
+      // Keep serving the fresh community entries even if caching fails for a future offline launch.
+      logger.info("modules.registry_cache_write_failed", { errorType: errorType(error) })
+    })
+  return communityRegistryCacheWriteChain
+}
+
+/** Loads the cached community plugin registry from global app data, falling back to an empty list. */
+export async function loadCachedCommunityPluginRegistry(
+  officialIds?: ReadonlySet<string> | readonly string[],
+): Promise<PluginRegistryEntry[]> {
+  const cached = await readStoredCommunityRegistryCache(toCanonicalIdSet(officialIds))
+  return cached ?? []
+}
+
+export interface RefreshCommunityPluginRegistryOptions {
+  fetchCommunityRegistry?: () => Promise<PluginRegistryEntry[]>
+  officialIds?: ReadonlySet<string> | readonly string[]
+}
+
+export interface CommunityPluginRegistryRefreshResult {
+  entries: PluginRegistryEntry[]
+  source: "remote" | "cache" | "empty"
+}
+
+/**
+ * Fetches the remote community plugin registry through Rust (fixed allow-list), drops reserved
+ * IDs and duplicates of official plugins, caches it in global app data, and falls back silently
+ * to cache or an empty list when offline or unreachable.
+ */
+export async function refreshCommunityPluginRegistry(
+  options?: RefreshCommunityPluginRegistryOptions,
+): Promise<CommunityPluginRegistryRefreshResult> {
+  const officialIds = toCanonicalIdSet(options?.officialIds)
+  const fetcher =
+    options?.fetchCommunityRegistry ??
+    (isTauri()
+      ? async () => {
+          const res = await commands.fetchCommunityPluginRegistry()
+          if (res.status !== "ok") throw new Error(res.error)
+          return res.data
+        }
+      : null)
+
+  if (fetcher) {
+    try {
+      const rawEntries = await fetcher()
+      const entries = sanitizeCommunityRegistryEntries(rawEntries, officialIds)
+      await writeStoredCommunityRegistryCache(entries)
+      return { entries, source: "remote" }
+    } catch (error) {
+      // Offline/network errors never alarm the user or block installed plugins (docs/notices.md §13).
+      logger.info("modules.registry_fetch_failed", { errorType: errorType(error) })
+    }
+  }
+
+  const cached = await readStoredCommunityRegistryCache(officialIds)
+  if (cached !== null) {
+    return { entries: cached, source: "cache" }
+  }
+  return { entries: [], source: "empty" }
+}
+
 export interface ResolvePluginOptions {
   fetchManifest?: (repo: string) => Promise<PluginRepoManifest>
   fetchVersions?: (repo: string) => Promise<PluginVersionsMap>
   supportedApiVersion?: number
+  expectedKind?: "official" | "community"
 }
 
 function normalizeRepoManifest(raw: {
   id: string
   name: string
   version: string
+  kind?: string | null
   minAppVersion: string
   maxAppVersion?: string | null
   apiVersion?: number | null
@@ -343,6 +483,7 @@ function normalizeRepoManifest(raw: {
     id: raw.id,
     name: raw.name,
     version: raw.version,
+    ...(raw.kind ? { kind: raw.kind } : {}),
     minAppVersion: raw.minAppVersion,
     ...(raw.maxAppVersion ? { maxAppVersion: raw.maxAppVersion } : {}),
     ...(typeof raw.apiVersion === "number" ? { apiVersion: raw.apiVersion } : {}),
@@ -397,11 +538,20 @@ export async function resolvePluginForApp(
 
   let latestManifest: PluginRepoManifest | null = null
   let manifestFailed = false
+  let manifestRejected = false
   if (fetchManifest) {
     try {
       const fetched = await fetchManifest(entry.repo)
-      if (toCanonicalModuleId(fetched.id) === toCanonicalModuleId(entry.id)) {
+      const idMatches = toCanonicalModuleId(fetched.id) === toCanonicalModuleId(entry.id)
+      const kindMatches =
+        !options?.expectedKind ||
+        (options.expectedKind === "community"
+          ? fetched.kind === "community" && !isReservedCommunityPluginId(fetched.id)
+          : fetched.kind === undefined || fetched.kind === "official")
+      if (idMatches && kindMatches) {
         latestManifest = fetched
+      } else if (options?.expectedKind === "community") {
+        manifestRejected = true
       }
     } catch (error) {
       manifestFailed = true
@@ -410,6 +560,27 @@ export async function resolvePluginForApp(
         moduleId: entry.id,
         errorType: errorType(error),
       })
+    }
+  }
+
+  if (manifestRejected) {
+    return {
+      entry,
+      compatibleVersion: null,
+      downloadUrl: null,
+      latestManifest: null,
+      offline: false,
+      manifestRejected: true,
+    }
+  }
+
+  if (options?.expectedKind === "community" && !latestManifest) {
+    return {
+      entry,
+      compatibleVersion: null,
+      downloadUrl: null,
+      latestManifest: null,
+      offline: manifestFailed,
     }
   }
 
@@ -458,6 +629,23 @@ export async function loadResolvedStorePlugins(
   const plugins = await Promise.all(
     entries.map((entry) => resolvePluginForApp(entry, appVersion, options)),
   )
+  return { plugins, source }
+}
+
+export async function loadResolvedCommunityStorePlugins(
+  appVersion: string,
+  options?: RefreshCommunityPluginRegistryOptions & ResolvePluginOptions,
+): Promise<{ plugins: ResolvedStorePlugin[]; source: "remote" | "cache" | "empty" }> {
+  const { entries, source } = await refreshCommunityPluginRegistry(options)
+  const resolved = await Promise.all(
+    entries.map((entry) =>
+      resolvePluginForApp(entry, appVersion, {
+        ...options,
+        expectedKind: "community",
+      }),
+    ),
+  )
+  const plugins = resolved.filter((item) => !item.manifestRejected)
   return { plugins, source }
 }
 

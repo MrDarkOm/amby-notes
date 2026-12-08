@@ -140,6 +140,12 @@ pub async fn fetch_plugin_registry() -> Result<Vec<PluginRegistryEntry>, String>
 
 #[tauri::command]
 #[specta::specta]
+pub async fn fetch_community_plugin_registry() -> Result<Vec<PluginRegistryEntry>, String> {
+    package_manager::fetch_community_plugin_registry().await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn fetch_plugin_manifest(repo: String) -> Result<PluginRepoManifest, String> {
     package_manager::fetch_plugin_manifest(repo).await
 }

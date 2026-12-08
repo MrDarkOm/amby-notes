@@ -394,6 +394,12 @@ export const uk = {
       store: "Магазин плагінів",
       storeDescription: "Доступні плагіни",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "Офіційні",
+      storeTabCommunity: "Спільнота",
+      storeCommunityEmptyTitle: "Поки немає плагінів від спільноти",
+      storeCommunityEmptyDescription:
+        "Тут з’являться сторонні плагіни, додані до реєстру спільноти.",
+      storeCommunitySubmitLink: "Як додати плагін",
       empty: "Немає встановлених плагінів.",
       install: "Встановити",
       installing: "Встановлення…",

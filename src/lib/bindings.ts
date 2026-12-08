@@ -2412,6 +2412,14 @@ async fetchPluginRegistry() : Promise<Result<PluginRegistryEntry[], string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async fetchCommunityPluginRegistry() : Promise<Result<PluginRegistryEntry[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fetch_community_plugin_registry") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async fetchPluginManifest(repo: string) : Promise<Result<PluginRepoManifest, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("fetch_plugin_manifest", { repo }) };
@@ -3723,7 +3731,7 @@ export type PlotLinksTarget =
  */
 export type PluginPackageError = { code: string; detail: string }
 export type PluginRegistryEntry = { id: string; name: string; author: string; description: string; repo: string }
-export type PluginRepoManifest = { id: string; name: string; version: string; minAppVersion: string; maxAppVersion?: string | null; apiVersion?: number | null; author: string; description: string; authorUrl?: string | null }
+export type PluginRepoManifest = { id: string; name: string; version: string; kind?: string | null; minAppVersion: string; maxAppVersion?: string | null; apiVersion?: number | null; author: string; description: string; authorUrl?: string | null }
 /**
  * The recovery code of a prepared account and the groups the person has to type back.
  */

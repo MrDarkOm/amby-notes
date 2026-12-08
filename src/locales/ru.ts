@@ -391,6 +391,12 @@ export const ru = {
       store: "Магазин плагинов",
       storeDescription: "Доступные плагины",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "Официальные",
+      storeTabCommunity: "Сообщество",
+      storeCommunityEmptyTitle: "Пока нет плагинов от сообщества",
+      storeCommunityEmptyDescription:
+        "Здесь появятся сторонние плагины, добавленные в реестр сообщества.",
+      storeCommunitySubmitLink: "Как добавить плагин",
       empty: "Пока нет установленных плагинов.",
       install: "Установить",
       installing: "Установка…",

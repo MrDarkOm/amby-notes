@@ -405,6 +405,12 @@ export const de = {
       store: "Plugin-Store",
       storeDescription: "Verfügbare Plugins",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "Offiziell",
+      storeTabCommunity: "Community",
+      storeCommunityEmptyTitle: "Noch keine Community-Plugins",
+      storeCommunityEmptyDescription:
+        "Drittanbieter-Plugins aus dem Community-Verzeichnis erscheinen hier.",
+      storeCommunitySubmitLink: "So reichen Sie ein Plugin ein",
       empty: "Keine Plugins installiert.",
       install: "Installieren",
       installing: "Wird installiert…",

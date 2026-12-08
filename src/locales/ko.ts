@@ -388,6 +388,12 @@ export const ko = {
       store: "플러그인 스토어",
       storeDescription: "사용 가능한 플러그인",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "공식",
+      storeTabCommunity: "커뮤니티",
+      storeCommunityEmptyTitle: "아직 커뮤니티 플러그인이 없습니다",
+      storeCommunityEmptyDescription:
+        "커뮤니티 레지스트리에 등록된 타사 플러그인이 여기에 표시됩니다.",
+      storeCommunitySubmitLink: "플러그인 제출 방법",
       empty: "설치된 플러그인이 없습니다.",
       install: "설치",
       installing: "설치 중…",

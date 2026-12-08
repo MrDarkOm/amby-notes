@@ -404,6 +404,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::modules::install_community_plugin_from_github,
         commands::modules::read_community_module,
         commands::modules::fetch_plugin_registry,
+        commands::modules::fetch_community_plugin_registry,
         commands::modules::fetch_plugin_manifest,
         commands::modules::fetch_plugin_versions,
         commands::modules::verify_module_signature,

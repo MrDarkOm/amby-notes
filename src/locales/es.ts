@@ -406,6 +406,12 @@ export const es = {
       store: "Tienda de complementos",
       storeDescription: "Complementos disponibles",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "Oficiales",
+      storeTabCommunity: "Comunidad",
+      storeCommunityEmptyTitle: "Aún no hay complementos de la comunidad",
+      storeCommunityEmptyDescription:
+        "Los complementos de terceros publicados en el registro de la comunidad aparecerán aquí.",
+      storeCommunitySubmitLink: "Cómo enviar un complemento",
       empty: "No hay complementos instalados.",
       install: "Instalar",
       installing: "Instalando…",

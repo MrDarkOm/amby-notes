@@ -174,3 +174,12 @@ With a custom build, use `presets: [preset]` with the default export of `@amby/p
 - **ZIP file:** place `manifest.json`, `main.js`, and optional `styles.css` either at the archive root or inside a single top-level directory. No extra files, nested folders, symlinks, or path traversal are permitted.
 - **GitHub Releases:** commit `manifest.json` (and optionally `versions.json` mapping `"<pluginVersion>": "<minAppVersion>"` for older Amby versions) to your default branch, create a GitHub Release tagged with the exact SemVer version (no `v` prefix), and attach `manifest.json`, `main.js`, and optional `styles.css` as release assets. Users install via `owner/name` or `https://github.com/owner/name` and receive in-app **Update** notifications when a newer compatible release is published.
 - **`.amby-pkg`:** also accepted by **Add your own plugin** (signature not required for community IDs; a validly officially signed allow-listed package is treated as official).
+
+### 5. Publish to the Community List
+
+To appear in the **Community** tab of Amby's Plugin Store:
+
+1. Include `"kind": "community"` and `"apiVersion": 1` in your `manifest.json` (built-in IDs and the `amby.` prefix are reserved).
+2. Commit `manifest.json` and `versions.json` (`"<pluginVersion>": "<minAppVersion>"`) to your repository's default branch.
+3. Publish a GitHub Release tagged with the exact SemVer version (no `v` prefix) containing your release assets (`manifest.json`, `main.js`, optional `styles.css`, and `<id>-<version>.amby-pkg` if shipping a package archive).
+4. Open a pull request to [`MrDarkOm/AmbyNotes-Plugins`](https://github.com/MrDarkOm/AmbyNotes-Plugins) adding an entry (`id`, `name`, `author`, `description`, `repo`) to `community-plugins.json`.

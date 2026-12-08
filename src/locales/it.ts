@@ -399,6 +399,12 @@ export const it = {
       store: "Store dei plugin",
       storeDescription: "Plugin disponibili",
       storeMetadata: "{{author}} · v{{version}}",
+      storeTabOfficial: "Ufficiali",
+      storeTabCommunity: "Community",
+      storeCommunityEmptyTitle: "Nessun plugin della community",
+      storeCommunityEmptyDescription:
+        "I plugin di terze parti pubblicati nel registro della community appariranno qui.",
+      storeCommunitySubmitLink: "Come proporre un plugin",
       empty: "Nessun plugin installato.",
       install: "Installa",
       installing: "Installazione…",
