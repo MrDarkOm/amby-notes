@@ -259,12 +259,13 @@ keys never leave the device in the clear.
   `{"error": {"code": "<machine code>", "message": "<text for people>", "details": {…}}}`; `details` is
   present only where stated. A client looks at the HTTP status and `code` and never parses `message`.
   Unknown paths and wrong methods also answer in this shape (`404 not_found`, `405 method_not_allowed`).
-- **Authentication**: the device token is 32 random bytes as 64 hex characters, sent as
-  `Authorization: Bearer <token>` (the word `Bearer` with a capital B and one space). Never in the URL.
-  No header, an unknown token, or a token of the wrong form is `401 unauthorized`; the token of a
-  disconnected device is `401 token_revoked`. Only `/v1/info` and the four `/v1/auth/*` routes need no
-  token. Authentication is checked before anything else on a route, except that a malformed id on a path
-  that needs a token comes after it.
+- **Authentication**: the device token is 32 random bytes as 64 lowercase hex characters, sent only
+  in the `Authorization: Bearer <token>` header. The scheme name is case-insensitive and requires one
+  or more ASCII spaces before the token. Trailing spaces and tabs are ignored.
+  A missing header, another scheme, a malformed header or token, or an unknown token yields
+  `401 unauthorized`. The token of a disconnected device yields `401 token_revoked`.
+  Only `/v1/info` and the four `/v1/auth/*` routes are accessible without a token.
+  On protected routes, authentication precedes path ID validation.
 - **Ownership**: a space has one owner. Somebody else's space, an unknown or malformed `space_id`, an
   unknown item, a foreign device and an unknown body all answer the same `404 not_found`; the server never
   reveals that an object exists.

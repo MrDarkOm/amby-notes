@@ -12,3 +12,4 @@
 - Updated the sync protocol documentation to reflect the server and client behavior, including commit limits and registration.
 - The documentation checker now reports stale paths written in inline code in project maps and agent guides.
 - Developer code maps: route to the `@amby/plugin-api` package, the Favorites module, and the Workshop location rule now kept in the external plugin repository.
+- The sync server accepts any casing of the Bearer scheme and one or more spaces before the device token.
