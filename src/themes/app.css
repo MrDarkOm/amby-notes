@@ -3213,13 +3213,17 @@ amby-emoji-picker {
   z-index: 2;
 }
 
-/* In split panes the first selected tab shares the pane's top-left border.
-   In single-pane mode `workspace-normal-layout.tsx` drives `border-top-left-radius` directly on
-   `.amby-workspace-surface` from `leftPanel.progress` so opening/closing does not trigger a
-   root-level style recalculation. */
+/* In split panes the first selected tab shares the pane's top-left border. */
 [data-pane-id]:has(> [data-pane-edge-aligned] > div:first-child > [data-active-tab]:first-child)
   .amby-workspace-surface {
   border-top-left-radius: 0;
+}
+
+/* Use the stage's panel progress so pages that mount after tab selection share the same corner. */
+html:not([data-density="compact"])
+  .amby-workspace-stage[data-join-first-tab]
+  .amby-workspace-surface {
+  border-top-left-radius: calc((1 - var(--amby-edge-join, 0)) * 0.75rem);
 }
 
 /* Keyboard focus ring of a document tab (the tab itself is the focus stop). */
@@ -3231,9 +3235,9 @@ html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
   box-shadow: 0 0 0 2px hsl(var(--ring));
 }
 
-/* The selected tab grows into the document below, with shallow concave feet. */
+/* Overlap the card's top border and inset highlight. */
 [data-active-tab] > .amby-active-tab-surface {
-  bottom: -1px;
+  bottom: -2px;
 }
 
 .amby-active-tab-surface {
@@ -3247,7 +3251,7 @@ html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
   position: absolute;
   bottom: 0;
   width: calc(0.5rem + 1px);
-  height: 0.5rem;
+  height: calc(0.5rem + 1px);
   content: "";
   pointer-events: none;
 }

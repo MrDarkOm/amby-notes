@@ -1,5 +1,6 @@
 import packageJson from "../../../../package.json"
-import { globalFileMissing, loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
+import { errorType, logger } from "@/lib/logger"
+import { loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
 import { isReservedBuiltinPackageId, toCanonicalModuleId } from "../types"
 import { BUILTIN_PLUGIN_REGISTRY_SNAPSHOT, pluginReleaseDownloadUrl } from "./registry"
 import { OFFICIAL_ED25519_KEY_ID, PLUGIN_API_VERSION } from "./validator"
@@ -87,10 +88,11 @@ function createOfficialPluginEntry(
 }
 
 const CREATIVE_SNAPSHOT = BUILTIN_PLUGIN_REGISTRY_SNAPSHOT[0]!
+const CREATIVE_FALLBACK_VERSION = "0.1.10"
 const CREATIVE_FALLBACK_URL = pluginReleaseDownloadUrl(
   CREATIVE_SNAPSHOT.repo,
   CREATIVE_SNAPSHOT.id,
-  APP_VERSION,
+  CREATIVE_FALLBACK_VERSION,
 )!
 
 /**
@@ -104,12 +106,12 @@ export const OFFICIAL_PLUGIN_CATALOG: ModuleCatalog = {
     "amby.creative": createOfficialPluginEntry(
       CREATIVE_SNAPSHOT.id,
       CREATIVE_SNAPSHOT.name,
-      APP_VERSION,
+      CREATIVE_FALLBACK_VERSION,
       ["vault.read", "vault.write"],
       "index.js",
       {
         downloadUrl: CREATIVE_FALLBACK_URL,
-        minAppVersion: APP_VERSION,
+        minAppVersion: "0.1.10-beta.2",
       },
     ),
   },
@@ -123,14 +125,22 @@ let catalogWriteChain: Promise<void> = Promise.resolve()
  * stored catalog file are silently ignored without failing or deleting user files.
  */
 export async function loadModuleCatalog(): Promise<ModuleCatalog> {
-  if (await globalFileMissing(MODULE_CATALOG_FILE)) {
-    await saveModuleCatalog(OFFICIAL_PLUGIN_CATALOG)
+  let raw: Partial<ModuleCatalog>
+  try {
+    raw = await loadGlobalJSON<Partial<ModuleCatalog>>(MODULE_CATALOG_FILE, {})
+  } catch (error) {
+    // Use the built-in catalog if its local cache cannot be read.
+    logger.info("modules.catalog_cache_read_failed", { errorType: errorType(error) })
     return OFFICIAL_PLUGIN_CATALOG
   }
 
-  const raw = await loadGlobalJSON<Partial<ModuleCatalog>>(MODULE_CATALOG_FILE, {})
   if (!raw || !raw.modules || raw.catalogRevision !== CATALOG_REVISION) {
-    await saveModuleCatalog(OFFICIAL_PLUGIN_CATALOG)
+    try {
+      await saveModuleCatalog(OFFICIAL_PLUGIN_CATALOG)
+    } catch (error) {
+      // The bundled entries are still usable if the local cache cannot be seeded.
+      logger.info("modules.catalog_cache_write_failed", { errorType: errorType(error) })
+    }
     return OFFICIAL_PLUGIN_CATALOG
   }
 
@@ -160,9 +170,8 @@ export function saveModuleCatalog(catalog: ModuleCatalog): Promise<void> {
     await saveGlobalJSON(MODULE_CATALOG_FILE, catalog)
   }
   const next = catalogWriteChain.then(write, write)
-  catalogWriteChain = next.catch((err) => {
-    console.error("Failed to save module catalog:", err)
-  })
+  // The caller handles the write failure, and subsequent writes can still proceed.
+  catalogWriteChain = next.catch(() => undefined)
   return next
 }
 

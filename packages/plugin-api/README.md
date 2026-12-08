@@ -140,7 +140,7 @@ const styles = await readFile("src/styles.css", "utf8")
 await writeFile("dist/styles.css", utilities + styles)
 ```
 
-With a custom build, use `presets: [preset]` with the default export of `@amby/plugin-api/tailwind-preset`. Set `corePlugins: { preflight: false }` and compile an input containing `@tailwind utilities;`. Wrap the resulting CSS in a per-plugin cascade layer such as `@layer amby-plugin.hello-world { … }` after Tailwind runs. Keep plugin-scoped custom rules outside the utility layer and avoid important utilities. Normal declarations in the unlayered host and custom styles take precedence over layered utilities, including when a host declaration and a plugin-only responsive variant set the same property. Use non-overlapping variants or plugin-specific custom rules for those combinations. Amby serves the provided stylesheet as-is.
+With a custom build, use `presets: [preset]` with the default export of `@amby/plugin-api/tailwind-preset`. Set `corePlugins: { preflight: false }` and compile an input containing `@tailwind utilities;`. Wrap the resulting CSS in a per-plugin cascade layer such as `@layer plugin.hello-world { … }` (the plugin ID with dots replaced by dashes) after Tailwind runs. Keep plugin-scoped custom rules outside the utility layer and avoid important utilities. Normal declarations in the unlayered host and custom styles take precedence over layered utilities, including when a host declaration and a plugin-only responsive variant set the same property. Use non-overlapping variants or plugin-specific custom rules for those combinations. Amby serves the provided stylesheet as-is.
 
 **Scoping guidance**
 

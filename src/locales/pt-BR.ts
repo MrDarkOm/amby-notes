@@ -422,8 +422,7 @@ export const ptBR = {
       toggleFailed: "Não foi possível alterar o estado do plugin. Tente novamente.",
       removeFailed: "Não foi possível remover o plugin. Tente novamente.",
       presetMissingTitle: "Instalação necessária",
-      presetMissingDescription:
-        "A predefinição “{{name}}” precisa dos seguintes plugins ou módulos.",
+      presetMissingDescription: "A predefinição “{{name}}” precisa dos seguintes plugins.",
       presetInstallAction: "Instalar tudo",
       presetInstallProgress: "Instalando ({{current}}/{{total}})…",
       addOwn: "Adicionar seu próprio plugin",
@@ -485,13 +484,13 @@ export const ptBR = {
       packages: {
         failures: {
           CATALOG_ERROR:
-            "O módulo ou a versão anterior dele não foi encontrado. Nada foi alterado.",
+            "O plugin ou a versão anterior dele não foi encontrado. Nada foi alterado.",
           INCOMPATIBLE_VERSION:
-            "O módulo não é compatível com esta versão do Amby e não foi instalado. Atualize o Amby ou escolha outra versão do módulo.",
+            "O plugin não é compatível com esta versão do Amby e não foi instalado. Atualize o Amby ou escolha outra versão do plugin.",
           UNSATISFIED_DEPENDENCIES:
-            "O módulo precisa de outros módulos que estão faltando. Instale-os e tente novamente; nada foi alterado.",
+            "Este plugin precisa de outros plugins que estão ausentes ou são incompatíveis. Instale versões compatíveis e tente novamente. Nada foi alterado.",
           PATH_TRAVERSAL:
-            "O pacote contém caminhos não permitidos e não foi instalado. Suas notas e módulos não foram afetados.",
+            "O pacote contém caminhos não permitidos e não foi instalado. Suas notas e plugins não foram afetados.",
           CHECKSUM_MISMATCH:
             "Os arquivos do pacote estão danificados (a soma de verificação não confere). Nada foi instalado; baixe o pacote novamente.",
           INVALID_SIGNATURE:
@@ -499,11 +498,11 @@ export const ptBR = {
           STAGING_FAILED:
             "Não foi possível obter ou verificar o pacote. Verifique o arquivo e a conexão e tente novamente; nada foi alterado.",
           PUBLISH_FAILED:
-            "O pacote foi verificado, mas não pôde ser instalado. A versão anterior do módulo continua. Tente novamente.",
+            "O pacote foi verificado, mas não pôde ser instalado. A versão anterior do plugin continua instalada. Tente novamente.",
           UNINSTALL_FAILED:
-            "Não foi possível remover o módulo. Suas notas e os dados do módulo estão intactos. Tente novamente.",
+            "Não foi possível remover o plugin. Suas notas e os dados do plugin estão intactos. Tente novamente.",
           INVALID_PACKAGE:
-            "Este não é um pacote de módulo do Amby: o arquivo não tem a descrição de um módulo. Nada foi instalado.",
+            "Este não é um pacote de plugin do Amby: o arquivo não tem a descrição de um plugin. Nada foi instalado.",
           NOT_FOR_AMBY:
             "Este plugin não foi feito para o Amby (falta apiVersion em manifest.json). Os plugins do Obsidian não são compatíveis com o Amby. Nada foi instalado.",
           RESERVED_ID:
@@ -518,7 +517,7 @@ export const ptBR = {
             "Os plugins de terceiros estão desativados. Ative-os nas configurações de plugins para usá-los.",
           VERSION_NOT_NEWER: "Esta versão ou uma mais recente já está instalada. Nada mudou.",
           general:
-            "A ação no módulo falhou. Nada foi alterado. Tente novamente; se falhar de novo, informe o código: {{code}}.",
+            "A ação no plugin falhou. Nada foi alterado. Tente novamente; se falhar de novo, informe o código: {{code}}.",
         },
       },
       tags: "Tags",
@@ -735,7 +734,7 @@ export const ptBR = {
       backupsLabel: "Backups anteriores à primeira sincronização",
       backupsHint: "Cópias dos cofres na pasta backups/ (excluídas automaticamente após 14 dias).",
       vaultsStay:
-        "Seus cofres, notas, anexos, a pasta .amby de cada cofre e os módulos instalados permanecem intactos.",
+        "Seus cofres, notas, anexos, a pasta .amby de cada cofre e os plugins instalados permanecem intactos.",
       confirm: "Remover e reiniciar",
     },
     connectMcpClient: {
@@ -3835,7 +3834,7 @@ export const ptBR = {
       journalProblem:
         "Não é possível ler o registro de uma operação inacabada. Feche e abra o cofre novamente e tente de novo; se não resolver, entre em contato com o suporte.",
       folderNotEmpty:
-        "Esta pasta não está vazia e não é uma oficina. Uma oficina não se mistura com outros arquivos: escolha outra pasta nas configurações do módulo.",
+        "Esta pasta não está vazia e não é uma oficina. Uma oficina não se mistura com outros arquivos: escolha outra pasta nas configurações do plugin.",
       sectionNotFound: "A seção não foi encontrada na oficina.",
       cannotRemoveTextSection: "A seção de texto da história não pode ser removida da oficina.",
       textNotConfigured:

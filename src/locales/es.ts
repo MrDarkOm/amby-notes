@@ -428,8 +428,7 @@ export const es = {
       toggleFailed: "No se pudo cambiar el estado del complemento. Vuelve a intentarlo.",
       removeFailed: "No se pudo eliminar el complemento. Vuelve a intentarlo.",
       presetMissingTitle: "Se requiere instalación",
-      presetMissingDescription:
-        "El preajuste «{{name}}» requiere los siguientes complementos o módulos.",
+      presetMissingDescription: "El preajuste «{{name}}» requiere los siguientes complementos.",
       presetInstallAction: "Instalar todo",
       presetInstallProgress: "Instalando ({{current}}/{{total}})…",
       addOwn: "Añadir un complemento propio",
@@ -491,13 +490,13 @@ export const es = {
         "Este módulo no tiene opciones adicionales. Usa el interruptor de arriba para gestionarlo.",
       packages: {
         failures: {
-          CATALOG_ERROR: "No se encontró el módulo o su versión anterior. No se cambió nada.",
+          CATALOG_ERROR: "No se encontró el complemento o su versión anterior. No se cambió nada.",
           INCOMPATIBLE_VERSION:
-            "El módulo no es compatible con esta versión de Amby, así que no se instaló. Actualiza Amby o elige otra versión del módulo.",
+            "El complemento no es compatible con esta versión de Amby, así que no se instaló. Actualiza Amby o elige otra versión del complemento.",
           UNSATISFIED_DEPENDENCIES:
-            "El módulo necesita otros módulos que faltan. Instálalos e inténtalo de nuevo; no se cambió nada.",
+            "Este complemento requiere otros complementos que faltan o no son compatibles. Instala versiones compatibles e inténtalo de nuevo. No se cambió nada.",
           PATH_TRAVERSAL:
-            "El paquete contiene rutas no permitidas, así que no se instaló. Tus notas y módulos están intactos.",
+            "El paquete contiene rutas no permitidas, así que no se instaló. Tus notas y complementos están intactos.",
           CHECKSUM_MISMATCH:
             "Los archivos del paquete están dañados (la suma de comprobación no coincide). No se instaló nada; descarga el paquete de nuevo.",
           INVALID_SIGNATURE:
@@ -505,11 +504,11 @@ export const es = {
           STAGING_FAILED:
             "No se pudo obtener o comprobar el paquete. Revisa el archivo y la conexión e inténtalo de nuevo; no se cambió nada.",
           PUBLISH_FAILED:
-            "El paquete se comprobó, pero no se pudo instalar. Se mantiene la versión anterior del módulo. Inténtalo de nuevo.",
+            "El paquete se comprobó, pero no se pudo instalar. Se mantiene la versión anterior del complemento. Inténtalo de nuevo.",
           UNINSTALL_FAILED:
-            "No se pudo quitar el módulo. Tus notas y los datos del módulo están intactos. Inténtalo de nuevo.",
+            "No se pudo quitar el complemento. Tus notas y los datos del complemento están intactos. Inténtalo de nuevo.",
           INVALID_PACKAGE:
-            "Este no es un paquete de módulo de Amby: el archivo no tiene la descripción de un módulo. No se instaló nada.",
+            "Este no es un paquete de complemento de Amby: el archivo no tiene la descripción de un complemento. No se instaló nada.",
           NOT_FOR_AMBY:
             "Este complemento no está hecho para Amby (falta apiVersion en manifest.json). Los complementos de Obsidian no son compatibles con Amby. No se instaló nada.",
           RESERVED_ID:
@@ -525,7 +524,7 @@ export const es = {
           VERSION_NOT_NEWER:
             "Ya está instalada esta versión o una más reciente. No se cambió nada.",
           general:
-            "Falló la acción sobre el módulo. No se cambió nada. Inténtalo de nuevo; si vuelve a fallar, indica el código: {{code}}.",
+            "Falló la acción sobre el complemento. No se cambió nada. Inténtalo de nuevo; si vuelve a fallar, indica el código: {{code}}.",
         },
       },
       tags: "Etiquetas",
@@ -743,7 +742,7 @@ export const es = {
       backupsHint:
         "Copias de las bóvedas en la carpeta backups/ (se borran automáticamente a los 14 días).",
       vaultsStay:
-        "Tus bóvedas, notas, adjuntos, la carpeta .amby de cada bóveda y los módulos instalados quedan intactos.",
+        "Tus bóvedas, notas, adjuntos, la carpeta .amby de cada bóveda y los complementos instalados quedan intactos.",
       confirm: "Borrar y reiniciar",
     },
     connectMcpClient: {
@@ -3855,7 +3854,7 @@ export const es = {
       journalProblem:
         "No se puede leer el registro de una operación sin terminar. Cierra y vuelve a abrir la bóveda e inténtalo de nuevo; si no ayuda, contacta con el soporte.",
       folderNotEmpty:
-        "Esta carpeta no está vacía y no es un taller. Un taller no se mezcla con otros archivos: elige otra carpeta en los ajustes del módulo.",
+        "Esta carpeta no está vacía y no es un taller. Un taller no se mezcla con otros archivos: elige otra carpeta en los ajustes del complemento.",
       sectionNotFound: "No se encontró la sección en el taller.",
       cannotRemoveTextSection: "La sección de texto de la historia no se puede quitar del taller.",
       textNotConfigured:

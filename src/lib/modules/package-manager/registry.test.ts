@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { loadGlobalJSON } from "@/lib/storage"
+import { logger } from "@/lib/logger"
 import { installCatalogModule } from "./catalog-install"
 import {
   BUILTIN_PLUGIN_REGISTRY_SNAPSHOT,
@@ -390,6 +391,87 @@ describe("plugin registry cache, snapshot, and resolution", () => {
     })
     expect(offline.source).toBe("snapshot")
     expect(offline.entries).toEqual(BUILTIN_PLUGIN_REGISTRY_SNAPSHOT)
+  })
+
+  it("keeps a fetched registry when the cache write fails and logs the failure once", async () => {
+    const entries = [{ ...BUILTIN_PLUGIN_REGISTRY_SNAPSHOT[0]!, name: "Live Workshop" }]
+    const write = vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {
+      throw new Error("cache write denied")
+    })
+    const read = vi.spyOn(localStorage, "getItem")
+    const log = vi.spyOn(logger, "info")
+    try {
+      const options = { fetchRegistry: async () => entries }
+      expect(await refreshPluginRegistry(options)).toEqual({ entries, source: "remote" })
+      expect(read).not.toHaveBeenCalled()
+      expect(log).toHaveBeenCalledExactlyOnceWith("modules.registry_cache_write_failed", {
+        errorType: "Error",
+      })
+      expect(await refreshPluginRegistry(options)).toEqual({ entries, source: "remote" })
+      expect(write).toHaveBeenCalledTimes(2)
+    } finally {
+      log.mockRestore()
+    }
+  })
+
+  it("uses a compatible versions.json entry even if the manifest fetch fails", async () => {
+    const resolved = await resolvePluginForApp(
+      BUILTIN_PLUGIN_REGISTRY_SNAPSHOT[0]!,
+      "0.1.10-beta.2",
+      {
+        fetchManifest: async () => {
+          throw new Error("manifest unavailable")
+        },
+        fetchVersions: async () => ({ "0.1.10": "0.1.10-beta.2" }),
+      },
+    )
+    expect(resolved).toMatchObject({
+      compatibleVersion: { version: "0.1.10", source: "versions" },
+      offline: false,
+    })
+  })
+
+  it.each(["getItem", "setItem"] as const)(
+    "uses the Workshop catalog offline on beta.2 when cache %s fails",
+    async (operation) => {
+      vi.spyOn(localStorage, operation).mockImplementation(() => {
+        throw new Error("cache access denied")
+      })
+      const unavailable = async () => {
+        throw new Error("offline")
+      }
+      const fetchMock = vi.fn(unavailable)
+      vi.stubGlobal("fetch", fetchMock)
+
+      const installation = await installCatalogModule("amby.creative", {
+        appVersion: "0.1.10-beta.2",
+        fetchRegistry: unavailable,
+        fetchManifest: unavailable,
+        fetchVersions: unavailable,
+      })
+
+      expect(installation.targetVersion).toBe("0.1.10")
+      expect(installation.result).toMatchObject({ success: false, errorCode: "STAGING_FAILED" })
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.creative-0.1.10.amby-pkg",
+      )
+    },
+  )
+
+  it("reports unavailable release metadata when a partial lookup and the Workshop catalog cannot resolve an older beta", async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal("fetch", fetchMock)
+    const installation = await installCatalogModule("amby.creative", {
+      appVersion: "0.1.10-beta.1",
+      fetchManifest: async () => {
+        throw new Error("manifest unavailable")
+      },
+      fetchVersions: async () => ({ "0.1.10": "0.1.10-beta.2" }),
+    })
+
+    expect(installation.result).toMatchObject({ success: false, errorCode: "RELEASE_NOT_FOUND" })
+    expect(installation.targetVersion).toBe("")
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it("resolves plugin manifest + versions.json into a GitHub release download URL", async () => {

@@ -124,14 +124,14 @@ describe("Plugins settings in packaged desktop builds", () => {
     expect(change).toHaveBeenCalledWith("creative", true)
   })
 
-  it("shows localized install failure text (no raw backend text) when download/verification fails", async () => {
+  it("uses plugin wording when the Workshop package is incompatible", async () => {
     mocks.loadGlobalModulesRegistry.mockResolvedValue({ installed: {}, uninstalled: [] })
     mocks.installCatalogModule.mockResolvedValue({
       result: {
         success: false,
         moduleId: "amby.creative",
         error: "raw rust error /Users/alice/secret",
-        errorCode: "INVALID_SIGNATURE",
+        errorCode: "INCOMPATIBLE_VERSION",
       },
       targetVersion: "0.1.10",
     })
@@ -143,7 +143,11 @@ describe("Plugins settings in packaged desktop builds", () => {
     const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
     fireEvent.click(store.getByRole("button", { name: "Install" }))
 
-    expect(await store.findByText(installFailureText("INVALID_SIGNATURE"))).toBeTruthy()
+    expect(
+      await store.findByText(
+        "The plugin is incompatible with this version of Amby, so it was not installed. Update Amby or choose another version of the plugin.",
+      ),
+    ).toBeTruthy()
     expect(store.queryByText(/raw rust error/i)).toBeNull()
     expect(change).not.toHaveBeenCalled()
   })

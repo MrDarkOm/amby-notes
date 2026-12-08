@@ -428,8 +428,7 @@ export const fr = {
       toggleFailed: "Impossible de modifier l’état de l’extension. Réessayez.",
       removeFailed: "Impossible de supprimer l’extension. Réessayez.",
       presetMissingTitle: "Installation requise",
-      presetMissingDescription:
-        "Le préréglage « {{name}} » nécessite les extensions ou modules suivants.",
+      presetMissingDescription: "Le préréglage « {{name}} » nécessite les extensions suivantes.",
       presetInstallAction: "Tout installer",
       presetInstallProgress: "Installation ({{current}}/{{total}})…",
       addOwn: "Ajouter votre extension",
@@ -492,13 +491,13 @@ export const fr = {
         "Ce module n’a pas d’options supplémentaires. Utilisez le commutateur ci-dessus pour le gérer.",
       packages: {
         failures: {
-          CATALOG_ERROR: "Le module ou sa version précédente est introuvable. Rien n’a changé.",
+          CATALOG_ERROR: "L’extension ou sa version précédente est introuvable. Rien n’a changé.",
           INCOMPATIBLE_VERSION:
-            "Le module n’est pas compatible avec cette version d’Amby et n’a donc pas été installé. Mettez Amby à jour ou prenez une autre version du module.",
+            "L’extension n’est pas compatible avec cette version d’Amby et n’a donc pas été installée. Mettez Amby à jour ou choisissez une autre version de l’extension.",
           UNSATISFIED_DEPENDENCIES:
-            "Le module a besoin d’autres modules qui sont absents. Installez-les et réessayez ; rien n’a changé.",
+            "Cette extension nécessite d’autres extensions qui sont absentes ou incompatibles. Installez des versions compatibles, puis réessayez. Rien n’a changé.",
           PATH_TRAVERSAL:
-            "Le paquet contient des chemins non autorisés et n’a donc pas été installé. Vos notes et vos modules sont intacts.",
+            "Le paquet contient des chemins non autorisés et n’a donc pas été installé. Vos notes et vos extensions sont intactes.",
           CHECKSUM_MISMATCH:
             "Les fichiers du paquet sont endommagés (la somme de contrôle ne correspond pas). Rien n’a été installé ; téléchargez à nouveau le paquet.",
           INVALID_SIGNATURE:
@@ -506,11 +505,11 @@ export const fr = {
           STAGING_FAILED:
             "Le paquet n’a pas pu être récupéré ou vérifié. Vérifiez le fichier et la connexion, puis réessayez ; rien n’a changé.",
           PUBLISH_FAILED:
-            "Le paquet a été vérifié mais n’a pas pu être installé. La version précédente du module est conservée. Réessayez.",
+            "Le paquet a été vérifié mais n’a pas pu être installé. La version précédente de l’extension est conservée. Réessayez.",
           UNINSTALL_FAILED:
-            "Le module n’a pas pu être supprimé. Vos notes et les données du module sont intactes. Réessayez.",
+            "L’extension n’a pas pu être supprimée. Vos notes et les données de l’extension sont intactes. Réessayez.",
           INVALID_PACKAGE:
-            "Ce n’est pas un paquet de module Amby : le fichier ne contient aucune description de module. Rien n’a été installé.",
+            "Ce n’est pas un paquet d’extension Amby : le fichier ne contient aucune description d’extension. Rien n’a été installé.",
           NOT_FOR_AMBY:
             "Cette extension n’est pas conçue pour Amby (apiVersion manque dans manifest.json). Les extensions Obsidian sont incompatibles avec Amby. Rien n’a été installé.",
           RESERVED_ID:
@@ -526,7 +525,7 @@ export const fr = {
           VERSION_NOT_NEWER:
             "Cette version ou une version plus récente est déjà installée. Rien n’a changé.",
           general:
-            "L’action sur le module a échoué. Rien n’a changé. Réessayez ; si l’échec persiste, signalez le code : {{code}}.",
+            "L’action sur l’extension a échoué. Rien n’a changé. Réessayez ; si l’échec persiste, signalez le code : {{code}}.",
         },
       },
       tags: "Tags",
@@ -750,7 +749,7 @@ export const fr = {
       backupsHint:
         "Copies des coffres dans le dossier backups/ (supprimées automatiquement après 14 jours).",
       vaultsStay:
-        "Vos coffres, vos notes, vos pièces jointes, le dossier .amby de chaque coffre et les modules installés restent intacts.",
+        "Vos coffres, vos notes, vos pièces jointes, le dossier .amby de chaque coffre et les extensions installées restent intactes.",
       confirm: "Supprimer et redémarrer",
     },
     connectMcpClient: {
@@ -3880,7 +3879,7 @@ export const fr = {
       journalProblem:
         "Le journal d'une opération inachevée est illisible. Fermez et rouvrez le coffre, puis réessayez ; si cela ne suffit pas, contactez le support.",
       folderNotEmpty:
-        "Ce dossier n'est pas vide et n'est pas un atelier. Un atelier ne se mélange pas à d'autres fichiers : choisissez un autre dossier dans les réglages du module.",
+        "Ce dossier n'est pas vide et n'est pas un atelier. Un atelier ne se mélange pas à d'autres fichiers : choisissez un autre dossier dans les réglages de l’extension.",
       sectionNotFound: "La section est introuvable dans l'atelier.",
       cannotRemoveTextSection:
         "La section de texte de l'histoire ne peut pas être retirée de l'atelier.",

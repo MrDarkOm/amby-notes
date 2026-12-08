@@ -25,6 +25,7 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 ## 🧩 Plugins
 
 - **Plugin Store.** Install, enable and update compatible official plugins from Settings → Plugins. Existing installed packages are kept, and plugin updates and removal preserve vault files.
+- **Plugin wording.** Install, update and removal messages say “plugin” for store plugins, in every interface language.
 - **Workshop actions.** Presets that need the Workshop, including Writer, offer a download. Workshop pages can also offer Install or Enable when the plugin is unavailable.
 - **Workshop files.** With the plugin inactive, its folders and notes open as ordinary vault content. Its panels, tree icons and editor mentions return when the plugin is enabled.
 - **Community plugins.** “Add your own plugin” accepts Amby ZIP and package files or GitHub repositories. GitHub installs can check for updates, and installed community plugins are marked “Third-party.”
@@ -134,6 +135,8 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 - **Deleting notes.** Deleting an open note no longer asks about unsaved changes that are already saved.
 - **Shared vault access.** Commands wait briefly for another agent to finish using the vault.
 - **Windows display.** Sharper rendering on high-DPI screens, and the settings window comes back in front when Amby is restored.
+- **Plugin Store downloads.** Installing the Creative Workshop from the store works in packaged builds, including the 0.1.10 betas, and a missing release no longer shows as a version mismatch.
+- **Tabs.** The active tab joins the page below it without a visible seam.
 - **Long menus scroll.** Drop-down lists such as the interface language list scroll inside compact windows, so every option can be reached.
 
 ## 🔒 Security

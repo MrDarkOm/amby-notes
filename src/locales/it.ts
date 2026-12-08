@@ -420,7 +420,7 @@ export const it = {
       toggleFailed: "Impossibile cambiare lo stato del plugin. Riprova.",
       removeFailed: "Impossibile rimuovere il plugin. Riprova.",
       presetMissingTitle: "Installazione necessaria",
-      presetMissingDescription: "Il preset «{{name}}» richiede i seguenti plugin o moduli.",
+      presetMissingDescription: "Il preset «{{name}}» richiede i seguenti plugin.",
       presetInstallAction: "Installa tutto",
       presetInstallProgress: "Installazione ({{current}}/{{total}})…",
       addOwn: "Aggiungi un tuo plugin",
@@ -483,13 +483,13 @@ export const it = {
       packages: {
         failures: {
           CATALOG_ERROR:
-            "Il modulo o la sua versione precedente non è stato trovato. Non è cambiato nulla.",
+            "Il plugin o la sua versione precedente non è stato trovato. Non è cambiato nulla.",
           INCOMPATIBLE_VERSION:
-            "Il modulo non è compatibile con questa versione di Amby, quindi non è stato installato. Aggiorna Amby o scegli un'altra versione del modulo.",
+            "Il plugin non è compatibile con questa versione di Amby, quindi non è stato installato. Aggiorna Amby o scegli un'altra versione del plugin.",
           UNSATISFIED_DEPENDENCIES:
-            "Il modulo richiede altri moduli che mancano. Installali e riprova; non è cambiato nulla.",
+            "Questo plugin richiede altri plugin che mancano o non sono compatibili. Installa versioni compatibili e riprova. Non è cambiato nulla.",
           PATH_TRAVERSAL:
-            "Il pacchetto contiene percorsi non consentiti, quindi non è stato installato. Note e moduli non sono stati toccati.",
+            "Il pacchetto contiene percorsi non consentiti, quindi non è stato installato. Note e plugin non sono stati toccati.",
           CHECKSUM_MISMATCH:
             "I file del pacchetto sono danneggiati (il checksum non corrisponde). Non è stato installato nulla; scarica di nuovo il pacchetto.",
           INVALID_SIGNATURE:
@@ -497,11 +497,11 @@ export const it = {
           STAGING_FAILED:
             "Impossibile recuperare o controllare il pacchetto. Controlla il file e la connessione e riprova; non è cambiato nulla.",
           PUBLISH_FAILED:
-            "Il pacchetto è stato controllato ma non è stato possibile installarlo. Resta la versione precedente del modulo. Riprova.",
+            "Il pacchetto è stato controllato ma non è stato possibile installarlo. Resta la versione precedente del plugin. Riprova.",
           UNINSTALL_FAILED:
-            "Impossibile rimuovere il modulo. Le tue note e i dati del modulo sono intatti. Riprova.",
+            "Impossibile rimuovere il plugin. Le tue note e i dati del plugin sono intatti. Riprova.",
           INVALID_PACKAGE:
-            "Questo non è un pacchetto di moduli di Amby: nel file manca la descrizione di un modulo. Non è stato installato nulla.",
+            "Questo non è un pacchetto di un plugin di Amby: nel file manca la descrizione di un plugin. Non è stato installato nulla.",
           NOT_FOR_AMBY:
             "Questo plugin non è per Amby (apiVersion manca in manifest.json). I plugin di Obsidian non sono compatibili con Amby. Non è stato installato nulla.",
           RESERVED_ID:
@@ -517,7 +517,7 @@ export const it = {
           VERSION_NOT_NEWER:
             "Questa versione o una più recente è già installata. Non è cambiato nulla.",
           general:
-            "L'azione sul modulo non è riuscita. Non è cambiato nulla. Riprova; se fallisce di nuovo, segnala il codice: {{code}}.",
+            "L'azione sul plugin non è riuscita. Non è cambiato nulla. Riprova; se fallisce di nuovo, segnala il codice: {{code}}.",
         },
       },
       tags: "Tag",
@@ -740,7 +740,7 @@ export const it = {
       backupsHint:
         "Copie dei vault nella cartella backups/ (eliminate automaticamente dopo 14 giorni).",
       vaultsStay:
-        "I tuoi vault, le note, gli allegati, la cartella .amby di ciascun vault e i moduli installati restano intatti.",
+        "I tuoi vault, le note, gli allegati, la cartella .amby di ciascun vault e i plugin installati restano intatti.",
       confirm: "Elimina e riavvia",
     },
     connectMcpClient: {
@@ -3852,7 +3852,7 @@ export const it = {
       journalProblem:
         "Impossibile leggere il registro di un'operazione non terminata. Chiudi e riapri il vault, poi riprova; se non basta, contatta l'assistenza.",
       folderNotEmpty:
-        "Questa cartella non è vuota e non è un laboratorio. Un laboratorio non si mescola con altri file: scegli un'altra cartella nelle impostazioni del modulo.",
+        "Questa cartella non è vuota e non è un laboratorio. Un laboratorio non si mescola con altri file: scegli un'altra cartella nelle impostazioni del plugin.",
       sectionNotFound: "La sezione non è stata trovata nel laboratorio.",
       cannotRemoveTextSection:
         "La sezione di testo della storia non può essere rimossa dal laboratorio.",

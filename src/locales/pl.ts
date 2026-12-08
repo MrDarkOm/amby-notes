@@ -419,8 +419,7 @@ export const pl = {
       toggleFailed: "Nie udało się zmienić stanu wtyczki. Spróbuj ponownie.",
       removeFailed: "Nie udało się usunąć wtyczki. Spróbuj ponownie.",
       presetMissingTitle: "Wymagana instalacja",
-      presetMissingDescription:
-        "Ustawienie wstępne „{{name}}” wymaga następujących wtyczek lub modułów.",
+      presetMissingDescription: "Ustawienie wstępne „{{name}}” wymaga następujących wtyczek.",
       presetInstallAction: "Zainstaluj wszystko",
       presetInstallProgress: "Instalowanie ({{current}}/{{total}})…",
       addOwn: "Dodaj własną wtyczkę",
@@ -481,13 +480,13 @@ export const pl = {
       noSettings: "Ten moduł nie ma dodatkowych opcji. Zarządzaj nim przełącznikiem powyżej.",
       packages: {
         failures: {
-          CATALOG_ERROR: "Nie znaleziono modułu ani jego poprzedniej wersji. Nic się nie zmieniło.",
+          CATALOG_ERROR: "Nie znaleziono wtyczki ani jej poprzedniej wersji. Nic się nie zmieniło.",
           INCOMPATIBLE_VERSION:
-            "Moduł nie pasuje do tej wersji Amby, więc nie został zainstalowany. Zaktualizuj Amby lub wybierz inną wersję modułu.",
+            "Wtyczka nie jest zgodna z tą wersją Amby, więc nie została zainstalowana. Zaktualizuj Amby lub wybierz inną wersję wtyczki.",
           UNSATISFIED_DEPENDENCIES:
-            "Moduł wymaga innych modułów, których brakuje. Zainstaluj je i spróbuj ponownie; nic się nie zmieniło.",
+            "Ta wtyczka wymaga innych wtyczek, których brakuje lub które są niezgodne. Zainstaluj zgodne wersje i spróbuj ponownie. Nic się nie zmieniło.",
           PATH_TRAVERSAL:
-            "Pakiet zawiera niedozwolone ścieżki, więc nie został zainstalowany. Twoje notatki i moduły są nietknięte.",
+            "Pakiet zawiera niedozwolone ścieżki, więc nie został zainstalowany. Twoje notatki i wtyczki są nienaruszone.",
           CHECKSUM_MISMATCH:
             "Pliki pakietu są uszkodzone (suma kontrolna się nie zgadza). Nic nie zainstalowano; pobierz pakiet ponownie.",
           INVALID_SIGNATURE:
@@ -495,11 +494,11 @@ export const pl = {
           STAGING_FAILED:
             "Nie udało się pobrać lub sprawdzić pakietu. Sprawdź plik i połączenie, a następnie spróbuj ponownie; nic się nie zmieniło.",
           PUBLISH_FAILED:
-            "Pakiet został sprawdzony, ale nie udało się go zainstalować. Poprzednia wersja modułu pozostaje. Spróbuj ponownie.",
+            "Pakiet został sprawdzony, ale nie udało się go zainstalować. Poprzednia wersja wtyczki nadal jest zainstalowana. Spróbuj ponownie.",
           UNINSTALL_FAILED:
-            "Nie udało się usunąć modułu. Twoje notatki i dane modułu są nienaruszone. Spróbuj ponownie.",
+            "Nie udało się usunąć wtyczki. Twoje notatki i dane wtyczki są nienaruszone. Spróbuj ponownie.",
           INVALID_PACKAGE:
-            "To nie jest pakiet modułu Amby: w pliku brakuje opisu modułu. Nic nie zainstalowano.",
+            "To nie jest pakiet wtyczki Amby: w pliku brakuje opisu wtyczki. Nic nie zainstalowano.",
           NOT_FOR_AMBY:
             "Ta wtyczka nie jest przeznaczona dla Amby (brak apiVersion w manifest.json). Wtyczki Obsidian nie są zgodne z Amby. Niczego nie zainstalowano.",
           RESERVED_ID:
@@ -514,7 +513,7 @@ export const pl = {
             "Wtyczki zewnętrzne są wyłączone. Włącz je w ustawieniach wtyczek, aby z nich korzystać.",
           VERSION_NOT_NEWER: "Ta wersja lub nowsza jest już zainstalowana. Nic się nie zmieniło.",
           general:
-            "Akcja na module nie powiodła się. Nic się nie zmieniło. Spróbuj ponownie; jeśli znów się nie uda, zgłoś kod: {{code}}.",
+            "Nie udało się wykonać operacji na wtyczce. Nic się nie zmieniło. Spróbuj ponownie. Jeśli problem się powtórzy, podaj kod {{code}}.",
         },
       },
       tags: "Tagi",
@@ -732,7 +731,7 @@ export const pl = {
       backupsLabel: "Kopie zapasowe sprzed pierwszej synchronizacji",
       backupsHint: "Kopie sejfów w folderze backups/ (usuwane automatycznie po 14 dniach).",
       vaultsStay:
-        "Twoje sejfy, notatki, załączniki, folder .amby każdego sejfu i zainstalowane moduły pozostaną bez zmian.",
+        "Twoje sejfy, notatki, załączniki, folder .amby każdego sejfu i zainstalowane wtyczki pozostaną bez zmian.",
       confirm: "Usuń i uruchom ponownie",
     },
     connectMcpClient: {
@@ -3828,7 +3827,7 @@ export const pl = {
       journalProblem:
         "Nie można odczytać dziennika niedokończonej operacji. Zamknij i otwórz sejf ponownie, a potem spróbuj jeszcze raz; jeśli to nie pomoże, skontaktuj się z pomocą techniczną.",
       folderNotEmpty:
-        "Ten folder nie jest pusty i nie jest warsztatem. Warsztatu nie miesza się z innymi plikami: wybierz inny folder w ustawieniach modułu.",
+        "Ten folder nie jest pusty i nie jest warsztatem. Warsztatu nie miesza się z innymi plikami: wybierz inny folder w ustawieniach wtyczki.",
       sectionNotFound: "Nie znaleziono sekcji w warsztacie.",
       cannotRemoveTextSection: "Sekcji z tekstem historii nie można usunąć z warsztatu.",
       textNotConfigured:

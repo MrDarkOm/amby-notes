@@ -67,6 +67,41 @@ test("a note with footnotes opens in Live with footnotes as its own elements", a
   await expect(editor.getByText("Closing paragraph.")).toBeVisible()
 })
 
+test("the first active tab joins a newly opened page without a border or rounded corner", async ({
+  page,
+}) => {
+  await openInLive(page, "Links")
+  const tab = page.locator("header [data-active-tab]")
+  const card = page.locator("main .amby-workspace-surface:has(.ProseMirror)")
+  await expect(card).toHaveCSS("border-top-left-radius", "0px")
+  const tabBox = (await tab.boundingBox())!
+  const cardBox = (await card.boundingBox())!
+  expect(tabBox.x).toBe(cardBox.x)
+  expect(tabBox.y + tabBox.height).toBe(cardBox.y)
+
+  // Sample from the tab fill through the card's top border and inset highlight.
+  const strip = await page.screenshot({
+    clip: { x: Math.floor(tabBox.x + tabBox.width / 2), y: cardBox.y - 2, width: 1, height: 6 },
+  })
+  const colors = await page.evaluate(async (png) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${png}`
+    await image.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = image.naturalWidth
+    canvas.height = image.naturalHeight
+    const context = canvas.getContext("2d")!
+    context.drawImage(image, 0, 0)
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+    const colors = new Set<string>()
+    for (let offset = 0; offset < pixels.length; offset += 4) {
+      colors.add(pixels.slice(offset, offset + 4).join(","))
+    }
+    return [...colors]
+  }, strip.toString("base64"))
+  expect(colors).toHaveLength(1)
+})
+
 test("opening notes and saving nothing leaves every stored note byte-identical", async ({
   page,
 }) => {

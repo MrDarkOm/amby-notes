@@ -415,8 +415,7 @@ export const tr = {
       toggleFailed: "Eklenti durumu değiştirilemedi. Tekrar deneyin.",
       removeFailed: "Eklenti kaldırılamadı. Tekrar deneyin.",
       presetMissingTitle: "Kurulum gerekli",
-      presetMissingDescription:
-        "“{{name}}” ön ayarı aşağıdaki eklenti veya modülleri gerektiriyor.",
+      presetMissingDescription: "“{{name}}” ön ayarı için aşağıdaki eklentiler gerekiyor.",
       presetInstallAction: "Tümünü yükle",
       presetInstallProgress: "Yükleniyor ({{current}}/{{total}})…",
       addOwn: "Kendi eklentinizi ekleyin",
@@ -477,13 +476,13 @@ export const tr = {
       noSettings: "Bu modülün ek seçeneği yok. Yönetmek için yukarıdaki anahtarı kullanın.",
       packages: {
         failures: {
-          CATALOG_ERROR: "Modül veya önceki sürümü bulunamadı. Hiçbir şey değişmedi.",
+          CATALOG_ERROR: "Eklenti veya önceki sürümü bulunamadı. Hiçbir şey değişmedi.",
           INCOMPATIBLE_VERSION:
-            "Modül Amby'nin bu sürümüne uymuyor, bu yüzden yüklenmedi. Amby'yi güncelleyin veya modülün başka bir sürümünü alın.",
+            "Eklenti Amby'nin bu sürümüne uymuyor, bu yüzden yüklenmedi. Amby'yi güncelleyin veya eklentinin başka bir sürümünü alın.",
           UNSATISFIED_DEPENDENCIES:
-            "Modülün eksik olan başka modüllere ihtiyacı var. Onları yükleyip yeniden deneyin; hiçbir şey değişmedi.",
+            "Bu eklenti, yüklü olmayan veya uyumsuz başka eklentiler gerektiriyor. Uyumlu sürümleri yükleyip yeniden deneyin. Hiçbir şey değişmedi.",
           PATH_TRAVERSAL:
-            "Pakette izin verilmeyen yollar var, bu yüzden yüklenmedi. Notlarınıza ve modüllerinize dokunulmadı.",
+            "Pakette izin verilmeyen yollar var, bu yüzden yüklenmedi. Notlarınıza ve eklentilerinize dokunulmadı.",
           CHECKSUM_MISMATCH:
             "Paketin dosyaları hasarlı (sağlama toplamı uyuşmuyor). Hiçbir şey yüklenmedi; paketi yeniden indirin.",
           INVALID_SIGNATURE:
@@ -491,11 +490,11 @@ export const tr = {
           STAGING_FAILED:
             "Paket alınamadı veya denetlenemedi. Dosyayı ve bağlantıyı kontrol edip yeniden deneyin; hiçbir şey değişmedi.",
           PUBLISH_FAILED:
-            "Paket denetlendi ancak yüklenemedi. Modülün önceki sürümü kalır. Yeniden deneyin.",
+            "Paket denetlendi ancak yüklenemedi. Eklentinin önceki sürümü kalır. Yeniden deneyin.",
           UNINSTALL_FAILED:
-            "Modül kaldırılamadı. Notlarınız ve modülün verileri sağlam. Yeniden deneyin.",
+            "Eklenti kaldırılamadı. Notlarınız ve eklentinin verileri sağlam. Yeniden deneyin.",
           INVALID_PACKAGE:
-            "Bu bir Amby modül paketi değil: dosyada modül açıklaması yok. Hiçbir şey yüklenmedi.",
+            "Bu bir Amby eklenti paketi değil: dosyada eklenti açıklaması yok. Hiçbir şey yüklenmedi.",
           NOT_FOR_AMBY:
             "Bu eklenti Amby için yapılmamış (manifest.json içinde apiVersion eksik). Obsidian eklentileri Amby ile uyumlu değil. Hiçbir şey yüklenmedi.",
           RESERVED_ID:
@@ -510,7 +509,7 @@ export const tr = {
             "Üçüncü taraf eklentileri kapalı. Kullanmak için Eklentiler ayarlarından açın.",
           VERSION_NOT_NEWER: "Bu sürüm veya daha yenisi zaten yüklü. Hiçbir şey değişmedi.",
           general:
-            "Modül üzerindeki eylem başarısız oldu. Hiçbir şey değişmedi. Yeniden deneyin; yine olursa şu kodu bildirin: {{code}}.",
+            "Eklenti üzerindeki eylem başarısız oldu. Hiçbir şey değişmedi. Yeniden deneyin; yine olursa şu kodu bildirin: {{code}}.",
         },
       },
       tags: "Etiketler",
@@ -725,7 +724,7 @@ export const tr = {
       backupsLabel: "İlk eşitlemeden önceki yedekler",
       backupsHint: "backups/ klasöründeki kasa kopyaları (14 gün sonra otomatik olarak silinir).",
       vaultsStay:
-        "Kasalarınız, notlarınız, ekleriniz, her kasanın .amby klasörü ve yüklü modüller olduğu gibi kalır.",
+        "Kasalarınız, notlarınız, ekleriniz, her kasanın .amby klasörü ve yüklü eklentiler olduğu gibi kalır.",
       confirm: "Sil ve yeniden başlat",
     },
     connectMcpClient: {
@@ -3781,7 +3780,7 @@ export const tr = {
       journalProblem:
         "Tamamlanmamış bir işlemin günlüğü okunamıyor. Kasayı kapatıp yeniden açın, ardından yeniden deneyin; yardımcı olmazsa destekle iletişime geçin.",
       folderNotEmpty:
-        "Bu klasör boş değil ve bir atölye değil. Atölye başka dosyalarla karıştırılmaz: modül ayarlarından başka bir klasör seçin.",
+        "Bu klasör boş değil ve bir atölye değil. Atölye başka dosyalarla karıştırılmaz: eklenti ayarlarından başka bir klasör seçin.",
       sectionNotFound: "Bölüm atölyede bulunamadı.",
       cannotRemoveTextSection: "Hikâyenin metin bölümü atölyeden kaldırılamaz.",
       textNotConfigured: "Hikâyede metin ayarlanmamış: düzeyler ve biçimler oluşturulmadı.",
