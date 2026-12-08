@@ -9,9 +9,10 @@ mod dictation;
 mod keychain_access;
 pub mod logging;
 mod mcp_clients;
-pub mod package_manager;
+mod package_manager;
 mod page_info;
 mod path_grants;
+pub mod plugin_development;
 mod plugin_zip;
 mod shadow_check;
 mod start_over;
@@ -407,6 +408,12 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::modules::install_community_plugin_file,
             commands::modules::install_community_plugin_from_github,
             commands::modules::read_community_module,
+            commands::modules::pick_development_plugin,
+            commands::modules::connect_development_plugin,
+            commands::modules::list_development_plugins,
+            commands::modules::disconnect_development_plugin,
+            commands::modules::reload_development_plugin,
+            commands::modules::read_development_plugin,
             commands::modules::fetch_plugin_registry,
             commands::modules::fetch_community_plugin_registry,
             commands::modules::fetch_plugin_manifest,
@@ -452,6 +459,7 @@ pub fn run() {
     let result = result
         .manage(vault_context::VaultContext::new())
         .manage(WatcherState::new())
+        .manage(plugin_development::DevelopmentPluginState::default())
         .manage(path_grants::PathGrants::default())
         .manage(cli_open::PendingCliOpens::default())
         .manage(ai::AiStreamState::default())
@@ -486,6 +494,7 @@ pub fn run() {
             }
 
             manage_profile_services(app)?;
+            plugin_development::refresh_watchers(app.handle());
 
             cli_structural::start(app.handle());
 

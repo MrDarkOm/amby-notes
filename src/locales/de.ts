@@ -451,6 +451,22 @@ export const de = {
         "Amby lädt manifest.json, main.js und gegebenenfalls styles.css aus der neuesten kompatiblen Version herunter.",
       checkAndInstall: "Installieren",
       checking: "Wird geprüft…",
+      developerMode: "Entwicklermodus",
+      loadDevelopmentFolder: "Plugin-Ordner laden…",
+      developmentBadge: "Entwicklung",
+      reloadDevelopment: "Neu laden",
+      disconnectDevelopment: "Trennen",
+      developmentOverridesInstalled:
+        "Dieser Ordner hat Vorrang vor dem installierten Plugin. Trenne ihn, um wieder die installierte Version zu verwenden.",
+      developmentFolderFailed:
+        "Der Plugin-Ordner konnte nicht geladen werden. Prüfe das Manifest und die Build-Dateien und wähle den Ordner erneut aus.",
+      developmentAlreadyConnected:
+        "Dieser Ordner oder ein Plugin mit dieser ID ist bereits verbunden. Trenne die bestehende Verbindung zuerst.",
+      developmentListFailed:
+        "Die verbundenen Plugin-Ordner konnten nicht gelesen werden. Öffne diese Seite erneut.",
+      developmentReloadFailed: "Das Plugin konnte nicht neu geladen werden. Versuche es erneut.",
+      developmentDisconnectFailed:
+        "Der Plugin-Ordner konnte nicht getrennt werden. Versuche es erneut.",
       thirdPartyBadge: "Drittanbieter",
       thirdPartySwitch: "Drittanbieter-Plugins",
       thirdPartySwitchHint:
@@ -2133,6 +2149,8 @@ export const de = {
         title: "Der alte Schlüssel ist im Schlüsselbund geblieben",
         line: "Die Verbindung ist gelöscht; den Schlüssel können Sie von Hand aus dem Schlüsselbund entfernen.",
       },
+      pluginDevelopmentFailedLine:
+        "Deine Dateien sind unverändert. Erstelle das Plugin neu oder lade es in den Plugin-Einstellungen erneut.",
       pluginFailed: {
         title: "Plugin „{{name}}“ konnte nicht geladen werden",
         line: "Ihre Dateien sind unverändert. Versuchen Sie, das Plugin unter Einstellungen → Plugins neu zu installieren.",

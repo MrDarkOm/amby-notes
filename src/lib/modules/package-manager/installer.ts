@@ -217,13 +217,7 @@ export async function publishStagedPackage(
   try {
     const { moduleHost } = await import("../host/module-host")
     moduleHost.quarantine.releaseFromQuarantine(canonicalId)
-    if (moduleHost.isModuleActive(canonicalId)) {
-      const currentVault = moduleHost.getCurrentVault()
-      await moduleHost.disposeModule(canonicalId)
-      await moduleHost.activateModule(canonicalId, currentVault)
-    } else {
-      await moduleHost.loadInstalledModule(canonicalId)
-    }
+    await moduleHost.refreshInstalledModule(canonicalId, { preload: true })
   } catch (err) {
     console.error(`Failed to refresh moduleHost for ${canonicalId}:`, err)
   }
@@ -294,14 +288,7 @@ export async function rollbackModule(moduleId: string): Promise<InstallResult> {
 
     try {
       const { moduleHost } = await import("../host/module-host")
-      if (moduleHost.isModuleActive(canonicalId)) {
-        const currentVault = moduleHost.getCurrentVault()
-        await moduleHost.disposeModule(canonicalId)
-        await moduleHost.activateModule(canonicalId, currentVault)
-      } else {
-        await moduleHost.disposeModule(canonicalId)
-        await moduleHost.loadInstalledModule(canonicalId)
-      }
+      await moduleHost.refreshInstalledModule(canonicalId, { preload: true, disposeInactive: true })
     } catch (err) {
       console.error(`Failed to reload moduleHost after rollback of ${canonicalId}:`, err)
     }
@@ -338,14 +325,7 @@ export async function rollbackModule(moduleId: string): Promise<InstallResult> {
 
   try {
     const { moduleHost } = await import("../host/module-host")
-    if (moduleHost.isModuleActive(canonicalId)) {
-      const currentVault = moduleHost.getCurrentVault()
-      await moduleHost.disposeModule(canonicalId)
-      await moduleHost.activateModule(canonicalId, currentVault)
-    } else {
-      await moduleHost.disposeModule(canonicalId)
-      await moduleHost.loadInstalledModule(canonicalId)
-    }
+    await moduleHost.refreshInstalledModule(canonicalId, { preload: true, disposeInactive: true })
   } catch (err) {
     console.error(`Failed to reload moduleHost after rollback of ${canonicalId}:`, err)
   }
@@ -392,7 +372,7 @@ export async function uninstallModule(
 
   try {
     const { moduleHost } = await import("../host/module-host")
-    await moduleHost.disposeModule(canonicalId)
+    await moduleHost.disposeInstalledModule(canonicalId)
   } catch (err) {
     console.error(`Failed to dispose moduleHost after uninstall of ${canonicalId}:`, err)
   }

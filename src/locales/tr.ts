@@ -439,6 +439,21 @@ export const tr = {
         "Amby, en yeni uyumlu sürümden manifest.json, main.js ve varsa styles.css dosyalarını indirir.",
       checkAndInstall: "Yükle",
       checking: "Kontrol ediliyor…",
+      developerMode: "Geliştirici modu",
+      loadDevelopmentFolder: "Eklenti klasörünü yükle…",
+      developmentBadge: "Geliştirme",
+      reloadDevelopment: "Yeniden yükle",
+      disconnectDevelopment: "Bağlantıyı kes",
+      developmentOverridesInstalled:
+        "Bu klasör, kurulu eklentiden önce kullanılır. Kurulu sürüme dönmek için klasörün bağlantısını kesin.",
+      developmentFolderFailed:
+        "Eklenti klasörü yüklenemedi. Bildirimi ve derleme dosyalarını kontrol edip klasörü yeniden seçin.",
+      developmentAlreadyConnected:
+        "Bu klasör veya bu kimliğe sahip bir eklenti zaten bağlı. Yeniden bağlamadan önce bağlantıyı kesin.",
+      developmentListFailed:
+        "Bağlı eklenti klasörleri okunamadı. Yeniden denemek için bu sayfayı tekrar açın.",
+      developmentReloadFailed: "Eklenti yeniden yüklenemedi. Tekrar deneyin.",
+      developmentDisconnectFailed: "Eklenti klasörünün bağlantısı kesilemedi. Tekrar deneyin.",
       thirdPartyBadge: "Üçüncü taraf",
       thirdPartySwitch: "Üçüncü taraf eklentileri",
       thirdPartySwitchHint:
@@ -2068,6 +2083,8 @@ export const tr = {
         title: "Eski anahtar anahtarlıkta kaldı",
         line: "Bağlantı silindi; anahtarı anahtarlıktan elle kaldırabilirsiniz.",
       },
+      pluginDevelopmentFailedLine:
+        "Dosyalarınız değişmedi. Eklentiyi yeniden derleyin veya eklenti ayarlarından yeniden yükleyin.",
       pluginFailed: {
         title: "“{{name}}” eklentisi yüklenemedi",
         line: "Dosyalarınız değişmedi. Ayarlar → Eklentiler bölümünden eklentiyi yeniden yüklemeyi deneyin.",

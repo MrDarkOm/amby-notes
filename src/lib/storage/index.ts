@@ -939,3 +939,16 @@ export const resolveAiChatRepository = () => createAiChatRepository(isTauri())
 
 /** Consume a native command-line request in the desktop main window. */
 export const takeCliOpen = () => commands.takeCliOpen()
+
+export {
+  DevelopmentPluginError,
+  developmentPluginsSupported,
+  pickDevelopmentPlugin,
+  listDevelopmentPlugins,
+  connectDevelopmentPlugin,
+  reloadDevelopmentPlugin,
+  disconnectDevelopmentPlugin,
+  readDevelopmentPlugin,
+  onDevelopmentPluginsChanged,
+  type DevelopmentPlugin,
+} from "./development-plugin-repository"

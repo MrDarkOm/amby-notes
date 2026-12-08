@@ -435,6 +435,12 @@ export const commands = {
 	installCommunityPluginFile: (path: string, options?: InvokeOptions) => typedError<CommunityInstallResult, PluginPackageError>(__TAURI_INVOKE("install_community_plugin_file", { path }, options)),
 	installCommunityPluginFromGithub: (repo: string, version: string, options?: InvokeOptions) => typedError<CommunityInstallResult, PluginPackageError>(__TAURI_INVOKE("install_community_plugin_from_github", { repo, version }, options)),
 	readCommunityModule: (moduleId: string, options?: InvokeOptions) => typedError<VerifiedCommunityModuleBundle, PluginPackageError>(__TAURI_INVOKE("read_community_module", { moduleId }, options)),
+	pickDevelopmentPlugin: (options?: InvokeOptions) => typedError<DevelopmentPluginSelection | null, PluginPackageError>(__TAURI_INVOKE("pick_development_plugin", undefined, options)),
+	connectDevelopmentPlugin: (token: string, options?: InvokeOptions) => typedError<null, PluginPackageError>(__TAURI_INVOKE("connect_development_plugin", { token }, options)),
+	listDevelopmentPlugins: (options?: InvokeOptions) => typedError<DevelopmentPluginSnapshot, PluginPackageError>(__TAURI_INVOKE("list_development_plugins", undefined, options)),
+	disconnectDevelopmentPlugin: (id: string, options?: InvokeOptions) => typedError<null, PluginPackageError>(__TAURI_INVOKE("disconnect_development_plugin", { id }, options)),
+	reloadDevelopmentPlugin: (id: string, options?: InvokeOptions) => typedError<null, PluginPackageError>(__TAURI_INVOKE("reload_development_plugin", { id }, options)),
+	readDevelopmentPlugin: (id: string, options?: InvokeOptions) => typedError<VerifiedCommunityModuleBundle, PluginPackageError>(__TAURI_INVOKE("read_development_plugin", { id }, options)),
 	fetchPluginRegistry: (options?: InvokeOptions) => typedError<PluginRegistryEntry[], string>(__TAURI_INVOKE("fetch_plugin_registry", undefined, options)),
 	fetchCommunityPluginRegistry: (options?: InvokeOptions) => typedError<PluginRegistryEntry[], string>(__TAURI_INVOKE("fetch_community_plugin_registry", undefined, options)),
 	fetchPluginManifest: (repo: string, options?: InvokeOptions) => typedError<PluginRepoManifest, string>(__TAURI_INVOKE("fetch_plugin_manifest", { repo }, options)),
@@ -1559,6 +1565,23 @@ export type DeletedOnServer = {
 	 *  file has no row of its own.
 	 */
 	trashOnServer?: TrashOnServer[],
+};
+
+export type DevelopmentPlugin = {
+	id: string,
+	path: string,
+	name: string,
+	author: string,
+};
+
+export type DevelopmentPluginSelection = {
+	plugin: DevelopmentPlugin,
+	token: string,
+};
+
+export type DevelopmentPluginSnapshot = {
+	enabled: boolean,
+	plugins: DevelopmentPlugin[],
 };
 
 /**  A device in the list (П19, Ф34). */

@@ -22,10 +22,23 @@
     "tailwind-preset.d.mts",
     "build-tailwind.mjs",
     "build-tailwind.d.mts",
-    "README.md"
+    "README.md",
+    "cli.mjs",
+    "shared-module-imports.mjs"
   ],
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
+  },
+  "bin": {
+    "amby-plugin": "./cli.mjs"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^6.0.5",
+    "autoprefixer": "^10.5.0",
+    "postcss": "^8.5.13",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~6.0.3",
+    "vite": "^8.2.0"
   }
 }

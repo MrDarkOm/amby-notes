@@ -443,6 +443,21 @@ export const pl = {
         "Amby pobiera manifest.json, main.js i opcjonalny styles.css z najnowszego zgodnego wydania.",
       checkAndInstall: "Zainstaluj",
       checking: "Sprawdzanie…",
+      developerMode: "Tryb deweloperski",
+      loadDevelopmentFolder: "Wczytaj folder wtyczki…",
+      developmentBadge: "Wersja deweloperska",
+      reloadDevelopment: "Wczytaj ponownie",
+      disconnectDevelopment: "Odłącz",
+      developmentOverridesInstalled:
+        "Ten folder ma pierwszeństwo przed zainstalowaną wtyczką. Odłącz go, aby wrócić do zainstalowanej wersji.",
+      developmentFolderFailed:
+        "Nie udało się wczytać folderu wtyczki. Sprawdź manifest i pliki wynikowe, a potem wybierz folder ponownie.",
+      developmentAlreadyConnected:
+        "Ten folder lub wtyczka o tym identyfikatorze jest już podłączona. Odłącz ją przed ponownym podłączeniem.",
+      developmentListFailed:
+        "Nie udało się odczytać podłączonych folderów wtyczek. Otwórz ponownie tę stronę.",
+      developmentReloadFailed: "Nie udało się ponownie wczytać wtyczki. Spróbuj jeszcze raz.",
+      developmentDisconnectFailed: "Nie udało się odłączyć folderu wtyczki. Spróbuj jeszcze raz.",
       thirdPartyBadge: "Zewnętrzna",
       thirdPartySwitch: "Wtyczki zewnętrzne",
       thirdPartySwitchHint:
@@ -2105,6 +2120,8 @@ export const pl = {
         title: "Stary klucz został w pęku kluczy",
         line: "Połączenie zostało usunięte; klucz możesz usunąć z pęku kluczy ręcznie.",
       },
+      pluginDevelopmentFailedLine:
+        "Twoje pliki są nienaruszone. Zbuduj wtyczkę ponownie lub wczytaj ją jeszcze raz w ustawieniach wtyczek.",
       pluginFailed: {
         title: "Nie udało się wczytać wtyczki „{{name}}”",
         line: "Twoje pliki są bez zmian. Spróbuj ponownie zainstalować wtyczkę w sekcji Ustawienia → Wtyczki.",
