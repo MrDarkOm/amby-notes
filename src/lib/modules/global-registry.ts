@@ -200,12 +200,17 @@ export async function isModuleInstalled(id: string): Promise<boolean> {
   const canonicalId = toCanonicalModuleId(id)
   if (isBuiltinModuleId(canonicalId)) return true
   const registry = await loadGlobalModulesRegistry()
-  return isInstalledModuleReadyEntry(canonicalId, registry.installed[canonicalId])
+  if (isInstalledModuleReadyEntry(canonicalId, registry.installed[canonicalId])) return true
+  const { listDevCommunityPlugins } = await import("./host/dev-plugin-sources")
+  return (await listDevCommunityPlugins()).some((plugin) => plugin.id === canonicalId)
 }
 
 export async function getInstalledModuleIds(): Promise<Set<string>> {
   const registry = await loadGlobalModulesRegistry()
-  return getReadyInstalledModuleIds(registry)
+  const ready = getReadyInstalledModuleIds(registry)
+  const { listDevCommunityPlugins } = await import("./host/dev-plugin-sources")
+  for (const { id } of await listDevCommunityPlugins()) ready.add(id)
+  return ready
 }
 
 export async function getPluginIdsNeedingDownload(): Promise<Set<string>> {

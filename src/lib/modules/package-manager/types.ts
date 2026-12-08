@@ -1,4 +1,4 @@
-import type { ModuleKind, ModulePermission } from "../types"
+import type { ModuleKind, ModulePermission } from "../types.ts"
 
 export const PACKAGE_FORMAT_VERSION = 1
 

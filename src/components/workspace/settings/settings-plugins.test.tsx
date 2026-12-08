@@ -4,8 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { ConfirmDialogHost } from "@/components/confirm-dialog-host"
 import i18n from "@/lib/i18n"
-import { installBundledPlugin, isModuleInstalled } from "@/lib/modules/global-registry"
+import {
+  getInstalledModuleIds,
+  installBundledPlugin,
+  isModuleInstalled,
+  loadGlobalModulesRegistry,
+} from "@/lib/modules/global-registry"
+import * as devPluginSources from "@/lib/modules/host/dev-plugin-sources"
 import { moduleHost } from "@/lib/modules/host/module-host"
+import { useSettingsStore } from "../use-settings-store"
 import { PluginsTab } from "./settings-plugins"
 
 function renderTab(initial: string[] = []) {
@@ -43,6 +50,32 @@ afterEach(() => {
 })
 
 describe("Plugins settings", () => {
+  it("offers a local checkout without creating a package installation", async () => {
+    const prefs = useSettingsStore.getState().prefs
+    vi.spyOn(devPluginSources, "listDevCommunityPlugins").mockResolvedValue([
+      { id: "sample.checkout", name: "Local plugin", version: "1.0.0" },
+    ])
+    const load = vi.spyOn(moduleHost, "loadInstalledModule").mockResolvedValue(null)
+    const change = renderTab()
+    try {
+      const toggle = await screen.findByRole<HTMLButtonElement>("switch", { name: "Local plugin" })
+      expect(toggle.disabled).toBe(true)
+      expect(load).not.toHaveBeenCalled()
+      expect(screen.queryByRole("button", { name: "Remove" })).toBeNull()
+      expect(await isModuleInstalled("sample.checkout")).toBe(true)
+      expect(await getInstalledModuleIds()).toContain("sample.checkout")
+      expect((await loadGlobalModulesRegistry()).installed["sample.checkout"]).toBeUndefined()
+
+      fireEvent.click(screen.getByRole("switch", { name: "Third-party plugins" }))
+      await waitFor(() => expect(toggle.disabled).toBe(false))
+      fireEvent.click(toggle)
+      expect(change).toHaveBeenCalledWith("sample.checkout", true)
+      await waitFor(() => expect(load).toHaveBeenCalledWith("sample.checkout"))
+    } finally {
+      useSettingsStore.setState({ prefs })
+    }
+  })
+
   it("lists the installed Workshop and switches it on and off", async () => {
     vi.spyOn(moduleHost, "loadInstalledModule").mockResolvedValue({
       manifest: {

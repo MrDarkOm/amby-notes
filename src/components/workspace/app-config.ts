@@ -928,11 +928,10 @@ export async function loadWorkspaceConfig(): Promise<WorkspaceConfig> {
         const starterPlugins = baseConfig.enabledModules
           .map(toCanonicalModuleId)
           .filter((id) => Boolean(findModule(id)?.plugin))
-        if (starterPlugins.includes("amby.creative")) {
-          const { loadDevCreativeModuleDefinition } =
-            await import("@/lib/modules/host/dev-creative-source")
-          if (await loadDevCreativeModuleDefinition()) {
-            await installBundledPlugin("amby.creative")
+        if (starterPlugins.length) {
+          const { loadDevPluginSource } = await import("@/lib/modules/host/dev-plugin-sources")
+          for (const id of starterPlugins) {
+            if (await loadDevPluginSource(id)) await installBundledPlugin(id)
           }
         }
       }
