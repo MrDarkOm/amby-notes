@@ -25,6 +25,7 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 ## 🧩 Plugins
 
 - **Plugin Store.** Install, enable and update compatible official plugins from Settings → Plugins. Existing installed packages are kept, and plugin updates and removal preserve vault files.
+- **Store installs in released builds.** Official plugins from the store install and start in packaged builds: an empty upper version bound no longer reads as incompatible, and signature checks work inside the app window.
 - **Plugin wording.** Install, update and removal messages say “plugin” for store plugins, in every interface language.
 - **Workshop actions.** Presets that need the Workshop, including Writer, offer a download. Workshop pages can also offer Install or Enable when the plugin is unavailable.
 - **Workshop files.** With the plugin inactive, its folders and notes open as ordinary vault content. Its panels, tree icons and editor mentions return when the plugin is enabled.
