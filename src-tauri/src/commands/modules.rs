@@ -166,3 +166,81 @@ pub fn verify_module_signature(
     let msg_bytes = package_manager::hex_decode(&message_hex)?;
     package_manager::verify_ed25519(&public_key_hex, &msg_bytes, &signature_str)
 }
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pick_development_plugin(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+) -> Result<Option<crate::plugin_development::DevelopmentPluginSelection>, PluginPackageError> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let picker_error = |detail: String| PluginPackageError::new("INVALID_ARCHIVE", detail);
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().pick_folder(move |path| {
+        let _ = tx.send(path);
+    });
+    let Some(path) = rx.await.map_err(|error| picker_error(error.to_string()))? else {
+        return Ok(None);
+    };
+    let path = path
+        .into_path()
+        .map_err(|error| picker_error(error.to_string()))?;
+    let label = window.label().to_owned();
+    tauri::async_runtime::spawn_blocking(move || crate::plugin_development::pick(&app, label, path))
+        .await
+        .map_err(|error| picker_error(error.to_string()))?
+        .map(Some)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn connect_development_plugin(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    token: String,
+) -> Result<(), PluginPackageError> {
+    let label = window.label().to_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::plugin_development::connect(&app, &label, &token)
+    })
+    .await
+    .map_err(|error| PluginPackageError::new("STAGING_FAILED", error.to_string()))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn list_development_plugins(
+    app: tauri::AppHandle,
+) -> Result<crate::plugin_development::DevelopmentPluginSnapshot, PluginPackageError> {
+    crate::plugin_development::snapshot(&app)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn disconnect_development_plugin(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<(), PluginPackageError> {
+    crate::plugin_development::disconnect(&app, &id)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn reload_development_plugin(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<(), PluginPackageError> {
+    crate::plugin_development::reload(&app, id)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn read_development_plugin(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<VerifiedCommunityModuleBundle, PluginPackageError> {
+    tauri::async_runtime::spawn_blocking(move || crate::plugin_development::read(&app, &id))
+        .await
+        .map_err(|error| PluginPackageError::new("STAGING_FAILED", error.to_string()))?
+}

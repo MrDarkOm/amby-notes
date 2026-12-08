@@ -94,6 +94,17 @@ fn vault_meta_root(context: &VaultContext) -> Result<PathBuf, String> {
     Ok(root)
 }
 
+/// Read plugin opt-ins from persisted global settings, failing closed.
+pub(crate) fn plugin_pref(root: &Path, key: &str) -> bool {
+    let Ok(raw) = fs::read_to_string(root.join("settings.json")) else {
+        return false;
+    };
+    serde_json::from_str::<serde_json::Value>(raw.trim_start_matches('\u{feff}'))
+        .ok()
+        .and_then(|value| value.get("prefs")?.get(key)?.as_bool())
+        == Some(true)
+}
+
 /// Names the renderer may use in the app-data area. Everything else there (the
 /// sign-in files of Codex and Claude, for one) is out of reach of these commands.
 /// Keep in step with the constants in `app-config.ts`, `modules/types.ts`,
@@ -106,6 +117,7 @@ const APP_DATA_FILES: &[&str] = &[
     "module-catalog.json",
     "plugin-registry-cache.json",
     "plugin-community-registry-cache.json",
+    crate::plugin_development::LIST_FILE,
 ];
 
 /// Names the renderer may use inside `.amby/` (`app-config.ts`, `graph-layout-store.ts`,
@@ -203,14 +215,20 @@ pub fn read_app_data(app: tauri::AppHandle, rel: String) -> Result<Option<String
 #[tauri::command]
 #[specta::specta]
 pub fn write_app_data(app: tauri::AppHandle, rel: String, contents: String) -> Result<(), String> {
-    refuse_unknown(app_data_name_allowed(&rel))?;
-    let _guard = lock_app_data_writes()?;
+    // A renderer may read the development list, but only picker-backed commands can write it.
+    refuse_unknown(app_data_name_allowed(&rel) && rel != crate::plugin_development::LIST_FILE)?;
+    let guard = lock_app_data_writes()?;
     let root = app_root(&app)?;
     let path = paths::confine_rel(&root, &rel)?;
     if let Some(file) = ai_file(&root, &path)? {
         guard_ai_version(&path, &contents, file)?;
     }
-    write_all(&path, &contents)
+    write_all(&path, &contents)?;
+    drop(guard);
+    if rel == "settings.json" {
+        crate::plugin_development::refresh_watchers(&app);
+    }
+    Ok(())
 }
 
 /// Compare and publish while holding the same lock as all app-data writers.
@@ -222,8 +240,9 @@ pub fn compare_write_app_data(
     expected: Option<String>,
     contents: String,
 ) -> Result<bool, String> {
-    refuse_unknown(app_data_name_allowed(&rel))?;
-    let _guard = lock_app_data_writes()?;
+    // A renderer may read the development list, but only picker-backed commands can write it.
+    refuse_unknown(app_data_name_allowed(&rel) && rel != crate::plugin_development::LIST_FILE)?;
+    let guard = lock_app_data_writes()?;
     let root = app_root(&app)?;
     let path = paths::confine_rel(&root, &rel)?;
     if read_opt(&path)? != expected {
@@ -233,6 +252,10 @@ pub fn compare_write_app_data(
         guard_ai_version(&path, &contents, file)?;
     }
     write_all(&path, &contents)?;
+    drop(guard);
+    if rel == "settings.json" {
+        crate::plugin_development::refresh_watchers(&app);
+    }
     Ok(true)
 }
 
@@ -527,6 +550,8 @@ mod tests {
             "module-catalog.json",
             "plugin-registry-cache.json",
             "plugin-registry-cache.json.corrupt-1700000000000.json",
+            "plugin-development.json",
+            "plugin-development.json.corrupt-1700000000000.json",
             "plugin-community-registry-cache.json",
             "plugin-community-registry-cache.json.corrupt-1700000000000.json",
             "settings.json.corrupt-1700000000000.json",

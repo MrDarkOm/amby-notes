@@ -31,14 +31,13 @@ pub const TRUSTED_OFFICIAL_RENDERER_MODULES: &[&str] = &["amby.creative"];
 /// `src/lib/modules/package-manager/validator.ts`.
 pub const PLUGIN_API_VERSION: u32 = 1;
 
-/// Official plugin registry GitHub repository (`owner/name`) and fixed HTTPS URLs.
-pub const PLUGIN_REGISTRY_REPO: &str = "MrDarkOm/AmbyNotes-Plugins";
+/// Fixed HTTPS URLs for the official and community plugin registries.
 pub const PLUGIN_REGISTRY_URL: &str =
     "https://raw.githubusercontent.com/MrDarkOm/AmbyNotes-Plugins/HEAD/plugins.json";
 pub const PLUGIN_COMMUNITY_REGISTRY_URL: &str =
     "https://raw.githubusercontent.com/MrDarkOm/AmbyNotes-Plugins/HEAD/community-plugins.json";
 const MAX_REGISTRY_BYTES: usize = 2 * 1024 * 1024;
-const MAX_PLUGIN_META_BYTES: usize = 512 * 1024;
+pub(crate) const MAX_PLUGIN_META_BYTES: usize = 512 * 1024;
 const METADATA_FETCH_TIMEOUT_SECS: u64 = 15;
 const METADATA_CONNECT_TIMEOUT_SECS: u64 = 10;
 const METADATA_TOO_LARGE: &str = "Plugin metadata response exceeds maximum allowed size";
@@ -736,7 +735,8 @@ fn ensure_package_kind_allowed(manifest: &ModuleManifest) -> Result<(), String> 
     Ok(())
 }
 
-pub fn verify_manifest_signature(manifest: &ModuleManifest) -> Result<bool, String> {
+#[cfg(test)]
+fn verify_manifest_signature(manifest: &ModuleManifest) -> Result<bool, String> {
     verify_manifest_signature_with(
         manifest,
         OFFICIAL_ED25519_KEY_ID,
@@ -908,7 +908,7 @@ pub struct RawPackagePayload {
     pub files: BTreeMap<String, String>,
 }
 
-const MAX_PACKAGE_BYTES: usize = 50 * 1024 * 1024;
+pub(crate) const MAX_PACKAGE_BYTES: usize = 50 * 1024 * 1024;
 const PACKAGE_TOO_LARGE: &str = "Package archive exceeds maximum allowed size (50MB)";
 
 /// A source of body chunks; a seam so the size limit is testable without a network.
@@ -2254,56 +2254,56 @@ fn build_community_package_from_obsidian_files(
     })
 }
 
+#[derive(serde::Deserialize)]
+struct LooseSignature {
+    #[serde(default, rename = "keyId")]
+    key_id: String,
+    #[serde(default)]
+    sig: String,
+}
+
+#[derive(serde::Deserialize)]
+struct LooseAmbyPkgManifest {
+    #[serde(rename = "formatVersion")]
+    format_version: u32,
+    id: String,
+    name: String,
+    version: String,
+    #[serde(default)]
+    publisher: Option<String>,
+    #[serde(default)]
+    author: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default, rename = "authorUrl")]
+    author_url: Option<String>,
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default, rename = "apiVersion")]
+    api_version: Option<u32>,
+    #[serde(rename = "minAppVersion")]
+    min_app_version: String,
+    #[serde(default, rename = "maxAppVersion")]
+    max_app_version: Option<String>,
+    entry: String,
+    #[serde(default)]
+    style: Option<String>,
+    #[serde(default)]
+    permissions: Vec<String>,
+    #[serde(default)]
+    checksums: BTreeMap<String, String>,
+    #[serde(default)]
+    signature: Option<LooseSignature>,
+    #[serde(default)]
+    dependencies: Option<BTreeMap<String, String>>,
+}
+
 fn parse_amby_pkg_for_community_or_official(
     bytes: &[u8],
     app_version: &str,
     trusted_key_id: &str,
     trusted_public_key_hex: &str,
 ) -> Result<PreparedPluginPackage, PluginPackageError> {
-    #[derive(serde::Deserialize)]
-    struct LooseSignature {
-        #[serde(default, rename = "keyId")]
-        key_id: String,
-        #[serde(default)]
-        sig: String,
-    }
-
-    #[derive(serde::Deserialize)]
-    struct LooseAmbyPkgManifest {
-        #[serde(rename = "formatVersion")]
-        format_version: u32,
-        id: String,
-        name: String,
-        version: String,
-        #[serde(default)]
-        publisher: Option<String>,
-        #[serde(default)]
-        author: Option<String>,
-        #[serde(default)]
-        description: Option<String>,
-        #[serde(default, rename = "authorUrl")]
-        author_url: Option<String>,
-        #[serde(default)]
-        kind: Option<String>,
-        #[serde(default, rename = "apiVersion")]
-        api_version: Option<u32>,
-        #[serde(rename = "minAppVersion")]
-        min_app_version: String,
-        #[serde(default, rename = "maxAppVersion")]
-        max_app_version: Option<String>,
-        entry: String,
-        #[serde(default)]
-        style: Option<String>,
-        #[serde(default)]
-        permissions: Vec<String>,
-        #[serde(default)]
-        checksums: BTreeMap<String, String>,
-        #[serde(default)]
-        signature: Option<LooseSignature>,
-        #[serde(default)]
-        dependencies: Option<BTreeMap<String, String>>,
-    }
-
     #[derive(serde::Deserialize)]
     struct LooseAmbyPkg {
         #[serde(default, rename = "formatVersion")]
@@ -2323,14 +2323,7 @@ fn parse_amby_pkg_for_community_or_official(
         ));
     }
 
-    let raw_author = parsed
-        .manifest
-        .author
-        .as_deref()
-        .or(parsed.manifest.publisher.as_deref())
-        .unwrap_or("")
-        .trim()
-        .to_string();
+    let raw_author = parsed.manifest.author_name();
 
     // Check if this .amby-pkg is a validly officially signed allow-listed package.
     if parsed.manifest.kind.as_deref() == Some("official")
@@ -2388,21 +2381,77 @@ fn parse_amby_pkg_for_community_or_official(
     }
 
     // Otherwise treat strictly as a community package: reserved IDs are refused, signature is not required.
-    if parsed.manifest.api_version.is_none() {
+    let mut manifest = normalize_community_manifest(parsed.manifest, app_version)?;
+
+    let file_keys: Vec<String> = parsed.files.keys().cloned().collect();
+    validate_path_confinement(&file_keys)
+        .map_err(|e| PluginPackageError::new("PATH_TRAVERSAL", e))?;
+    if parsed.files.contains_key("manifest.json") {
+        return Err(PluginPackageError::new(
+            "INVALID_PACKAGE",
+            "manifest.json is reserved by the package manager",
+        ));
+    }
+    if !parsed.files.contains_key(&manifest.entry) {
+        return Err(PluginPackageError::new(
+            "INVALID_ARCHIVE",
+            format!("Package entry file missing: {}", manifest.entry),
+        ));
+    }
+    if let Some(style) = &manifest.style {
+        if !parsed.files.contains_key(style) {
+            return Err(PluginPackageError::new(
+                "INVALID_ARCHIVE",
+                format!("Package style file missing: {style}"),
+            ));
+        }
+    }
+
+    // Recompute local SHA-256 checksums for every file in the community package.
+    manifest.checksums = parsed
+        .files
+        .iter()
+        .map(|(path, content)| (path.clone(), compute_sha256(content.as_bytes())))
+        .collect();
+
+    Ok(PreparedPluginPackage {
+        manifest,
+        files: parsed.files,
+        trust: "community".to_string(),
+        source: "amby-pkg".to_string(),
+    })
+}
+
+impl LooseAmbyPkgManifest {
+    fn author_name(&self) -> String {
+        self.author
+            .as_deref()
+            .or(self.publisher.as_deref())
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    }
+}
+
+fn normalize_community_manifest(
+    raw: LooseAmbyPkgManifest,
+    app_version: &str,
+) -> Result<ModuleManifest, PluginPackageError> {
+    let raw_author = raw.author_name();
+    if raw.api_version.is_none() {
         return Err(PluginPackageError::new(
             "NOT_FOR_AMBY",
             "Package manifest is missing apiVersion (not made for Amby)",
         ));
     }
-    validate_module_id(&parsed.manifest.id)
-        .map_err(|e| PluginPackageError::new("INVALID_PACKAGE", e))?;
-    if is_reserved_community_id(&parsed.manifest.id) {
+    validate_module_id(&raw.id).map_err(|e| PluginPackageError::new("INVALID_PACKAGE", e))?;
+    if is_reserved_community_id(&raw.id) {
         return Err(PluginPackageError::new(
             "RESERVED_ID",
-            format!("Plugin id {} is reserved by Amby", parsed.manifest.id),
+            format!("Plugin id {} is reserved by Amby", raw.id),
         ));
     }
-    let name = parsed.manifest.name.trim().to_string();
+    let name = raw.name.trim().to_string();
     if name.is_empty() || name.len() > 200 {
         return Err(PluginPackageError::new(
             "INVALID_PACKAGE",
@@ -2415,38 +2464,33 @@ fn parse_amby_pkg_for_community_or_official(
             "Package manifest must specify a non-empty author",
         ));
     }
-    let description = parsed
-        .manifest
-        .description
-        .unwrap_or_default()
-        .trim()
-        .to_string();
+    let description = raw.description.unwrap_or_default().trim().to_string();
     if description.len() > 2000 {
         return Err(PluginPackageError::new(
             "INVALID_PACKAGE",
             "Plugin description exceeds maximum allowed length",
         ));
     }
-    let author_url = validate_optional_author_url(&parsed.manifest.author_url)?;
+    let author_url = validate_optional_author_url(&raw.author_url)?;
 
-    validate_module_version(&parsed.manifest.version)
+    validate_module_version(&raw.version)
         .map_err(|e| PluginPackageError::new("INVALID_PACKAGE", e))?;
     validate_community_app_range(
-        parsed.manifest.api_version,
-        &parsed.manifest.min_app_version,
-        parsed.manifest.max_app_version.as_deref(),
+        raw.api_version,
+        &raw.min_app_version,
+        raw.max_app_version.as_deref(),
         app_version,
     )?;
 
-    validate_relative_package_path(&parsed.manifest.entry)
+    validate_relative_package_path(&raw.entry)
         .map_err(|e| PluginPackageError::new("PATH_TRAVERSAL", e))?;
-    if parsed.manifest.entry == "manifest.json" {
+    if raw.entry == "manifest.json" {
         return Err(PluginPackageError::new(
             "INVALID_PACKAGE",
             "Manifest entry cannot be manifest.json",
         ));
     }
-    if let Some(style) = &parsed.manifest.style {
+    if let Some(style) = &raw.style {
         validate_relative_package_path(style)
             .map_err(|e| PluginPackageError::new("PATH_TRAVERSAL", e))?;
         if style == "manifest.json" {
@@ -2457,51 +2501,20 @@ fn parse_amby_pkg_for_community_or_official(
         }
     }
 
-    let file_keys: Vec<String> = parsed.files.keys().cloned().collect();
-    validate_path_confinement(&file_keys)
-        .map_err(|e| PluginPackageError::new("PATH_TRAVERSAL", e))?;
-    if parsed.files.contains_key("manifest.json") {
-        return Err(PluginPackageError::new(
-            "INVALID_PACKAGE",
-            "manifest.json is reserved by the package manager",
-        ));
-    }
-    if !parsed.files.contains_key(&parsed.manifest.entry) {
-        return Err(PluginPackageError::new(
-            "INVALID_ARCHIVE",
-            format!("Package entry file missing: {}", parsed.manifest.entry),
-        ));
-    }
-    if let Some(style) = &parsed.manifest.style {
-        if !parsed.files.contains_key(style) {
-            return Err(PluginPackageError::new(
-                "INVALID_ARCHIVE",
-                format!("Package style file missing: {style}"),
-            ));
-        }
-    }
-
-    // Recompute local SHA-256 checksums for every file in the community package.
-    let checksums: BTreeMap<String, String> = parsed
-        .files
-        .iter()
-        .map(|(path, content)| (path.clone(), compute_sha256(content.as_bytes())))
-        .collect();
-
-    let manifest = ModuleManifest {
+    Ok(ModuleManifest {
         format_version: 1,
-        id: parsed.manifest.id,
+        id: raw.id,
         name,
-        version: parsed.manifest.version,
+        version: raw.version,
         publisher: raw_author,
         kind: "community".to_string(),
-        api_version: parsed.manifest.api_version,
-        min_app_version: parsed.manifest.min_app_version,
-        max_app_version: parsed.manifest.max_app_version,
-        entry: parsed.manifest.entry,
-        style: parsed.manifest.style,
+        api_version: raw.api_version,
+        min_app_version: raw.min_app_version,
+        max_app_version: raw.max_app_version,
+        entry: raw.entry,
+        style: raw.style,
         permissions: Vec::new(),
-        checksums,
+        checksums: BTreeMap::new(),
         signature: ModuleSignature {
             key_id: String::new(),
             sig: String::new(),
@@ -2509,14 +2522,30 @@ fn parse_amby_pkg_for_community_or_official(
         dependencies: None,
         description: Some(description),
         author_url,
-    };
-
-    Ok(PreparedPluginPackage {
-        manifest,
-        files: parsed.files,
-        trust: "community".to_string(),
-        source: "amby-pkg".to_string(),
     })
+}
+
+pub(crate) fn parse_development_manifest(json: &str) -> Result<ModuleManifest, PluginPackageError> {
+    let raw: LooseAmbyPkgManifest = serde_json::from_str(json.trim_start_matches('\u{feff}'))
+        .map_err(|error| PluginPackageError::new("INVALID_PACKAGE", error.to_string()))?;
+    if raw.format_version != 1 || raw.kind.as_deref() != Some("community") {
+        return Err(PluginPackageError::new(
+            "INVALID_PACKAGE",
+            "Expected a version 1 community manifest",
+        ));
+    }
+    let dependencies = raw.dependencies.clone();
+    let mut manifest = normalize_community_manifest(raw, env!("CARGO_PKG_VERSION"))?;
+    manifest.dependencies = dependencies;
+    manifest
+        .checksums
+        .insert(manifest.entry.clone(), String::new());
+    if let Some(style) = &manifest.style {
+        manifest.checksums.insert(style.clone(), String::new());
+    }
+    validate_manifest_fields(&manifest)
+        .map_err(|error| PluginPackageError::new("INVALID_PACKAGE", error))?;
+    Ok(manifest)
 }
 
 fn parse_local_plugin_package_bytes(
@@ -2908,19 +2937,7 @@ pub async fn install_community_plugin_from_github(
 /// Reads the persisted global switch (`prefs.thirdPartyPluginsEnabled`) from `{app_root}/settings.json`.
 /// Fail-closed: returns `false` when the file is missing, unreadable, or the flag is not `true`.
 pub fn is_third_party_plugins_enabled(app_root: &Path) -> bool {
-    let settings_path = app_root.join("settings.json");
-    let Ok(raw) = fs::read_to_string(settings_path) else {
-        return false;
-    };
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(raw.trim_start_matches('\u{feff}'))
-    else {
-        return false;
-    };
-    value
-        .get("prefs")
-        .and_then(|prefs| prefs.get("thirdPartyPluginsEnabled"))
-        .and_then(serde_json::Value::as_bool)
-        == Some(true)
+    app_data::plugin_pref(app_root, "thirdPartyPluginsEnabled")
 }
 
 /// Reads an installed community plugin bundle (no Ed25519 signature required), refusing whenever

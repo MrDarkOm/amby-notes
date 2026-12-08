@@ -2404,6 +2404,54 @@ async readCommunityModule(moduleId: string) : Promise<Result<VerifiedCommunityMo
     else return { status: "error", error: e  as any };
 }
 },
+async pickDevelopmentPlugin() : Promise<Result<DevelopmentPluginSelection | null, PluginPackageError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("pick_development_plugin") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async connectDevelopmentPlugin(token: string) : Promise<Result<null, PluginPackageError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("connect_development_plugin", { token }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listDevelopmentPlugins() : Promise<Result<DevelopmentPluginSnapshot, PluginPackageError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_development_plugins") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async disconnectDevelopmentPlugin(id: string) : Promise<Result<null, PluginPackageError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("disconnect_development_plugin", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async reloadDevelopmentPlugin(id: string) : Promise<Result<null, PluginPackageError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("reload_development_plugin", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async readDevelopmentPlugin(id: string) : Promise<Result<VerifiedCommunityModuleBundle, PluginPackageError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_development_plugin", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async fetchPluginRegistry() : Promise<Result<PluginRegistryEntry[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("fetch_plugin_registry") };
@@ -3050,6 +3098,9 @@ truncated: boolean;
  * file has no row of its own.
  */
 trashOnServer?: TrashOnServer[] }
+export type DevelopmentPlugin = { id: string; path: string; name: string; author: string }
+export type DevelopmentPluginSelection = { plugin: DevelopmentPlugin; token: string }
+export type DevelopmentPluginSnapshot = { enabled: boolean; plugins: DevelopmentPlugin[] }
 /**
  * A device in the list (П19, Ф34).
  */

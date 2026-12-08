@@ -183,3 +183,88 @@ describe("community plugin loader and plugin style lifecycle in ModuleHost", () 
     expect(host.isModuleActive("amby.tags")).toBe(true)
   })
 })
+
+it("replaces a development plugin, cleans up failed activation, and restores the installed plugin on disconnect", async () => {
+  const bundle = await makeCommunityBundle()
+  const readInstalled = vi.fn(async () => ({ status: "ok" as const, data: bundle }))
+  const readDevelopment = vi.fn(async () => ({ status: "ok" as const, data: bundle }))
+  const original = makeDef("dev.hello")
+  const old = makeDef("dev.hello", (api) => {
+    api.commands.register({ id: "old", labelKey: "Old", kind: "action", icon: () => null })
+  })
+  const broken = makeDef("dev.hello", (api) => {
+    api.commands.register({ id: "broken", labelKey: "Broken", kind: "action", icon: () => null })
+    throw new Error("build failed")
+  })
+  const rebuilt = makeDef("dev.hello")
+  const importBlobModule = vi
+    .fn()
+    .mockResolvedValueOnce({ default: original })
+    .mockResolvedValueOnce({ default: old })
+    .mockResolvedValueOnce({ default: broken })
+    .mockResolvedValueOnce({ default: rebuilt })
+    .mockResolvedValueOnce({ default: original })
+  const revoke = vi.spyOn(URL, "revokeObjectURL")
+  const host = new ModuleHost({
+    quarantine: new QuarantineManager(),
+    safeMode: new SafeModeState(),
+    appVersion: "0.1.10",
+    isThirdPartyPluginsEnabled: () => true,
+    readCommunityBundle: readInstalled,
+    importBlobModule,
+  })
+  const entry = { id: "dev.hello", path: "/plugin/dist", name: "Hello", author: "Dev" }
+  const styles = () => document.head.querySelectorAll('style[data-amby-module-style="dev.hello"]')
+  await host.syncWithWorkspace(["dev.hello"], "/vault")
+  await host.syncDevelopmentPlugins([entry], readDevelopment)
+  expect(original.deactivate).toHaveBeenCalledOnce()
+  expect(styles()).toHaveLength(1)
+  await host.refreshInstalledModule(entry.id)
+  await host.disposeInstalledModule(entry.id)
+  expect(old.deactivate).not.toHaveBeenCalled()
+
+  await host.syncDevelopmentPlugins([entry], readDevelopment, new Set([entry.id]))
+  expect(old.deactivate).toHaveBeenCalledOnce()
+  expect(host.commands.getAllCommands()).toHaveLength(0)
+  expect(styles()).toHaveLength(0)
+  expect(useAppNoticesStore.getState().notices).toHaveLength(1)
+
+  await host.syncDevelopmentPlugins([entry], readDevelopment, new Set([entry.id]))
+  expect(styles()).toHaveLength(1)
+  expect(useAppNoticesStore.getState().notices).toHaveLength(0)
+  expect(revoke).toHaveBeenCalledTimes(4)
+
+  await host.syncDevelopmentPlugins([], readDevelopment)
+  expect(readInstalled).toHaveBeenCalledTimes(2)
+  expect(host.getModuleDefinition("dev.hello")).toBe(original)
+})
+
+it("checks development overrides before the first workspace activation and follows the third-party gate", async () => {
+  const bundle = await makeCommunityBundle()
+  const readInstalled = vi.fn(async () => ({ status: "ok" as const, data: bundle }))
+  const readDevelopment = vi.fn(async () => ({ status: "ok" as const, data: bundle }))
+  const development = makeDef("dev.hello")
+  const host = new ModuleHost({
+    quarantine: new QuarantineManager(),
+    safeMode: new SafeModeState(),
+    appVersion: "0.1.10",
+    readCommunityBundle: readInstalled,
+    importBlobModule: async () => ({ default: development }),
+  })
+
+  const entry = { id: "dev.hello", path: "/plugin/dist", name: "Hello", author: "Dev" }
+  await host.syncDevelopmentPlugins([entry], readDevelopment)
+  await host.syncWithWorkspace([entry.id], "/vault")
+  expect(readDevelopment).not.toHaveBeenCalled()
+  expect(readInstalled).not.toHaveBeenCalled()
+
+  host.setThirdPartyPluginsEnabled(true)
+  await host.syncWithWorkspace([entry.id], "/vault")
+  expect(development.activate).toHaveBeenCalledOnce()
+  expect(readInstalled).not.toHaveBeenCalled()
+
+  host.setThirdPartyPluginsEnabled(false)
+  await host.syncWithWorkspace([entry.id], "/vault")
+  expect(development.deactivate).toHaveBeenCalledOnce()
+  expect(host.getModuleDefinition(entry.id)).toBeUndefined()
+})

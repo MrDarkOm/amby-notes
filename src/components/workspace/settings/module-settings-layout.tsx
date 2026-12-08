@@ -91,6 +91,7 @@ export function ModuleSettingsList({
   itemLabel,
   itemBadge,
   itemDisabled,
+  itemToggleHidden,
 }: {
   entries: ModuleDef[]
   activeModules: string[]
@@ -107,6 +108,7 @@ export function ModuleSettingsList({
   itemBadge?: (module: ModuleDef) => string | null
   /** Optional per-item switch disable predicate (e.g. when third-party plugins are globally off). */
   itemDisabled?: (module: ModuleDef) => boolean
+  itemToggleHidden?: (module: ModuleDef) => boolean
 }) {
   const { t } = useTranslation()
   const enabled = new Set(activeModules.map(toShortModuleId))
@@ -149,7 +151,7 @@ export function ModuleSettingsList({
               <span className="mr-2 shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
                 {status}
               </span>
-            ) : (
+            ) : !itemToggleHidden?.(module) ? (
               <Switch
                 className="mr-2"
                 checked={isEnabled}
@@ -157,7 +159,7 @@ export function ModuleSettingsList({
                 onCheckedChange={(next) => onToggle(module, next)}
                 aria-label={label}
               />
-            )}
+            ) : null}
           </div>
         )
       })}

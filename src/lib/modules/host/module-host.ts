@@ -2,7 +2,7 @@ import { create } from "zustand"
 import packageJson from "../../../../package.json"
 import { findModule } from "@/components/workspace/modules"
 import { useAppNoticesStore } from "@/components/workspace/notices/use-app-notices-store"
-import { isTauri } from "@/lib/storage"
+import { isTauri, type DevelopmentPlugin } from "@/lib/storage"
 import {
   commands,
   type PluginPackageError,
@@ -81,13 +81,15 @@ function pluginDisplayName(canonicalId: string): string {
   return canonicalId
 }
 
-function postPluginFailureNotice(canonicalId: string): void {
+function postPluginFailureNotice(canonicalId: string, developmentName?: string): void {
   useAppNoticesStore.getState().post({
     id: pluginNoticeId(canonicalId),
     level: "warning",
     titleKey: "notices.app.pluginFailed.title",
-    lineKey: "notices.app.pluginFailed.line",
-    params: { name: pluginDisplayName(canonicalId) },
+    lineKey: developmentName
+      ? "notices.app.pluginDevelopmentFailedLine"
+      : "notices.app.pluginFailed.line",
+    params: { name: developmentName ?? pluginDisplayName(canonicalId) },
   })
 }
 
@@ -221,6 +223,10 @@ export class ModuleHost {
   private failedModules = new Set<string>()
   private activeContexts = new Map<string, ModuleHostContext>()
   private registeredI18nLangs = new Map<string, Set<string>>()
+  private developmentPlugins = new Map<string, DevelopmentPlugin>()
+  private readDevelopmentBundle: CommunityBundleReader | null = null
+  private attemptedDevelopmentIds = new Set<string>()
+  private workspaceEnabled: string[] | null = null
   private currentVault: string | null = null
   private syncQueue: Promise<void> = Promise.resolve()
   private readonly appVersion: string
@@ -305,7 +311,7 @@ export class ModuleHost {
         ...(error !== undefined ? { errorType: errorType(error) } : {}),
       },
     )
-    postPluginFailureNotice(canonicalId)
+    postPluginFailureNotice(canonicalId, this.developmentPlugins.get(canonicalId)?.name)
   }
 
   private clearPluginFailure(canonicalId: string): void {
@@ -410,7 +416,11 @@ export class ModuleHost {
     }
   }
 
-  async loadInstalledModule(moduleId: string): Promise<ModuleDefinition | null> {
+  loadInstalledModule(moduleId: string): Promise<ModuleDefinition | null> {
+    return this.enqueueSync(() => this.loadModuleDefinition(moduleId))
+  }
+
+  private async loadModuleDefinition(moduleId: string): Promise<ModuleDefinition | null> {
     const canonicalId = toCanonicalModuleId(moduleId)
     if (this.safeMode.isEnabled() && this.isPluginModule(canonicalId)) {
       logger.info("module_host.safe_mode_plugin_skipped", { moduleId: canonicalId })
@@ -428,6 +438,11 @@ export class ModuleHost {
       return existing
     }
 
+    if (this.developmentPlugins.has(canonicalId)) {
+      if (!this.readDevelopmentBundle || this.attemptedDevelopmentIds.has(canonicalId)) return null
+      this.attemptedDevelopmentIds.add(canonicalId)
+      return this.loadCommunityModule(canonicalId, this.readDevelopmentBundle)
+    }
     if (this.quarantine.isQuarantined(canonicalId)) {
       return null
     }
@@ -488,14 +503,16 @@ export class ModuleHost {
         this.markPluginFailed(canonicalId, "invalid_module_export", undefined, isCommunity)
         return null
       }
-      this.clearPluginFailure(canonicalId)
+      if (!this.developmentPlugins.has(canonicalId)) this.clearPluginFailure(canonicalId)
       if (isCommunity) {
         this.loadedCommunityIds.add(canonicalId)
       }
       this.registerModule(def, styleSource)
       return def
     } catch (error) {
-      this.quarantine.recordFailure(canonicalId, error)
+      if (!this.developmentPlugins.has(canonicalId)) {
+        this.quarantine.recordFailure(canonicalId, error)
+      }
       this.markPluginFailed(canonicalId, "blob_import_failed", error, isCommunity)
       return null
     } finally {
@@ -560,10 +577,11 @@ export class ModuleHost {
     )
   }
 
-  private async loadCommunityModule(canonicalId: string): Promise<ModuleDefinition | null> {
-    const reader =
-      this.readCommunityBundle ??
-      (isTauri() ? (id: string) => commands.readCommunityModule(id) : null)
+  private async loadCommunityModule(
+    canonicalId: string,
+    reader = this.readCommunityBundle ??
+      (isTauri() ? (id: string) => commands.readCommunityModule(id) : null),
+  ): Promise<ModuleDefinition | null> {
     if (!reader) {
       return null
     }
@@ -572,7 +590,10 @@ export class ModuleHost {
     try {
       const res = await reader(canonicalId)
       if (res.status !== "ok") {
-        if (res.error.code === "THIRD_PARTY_DISABLED") {
+        if (
+          res.error.code === "THIRD_PARTY_DISABLED" ||
+          res.error.code === "DEVELOPER_MODE_DISABLED"
+        ) {
           logger.info("module_host.community_plugin_disabled", { moduleId: canonicalId })
           return null
         }
@@ -635,14 +656,14 @@ export class ModuleHost {
       return true
     }
 
-    if (this.quarantine.isQuarantined(canonicalId)) {
+    if (!this.developmentPlugins.has(canonicalId) && this.quarantine.isQuarantined(canonicalId)) {
       console.warn(`Module "${canonicalId}" is quarantined and cannot be activated.`)
       return false
     }
 
     let def = this.definitions.get(canonicalId)
     if (!def) {
-      def = (await this.loadInstalledModule(canonicalId)) ?? undefined
+      def = (await this.loadModuleDefinition(canonicalId)) ?? undefined
     }
 
     if (!def) {
@@ -658,6 +679,9 @@ export class ModuleHost {
           moduleId: canonicalId,
           dependencyId: depId,
         })
+        if (this.developmentPlugins.has(canonicalId)) {
+          this.markPluginFailed(canonicalId, "missing_dependency", undefined, true)
+        }
         return false
       }
     }
@@ -685,7 +709,9 @@ export class ModuleHost {
     } catch (error) {
       removeModuleStyle(canonicalId)
       console.error(`Failed to activate module "${canonicalId}":`, error)
-      this.quarantine.recordFailure(canonicalId, error)
+      if (!this.developmentPlugins.has(canonicalId)) {
+        this.quarantine.recordFailure(canonicalId, error)
+      }
       if (this.isPluginModule(canonicalId)) {
         this.markPluginFailed(
           canonicalId,
@@ -694,7 +720,11 @@ export class ModuleHost {
           this.isCommunityModule(canonicalId),
         )
       }
-      await this.deactivateModule(canonicalId)
+      await this.unregisterModule(canonicalId)
+      if (this.developmentPlugins.has(canonicalId)) {
+        await this.disposeModule(canonicalId, true)
+        this.attemptedDevelopmentIds.add(canonicalId)
+      }
       return false
     }
   }
@@ -717,6 +747,10 @@ export class ModuleHost {
       }
     }
 
+    await this.unregisterModule(canonicalId)
+  }
+
+  private async unregisterModule(canonicalId: string): Promise<void> {
     const def = this.definitions.get(canonicalId)
     if (def?.deactivate) {
       try {
@@ -748,7 +782,7 @@ export class ModuleHost {
     this.activeContexts.delete(canonicalId)
   }
 
-  async disposeModule(moduleId: string): Promise<void> {
+  async disposeModule(moduleId: string, keepFailureNotice = false): Promise<void> {
     const canonicalId = toCanonicalModuleId(moduleId)
     await this.deactivateModule(canonicalId)
 
@@ -764,7 +798,8 @@ export class ModuleHost {
     removeModuleStyle(canonicalId)
     this.moduleStyles.delete(canonicalId)
     this.loadedCommunityIds.delete(canonicalId)
-    this.clearPluginFailure(canonicalId)
+    this.attemptedDevelopmentIds.delete(canonicalId)
+    if (!keepFailureNotice) this.clearPluginFailure(canonicalId)
     this.definitions.delete(canonicalId)
     if (this === moduleHost) {
       useModuleHostFailedStore.setState((state) => ({
@@ -779,86 +814,104 @@ export class ModuleHost {
     for (const id of canonicalEnabled) {
       if (this.definitions.has(id)) continue
       if (isTrustedOfficialRendererModule(id) || (thirdPartyOn && this.isCommunityModule(id))) {
-        await this.loadInstalledModule(id)
+        await this.loadModuleDefinition(id)
       }
     }
   }
 
-  syncWithWorkspace(enabledModules: string[], vault: string | null): Promise<void> {
-    const run = async () => {
-      const thirdPartyOn = this.isThirdPartyPluginsEnabled()
-      const canonicalEnabled = new Set(
-        enabledModules
-          .map(toCanonicalModuleId)
-          .filter((id) => thirdPartyOn || !this.isCommunityModule(id)),
-      )
-      const vaultChanged = this.currentVault !== vault
-      this.currentVault = vault
+  private enqueueSync<T>(run: () => Promise<T>): Promise<T> {
+    const result = this.syncQueue.then(run)
+    this.syncQueue = result.then(
+      () => undefined,
+      () => undefined,
+    )
+    return result
+  }
 
-      if (vaultChanged) {
-        // Vault context changed: full restart of active modules with new vault context
-        // Deactivate in reverse dependency order (dependents first)
-        const activeToDeactivate = sortModulesByDependency(
-          this.activeModules,
-          this.definitions,
-          true,
-        )
-        for (const activeId of activeToDeactivate) {
-          await this.deactivateModule(activeId)
-        }
-
-        // Pre-load enabled official and (when allowed) community plugins for topological sort
-        await this.preloadEnabledPlugins(canonicalEnabled)
-
-        // Activate in dependency order (dependencies first)
-        const toActivate = sortModulesByDependency(canonicalEnabled, this.definitions, false)
-        for (const enabledId of toActivate) {
-          if (canonicalEnabled.has(enabledId) && this.definitions.has(enabledId)) {
-            await this.activateModule(enabledId, vault)
-          }
-        }
+  refreshInstalledModule(
+    moduleId: string,
+    options: { preload?: boolean; disposeInactive?: boolean } = {},
+  ): Promise<void> {
+    return this.enqueueSync(async () => {
+      const id = toCanonicalModuleId(moduleId)
+      if (this.developmentPlugins.has(id)) return
+      if (this.activeModules.has(id)) {
+        await this.disposeModule(id)
+        await this.activateModule(id, this.currentVault)
       } else {
-        // Same vault: delta sync
-        // 1. Deactivate modules that are no longer enabled (dependents first)
-        const toDeactivate = sortModulesByDependency(
-          Array.from(this.activeModules).filter((id) => !canonicalEnabled.has(id)),
-          this.definitions,
-          true,
-        )
-        for (const activeId of toDeactivate) {
-          await this.deactivateModule(activeId)
-        }
+        if (options.disposeInactive) await this.disposeModule(id)
+        if (options.preload) await this.loadModuleDefinition(id)
+      }
+    })
+  }
 
-        const newlyEnabled = Array.from(canonicalEnabled).filter(
-          (id) => !this.activeModules.has(id),
-        )
-        await this.preloadEnabledPlugins(newlyEnabled)
+  disposeInstalledModule(moduleId: string): Promise<void> {
+    return this.enqueueSync(async () => {
+      const id = toCanonicalModuleId(moduleId)
+      if (!this.developmentPlugins.has(id)) await this.disposeModule(id)
+    })
+  }
 
-        // 2. Activate newly enabled modules (dependencies first)
-        const toActivate = sortModulesByDependency(newlyEnabled, this.definitions, false)
-        for (const enabledId of toActivate) {
-          if (
-            canonicalEnabled.has(enabledId) &&
-            !this.activeModules.has(enabledId) &&
-            this.definitions.has(enabledId)
-          ) {
-            await this.activateModule(enabledId, vault)
-          }
+  syncWithWorkspace(enabledModules: string[], vault: string | null): Promise<void> {
+    return this.enqueueSync(async () => {
+      this.workspaceEnabled = enabledModules
+      await this.reconcileWorkspace(vault)
+    })
+  }
+
+  syncDevelopmentPlugins(
+    plugins: DevelopmentPlugin[],
+    readBundle: CommunityBundleReader,
+    reloadIds: ReadonlySet<string> = new Set(),
+  ): Promise<void> {
+    return this.enqueueSync(async () => {
+      const next = new Map(
+        plugins.filter(({ id }) => isCommunityPluginId(id)).map((plugin) => [plugin.id, plugin]),
+      )
+      for (const id of new Set([...this.developmentPlugins.keys(), ...next.keys()])) {
+        if (this.developmentPlugins.get(id)?.path !== next.get(id)?.path || reloadIds.has(id)) {
+          await this.disposeModule(id, this.developmentPlugins.get(id)?.path === next.get(id)?.path)
         }
       }
+      this.developmentPlugins = next
+      this.readDevelopmentBundle = readBundle
+      await this.reconcileWorkspace(this.currentVault)
+    })
+  }
 
-      // If the global third-party switch is off, also dispose any cached community definitions.
-      if (!thirdPartyOn) {
-        for (const defId of Array.from(this.definitions.keys())) {
-          if (this.isCommunityModule(defId)) {
-            await this.disposeModule(defId)
-          }
-        }
-      }
+  private async reconcileWorkspace(vault: string | null): Promise<void> {
+    if (!this.workspaceEnabled) return
+    const thirdPartyOn = this.isThirdPartyPluginsEnabled()
+    const canonicalEnabled = new Set(
+      [...this.workspaceEnabled, ...this.developmentPlugins.keys()]
+        .map(toCanonicalModuleId)
+        .filter((id) => thirdPartyOn || !this.isCommunityModule(id)),
+    )
+    const vaultChanged = this.currentVault !== vault
+    this.currentVault = vault
+
+    const toDeactivate = sortModulesByDependency(
+      Array.from(this.activeModules).filter((id) => vaultChanged || !canonicalEnabled.has(id)),
+      this.definitions,
+      true,
+    )
+    for (const id of toDeactivate) await this.deactivateModule(id)
+
+    const newlyEnabled = [...canonicalEnabled].filter((id) => !this.activeModules.has(id))
+    await this.preloadEnabledPlugins(newlyEnabled)
+    for (const id of sortModulesByDependency(newlyEnabled, this.definitions, false)) {
+      if (this.definitions.has(id)) await this.activateModule(id, vault)
     }
 
-    this.syncQueue = this.syncQueue.then(run, run)
-    return this.syncQueue
+    if (!thirdPartyOn) {
+      for (const id of this.definitions.keys()) {
+        if (this.isCommunityModule(id)) await this.disposeModule(id)
+      }
+      for (const id of this.attemptedDevelopmentIds) {
+        this.attemptedDevelopmentIds.delete(id)
+        this.clearPluginFailure(id)
+      }
+    }
   }
 
   async disposeAll(): Promise<void> {

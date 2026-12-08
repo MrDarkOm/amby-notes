@@ -1,4 +1,5 @@
 import * as React from "react"
+import { observeDevelopmentPlugins } from "@/lib/modules/host/development-plugins"
 import i18n from "@/lib/i18n"
 import type { ActivityButton, PanelId, Side } from "./panel-registry"
 import {
@@ -223,6 +224,13 @@ export function usePresets(
     }
   }, [])
 
+  const developmentPluginsReady = React.useRef<Promise<void> | null>(null)
+  React.useEffect(() => {
+    const observer = observeDevelopmentPlugins(moduleHost)
+    developmentPluginsReady.current = observer.ready
+    return observer.dispose
+  }, [])
+
   // Hydrate presets + layout for the current vault and scope. Declared BEFORE the
   // save effect so it can clear `hydratedRef` synchronously and block that save.
   React.useEffect(() => {
@@ -322,6 +330,8 @@ export function usePresets(
           storedModules,
         ),
       )
+      await developmentPluginsReady.current
+      if (cancelled) return
       await moduleHost.syncWithWorkspace(storedModules, vault)
       if (cancelled) return
       setActiveBySide(sanitizeSide(layout.activeBySide ?? preset.activeBySide))

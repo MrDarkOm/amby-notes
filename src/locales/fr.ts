@@ -452,6 +452,22 @@ export const fr = {
         "Amby télécharge manifest.json, main.js et, s’il est disponible, styles.css depuis la version compatible la plus récente.",
       checkAndInstall: "Installer",
       checking: "Vérification…",
+      developerMode: "Mode développeur",
+      loadDevelopmentFolder: "Charger un dossier d’extension…",
+      developmentBadge: "Développement",
+      reloadDevelopment: "Recharger",
+      disconnectDevelopment: "Déconnecter",
+      developmentOverridesInstalled:
+        "Ce dossier a priorité sur l’extension installée. Déconnectez-le pour réutiliser la version installée.",
+      developmentFolderFailed:
+        "Impossible de charger le dossier de l’extension. Vérifiez le manifeste et les fichiers compilés, puis sélectionnez à nouveau le dossier.",
+      developmentAlreadyConnected:
+        "Ce dossier ou une extension portant cet identifiant est déjà connecté. Déconnectez-le avant de le reconnecter.",
+      developmentListFailed:
+        "Impossible de lire les dossiers d’extensions connectés. Rouvrez cette page pour réessayer.",
+      developmentReloadFailed: "Impossible de recharger l’extension. Réessayez.",
+      developmentDisconnectFailed:
+        "Impossible de déconnecter le dossier de l’extension. Réessayez.",
       thirdPartyBadge: "Tierce",
       thirdPartySwitch: "Extensions tierces",
       thirdPartySwitchHint:
@@ -2128,6 +2144,8 @@ export const fr = {
         title: "L’ancienne clé est restée dans le trousseau",
         line: "La connexion est supprimée ; vous pouvez retirer la clé du trousseau à la main.",
       },
+      pluginDevelopmentFailedLine:
+        "Vos fichiers sont intacts. Recompilez l’extension ou rechargez-la dans les paramètres des extensions.",
       pluginFailed: {
         title: "Impossible de charger l’extension « {{name}} »",
         line: "Vos fichiers sont intacts. Essayez de réinstaller l’extension dans Réglages → Extensions.",

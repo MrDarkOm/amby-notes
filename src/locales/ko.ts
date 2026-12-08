@@ -433,6 +433,20 @@ export const ko = {
         "Amby는 호환되는 최신 릴리스에서 manifest.json, main.js 및 선택 사항인 styles.css를 다운로드합니다.",
       checkAndInstall: "설치",
       checking: "확인 중…",
+      developerMode: "개발자 모드",
+      loadDevelopmentFolder: "플러그인 폴더 불러오기…",
+      developmentBadge: "개발",
+      reloadDevelopment: "다시 불러오기",
+      disconnectDevelopment: "연결 해제",
+      developmentOverridesInstalled:
+        "이 폴더가 설치된 플러그인보다 우선합니다. 설치된 버전을 다시 사용하려면 연결을 해제하세요.",
+      developmentFolderFailed:
+        "플러그인 폴더를 불러올 수 없습니다. 매니페스트와 빌드 결과물을 확인한 뒤 폴더를 다시 선택하세요.",
+      developmentAlreadyConnected:
+        "이 폴더 또는 같은 ID의 플러그인이 이미 연결되어 있습니다. 다시 연결하려면 먼저 연결을 해제하세요.",
+      developmentListFailed: "연결된 플러그인 폴더를 읽을 수 없습니다. 이 페이지를 다시 여세요.",
+      developmentReloadFailed: "플러그인을 다시 불러올 수 없습니다. 다시 시도하세요.",
+      developmentDisconnectFailed: "플러그인 폴더의 연결을 해제할 수 없습니다. 다시 시도하세요.",
       thirdPartyBadge: "타사",
       thirdPartySwitch: "타사 플러그인",
       thirdPartySwitchHint: "모든 타사 플러그인을 제어합니다. 끄면 제거하지 않고 비활성화합니다.",
@@ -2052,6 +2066,8 @@ export const ko = {
         title: "이전 키가 키체인에 남아 있습니다",
         line: "연결은 삭제되었습니다. 키체인에서 키를 직접 삭제할 수 있습니다.",
       },
+      pluginDevelopmentFailedLine:
+        "파일은 그대로입니다. 플러그인을 다시 빌드하거나 플러그인 설정에서 다시 불러오세요.",
       pluginFailed: {
         title: "‘{{name}}’ 플러그인을 불러오지 못했습니다",
         line: "파일은 그대로입니다. 설정 → 플러그인에서 플러그인을 다시 설치해 보세요.",
