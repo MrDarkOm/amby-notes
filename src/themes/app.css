@@ -1,4 +1,4 @@
-@layer theme, base, components, utilities, plugins;
+@layer theme, base, components, plugins, utilities;
 
 @import "tailwindcss" source(none);
 @import "../../packages/plugin-api/theme.css";

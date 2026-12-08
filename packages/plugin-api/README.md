@@ -191,7 +191,7 @@ With a custom Tailwind 4 build, import Tailwind's theme by reference, import `@a
 @source "./src/**/*.{ts,tsx}";
 ```
 
-The host declares `@layer theme, base, components, utilities, plugins;`, so utilities in `@layer plugins.<layer-id>` (the plugin ID with dots replaced by dashes) take precedence over host utilities while unlayered host and plugin custom rules still win. Keep plugin-scoped custom rules outside the utility layer and avoid `!important` utilities (the build helper strips `!important`). Amby serves the provided stylesheet as-is.
+The host declares `@layer theme, base, components, plugins, utilities;` so unscoped plugin utilities in `@layer plugins.<layer-id>` (the plugin ID with dots replaced by dashes) beat host `base` and `components` styles without overriding host responsive utilities on host elements. Host `utilities` and unlayered host or custom rules take precedence over layered plugin utilities, including when a host declaration and a plugin-only responsive variant set the same property; use non-overlapping variants (such as `max-sm:` + `sm:`) or plugin-scoped custom rules outside the utility layer for those combinations. Avoid `!important` utilities (the build helper strips `!important`). Amby serves the provided stylesheet as-is.
 
 **Scoping guidance**
 

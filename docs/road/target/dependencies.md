@@ -37,7 +37,7 @@ react-i18next 18, `@xyflow/react` 13, and `specta` 2.0.0-rc.28 / `tauri-specta` 
 
 ## Tailwind 4
 
-Done on branch `chore/tailwind-4` (upgraded to `tailwindcss` 4.3.5 and `@tailwindcss/postcss` 4.3.5, with shared `packages/plugin-api/theme.css`, `@layer theme, base, components, utilities, plugins;`, Tailwind 4 plugin utility builder, and migrated Creative Workshop branch `chore/tailwind-4`).
+Done on branch `chore/tailwind-4` (upgraded to `tailwindcss` 4.3.5 and `@tailwindcss/postcss` 4.3.5, with shared `packages/plugin-api/theme.css`, `@layer theme, base, components, plugins, utilities;`, Tailwind 4 plugin utility builder, and migrated Creative Workshop branch `chore/tailwind-4`).
 
 What the official upgrader (`npx @tailwindcss/upgrade`) did:
 
