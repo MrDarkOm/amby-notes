@@ -179,9 +179,9 @@ test("emoji search follows the app language and always supports English", async 
     const next = localeResources[to].translation
     await page.locator('[data-activity-button="settings"]').click()
     await page.getByRole("tab", { name: current.settings.tabs.appearance }).click()
-    await page.getByRole("combobox", { name: current.settings.appearance.language }).click()
+    await page.getByRole("combobox", { name: current.settings.appearance.language }).press("Enter")
     const option = SUPPORTED_LANGUAGES.find(({ code }) => code === to)!
-    await page.getByRole("option", { name: option.nativeName, exact: true }).click()
+    await page.getByRole("option", { name: option.nativeName, exact: true }).press("Enter")
     await page.getByRole("button", { name: next.settings.window.close, exact: true }).click()
     await page.locator(".amby-callout-emoji-btn").click()
   }
