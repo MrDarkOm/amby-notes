@@ -59,6 +59,7 @@ amby vault current
 amby doctor --json
 amby ls Projects
 amby cat 'Projects/Meeting.md'
+amby --vault /path/to/vault cat '/path/to/vault/Projects/Meeting.md'
 amby view 'Projects/Meeting.md'
 amby view 'D:\Vault\Amby\Light novels.md'
 amby outline 'Projects/Meeting.md'
@@ -122,7 +123,19 @@ is unfinished, and delegates through local IPC when desktop Amby holds the
 vault lease. An older desktop refusal stays final with `olderDesktop: true` and
 a compatibility hint.
 
-Use a vault-relative Markdown path, a note title, or an `amby-id` to name a note.
+With a vault selected, CLI arguments that name vault files or folders accept
+vault-relative and absolute paths. This includes note paths, database folders
+and row paths, and `--folder`. The CLI uses the canonical vault path to resolve
+aliases such as macOS `/tmp` and symlinked vault roots. On Unix, it also compares
+directory device and inode when canonical root spellings differ, so a case
+variant matches only when the filesystem resolves it to the same folder.
+The result goes through the command's usual vault-relative checks, including
+visibility and write scope. Paths outside the vault, hidden paths such as
+`.amby/`, and symlinks inside the vault are refused. MCP and the desktop AI
+panel use vault-relative paths. `--file` and the source file for `attach`
+continue to use local filesystem paths.
+
+Use a Markdown path inside the selected vault, a note title, or an `amby-id` to name a note.
 An exact path disambiguates duplicate titles and IDs. The title is the Amby
 title, the first H1 or the filename stem, in that order. The CLI uses the
 desktop's search, tag and link rules. If there is a usable index snapshot, it
@@ -235,7 +248,7 @@ A note named by a path may leave out `.md` (`Projects/Meeting`) in every command
 exact existing path is tried first, then the path with `.md`, then a title or ID.
 
 `new`, `append` and `write` take UTF-8 from stdin or `--file`. A new note takes a
-vault-relative path in an existing folder, adds `.md` when needed, and creates
+path in an existing vault folder, adds `.md` when needed, and creates
 a new `amby-id`. It fails if that path already exists or if the supplied source
 has an `amby-id`. Use `append`, `write`, `edit` or `patch` with a path, title, or ID for an
 existing note. `append` begins on a new line when the source ends without one.
@@ -619,7 +632,7 @@ the shared MCP result.
 | `workshop list`                                                                                                | List workshops with IDs, paths and revisions.                                                                                                             |
 | `workshop show WORKSHOP_ID`                                                                                    | Read a workshop, its current revision, its sections and its stories.                                                                                      |
 | `workshop story show STORY_ID`                                                                                 | Read a story's database ID, ordered text level IDs, format IDs and property IDs.                                                                          |
-| `workshop new PARENT NAME --operation-id ID`                                                                   | Create a workshop and its starter databases. Use `.` for the vault root or name an existing vault-relative folder.                                        |
+| `workshop new PARENT NAME --operation-id ID`                                                                   | Create a workshop and its starter databases. Use `.` for the vault root or name an existing folder inside the vault.                                      |
 | `workshop update WORKSHOP_ID --expected-revision REVISION --operation-id ID [--name NAME] [--tags JSON_ARRAY]` | Change the display name, replace the tags, or do both. Pass a JSON array of strings for tags, or `[]` to clear them.                                      |
 | `workshop section add WORKSHOP_ID NAME --expected-revision REVISION --operation-id ID`                         | Create a custom section and its database.                                                                                                                 |
 | `workshop story new WORKSHOP_ID TITLE --operation-id ID`                                                       | Create a story card and its text database.                                                                                                                |
@@ -664,7 +677,7 @@ and wiki embeds of files that exist. External URLs are not attachments. Each ent
 a vault-relative path, a kind (`image`, `pdf`, `audio`, `video` or `file`), whether it
 exists and its size.
 
-`attachments read PATH [--raw]` reads one attachment by its vault-relative path (any visible folder,
+`attachments read PATH [--raw]` reads one attachment by its path inside the vault (any visible folder,
 `assets/` included) with the limits of MCP `read_attachment`: an image up to 10 MiB, another file up
 to 128 KiB (`resultTooLarge`), and a Markdown note is `notAnAttachment` (use `cat`). A text file is
 printed as text. Any other file is written as its exact bytes when stdout is a file or a pipe or with
@@ -711,8 +724,7 @@ amby recover
 `recover` and MCP `recover_operations` run the same function (the vault's lease, or the desktop when it
 holds it); `--json` has `recovered`.
 
-Supply vault-relative paths. Rename takes a new stem for a file or a new
-name for a folder. Move takes an existing folder or `.` for the vault root.
+Rename takes a new stem for a file or a new name for a folder. Move takes an existing folder or `.` for the vault root.
 Rename and move update affected links and include the sidecars of a note
 bundle. A rewritten wikilink keeps the form it was written in: a link by name stays a
 name (`[[Meeting]]` becomes `[[Planning]]`) when the new name means this note alone,
