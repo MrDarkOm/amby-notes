@@ -184,6 +184,8 @@ module_host.official_plugin_load_failed
 module_host.safe_mode_plugin_skipped
 modules.catalog_cache_read_failed
 modules.catalog_cache_write_failed
+modules.development_plugin_connect_failed
+modules.development_plugins_sync_failed
 modules.install_failed
 modules.plugin_change_failed
 modules.plugin_download_notice_failed
