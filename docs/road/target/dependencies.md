@@ -15,7 +15,7 @@ react-i18next 18, `@xyflow/react` 13, and `specta` 2.0.0-rc.28 / `tauri-specta` 
 
 | Package                          | Experiment result | Data risk | Decision                                      |
 | -------------------------------- | ----------------- | --------- | --------------------------------------------- |
-| tailwindcss 4                    | worked, 155 files | none      | take as a separate PR after checking screens  |
+| tailwindcss 4                    | done on branch `chore/tailwind-4` | none      | review visual diffs and merge into `dev`      |
 | rusqlite 0.41 + sha2 0.11        | worked, ~20 lines | medium    | take together, with a check on a copy         |
 | hkdf 0.13, hmac 0.13, argon2 0.6 | worked, 1 line    | high      | take after checking against vectors           |
 | chacha20poly1305 0.11            | did not work      | high      | do not take: the `stream` feature was removed |
@@ -36,6 +36,8 @@ react-i18next 18, `@xyflow/react` 13, and `specta` 2.0.0-rc.28 / `tauri-specta` 
   before stable 0.1.10 (now listed under "Already in `dev`" above). **TypeScript 7 and happy-dom 21 are not updated.**
 
 ## Tailwind 4
+
+Done on branch `chore/tailwind-4` (upgraded to `tailwindcss` 4.3.5 and `@tailwindcss/postcss` 4.3.5, with shared `packages/plugin-api/theme.css`, `@layer theme, base, components, utilities, plugins;`, Tailwind 4 plugin utility builder, and migrated Creative Workshop branch `chore/tailwind-4`).
 
 What the official upgrader (`npx @tailwindcss/upgrade`) did:
 

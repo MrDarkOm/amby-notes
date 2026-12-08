@@ -15,3 +15,4 @@
 - Developer code maps: route to the `@amby/plugin-api` package, the Favorites module, and the Workshop location rule now kept in the external plugin repository.
 - The sync server accepts any casing of the Bearer scheme and one or more spaces before the device token.
 - Added a local WebKit screenshot baseline and a design-system audit for the Tailwind migration.
+- Migrated the application stylesheet, compact density PostCSS scaling, and `@amby/plugin-api` utility builder to Tailwind CSS 4.3 with a shared `theme.css` contract and `@layer plugins.<id>` ordering.
