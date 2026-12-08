@@ -24,8 +24,8 @@ KaTeX 0.19, markdown-it 15, Mermaid 12, Motion 14, Vitest 5, notify 8 and TypeSc
 
 ## Decisions of 8 December 2026
 
-- **Tailwind 4.3** is postponed: the owner will move to it together with the interface redesign (after
-  stable 0.1.10). Done then, it lets host utilities sit in layers ordered before plugin layers, which fixes
+- **Tailwind 4.3** moves together with the interface redesign, which ships in stable 0.1.10 (owner,
+  2026-12-08). It lets host utilities sit in layers ordered before plugin layers, which fixes
   plugin styling. A 4.3.5 test build still emits the older-WebKit fallbacks (an `@property` defaults block and
   `srgb` `color-mix` before `oklab`), so macOS 13.0 stays supported.
 - **TypeScript 7** still waits: `typescript-eslint` 8.75 accepts `typescript >=4.8.4 <6.1.0`. Move as a whole
