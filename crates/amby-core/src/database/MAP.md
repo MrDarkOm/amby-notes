@@ -43,7 +43,7 @@ Rebuilds freeze per database (`frozen_database_ids`); errors outside containers 
 Row/property commands use `DatabaseScope::rebuild_databases_or_warn` (changed database + relation
 closure; unprovable → full).
 
-`commands/database.rs` is a thin boundary: a writing command is one `run_database_mutation` call whose body
+`src-tauri/src/commands/database.rs` is a thin boundary: a writing command is one `run_database_mutation` call whose body
 does the durable write and then refreshes through the `DatabaseScope` (`rebuild_or_warn`, `refresh_views`,
 `refresh_values`, `refresh_after_history`, `index_created_row`). Never copy the lock/generation/notify
 sequence into a command, never put SQL in it (add it to `summary.rs`) and never compare warnings by text:
@@ -117,7 +117,7 @@ with keyset paging over one database's members, and batch ID → title/path reso
 `assets.rs::resolve_database_asset_paths` turns stored `assets/<note-id>/<file>` paths
 into absolute image paths for card covers. Layout v2: flat `assets/<type>_<ULID>.<ext>`; v1: `.ambd/assets/<note-id>/`. Links, non-images and oversized files are refused. If the
 completed journal cannot be written, the journal and backups move to
-`quarantine/` so activation never rolls back a confirmed write.
+`quarantine/` (runtime journal directory) so activation never rolls back a confirmed write.
 
 `.ambd/records` shards are no longer moved into frontmatter (the transfer and the explicit
 database migration were removed after 0.1.9; shards are never deleted). Only layout v1 reads them for YAML sync. Layout v2 reads values from Markdown and rejects legacy YAML sync writes.
@@ -132,7 +132,7 @@ replay must compare the payload, ignoring only vault generation. Activation in
 load; external edits or corrupt recovery data must block activation without being
 overwritten. Do not apply editor draft retention to Relation recovery data.
 Mutations also return `affectedNotes` from successfully written files,
-including removed inverse targets. `commands/database.rs` refreshes these groups
+including removed inverse targets. `src-tauri/src/commands/database.rs` refreshes these groups
 through `projection.rs::update_relation_values_incremental`, reports per-database
 failures, and publishes the last successful projection version. Never refresh
 only the requested new targets or rely on watcher events to repair unlink.

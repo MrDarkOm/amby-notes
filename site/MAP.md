@@ -6,9 +6,9 @@
 | [demo/index.html](demo/index.html), [demo/main.ts](demo/main.ts)                                 | Separate browser entry importing the real [application entry](../src/main.tsx); prepared notes and in-memory browser Storage, recreated on reload |
 | [assets/](assets/)                                                                               | Website brand assets                                                                                                                              |
 | [../vite.site.config.ts](../vite.site.config.ts), [../tsconfig.site.json](../tsconfig.site.json) | Demo build and type checking, separate from desktop build                                                                                         |
-| [../scripts/build-site.mjs](../scripts/build-site.mjs)                                           | `npm run build:site`: builds demo, then copies landing page and assets to ignored `build/site/`                                                   |
+| [../scripts/build-site.mjs](../scripts/build-site.mjs)                                           | `npm run build:site`: builds demo, then copies landing page and assets to ignored `build/site/` (runtime build output)                            |
 
-Deploy the complete `build/site/` directory, not the source `site/` directory:
+Deploy the complete `build/site/` (runtime build output) directory, not the source `site/` directory:
 the demo requires the compiled application chunks. No desktop bridge is exposed.
 The iframe uses the existing browser storage adapter. Its Storage objects are
 replaced only in this separate entry with a memory implementation before app
@@ -26,6 +26,6 @@ The site-only build flag disables settings and workspace switching, removes nati
 window-control space and aligns the left sidebar toggle with the far left activity
 dock. Desktop controls are unchanged.
 
-For verification build the site, serve `build/site/`, check the real editor,
+For verification build the site, serve `build/site/` (runtime build output), check the real editor,
 wiki links, graph, theme synchronization without losing edits, language, reset and narrow viewports.
 Main application ownership: [frontend](../src/MAP.md).

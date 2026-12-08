@@ -31,7 +31,7 @@ cargo-deny), `sync:conformance:red` (sorts the failures of the stub server by re
 in a test), `sync:mutants`, `sync:fuzz -- <target>`, `sync:reference:setup`,
 `sync:reference:vectors`. CI: [sync.yml](../.github/workflows/sync.yml); the two gates before real notes (sharded mutation
 testing and the long simulation) run from [sync-gates.yml](../.github/workflows/sync-gates.yml) on a push to
-`gates/run`, merged by [sync-gates-summary.mjs](../scripts/sync-gates-summary.mjs).
+the gates/run branch, merged by [sync-gates-summary.mjs](../scripts/sync-gates-summary.mjs).
 The second gate run and the regression of seed 23390 are tracked in
 [docs/road/sync.md](../docs/road/sync.md); its frozen scenario tests
 are [gates_regressions.rs](sim/tests/gates_regressions.rs).
@@ -52,26 +52,26 @@ mutation run: `sync-e2-report.md` (local archive).
 
 Inside [server/src/](server/src/lib.rs):
 
-| File                                            | Owns                                                                                                          |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| [db.rs](server/src/db.rs)                       | SQLite in WAL mode, schema version and migrations (checked before and after), `instance_id`, fake-salt secret |
-| [store.rs](server/src/store.rs)                 | `BlobStore` (files under `blobs/`, parts, atomic join) and `UserStore` (database) behind traits               |
-| [plans.rs](server/src/plans.rs)                 | the plans file: strict parsing, effective limits under the server ceilings (appendix Е, П50–П54)              |
-| [quota.rs](server/src/quota.rs)                 | live / pending / history bytes by queries over the indexes, the plan of a user (П55, П61)                     |
-| [state.rs](server/src/state.rs)                 | `AppState`: settings, clock, stores, the broadcast channel for event streams                                  |
-| [config.rs](server/src/config.rs)               | `AMBY_SYNC_*` variables, the HTTPS rule                                                                       |
-| [app.rs](server/src/app.rs)                     | the router; unknown path and wrong method answer in JSON                                                      |
-| [http/util.rs](server/src/http/util.rs)         | errors (П4), strict hex (П2), reading a body with a limit (П8), token check (П5), client address (П16)        |
-| [http/account.rs](server/src/http/account.rs)   | prelogin, enrol, login, recover, keys, device/account renames (П11–П19)                                       |
-| [http/throttle.rs](server/src/http/throttle.rs) | the two failure counters (П16)                                                                                |
-| [http/spaces.rs](server/src/http/spaces.rs)     | spaces and the ownership lookup (П6, П20)                                                                     |
-| [http/blobs.rs](server/src/http/blobs.rs)       | bodies in parts, resume, ranges, quota (П21–П25, П42)                                                         |
-| [http/commit.rs](server/src/http/commit.rs)     | the atomic commit (П26–П30)                                                                                   |
-| [http/feed.rs](server/src/http/feed.rs)         | compressed change feed, history (П31–П33)                                                                     |
-| [http/events.rs](server/src/http/events.rs)     | server-sent events, closed for a revoked device (П34)                                                         |
-| [maintenance.rs](server/src/maintenance.rs)     | cleanup by the `Clock` only (П35–П37)                                                                         |
-| [admin.rs](server/src/admin.rs)                 | `user add                                                                                                     | list | remove`, `backup` (П38, П39) |
-| [main.rs](server/src/main.rs)                   | the command line, `serve` with cleanup every ten minutes, `healthcheck`                                       |
+| File                                            | Owns                                                                                                                  |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| [db.rs](server/src/db.rs)                       | SQLite in WAL mode, schema version and migrations (checked before and after), `instance_id`, fake-salt secret         |
+| [store.rs](server/src/store.rs)                 | `BlobStore` (files under `blobs/` (runtime server data), parts, atomic join) and `UserStore` (database) behind traits |
+| [plans.rs](server/src/plans.rs)                 | the plans file: strict parsing, effective limits under the server ceilings (appendix Е, П50–П54)                      |
+| [quota.rs](server/src/quota.rs)                 | live / pending / history bytes by queries over the indexes, the plan of a user (П55, П61)                             |
+| [state.rs](server/src/state.rs)                 | `AppState`: settings, clock, stores, the broadcast channel for event streams                                          |
+| [config.rs](server/src/config.rs)               | `AMBY_SYNC_*` variables, the HTTPS rule                                                                               |
+| [app.rs](server/src/app.rs)                     | the router; unknown path and wrong method answer in JSON                                                              |
+| [http/util.rs](server/src/http/util.rs)         | errors (П4), strict hex (П2), reading a body with a limit (П8), token check (П5), client address (П16)                |
+| [http/account.rs](server/src/http/account.rs)   | prelogin, enrol, login, recover, keys, device/account renames (П11–П19)                                               |
+| [http/throttle.rs](server/src/http/throttle.rs) | the two failure counters (П16)                                                                                        |
+| [http/spaces.rs](server/src/http/spaces.rs)     | spaces and the ownership lookup (П6, П20)                                                                             |
+| [http/blobs.rs](server/src/http/blobs.rs)       | bodies in parts, resume, ranges, quota (П21–П25, П42)                                                                 |
+| [http/commit.rs](server/src/http/commit.rs)     | the atomic commit (П26–П30)                                                                                           |
+| [http/feed.rs](server/src/http/feed.rs)         | compressed change feed, history (П31–П33)                                                                             |
+| [http/events.rs](server/src/http/events.rs)     | server-sent events, closed for a revoked device (П34)                                                                 |
+| [maintenance.rs](server/src/maintenance.rs)     | cleanup by the `Clock` only (П35–П37)                                                                                 |
+| [admin.rs](server/src/admin.rs)                 | `user add                                                                                                             | list | remove`, `backup` (П38, П39) |
+| [main.rs](server/src/main.rs)                   | the command line, `serve` with cleanup every ten minutes, `healthcheck`                                               |
 
 Appendix Е (tariffs and limits; decisions П50–П62, Д73–Д78, У1–У5). Written **tests first**: the stubs below answer
 `not_implemented` / `501`, the tests are red as intended, another session writes the code with the tests frozen. Report with the
@@ -98,7 +98,7 @@ The sign-in client (stage Э4, the connect screen; report with the decisions for
 
 | File                                                                 | Owns                                                                                                                       |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| [client/src/url.rs](client/src/url.rs)                               | the address of a server and the `https://` rule (П41)                                                                      |
+| [client/src/url.rs](client/src/url.rs)                               | the address of a server and the HTTPS rule (П41)                                                                           |
 | [client/src/error.rs](client/src/error.rs)                           | `ClientError`: machine codes of table Б.0.1, plain sentences (`describe`), `Retry-After`                                   |
 | [client/src/api.rs](client/src/api.rs)                               | one method per request: info, prelogin, enroll, login, recover, keys, devices; no redirects, answer size limit, timeouts   |
 | [client/src/spaces.rs](client/src/spaces.rs)                         | spaces, bodies in parts, commits (a version conflict is an answer), the change feed, notifications (SSE), limits (Б.3–Б.6) |
@@ -174,8 +174,8 @@ buttons of К3/К4 use it), and `session.rs` tells `SessionHooks::merged_after_e
 Groups of note properties (appendix З of the sync plan): [core/src/engine/props_groups.rs](core/src/engine/props_groups.rs) merges
 `.amby/properties/prop_<x>.jsonl` and `legacy_<x>.jsonl` by the **lines** of the notes (`merge_group`, the admission check
 `check_group`, the canonical form `canonicalize_group`, the resolution `resolve_group`, the protection of a whole pass from a mass loss
-`vanishing_properties` / `pass_mass_loss`, З32). `rules.rs` lets the folder `.amby/properties/` travel and keeps `property-ops/` and
-`migrations/` on the device. In the engine, `util.rs` (`is_merge_path`, `merge_limit`, `base_eligible`) decides which files keep a base
+`vanishing_properties` / `pass_mass_loss`, З32). `rules.rs` lets the folder `.amby/properties/` travel and keeps `.amby/property-ops/` and
+`.amby/migrations/` on the device. In the engine, `util.rs` (`is_merge_path`, `merge_limit`, `base_eligible`) decides which files keep a base
 and of what size; `apply.rs` (`apply_put`) merges a group instead of a note, keeps the readable local group when the incoming one is
 unreadable (`PutAct::guard`, З33) and counts the vanishing properties of the whole pass before anything is written
 (`property_loss`, З32); `sync.rs` stops the pass with `StopReason::MassChange` when they reach the thresholds of Д54. Tests:
@@ -190,9 +190,9 @@ When sync removes or renames files inside `.amby/`, `VaultFs` includes the affec
 
 Watcher events and their database/project invalidations are emitted together after a sync batch; events retained from an older vault generation are not delivered to the new activation.
 
-Open signup (Рег1–Рег4): `server/src/http/account.rs`, `throttle.rs` and `config.rs`; opt-in `AMBY_SYNC_OPEN_REGISTRATION`, advertised by `/v1/info.registration.open`. Invitation names stay reserved; signup attempts share an IP budget. Tests: `conformance/tests/auth.rs`, `info.rs`, `server/tests/config.rs`. App raw-file policy: 30,000,000 bytes in `EngineConfig`.
+Open signup (Рег1–Рег4): `server/src/http/account.rs`, `throttle.rs` and `config.rs`; opt-in `AMBY_SYNC_OPEN_REGISTRATION`, advertised by `registration.open` in the `/v1/info` (runtime endpoint) response. Invitation names stay reserved; signup attempts share an IP budget. Tests: `conformance/tests/auth.rs`, `info.rs`, `server/tests/config.rs`. App raw-file policy: 30,000,000 bytes in `EngineConfig`.
 
-Account login rename uses password proof and a base username at `/v1/account/username`; device PUT replaces only the fixed sealed name. Client flows preserve AK/tokens, while the app refreshes remote login names when listing devices.
+Account login rename uses password proof and a base username at `/v1/account/username` (runtime endpoint); device PUT replaces only the fixed sealed name. Client flows preserve AK/tokens, while the app refreshes remote login names when listing devices.
 
 ASCII username folding is shared by server and client through `proto::normalize_username`; storage, uniqueness, prelogin salts and login throttles use lowercase. Passwords and encrypted device/space names retain their case.
 

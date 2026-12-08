@@ -10,3 +10,4 @@
 - Create a database row with its starting Markdown using `amby db new --file` or the MCP row tool's `description` argument. A dry run shows the supplied text.
 - On Windows, system-trash deletion checks that the item can fit in an enabled Recycle Bin on a fixed local drive before asking Windows to recycle it. The check supports OneDrive files and counts links without scanning their targets.
 - Updated the sync protocol documentation to reflect the server and client behavior, including commit limits and registration.
+- The documentation checker now reports stale paths written in inline code in project maps and agent guides.

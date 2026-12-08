@@ -1,6 +1,6 @@
 # Properties of notes (appendix З of the sync plan)
 
-Read [vault format](../../../../docs/vault-format.md) (`.amby/properties/`, `property-ops/`) and
+Read [vault format](../../../../docs/vault-format.md) (`.amby/properties/`, `.amby/property-ops/`) and
 the appendix З of [the sync plan](../../../../docs/sync-plan.md), above all З.11 (З45–З56).
 
 The **value** of a property lives only in the YAML header of the note. Type, icon and options

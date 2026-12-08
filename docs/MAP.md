@@ -47,7 +47,7 @@ than silently changing source data to match a plan.
   [CLI audit](audit/cli-audit-2026-12-02.md). They are evidence at a date, not contracts.
 - [road/target/](road/target/README.md) lists what was deferred on purpose (sync, AI, editor, safety,
   platforms) and the product [ideas](road/target/IDEAS.md). Read it before proposing "next" work.
-- `docs/archive/` is local only and is not in git (ignored): full texts of old plans, audits, handoffs and
+- `docs/archive/` (local archive) is local only and is not in git (ignored): full texts of old plans, audits, handoffs and
   reports kept on the owner's machine. It may be absent in a checkout; never link to it from tracked files.
 - [../updates/](../updates/README.md) is public cumulative release data. Keep internal operational steps in
   docs, not in user-facing release notes.
