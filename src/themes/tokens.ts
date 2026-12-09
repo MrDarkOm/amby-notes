@@ -210,7 +210,7 @@ export const TOKEN_REGISTRY: readonly TokenSpec[] = [
     description: "Solid destructive action fill and critical status dot/icon.",
   },
   {
-    name: "--color-danger-on",
+    name: "--color-fg-on-danger",
     tier: "semantic",
     category: "color",
     kind: "color",

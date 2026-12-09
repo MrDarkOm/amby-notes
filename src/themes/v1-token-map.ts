@@ -199,7 +199,7 @@ export const V1_TOKEN_MAP = {
     reason: "Solid destructive/danger fill & icon colour; unified with status danger family.",
   },
   "--destructive-foreground": {
-    newName: "--color-danger-on",
+    newName: "--color-fg-on-danger",
     action: "rename",
     tier: "semantic",
     kind: "color",
@@ -1215,7 +1215,7 @@ export const V1_UTILITY_COLOR_MAP: Readonly<Record<string, string>> = {
   accent: "surface-hover",
   "accent-foreground": "fg",
   destructive: "danger",
-  "destructive-foreground": "danger-on",
+  "destructive-foreground": "fg-on-danger",
   border: "line",
   input: "line-strong",
   ring: "focus",

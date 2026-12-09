@@ -46,6 +46,10 @@ const SKIP_FILES = new Set([
   "src/themes/index.ts",
   "src/themes/emoji-mart-base.css",
   "src/themes/base/prosemirror-base.css",
+  "src/lib/themes.test.ts",
+  "src/lib/notice-tokens.test.ts",
+  "src/lib/default-accent.test.ts",
+  "tests/design-audit.test.ts",
 ])
 
 const NON_CLASS_CALLEES = new Set([
@@ -644,28 +648,34 @@ export function transformTs(source, filePath) {
 
 export function runCodemodRepo({
   rootDir = process.cwd(),
+  dirs = ["src"],
   write = false,
   includeTests = false,
 } = {}) {
-  const srcDir = resolve(rootDir, "src")
-  const relPaths = readdirSync(srcDir, { recursive: true })
-    .map((p) => String(p).replace(/\\/gu, "/"))
-    .filter((p) => {
-      if (p.endsWith(".d.ts")) return false
-      const isCode = p.endsWith(".css") || p.endsWith(".ts") || p.endsWith(".tsx")
-      if (!isCode) return false
-      if (!includeTests && /\.(?:test|spec)\.[jt]sx?$/u.test(p)) return false
-      return true
-    })
-    .sort()
+  const filePaths = []
+  for (const dirRel of dirs) {
+    const absDir = resolve(rootDir, dirRel)
+    const entries = readdirSync(absDir, { recursive: true })
+      .map((p) => String(p).replace(/\\/gu, "/"))
+      .filter((p) => {
+        if (p.endsWith(".d.ts") || p.includes("node_modules/") || p.includes("dist/")) return false
+        const isCode = p.endsWith(".css") || p.endsWith(".ts") || p.endsWith(".tsx")
+        if (!isCode) return false
+        if (!includeTests && /\.(?:test|spec)\.[jt]sx?$/u.test(p)) return false
+        return true
+      })
+      .sort()
+    for (const rel of entries) {
+      filePaths.push(`${dirRel.replace(/\/+$/u, "")}/${rel}`)
+    }
+  }
 
   const perFile = []
   const ruleCounts = new Map()
   const allSkipped = []
   let totalChanges = 0
 
-  for (const rel of relPaths) {
-    const filePath = `src/${rel}`
+  for (const filePath of filePaths) {
     if (SKIP_FILES.has(filePath)) continue
     const absPath = resolve(rootDir, filePath)
     const source = readFileSync(absPath, "utf8")
@@ -693,7 +703,7 @@ export function runCodemodRepo({
 
   return {
     mode: write ? "write" : "dry-run",
-    filesScanned: relPaths.length,
+    filesScanned: filePaths.length,
     filesChanged: perFile.length,
     totalChanges,
     ruleCounts: Object.fromEntries([...ruleCounts.entries()].sort((a, b) => b[1] - a[1])),
@@ -734,12 +744,19 @@ export function formatDryRunReport(report) {
 }
 
 function parseCliArgs(argv) {
-  const opts = { write: false, includeTests: false, out: null }
+  const opts = { write: false, includeTests: false, out: null, root: process.cwd(), dirs: ["src"] }
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--write") opts.write = true
     else if (argv[i] === "--dry-run") opts.write = false
     else if (argv[i] === "--include-tests") opts.includeTests = true
     else if (argv[i] === "--out" && argv[i + 1]) opts.out = argv[++i]
+    else if (argv[i] === "--root" && argv[i + 1]) opts.root = resolve(argv[++i])
+    else if (argv[i] === "--dirs" && argv[i + 1]) {
+      opts.dirs = argv[++i]
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    }
   }
   return opts
 }
@@ -747,7 +764,8 @@ function parseCliArgs(argv) {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const opts = parseCliArgs(process.argv.slice(2))
   const report = runCodemodRepo({
-    rootDir: process.cwd(),
+    rootDir: opts.root,
+    dirs: opts.dirs,
     write: opts.write,
     includeTests: opts.includeTests,
   })
