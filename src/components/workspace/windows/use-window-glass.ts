@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { Effect, getCurrentWindow } from "@tauri-apps/api/window"
+import { Effect, EffectState, getCurrentWindow } from "@tauri-apps/api/window"
 import { errorType, logger } from "@/lib/logger"
 import { isTauri } from "@/lib/storage"
 
@@ -9,7 +9,7 @@ interface WindowsClientHints {
 }
 
 async function windowMaterial(): Promise<Effect | undefined> {
-  if (/Mac/u.test(navigator.platform)) return Effect.UnderWindowBackground
+  if (/Mac/u.test(navigator.platform)) return Effect.HudWindow
 
   const { userAgentData } = navigator as Navigator & { userAgentData?: WindowsClientHints }
   if (userAgentData?.platform !== "Windows") return
@@ -33,7 +33,9 @@ export function useWindowGlass(enabled: boolean, hydrated: boolean) {
         const material = await windowMaterial()
         if (cancelled || !material) return
         if (enabled) {
-          await window.setEffects({ effects: [material] })
+          // Keep the material live while another app is focused: by default macOS
+          // turns an inactive window's material into an opaque grey.
+          await window.setEffects({ effects: [material], state: EffectState.Active })
           if (!cancelled) root.dataset.nativeGlass = "true"
         } else {
           await window.clearEffects()

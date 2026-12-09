@@ -6,7 +6,8 @@ const setEffects = vi.fn(() => Promise.resolve())
 const clearEffects = vi.fn(() => Promise.resolve())
 
 vi.mock("@tauri-apps/api/window", () => ({
-  Effect: { UnderWindowBackground: "underWindowBackground", Mica: "mica" },
+  Effect: { HudWindow: "hudWindow", Mica: "mica" },
+  EffectState: { Active: "active" },
   getCurrentWindow: () => ({ label: "main", setEffects, clearEffects }),
 }))
 vi.mock("@/lib/storage", () => ({ isTauri: () => true }))
@@ -31,7 +32,7 @@ describe("useWindowGlass", () => {
   it("applies the macOS material and marks the page while enabled", async () => {
     renderHook(() => useWindowGlass(true, true))
     await waitFor(() => expect(document.documentElement.dataset.nativeGlass).toBe("true"))
-    expect(setEffects).toHaveBeenCalledWith({ effects: ["underWindowBackground"] })
+    expect(setEffects).toHaveBeenCalledWith({ effects: ["hudWindow"], state: "active" })
   })
 
   it("clears the effect and the mark when switched off", async () => {

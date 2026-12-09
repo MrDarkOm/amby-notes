@@ -4,17 +4,37 @@
   background: var(--color-surface);
 }
 
-/* The window material shows through one tint coat on the outer frame. */
-html[data-native-glass="true"] body,
-html[data-native-glass="true"] [data-workspace-shell] .amby-window-controls,
+/* The window material shows through one tint coat on the outer frame: only
+   the body paints it, and every frame part inside the app root painted with the
+   surface colour (tab header, activity bars, stage gaps) is cleared so the coats
+   do not stack. Portalled menus and dialogs live outside #root and keep their
+   own fill; the root is cleared too, as index.html paints it before the app
+   stylesheet loads. */
+html[data-native-glass="true"],
+html[data-native-glass="true"] #root .amby-window-controls,
 html[data-native-glass="true"]
-  [data-workspace-shell]
-  [data-activity-bar]:not(.amby-sidebar-overlay-surface *) {
+  #root
+  :is(.bg-surface, [data-activity-bar]):not(
+    .amby-sidebar-overlay-surface,
+    .amby-sidebar-overlay-surface *
+  ) {
   background-color: transparent;
 }
 
-html[data-native-glass="true"] [data-workspace-shell] {
-  background-color: color-mix(in oklch, var(--color-surface) 72%, transparent);
+html[data-native-glass="true"] body {
+  background-color: transparent;
+}
+
+/* Under native glass the three working panels let the window material through
+   as well. The opaque theme colours are captured on the root element and mixed
+   down inside #root only, so portalled menus and dialogs stay solid. */
+html[data-native-glass="true"] {
+  --glass-panel-base: var(--color-editor-bg);
+}
+
+html[data-native-glass="true"] #root {
+  --color-editor-bg: color-mix(in oklch, var(--glass-panel-base) 45%, transparent);
+  --color-panel-bg: var(--color-editor-bg);
 }
 
 .amby-window-control {
