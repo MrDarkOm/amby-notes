@@ -1,3 +1,5 @@
+import { Badge } from "@/components/ui/primitives"
+import { Button } from "@/components/ui/button"
 import type { ComponentType, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -47,8 +49,8 @@ export function ModuleSettingsIcon({ id, className }: { id: string; className?: 
 export function ModuleMessage({ title, description }: { title: string; description: string }) {
   return (
     <div className="rounded-lg border border-dashed border-line px-5 py-8 text-center">
-      <p className="text-[13px] font-medium text-fg">{title}</p>
-      <p className="mx-auto mt-1 max-w-md text-[11px] leading-5 text-fg-muted">{description}</p>
+      <p className="text-ui font-medium text-fg">{title}</p>
+      <p className="mx-auto mt-1 max-w-md text-2xs leading-5 text-fg-muted">{description}</p>
     </div>
   )
 }
@@ -129,23 +131,19 @@ export function ModuleSettingsList({
               selectedId === module.id ? "bg-surface-hover text-fg" : "hover:bg-surface-hover/50",
             )}
           >
-            <button
+            <Button
+              variant={null}
+              size={null}
               type="button"
               onClick={() => onSelectedChange(module.id)}
-              className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
+              className="min-w-0 flex-1 shrink justify-start px-2 py-2 text-left text-sm/[inherit] font-normal"
             >
               <ModuleSettingsIcon id={module.id} className="size-4 shrink-0 text-fg-muted" />
-              <span className="min-w-0 flex-1 truncate text-[13px] text-fg">{label}</span>
-              {badge && (
-                <span className="shrink-0 rounded bg-surface-sunken px-1.5 py-0.5 text-[10px] font-medium text-fg-muted">
-                  {badge}
-                </span>
-              )}
-            </button>
+              <span className="min-w-0 flex-1 truncate text-ui text-fg">{label}</span>
+              {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
+            </Button>
             {status ? (
-              <span className="mr-2 shrink-0 rounded bg-surface-sunken px-1.5 py-0.5 text-[11px] text-fg-muted">
-                {status}
-              </span>
+              <Badge className="mr-2 shrink-0 rounded px-1.5 text-2xs font-normal">{status}</Badge>
             ) : !itemToggleHidden?.(module) ? (
               <Switch
                 className="mr-2"

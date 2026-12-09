@@ -197,7 +197,7 @@ export function ViewFilterEditor({
               />
             )}
             {!complete && (
-              <p className="px-0.5 text-[11px] text-fg-muted">{t("databaseFilter.incomplete")}</p>
+              <p className="px-0.5 text-2xs text-fg-muted">{t("databaseFilter.incomplete")}</p>
             )}
             <span className="sr-only">{index + 1}</span>
           </div>

@@ -1051,7 +1051,6 @@ export const zhCN = {
     relationClearAll: "全部清除",
     relationAdd: "添加关联",
     relationOpenPage: "打开页面",
-    relationRemoveItem: "移除链接",
     relationNoResults: "未找到内容",
     relationSearchError: "无法加载页面",
     relationRetry: "重试",

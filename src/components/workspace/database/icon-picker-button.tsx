@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
@@ -63,18 +64,15 @@ export function IconPickerButton({
 
   return (
     <>
-      <button
+      <IconButton
+        variant={null}
+        size="icon-sm"
         ref={triggerRef}
-        type="button"
+        label={label}
         disabled={disabled}
-        title={label}
-        aria-label={label}
         aria-expanded={position !== null}
         data-no-drag=""
-        className={cn(
-          "flex shrink-0 items-center justify-center rounded-md outline-hidden hover:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus disabled:pointer-events-none",
-          className,
-        )}
+        className={cn("size-auto hover:bg-surface-hover focus-visible:ring-focus", className)}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => {
           event.stopPropagation()
@@ -84,7 +82,7 @@ export function IconPickerButton({
         onKeyDown={(event) => event.stopPropagation()}
       >
         <IconValue value={value} fallback={fallback} className={iconClassName} />
-      </button>
+      </IconButton>
       {position &&
         createPortal(
           <div

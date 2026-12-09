@@ -261,15 +261,17 @@ export function GalleryView({
                 transition={{ layout: motionTransition(motionTransitions.reorder) }}
               />
             ) : item === CREATE_TILE ? (
-              <button
+              <Button
+                variant="outline"
+                size={null}
                 key="create-card"
                 type="button"
                 onClick={onCreateCard}
-                className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface-raised text-sm text-fg-muted outline-hidden"
+                className="min-h-22 rounded-2xl border-dashed border-line bg-surface-raised font-normal text-fg-muted shadow-none hover:bg-surface-hover/30 dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover/30 focus-visible:ring-focus"
               >
                 <Plus className="size-4" />
                 {t("databaseWorkspace.newPage")}
-              </button>
+              </Button>
             ) : (
               <motion.div
                 key={item.noteId}
@@ -310,15 +312,17 @@ export function GalleryView({
               >
                 {items.slice(start, start + columnCount).map((item, offset) =>
                   item === CREATE_TILE ? (
-                    <button
+                    <Button
+                      variant="outline"
+                      size={null}
                       key="create-card"
                       type="button"
                       onClick={onCreateCard}
-                      className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface-raised text-sm text-fg-muted outline-hidden hover:bg-surface-hover/30 hover:text-fg focus-visible:ring-1 focus-visible:ring-focus"
+                      className="min-h-22 rounded-2xl border-dashed border-line bg-surface-raised font-normal text-fg-muted shadow-none hover:bg-surface-hover/30 dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover/30 focus-visible:ring-focus"
                     >
                       <Plus className="size-4" />
                       {t("databaseWorkspace.newPage")}
-                    </button>
+                    </Button>
                   ) : (
                     <GalleryCard
                       key={item.noteId}

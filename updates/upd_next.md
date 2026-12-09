@@ -29,3 +29,6 @@
 - Expanded the plugin UI kit with themed icon buttons, menus, statuses, layouts, loading states, and form controls. The design audit now guards menu ownership and tracks styled raw buttons and arbitrary font sizes per file.
 - Added shared compact typography steps and adopted shared controls across sync, startup, vault selection, onboarding, notices, and history.
 - Applied the shared controls and compact typography to workspace chrome, search, pickers, dialogs, and panels while preserving their keyboard and drag interactions.
+- Applied shared controls and typography to database layouts, tabs, row actions, property editors, and relation pickers. Icon buttons use their accessible labels for shared tooltips.
+- Kept long action labels readable in narrow dialogs, panels, and database pickers by allowing the buttons to wrap.
+- Applied shared controls and compact typography to settings, the file tree, and graph controls. Long action labels can wrap in narrow panels and dialogs.

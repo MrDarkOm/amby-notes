@@ -53,7 +53,7 @@ function themeFor(family: FamilyId, mode: ThemeModePreference): string {
 
 const choiceClass = (selected: boolean) =>
   cn(
-    "rounded-xl border px-4 py-3 whitespace-normal focus-visible:ring-2 focus-visible:ring-focus",
+    "h-auto min-w-0 shrink rounded-xl border px-4 py-3 text-left whitespace-normal focus-visible:ring-2 focus-visible:ring-focus",
     selected
       ? "border-accent bg-accent/5 font-medium text-fg ring-1 ring-accent"
       : "border-line bg-surface-raised font-normal text-fg hover:bg-surface-hover/40",

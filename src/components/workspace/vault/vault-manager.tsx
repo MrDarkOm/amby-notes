@@ -216,7 +216,7 @@ export function VaultManager({
         size={null}
         type="button"
         onClick={onOpenVault}
-        className="rounded-lg border-line bg-surface-raised px-4 py-2 font-normal text-fg shadow-none focus-visible:ring-focus dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover"
+        className="h-auto min-w-0 shrink rounded-lg border-line bg-surface-raised px-4 py-2 text-left font-normal whitespace-normal text-fg shadow-none focus-visible:ring-focus dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover"
       >
         <FolderOpen className="size-4" />
         {t("vaultPicker.choose")}

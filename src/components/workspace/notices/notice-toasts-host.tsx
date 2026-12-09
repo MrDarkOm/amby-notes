@@ -129,7 +129,7 @@ export function NoticeToastHost() {
           size={null}
           type="button"
           data-testid="notice-toasts-more"
-          className="pointer-events-auto self-start border-line bg-surface-overlay px-2 py-1 text-2xs font-normal text-fg-muted hover:bg-surface-overlay dark:border-line dark:bg-surface-overlay dark:hover:bg-surface-overlay"
+          className="pointer-events-auto h-auto min-w-0 max-w-full shrink self-start border-line bg-surface-overlay px-2 py-1 text-left text-2xs font-normal whitespace-normal text-fg-muted hover:bg-surface-overlay dark:border-line dark:bg-surface-overlay dark:hover:bg-surface-overlay"
           onClick={() => useNoticesStackStore.getState().open()}
         >
           {t("notices.toast.more", { count: hidden })}

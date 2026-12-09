@@ -1,3 +1,5 @@
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { Check, MoreHorizontal, Plus } from "lucide-react"
 import { noticeTextClass } from "../notices/notice-look"
@@ -166,17 +168,19 @@ export function OptionCell({
           disabled={pending}
           title={error ?? property.name}
           aria-label={property.name}
-          className={cn(
-            "flex w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-left outline-hidden focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default disabled:opacity-60",
-            wrap ? "flex-wrap" : "flex-nowrap overflow-hidden",
-            compact ? "min-h-7 px-1 py-0.5 hover:bg-surface-hover/40" : "h-full min-h-8 px-2",
-            error && noticeTextClass("warning"),
-          )}
+          className={
+            /* The entire option cell opens the picker and keeps its wrapping, truncation, and error tooltip. */ cn(
+              "flex w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-left outline-hidden focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default disabled:opacity-60",
+              wrap ? "flex-wrap" : "flex-nowrap overflow-hidden",
+              compact ? "min-h-7 px-1 py-0.5 hover:bg-surface-hover/40" : "h-full min-h-8 px-2",
+              error && noticeTextClass("warning"),
+            )
+          }
           onClick={(event) => event.stopPropagation()}
         >
           {selected.length === 0 ? (
             <span
-              className={cn(placeholder ? "text-[13px] text-fg-muted/45" : "text-xs text-fg-muted")}
+              className={cn(placeholder ? "text-ui text-fg-muted/45" : "text-xs text-fg-muted")}
             >
               {placeholder || "—"}
             </span>
@@ -218,16 +222,18 @@ export function OptionCell({
           const renderRow = (draft: OptionDraft, index: number, reorderable: boolean) => {
             const checked = draft.id !== null && selected.includes(draft.id)
             const choose = (
-              <button
+              <Button
+                variant="row"
+                size={null}
                 type="button"
                 role="option"
                 aria-selected={checked}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1.5 text-left text-xs outline-hidden focus-visible:bg-surface-hover"
+                className="w-auto flex-1 rounded px-1.5 py-1.5 text-xs focus-visible:bg-surface-hover"
                 onClick={() => draft.id && toggle(draft.id)}
               >
                 <StatusBadge chip={chipFor(property, draft.id ?? "")} />
                 {checked && <Check className="ml-auto size-3.5 text-accent" />}
-              </button>
+              </Button>
             )
             const more = editable ? (
               <OptionMenuTrigger
@@ -236,14 +242,13 @@ export function OptionCell({
                 onChange={(patch) => saveList(applyDraftPatch(order, draft.key, patch, multi))}
                 onRemove={() => saveQuietly(order.filter((other) => other.key !== draft.key))}
                 trigger={
-                  <button
-                    type="button"
-                    aria-label={t("databaseOptions.moreActions")}
-                    title={t("databaseOptions.moreActions")}
-                    className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-fg-muted opacity-0 outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-focus group-hover/option:opacity-100 data-[state=open]:opacity-100"
+                  <IconButton
+                    size="icon-xs"
+                    label={t("databaseOptions.moreActions")}
+                    className="cursor-pointer rounded opacity-0 focus-visible:opacity-100 focus-visible:ring-focus group-hover/option:opacity-100 data-[state=open]:opacity-100"
                   >
                     <MoreHorizontal className="size-4" />
-                  </button>
+                  </IconButton>
                 }
               />
             ) : null
@@ -296,7 +301,7 @@ export function OptionCell({
                 aria-label={t(`databaseOptions.group_${stage.group}`)}
               >
                 {position > 0 && <div role="separator" className="mx-1 my-1 h-px bg-line" />}
-                <p className="px-1.5 pb-0.5 pt-1.5 text-[11px] font-medium text-fg-muted">
+                <p className="px-1.5 pb-0.5 pt-1.5 text-2xs font-medium text-fg-muted">
                   {t(`databaseOptions.group_${stage.group}`)}
                 </p>
                 {stage.items.map((draft, index) => renderRow(draft, index, false))}
@@ -314,29 +319,33 @@ export function OptionCell({
         })()}
         {listError && <NoticeLine text={listError} className="px-2 py-1" />}
         {selected.length > 0 && !required && (
-          <button
+          <Button
+            variant="row"
+            size={null}
             type="button"
-            className="mt-0.5 w-full rounded px-2 py-1.5 text-left text-xs text-fg-muted hover:bg-surface-hover"
+            className="mt-0.5 rounded px-2 py-1.5 text-xs text-fg-muted"
             onClick={() => {
               commit([])
               setOpen(false)
             }}
           >
             {t("databaseValue.clear")}
-          </button>
+          </Button>
         )}
         {canCreate && (
-          <button
+          <Button
+            variant="row"
+            size={null}
             type="button"
             disabled={creating}
-            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-hidden disabled:opacity-60"
+            className="h-auto min-w-0 shrink rounded px-2 py-1.5 text-left text-xs whitespace-normal focus-visible:bg-surface-hover disabled:opacity-60"
             onClick={() => void createFromQuery()}
           >
             <Plus className="size-3.5 shrink-0 text-fg-muted" />
-            <span className="truncate">
+            <span className="min-w-0 wrap-anywhere">
               {t("databaseOptions.createNamed", { name: trimmedQuery })}
             </span>
-          </button>
+          </Button>
         )}
         {property.options.length === 0 && !canCreate && (
           <p className="px-2 py-2 text-xs text-fg-muted">

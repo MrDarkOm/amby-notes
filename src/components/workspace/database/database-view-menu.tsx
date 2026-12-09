@@ -29,7 +29,7 @@ export function QueryPanelButton({
     >
       {icon}
       {count > 0 && (
-        <span className="absolute -right-0.5 -top-0.5 flex min-w-3.5 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-medium leading-3.5 text-fg-on-accent">
+        <span className="absolute -right-0.5 -top-0.5 flex min-w-3.5 items-center justify-center rounded-full bg-accent px-1 text-3xs font-medium leading-3.5 text-fg-on-accent">
           {count}
         </span>
       )}

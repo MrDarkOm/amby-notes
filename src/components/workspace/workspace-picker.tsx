@@ -28,7 +28,7 @@ interface WorkspacePickerProps {
 }
 
 const ACTION =
-  "rounded px-2 py-1.5 text-ui text-fg-muted hover:text-fg focus-visible:bg-surface-hover"
+  "h-auto min-w-0 shrink rounded px-2 py-1.5 text-left text-ui whitespace-normal text-fg-muted hover:text-fg focus-visible:bg-surface-hover"
 
 export function WorkspacePicker({
   children,

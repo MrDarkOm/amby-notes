@@ -1108,7 +1108,6 @@ export const tr = {
     relationClearAll: "Tümünü temizle",
     relationAdd: "İlişki ekle",
     relationOpenPage: "Sayfayı aç",
-    relationRemoveItem: "Bağlantıyı kaldır",
     relationNoResults: "Hiçbir şey bulunamadı",
     relationSearchError: "Sayfalar yüklenemedi",
     relationRetry: "Yeniden dene",

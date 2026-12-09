@@ -1,4 +1,4 @@
-import { motion } from "motion/react"
+import { MotionIconButton } from "@/components/ui/icon-button"
 import { Check, Pencil } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { motionTransitions } from "@/lib/motion-config"
@@ -22,10 +22,9 @@ export function CardEditToggle({ editing, active, onToggle }: CardEditToggleProp
   const { t } = useTranslation()
   const label = editing ? t("databaseCard.done") : t("databaseCard.edit")
   return (
-    <motion.button
-      type="button"
-      title={label}
-      aria-label={label}
+    <MotionIconButton
+      size="icon-xs"
+      label={label}
       aria-pressed={editing}
       data-no-drag=""
       variants={pencilVariants}
@@ -35,7 +34,7 @@ export function CardEditToggle({ editing, active, onToggle }: CardEditToggleProp
       whileTap={{ scale: 0.88 }}
       transition={motionTransitions.fast}
       className={cn(
-        "absolute right-1.5 top-1.5 z-10 flex size-6 items-center justify-center rounded-md border border-line/60 bg-surface-raised/95 text-fg-muted shadow-xs outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:ring-1 focus-visible:ring-focus",
+        "absolute right-1.5 top-1.5 z-10 border border-line/60 bg-surface-raised/95 shadow-xs focus-visible:ring-focus",
         editing && "border-accent/40 text-accent",
       )}
       onClick={(event) => {
@@ -45,6 +44,6 @@ export function CardEditToggle({ editing, active, onToggle }: CardEditToggleProp
       onKeyDown={(event) => event.stopPropagation()}
     >
       {editing ? <Check className="size-3.5" /> : <Pencil className="size-3.5" />}
-    </motion.button>
+    </MotionIconButton>
   )
 }

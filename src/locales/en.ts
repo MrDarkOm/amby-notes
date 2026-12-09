@@ -1104,7 +1104,6 @@ export const en = {
     relationClearAll: "Clear all",
     relationAdd: "Add relation",
     relationOpenPage: "Open page",
-    relationRemoveItem: "Remove link",
     relationNoResults: "Nothing found",
     relationSearchError: "Couldn't load pages",
     relationRetry: "Retry",

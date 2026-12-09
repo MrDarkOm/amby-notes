@@ -53,7 +53,9 @@ export function ReorderableRow<T>({
         aria-label={handleLabel}
         title={handleLabel}
         style={{ touchAction: "none" }}
-        className="flex size-6 shrink-0 cursor-grab items-center justify-center rounded text-fg-muted/60 outline-hidden hover:text-fg focus-visible:ring-1 focus-visible:ring-focus active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
+        className={
+          /* This grip handles pointer and keyboard reordering of the property or option. */ "flex size-6 shrink-0 cursor-grab items-center justify-center rounded text-fg-muted/60 outline-hidden hover:text-fg focus-visible:ring-1 focus-visible:ring-focus active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
+        }
         onPointerDown={(event) => {
           if (disabled) return
           event.preventDefault()

@@ -104,7 +104,7 @@ export function HelpShortcuts({ context }: { context: HelpContext }) {
         variant={null}
         size={null}
         type="button"
-        className="amby-help-section-label amby-help-section-toggle text-sm/[inherit] whitespace-normal focus-visible:ring-0"
+        className="amby-help-section-label amby-help-section-toggle h-auto min-w-0 shrink text-left text-sm/[inherit] whitespace-normal focus-visible:ring-0"
         aria-expanded={!collapsed}
         aria-controls={bodyId}
         title={t(collapsed ? "help.guide.expandShortcuts" : "help.guide.collapseShortcuts")}

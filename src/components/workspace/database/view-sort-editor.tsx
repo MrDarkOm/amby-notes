@@ -51,7 +51,7 @@ export function ViewSortEditor({
         const key = fieldKey(sort.field) ?? TITLE_KEY
         return (
           <div key={`${key}-${index}`} className="flex items-center gap-1.5">
-            <span className="w-12 shrink-0 text-[11px] text-fg-muted">
+            <span className="w-12 shrink-0 text-2xs text-fg-muted">
               {index === 0 ? t("databaseSort.first") : t("databaseSort.then")}
             </span>
             <AmbySelect

@@ -1,8 +1,8 @@
+import { MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 
 import { Database } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { motion } from "motion/react"
 
 import { motionTransitions } from "@/lib/motion-config"
 
@@ -48,14 +48,14 @@ export function DatabaseTitleHeader({
   return (
     <header className="flex shrink-0 items-center gap-3 px-0 py-4">
       <div className="relative shrink-0">
-        <motion.button
+        <MotionIconButton
+          variant={null}
+          size="icon-sm"
           ref={iconTriggerRef}
-          type="button"
-          className="text-3xl leading-none focus:outline-hidden dark:text-fg"
+          label={t("databaseWorkspace.changeIcon")}
+          className="size-auto text-3xl leading-none focus:outline-hidden dark:text-fg"
           whileTap={{ scale: 0.96 }}
           transition={motionTransitions.default}
-          title={t("databaseWorkspace.changeIcon")}
-          aria-label={t("databaseWorkspace.changeIcon")}
           onClick={() => setIconPickerOpen((open) => !open)}
         >
           <IconValue
@@ -63,7 +63,7 @@ export function DatabaseTitleHeader({
             fallback={<Database className="size-8" strokeWidth={1.7} />}
             className="size-8 rounded-md"
           />
-        </motion.button>
+        </MotionIconButton>
         {iconPickerOpen && (
           <div className="absolute left-0 top-full z-50 mt-1">
             <EmojiPickerPanel

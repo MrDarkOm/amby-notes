@@ -89,7 +89,9 @@ function EventRow({ entry, repeat }: { entry: LogEntry; repeat?: number }) {
   return (
     <div className={cn("amby-debug-event", `is-${entry.level}`)}>
       <button
-        className="amby-debug-event-head"
+        className={
+          /* The event row combines the disclosure hit area with its time, level, and source. */ "amby-debug-event-head"
+        }
         type="button"
         onClick={() => setExpanded((value) => !value)}
         aria-expanded={expanded}
@@ -309,7 +311,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                 <Bug className="size-3.5" />
                 {t("settings.debug.logs")}
                 {errorCount > 0 && (
-                  <span className="ml-1 rounded-full bg-danger/15 px-1.5 py-0.5 text-[10px] font-semibold text-danger">
+                  <span className="ml-1 rounded-full bg-danger/15 px-1.5 py-0.5 text-3xs font-semibold text-danger">
                     {errorCount}
                   </span>
                 )}
@@ -507,7 +509,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-fg-muted">{t("settings.debug.fileSize")}:</span>
-                      <span className="font-mono text-[11px]">
+                      <span className="font-mono text-2xs">
                         {backend ? `${Math.round(backend.fileBytes / 1024)} KB` : "—"}
                       </span>
                     </div>
@@ -586,7 +588,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-fg-muted">{t("settings.debug.eventsInMemory")}:</span>
-                      <span className="font-mono text-[11px]">{store.events.length}</span>
+                      <span className="font-mono text-2xs">{store.events.length}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-fg-muted">{t("settings.debug.enabledModules")}:</span>

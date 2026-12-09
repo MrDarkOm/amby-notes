@@ -1097,7 +1097,6 @@ export const ko = {
     relationClearAll: "모두 지우기",
     relationAdd: "관계 추가",
     relationOpenPage: "페이지 열기",
-    relationRemoveItem: "링크 제거",
     relationNoResults: "결과 없음",
     relationSearchError: "페이지를 불러오지 못했습니다",
     relationRetry: "다시 시도",

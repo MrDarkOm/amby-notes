@@ -146,7 +146,7 @@ export function HelpModal({ open, onOpenChange, initialContext = "workspace" }: 
                     size={null}
                     type="button"
                     data-help-tip={target.id}
-                    className="amby-help-tip text-sm/[inherit] font-normal whitespace-normal focus-visible:ring-0"
+                    className="amby-help-tip h-auto min-w-0 shrink text-left text-sm/[inherit] font-normal whitespace-normal focus-visible:ring-0"
                     aria-pressed={activeId === target.id}
                     onPointerEnter={(event) => {
                       if (event.pointerType !== "touch") setActiveId(target.id)

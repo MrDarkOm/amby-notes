@@ -105,12 +105,14 @@ export function DateCell({
       disabled={pending}
       title={error ?? property.name}
       aria-label={property.name}
-      className={cn(
-        "flex h-full w-full min-w-0 cursor-pointer items-center rounded-md text-left outline-hidden hover:bg-surface-hover/40 focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default disabled:opacity-60",
-        compact ? "min-h-7 px-1.5 text-[13px]" : "px-2 text-sm",
-        !text && (placeholder ? "text-fg-muted/45" : "text-fg-muted"),
-        error && noticeTextClass("warning"),
-      )}
+      className={
+        /* The date editor uses the full cell as its popover and focus target. */ cn(
+          "flex h-full w-full min-w-0 cursor-pointer items-center rounded-md text-left outline-hidden hover:bg-surface-hover/40 focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default disabled:opacity-60",
+          compact ? "min-h-7 px-1.5 text-ui" : "px-2 text-sm",
+          !text && (placeholder ? "text-fg-muted/45" : "text-fg-muted"),
+          error && noticeTextClass("warning"),
+        )
+      }
       onClick={(event) => {
         event.stopPropagation()
         open()

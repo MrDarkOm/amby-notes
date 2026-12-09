@@ -1,10 +1,12 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react"
+import { Pencil, Plus, Trash2 } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/primitives"
 import {
   Dialog,
   DialogContent,
@@ -188,7 +190,7 @@ export function HistorySettings() {
               localStorage.setItem("amby:history-max-copies", String(value))
               void persistSettings({ maxCopies: value })
             }}
-            className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-[13px]"
+            className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-ui"
           />
         </Row>
         <Row label={t("settings.history.maxAgeDays")} hint={t("settings.history.maxAgeDaysHint")}>
@@ -203,7 +205,7 @@ export function HistorySettings() {
               setMaxAgeDays(value)
               void persistSettings({ maxAgeDays: value })
             }}
-            className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-[13px]"
+            className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-ui"
           />
         </Row>
         <Row label={t("settings.history.clear")}>
@@ -227,7 +229,7 @@ export function HistorySettings() {
         </Row>
       </div>
       {notice ? (
-        <div className="rounded-md bg-surface-sunken/50 px-3 py-2 text-[12px] text-fg-muted">
+        <div className="rounded-md bg-surface-sunken/50 px-3 py-2 text-xs/[inherit] text-fg-muted">
           {notice}
         </div>
       ) : null}
@@ -635,7 +637,7 @@ export function ModulesTab({
       <ModuleSettingsLayout
         controls={
           <>
-            <div className="mb-1 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
+            <div className="mb-1 px-2 py-1 text-3xs font-medium uppercase tracking-wider text-fg-muted">
               {t("settings.modules.presetsTitle")}
             </div>
             <div className="mb-3 flex items-center gap-1 px-1">
@@ -678,32 +680,32 @@ export function ModulesTab({
               />
               {activeCustomPreset && (
                 <>
-                  <button
+                  <IconButton
+                    size="icon-xs"
                     type="button"
                     onClick={() => {
                       setPresetToRename(activeCustomPreset)
                       setRenamePresetName(activeCustomPreset.label || "")
                       setRenameModalOpen(true)
                     }}
-                    className="rounded p-1.5 text-fg-muted hover:bg-surface-hover hover:text-fg"
-                    title={t("settings.modules.renamePreset")}
-                    aria-label={t("settings.modules.renamePreset")}
+                    className="size-6.5 rounded"
+                    label={t("settings.modules.renamePreset")}
                   >
                     <Pencil className="size-3.5" />
-                  </button>
+                  </IconButton>
                   {customPresets.length > 1 && (
-                    <button
+                    <IconButton
+                      size="icon-xs"
                       type="button"
                       onClick={() => {
                         setPresetToDelete(activeCustomPreset)
                         setDeleteModalOpen(true)
                       }}
-                      className="rounded p-1.5 text-fg-muted hover:bg-danger/10 hover:text-danger"
-                      title={t("settings.modules.deletePreset")}
-                      aria-label={t("settings.modules.deletePreset")}
+                      className="size-6.5 rounded hover:bg-danger/10 hover:text-danger active:bg-danger/20"
+                      label={t("settings.modules.deletePreset")}
                     >
                       <Trash2 className="size-3.5" />
-                    </button>
+                    </IconButton>
                   )}
                 </>
               )}
@@ -714,7 +716,7 @@ export function ModulesTab({
                   <div key={plugin.id} className="flex items-center justify-between gap-2 text-xs">
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium text-fg">{t(plugin.labelKey)}</p>
-                      <p className="text-[11px] text-fg-muted">
+                      <p className="text-2xs text-fg-muted">
                         {t("settings.plugins.needsDownload")}
                       </p>
                     </div>
@@ -736,7 +738,7 @@ export function ModulesTab({
                 ))}
               </div>
             )}
-            <div className="mb-1 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
+            <div className="mb-1 px-2 py-1 text-3xs font-medium uppercase tracking-wider text-fg-muted">
               {t("settings.modules.catalogue")}
             </div>
           </>
@@ -942,7 +944,7 @@ export function ModulesTab({
                     <ModuleSettingsIcon id={mod.id} className="size-4 shrink-0 text-accent" />
                     <span className="truncate font-medium text-fg">{t(mod.labelKey)}</span>
                   </div>
-                  <span className="shrink-0 text-[11px] text-fg-muted">
+                  <span className="shrink-0 text-2xs text-fg-muted">
                     {t("settings.plugins.needsDownload")}
                   </span>
                 </div>
@@ -953,7 +955,7 @@ export function ModulesTab({
           {/* Install progress if active */}
           {installFlow.isDownloadingMissing && installFlow.downloadProgress && (
             <div className="flex items-center gap-2 rounded-md bg-accent/10 px-3 py-2 text-xs text-accent">
-              <Loader2 className="size-4 shrink-0" />
+              <Spinner className="shrink-0 text-inherit" />
               <span>
                 {t("settings.plugins.presetInstallProgress", {
                   current: installFlow.downloadProgress.current,
@@ -981,7 +983,7 @@ export function ModulesTab({
             >
               {installFlow.isDownloadingMissing ? (
                 <>
-                  <Loader2 className="mr-1.5 size-3.5" />
+                  <Spinner className="mr-1.5 text-inherit [&_svg]:size-3.5" />
                   <span>{t("settings.plugins.presetInstallAction")}</span>
                 </>
               ) : (

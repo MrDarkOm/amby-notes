@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import { useTranslation } from "react-i18next"
 import { Check, Feather, FileText, Layers } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -26,14 +27,16 @@ export function StarterPicker({ selectedId, onSelect, className }: StarterPicker
         const isSelected = selectedId === starter.id
         const Icon = STARTER_ICONS[starter.id]
         return (
-          <button
+          <Button
+            variant={null}
+            size={null}
             key={starter.id}
             type="button"
             role="radio"
             aria-checked={isSelected}
             onClick={() => onSelect(starter.id)}
             className={cn(
-              "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-focus",
+              "h-auto min-w-0 shrink text-left whitespace-normal w-full justify-start gap-3 rounded-xl border px-4 py-3 font-normal focus-visible:ring-2 focus-visible:ring-focus",
               isSelected
                 ? "border-accent bg-accent/5 text-fg ring-1 ring-accent"
                 : "border-line bg-surface-raised text-fg-muted hover:bg-surface-hover/40",
@@ -56,7 +59,7 @@ export function StarterPicker({ selectedId, onSelect, className }: StarterPicker
             >
               {isSelected && <Check className="size-3" aria-hidden />}
             </span>
-          </button>
+          </Button>
         )
       })}
     </div>

@@ -92,7 +92,7 @@ export function PeekRowEditor({
         </div>
       )}
       <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5 sm:px-8">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">{row.title}</h1>
+        <h1 className="text-3xl font-bold leading-tight tracking-tight text-fg">{row.title}</h1>
         {propertiesSection}
         {statusNode}
       </div>

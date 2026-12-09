@@ -1118,7 +1118,6 @@ export const uk = {
     relationClearAll: "Очистити все",
     relationAdd: "Додати зв’язок",
     relationOpenPage: "Відкрити сторінку",
-    relationRemoveItem: "Прибрати посилання",
     relationNoResults: "Нічого не знайдено",
     relationSearchError: "Не вдалося завантажити сторінки",
     relationRetry: "Спробувати ще раз",

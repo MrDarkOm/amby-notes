@@ -74,7 +74,7 @@ export class StartupErrorBoundary extends Component<
             <Button
               variant="outline"
               size={null}
-              className="border-line px-4 py-2 shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover"
+              className="h-auto min-w-0 shrink border-line px-4 py-2 text-left whitespace-normal shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover"
               onClick={this.exportDiagnostic}
               type="button"
             >

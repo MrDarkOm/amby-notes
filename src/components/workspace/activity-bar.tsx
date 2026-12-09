@@ -380,7 +380,6 @@ export function ActivityBar({
         variant={null}
         size="icon-sm"
         label={label}
-        legacyTitle
         draggable={false}
         disabled={sync?.busy || (IS_SITE_DEMO && def.id === "settings")}
         aria-busy={sync ? sync.busy || sync.state === "running" : undefined}

@@ -316,7 +316,7 @@ export function PropertyEditor({
               variant="danger"
               size={null}
               type="button"
-              className="gap-1.5 text-xs font-normal hover:bg-transparent active:bg-transparent"
+              className="h-auto min-w-0 shrink gap-1.5 text-left text-xs font-normal whitespace-normal hover:bg-transparent active:bg-transparent"
               disabled={saving}
               onClick={async () => {
                 const attempt = saveAttempt.current

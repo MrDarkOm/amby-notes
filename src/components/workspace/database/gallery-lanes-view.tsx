@@ -144,7 +144,9 @@ export function GalleryLanesView({
         const isFolded = folded.has(lane.key)
         return (
           <section key={lane.key} className="mb-6" aria-label={label(lane.key, lane.label)}>
-            <button
+            <Button
+              variant={null}
+              size={null}
               type="button"
               aria-expanded={!isFolded}
               onClick={() =>
@@ -155,7 +157,7 @@ export function GalleryLanesView({
                   return next
                 })
               }
-              className="mb-3 flex items-center gap-2 text-left"
+              className="mb-3 h-auto min-w-0 shrink justify-start text-left font-normal whitespace-normal"
             >
               {isFolded ? (
                 <ChevronRight className="size-3.5 text-fg-muted" />
@@ -164,7 +166,7 @@ export function GalleryLanesView({
               )}
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium",
+                  "inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium",
                   !lane.color && "bg-surface-hover text-fg",
                 )}
                 style={
@@ -178,14 +180,14 @@ export function GalleryLanesView({
                 {lane.color && (
                   <span
                     aria-hidden="true"
-                    className="size-2 rounded-full"
+                    className="size-2 shrink-0 rounded-full"
                     style={userColorStyle({ backgroundColor: lane.color })}
                   />
                 )}
-                {label(lane.key, lane.label)}
+                <span className="min-w-0 wrap-anywhere">{label(lane.key, lane.label)}</span>
               </span>
               <span className="text-xs text-fg-muted">{lane.count ?? lane.rows.length}</span>
-            </button>
+            </Button>
             {!isFolded && (
               <>
                 <div className="grid gap-4" style={{ gridTemplateColumns: columns }}>
@@ -205,16 +207,18 @@ export function GalleryLanesView({
                     />
                   ))}
                   {onCreateCard && (
-                    <button
+                    <Button
+                      variant="outline"
+                      size={null}
                       type="button"
                       onClick={() => {
                         void Promise.resolve(onCreateCard(lane.key)).finally(() => board.reload())
                       }}
-                      className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface-raised text-sm text-fg-muted outline-hidden hover:bg-surface-hover/30 hover:text-fg focus-visible:ring-1 focus-visible:ring-focus"
+                      className="min-h-22 rounded-2xl border-dashed border-line bg-surface-raised font-normal text-fg-muted shadow-none hover:bg-surface-hover/30 dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover/30 focus-visible:ring-focus"
                     >
                       <Plus className="size-4" />
                       {t("databaseWorkspace.newPage")}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {lane.hasMore && (

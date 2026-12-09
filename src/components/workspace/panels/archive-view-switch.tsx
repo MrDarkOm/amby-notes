@@ -32,7 +32,6 @@ export function ArchiveViewSwitch({
             size="icon-xs"
             key={label}
             label={label}
-            legacyTitle
             aria-pressed={active}
             onClick={() => {
               if (!active) onChange(target)

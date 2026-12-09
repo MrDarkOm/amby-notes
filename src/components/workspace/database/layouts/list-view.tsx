@@ -224,14 +224,16 @@ export function ListView({
           ))}
           {onCreateCard && !loading && (
             <div className="col-span-full flex items-center px-2 py-1.5">
-              <button
+              <Button
+                variant="toolbar"
+                size={null}
                 type="button"
-                className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-fg-muted hover:bg-surface-hover/50 hover:text-fg"
+                className="h-8 gap-1.5 px-2 text-xs hover:bg-surface-hover/50"
                 onClick={onCreateCard}
               >
                 <Plus className="size-3.5" />
                 <span>{t("databaseWorkspace.newPage")}</span>
-              </button>
+              </Button>
             </div>
           )}
           <div className="col-span-full">

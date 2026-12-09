@@ -1,6 +1,6 @@
 import * as React from "react"
 import { SurfaceErrorBoundary } from "../surface-error-boundary"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 
 // Lazy-loaded so @xyflow/react and d3-force are excluded from the initial bundle.
 // They are fetched from their own chunks the first time the user opens a Canvas
@@ -49,11 +49,7 @@ export function LazyEditorFallback({
     const timer = window.setTimeout(() => setSlow(true), SPINNER_DELAY_MS)
     return () => window.clearTimeout(timer)
   }, [])
-  const spinner = slow && (
-    <MotionSpinner>
-      <span className="size-5 rounded-full border-2 border-fg-muted border-t-transparent" />
-    </MotionSpinner>
-  )
+  const spinner = slow && <Spinner className="[&_svg]:size-5" />
   if (bare) {
     return <div className="flex h-full flex-1 items-center justify-center">{spinner}</div>
   }

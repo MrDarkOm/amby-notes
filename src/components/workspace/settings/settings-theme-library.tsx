@@ -4,6 +4,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Download, ExternalLink, Trash2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import {
   Select,
   SelectContent,
@@ -60,7 +61,7 @@ function themeModeForFamily(
 }
 
 const themeActionClass =
-  "inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-[11px] text-fg hover:bg-surface-raised"
+  "inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-2xs text-fg hover:bg-surface-raised"
 
 export function ThemeLibrary({
   selectedThemeId,
@@ -277,12 +278,21 @@ export function ThemeLibrary({
       )}
 
       <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-3">
-        <span className="text-[13px] text-fg">{t("settings.appearance.importedThemes")}</span>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={themeActionClass} onClick={() => void importTheme()}>
+        <span className="text-ui text-fg">{t("settings.appearance.importedThemes")}</span>
+        <div className="flex min-w-0 flex-wrap justify-end gap-2">
+          <Button
+            variant={null}
+            size={null}
+            type="button"
+            className={cn(
+              themeActionClass,
+              "h-auto min-w-0 shrink text-left font-normal whitespace-normal",
+            )}
+            onClick={() => void importTheme()}
+          >
             <Upload className="size-3.5" />
             {t("settings.appearance.importTheme")}
-          </button>
+          </Button>
           <a
             className={themeActionClass}
             href="https://github.com/search?q=amby-theme.json&type=code"
@@ -299,7 +309,7 @@ export function ThemeLibrary({
           level="info"
           variant="calm"
           data-testid="theme-removed"
-          className="mx-4 my-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[12px]"
+          className="mx-4 my-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs/[inherit]"
         >
           <NoticeLevelIcon level="info" className="size-3.5 shrink-0" />
           <span className="min-w-0 flex-1">

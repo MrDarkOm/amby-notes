@@ -1,5 +1,7 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { Eye, EyeOff } from "lucide-react"
 import { Reorder } from "motion/react"
@@ -133,16 +135,18 @@ export function GroupSettingsPage({
         <section className="mt-1.5 border-t border-line/60 pt-2">
           <div className="flex items-center justify-between px-2.5 pb-1.5 text-xs">
             <span className="font-medium text-fg-muted">{t("databaseWorkspace.groupsList")}</span>
-            <button
+            <Button
+              variant="link"
+              size={null}
               type="button"
-              className="text-accent hover:underline disabled:opacity-50"
+              className="text-xs/[inherit] font-normal"
               disabled={disabled}
               onClick={() => onHiddenChange(allHidden ? [] : groups.map((lane) => lane.key))}
             >
               {allHidden
                 ? t("databaseWorkspace.showAllProperties")
                 : t("databaseWorkspace.hideAllProperties")}
-            </button>
+            </Button>
           </div>
           {!manual && (
             <p className="px-2.5 pb-1.5 text-xs leading-snug text-fg-muted">
@@ -163,7 +167,7 @@ export function GroupSettingsPage({
                 >
                   <span
                     className={cn(
-                      "min-w-0 flex-1 truncate rounded-md px-2 py-0.5 text-[13px]",
+                      "min-w-0 flex-1 truncate rounded-md px-2 py-0.5 text-ui",
                       isHidden && "opacity-50",
                     )}
                     style={
@@ -176,19 +180,15 @@ export function GroupSettingsPage({
                   >
                     {labelOf(lane)}
                   </span>
-                  <button
-                    type="button"
+                  <IconButton
+                    label={`${isHidden ? t("databaseWorkspace.showGroup") : t("databaseWorkspace.hideGroup")}: ${labelOf(lane)}`}
                     disabled={disabled}
                     aria-pressed={!isHidden}
-                    aria-label={`${isHidden ? t("databaseWorkspace.showGroup") : t("databaseWorkspace.hideGroup")}: ${labelOf(lane)}`}
-                    title={
-                      isHidden ? t("databaseWorkspace.showGroup") : t("databaseWorkspace.hideGroup")
-                    }
-                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted outline-hidden hover:text-fg focus-visible:ring-1 focus-visible:ring-focus disabled:opacity-50"
+                    className="hover:bg-transparent active:bg-transparent focus-visible:ring-focus"
                     onClick={() => toggle(lane.key)}
                   >
                     {isHidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
+                  </IconButton>
                 </ReorderableRow>
               )
             })}

@@ -1116,7 +1116,6 @@ export const ja = {
     relationClearAll: "すべてクリア",
     relationAdd: "リレーションを追加",
     relationOpenPage: "ページを開く",
-    relationRemoveItem: "リンクを削除",
     relationNoResults: "見つかりません",
     relationSearchError: "ページを読み込めませんでした",
     relationRetry: "再試行",
