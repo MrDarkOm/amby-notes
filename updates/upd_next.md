@@ -24,3 +24,4 @@
 - Portable themes now use format 2 with registry-validated colours, radii, font stacks, shadows, and plugin overrides. Installed themes migrate once with a settings backup. Amby 0.1.9 can still read the original theme library, and format-1 files still import.
 - Theme migration and import warn about unusable overrides while recording planned token merges and removals in the installed-theme migration outcome.
 - Plugins can declare light and dark design tokens that portable themes override while the plugin is active. Plugin Tailwind utilities are scoped to contributed views and their portals.
+- `docs:check` no longer reports the generated `dist/` folder as a stale path in a clean checkout, which failed CI.

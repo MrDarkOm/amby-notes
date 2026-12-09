@@ -42,7 +42,7 @@ test("resolves paths from the map, the root and tracked basenames", (t) => {
 test("skips templates, known runtime files and explicitly labeled references", (t) => {
   const content = [
     "`rg --files src/` `notes/<Name>.json` `src/use-block-*.ts` `.md`",
-    "`properties.json`, `.amby/sync/state.db`, `cache/custom.json` (runtime)",
+    "`properties.json`, `.amby/sync/state.db`, `cache/custom.json` (runtime), `dist/`",
     "`exported.json` (runtime export), `missing.rs`",
     "`external/file.ts` (external plugin repository) `same-line.rs`",
     "`archived.md` (local archive)",
