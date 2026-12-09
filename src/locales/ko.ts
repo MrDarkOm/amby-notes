@@ -576,6 +576,7 @@ export const ko = {
       discoverThemes: "테마 둘러보기",
       builtinThemes: "기본 제공 테마",
       importedThemes: "가져온 테마",
+      themeImportSkipped: "일부 테마 설정을 건너뛰었습니다({{total}}개). {{tokens}}",
       themeImportFailed: "테마 파일을 읽을 수 없습니다. .amby-theme.json 형식을 확인하세요.",
       themeAuthor: "제작: {{author}}",
       accent: "강조 색상",
@@ -2068,6 +2069,10 @@ export const ko = {
       },
       pluginDevelopmentFailedLine:
         "파일은 그대로입니다. 플러그인을 다시 빌드하거나 플러그인 설정에서 다시 불러오세요.",
+      themeMigration: {
+        title: "일부 테마를 확인해 주세요",
+        line: "부분 변환: {{partial}}개. 변환 실패: {{failed}}개. 원본은 설정 백업에 있습니다. 모양 설정에서 업데이트한 파일을 가져올 수 있습니다.",
+      },
       pluginFailed: {
         title: "‘{{name}}’ 플러그인을 불러오지 못했습니다",
         line: "파일은 그대로입니다. 설정 → 플러그인에서 플러그인을 다시 설치해 보세요.",

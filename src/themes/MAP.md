@@ -2,7 +2,7 @@
 
 Read [themes-and-localization.md](../../docs/themes-and-localization.md) for the
 portable theme format and localization contract, and [design-tokens.md](../../docs/design-tokens.md)
-for the canonical v2 design tokens, registry, and migration map.
+for the canonical design tokens and registry.
 
 | Concern                               | Owner                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -11,8 +11,8 @@ for the canonical v2 design tokens, registry, and migration map.
 | Element-level base rules              | [base/reset.css](base/reset.css), [base/typography.css](base/typography.css) (font-scale), [base/scrollbars.css](base/scrollbars.css), and [base/prosemirror-base.css](base/prosemirror-base.css) (`injectCSS` off)                                                                                                                                                                                      |
 | Shared UI and cross-area components   | [components/primitives.css](components/primitives.css) (emoji glyphs, settings rows, floating menus, icon contrast), [components/density.css](components/density.css) (compact mode), [components/overlays.css](components/overlays.css) (drag previews, error fallback)                                                                                                                                 |
 | Product-area stylesheets              | `areas/` holds one file per workspace area (startup, database, sidebar-tree, editor, ai, code-and-math, mermaid, editor-blocks, editor-menus, editor-media, editor-wikilinks, emoji, window-chrome, settings, sketch, debug, graph, notices, sync, sync-auth, sync-account, backup, help, history); verify moves with [css-split-check.mjs](../../scripts/css-split-check.mjs)                           |
-| Theme definitions / validation        | [index.ts](index.ts), public facade [../lib/themes.ts](../lib/themes.ts)                                                                                                                                                                                                                                                                                                                                 |
-| Token registry, v1 map & style helper | [tokens.ts](tokens.ts) (verified by [tokens-registry.test.ts](tokens-registry.test.ts)), [v1-token-map.ts](v1-token-map.ts) (format-1 bridge & codemod map), [user-color-style.ts](user-color-style.ts) (allowlisted user-data/swatch inline colours)                                                                                                                                                    |
+| Theme definitions / validation        | [theme-definition.ts](theme-definition.ts), [theme-values.ts](theme-values.ts), bundled [palettes](builtin/), public facade [index.ts](index.ts)                                                                                                                                                                                                                                                         |
+| Token registry, v1 map & style helper | [tokens.ts](tokens.ts) (verified by [tokens-registry.test.ts](tokens-registry.test.ts)), [v1-token-map.ts](v1-token-map.ts) (format-1 converter and codemod map), [user-color-style.ts](user-color-style.ts) (allowlisted user-data/swatch inline colours)                                                                                                                                               |
 | Color palettes                        | [palettes.ts](palettes.ts)                                                                                                                                                                                                                                                                                                                                                                               |
 | Appearance preferences                | [preferences.ts](preferences.ts)                                                                                                                                                                                                                                                                                                                                                                         |
 | Emoji picker shadow-DOM styling       | [emoji-mart-base.css](emoji-mart-base.css)                                                                                                                                                                                                                                                                                                                                                               |
@@ -39,9 +39,11 @@ state colour on the circular `.amby-sync-badge` fill inside the arcs in [areas/s
 Settings content is centered at a maximum of 760px across sections and search;
 scroll areas reserve a stable gutter and inset their thumbs from panel edges.
 
-Settings and the welcome wizard share the built-in family variants in [index.ts](index.ts).
-[Preference application](../components/workspace/use-settings-store.ts) uses the theme provider's
-system appearance to resolve each system variant to its family's light or dark palette.
+Settings and the welcome wizard share [built-in families](index.ts). The
+[preference store](../components/workspace/use-settings-store.ts) resolves
+system variants and applies them through [theme application](../components/workspace/theme-application.ts).
+The [format-1 converter](convert-theme-v1.ts) is used only for imports and
+[installed-theme migration](../components/workspace/theme-library-migration.ts).
 
 Static visual definitions belong here; components consume tokens and only local
 behavior/layout styling. Plugin-specific CSS (such as Creative Workshop styles) lives inside each plugin's own `styles.css`, injected on activation and removed on deactivation by `ModuleHost`. Compact density joins workspace surfaces inside a rounded frame with panel dividers;

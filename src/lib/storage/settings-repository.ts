@@ -81,12 +81,21 @@ export class SettingsRepository {
     }
   }
 
+  async backupGlobalSettings(file: string, raw: string): Promise<string> {
+    const timestamp = Date.now()
+    for (let offset = 0; offset < 10; offset++) {
+      const name = `${file}.corrupt-${timestamp + offset}.json`
+      if (await this.compareWriteGlobalRaw(name, null, raw)) return name
+    }
+    throw new Error("settingsBackupUnavailable")
+  }
+
   async backupCorruptSettings(file: string, raw: string, scope: "global" | "vault"): Promise<void> {
     const timestamp = Date.now()
     const backupName = `${file}.corrupt-${timestamp}.json`
     try {
       if (scope === "global") {
-        await this.writeGlobalRaw(backupName, raw)
+        await this.backupGlobalSettings(file, raw)
       } else {
         await this.writeVaultRaw(backupName, raw)
       }

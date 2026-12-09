@@ -8,6 +8,11 @@ import { nativeNoteCases } from "./note-contract"
 import { nativeBackupCases } from "./backup-contract"
 import { nativeUpdaterCases } from "./updater-contract"
 import { nativeDebugCases } from "./debug-contract"
+import {
+  loadSettings,
+  saveSettingsPatch,
+  SETTINGS_FILE,
+} from "../../src/components/workspace/app-config"
 import { nativeAiCases } from "./ai-contract"
 
 const root = (window as unknown as { __AMBY_NATIVE_TEST_ROOT__: string }).__AMBY_NATIVE_TEST_ROOT__
@@ -30,6 +35,38 @@ try {
         await saveGlobalJSON(PLUGIN_REGISTRY_CACHE_FILE, cache)
         const stored = await loadGlobalJSON<typeof cache | null>(PLUGIN_REGISTRY_CACHE_FILE, null)
         if (JSON.stringify(stored) !== JSON.stringify(cache)) throw new Error("Cache differs")
+      },
+    },
+    {
+      name: "Native theme migration backs up original settings and compare-publishes once",
+      async run() {
+        const previous = await adapter.readGlobalRaw(SETTINGS_FILE)
+        const oldThemes = `[ { "format": "amby-theme", "version": 1, "id": "forest", "name": "Forest", "mode": "dark", "tokens": { "--background": "150 20% 8%", "--note-surface": "rebeccapurple" }, "extension": 9007199254740993 } ]`
+        const original = `\uFEFF{ "defaultTheme": "forest", "themes": ${oldThemes} }\r\n`
+        await adapter.writeGlobalRaw(SETTINGS_FILE, original)
+        try {
+          const loaded = await loadSettings()
+          const migration = loaded.themeLibrary?.migration
+          if (!migration || migration.converted !== 1 || migration.partial || migration.failed)
+            throw new Error("Missing successful theme migration")
+          if (
+            loaded.prefs.theme !== "forest" ||
+            loaded.themeLibrary?.themes[0].tokens["--color-surface"] !== "hsl(150 20% 8%)"
+          )
+            throw new Error("Migrated theme differs")
+          if ((await adapter.readGlobalRaw(migration.backup)) !== original)
+            throw new Error("Theme migration backup differs")
+          await saveSettingsPatch({ prefs: { ...loaded.prefs, density: "compact" } })
+          const persisted = await adapter.readGlobalRaw(SETTINGS_FILE)
+          if (!persisted?.includes(`"themes": ${oldThemes}`))
+            throw new Error("Legacy themes changed")
+          if ((await loadSettings()).themeLibrary?.migration?.backup !== migration.backup)
+            throw new Error("Completed theme migration ran again")
+          if ((await adapter.readGlobalRaw(SETTINGS_FILE)) !== persisted)
+            throw new Error("Completed theme migration rewrote settings")
+        } finally {
+          await adapter.writeGlobalRaw(SETTINGS_FILE, previous ?? "{}")
+        }
       },
     },
     ...storageContractCases,

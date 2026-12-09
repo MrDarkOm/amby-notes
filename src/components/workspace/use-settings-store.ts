@@ -92,7 +92,12 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       configureLogger(s.prefs.debug)
     }
     moduleHost.setThirdPartyPluginsEnabled(s.prefs.thirdPartyPluginsEnabled)
-    set({ prefs: s.prefs, experimental: s.experimental, themes: s.themes, hydrated: true })
+    set({
+      prefs: s.prefs,
+      experimental: s.experimental,
+      themes: s.themeLibrary?.themes ?? [],
+      hydrated: true,
+    })
   },
   setPrefs: async (patch) => {
     // A store that has not read the file yet holds defaults, and writing those back would reset
@@ -130,9 +135,10 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   },
   setThemes: async (themes) => {
     if (!get().hydrated) await get().hydrate()
-    set({ themes, lastSaveError: null })
+    set({ lastSaveError: null })
     try {
-      await saveSettingsPatch({ themes })
+      await saveSettingsPatch({ installedThemes: themes })
+      set({ themes })
       broadcastPreferences({ themes })
     } catch (err) {
       set({ lastSaveError: asError(err) })
@@ -195,13 +201,16 @@ export function useApplyPreferences(): boolean {
     root.style.setProperty("--content-max-width", EDITOR_CONTENT_WIDTH[prefs.editor.contentWidth])
     setTheme(theme.mode)
     root.dataset.ambyTheme = theme.id
-    // Remove previously selected theme properties (both v1 and v2) before applying the next one.
     const appliedTokens = applyThemeTokensToElement(root.style, palette, prefs)
     // Keep the early bootstrap in sync so a Vite/Tauri full reload starts in
     // the same light/dark mode instead of exposing an unstyled white canvas.
     try {
       localStorage.setItem("amby:theme-mode", theme.mode)
-      localStorage.setItem("amby:theme-background", appliedTokens["--color-surface"] ?? "")
+      const surface = appliedTokens["--color-surface"] ?? ""
+      const background = surface.startsWith("var(")
+        ? getComputedStyle(root).getPropertyValue("--color-surface").trim()
+        : surface
+      localStorage.setItem("amby:theme-background:v2", background)
       localStorage.setItem("theme", theme.mode)
     } catch {
       // Storage can be unavailable in restricted browser contexts.

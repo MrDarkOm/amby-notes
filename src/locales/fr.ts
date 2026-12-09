@@ -602,6 +602,7 @@ export const fr = {
       discoverThemes: "Découvrir des thèmes",
       builtinThemes: "Thèmes intégrés",
       importedThemes: "Thèmes importés",
+      themeImportSkipped: "Certains réglages du thème ont été ignorés ({{total}}). {{tokens}}",
       themeImportFailed:
         "Impossible de lire le fichier du thème. Vérifiez le format .amby-theme.json.",
       themeAuthor: "Par {{author}}",
@@ -2146,6 +2147,10 @@ export const fr = {
       },
       pluginDevelopmentFailedLine:
         "Vos fichiers sont intacts. Recompilez l’extension ou rechargez-la dans les paramètres des extensions.",
+      themeMigration: {
+        title: "Certains thèmes nécessitent votre attention",
+        line: "Conversion partielle : {{partial}}. Échecs : {{failed}}. Les originaux figurent dans la sauvegarde des paramètres. Importez un fichier corrigé depuis Apparence.",
+      },
       pluginFailed: {
         title: "Impossible de charger l’extension « {{name}} »",
         line: "Vos fichiers sont intacts. Essayez de réinstaller l’extension dans Réglages → Extensions.",

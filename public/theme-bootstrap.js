@@ -4,19 +4,14 @@
       globalThis.localStorage.getItem("amby:theme-mode") ||
       globalThis.localStorage.getItem("theme") ||
       "dark"
-    var background = globalThis.localStorage.getItem("amby:theme-background")
-    if (background) {
-      var trimmed = background.trim()
-      if (/^(?:#[0-9a-f]{3,8}|(?:hsl|rgb|oklch)a?\([0-9.%+\-\s/,a-z]+\))$/i.test(trimmed)) {
-        globalThis.document.documentElement.style.setProperty("--color-surface", trimmed)
-      } else if (/^[0-9.%+\-\s/]+$/.test(trimmed)) {
-        // One-time v1 read tolerance: wrap legacy bare HSL triplets saved before Stage 3
-        // so the first reload after upgrading does not flash white.
-        globalThis.document.documentElement.style.setProperty(
-          "--color-surface",
-          "hsl(" + trimmed + ")",
-        )
-      }
+    var background = globalThis.localStorage.getItem("amby:theme-background:v2")
+    if (
+      background &&
+      background.length <= 240 &&
+      !/var\s*\(|env\s*\(|attr\s*\(|[;{}\\]/i.test(background) &&
+      globalThis.CSS?.supports("color", background)
+    ) {
+      globalThis.document.documentElement.style.setProperty("--color-surface", background)
     }
     var dark =
       stored === "dark" ||

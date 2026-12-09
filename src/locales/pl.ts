@@ -589,6 +589,7 @@ export const pl = {
       discoverThemes: "Odkryj motywy",
       builtinThemes: "Motywy wbudowane",
       importedThemes: "Motywy zaimportowane",
+      themeImportSkipped: "Pominięto niektóre ustawienia motywu ({{total}}). {{tokens}}",
       themeImportFailed: "Nie udało się odczytać pliku motywu. Sprawdź format .amby-theme.json.",
       themeAuthor: "Autor: {{author}}",
       accent: "Kolor akcentu",
@@ -2122,6 +2123,10 @@ export const pl = {
       },
       pluginDevelopmentFailedLine:
         "Twoje pliki są nienaruszone. Zbuduj wtyczkę ponownie lub wczytaj ją jeszcze raz w ustawieniach wtyczek.",
+      themeMigration: {
+        title: "Niektóre motywy wymagają uwagi",
+        line: "Konwersja częściowa: {{partial}}. Nie udało się przekonwertować: {{failed}}. Oryginały są w kopii zapasowej ustawień. Zaimportuj zaktualizowany plik w sekcji Wygląd.",
+      },
       pluginFailed: {
         title: "Nie udało się wczytać wtyczki „{{name}}”",
         line: "Twoje pliki są bez zmian. Spróbuj ponownie zainstalować wtyczkę w sekcji Ustawienia → Wtyczki.",

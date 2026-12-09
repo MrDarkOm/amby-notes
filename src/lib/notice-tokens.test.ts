@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { THEME_TOKENS, parseThemeDefinition } from "./themes"
+import { parseThemeDefinition } from "./themes"
 import { THEMABLE_TOKENS } from "@/themes/tokens"
 
 // Light defaults live in @theme (packages/plugin-api/theme.css); dark overrides in tokens/color.css.
@@ -18,10 +18,6 @@ const darkCss = readFileSync(join(import.meta.dirname, "../themes/tokens/color.c
 const LEVELS = ["danger", "decision", "warning", "info", "success"] as const
 const PARTS = ["soft", "fg", "line"] as const
 const V2_TOKENS = LEVELS.flatMap((level) => PARTS.map((part) => `--color-${level}-${part}`))
-const V1_TOKENS = LEVELS.flatMap((level) =>
-  (["bg", "fg", "border"] as const).map((part) => `--notice-${level}-${part}`),
-)
-
 /** The declarations of every block matching `selector` in `source`, joined. */
 function declarationsOf(source: string, selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")
@@ -74,24 +70,23 @@ describe.each([
 })
 
 describe("notice tokens in portable themes", () => {
-  it("are registered as themable in tokens.ts and accepted in v1 THEME_TOKENS until Stage 4", () => {
+  it("are registered as themable in tokens.ts", () => {
     const themableNames = new Set(THEMABLE_TOKENS.map((t) => t.name))
     for (const token of V2_TOKENS) expect(themableNames.has(token as `--${string}`)).toBe(true)
-    for (const token of V1_TOKENS) expect(THEME_TOKENS).toContain(token)
   })
 
-  it("are accepted from a v1 theme file with a plain colour", () => {
+  it("are accepted from a format-2 theme file with a plain colour", () => {
     const theme = parseThemeDefinition({
       format: "amby-theme",
-      version: 1,
+      version: 2,
       id: "forest-night",
       name: "Forest Night",
       mode: "dark",
-      tokens: { "--notice-danger-bg": "#2c1618", "--notice-danger-fg": "#f87171" },
+      tokens: { "--color-danger-soft": "#2c1618", "--color-danger-fg": "#f87171" },
     })
     expect(theme?.tokens).toEqual({
-      "--notice-danger-bg": "#2c1618",
-      "--notice-danger-fg": "#f87171",
+      "--color-danger-soft": "#2c1618",
+      "--color-danger-fg": "#f87171",
     })
   })
 })

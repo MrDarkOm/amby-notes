@@ -580,6 +580,7 @@ export const en = {
       discoverThemes: "Discover themes",
       builtinThemes: "Built-in themes",
       importedThemes: "Imported themes",
+      themeImportSkipped: "Some theme overrides were skipped ({{total}}). {{tokens}}",
       themeImportFailed: "Could not read the theme file. Check the .amby-theme.json format.",
       themeAuthor: "By {{author}}",
       accent: "Accent color",
@@ -2071,6 +2072,10 @@ export const en = {
       },
       pluginDevelopmentFailedLine:
         "Your files are intact. Rebuild the plugin or use Reload in Settings → Plugins.",
+      themeMigration: {
+        title: "Some themes need attention",
+        line: "Partly converted: {{partial}}. Could not convert: {{failed}}. Originals are in the settings backup. Use Import theme in Appearance to import an updated file.",
+      },
       pluginFailed: {
         title: "Could not load plugin “{{name}}”",
         line: "Your files are intact. Try reinstalling the plugin in Settings → Plugins.",

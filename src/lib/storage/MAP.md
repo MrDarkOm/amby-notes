@@ -83,6 +83,10 @@ Native publication checks both the vault generation and the original file bytes.
 
 Global AI settings use compare-and-write through the settings repository and native app-data lock. Versioned AI migration/guarded rollback enter through the same boundary; the browser adapter refuses filesystem migration.
 
+The global theme migration uses the same compare-and-write path and writes its
+recovery copy through the app-data settings backup convention.
+[Settings JSON helpers](settings-json.ts) preserve the legacy theme value verbatim.
+
 Point refresh: `refreshVaultPaths(paths)` returns the tree patch and sync report for those paths only, or `null` when only a full `loadActiveVaultData` can decide (the browser adapter always returns `null`). Mutation results may carry `treePatch`; both are applied by [tree-patch.ts](../../components/workspace/tree-patch.ts).
 
 Database layout upgrade: [database-layout-repository.ts](database-layout-repository.ts) exposes read-only scan and explicit conversion, both bound to the active backend generation.

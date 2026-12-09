@@ -1,44 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { DEFAULT_PREFS } from "./app-config"
-import { BUILTIN_THEMES, type ThemeDefinition } from "@/themes"
+import { BUILTIN_THEMES } from "@/themes"
 import { applyThemeTokensToElement, resolveAppliedThemeTokens } from "./theme-application"
 
-describe("Stage 3 runtime theme application (v1 bridge + accent precedence)", () => {
-  it("translates installed format-1 user themes through V1_TOKEN_MAP and wraps HSL triplets", () => {
-    const v1UserTheme: ThemeDefinition = {
-      format: "amby-theme",
-      version: 1,
-      id: "custom-forest",
-      name: "Forest",
-      mode: "dark",
-      tokens: {
-        "--background": "150 20% 8%",
-        "--foreground": "150 15% 92%",
-        "--muted-foreground": "150 10% 60%",
-        "--accent": "150 16% 18%",
-        "--note-surface": "#102018",
-        "--notice-danger-bg": "#2c1618",
-        "--workspace-bg": "#0a120e",
-      },
-    }
-
-    const resolved = resolveAppliedThemeTokens(v1UserTheme, { ...DEFAULT_PREFS })
-    expect(resolved["--color-surface"]).toBe("hsl(150 20% 8%)")
-    expect(resolved["--color-fg"]).toBe("hsl(150 15% 92%)")
-    expect(resolved["--color-fg-muted"]).toBe("hsl(150 10% 60%)")
-    expect(resolved["--color-surface-hover"]).toBe("hsl(150 16% 18%)")
-    expect(resolved["--color-editor-bg"]).toBe("#102018")
-    expect(resolved["--color-danger-soft"]).toBe("#2c1618")
-    expect(resolved["--workspace-bg"]).toBeUndefined()
-    expect(resolved["--background"]).toBeUndefined()
-  })
-
+describe("runtime theme application", () => {
   it("applies built-in themes using v2 token names and full colours directly", () => {
     const catppuccin = BUILTIN_THEMES.find((t) => t.id === "catppuccin")!
     const resolved = resolveAppliedThemeTokens(catppuccin, { ...DEFAULT_PREFS })
     expect(resolved["--color-surface"]).toMatch(/^hsl\(/u)
     expect(resolved["--color-editor-bg"]).toBe("#181825")
-    expect(resolved["--background"]).toBeUndefined()
   })
 
   it("lets an explicit non-default user accent override theme accent tokens", () => {
@@ -77,9 +47,8 @@ describe("Stage 3 runtime theme application (v1 bridge + accent precedence)", ()
     expect(withExplicit["--color-focus"]).toBeUndefined()
   })
 
-  it("clears both v1 and v2 inline properties before applying the next theme", () => {
+  it("clears overrides from the previous theme before applying the next theme", () => {
     const props = new Map<string, string>([
-      ["--background", "0 0% 0%"],
       ["--color-surface", "#111111"],
       ["--color-editor-bg", "#222222"],
     ])
@@ -97,7 +66,6 @@ describe("Stage 3 runtime theme application (v1 bridge + accent precedence)", ()
       { tokens: { "--color-surface": "#fafafa" } },
       DEFAULT_PREFS,
     )
-    expect(props.get("--background")).toBeUndefined()
     expect(props.get("--color-editor-bg")).toBeUndefined()
     expect(props.get("--color-surface")).toBe("#fafafa")
   })

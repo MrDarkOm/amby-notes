@@ -601,6 +601,7 @@ export const es = {
       discoverThemes: "Descubrir temas",
       builtinThemes: "Temas integrados",
       importedThemes: "Temas importados",
+      themeImportSkipped: "Se omitieron algunos ajustes del tema ({{total}}). {{tokens}}",
       themeImportFailed: "No se pudo leer el archivo del tema. Revisa el formato .amby-theme.json.",
       themeAuthor: "De {{author}}",
       accent: "Color de acento",
@@ -2136,6 +2137,10 @@ export const es = {
       },
       pluginDevelopmentFailedLine:
         "Tus archivos siguen intactos. Vuelve a compilar el complemento o recárgalo en los ajustes de complementos.",
+      themeMigration: {
+        title: "Algunos temas requieren atención",
+        line: "Conversión parcial: {{partial}}. No se pudieron convertir: {{failed}}. Los originales están en la copia de seguridad de los ajustes. Importa un archivo actualizado desde Apariencia.",
+      },
       pluginFailed: {
         title: "No se pudo cargar el complemento «{{name}}»",
         line: "Tus archivos siguen intactos. Intenta reinstalar el complemento en Ajustes → Complementos.",
