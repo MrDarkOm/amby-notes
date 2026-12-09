@@ -17,6 +17,7 @@ import { type LogLevelPref } from "../app-config"
 import { Row, selectTrigger } from "./settings-common"
 import { LogViewerDialog } from "./log-viewer-dialog"
 import { isTauri, openDebugLogFolder, toggleDebugDevtools } from "@/lib/storage"
+import { DESIGN_REFERENCE_RETURN_KEY } from "@/dev/design-reference-return"
 import { useDebugStore } from "./use-debug-store"
 
 export function DebugSettings() {
@@ -151,7 +152,15 @@ export function DebugSettings() {
           hint={t("settings.debug.designReferenceHint")}
         >
           <Button asChild variant="outline" size="sm" className="gap-1.5">
-            <a href="?ambyView=design-reference" target="_blank" rel="noreferrer">
+            <a
+              href="?ambyView=design-reference"
+              // The desktop window has no tabs: open the page in place and let it lead back here.
+              target={isTauri() ? undefined : "_blank"}
+              rel="noreferrer"
+              onClick={() =>
+                sessionStorage.setItem(DESIGN_REFERENCE_RETURN_KEY, window.location.href)
+              }
+            >
               <Palette className="size-3.5" />
               {t("settings.debug.openDesignReference")}
             </a>

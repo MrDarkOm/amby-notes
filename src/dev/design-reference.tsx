@@ -8,11 +8,13 @@ import * as React from "react"
 import { applyThemeTokensToElement } from "@/components/workspace/theme-application"
 import { DEFAULT_PREFS } from "@/components/workspace/app-config"
 import { Button } from "@/components/ui/button"
+import { isTauri } from "@/lib/storage"
 import { BUILTIN_THEMES, type BuiltinTheme } from "@/lib/themes"
 import { TOKEN_REGISTRY, type TokenSpec } from "@/themes/tokens"
 import { userColorStyle } from "@/themes/user-color-style"
 import { ComponentShowcase } from "./design-reference-components"
 import { useThemeValues } from "./use-theme-values"
+import { DESIGN_REFERENCE_RETURN_KEY } from "./design-reference-return"
 
 const CONCRETE_THEMES = BUILTIN_THEMES.filter((theme) => theme.mode !== "system")
 const CATEGORIES = ["color", "type", "space", "elevation", "motion"] as const
@@ -137,6 +139,7 @@ function Samples() {
 }
 
 export default function DesignReference() {
+  const [returnTo] = React.useState(() => sessionStorage.getItem(DESIGN_REFERENCE_RETURN_KEY))
   const [themeId, setThemeId] = React.useState(CONCRETE_THEMES[0].id)
   const theme = CONCRETE_THEMES.find((item) => item.id === themeId) ?? CONCRETE_THEMES[0]
   const values = useThemeValues(CONCRETE_THEMES)
@@ -156,9 +159,20 @@ export default function DesignReference() {
   return (
     <div
       ref={pageRef}
-      className={`${theme.mode === "dark" ? "dark" : "light"} min-h-screen bg-surface text-fg`}
+      // The app shell turns off page scrolling, so the reference scrolls inside its own viewport.
+      className={`${theme.mode === "dark" ? "dark" : "light"} h-dvh overflow-y-auto bg-surface text-fg`}
     >
-      <header className="sticky top-0 z-sticky flex flex-wrap items-center gap-2 border-b border-line bg-surface-raised px-6 py-3">
+      <header
+        // In the desktop window the header sits under the native title bar: clear the window
+        // buttons and let the bar drag the window.
+        data-tauri-drag-region={isTauri() ? "" : undefined}
+        className={`sticky top-0 z-sticky flex flex-wrap items-center gap-2 border-b border-line bg-surface-raised py-3 pr-6 ${isTauri() ? "pl-24" : "pl-6"}`}
+      >
+        {returnTo && (
+          <Button variant="outline" size="sm" onClick={() => window.location.assign(returnTo)}>
+            Back to the app
+          </Button>
+        )}
         <h1 className="mr-4 text-lg font-semibold">Design reference</h1>
         {CONCRETE_THEMES.map((item) => (
           <Button
