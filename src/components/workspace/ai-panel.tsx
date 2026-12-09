@@ -875,24 +875,28 @@ export function AiPanel({
                 })}
           </DialogDescription>
           <div className="flex justify-end gap-2">
-            <button
+            <Button
+              variant="outline"
+              size={null}
               type="button"
               disabled={consentBusy}
               onClick={() => void decideConsent(false)}
-              className="rounded border border-line px-3 py-1.5 text-sm"
+              className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover px-3 py-1.5 whitespace-normal rounded font-normal"
             >
               {consent && isCliAgentModel(consent.model)
                 ? t(`ai.${isClaudeCodeModel(consent.model) ? "claude" : "codex"}ConsentDeny`)
                 : t("ai.consentDeny")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="default"
+              size={null}
               type="button"
               disabled={consentBusy}
               onClick={() => void decideConsent(true)}
-              className="rounded bg-accent px-3 py-1.5 text-sm text-fg-on-accent"
+              className="px-3 py-1.5 whitespace-normal rounded font-normal"
             >
               {t("ai.consentAllow")}
-            </button>
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

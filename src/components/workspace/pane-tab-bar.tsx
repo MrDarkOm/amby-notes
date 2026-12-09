@@ -1,5 +1,6 @@
 "use client"
 
+import { MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { AnimatePresence, motion } from "motion/react"
@@ -8,7 +9,7 @@ import { cn } from "@/lib/utils"
 import { motionTransitions } from "@/lib/motion-config"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { isTauri } from "@/lib/storage"
-import { HEADER_ICON_BTN, TabItem, TabList, TabsMenu, type HeaderTab } from "./header-tabs"
+import { TabItem, TabList, TabsMenu, type HeaderTab } from "./header-tabs"
 import type { ActivePaneHoverTarget, ActiveTabDragState } from "./pane-dnd"
 import type { LayoutLeafItem, LayoutSplitDivider, PaneEdgeFlags } from "./split-tree"
 
@@ -163,36 +164,36 @@ export function PaneTabBar({
         </AnimatePresence>
       </TabList>
 
-      <motion.button
-        type="button"
-        title={t("tabs.newTab")}
+      <MotionIconButton
+        size="icon-sm"
+        label={t("tabs.newTab")}
         data-spotlight-origin={isPaneFocused ? "new-tab" : undefined}
         onClick={(e) => {
           e.stopPropagation()
           onFocusPane()
           onOpenPlusModal()
         }}
-        className={HEADER_ICON_BTN}
+
         whileTap={{ scale: 0.92 }}
         transition={motionTransitions.fast}
       >
         <Plus className="size-4" />
-      </motion.button>
+      </MotionIconButton>
 
       <div className="h-full flex-1 cursor-default" onMouseDown={handleEmptySpaceMouseDown} />
 
       <div className="flex shrink-0 items-center gap-0.5">
         <TabsMenu
           trigger={
-            <motion.button
-              type="button"
-              title={t("tabs.tabMenu")}
-              className={HEADER_ICON_BTN}
+            <MotionIconButton
+              size="icon-sm"
+              label={t("tabs.tabMenu")}
+
               whileTap={{ scale: 0.92 }}
               transition={motionTransitions.fast}
             >
               <ChevronDown className="size-4" />
-            </motion.button>
+            </MotionIconButton>
           }
           tabs={tabs}
           activeTabKey={activeTabKey}

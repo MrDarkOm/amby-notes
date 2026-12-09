@@ -1,5 +1,7 @@
 "use client"
 
+import { Card } from "@/components/ui/primitives"
+import { IconButton } from "@/components/ui/icon-button"
 import { AmbySelect } from "@/components/ui/amby-select"
 import { isSaidByNoteCard } from "../note-notices/use-note-notices-store"
 import { NoticeLine } from "../notices/notice-line"
@@ -151,18 +153,19 @@ export function PropertyEditor({
         <div className="flex items-center gap-2">
           <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
             <PopoverTrigger asChild>
-              <button
+              <IconButton
+                variant={null}
+                size="icon"
                 ref={emojiRef}
-                type="button"
-                className="flex size-9 shrink-0 items-center justify-center rounded-md border border-line text-base hover:bg-surface-hover cursor-pointer"
-                title={t("infoPanel.propertyIcon")}
+                label={t("infoPanel.propertyIcon")}
+                className="border border-line text-base hover:bg-surface-hover"
               >
                 <IconValue
                   value={draft.icon && draft.icon !== "◆" ? draft.icon : undefined}
                   fallback={<PropertyTypeIcon className="size-5" />}
                   className="size-5"
                 />
-              </button>
+              </IconButton>
             </PopoverTrigger>
             <PopoverContent
               align="start"
@@ -198,7 +201,7 @@ export function PropertyEditor({
         {!draft.name.trim() && (
           <p className="-mt-1 text-xs text-fg-muted">{t("infoPanel.nameRequired")}</p>
         )}
-        <label className="grid gap-1 text-[10px] text-fg-muted">
+        <label className="grid gap-1 text-3xs text-fg-muted">
           {t("infoPanel.propertyType")}
           <AmbySelect
             value={draft.propertyType}
@@ -224,14 +227,16 @@ export function PropertyEditor({
           />
         )}
         {!hasOptions(draft.propertyType) && (
-          <label className="grid gap-1 text-[10px] text-fg-muted">
+          <label className="grid gap-1 text-3xs text-fg-muted">
             {t("infoPanel.propertyValue")}
             {draft.propertyType === "checkbox" ? (
-              <button
+              <Button
+                variant={null}
+                size={null}
                 type="button"
                 role="checkbox"
                 aria-checked={draft.value === "true"}
-                className="flex h-9 items-center justify-between rounded-md border border-line px-3 text-xs text-fg"
+                className="h-9 justify-between border border-line px-3 text-xs font-normal text-fg"
                 onClick={() =>
                   setDraft((value) => ({
                     ...value,
@@ -241,7 +246,7 @@ export function PropertyEditor({
               >
                 {draft.value === "true" ? t("common.yes") : t("common.no")}
                 <span>{draft.value === "true" ? "✓" : "○"}</span>
-              </button>
+              </Button>
             ) : (
               <Input
                 type={
@@ -265,7 +270,7 @@ export function PropertyEditor({
           </label>
         )}
         {databaseContext && !draft.id && (
-          <div className="rounded-lg border border-line bg-surface-hover/30 p-2.5 space-y-2">
+          <Card className="space-y-2 bg-surface-hover/30 p-2.5 shadow-none">
             <div className="text-xs font-medium text-fg">
               {t("infoPanel.addToDatabaseQuestion")}
             </div>
@@ -280,7 +285,7 @@ export function PropertyEditor({
                 />
                 <span className="leading-tight">
                   <span className="font-medium">{t("infoPanel.forEntireDatabase")}</span>
-                  <span className="block text-[10px] text-fg-muted mt-0.5">
+                  <span className="block text-3xs text-fg-muted mt-0.5">
                     {t("infoPanel.forEntireDatabaseDesc", {
                       database: databaseContext.name || databaseContext.databaseId,
                     })}
@@ -297,19 +302,21 @@ export function PropertyEditor({
                 />
                 <span className="leading-tight">
                   <span className="font-medium">{t("infoPanel.onlyForThisNote")}</span>
-                  <span className="block text-[10px] text-fg-muted mt-0.5">
+                  <span className="block text-3xs text-fg-muted mt-0.5">
                     {t("infoPanel.onlyForThisNoteDesc")}
                   </span>
                 </span>
               </label>
             </div>
-          </div>
+          </Card>
         )}
         <div className="flex items-center justify-between border-t border-line pt-3">
           {draft.id ? (
-            <button
+            <Button
+              variant="danger"
+              size={null}
               type="button"
-              className="inline-flex items-center gap-1.5 text-xs text-danger"
+              className="gap-1.5 text-xs font-normal hover:bg-transparent active:bg-transparent"
               disabled={saving}
               onClick={async () => {
                 const attempt = saveAttempt.current
@@ -328,7 +335,7 @@ export function PropertyEditor({
             >
               <Trash2 className="size-3.5" />
               {t("infoPanel.deleteProperty")}
-            </button>
+            </Button>
           ) : (
             <span />
           )}

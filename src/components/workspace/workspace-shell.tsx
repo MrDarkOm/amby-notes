@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Bug, CircleAlert } from "lucide-react"
@@ -25,11 +26,13 @@ function DebugIndicator() {
 
   return (
     <>
-      <button
+      <Button
+        variant="ghost"
+        size={null}
         type="button"
         onClick={() => setOpen(true)}
         title={t("settings.debug.statusActive", { count: eventCount })}
-        className="fixed bottom-2 right-2 z-50 flex items-center gap-1.5 rounded-full border border-accent/40 bg-surface-overlay/90 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-accent-fg shadow-lg backdrop-blur-xs hover:scale-105 hover:bg-surface-hover"
+        className="fixed bottom-2 right-2 z-50 gap-1.5 rounded-full border border-accent/40 bg-surface-overlay/90 px-2 py-0.5 text-3xs font-semibold tracking-wider text-accent-fg shadow-lg backdrop-blur-xs hover:scale-105 hover:bg-surface-hover"
       >
         {dropped > 0 ? (
           <CircleAlert className="size-3 text-warning-fg" />
@@ -38,7 +41,7 @@ function DebugIndicator() {
         )}
         <span>{t("settings.debug.badgeDebug")}</span>
         {eventCount > 0 && <span className="amby-debug-indicator-count">{eventCount}</span>}
-      </button>
+      </Button>
       <LogViewerDialog open={open} onOpenChange={setOpen} />
     </>
   )

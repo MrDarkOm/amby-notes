@@ -117,7 +117,7 @@ export function PanelHost({
           })
         ) : (
           <div className="flex h-full items-center justify-center px-4 text-center">
-            <p className="text-[11px] text-fg-muted">{t("panelHost.noPanel")}</p>
+            <p className="text-2xs text-fg-muted">{t("panelHost.noPanel")}</p>
           </div>
         )}
       </div>

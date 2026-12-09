@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { RefreshCw, Database, MoreHorizontal } from "lucide-react"
@@ -240,7 +241,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
       {heading}
       {errorLine}
       <div className="sync-storage-plan space-y-2">
-        <p className="text-[13px] font-medium">
+        <p className="text-ui font-medium">
           {plan
             ? t("sync.account.plan", { name: plan.title ?? plan.name })
             : t("sync.account.ownServerUnlimited")}
@@ -260,7 +261,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
         </p>
         {plan && !plan.sync && (
           <div className="space-y-1.5">
-            <p data-testid="subscription-none" className="text-[12px]">
+            <p data-testid="subscription-none" className="text-xs/[inherit]">
               {t("sync.account.noSubscription")}
             </p>
             <SubscriptionOffer />
@@ -281,15 +282,15 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
                 style={{ width: `${Math.min(100, (used / quota) * 100)}%` }}
               />
             </div>
-            <p className="text-[12px]">
+            <p className="text-xs/[inherit]">
               {t("sync.account.usedOf", { used: size(used), limit: size(quota) })}
             </p>
           </div>
         ) : (
-          <p className="text-[12px]">{t("sync.account.used", { used: size(used) })}</p>
+          <p className="text-xs/[inherit]">{t("sync.account.used", { used: size(used) })}</p>
         )}
         {data.limitsKnown && (
-          <ul className="space-y-0.5 text-[12px] text-fg-muted">
+          <ul className="space-y-0.5 text-xs/[inherit] text-fg-muted">
             {limits.maxSpaces !== null && (
               <li>
                 {t("sync.account.limitSpaces", {
@@ -316,11 +317,11 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
           </ul>
         )}
         {data.usage.historyBytes > 0 && (
-          <p data-testid="account-history" className="text-[12px] text-fg-muted">
+          <p data-testid="account-history" className="text-xs/[inherit] text-fg-muted">
             {t("sync.account.historyLine", { size: size(data.usage.historyBytes) })}
           </p>
         )}
-        {plan && <p className="text-[11px] text-fg-muted">{t("sync.account.ownerChangesPlan")}</p>}
+        {plan && <p className="text-2xs text-fg-muted">{t("sync.account.ownerChangesPlan")}</p>}
       </div>
       <ul className="sync-storage-list">
         {sorted.map((space) => (
@@ -333,12 +334,12 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
             <Database className="sync-storage-icon size-4" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-3">
-                <p data-testid="storage-name" className="min-w-0 truncate text-[13px]">
+                <p data-testid="storage-name" className="min-w-0 truncate text-ui">
                   {space.name ?? t("sync.account.nameUnavailable")}
                 </p>
-                <p className="shrink-0 text-[12px]">{size(space.liveBytes)}</p>
+                <p className="shrink-0 text-xs/[inherit]">{size(space.liveBytes)}</p>
               </div>
-              <p className="text-[11px] text-fg-muted">
+              <p className="text-2xs text-fg-muted">
                 {space.thisVault
                   ? t("sync.account.thisVault")
                   : space.boundFolder !== null
@@ -346,22 +347,22 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
                     : t("sync.account.elsewhere")}
               </p>
               {space.historyBytes > 0 && (
-                <p className="text-[11px] text-fg-muted">
+                <p className="text-2xs text-fg-muted">
                   {t("sync.account.rowHistory", { size: size(space.historyBytes) })}
                 </p>
               )}
             </div>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <button
+                <IconButton
+                  size="icon-xs"
                   type="button"
-                  title={t("sync.account.rowActions")}
-                  aria-label={t("sync.account.rowActions")}
+                  label={t("sync.account.rowActions")}
                   disabled={deleting}
-                  className="flex size-6 shrink-0 items-center justify-center rounded outline-hidden hover:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus disabled:opacity-50"
+                  className="rounded focus-visible:ring-focus"
                 >
-                  <MoreHorizontal className="size-3.5 text-fg-muted" />
-                </button>
+                  <MoreHorizontal className="size-3.5" />
+                </IconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 className="border-line bg-surface-overlay text-fg"
@@ -369,7 +370,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
                 onCloseAutoFocus={(event) => event.preventDefault()}
               >
                 <DropdownMenuItem
-                  className="text-[13px] focus:bg-surface-hover focus:text-fg"
+                  className="text-ui focus:bg-surface-hover focus:text-fg"
                   onSelect={() => void deleteFromServer(space)}
                 >
                   {t("sync.account.deleteFromServer")}
@@ -380,7 +381,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
         ))}
       </ul>
       {deleted && (
-        <p role="status" className="text-[12px] text-fg-muted">
+        <p role="status" className="text-xs/[inherit] text-fg-muted">
           {t("sync.account.deleteDone")}
         </p>
       )}

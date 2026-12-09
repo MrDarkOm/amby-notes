@@ -1,5 +1,8 @@
 "use client"
 
+import { Badge } from "@/components/ui/primitives"
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { GripVertical, Palette, Plus, X } from "lucide-react"
 import { Reorder, useDragControls } from "motion/react"
@@ -25,17 +28,14 @@ export function OptionChip({
   const { resolvedTheme } = useTheme()
   const shade = OPTION_COLOR_SHADES[color][resolvedTheme === "dark" ? "dark" : "light"]
   return (
-    <span
+    <Badge
       data-color={color}
       style={userColorStyle({ backgroundColor: shade.bg, color: shade.fg })}
-      className={cn(
-        "inline-flex max-w-full items-center rounded px-1.5 py-0.5 text-xs font-medium",
-        className,
-      )}
+      className={cn("max-w-full rounded px-1.5", className)}
       {...rest}
     >
       <span className="truncate">{label}</span>
-    </span>
+    </Badge>
   )
 }
 
@@ -112,15 +112,15 @@ export function OptionPicker({
                 data-selected={value}
                 className="pr-1"
               />
-              <button
-                type="button"
-                aria-label={t("infoPanel.removeValue", { value })}
+              <IconButton
+                size="icon-xs"
+                label={t("infoPanel.removeValue", { value })}
                 disabled={disabled}
                 onClick={() => onSelect(selected.filter((item) => item !== value))}
-                className="flex size-4 items-center justify-center rounded text-fg-muted hover:bg-surface-hover"
+                className="size-4 rounded"
               >
                 <X className="size-3" />
-              </button>
+              </IconButton>
             </span>
           ))}
         </div>
@@ -183,15 +183,17 @@ export function OptionPicker({
           </Reorder.Group>
         )}
         {text && !exact && (
-          <button
+          <Button
+            variant="toolbar"
+            size={null}
             type="button"
             disabled={disabled}
             onClick={create}
-            className="flex items-center gap-1 rounded-md px-1.5 py-1 text-left text-fg-muted hover:bg-surface-hover"
+            className="justify-start gap-1 px-1.5 py-1 text-xs font-normal"
           >
             <Plus className="size-3" />
             {t("infoPanel.createOption", { value: text })}
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -229,45 +231,50 @@ function OptionRow({
             aria-label={t("infoPanel.dragOption", { value: option })}
             disabled={disabled}
             onPointerDown={(event) => controls.start(event)}
-            className="flex size-5 shrink-0 cursor-grab items-center justify-center rounded text-fg-muted hover:bg-surface-hover"
+            className={
+              /* This grip handles pointer reordering of the adjacent option. */ "flex size-5 shrink-0 cursor-grab items-center justify-center rounded text-fg-muted hover:bg-surface-hover"
+            }
           >
             <GripVertical className="size-3.5" />
           </button>
         ) : (
           <span className="size-5 shrink-0" />
         )}
-        <button
+        <Button
+          variant={null}
+          size={null}
           type="button"
           data-option={option}
           data-color={color}
           disabled={disabled}
           onClick={onChoose}
-          className="min-w-0 rounded text-left"
+          className="min-w-0 justify-start rounded text-left disabled:pointer-events-auto disabled:opacity-100"
         >
           <OptionChip label={option} color={color} />
-        </button>
-        <button
-          type="button"
-          aria-label={t("infoPanel.optionColorOf", { value: option })}
+        </Button>
+        <IconButton
+          size="icon-xs"
+          label={t("infoPanel.optionColorOf", { value: option })}
           disabled={disabled}
           onClick={onToggleColoring}
-          className="ml-auto flex size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-surface-hover"
+          className="ml-auto size-5 rounded"
         >
           <Palette className="size-3.5" />
-        </button>
+        </IconButton>
       </div>
       {coloring && (
         <div className="ml-6 flex flex-wrap gap-1 py-0.5">
           {OPTION_COLOR_NAMES.map((name) => (
-            <button
+            <IconButton
+              variant={null}
+              size="icon-xs"
               key={name}
-              type="button"
-              aria-label={t(`infoPanel.optionColors.${name}`)}
+              label={t(`infoPanel.optionColors.${name}`)}
               aria-pressed={colors[option] === name}
               onClick={() => onColor(name)}
               style={userColorStyle({ backgroundColor: OPTION_COLOR_SHADES[name].dark.bg })}
               className={cn(
-                "size-4 rounded-full border border-line",
+                "size-4 rounded-full border border-line focus-visible:ring-2 focus-visible:ring-focus",
                 colors[option] === name && "ring-2 ring-focus",
               )}
             />

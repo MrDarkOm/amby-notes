@@ -1,9 +1,10 @@
 "use client"
 
+import { MotionIconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { Eraser, Highlighter, Type } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useTheme } from "next-themes"
-import { motion } from "motion/react"
 import { motionTransitions } from "@/lib/motion-config"
 import { userColorStyle } from "@/themes/user-color-style"
 import {
@@ -25,9 +26,10 @@ function ColorButton({
   onClick: (color: string) => void
 }) {
   return (
-    <motion.button
-      type="button"
-      title={title}
+    <MotionIconButton
+      variant={null}
+      size="icon-xs"
+      label={title}
       className="size-5 rounded border border-line focus:outline-hidden focus:ring-1 focus:ring-fg/30"
       whileTap={{ scale: 0.94 }}
       transition={motionTransitions.fast}
@@ -48,10 +50,12 @@ function ClearButton({
   onClick: () => void
 }) {
   return (
-    <motion.button
+    <Button
+      variant="toolbar"
+      size={null}
       type="button"
       title={title}
-      className="flex h-6 items-center gap-1 rounded border border-line px-1.5 text-[11px] text-fg-muted hover:bg-surface-hover hover:text-fg"
+      className="h-6 gap-1 rounded border border-line px-1.5 text-2xs font-normal"
       whileTap={{ scale: 0.96 }}
       transition={motionTransitions.fast}
       onMouseDown={(e) => e.preventDefault()}
@@ -59,7 +63,7 @@ function ClearButton({
     >
       <Eraser className="size-3" />
       {label}
-    </motion.button>
+    </Button>
   )
 }
 

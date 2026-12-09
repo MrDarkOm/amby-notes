@@ -1,7 +1,8 @@
 "use client"
 
+import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
-import { ChevronRight, Clock3, Cloud, History, Loader2, RefreshCw, Trash2 } from "lucide-react"
+import { ChevronRight, Clock3, Cloud, History, RefreshCw, Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { MotionSpinner } from "@/lib/motion"
@@ -165,7 +166,7 @@ function HistoryContents({
         {currentOnServer && (
           <p
             data-testid="history-current-on-server"
-            className="flex items-center gap-1 px-1 pt-3 text-[11px] text-fg-muted"
+            className="flex items-center gap-1 px-1 pt-3 text-2xs text-fg-muted"
           >
             <Cloud className="size-3 shrink-0" aria-hidden />
             {t("historyPanel.currentOnServer")}
@@ -182,9 +183,7 @@ function HistoryContents({
             role="status"
             className="flex items-center justify-center gap-2 py-10 text-xs text-fg-muted"
           >
-            <MotionSpinner>
-              <Loader2 className="size-4" />
-            </MotionSpinner>
+            <Spinner />
             {t("historyPanel.loading")}
           </p>
         ) : !count && serverVersions.length === 0 ? (
@@ -199,14 +198,14 @@ function HistoryContents({
                     : "historyPanel.openNote",
               )}
             </p>
-            <p className="text-[11px] leading-relaxed text-fg-muted">
+            <p className="text-2xs leading-relaxed text-fg-muted">
               {t(search ? "historyPanel.searchHint" : "historyPanel.emptyHint")}
             </p>
           </div>
         ) : (
           groups.map((group) => (
             <section key={group.date.toDateString()}>
-              <h3 className="flex items-center justify-between px-1 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+              <h3 className="flex items-center justify-between px-1 pb-2 pt-4 text-3xs font-semibold uppercase tracking-wider text-fg-muted">
                 <span>{dayLabel(group.date)}</span>
                 <span className="tabular-nums">{group.entries.length}</span>
               </h3>
@@ -219,7 +218,9 @@ function HistoryContents({
                     aria-label={t("historyPanel.viewVersion", {
                       date: `${dateFormat.format(entry.createdAtMs)}, ${timeFormat.format(entry.createdAtMs)}`,
                     })}
-                    className="group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-surface-sunken/60 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
+                    className={
+                      /* The entire timeline entry selects the version, including its time and change summary. */ "group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-surface-sunken/60 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
+                    }
                   >
                     <span className="absolute left-[-13px] top-[19px] size-2 rounded-full border-2 border-line bg-editor-bg" />
                     <div className="min-w-0 flex-1">
@@ -227,15 +228,15 @@ function HistoryContents({
                         <span className="font-medium tabular-nums">
                           {timeFormat.format(entry.createdAtMs)}
                         </span>
-                        <span className="text-[10px] text-fg-muted">
+                        <span className="text-3xs text-fg-muted">
                           {formatHistorySize(entry.sizeBytes, locale)}
                         </span>
                       </p>
-                      <p className="mt-1 whitespace-normal text-[11px] leading-4 text-fg-muted wrap-anywhere">
+                      <p className="mt-1 whitespace-normal text-2xs leading-4 text-fg-muted wrap-anywhere">
                         {t(historyReasonKey(entry.reason))}
                       </p>
                       {onServerBySnapshot.has(entry.id) && (
-                        <p className="mt-1 flex items-center gap-1 text-[11px] leading-4 text-fg-muted">
+                        <p className="mt-1 flex items-center gap-1 text-2xs leading-4 text-fg-muted">
                           <Cloud
                             role="img"
                             aria-label={t("historyPanel.onServer")}
@@ -256,7 +257,7 @@ function HistoryContents({
         )}
         {serverVersions.length > 0 && (
           <section aria-label={t("historyPanel.serverHeading")}>
-            <h3 className="flex items-center gap-1 px-1 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+            <h3 className="flex items-center gap-1 px-1 pb-2 pt-4 text-3xs font-semibold uppercase tracking-wider text-fg-muted">
               <Cloud className="size-3" aria-hidden />
               {t("historyPanel.serverHeading")}
             </h3>
@@ -269,7 +270,9 @@ function HistoryContents({
                   aria-label={t("historyPanel.viewVersion", {
                     date: `${dateFormat.format(version.committedMs)}, ${timeFormat.format(version.committedMs)}`,
                   })}
-                  className="group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-surface-sunken/60 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
+                  className={
+                    /* The complete server timeline row selects the version and includes its provenance. */ "group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-surface-sunken/60 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
+                  }
                 >
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
@@ -277,11 +280,11 @@ function HistoryContents({
                         {dateFormat.format(version.committedMs)},{" "}
                         {timeFormat.format(version.committedMs)}
                       </span>
-                      <span className="text-[10px] text-fg-muted">
+                      <span className="text-3xs text-fg-muted">
                         {formatHistorySize(version.sizeBytes, locale)}
                       </span>
                     </p>
-                    <p className="mt-1 flex items-center gap-1 text-[11px] leading-4 text-fg-muted">
+                    <p className="mt-1 flex items-center gap-1 text-2xs leading-4 text-fg-muted">
                       <Cloud
                         role="img"
                         aria-label={t("historyPanel.fromServer")}
@@ -297,7 +300,7 @@ function HistoryContents({
           </section>
         )}
         {history.server && !history.server.available && !history.loading && (
-          <p className="px-1 pt-4 text-[11px] text-fg-muted">
+          <p className="px-1 pt-4 text-2xs text-fg-muted">
             {t(
               history.server.reason === "syncOff"
                 ? "historyPanel.serverNeedsSync"
@@ -316,7 +319,7 @@ function HistoryContents({
           </Button>
         )}
       </div>
-      <footer className="flex shrink-0 items-center gap-1 border-t bg-surface-sunken/20 px-3 py-2 text-[10px] leading-relaxed text-fg-muted">
+      <footer className="flex shrink-0 items-center gap-1 border-t bg-surface-sunken/20 px-3 py-2 text-3xs leading-relaxed text-fg-muted">
         <p className="min-w-0 flex-1 wrap-break-word">
           {t("historyPanel.storageVersions", { count: history.stats.snapshotCount })} ·{" "}
           {t("historyPanel.storageNotes", { count: history.stats.noteCount })}

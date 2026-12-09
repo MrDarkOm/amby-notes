@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import { databasePropertyIcon } from "./info-property-icons"
 import { AmbySelect } from "@/components/ui/amby-select"
 import * as React from "react"
@@ -49,7 +50,9 @@ export function PropertyDragIcon({
         disabled={disabled}
         title={label}
         aria-label={label}
-        className="absolute inset-0 flex touch-none cursor-grab items-center justify-center rounded text-fg-muted hover:bg-surface-hover active:cursor-grabbing disabled:cursor-default"
+        className={
+          /* The pointer and keyboard drag handle reorders the property row. */ "absolute inset-0 flex touch-none cursor-grab items-center justify-center rounded text-fg-muted hover:bg-surface-hover active:cursor-grabbing disabled:cursor-default"
+        }
         variants={{ rest: { opacity: 0 }, active: { opacity: 1 } }}
         whileFocus={{ opacity: 1 }}
         transition={motionTransitions.fast}
@@ -177,14 +180,16 @@ export function DatabasePropertyRow({
           iconValue={iconValue === "◆" ? undefined : iconValue}
           onIconChange={disabled ? undefined : onIconChange}
           trigger={
-            <button
+            <Button
+              variant={null}
+              size={null}
               type="button"
               disabled={disabled}
-              className="min-h-7 min-w-0 flex-1 rounded px-1 py-1 text-left text-xs leading-4 whitespace-normal wrap-break-word text-fg-muted outline-hidden hover:text-fg focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default"
+              className="min-h-7 min-w-0 flex-1 justify-start rounded px-1 py-1 text-left text-xs leading-4 font-normal whitespace-normal wrap-break-word text-fg-muted hover:text-fg disabled:cursor-default disabled:pointer-events-auto disabled:opacity-100 focus-visible:ring-focus"
               title={property.name}
             >
               {property.name}
-            </button>
+            </Button>
           }
         />
       </div>
@@ -307,13 +312,15 @@ export function DatabaseSchemaRow({
           <button
             type="button"
             disabled={disabled}
-            className="flex min-h-7 min-w-0 flex-1 items-center justify-between gap-2 rounded px-1 py-1 text-left outline-hidden focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default"
+            className={
+              /* The property label and type badge share the row hit area. */ "flex min-h-7 min-w-0 flex-1 items-center justify-between gap-2 rounded px-1 py-1 text-left outline-hidden focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default"
+            }
             title={property.name}
           >
             <span className="min-w-0 truncate text-xs font-medium text-fg/90 group-hover/property:text-fg">
               {property.name}
             </span>
-            <span className="shrink-0 rounded bg-surface-sunken/70 px-1.5 py-0.5 text-[11px] leading-none text-fg-muted">
+            <span className="shrink-0 rounded bg-surface-sunken/70 px-1.5 py-0.5 text-2xs leading-none text-fg-muted">
               {t(`databaseWorkspace.propertyTypes.${property.propertyType}`, {
                 defaultValue: property.propertyType,
               })}
@@ -452,26 +459,30 @@ export function PropertyRow({
             dragControls.start(event)
           }}
         />
-        <button
+        <Button
+          variant={null}
+          size={null}
           type="button"
           disabled={disabled}
-          className="min-h-7 min-w-0 flex-1 rounded px-1 py-1 text-left text-xs leading-4 whitespace-normal wrap-break-word text-fg-muted outline-hidden hover:text-fg focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default"
+          className="min-h-7 min-w-0 flex-1 justify-start rounded px-1 py-1 text-left text-xs leading-4 font-normal whitespace-normal wrap-break-word text-fg-muted hover:text-fg disabled:cursor-default disabled:pointer-events-auto disabled:opacity-100 focus-visible:ring-focus"
           title={property.name}
           onClick={onEdit}
         >
           {property.name}
-        </button>
+        </Button>
       </div>
       <div className="flex min-h-8 min-w-0 items-start px-1 py-0.5">
         {property.propertyType === "checkbox" ? (
-          <button
+          <Button
+            variant={null}
+            size="icon-xs"
             type="button"
             role="checkbox"
             aria-checked={checked}
             aria-label={property.name}
             disabled={disabled}
             className={cn(
-              "flex size-4 shrink-0 items-center justify-center rounded border",
+              "size-4 rounded border disabled:pointer-events-auto disabled:opacity-100",
               checked
                 ? "border-accent bg-accent text-fg-on-accent"
                 : "border-line bg-surface hover:border-accent/60",
@@ -483,7 +494,7 @@ export function PropertyRow({
             }}
           >
             {checked && <Check className="size-3" />}
-          </button>
+          </Button>
         ) : property.propertyType === "select" ? (
           <AmbySelect
             size="sm"

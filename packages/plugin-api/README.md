@@ -260,6 +260,18 @@ Use the shared role-based utilities such as `bg-surface-raised`, `text-fg-muted`
 `ring-focus`. The Amby reference theme resets the default Tailwind palette and several scales.
 Keep remote resources out of plugin CSS.
 
+#### Shared typography tokens
+
+| Utility    | Token        | Default     |
+| ---------- | ------------ | ----------- |
+| `text-3xs` | `--text-3xs` | `0.625rem`  |
+| `text-2xs` | `--text-2xs` | `0.6875rem` |
+| `text-ui`  | `--text-ui`  | `0.8125rem` |
+| `text-md`  | `--text-md`  | `0.9375rem` |
+
+These utilities set only font size. The existing `text-xs` (`0.75rem`) and `text-sm`
+(`0.875rem`) include a default line-height.
+
 #### PluginRoot and portals
 
 Amby wraps registered React surfaces and settings in a `PluginRoot`. The wrapper uses

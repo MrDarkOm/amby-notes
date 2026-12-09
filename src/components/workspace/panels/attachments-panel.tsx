@@ -127,7 +127,7 @@ export function AttachmentsPanel({
 
   function renderEmpty(message: string) {
     return (
-      <div className="rounded-lg border border-dashed border-line px-3 py-6 text-center text-[11px] text-fg-muted">
+      <div className="rounded-lg border border-dashed border-line px-3 py-6 text-center text-2xs text-fg-muted">
         {message}
       </div>
     )
@@ -142,9 +142,11 @@ export function AttachmentsPanel({
           key={attachment.id}
           type="button"
           title={attachment.name}
-          className={cn(
-            "flex w-full min-w-0 items-center gap-2.5 rounded-md border border-line bg-surface/40 px-2.5 py-2 text-left text-xs text-fg hover:bg-surface-hover",
-          )}
+          className={
+            /* The attachment card is a single hit area for the thumbnail, file details, and badges. */ cn(
+              "flex w-full min-w-0 items-center gap-2.5 rounded-md border border-line bg-surface/40 px-2.5 py-2 text-left text-xs text-fg hover:bg-surface-hover",
+            )
+          }
           onClick={() => {
             if (!filesMode) {
               onSelectLink?.(attachment.id)
@@ -220,7 +222,7 @@ export function AttachmentsPanel({
             value="notes"
             title={t("attachmentsPanel.notes")}
             aria-label={t("attachmentsPanel.notes")}
-            className="min-w-0 px-2 text-[11px] leading-none"
+            className="min-w-0 px-2 text-2xs leading-none"
           >
             <span className="truncate">{t("attachmentsPanel.notes")}</span>
           </TabsTrigger>
@@ -228,7 +230,7 @@ export function AttachmentsPanel({
             value="files"
             title={t("attachmentsPanel.files")}
             aria-label={t("attachmentsPanel.files")}
-            className="min-w-0 px-2 text-[11px] leading-none"
+            className="min-w-0 px-2 text-2xs leading-none"
           >
             <span className="truncate">{t("attachmentsPanel.files")}</span>
           </TabsTrigger>
@@ -309,7 +311,7 @@ export function AttachmentsPanel({
           </div>
           <div className="flex shrink-0 items-center justify-end gap-3 px-1">
             {visibleImages.length > 1 && previewIndex >= 0 && (
-              <span className="shrink-0 text-[11px] tabular-nums text-fg-muted">
+              <span className="shrink-0 text-2xs tabular-nums text-fg-muted">
                 {previewIndex + 1} / {visibleImages.length}
               </span>
             )}

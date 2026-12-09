@@ -60,8 +60,8 @@ export function DisconnectOthers({ port, onDone }: DisconnectOthersProps) {
 
   return (
     <div data-testid="disconnect-others" className="sync-section space-y-2">
-      <p className="text-[13px] font-medium">{t("sync.changePassword.others.title")}</p>
-      <p className="text-[12px] text-fg-muted">
+      <p className="text-ui font-medium">{t("sync.changePassword.others.title")}</p>
+      <p className="text-xs/[inherit] text-fg-muted">
         {t("sync.changePassword.others.line", { count: others.length })}
       </p>
       {failed.length > 0 ? (

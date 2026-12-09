@@ -1,5 +1,7 @@
 "use client"
 
+import { MotionIconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Database, Folder, FolderPlus, LayoutGrid, PenTool, Plus, Search } from "lucide-react"
@@ -100,13 +102,13 @@ export function FolderView({
           <header className="mb-8 flex flex-wrap items-start justify-between gap-5">
             <div className="min-w-0">
               <div ref={iconTriggerRef} className="relative mb-3 w-fit">
-                <motion.button
-                  type="button"
-                  className="flex size-12 items-center justify-center rounded-2xl bg-surface-hover text-fg focus:outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
+                <MotionIconButton
+                  variant={null}
+                  size="icon-lg"
+                  label={t("docEditor.changeIcon")}
+                  className="size-12 rounded-2xl bg-surface-hover text-fg focus-visible:ring-focus"
                   whileTap={{ scale: 0.96 }}
                   transition={motionTransitions.default}
-                  title={t("docEditor.changeIcon")}
-                  aria-label={t("docEditor.changeIcon")}
                   onClick={() => setIconPickerOpen((open) => !open)}
                 >
                   {folder.icon &&
@@ -123,7 +125,7 @@ export function FolderView({
                   ) : (
                     <Folder className="size-7 text-warning-fg" strokeWidth={1.8} />
                   )}
-                </motion.button>
+                </MotionIconButton>
                 {iconPickerOpen && (
                   <div className="absolute left-0 top-full z-50 mt-1">
                     <EmojiPickerPanel
@@ -151,31 +153,37 @@ export function FolderView({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {onConvertToNote && !bundleFolder && (
-                <button
+                <Button
+                  variant="outline"
+                  size={null}
                   type="button"
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-surface-raised px-3 text-sm text-fg hover:bg-surface-hover"
+                  className="border-line bg-surface-raised shadow-none dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover h-9 rounded-lg px-3 font-normal whitespace-normal"
                   onClick={() => onConvertToNote(folder.id)}
                 >
                   <CompositeNoteIcon className="size-4" />
                   {t("folderView.convertToSupernote")}
-                </button>
+                </Button>
               )}
-              <button
+              <Button
+                variant="outline"
+                size={null}
                 type="button"
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-surface-raised px-3 text-sm text-fg hover:bg-surface-hover"
+                className="border-line bg-surface-raised shadow-none dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover h-9 rounded-lg px-3 font-normal whitespace-normal"
                 onClick={() => onNewFolder(destination)}
               >
                 <FolderPlus className="size-4" />
                 {t("folderView.newFolder")}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="default"
+                size={null}
                 type="button"
-                className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3 text-sm text-fg-on-accent hover:opacity-90"
+                className="h-9 rounded-lg px-3 font-normal whitespace-normal"
                 onClick={() => onNewNote(destination)}
               >
                 <Plus className="size-4" />
                 {t("folderView.newNote")}
-              </button>
+              </Button>
             </div>
           </header>
 
@@ -207,7 +215,9 @@ export function FolderView({
                       event.stopPropagation()
                       onOpenInNewTab(item.id)
                     }}
-                    className="group flex min-h-24 items-start gap-3 rounded-xl border border-line bg-surface-raised p-4 text-left hover:border-focus/40 hover:bg-surface-hover/50"
+                    className={
+                      /* The full folder-view card opens the item and supports middle-click. */ "group flex min-h-24 items-start gap-3 rounded-xl border border-line bg-surface-raised p-4 text-left hover:border-focus/40 hover:bg-surface-hover/50"
+                    }
                     whileTap={{ scale: 0.99 }}
                     transition={motionTransitions.default}
                   >

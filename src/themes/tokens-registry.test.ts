@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import postcss from "postcss"
 import { describe, expect, it } from "vitest"
+import { cn } from "@/lib/utils"
 import { TOKEN_REGISTRY, TOKEN_BY_NAME } from "./tokens"
 
 const themesDir = resolve(import.meta.dirname)
@@ -119,5 +120,26 @@ describe("design token registry <-> CSS parity", () => {
       .filter((name) => !TOKEN_BY_NAME.has(name) && !tailwindInternal.has(name))
       .sort()
     expect(unregistered).toEqual([])
+  })
+})
+
+describe("compact UI text sizes", () => {
+  const theme = postcss.parse(readFileSync(pluginThemeCss, "utf8"))
+  const declarations = new Map<string, string>()
+  theme.walkAtRules("theme", (rule) => {
+    rule.walkDecls((decl) => {
+      declarations.set(decl.prop, decl.value)
+    })
+  })
+
+  it.each([
+    ["3xs", "0.625rem"],
+    ["2xs", "0.6875rem"],
+    ["ui", "0.8125rem"],
+    ["md", "0.9375rem"],
+  ])("exposes text-%s without a line-height and merges it as a font size", (step, size) => {
+    expect(declarations.get(`--text-${step}`)).toBe(size)
+    expect(declarations.has(`--text-${step}--line-height`)).toBe(false)
+    expect(cn("text-sm", `text-${step}`, "text-fg-muted")).toBe(`text-${step} text-fg-muted`)
   })
 })

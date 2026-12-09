@@ -1,5 +1,6 @@
 "use client"
 
+import { MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { Bookmark } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -54,12 +55,12 @@ export function FavoritesPanel({
       {favItems.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
           <Bookmark className="size-8 text-fg-muted" />
-          <p className="text-[12px] text-fg-muted">{t("favoritesPanel.empty")}</p>
-          <p className="text-[11px] text-fg-muted">{t("favoritesPanel.emptyHint")}</p>
+          <p className="text-xs/[inherit] text-fg-muted">{t("favoritesPanel.empty")}</p>
+          <p className="text-2xs text-fg-muted">{t("favoritesPanel.emptyHint")}</p>
         </div>
       ) : visibleItems.length === 0 ? (
         <div className="flex flex-1 items-center justify-center px-4 text-center">
-          <p className="text-[12px] text-fg-muted">{t("favoritesPanel.noResults")}</p>
+          <p className="text-xs/[inherit] text-fg-muted">{t("favoritesPanel.noResults")}</p>
         </div>
       ) : (
         <ScrollArea className="flex-1">
@@ -82,12 +83,14 @@ export function FavoritesPanel({
                 }}
               >
                 <TreeItemIcon item={item} className="mt-0.5 text-fg-muted" />
-                <span className="min-w-0 flex-1 whitespace-normal text-[13px] leading-4 text-fg wrap-anywhere">
+                <span className="min-w-0 flex-1 whitespace-normal text-ui leading-4 text-fg wrap-anywhere">
                   {item.name}
                 </span>
-                <motion.button
-                  type="button"
-                  aria-label={t("favoritesPanel.removeBookmark")}
+                <MotionIconButton
+                  className="size-4 rounded hover:bg-transparent active:bg-transparent"
+                  variant={null}
+                  size="icon-xs"
+                  label={t("favoritesPanel.removeBookmark")}
                   onClick={(e) => {
                     e.stopPropagation()
                     onToggleFavorite?.(item.id)
@@ -95,10 +98,9 @@ export function FavoritesPanel({
                   variants={{ rest: { opacity: 1 }, hover: { opacity: 1 } }}
                   whileFocus={{ opacity: 1 }}
                   transition={motionTransitions.fast}
-                  title={t("favoritesPanel.removeBookmark")}
                 >
                   <TreeItemStatusIcon item={item} isFavorite />
-                </motion.button>
+                </MotionIconButton>
               </motion.div>
             ))}
           </div>

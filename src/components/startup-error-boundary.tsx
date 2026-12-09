@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import { startupDiagnosticReport } from "@/lib/diagnostics"
 import { errorType, logger } from "@/lib/logger"
@@ -61,20 +62,24 @@ export class StartupErrorBoundary extends Component<
           <h1 className="mt-2 text-2xl font-semibold">{i18n.t("startup.title")}</h1>
           <p className="mt-3 text-sm leading-6 text-fg-muted">{i18n.t("startup.description")}</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <button
-              className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-fg-on-accent"
+            <Button
+              variant="default"
+              size={null}
+              className="px-4 py-2"
               onClick={this.restart}
               type="button"
             >
               {i18n.t("startup.restart")}
-            </button>
-            <button
-              className="rounded-md border border-line px-4 py-2 text-sm font-medium hover:bg-surface-hover"
+            </Button>
+            <Button
+              variant="outline"
+              size={null}
+              className="border-line px-4 py-2 shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover"
               onClick={this.exportDiagnostic}
               type="button"
             >
               {i18n.t("startup.export")}
-            </button>
+            </Button>
           </div>
           {reportStatus === "saved" && (
             <p className="mt-4 text-sm text-fg-muted">{i18n.t("startup.exported")}</p>

@@ -176,8 +176,8 @@ function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext
           />
         ) : (
           <>
-            <p className="text-[13px] font-medium">{title}</p>
-            <p className="text-[12px] text-fg-muted">{line}</p>
+            <p className="text-ui font-medium">{title}</p>
+            <p className="text-xs/[inherit] text-fg-muted">{line}</p>
             <div className="flex flex-wrap gap-2 pt-1">
               {primary}
               {entry.kind === "note-card" &&
@@ -297,45 +297,51 @@ function JournalRow({ entry }: { entry: JournalEntry }) {
     >
       <NoticeLevelIcon level={entry.level} className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] text-fg">
+        <p className="text-xs/[inherit] text-fg">
           {journalWords(entry, t)}
           {entry.count > 1 && <span className="ml-1 text-fg-muted">×{entry.count}</span>}
         </p>
-        <div className="flex items-center gap-2 text-[11px] text-fg-muted">
+        <div className="flex items-center gap-2 text-2xs text-fg-muted">
           <time dateTime={new Date(entry.at).toISOString()}>
             {formatWhen(entry.at, i18n.language)}
           </time>
           {entry.target && (
-            <button
+            <Button
+              variant="link"
+              size={null}
               type="button"
-              className="underline-offset-2 hover:text-fg hover:underline"
+              className="text-2xs font-normal text-inherit underline-offset-2 hover:text-fg"
               onClick={() => requestOpenNote({ path: entry.target as string })}
             >
               {t("notices.centre.open")}
-            </button>
+            </Button>
           )}
           {entry.kind === "updateFailed" && entry.params.version && (
             <ManualDownloadLink version={entry.params.version} />
           )}
           {canRestore(entry) && (
-            <button
+            <Button
+              variant="link"
+              size={null}
               type="button"
               disabled={busy}
-              className="underline-offset-2 hover:text-fg hover:underline disabled:opacity-50"
+              className="text-2xs font-normal text-inherit underline-offset-2 hover:text-fg"
               onClick={() => void restore()}
             >
               {t("notices.journal.restore")}
-            </button>
+            </Button>
           )}
           {canUndo(entry) && (
-            <button
+            <Button
+              variant="link"
+              size={null}
               type="button"
               disabled={busy}
-              className="underline-offset-2 hover:text-fg hover:underline disabled:opacity-50"
+              className="text-2xs font-normal text-inherit underline-offset-2 hover:text-fg"
               onClick={() => void undo()}
             >
               {t("notices.journal.restore")}
-            </button>
+            </Button>
           )}
           {entry.params.restored && <span>{t("notices.journal.restoredDone")}</span>}
         </div>
@@ -352,9 +358,7 @@ const JOURNAL_PREVIEW = 3
 
 function Heading({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="px-1 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
-      {children}
-    </h3>
+    <h3 className="px-1 text-3xs font-medium uppercase tracking-wider text-fg-muted">{children}</h3>
   )
 }
 
@@ -483,7 +487,7 @@ function StackBody({ port }: { port: SyncPort }) {
         </section>
       )}
       {nothing && (
-        <p data-testid="notices-empty" className="px-1 py-1 text-[12px] text-fg-muted">
+        <p data-testid="notices-empty" className="px-1 py-1 text-xs/[inherit] text-fg-muted">
           {t("notices.centre.journalEmpty")}
         </p>
       )}

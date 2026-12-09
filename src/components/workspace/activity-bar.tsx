@@ -1,5 +1,6 @@
 "use client"
 
+import { MotionIconButton } from "@/components/ui/icon-button"
 import { IS_SITE_DEMO } from "@/lib/site-demo"
 import * as React from "react"
 import {
@@ -157,7 +158,7 @@ export function ActivityBar({
   const actionButtons = zoneButtons("action").filter((button) => !button.hidden)
 
   function presetMenu() {
-    const itemClass = "flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
+    const itemClass = "flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
     const activePreset = (presets ?? []).find((preset) => preset.id === activePresetId)
     return (
       <DropdownMenuContent
@@ -165,7 +166,7 @@ export function ActivityBar({
         align="end"
         className="w-60 border-line bg-surface-overlay text-fg"
       >
-        <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-fg-muted">
+        <DropdownMenuLabel className="text-2xs uppercase tracking-wider text-fg-muted">
           {t("activityBar.presetSection")}
         </DropdownMenuLabel>
         {(presets ?? []).map((preset) => (
@@ -293,7 +294,7 @@ export function ActivityBar({
           checked={!button.hidden}
           onSelect={(event) => event.preventDefault()}
           onCheckedChange={(checked) => onSetButtonHidden(def.id, !checked)}
-          className="gap-2 text-[13px]"
+          className="gap-2 text-ui"
         >
           <Icon className="size-4 text-fg-muted" />
           {t(def.labelKey)}
@@ -315,7 +316,7 @@ export function ActivityBar({
       const Icon = zone === "view" ? PanelsTopLeft : Zap
       return (
         <ContextMenuSub>
-          <ContextMenuSubTrigger data-dock-zone-buttons={zone} className="gap-2 text-[13px]">
+          <ContextMenuSubTrigger data-dock-zone-buttons={zone} className="gap-2 text-ui">
             <Icon aria-hidden="true" className="size-4 text-fg-muted" />
             {t(zone === "view" ? "activityBar.zoneSections" : "activityBar.zoneActions")}
           </ContextMenuSubTrigger>
@@ -332,7 +333,7 @@ export function ActivityBar({
           indicatorPosition="right"
           checked={pinned}
           onCheckedChange={onPinnedChange}
-          className="gap-2 text-[13px]"
+          className="gap-2 text-ui"
         >
           <Pin className="size-4 text-fg-muted" />
           {t(side === "left" ? "dock.pinLeft" : "dock.pinRight")}
@@ -375,13 +376,14 @@ export function ActivityBar({
     const settingsTarget = settingsTargetForActivityButton(def.id)
     const settingsLabelKey = settingsLabelKeyForActivityButton(def.id)
     const element = (
-      <motion.button
-        type="button"
+      <MotionIconButton
+        variant={null}
+        size="icon-sm"
+        label={label}
+        legacyTitle
         draggable={false}
         disabled={sync?.busy || (IS_SITE_DEMO && def.id === "settings")}
         aria-busy={sync ? sync.busy || sync.state === "running" : undefined}
-        title={label}
-        aria-label={label}
         data-tooltip-side={side === "left" ? "right" : "left"}
         data-sync-state={sync?.state}
         data-activity-button={def.id}
@@ -448,14 +450,14 @@ export function ActivityBar({
             data-level={noticesSummary.level}
             aria-hidden="true"
             className={cn(
-              "absolute -right-1 -top-1 min-w-4 rounded-full border px-1 text-[10px] leading-[14px] font-semibold",
+              "absolute -right-1 -top-1 min-w-4 rounded-full border px-1 text-3xs leading-[14px] font-semibold",
               noticeBadgeClass(noticesSummary.level),
             )}
           >
             {noticesSummary.count}
           </span>
         )}
-      </motion.button>
+      </MotionIconButton>
     )
 
     return (
@@ -485,7 +487,7 @@ export function ActivityBar({
               <>
                 {syncInactive?.action && syncInactive.action !== "settings" && (
                   <ContextMenuItem
-                    className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
+                    className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                     disabled={sync.busy || sync.fixBusy}
                     onSelect={() => {
                       const action = syncInactive.action
@@ -500,7 +502,7 @@ export function ActivityBar({
                 )}
                 {syncInactive?.action !== "refresh" && (
                   <ContextMenuItem
-                    className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
+                    className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                     disabled={sync.busy}
                     onSelect={() => void sync.refresh()}
                   >
@@ -511,7 +513,7 @@ export function ActivityBar({
               </>
             )}
             <ContextMenuItem
-              className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
+              className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
               disabled={IS_SITE_DEMO}
               onSelect={() => onOpenSettings(settingsTarget)}
             >
@@ -523,7 +525,7 @@ export function ActivityBar({
             )}
             {onMoveToOtherSide && (
               <ContextMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
+                className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                 onSelect={() => onMoveToOtherSide(def.id)}
               >
                 {side === "left" ? (
@@ -536,7 +538,7 @@ export function ActivityBar({
             )}
             {onSetButtonHidden && canHideButton(def.id) && (
               <ContextMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
+                className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                 onSelect={() => onSetButtonHidden(def.id, true)}
               >
                 <EyeOff className="size-4 text-fg-muted" />

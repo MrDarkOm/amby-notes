@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/icon-button"
 import {
   type DatabaseSummary,
   createDatabaseProperty,
@@ -547,19 +548,21 @@ export function InfoPanelBody({
             </section>
           ) : null}
           {!properties.frontmatter.parseError && (
-            <button
+            <Button
+              variant="toolbar"
+              size={null}
               type="button"
-              className="flex items-center gap-2 px-1.5 py-1 text-left text-xs text-fg-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-auto min-w-0 shrink justify-start gap-2 rounded px-1.5 py-1 text-left text-xs font-normal whitespace-normal hover:bg-transparent active:bg-transparent disabled:cursor-not-allowed disabled:pointer-events-auto"
               title={t("infoPanel.addProperty")}
               onClick={() => openInsertDatabasePropertyEditor(undefined)}
             >
               <Plus className="size-3.5 shrink-0" />
               {t(hasNoteProperties ? "infoPanel.addProperty" : "infoPanel.addFirstProperty")}
-            </button>
+            </Button>
           )}
           {noteDatabaseContext && hiddenNoteDatabaseProperties.length > 0 && (
             <details className="group/hidden border-t border-line/50 pt-2">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-1 text-[11px] font-medium text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-1 text-2xs font-medium text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
                 <span>
                   {t("infoPanel.hiddenProperties")} ({hiddenNoteDatabaseProperties.length})
                 </span>
@@ -582,15 +585,14 @@ export function InfoPanelBody({
                         className="size-3.5 shrink-0"
                       />
                       <span className="min-w-0 flex-1 truncate">{property.name}</span>
-                      <button
-                        type="button"
+                      <IconButton
+                        size="icon-xs"
+                        label={t("infoPanel.showProperty")}
                         onClick={() => showProperty(property.propertyId)}
-                        title={t("infoPanel.showProperty")}
-                        aria-label={t("infoPanel.showProperty")}
-                        className="flex size-6 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-surface-hover hover:text-fg"
+                        className="rounded"
                       >
                         <Eye className="size-3.5" />
-                      </button>
+                      </IconButton>
                     </div>
                   )
                 })}

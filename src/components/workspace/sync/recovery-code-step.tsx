@@ -81,8 +81,8 @@ export function RecoveryCodeStep({
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-[15px] font-semibold">{t("sync.recovery.title")}</h3>
-        <p className="mt-1 text-[12px] text-fg-muted">{t("sync.recovery.intro")}</p>
+        <h3 className="text-md font-semibold">{t("sync.recovery.title")}</h3>
+        <p className="mt-1 text-xs/[inherit] text-fg-muted">{t("sync.recovery.intro")}</p>
       </div>
 
       <div
@@ -92,7 +92,7 @@ export function RecoveryCodeStep({
         {recoveryCode}
       </div>
 
-      <p className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-[12px] leading-5">
+      <p className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-xs leading-5">
         {t("sync.recovery.warning")}
       </p>
 
@@ -107,12 +107,12 @@ export function RecoveryCodeStep({
         </Button>
       </div>
       {copied && (
-        <p role="status" className="text-[12px] text-fg-muted">
+        <p role="status" className="text-xs/[inherit] text-fg-muted">
           {t("sync.recovery.copied")}
         </p>
       )}
       {savedPath && (
-        <p className="break-all text-[12px] text-fg-muted">
+        <p className="break-all text-xs/[inherit] text-fg-muted">
           {t("sync.recovery.saved", { path: savedPath })}
         </p>
       )}
@@ -124,7 +124,7 @@ export function RecoveryCodeStep({
           if (ready && !busy) onConfirm(typed.map((group) => group.trim()))
         }}
       >
-        <p className="text-[12px]">
+        <p className="text-xs/[inherit]">
           {t("sync.recovery.confirmPrompt", {
             first: confirmGroups[0],
             second: confirmGroups[1],
@@ -133,7 +133,7 @@ export function RecoveryCodeStep({
         <div className="flex gap-3">
           {confirmGroups.map((position, index) => (
             <div key={position} className="space-y-1.5">
-              <label htmlFor={`sync-group-${position}`} className="text-[12px] font-medium">
+              <label htmlFor={`sync-group-${position}`} className="text-xs/[inherit] font-medium">
                 {t("sync.recovery.group", { n: position })}
               </label>
               <Input
@@ -155,7 +155,7 @@ export function RecoveryCodeStep({
         </div>
         {askEnrollCode && (
           <div className="space-y-1.5">
-            <label htmlFor="sync-new-enroll-code" className="text-[12px] font-medium">
+            <label htmlFor="sync-new-enroll-code" className="text-xs/[inherit] font-medium">
               {t("sync.recovery.newEnrollCode")}
             </label>
             <Input

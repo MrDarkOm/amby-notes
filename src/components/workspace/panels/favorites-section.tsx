@@ -1,5 +1,6 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 
@@ -61,7 +62,7 @@ export function FavoritesSection({
             <li
               key={item.id}
               style={rowStyle}
-              className={`amby-density-inline-padding-left amby-tree-row group mb-px flex cursor-pointer items-center gap-1.5 rounded py-1 pr-[23px] text-[13px] hover:bg-accent ${
+              className={`amby-density-inline-padding-left amby-tree-row group mb-px flex cursor-pointer items-center gap-1.5 rounded py-1 pr-[23px] text-ui hover:bg-accent ${
                 item.id === selectedId ? "bg-surface-hover" : ""
               }`}
               onClick={() => onSelect(item.id)}
@@ -85,17 +86,18 @@ export function FavoritesSection({
               <span data-press-name="" className="min-w-0 flex-1 truncate text-fg">
                 {item.name}
               </span>
-              <button
-                type="button"
-                aria-label={t("favoritesPanel.removeBookmark")}
-                title={t("favoritesPanel.removeBookmark")}
+              <IconButton
+                className="size-4 rounded hover:bg-transparent active:bg-transparent"
+                variant={null}
+                size="icon-xs"
+                label={t("favoritesPanel.removeBookmark")}
                 onClick={(event) => {
                   event.stopPropagation()
                   onToggleFavorite?.(item.id)
                 }}
               >
                 <TreeItemStatusIcon item={item} isFavorite />
-              </button>
+              </IconButton>
             </li>
           ))}
         </ul>

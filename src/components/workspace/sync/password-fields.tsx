@@ -37,7 +37,7 @@ export function PasswordStrength({ check }: { check: PasswordCheck }) {
           className={cn("h-full rounded-full", STRENGTH_BAR[check.tooShort ? 0 : check.score])}
         />
       </div>
-      <p className={cn("text-[12px]", check.ok ? "text-fg-muted" : "text-danger")}>{label}</p>
+      <p className={cn("text-xs/[inherit]", check.ok ? "text-fg-muted" : "text-danger")}>{label}</p>
     </div>
   )
 }
@@ -77,7 +77,7 @@ export function NewPasswordFields({
   return (
     <>
       <div className="space-y-1.5">
-        <label htmlFor={passwordId} className="text-[12px] font-medium">
+        <label htmlFor={passwordId} className="text-xs/[inherit] font-medium">
           {passwordLabel}
         </label>
         <Input
@@ -90,7 +90,7 @@ export function NewPasswordFields({
         {shown && <PasswordStrength check={shown} />}
       </div>
       <div className="space-y-1.5">
-        <label htmlFor={repeatId} className="text-[12px] font-medium">
+        <label htmlFor={repeatId} className="text-xs/[inherit] font-medium">
           {repeatLabel}
         </label>
         <Input
@@ -101,7 +101,7 @@ export function NewPasswordFields({
           onChange={(event) => onRepeatChange(event.target.value)}
         />
         {repeat !== "" && !same && (
-          <p className="text-[12px] text-danger">{t("sync.wizard.passwordsDiffer")}</p>
+          <p className="text-xs/[inherit] text-danger">{t("sync.wizard.passwordsDiffer")}</p>
         )}
       </div>
     </>

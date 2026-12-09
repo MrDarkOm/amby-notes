@@ -1,5 +1,6 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Check, CloudCheck } from "lucide-react"
@@ -52,10 +53,10 @@ function themeFor(family: FamilyId, mode: ThemeModePreference): string {
 
 const choiceClass = (selected: boolean) =>
   cn(
-    "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-focus",
+    "rounded-xl border px-4 py-3 whitespace-normal focus-visible:ring-2 focus-visible:ring-focus",
     selected
       ? "border-accent bg-accent/5 font-medium text-fg ring-1 ring-accent"
-      : "border-line bg-surface-raised text-fg hover:bg-surface-hover/40",
+      : "border-line bg-surface-raised font-normal text-fg hover:bg-surface-hover/40",
   )
 
 /**
@@ -112,7 +113,7 @@ export function WelcomeWizard() {
       <div className="amby-startup-content">
         <main aria-labelledby="welcome-step-title" className="amby-startup-panel gap-4">
           <header className="flex flex-col gap-1.5">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-fg-muted">
+            <p className="text-2xs font-medium uppercase tracking-wider text-fg-muted">
               {t("welcome.title")} ·{" "}
               {t("welcome.stepOf", { current: index + 1, total: STEPS.length })}
             </p>
@@ -141,7 +142,9 @@ export function WelcomeWizard() {
                 {SUPPORTED_LANGUAGES.map((item) => {
                   const selected = prefs.language === item.code
                   return (
-                    <button
+                    <Button
+                      variant={null}
+                      size={null}
                       key={item.code}
                       type="button"
                       role="radio"
@@ -152,7 +155,7 @@ export function WelcomeWizard() {
                     >
                       {selected && <Check className="size-4 text-accent" aria-hidden />}
                       {item.nativeName}
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
@@ -167,12 +170,14 @@ export function WelcomeWizard() {
           {step === "appearance" && (
             <div className="flex flex-col gap-5">
               <fieldset className="flex flex-col gap-2">
-                <legend className="mb-2 text-[12px] font-medium text-fg">
+                <legend className="mb-2 text-xs/[inherit] font-medium text-fg">
                   {t("welcome.appearance.theme")}
                 </legend>
                 <div role="radiogroup" className="grid grid-cols-3 gap-2">
                   {BUILTIN_THEME_FAMILIES.map((item) => (
-                    <button
+                    <Button
+                      variant={null}
+                      size={null}
                       key={item.id}
                       type="button"
                       role="radio"
@@ -181,17 +186,19 @@ export function WelcomeWizard() {
                       className={choiceClass(family === item.id)}
                     >
                       {t(FAMILY_LABEL_KEYS[item.id])}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </fieldset>
               <fieldset className="flex flex-col gap-2">
-                <legend className="mb-2 text-[12px] font-medium text-fg">
+                <legend className="mb-2 text-xs/[inherit] font-medium text-fg">
                   {t("welcome.appearance.mode")}
                 </legend>
                 <div role="radiogroup" className="grid grid-cols-3 gap-2">
                   {MODES.filter((item) => familyDef?.variants[item]).map((item) => (
-                    <button
+                    <Button
+                      variant={null}
+                      size={null}
                       key={item}
                       type="button"
                       role="radio"
@@ -200,12 +207,12 @@ export function WelcomeWizard() {
                       className={choiceClass(mode === item)}
                     >
                       {t(`welcome.appearance.${item}`)}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </fieldset>
               <fieldset className="flex flex-col gap-2">
-                <legend className="mb-2 text-[12px] font-medium text-fg">
+                <legend className="mb-2 text-xs/[inherit] font-medium text-fg">
                   {t("welcome.appearance.accent")}
                 </legend>
                 <div role="radiogroup" className="flex flex-wrap items-center gap-2.5">
@@ -213,22 +220,23 @@ export function WelcomeWizard() {
                     const selected = prefs.accent === accent
                     const label = t(`welcome.appearance.accents.${accent}`)
                     return (
-                      <button
+                      <IconButton
+                        variant={null}
+                        size="icon-sm"
                         key={accent}
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        aria-label={label}
-                        title={label}
+                        label={label}
                         onClick={() => void setPrefs({ accent })}
                         style={userColorStyle({ background: ACCENT_HEX[accent] })}
                         className={cn(
-                          "flex size-8 items-center justify-center rounded-full outline-hidden ring-2 ring-offset-2 ring-offset-surface-raised focus-visible:ring-focus",
+                          "rounded-full ring-2 ring-offset-2 ring-offset-surface-raised focus-visible:ring-2 focus-visible:ring-focus",
                           selected ? "ring-fg/80" : "ring-transparent hover:ring-fg/30",
                         )}
                       >
                         {selected && <Check className="size-4 text-fg-on-accent" aria-hidden />}
-                      </button>
+                      </IconButton>
                     )
                   })}
                 </div>

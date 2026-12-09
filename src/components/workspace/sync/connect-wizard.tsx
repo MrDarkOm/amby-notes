@@ -7,6 +7,7 @@ import { AMBY_SERVER_URL, isAmbyServer } from "@/lib/sync/amby-server"
 import { AmbySelect } from "@/components/ui/amby-select"
 import { MotionSpinner } from "@/lib/motion"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/primitives"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { syncErrorMessage } from "@/lib/sync/sync-errors"
@@ -46,11 +47,11 @@ function Field({
   const id = React.useId()
   return (
     <div className="sync-auth-field">
-      <label htmlFor={id} className="text-[12px] font-medium">
+      <label htmlFor={id} className="text-xs/[inherit] font-medium">
         {label}
       </label>
       {children(id)}
-      {hint && <p className="text-[11px] text-fg-muted">{hint}</p>}
+      {hint && <p className="text-2xs text-fg-muted">{hint}</p>}
     </div>
   )
 }
@@ -322,7 +323,10 @@ export function ConnectWizard({
         <Row label={t("sync.wizard.auth.mode")}>
           <div className="sync-auth-tabs" role="group" aria-label={t("sync.wizard.auth.mode")}>
             {(["signIn", "create"] as const).map((mode) => (
-              <button
+              <Button
+                variant={null}
+                size={null}
+                className="min-w-0 whitespace-normal focus-visible:ring-0"
                 key={mode}
                 type="button"
                 disabled={busy}
@@ -332,7 +336,7 @@ export function ConnectWizard({
                 {t(
                   mode === "signIn" ? "sync.wizard.auth.loginTab" : "sync.wizard.auth.registerTab",
                 )}
-              </button>
+              </Button>
             ))}
           </div>
         </Row>
@@ -352,14 +356,16 @@ export function ConnectWizard({
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                   />
-                  <button
+                  <Button
+                    variant="link"
+                    size={null}
                     type="button"
-                    className="sync-auth-link sync-auth-forgot"
+                    className="sync-auth-link sync-auth-forgot font-normal focus-visible:ring-0"
                     disabled={busy}
                     onClick={() => goTo("recover")}
                   >
                     {t("sync.wizard.choice.forgot")}
-                  </button>
+                  </Button>
                 </>
               )}
             </Field>
@@ -433,14 +439,16 @@ export function ConnectWizard({
         <div className="sync-auth-aux">
           {!serverError && <ErrorLine message={error} />}
           {step === "recover" && (
-            <button
+            <Button
+              variant="link"
+              size={null}
               type="button"
-              className="sync-auth-link"
+              className="sync-auth-link font-normal focus-visible:ring-0"
               disabled={busy}
               onClick={() => goTo("signIn")}
             >
               {t("sync.wizard.actions.back")}
-            </button>
+            </Button>
           )}
         </div>
       </SettingsGroup>
@@ -525,11 +533,7 @@ export function ConnectWizard({
       </SettingsGroup>
       <div data-testid="wizard-actions" className="sync-auth-submit">
         <Button type="submit" disabled={!canSubmit} aria-busy={busy}>
-          {busy && (
-            <MotionSpinner>
-              <LoaderCircle className="size-4" />
-            </MotionSpinner>
-          )}
+          {busy && <Spinner className="text-inherit" />}
           {t(`sync.wizard.actions.${primary}`)}
         </Button>
       </div>

@@ -340,7 +340,9 @@ export function BackupPanel({ vault, port: given, missing = false }: Props) {
             <DialogTitle>{t("backups.confirmTitle")}</DialogTitle>
             <DialogDescription>{t("backups.confirmHint")}</DialogDescription>
           </DialogHeader>
-          {selected && <p className="text-[12px] text-fg-muted">{date(selected.createdMs)}</p>}
+          {selected && (
+            <p className="text-xs/[inherit] text-fg-muted">{date(selected.createdMs)}</p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={restore}>
               {t("backups.chooseDestination")}

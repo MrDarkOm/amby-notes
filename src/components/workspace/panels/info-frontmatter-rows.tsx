@@ -1,3 +1,5 @@
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { parseOptionColors, parseOptions, optionColor, serializeOptions } from "../property-options"
 import { OptionChip, OptionPicker } from "./option-picker"
 import { PropertyOptionsEditor } from "./property-options-editor"
@@ -82,11 +84,13 @@ function OptionValue({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
+        <Button
+          variant="row"
+          size={null}
           type="button"
           data-testid="option-trigger"
           disabled={disabled}
-          className="flex min-h-7 w-full flex-wrap items-center gap-1 rounded-md px-1 py-1 text-left text-xs outline-hidden hover:bg-surface-hover/40 focus-visible:bg-surface-hover/40"
+          className="min-h-7 flex-wrap gap-1 px-1 py-1 text-xs whitespace-normal hover:bg-surface-hover/40 focus-visible:bg-surface-hover/40 disabled:pointer-events-auto disabled:opacity-100"
         >
           {selected.length > 0 ? (
             selected.map((value) => (
@@ -99,7 +103,7 @@ function OptionValue({
           ) : (
             <span className="text-fg-muted">—</span>
           )}
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -183,7 +187,9 @@ export function FrontmatterPropertyValue({
     const checked = value === "true"
     return (
       <div className="flex h-7 items-center px-1">
-        <button
+        <Button
+          variant={null}
+          size="icon-xs"
           type="button"
           role="checkbox"
           aria-checked={checked}
@@ -195,14 +201,14 @@ export function FrontmatterPropertyValue({
             await commitValue(next)
           }}
           className={cn(
-            "flex size-4 shrink-0 items-center justify-center rounded border",
+            "size-4 rounded border disabled:pointer-events-auto disabled:opacity-100",
             checked
               ? "border-accent bg-accent text-fg-on-accent"
               : "border-line bg-surface hover:border-accent/50",
           )}
         >
           {checked && <Check className="size-3" />}
-        </button>
+        </Button>
       </div>
     )
   }
@@ -303,17 +309,19 @@ export function FrontmatterPropertyValue({
   if (effectiveType === "list" && !isEditingList) {
     const items = parseYamlList(value)
     return (
-      <button
+      <Button
+        variant="row"
+        size={null}
         type="button"
         disabled={disabled}
         onClick={() => setIsEditingList(true)}
-        className="flex min-h-7 w-full flex-wrap items-center gap-1 rounded-md px-1 py-1 text-left text-xs outline-hidden hover:bg-surface-hover/40 focus-visible:bg-surface-hover/40"
+        className="min-h-7 flex-wrap gap-1 px-1 py-1 text-xs whitespace-normal hover:bg-surface-hover/40 focus-visible:bg-surface-hover/40 disabled:pointer-events-auto disabled:opacity-100"
       >
         {items.length > 0 ? (
           items.map((item, index) => (
             <span
               key={`${item}-${index}`}
-              className="inline-flex items-center rounded bg-surface-sunken px-1.5 py-0.5 text-[11px] font-medium text-fg"
+              className="inline-flex items-center rounded bg-surface-sunken px-1.5 py-0.5 text-2xs font-medium text-fg"
             >
               {item}
             </span>
@@ -321,7 +329,7 @@ export function FrontmatterPropertyValue({
         ) : (
           <span className="text-fg-muted">—</span>
         )}
-      </button>
+      </Button>
     )
   }
 
@@ -485,12 +493,14 @@ export function FrontmatterPropertyRow({
               ref={triggerRef}
               type="button"
               disabled={disabled}
-              className={cn(
-                "group/property flex h-7 min-h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left outline-hidden",
-                !disabled &&
-                  "hover:bg-surface-hover/60 focus-visible:ring-1 focus-visible:ring-focus cursor-pointer",
-                popoverOpen && "bg-surface-hover/60",
-              )}
+              className={
+                /* The property row opens its editor and includes the icon and full property label. */ cn(
+                  "group/property flex h-7 min-h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left outline-hidden",
+                  !disabled &&
+                    "hover:bg-surface-hover/60 focus-visible:ring-1 focus-visible:ring-focus cursor-pointer",
+                  popoverOpen && "bg-surface-hover/60",
+                )
+              }
               title={property.key}
               aria-label={property.key}
             >
@@ -537,21 +547,22 @@ export function FrontmatterPropertyRow({
             ) : (
               <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-2">
-                  <button
+                  <IconButton
+                    variant={null}
+                    size="icon-sm"
                     ref={iconButtonRef}
-                    type="button"
+                    label={t("infoPanel.propertyIcon")}
+                    legacyTitle
                     disabled={!onIconChange}
                     onClick={() => setShowEmojiPicker(true)}
-                    className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface hover:bg-surface-hover cursor-pointer disabled:cursor-default"
-                    title={t("infoPanel.propertyIcon")}
-                    aria-label={t("infoPanel.propertyIcon")}
+                    className="cursor-pointer rounded-lg border border-line bg-surface hover:bg-surface-hover disabled:cursor-default disabled:pointer-events-auto disabled:opacity-100"
                   >
                     <IconValue
                       value={currentIcon && currentIcon !== "◆" ? currentIcon : undefined}
                       fallback={<PropertyIcon className="size-4" />}
                       className="size-4"
                     />
-                  </button>
+                  </IconButton>
                   <div className="flex h-8 min-w-0 flex-1 items-center rounded-lg border border-line bg-surface px-2 focus-within:ring-1 focus-within:ring-focus">
                     <input
                       ref={inputRef}
@@ -579,7 +590,7 @@ export function FrontmatterPropertyRow({
 
                 {onChangeType && (
                   <div className="flex items-center justify-between gap-2 px-1">
-                    <span className="text-[11px] text-fg-muted">{t("infoPanel.propertyType")}</span>
+                    <span className="text-2xs text-fg-muted">{t("infoPanel.propertyType")}</span>
                     <AmbySelect
                       size="sm"
                       className="w-32"
@@ -615,7 +626,9 @@ export function FrontmatterPropertyRow({
                 {onDelete && (
                   <>
                     <div className="my-0.5 h-px bg-line" />
-                    <button
+                    <Button
+                      variant="danger"
+                      size={null}
                       type="button"
                       onClick={async () => {
                         setPopoverOpen(false)
@@ -625,12 +638,12 @@ export function FrontmatterPropertyRow({
                           /* The panel displays the write failure. */
                         }
                       }}
-                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-danger hover:bg-danger/10 cursor-pointer"
+                      className="w-full justify-start px-2 py-1.5 text-xs font-normal"
                       title={t("infoPanel.deleteProperty")}
                     >
                       <Trash2 className="size-3.5" />
                       <span>{t("infoPanel.deleteProperty")}</span>
-                    </button>
+                    </Button>
                   </>
                 )}
               </div>
