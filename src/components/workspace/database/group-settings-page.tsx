@@ -4,6 +4,7 @@ import * as React from "react"
 import { Eye, EyeOff } from "lucide-react"
 import { Reorder } from "motion/react"
 import { useTranslation } from "react-i18next"
+import { userColorStyle } from "@/themes/user-color-style"
 import type { DatabasePropertySummary } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 import {
@@ -129,14 +130,12 @@ export function GroupSettingsPage({
       />
 
       {groups.length > 0 && (
-        <section className="mt-1.5 border-t border-border/60 pt-2">
+        <section className="mt-1.5 border-t border-line/60 pt-2">
           <div className="flex items-center justify-between px-2.5 pb-1.5 text-xs">
-            <span className="font-medium text-muted-foreground">
-              {t("databaseWorkspace.groupsList")}
-            </span>
+            <span className="font-medium text-fg-muted">{t("databaseWorkspace.groupsList")}</span>
             <button
               type="button"
-              className="text-primary hover:underline disabled:opacity-50"
+              className="text-accent hover:underline disabled:opacity-50"
               disabled={disabled}
               onClick={() => onHiddenChange(allHidden ? [] : groups.map((lane) => lane.key))}
             >
@@ -146,7 +145,7 @@ export function GroupSettingsPage({
             </button>
           </div>
           {!manual && (
-            <p className="px-2.5 pb-1.5 text-xs leading-snug text-muted-foreground">
+            <p className="px-2.5 pb-1.5 text-xs leading-snug text-fg-muted">
               {t("databaseWorkspace.groupOrderManualHint")}
             </p>
           )}
@@ -160,7 +159,7 @@ export function GroupSettingsPage({
                   disabled={disabled || !manual}
                   onMove={(offset) => move(index, offset)}
                   onDropped={() => onOrderChange(draft.map((entry) => entry.key))}
-                  className="min-h-8 gap-1.5 rounded-lg px-1 hover:bg-accent"
+                  className="min-h-8 gap-1.5 rounded-lg px-1 hover:bg-surface-hover"
                 >
                   <span
                     className={cn(
@@ -169,9 +168,9 @@ export function GroupSettingsPage({
                     )}
                     style={
                       lane.color
-                        ? {
+                        ? userColorStyle({
                             backgroundColor: `color-mix(in srgb, ${lane.color} 22%, transparent)`,
-                          }
+                          })
                         : undefined
                     }
                   >
@@ -185,7 +184,7 @@ export function GroupSettingsPage({
                     title={
                       isHidden ? t("databaseWorkspace.showGroup") : t("databaseWorkspace.hideGroup")
                     }
-                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted outline-hidden hover:text-fg focus-visible:ring-1 focus-visible:ring-focus disabled:opacity-50"
                     onClick={() => toggle(lane.key)}
                   >
                     {isHidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}

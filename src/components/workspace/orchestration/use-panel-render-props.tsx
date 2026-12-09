@@ -274,17 +274,17 @@ export function usePanelRenderProps({
           onAdd={handleOpenVault}
           onManage={() => useOverlaysStore.getState().setVaultManagerOpen(true)}
         >
-          <button className="flex w-full items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-2.5 text-left outline-hidden hover:bg-accent">
-            <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
+          <button className="flex w-full items-center gap-2 rounded-lg border border-line bg-surface/70 px-3 py-2.5 text-left outline-hidden hover:bg-surface-hover">
+            <FolderOpen className="size-4 shrink-0 text-fg-muted" />
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block whitespace-nowrap text-[8px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              <span className="block whitespace-nowrap text-[8px] font-medium uppercase tracking-[0.12em] text-fg-muted">
                 {t("vaultPicker.workspaceLabel")}
               </span>
-              <span className="block truncate text-sm font-medium text-foreground">
+              <span className="block truncate text-sm font-medium text-fg">
                 {vaultName ?? t("workspace.name")}
               </span>
             </span>
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+            <ChevronDown className="size-4 shrink-0 text-fg-muted" />
           </button>
         </WorkspacePicker>
       ),

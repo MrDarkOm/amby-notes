@@ -20,6 +20,13 @@ import {
   vaultFileMissing,
 } from "@/lib/storage"
 import { errorType, logger } from "@/lib/logger"
+import { settingsJson, settingsMember } from "@/lib/storage/settings-json"
+import {
+  EMPTY_THEME_LIBRARY,
+  migrateThemeLibrary,
+  readThemeLibrary,
+  type ThemeLibraryV2,
+} from "./theme-library-migration"
 import { FONT_SIZE, FONT_SIZE_OF_SCALE } from "@/themes/preferences"
 import type { VaultRecord } from "./workspace-picker"
 import { useVaultStore } from "./use-vault-store"
@@ -36,13 +43,7 @@ export {
   type ProviderInfo,
 } from "./ai/providers"
 import i18n, { isLanguageCode, type LanguageCode } from "@/lib/i18n"
-import {
-  BUILTIN_THEMES,
-  isThemeId,
-  migrateThemeId,
-  parseThemeDefinition,
-  type ThemeDefinition,
-} from "@/lib/themes"
+import { isThemeId, migrateThemeId, type ThemeDefinition } from "@/lib/themes"
 import {
   DEFAULT_SHORTCUTS,
   normalizeShortcutBindings,
@@ -642,8 +643,8 @@ export interface GlobalSettings {
   experimental: ExperimentalSettings
   ai: AiSettings
   prefs: AppPreferences
-  /** Globally installed user themes. Only validated portable JSON is persisted. */
-  themes: ThemeDefinition[]
+  /** Globally installed format-2 themes. Undefined when a later library version owns the key. */
+  themeLibrary?: ThemeLibraryV2
 }
 
 export interface ExperimentalSettings {
@@ -673,51 +674,82 @@ async function readConnectionsFile(): Promise<unknown | null> {
   }
 }
 
-export async function loadSettings(): Promise<GlobalSettings> {
-  if (await globalFileMissing(SETTINGS_FILE)) {
-    const layout: LayoutConfig = {
-      activePresetId: readLS("amby:active-preset:v1"),
-      activeModules: null,
-      buttons: parseLS<ActivityButton[]>("amby:panel-buttons:v1", Array.isArray),
-      activeBySide: parseLS<Record<Side, PanelId | null>>(
-        "amby:active-views:v1",
-        (v): v is Record<Side, PanelId | null> => !!v && typeof v === "object",
-      ),
+export function loadSettings(): Promise<GlobalSettings> {
+  const next = settingsWriteChain.then(readSettings, readSettings)
+  settingsWriteChain = next.then(
+    () => undefined,
+    () => undefined,
+  )
+  return next
+}
+
+async function readSettings(): Promise<GlobalSettings> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const raw = await readGlobalRaw(SETTINGS_FILE)
+    if (raw === null) {
+      const defaults = await initialSettings()
+      if (defaults.prefs.onboarding.completed) {
+        const { ai: _ai, ...toSave } = defaults
+        void _ai
+        if (!(await compareWriteGlobalRaw(SETTINGS_FILE, null, settingsJson(toSave, null))))
+          continue
+      }
+      return defaults
     }
-    const hasLegacyLayout = Boolean(layout.activePresetId || layout.buttons || layout.activeBySide)
-    const settings: GlobalSettings = {
-      schemaVersion: SETTINGS_SCHEMA_VERSION,
-      panelScope: "global",
-      defaultTheme: null,
-      layout,
-      experimental: DEFAULT_EXPERIMENTAL,
-      ai: DEFAULT_AI,
-      prefs: hasLegacyLayout
-        ? { ...DEFAULT_PREFS, onboarding: { ...DEFAULT_PREFS.onboarding, completed: true } }
-        : { ...DEFAULT_PREFS, language: systemLanguage() },
-      themes: [],
+
+    let data: unknown
+    try {
+      data = JSON.parse(raw.replace(/^\uFEFF/, ""))
+    } catch {
+      await settingsRepository.backupCorruptSettings(SETTINGS_FILE, raw, "global")
     }
-    const stored = await readConnectionsFile()
-    if (stored) settings.ai = projectAiConnections(readAiConnections(stored))
-    if (hasLegacyLayout) {
-      const { ai: _ai, ...toSave } = settings
-      void _ai
-      await saveGlobalJSON(SETTINGS_FILE, toSave)
-    }
-    return settings
+    if (!isPlainRecord(data)) return normalizeGlobalSettings({}, EMPTY_THEME_LIBRARY)
+    const { themes, ...settings } = data
+    const library = readThemeLibrary(settings.themeLibrary)
+    if (library || Object.prototype.hasOwnProperty.call(settings, "themeLibrary"))
+      return normalizeGlobalSettings(settings, library)
+
+    const migrated = await migrateThemeLibrary(SETTINGS_FILE, raw, themes)
+    if (migrated) return normalizeGlobalSettings(settings, migrated)
   }
-  const d = await loadGlobalJSON<Partial<GlobalSettings>>(SETTINGS_FILE, {})
+  throw new Error("settingsChanged")
+}
+
+async function initialSettings(): Promise<GlobalSettings> {
+  const layout: LayoutConfig = {
+    activePresetId: readLS("amby:active-preset:v1"),
+    activeModules: null,
+    buttons: parseLS<ActivityButton[]>("amby:panel-buttons:v1", Array.isArray),
+    activeBySide: parseLS<Record<Side, PanelId | null>>(
+      "amby:active-views:v1",
+      (v): v is Record<Side, PanelId | null> => !!v && typeof v === "object",
+    ),
+  }
+  const hasLegacyLayout = Boolean(layout.activePresetId || layout.buttons || layout.activeBySide)
+  const settings: GlobalSettings = {
+    schemaVersion: SETTINGS_SCHEMA_VERSION,
+    panelScope: "global",
+    defaultTheme: null,
+    layout,
+    experimental: DEFAULT_EXPERIMENTAL,
+    ai: DEFAULT_AI,
+    prefs: hasLegacyLayout
+      ? { ...DEFAULT_PREFS, onboarding: { ...DEFAULT_PREFS.onboarding, completed: true } }
+      : { ...DEFAULT_PREFS, language: systemLanguage() },
+    themeLibrary: EMPTY_THEME_LIBRARY,
+  }
+  const stored = await readConnectionsFile()
+  if (stored) settings.ai = projectAiConnections(readAiConnections(stored))
+  return settings
+}
+
+async function normalizeGlobalSettings(
+  raw: Record<string, unknown>,
+  themeLibrary: ThemeLibraryV2 | undefined,
+): Promise<GlobalSettings> {
+  const d = raw as Partial<GlobalSettings>
   const legacyTheme = typeof d.defaultTheme === "string" ? d.defaultTheme : null
-  const themes = Array.isArray(d.themes)
-    ? d.themes.map(parseThemeDefinition).filter((theme): theme is ThemeDefinition => !!theme)
-    : []
   const prefs = normalizeAppPreferences(d.prefs, legacyTheme)
-  if (
-    !BUILTIN_THEMES.some((theme) => theme.id === prefs.theme) &&
-    !themes.some((theme) => theme.id === prefs.theme)
-  ) {
-    prefs.theme = "dark"
-  }
   // The connections live only in their own file; the `ai` section of settings.json is not read.
   const storedConnections = await readConnectionsFile()
   const ai = storedConnections
@@ -732,7 +764,7 @@ export async function loadSettings(): Promise<GlobalSettings> {
     experimental: normalizeExperimental(d.experimental),
     ai,
     prefs,
-    themes,
+    themeLibrary,
   }
   return settings
 }
@@ -783,14 +815,14 @@ function overlayKnownKeys(raw: unknown, normalized: unknown): unknown {
 }
 
 export function saveSettingsPatch(
-  patch: Partial<GlobalSettings>,
+  patch: Partial<Omit<GlobalSettings, "themeLibrary">> & { installedThemes?: ThemeDefinition[] },
   options?: { expectedAi?: AiSettings["connectionSettings"] },
 ): Promise<void> {
   const write = async () => {
     for (let attempt = 0; attempt < 5; attempt++) {
       const beforeSettings = await readGlobalRaw(SETTINGS_FILE)
       const beforeConnections = await readGlobalRaw(AI_CONNECTIONS_FILE)
-      const cur = await loadSettings()
+      const cur = await readSettings()
       if (
         (await readGlobalRaw(SETTINGS_FILE)) !== beforeSettings ||
         (await readGlobalRaw(AI_CONNECTIONS_FILE)) !== beforeConnections
@@ -804,6 +836,7 @@ export function saveSettingsPatch(
         if (JSON.stringify(cur.ai.connectionSettings) !== JSON.stringify(expected))
           throw new Error("settingsChanged")
       }
+      if (patch.installedThemes && !cur.themeLibrary) throw new Error("unsupportedThemeLibrary")
       const nextAi = patch.ai ?? cur.ai
       const connectionsChange = Boolean(patch.ai?.connectionSettings)
       // 1. Connections go to their own file.
@@ -812,11 +845,15 @@ export function saveSettingsPatch(
         const text = JSON.stringify(serializeAiSettings(nextAi), null, 2)
         if (!(await compareWriteGlobalRaw(AI_CONNECTIONS_FILE, base, text))) continue
       }
-      // 2. Everything else goes to settings.json, whose `ai` section is left as it was whenever
-      //    as it was: an older build may still read it.
-      const { ai: _ai, ...rest } = patch
+      // 2. Write global preferences while preserving fields shared with other builds.
+      const { ai: _ai, installedThemes, ...rest } = patch
       void _ai
-      if (!connectionsChange || Object.keys(rest).length > 0 || beforeSettings === null) {
+      if (
+        !connectionsChange ||
+        Object.keys(rest).length > 0 ||
+        installedThemes ||
+        beforeSettings === null
+      ) {
         let rawSection: unknown
         let rawSettings: Record<string, unknown> = {}
         if (beforeSettings !== null) {
@@ -839,14 +876,33 @@ export function saveSettingsPatch(
         }
         if (rawSection === undefined) delete next.ai
         else next.ai = rawSection
-        if (
-          !(await compareWriteGlobalRaw(
-            SETTINGS_FILE,
-            beforeSettings,
-            JSON.stringify(next, null, 2),
-          ))
-        )
-          continue
+        // Save the original JSON lexemes for the old library, including values
+        // JSON.parse cannot round-trip losslessly. Preserve untouched newer libraries too.
+        const opaque = ["themes"]
+        if (installedThemes) {
+          next.themeLibrary = {
+            ...(rawSettings.themeLibrary as object),
+            ...cur.themeLibrary,
+            themes: installedThemes,
+          }
+        } else if (Object.prototype.hasOwnProperty.call(rawSettings, "themeLibrary")) {
+          opaque.push("themeLibrary")
+        }
+        for (const key of opaque) {
+          if (Object.prototype.hasOwnProperty.call(rawSettings, key)) next[key] = null
+          else delete next[key]
+        }
+        let contents = settingsJson(next, beforeSettings)
+        for (const key of opaque) {
+          if (!beforeSettings || !Object.prototype.hasOwnProperty.call(rawSettings, key)) continue
+          const old = settingsMember(beforeSettings, key)!
+          const replacement = settingsMember(contents, key)!
+          contents =
+            contents.slice(0, replacement.start) +
+            beforeSettings.slice(old.start, old.end) +
+            contents.slice(replacement.end)
+        }
+        if (!(await compareWriteGlobalRaw(SETTINGS_FILE, beforeSettings, contents))) continue
       }
       if (patch.ai && typeof window !== "undefined")
         window.dispatchEvent(new Event(AI_SETTINGS_CHANGED_EVENT))

@@ -545,6 +545,7 @@ export const zhCN = {
       discoverThemes: "发现主题",
       builtinThemes: "内置主题",
       importedThemes: "已导入的主题",
+      themeImportSkipped: "已跳过部分主题设置（{{total}} 项）。{{tokens}}",
       themeImportFailed: "无法读取主题文件。请检查 .amby-theme.json 的格式。",
       themeAuthor: "作者：{{author}}",
       accent: "强调色",
@@ -1985,6 +1986,10 @@ export const zhCN = {
         line: "该连接已删除；你可以手动从钥匙串中移除该密钥。",
       },
       pluginDevelopmentFailedLine: "你的文件保持原样。请重新构建插件，或在插件设置中重新加载。",
+      themeMigration: {
+        title: "部分主题需要处理",
+        line: "部分转换：{{partial}} 个。无法转换：{{failed}} 个。原主题保存在设置备份中。请在“外观”中导入更新后的主题文件。",
+      },
       pluginFailed: {
         title: "无法加载插件“{{name}}”",
         line: "你的文件保持不变。请在“设置 → 插件”中尝试重新安装。",

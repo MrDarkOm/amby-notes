@@ -90,7 +90,7 @@ export function DatabaseViewTabs({
                   type="button"
                   className={cn(
                     "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium",
-                    "bg-accent text-foreground hover:bg-accent/80",
+                    "bg-surface-hover text-fg hover:bg-surface-hover/80",
                     activeViewDisplayMode === "icon" && "px-2.5",
                   )}
                   title={activeViewDisplayMode === "icon" ? activeView.title : undefined}
@@ -113,7 +113,7 @@ export function DatabaseViewTabs({
                       {activeView.title}
                     </span>
                   )}
-                  <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                  <ChevronDown className="size-3.5 shrink-0 text-fg-muted" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -140,7 +140,7 @@ export function DatabaseViewTabs({
                             className="size-4 shrink-0"
                           />
                           <span className="flex-1 truncate">{v.title}</span>
-                          {isCurrent && <Check className="size-4 text-primary" />}
+                          {isCurrent && <Check className="size-4 text-accent" />}
                         </DropdownMenuItem>
                       )
                     })}
@@ -167,25 +167,19 @@ export function DatabaseViewTabs({
                       <span className="flex-1">
                         {t("databaseWorkspace.viewDisplayIconAndText")}
                       </span>
-                      {activeViewDisplayMode === "both" && (
-                        <Check className="size-4 text-primary" />
-                      )}
+                      {activeViewDisplayMode === "both" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => setViewDisplayMode(activeView.viewId, "icon")}
                     >
                       <span className="flex-1">{t("databaseWorkspace.viewDisplayIconOnly")}</span>
-                      {activeViewDisplayMode === "icon" && (
-                        <Check className="size-4 text-primary" />
-                      )}
+                      {activeViewDisplayMode === "icon" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => setViewDisplayMode(activeView.viewId, "text")}
                     >
                       <span className="flex-1">{t("databaseWorkspace.viewDisplayTextOnly")}</span>
-                      {activeViewDisplayMode === "text" && (
-                        <Check className="size-4 text-primary" />
-                      )}
+                      {activeViewDisplayMode === "text" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -195,7 +189,7 @@ export function DatabaseViewTabs({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
+                  className="text-danger focus:text-danger"
                   disabled={database.views.length <= 1}
                   onSelect={() => void mutateView("delete", activeView.viewId)}
                 >
@@ -257,15 +251,15 @@ export function DatabaseViewTabs({
                       <span className="flex-1">
                         {t("databaseWorkspace.viewDisplayIconAndText")}
                       </span>
-                      {viewDisplayMode === "both" && <Check className="size-4 text-primary" />}
+                      {viewDisplayMode === "both" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setViewDisplayMode(view.viewId, "icon")}>
                       <span className="flex-1">{t("databaseWorkspace.viewDisplayIconOnly")}</span>
-                      {viewDisplayMode === "icon" && <Check className="size-4 text-primary" />}
+                      {viewDisplayMode === "icon" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setViewDisplayMode(view.viewId, "text")}>
                       <span className="flex-1">{t("databaseWorkspace.viewDisplayTextOnly")}</span>
-                      {viewDisplayMode === "text" && <Check className="size-4 text-primary" />}
+                      {viewDisplayMode === "text" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -275,7 +269,7 @@ export function DatabaseViewTabs({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
+                  className="text-danger focus:text-danger"
                   disabled={database.views.length <= 1}
                   onSelect={() => void mutateView("delete", view.viewId)}
                 >
@@ -302,7 +296,7 @@ export function DatabaseViewTabs({
                         type="button"
                         className={cn(
                           "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium",
-                          "bg-accent text-foreground hover:bg-accent/80",
+                          "bg-surface-hover text-fg hover:bg-surface-hover/80",
                           viewDisplayMode === "icon" && "px-2.5",
                         )}
                         title={viewDisplayMode === "icon" ? view.title : undefined}
@@ -342,7 +336,7 @@ export function DatabaseViewTabs({
                   type="button"
                   className={cn(
                     "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs",
-                    "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                    "text-fg-muted hover:bg-surface-hover/50 hover:text-fg",
                     viewDisplayMode === "icon" && "px-2.5",
                   )}
                   title={viewDisplayMode === "icon" ? view.title : undefined}
@@ -383,7 +377,7 @@ export function DatabaseViewTabs({
         </Reorder.Group>
         <button
           type="button"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-0 group-hover/views:opacity-100 focus-visible:opacity-100 hover:bg-accent/50"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-fg-muted opacity-0 group-hover/views:opacity-100 focus-visible:opacity-100 hover:bg-surface-hover/50"
           aria-label={t("databaseWorkspace.addView")}
           title={t("databaseWorkspace.addView")}
           disabled={isDatabaseLocked || vaultGeneration === null}

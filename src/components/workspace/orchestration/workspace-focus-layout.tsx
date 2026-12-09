@@ -169,7 +169,7 @@ export function WorkspaceFocusLayout({
   return (
     <div
       data-help-area="content"
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background"
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface"
       onMouseMove={(e) => {
         const w = window.innerWidth
         if (e.clientX < 20) setFocusShowLeft(true)
@@ -180,8 +180,8 @@ export function WorkspaceFocusLayout({
         graphEnabled ? (
           <SurfaceSuspense scope="graph">
             <div
-              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-(--note-surface)"
-              style={{ boxShadow: "var(--note-surface-shadow)" }}
+              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg"
+              style={{ boxShadow: "var(--shadow-editor-surface)" }}
             >
               <GraphTabView
                 selectedId={null}
@@ -212,8 +212,8 @@ export function WorkspaceFocusLayout({
       ) : activeContributedTab && activeTab ? (
         <SurfaceSuspense scope={activeTab.kind} resetKey={activeTab.fileId}>
           <div
-            className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-(--note-surface)"
-            style={{ boxShadow: "var(--note-surface-shadow)" }}
+            className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg"
+            style={{ boxShadow: "var(--shadow-editor-surface)" }}
           >
             {renderContributedTab()}
           </div>

@@ -7,6 +7,7 @@ import { useTheme } from "next-themes"
 import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
+import { userColorStyle } from "@/themes/user-color-style"
 import { OPTION_COLOR_NAMES, OPTION_COLOR_SHADES, type OptionColorName } from "@/themes/palettes"
 import { optionColor } from "../property-options"
 import { isEnterKey } from "@/lib/keyboard"
@@ -26,7 +27,7 @@ export function OptionChip({
   return (
     <span
       data-color={color}
-      style={{ backgroundColor: shade.bg, color: shade.fg }}
+      style={userColorStyle({ backgroundColor: shade.bg, color: shade.fg })}
       className={cn(
         "inline-flex max-w-full items-center rounded px-1.5 py-0.5 text-xs font-medium",
         className,
@@ -116,7 +117,7 @@ export function OptionPicker({
                 aria-label={t("infoPanel.removeValue", { value })}
                 disabled={disabled}
                 onClick={() => onSelect(selected.filter((item) => item !== value))}
-                className="flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-accent"
+                className="flex size-4 items-center justify-center rounded text-fg-muted hover:bg-surface-hover"
               >
                 <X className="size-3" />
               </button>
@@ -137,7 +138,7 @@ export function OptionPicker({
             create()
           }
         }}
-        className="h-7 min-w-0 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-hidden focus:ring-1 focus:ring-ring"
+        className="h-7 min-w-0 rounded-md border border-line bg-surface px-2 text-xs text-fg outline-hidden focus:ring-1 focus:ring-focus"
       />
       <div data-testid="option-list" className="grid gap-0.5">
         {text ? (
@@ -186,7 +187,7 @@ export function OptionPicker({
             type="button"
             disabled={disabled}
             onClick={create}
-            className="flex items-center gap-1 rounded-md px-1.5 py-1 text-left text-muted-foreground hover:bg-accent"
+            className="flex items-center gap-1 rounded-md px-1.5 py-1 text-left text-fg-muted hover:bg-surface-hover"
           >
             <Plus className="size-3" />
             {t("infoPanel.createOption", { value: text })}
@@ -228,7 +229,7 @@ function OptionRow({
             aria-label={t("infoPanel.dragOption", { value: option })}
             disabled={disabled}
             onPointerDown={(event) => controls.start(event)}
-            className="flex size-5 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground hover:bg-accent"
+            className="flex size-5 shrink-0 cursor-grab items-center justify-center rounded text-fg-muted hover:bg-surface-hover"
           >
             <GripVertical className="size-3.5" />
           </button>
@@ -250,7 +251,7 @@ function OptionRow({
           aria-label={t("infoPanel.optionColorOf", { value: option })}
           disabled={disabled}
           onClick={onToggleColoring}
-          className="ml-auto flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent"
+          className="ml-auto flex size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-surface-hover"
         >
           <Palette className="size-3.5" />
         </button>
@@ -264,10 +265,10 @@ function OptionRow({
               aria-label={t(`infoPanel.optionColors.${name}`)}
               aria-pressed={colors[option] === name}
               onClick={() => onColor(name)}
-              style={{ backgroundColor: OPTION_COLOR_SHADES[name].dark.bg }}
+              style={userColorStyle({ backgroundColor: OPTION_COLOR_SHADES[name].dark.bg })}
               className={cn(
-                "size-4 rounded-full border border-border",
-                colors[option] === name && "ring-2 ring-ring",
+                "size-4 rounded-full border border-line",
+                colors[option] === name && "ring-2 ring-focus",
               )}
             />
           ))}

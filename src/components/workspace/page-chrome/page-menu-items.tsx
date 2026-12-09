@@ -18,7 +18,7 @@ export function contentWidthMenuItem(
   return {
     id: "content-width",
     label: t("settings.editor.contentWidth"),
-    icon: <Maximize2 className="size-3.5 text-muted-foreground" />,
+    icon: <Maximize2 className="size-3.5 text-fg-muted" />,
     submenuWidth: "w-44",
     submenu: [
       CONTENT_WIDTHS.map((width) => ({
@@ -42,9 +42,9 @@ export function bottomBarMenuItem(t: TFunction, shown: boolean, disabled = false
     growLabel: true,
     label: shown ? t("docEditor.hideBottomBar") : t("docEditor.showBottomBar"),
     icon: shown ? (
-      <PanelBottomClose className="size-3.5 text-muted-foreground" />
+      <PanelBottomClose className="size-3.5 text-fg-muted" />
     ) : (
-      <PanelBottomOpen className="size-3.5 text-muted-foreground" />
+      <PanelBottomOpen className="size-3.5 text-fg-muted" />
     ),
     disabled,
     onSelect: () => {
@@ -75,7 +75,7 @@ export function notePagesMenuItem(
     id: "note-pages",
     growLabel: true,
     label: t("docEditor.notePages.menu"),
-    icon: <BookOpenText className="size-3.5 text-muted-foreground" />,
+    icon: <BookOpenText className="size-3.5 text-fg-muted" />,
     checked: enabled,
     disabled,
     onSelect: () => onChange(notePagesFlagFor(mode, !enabled, dossier)),

@@ -124,21 +124,17 @@ export function ArchiveServerSection({
   return (
     <section data-testid="archive-server-section" aria-label={t("archivePanel.serverSection")}>
       {list && !list.available ? (
-        <p className="px-2 py-1 text-xs text-muted-foreground">{t("archivePanel.serverOffline")}</p>
+        <p className="px-2 py-1 text-xs text-fg-muted">{t("archivePanel.serverOffline")}</p>
       ) : !list ? (
-        <p className="flex justify-center py-10 text-muted-foreground">
+        <p className="flex justify-center py-10 text-fg-muted">
           <MotionSpinner>
             <Loader2 className="size-4" />
           </MotionSpinner>
         </p>
       ) : all.length === 0 ? (
-        <p className="py-10 text-center text-xs text-muted-foreground">
-          {t("archivePanel.serverEmpty")}
-        </p>
+        <p className="py-10 text-center text-xs text-fg-muted">{t("archivePanel.serverEmpty")}</p>
       ) : files.length === 0 ? (
-        <p className="py-10 text-center text-xs text-muted-foreground">
-          {t("historyPanel.noResults")}
-        </p>
+        <p className="py-10 text-center text-xs text-fg-muted">{t("historyPanel.noResults")}</p>
       ) : (
         <>
           <div className="space-y-0.5">
@@ -151,11 +147,11 @@ export function ArchiveServerSection({
                 <label
                   key={file.itemId}
                   data-testid="archive-server-row"
-                  className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-accent/40"
+                  className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-surface-hover/40"
                 >
                   <input
                     type="checkbox"
-                    className="mt-0.5 size-3.5 shrink-0 accent-primary"
+                    className="mt-0.5 size-3.5 shrink-0 accent-accent"
                     checked={ticked.has(file.itemId)}
                     disabled={busy}
                     onChange={() => toggle(file)}
@@ -165,10 +161,10 @@ export function ArchiveServerSection({
                     <span className="block truncate text-xs leading-4" title={file.path}>
                       {title}
                     </span>
-                    <span className="block truncate text-[10px] leading-4 text-muted-foreground">
+                    <span className="block truncate text-[10px] leading-4 text-fg-muted">
                       {parent || t("archivePanel.vaultRoot")}
                     </span>
-                    <span className="block text-[10px] leading-4 text-muted-foreground">
+                    <span className="block text-[10px] leading-4 text-fg-muted">
                       {ago(file.deletedMs)}
                       {until ? ` · ${t("archivePanel.serverKeptUntil", { until })}` : ""}
                     </span>
@@ -178,7 +174,7 @@ export function ArchiveServerSection({
             })}
           </div>
           {list?.truncated && (
-            <p className="px-2 py-1 text-[10px] text-muted-foreground">
+            <p className="px-2 py-1 text-[10px] text-fg-muted">
               {t("archivePanel.serverTruncated", { count: LIST_LIMIT })}
             </p>
           )}
@@ -207,7 +203,7 @@ export function ArchiveServerSection({
         <p
           role="status"
           data-testid="archive-server-result"
-          className="px-2 pt-1 text-xs text-muted-foreground"
+          className="px-2 pt-1 text-xs text-fg-muted"
         >
           {result}
         </p>

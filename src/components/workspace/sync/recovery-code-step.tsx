@@ -82,17 +82,17 @@ export function RecoveryCodeStep({
     <div className="space-y-4">
       <div>
         <h3 className="text-[15px] font-semibold">{t("sync.recovery.title")}</h3>
-        <p className="mt-1 text-[12px] text-muted-foreground">{t("sync.recovery.intro")}</p>
+        <p className="mt-1 text-[12px] text-fg-muted">{t("sync.recovery.intro")}</p>
       </div>
 
       <div
         data-testid="recovery-code"
-        className="select-text break-all rounded-lg border border-border bg-card px-4 py-3 text-center font-mono text-xl tracking-wider"
+        className="select-text break-all rounded-lg border border-line bg-surface-raised px-4 py-3 text-center font-mono text-xl tracking-wider"
       >
         {recoveryCode}
       </div>
 
-      <p className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-[12px] leading-5">
+      <p className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-[12px] leading-5">
         {t("sync.recovery.warning")}
       </p>
 
@@ -107,12 +107,12 @@ export function RecoveryCodeStep({
         </Button>
       </div>
       {copied && (
-        <p role="status" className="text-[12px] text-muted-foreground">
+        <p role="status" className="text-[12px] text-fg-muted">
           {t("sync.recovery.copied")}
         </p>
       )}
       {savedPath && (
-        <p className="break-all text-[12px] text-muted-foreground">
+        <p className="break-all text-[12px] text-fg-muted">
           {t("sync.recovery.saved", { path: savedPath })}
         </p>
       )}

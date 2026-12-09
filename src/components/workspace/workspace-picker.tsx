@@ -27,7 +27,7 @@ interface WorkspacePickerProps {
 }
 
 const ACTION =
-  "flex w-full items-center gap-2 rounded px-2 py-1.5 text-[13px] text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:bg-accent"
+  "flex w-full items-center gap-2 rounded px-2 py-1.5 text-[13px] text-fg-muted outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:bg-surface-hover"
 
 export function WorkspacePicker({
   children,
@@ -55,14 +55,12 @@ export function WorkspacePicker({
       <PopoverContent
         align="start"
         sideOffset={4}
-        className="w-56 border-border bg-popover p-1 shadow-xl"
+        className="w-56 border-line bg-surface-overlay p-1 shadow-xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex max-h-56 flex-col overflow-y-auto">
           {attachedVaults.length === 0 && (
-            <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
-              {t("vaultPicker.noVaults")}
-            </p>
+            <p className="px-2 py-1.5 text-[12px] text-fg-muted">{t("vaultPicker.noVaults")}</p>
           )}
           {attachedVaults.map((vault) => (
             <button
@@ -74,21 +72,19 @@ export function WorkspacePicker({
                 setOpen(false)
               }}
               className={cn(
-                "flex items-center gap-2 rounded px-2 py-1.5 text-left outline-hidden hover:bg-accent focus-visible:bg-accent",
-                vault.path === currentPath && "bg-accent/60",
+                "flex items-center gap-2 rounded px-2 py-1.5 text-left outline-hidden hover:bg-surface-hover focus-visible:bg-surface-hover",
+                vault.path === currentPath && "bg-surface-hover/60",
               )}
             >
               <span className="flex size-3.5 shrink-0 items-center justify-center">
-                {vault.path === currentPath && <Check className="size-3 text-foreground" />}
+                {vault.path === currentPath && <Check className="size-3 text-fg" />}
               </span>
-              <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-                {vault.name}
-              </span>
+              <span className="min-w-0 flex-1 truncate text-[13px] text-fg">{vault.name}</span>
             </button>
           ))}
         </div>
 
-        <div className="mt-1 border-t border-border pt-1">
+        <div className="mt-1 border-t border-line pt-1">
           <button
             type="button"
             onClick={() => {

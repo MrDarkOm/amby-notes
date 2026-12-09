@@ -12,7 +12,7 @@ const MODES: ApprovalMode[] = ["manual", "auto", "turbo"]
 export function ApprovalIcon({ mode, className }: { mode: ApprovalMode; className?: string }) {
   if (mode === "manual") return <Hand aria-hidden="true" className={className} />
   if (mode === "auto") return <Shield aria-hidden="true" className={className} />
-  return <ShieldAlert aria-hidden="true" className={cn("text-destructive", className)} />
+  return <ShieldAlert aria-hidden="true" className={cn("text-danger", className)} />
 }
 
 /** How the AI's changes to notes are approved: by hand, automatically, or without any stop. */
@@ -37,7 +37,7 @@ export function ApprovalModeButton({
           aria-label={t("ai.approval.title")}
           aria-haspopup="menu"
           aria-expanded={open}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-40"
         >
           <ApprovalIcon mode={mode} className="size-3.5" />
         </button>
@@ -55,16 +55,14 @@ export function ApprovalModeButton({
                 onChange(candidate)
               }}
               className={cn(
-                "flex items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent",
-                candidate === mode && "bg-accent/60",
+                "flex items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-surface-hover",
+                candidate === mode && "bg-surface-hover/60",
               )}
             >
               <ApprovalIcon mode={candidate} className="mt-0.5 size-3.5 shrink-0" />
               <span className="flex min-w-0 flex-col">
-                <span className="font-medium text-foreground">
-                  {t(`ai.approval.${candidate}.label`)}
-                </span>
-                <span className="text-muted-foreground">{t(`ai.approval.${candidate}.hint`)}</span>
+                <span className="font-medium text-fg">{t(`ai.approval.${candidate}.label`)}</span>
+                <span className="text-fg-muted">{t(`ai.approval.${candidate}.hint`)}</span>
               </span>
             </button>
           ))}

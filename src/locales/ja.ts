@@ -591,6 +591,7 @@ export const ja = {
       discoverThemes: "テーマを探す",
       builtinThemes: "内蔵テーマ",
       importedThemes: "インポートしたテーマ",
+      themeImportSkipped: "一部のテーマ設定をスキップしました（{{total}} 件）。{{tokens}}",
       themeImportFailed:
         "テーマファイルを読み込めませんでした。.amby-theme.json の形式を確認してください。",
       themeAuthor: "作者：{{author}}",
@@ -2100,6 +2101,10 @@ export const ja = {
       },
       pluginDevelopmentFailedLine:
         "ファイルは変更されていません。プラグインを再ビルドするか、プラグイン設定で再読み込みしてください。",
+      themeMigration: {
+        title: "一部のテーマを確認してください",
+        line: "一部変換: {{partial}} 件。変換できなかったテーマ: {{failed}} 件。元のテーマは設定のバックアップにあります。「外観」から更新したファイルをインポートできます。",
+      },
       pluginFailed: {
         title: "プラグイン「{{name}}」を読み込めませんでした",
         line: "ファイルは変更されていません。「設定 → プラグイン」からプラグインを再インストールしてください。",

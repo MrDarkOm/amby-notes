@@ -593,6 +593,7 @@ export const it = {
       discoverThemes: "Scopri i temi",
       builtinThemes: "Temi integrati",
       importedThemes: "Temi importati",
+      themeImportSkipped: "Alcune impostazioni del tema sono state saltate ({{total}}). {{tokens}}",
       themeImportFailed:
         "Impossibile leggere il file del tema. Controlla il formato .amby-theme.json.",
       themeAuthor: "Di {{author}}",
@@ -2129,6 +2130,10 @@ export const it = {
       },
       pluginDevelopmentFailedLine:
         "I tuoi file sono intatti. Ricompila il plugin o ricaricalo dalle impostazioni dei plugin.",
+      themeMigration: {
+        title: "Alcuni temi richiedono attenzione",
+        line: "Convertiti in parte: {{partial}}. Non convertiti: {{failed}}. Gli originali sono nel backup delle impostazioni. Importa un file aggiornato da Aspetto.",
+      },
       pluginFailed: {
         title: "Impossibile caricare il plugin «{{name}}»",
         line: "I tuoi file sono intatti. Prova a reinstallare il plugin in Impostazioni → Plugin.",

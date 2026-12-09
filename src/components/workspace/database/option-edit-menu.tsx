@@ -3,13 +3,14 @@ import { Check, Star, Trash2 } from "lucide-react"
 import { NoticeLine } from "../notices/notice-line"
 import { useTranslation } from "react-i18next"
 import { cn } from "@/lib/utils"
+import { userColorStyle } from "@/themes/user-color-style"
 import { PickerShell } from "./picker-shell"
 import { OPTION_COLORS, STATUS_GROUPS, type OptionDraft, type StatusGroup } from "./option-model"
 import { reportOperationError } from "@/lib/operation-errors"
 import { isEnterKey } from "@/lib/keyboard"
 
 const ITEM =
-  "flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] outline-hidden hover:bg-accent focus-visible:bg-accent disabled:opacity-50"
+  "flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] outline-hidden hover:bg-surface-hover focus-visible:bg-surface-hover disabled:opacity-50"
 
 interface OptionEditMenuProps {
   draft: OptionDraft
@@ -53,7 +54,7 @@ export function OptionEditMenu({ draft, status, onChange, onRemove, onDone }: Op
         maxLength={80}
         aria-label={t("databaseOptions.name")}
         placeholder={t("databaseOptions.namePlaceholder")}
-        className="mb-1 h-9 w-full rounded-md border border-border bg-muted/40 px-2.5 text-[13px] font-medium outline-hidden focus:border-ring focus:bg-background"
+        className="mb-1 h-9 w-full rounded-md border border-line bg-surface-sunken/40 px-2.5 text-[13px] font-medium outline-hidden focus:border-focus focus:bg-surface"
         onFocus={(event) => event.currentTarget.select()}
         onChange={(event) => setName(event.target.value)}
         onBlur={() => void commitName()}
@@ -73,15 +74,13 @@ export function OptionEditMenu({ draft, status, onChange, onRemove, onDone }: Op
         // The failure is already shown under the element by `run`; this only stops the rejection.
         onClick={() => void run(() => onChange({ isDefault: !draft.isDefault })).catch(() => {})}
       >
-        <Star
-          className={cn("size-3.5", draft.isDefault ? "fill-current" : "text-muted-foreground")}
-        />
+        <Star className={cn("size-3.5", draft.isDefault ? "fill-current" : "text-fg-muted")} />
         <span className="flex-1">{t("databaseOptions.makeDefault")}</span>
         {draft.isDefault && <Check className="size-3.5" />}
       </button>
       <button
         type="button"
-        className={cn(ITEM, "text-destructive hover:text-destructive")}
+        className={cn(ITEM, "text-danger hover:text-danger")}
         onClick={() => {
           onDone()
           void Promise.resolve(onRemove())
@@ -93,7 +92,7 @@ export function OptionEditMenu({ draft, status, onChange, onRemove, onDone }: Op
       {status && (
         <>
           <Divider />
-          <p className="px-2 pb-0.5 text-[11px] font-medium text-muted-foreground">
+          <p className="px-2 pb-0.5 text-[11px] font-medium text-fg-muted">
             {t("databaseOptions.group")}
           </p>
           {STATUS_GROUPS.map((group) => (
@@ -114,7 +113,7 @@ export function OptionEditMenu({ draft, status, onChange, onRemove, onDone }: Op
         </>
       )}
       <Divider />
-      <p className="px-2 pb-0.5 text-[11px] font-medium text-muted-foreground">
+      <p className="px-2 pb-0.5 text-[11px] font-medium text-fg-muted">
         {t("databaseOptions.colors")}
       </p>
       {OPTION_COLORS.map((color) => (
@@ -127,8 +126,10 @@ export function OptionEditMenu({ draft, status, onChange, onRemove, onDone }: Op
         >
           <span
             aria-hidden="true"
-            className="size-5 shrink-0 rounded-[5px] border border-black/10"
-            style={{ backgroundColor: `color-mix(in srgb, ${color.hex} 35%, white)` }}
+            className="size-5 shrink-0 rounded-[5px] border border-line/60"
+            style={userColorStyle({
+              backgroundColor: `color-mix(in srgb, ${color.hex} 35%, white)`,
+            })}
           />
           <span className="flex-1">{t(`databaseOptions.colorNames.${color.id}`)}</span>
           {draft.color.toLowerCase() === color.hex && <Check className="size-3.5" />}
@@ -139,7 +140,7 @@ export function OptionEditMenu({ draft, status, onChange, onRemove, onDone }: Op
 }
 
 function Divider() {
-  return <div role="separator" className="-mx-1 my-1 h-px bg-border" />
+  return <div role="separator" className="-mx-1 my-1 h-px bg-line" />
 }
 
 /**

@@ -78,7 +78,7 @@ describe("the button in the dock", () => {
     expect(count()!.textContent).toBe("3")
     expect(count()!.getAttribute("data-level")).toBe("decision")
     expect(dockButton()!.getAttribute("aria-label")).toBe("Уведомления: 3")
-    expect(count()!.getAttribute("class")).toContain("--notice-decision-")
+    expect(count()!.getAttribute("class")).toContain("bg-decision-soft")
   })
 
   it("is a warning when only a limit speaks", () => {
@@ -88,7 +88,7 @@ describe("the button in the dock", () => {
     )
     expect(count()!.textContent).toBe("1")
     expect(count()!.getAttribute("data-level")).toBe("warning")
-    expect(count()!.getAttribute("class")).toContain("--notice-warning-")
+    expect(count()!.getAttribute("class")).toContain("bg-warning-soft")
     expect(count()!.getAttribute("class")).not.toMatch(/amber/)
   })
 

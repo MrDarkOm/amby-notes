@@ -1,7 +1,7 @@
 /* Frameless Windows title-bar controls. Keep the control strip on the same
    surface as the header so no one-pixel rule appears under the buttons. */
 .amby-window-controls {
-  background: hsl(var(--background));
+  background: var(--color-surface);
 }
 
 .amby-window-control {
@@ -10,16 +10,16 @@
   width: 3rem;
   align-items: center;
   justify-content: center;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 
 .amby-window-control:hover {
-  background: hsl(var(--accent));
-  color: hsl(var(--accent-foreground));
+  background: var(--color-surface-hover);
+  color: var(--color-fg);
 }
 
 .amby-window-control:active {
-  background: hsl(var(--accent) / 0.8);
+  background: color-mix(in srgb, var(--color-surface-hover) 80%, transparent);
 }
 
 .amby-window-control--close:hover {
@@ -64,7 +64,7 @@ html:not([data-density="compact"])
 }
 
 html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
-  box-shadow: 0 0 0 2px hsl(var(--ring));
+  box-shadow: 0 0 0 2px var(--color-focus);
 }
 
 /* Overlap the card's top border and inset highlight. */
@@ -75,7 +75,7 @@ html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
 .amby-active-tab-surface {
   border-bottom: 0;
   border-radius: 0.625rem 0.625rem 0 0;
-  background: var(--note-surface);
+  background: var(--color-editor-bg);
 }
 
 .amby-active-tab-surface::before,
@@ -94,8 +94,8 @@ html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
   background: radial-gradient(
     circle at 0 0,
     transparent calc(0.5rem - 0.75px),
-    hsl(var(--border) / 0.8) 0.5rem,
-    var(--note-surface) calc(0.5rem + 0.75px)
+    color-mix(in srgb, var(--color-line) 80%, transparent) 0.5rem,
+    var(--color-editor-bg) calc(0.5rem + 0.75px)
   );
 }
 
@@ -116,8 +116,8 @@ header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab
   background: radial-gradient(
     circle at 100% 0,
     transparent calc(0.5rem - 0.75px),
-    hsl(var(--border) / 0.8) 0.5rem,
-    var(--note-surface) calc(0.5rem + 0.75px)
+    color-mix(in srgb, var(--color-line) 80%, transparent) 0.5rem,
+    var(--color-editor-bg) calc(0.5rem + 0.75px)
   );
 }
 
@@ -126,33 +126,33 @@ header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab
 }
 
 .amby-activity-button:hover:not([data-active="true"]) {
-  background: color-mix(in srgb, hsl(var(--muted)) 92%, #000);
+  background: color-mix(in srgb, var(--color-surface-sunken) 92%, #000);
 }
 
 .amby-activity-button[data-active="true"] {
-  color: color-mix(in srgb, hsl(var(--muted-foreground)) 88%, #000);
-  background: color-mix(in srgb, hsl(var(--muted)) 92%, #000);
+  color: color-mix(in srgb, var(--color-fg-muted) 88%, #000);
+  background: color-mix(in srgb, var(--color-surface-sunken) 92%, #000);
   box-shadow:
     inset 0 1px 3px rgba(0, 0, 0, 0.16),
     inset 0 -1px 0 rgba(255, 255, 255, 0.34);
 }
 
 .amby-activity-button[data-active="true"]:hover {
-  color: color-mix(in srgb, hsl(var(--muted-foreground)) 88%, #000);
-  background: color-mix(in srgb, hsl(var(--muted)) 96%, #fff);
+  color: color-mix(in srgb, var(--color-fg-muted) 88%, #000);
+  background: color-mix(in srgb, var(--color-surface-sunken) 96%, #fff);
 }
 
 /* In dark themes the rail sits on a lighter workspace. Make the selected
    button read as a pressed surface instead of letting it blend into the rail. */
 html.dark .amby-activity-button:hover:not([data-active="true"]) {
   border-color: transparent;
-  background: color-mix(in srgb, var(--note-surface) 80%, #000);
+  background: color-mix(in srgb, var(--color-editor-bg) 80%, #000);
 }
 
 html.dark .amby-activity-button[data-active="true"] {
   border-color: transparent;
-  color: color-mix(in srgb, hsl(var(--foreground)) 58%, hsl(var(--muted-foreground)));
-  background: color-mix(in srgb, var(--note-surface) 80%, #000);
+  color: color-mix(in srgb, var(--color-fg) 58%, var(--color-fg-muted));
+  background: color-mix(in srgb, var(--color-editor-bg) 80%, #000);
   box-shadow:
     inset 0 1px 2px rgb(0 0 0 / 38%),
     inset 0 0 0 1px rgb(255 255 255 / 6%);
@@ -160,12 +160,12 @@ html.dark .amby-activity-button[data-active="true"] {
 
 html.dark .amby-activity-button[data-active="true"]:hover {
   border-color: transparent;
-  color: color-mix(in srgb, hsl(var(--foreground)) 64%, hsl(var(--muted-foreground)));
-  background: color-mix(in srgb, var(--note-surface) 94%, #fff);
+  color: color-mix(in srgb, var(--color-fg) 64%, var(--color-fg-muted));
+  background: color-mix(in srgb, var(--color-editor-bg) 94%, #fff);
 }
 
 .amby-activity-button[data-drop-target="true"] {
-  outline: 2px solid var(--activity-drop-outline);
+  outline: 2px solid var(--color-accent);
   outline-offset: -2px;
 }
 
@@ -175,7 +175,7 @@ html.dark .amby-activity-button[data-active="true"]:hover {
 
 [data-activity-zone][data-drop-target="true"] {
   border-radius: 8px;
-  box-shadow: inset 0 0 0 1px var(--activity-drop-outline);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 
 .amby-activity-drop-placeholder {
@@ -195,23 +195,23 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   left: 2px;
   height: 3px;
   border-radius: 999px;
-  background: var(--activity-drop-outline);
+  background: var(--color-accent);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--activity-drop-outline) 18%, transparent),
-    0 0 10px color-mix(in srgb, var(--activity-drop-outline) 42%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--color-accent) 18%, transparent),
+    0 0 10px color-mix(in srgb, var(--color-accent) 42%, transparent);
   content: "";
   opacity: 0.92;
   transform: translateY(-50%);
 }
 
 .amby-activity-drop-placeholder[data-drop-target="true"] {
-  background: color-mix(in srgb, var(--activity-drop-outline) 5%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
 }
 
 .amby-activity-ghost {
   opacity: 0.7;
-  background: var(--activity-ghost-bg);
-  border: 1px solid var(--activity-ghost-border);
+  background: var(--color-activity-ghost-bg);
+  border: 1px solid var(--color-activity-ghost-line);
   border-radius: 6px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
   padding: 4px;
@@ -219,15 +219,15 @@ html.dark .amby-activity-button[data-active="true"]:hover {
 }
 
 .amby-activity-button.bg-accent.text-white {
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
+  background: var(--color-accent);
+  color: var(--color-fg-on-accent);
   box-shadow:
-    0 0 0 1px hsl(var(--primary) / 0.3),
-    0 4px 12px hsl(var(--primary) / 0.22);
+    0 0 0 1px color-mix(in srgb, var(--color-accent) 30%, transparent),
+    0 4px 12px color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
 .amby-activity-button:hover:not([data-active="true"]) {
-  color: hsl(var(--accent-foreground));
+  color: var(--color-fg);
 }
 
 .amby-panel-shell {
@@ -235,9 +235,9 @@ html.dark .amby-activity-button[data-active="true"]:hover {
 }
 
 .amby-panel-host {
-  background: var(--panel-bg);
-  border-color: var(--panel-border);
-  box-shadow: var(--panel-shadow);
+  background: var(--color-panel-bg);
+  border-color: var(--color-panel-line);
+  box-shadow: var(--shadow-panel);
   /* Match the clipping radius to the surface so a shadow never reads as a
      square corner against the workspace background. */
   border-radius: 0.9rem;
@@ -245,34 +245,34 @@ html.dark .amby-activity-button[data-active="true"]:hover {
 
 .amby-block-panel,
 .amby-panel-host {
-  background: hsl(var(--popover));
+  background: var(--color-surface-overlay);
 }
 
 .amby-panel-host input,
 .amby-panel-host textarea,
 .amby-panel-host select {
-  color: var(--panel-row-fg);
+  color: var(--color-panel-fg);
 }
 
 /* Slide-out sidebar overlays (unpinned docks and focus mode) render as one
    unified floating sheet: the activity rail and panel share a single rounded
    outer border and elevation shadow with a hairline divider between them. */
 .amby-sidebar-overlay-surface {
-  background: hsl(var(--popover));
+  background: var(--color-surface-overlay);
   border-style: solid;
-  border-color: var(--sidebar-overlay-border);
+  border-color: var(--color-sidebar-overlay-line);
 }
 
 .amby-sidebar-overlay--left > .amby-sidebar-overlay-surface {
   border-width: 1px 1px 1px 0;
   border-radius: 0 0.9rem 0.9rem 0;
-  box-shadow: var(--sidebar-overlay-shadow-left);
+  box-shadow: var(--shadow-sidebar-overlay-left);
 }
 
 .amby-sidebar-overlay--right > .amby-sidebar-overlay-surface {
   border-width: 1px 0 1px 1px;
   border-radius: 0.9rem 0 0 0.9rem;
-  box-shadow: var(--sidebar-overlay-shadow-right);
+  box-shadow: var(--shadow-sidebar-overlay-right);
 }
 
 .amby-sidebar-overlay[data-open="false"] > .amby-sidebar-overlay-surface {
@@ -298,15 +298,15 @@ html[data-density="compact"]
 }
 
 .amby-sidebar-overlay-surface [data-activity-bar] {
-  background: var(--sidebar-overlay-rail-bg);
+  background: var(--color-sidebar-overlay-rail-bg);
 }
 
 .amby-sidebar-overlay-surface [data-activity-bar="left"] {
-  border-right: 1px solid var(--sidebar-overlay-divider);
+  border-right: 1px solid var(--color-sidebar-overlay-divider);
 }
 
 .amby-sidebar-overlay-surface [data-activity-bar="right"] {
-  border-left: 1px solid var(--sidebar-overlay-divider);
+  border-left: 1px solid var(--color-sidebar-overlay-divider);
 }
 
 .amby-sidebar-overlay-surface .amby-resize-handle {
@@ -318,9 +318,9 @@ html[data-density="compact"] .amby-sidebar-overlay {
 }
 
 .amby-sidebar-overlay--compact-left .amby-panel-host {
-  box-shadow: var(--sidebar-overlay-shadow-left);
+  box-shadow: var(--shadow-sidebar-overlay-left);
 }
 
 .amby-sidebar-overlay--compact-right .amby-panel-host {
-  box-shadow: var(--sidebar-overlay-shadow-right);
+  box-shadow: var(--shadow-sidebar-overlay-right);
 }

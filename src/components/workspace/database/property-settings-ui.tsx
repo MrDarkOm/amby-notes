@@ -14,9 +14,9 @@ export function SettingField({
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="px-0.5 text-[11px] font-medium text-muted-foreground">{label}</div>
+      <div className="px-0.5 text-[11px] font-medium text-fg-muted">{label}</div>
       {children}
-      {hint && <p className="px-0.5 text-[11px] leading-snug text-muted-foreground">{hint}</p>}
+      {hint && <p className="px-0.5 text-[11px] leading-snug text-fg-muted">{hint}</p>}
     </div>
   )
 }
@@ -36,7 +36,11 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-lg bg-muted/60 p-0.5">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="flex rounded-lg bg-surface-sunken/60 p-0.5"
+    >
       {options.map((option) => (
         <button
           key={option.id}
@@ -46,10 +50,10 @@ export function Segmented<T extends string>({
           disabled={disabled}
           onClick={() => onChange(option.id)}
           className={cn(
-            "min-w-0 flex-1 truncate rounded-md px-2 py-1 text-xs outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50",
+            "min-w-0 flex-1 truncate rounded-md px-2 py-1 text-xs outline-hidden focus-visible:ring-1 focus-visible:ring-focus disabled:opacity-50",
             value === option.id
-              ? "bg-background font-medium shadow-xs"
-              : "text-muted-foreground hover:text-foreground",
+              ? "bg-surface font-medium shadow-xs"
+              : "text-fg-muted hover:text-fg",
           )}
         >
           {option.label}
@@ -77,7 +81,7 @@ export function SettingToggle({
     <div className="flex items-start justify-between gap-3 rounded-lg px-0.5">
       <div className="min-w-0">
         <div className="text-[13px]">{label}</div>
-        {hint && <p className="text-[11px] leading-snug text-muted-foreground">{hint}</p>}
+        {hint && <p className="text-[11px] leading-snug text-fg-muted">{hint}</p>}
       </div>
       <Switch
         checked={checked}
@@ -102,7 +106,7 @@ export function SettingInlineRow({
 }) {
   return (
     <div className="flex min-h-9 items-center gap-2.5 px-1">
-      <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
+      <span className="flex size-4 shrink-0 items-center justify-center text-fg-muted [&_svg]:size-4">
         {icon}
       </span>
       <span className="min-w-0 flex-1 truncate text-[13px]" title={label}>

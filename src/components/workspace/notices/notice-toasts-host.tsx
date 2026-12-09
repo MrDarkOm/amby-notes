@@ -65,7 +65,7 @@ function ToastCard({ toast }: { toast: NoticeToast }) {
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
-      className="pointer-events-auto flex cursor-pointer items-start gap-2 rounded-lg px-3 py-2 text-[12px] text-foreground shadow-lg"
+      className="pointer-events-auto flex cursor-pointer items-start gap-2 rounded-lg px-3 py-2 text-[12px] text-fg shadow-lg"
     >
       <NoticeLevelIcon level={toast.level} className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -88,7 +88,7 @@ function ToastCard({ toast }: { toast: NoticeToast }) {
       <button
         type="button"
         aria-label={t("common.close")}
-        className="shrink-0 text-muted-foreground hover:text-foreground"
+        className="shrink-0 text-fg-muted hover:text-fg"
         onClick={(event) => {
           event.stopPropagation()
           dismiss(toast.id)
@@ -125,7 +125,7 @@ export function NoticeToastHost() {
         <button
           type="button"
           data-testid="notice-toasts-more"
-          className="pointer-events-auto self-start rounded-md border border-border bg-popover px-2 py-1 text-[11px] text-muted-foreground shadow-xs hover:text-foreground"
+          className="pointer-events-auto self-start rounded-md border border-line bg-surface-overlay px-2 py-1 text-[11px] text-fg-muted shadow-xs hover:text-fg"
           onClick={() => useNoticesStackStore.getState().open()}
         >
           {t("notices.toast.more", { count: hidden })}

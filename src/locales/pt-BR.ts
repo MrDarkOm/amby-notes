@@ -594,6 +594,7 @@ export const ptBR = {
       discoverThemes: "Descobrir temas",
       builtinThemes: "Temas integrados",
       importedThemes: "Temas importados",
+      themeImportSkipped: "Alguns ajustes do tema foram ignorados ({{total}}). {{tokens}}",
       themeImportFailed:
         "Não foi possível ler o arquivo do tema. Verifique o formato .amby-theme.json.",
       themeAuthor: "Por {{author}}",
@@ -2123,6 +2124,10 @@ export const ptBR = {
       },
       pluginDevelopmentFailedLine:
         "Seus arquivos estão intactos. Recompile o plugin ou recarregue-o nas configurações de plugins.",
+      themeMigration: {
+        title: "Alguns temas precisam de atenção",
+        line: "Conversão parcial: {{partial}}. Falha na conversão: {{failed}}. Os originais estão no backup das configurações. Importe um arquivo atualizado em Aparência.",
+      },
       pluginFailed: {
         title: "Não foi possível carregar o plugin “{{name}}”",
         line: "Seus arquivos estão intactos. Tente reinstalar o plugin em Configurações → Plugins.",

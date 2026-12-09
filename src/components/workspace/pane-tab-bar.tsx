@@ -392,14 +392,14 @@ export function PaneDropOverlay({
           style={previewRect}
           className="pointer-events-none absolute z-40 p-1.5"
         >
-          <div className="h-full w-full rounded-xl border-2 border-primary/60 bg-primary/15 backdrop-blur-[1px]" />
+          <div className="h-full w-full rounded-xl border-2 border-accent/60 bg-accent/15 backdrop-blur-[1px]" />
         </motion.div>
       )}
       {slotLine && (
         <div
           aria-hidden="true"
           style={slotLine}
-          className="pointer-events-none fixed z-100 w-0.5 rounded-full bg-primary"
+          className="pointer-events-none fixed z-100 w-0.5 rounded-full bg-accent"
         />
       )}
       {tabDrag?.active && (
@@ -408,7 +408,7 @@ export function PaneDropOverlay({
             left: tabDrag.ghostX + 12,
             top: tabDrag.ghostY + 12,
           }}
-          className="pointer-events-none fixed z-100 flex max-w-52 items-center gap-1.5 rounded-lg border border-border bg-popover/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-xl backdrop-blur-xs"
+          className="pointer-events-none fixed z-100 flex max-w-52 items-center gap-1.5 rounded-lg border border-line bg-surface-overlay/95 px-3 py-1.5 text-xs font-medium text-fg shadow-xl backdrop-blur-xs"
         >
           <span className="truncate">{tabDrag.title}</span>
         </div>

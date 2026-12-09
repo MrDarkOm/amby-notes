@@ -67,7 +67,7 @@ export function GalleryCover({ preview, resolver, size = "medium" }: GalleryCove
     <span
       ref={ref}
       data-gallery-cover=""
-      className={`mb-2.5 flex w-full ${COVER_HEIGHT[size]} items-center justify-center overflow-hidden rounded-xl bg-muted/60 text-muted-foreground`}
+      className={`mb-2.5 flex w-full ${COVER_HEIGHT[size]} items-center justify-center overflow-hidden rounded-xl bg-surface-sunken/60 text-fg-muted`}
       title={state.status === "error" ? t("databaseValue.coverUnavailable") : undefined}
     >
       {state.status === "ready" ? (

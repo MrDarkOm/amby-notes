@@ -1,0 +1,20 @@
+/* Shared colour primitives referenced by multiple semantic/component tokens.
+   Defined outside @theme so they never emit Tailwind utility classes. */
+
+:root {
+  --palette-white: #ffffff;
+  --palette-ink-strong-light: #171a21;
+  --palette-ink-light: #252a33;
+  --palette-muted-light: #87909e;
+  --palette-border-light: #dfe3e9;
+  --palette-border-input-light: #d5dae2;
+  --palette-rose-light: hsl(347 77% 50%);
+
+  --palette-surface-dark: #1c1c1c;
+  --palette-hover-dark: #292929;
+  --palette-ink-strong-dark: #f5f5f7;
+  --palette-ink-dark: #dedee4;
+  --palette-muted-dark: #777b86;
+  --palette-border-dark: #3a3a3a;
+  --palette-rose-dark: hsl(350 89% 70%);
+}

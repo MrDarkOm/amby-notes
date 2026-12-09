@@ -585,6 +585,7 @@ export const tr = {
       discoverThemes: "Temaları keşfet",
       builtinThemes: "Yerleşik temalar",
       importedThemes: "İçe aktarılan temalar",
+      themeImportSkipped: "Bazı tema ayarları atlandı ({{total}}). {{tokens}}",
       themeImportFailed: "Tema dosyası okunamadı. .amby-theme.json biçimini kontrol edin.",
       themeAuthor: "Yazar: {{author}}",
       accent: "Vurgu rengi",
@@ -2085,6 +2086,10 @@ export const tr = {
       },
       pluginDevelopmentFailedLine:
         "Dosyalarınız değişmedi. Eklentiyi yeniden derleyin veya eklenti ayarlarından yeniden yükleyin.",
+      themeMigration: {
+        title: "Bazı temaları gözden geçirin",
+        line: "Kısmen dönüştürülen: {{partial}}. Dönüştürülemeyen: {{failed}}. Özgün temalar ayarların yedeğinde. Güncellenmiş dosyayı Görünüm bölümünden içe aktarabilirsiniz.",
+      },
       pluginFailed: {
         title: "“{{name}}” eklentisi yüklenemedi",
         line: "Dosyalarınız değişmedi. Ayarlar → Eklentiler bölümünden eklentiyi yeniden yüklemeyi deneyin.",

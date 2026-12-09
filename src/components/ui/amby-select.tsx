@@ -118,24 +118,24 @@ export function AmbySelect({
       tabIndex={-1}
       onClick={() => pick(option.value)}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] outline-hidden focus-visible:bg-accent hover:bg-accent disabled:pointer-events-none disabled:opacity-50",
-        isActive && "bg-primary/10 font-medium",
+        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] outline-hidden focus-visible:bg-surface-hover hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50",
+        isActive && "bg-accent/10 font-medium",
       )}
     >
       {option.icon && (
-        <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
+        <span className="flex size-4 shrink-0 items-center justify-center text-fg-muted">
           {option.icon}
         </span>
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate">{option.label}</span>
         {option.hint && (
-          <span className="block truncate text-[11px] font-normal text-muted-foreground">
+          <span className="block truncate text-[11px] font-normal text-fg-muted">
             {option.hint}
           </span>
         )}
       </span>
-      {isActive && <Check className="size-4 shrink-0 text-primary" />}
+      {isActive && <Check className="size-4 shrink-0 text-accent" />}
     </button>
   )
 
@@ -152,11 +152,11 @@ export function AmbySelect({
           disabled={disabled}
           title={title ?? active?.label}
           className={cn(
-            "flex w-full min-w-0 items-center justify-between gap-1.5 text-left outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60",
+            "flex w-full min-w-0 items-center justify-between gap-1.5 text-left outline-hidden focus-visible:ring-1 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-60",
             size === "sm" ? "h-7 text-xs" : "h-8 text-[13px]",
             variant === "field"
-              ? "rounded-lg border border-input bg-background px-2.5 hover:border-foreground/30"
-              : "rounded-md bg-transparent px-1.5 hover:bg-accent/50",
+              ? "rounded-lg border border-line-strong bg-surface px-2.5 hover:border-fg/30"
+              : "rounded-md bg-transparent px-1.5 hover:bg-surface-hover/50",
             className,
           )}
           onClick={(event) => event.stopPropagation()}
@@ -168,14 +168,14 @@ export function AmbySelect({
           {renderValue ? (
             <span className="flex min-w-0 flex-1 items-center">{renderValue(active)}</span>
           ) : (
-            <span className={cn("min-w-0 flex-1 truncate", !active && "text-muted-foreground")}>
+            <span className={cn("min-w-0 flex-1 truncate", !active && "text-fg-muted")}>
               {active?.label ?? placeholder ?? ""}
             </span>
           )}
           <ChevronDown
             aria-hidden="true"
             className={cn(
-              "size-3.5 shrink-0 text-muted-foreground",
+              "size-3.5 shrink-0 text-fg-muted",
               open && "rotate-180",
               chevronClassName,
             )}
@@ -217,11 +217,11 @@ export function AmbySelect({
           className="max-h-64 overflow-y-auto"
         >
           {active && renderOption(active, true)}
-          {active && others.length > 0 && <div className="mx-1 my-1 border-t border-border/60" />}
+          {active && others.length > 0 && <div className="mx-1 my-1 border-t border-line/60" />}
           {groups.map((group) => (
             <div key={group || "ungrouped"}>
               {group && (
-                <div className="px-2 pb-0.5 pt-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                <div className="px-2 pb-0.5 pt-1.5 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
                   {group}
                 </div>
               )}
@@ -230,10 +230,10 @@ export function AmbySelect({
                 .map((option) => renderOption(option, false))}
             </div>
           ))}
-          {options.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">—</p>}
+          {options.length === 0 && <p className="px-2 py-1.5 text-xs text-fg-muted">—</p>}
           {action && (
             <>
-              <div className="mx-1 my-1 border-t border-border/60" />
+              <div className="mx-1 my-1 border-t border-line/60" />
               <button
                 type="button"
                 role="option"
@@ -243,10 +243,10 @@ export function AmbySelect({
                   setOpen(false)
                   action.onSelect()
                 }}
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] outline-hidden hover:bg-accent focus-visible:bg-accent"
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] outline-hidden hover:bg-surface-hover focus-visible:bg-surface-hover"
               >
                 {action.icon && (
-                  <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
+                  <span className="flex size-4 shrink-0 items-center justify-center text-fg-muted">
                     {action.icon}
                   </span>
                 )}

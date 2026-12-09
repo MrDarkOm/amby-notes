@@ -36,10 +36,10 @@ function isImageAttachment(item: AttachmentItem): boolean {
 }
 
 function FileAttachmentGlyph({ name }: { name: string }) {
-  if (PDF_FILE_RE.test(name)) return <FileText className="size-4 text-muted-foreground" />
-  if (AUDIO_FILE_RE.test(name)) return <FileAudio className="size-4 text-muted-foreground" />
-  if (VIDEO_FILE_RE.test(name)) return <FileVideo className="size-4 text-muted-foreground" />
-  return <FileIcon className="size-4 text-muted-foreground" />
+  if (PDF_FILE_RE.test(name)) return <FileText className="size-4 text-fg-muted" />
+  if (AUDIO_FILE_RE.test(name)) return <FileAudio className="size-4 text-fg-muted" />
+  if (VIDEO_FILE_RE.test(name)) return <FileVideo className="size-4 text-fg-muted" />
+  return <FileIcon className="size-4 text-fg-muted" />
 }
 
 /** Displays nested notes and local files referenced by the current note. */
@@ -127,7 +127,7 @@ export function AttachmentsPanel({
 
   function renderEmpty(message: string) {
     return (
-      <div className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-[11px] text-muted-foreground">
+      <div className="rounded-lg border border-dashed border-line px-3 py-6 text-center text-[11px] text-fg-muted">
         {message}
       </div>
     )
@@ -143,7 +143,7 @@ export function AttachmentsPanel({
           type="button"
           title={attachment.name}
           className={cn(
-            "flex w-full min-w-0 items-center gap-2.5 rounded-md border border-border bg-background/40 px-2.5 py-2 text-left text-xs text-foreground hover:bg-accent",
+            "flex w-full min-w-0 items-center gap-2.5 rounded-md border border-line bg-surface/40 px-2.5 py-2 text-left text-xs text-fg hover:bg-surface-hover",
           )}
           onClick={() => {
             if (!filesMode) {
@@ -157,7 +157,7 @@ export function AttachmentsPanel({
         >
           {filesMode ? (
             isImage ? (
-              <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-muted/40">
+              <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-surface-sunken/40">
                 {imageUrls[attachment.id] && !failedImageIds.has(attachment.id) ? (
                   <img
                     src={imageUrls[attachment.id]}
@@ -168,11 +168,11 @@ export function AttachmentsPanel({
                     onError={() => handleImageError(attachment.id)}
                   />
                 ) : (
-                  <ImageIcon className="size-4 text-muted-foreground" />
+                  <ImageIcon className="size-4 text-fg-muted" />
                 )}
               </span>
             ) : (
-              <span className="flex size-10 shrink-0 items-center justify-center rounded border border-border bg-muted/40">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded border border-line bg-surface-sunken/40">
                 <FileAttachmentGlyph name={attachment.name} />
               </span>
             )
@@ -261,11 +261,11 @@ export function AttachmentsPanel({
           if (!open) setPreviewImage(null)
         }}
       >
-        <DialogContent className="flex h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-3 border-border bg-background/95 p-3 shadow-2xl backdrop-blur-sm">
+        <DialogContent className="flex h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-3 border-line bg-surface/95 p-3 shadow-2xl backdrop-blur-sm">
           <DialogTitle className="min-w-0 whitespace-normal px-1 pr-10 text-sm font-medium leading-5 wrap-anywhere">
             {previewImage?.name ?? t("attachmentsPanel.preview")}
           </DialogTitle>
-          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/30 p-2">
+          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-surface-sunken/30 p-2">
             {previewUrl && previewImage && !previewFailed ? (
               <motion.img
                 key={previewImage.id}
@@ -279,7 +279,7 @@ export function AttachmentsPanel({
                 onError={() => handleImageError(previewImage.id)}
               />
             ) : (
-              <div className="flex flex-col items-center gap-2 text-center text-sm text-muted-foreground">
+              <div className="flex flex-col items-center gap-2 text-center text-sm text-fg-muted">
                 <ImageIcon className="size-8" />
                 <span>{t("attachmentsPanel.previewUnavailable")}</span>
               </div>
@@ -289,7 +289,7 @@ export function AttachmentsPanel({
                 <Button
                   variant="secondary"
                   size="icon"
-                  className="absolute left-3 top-1/2 size-9 -translate-y-1/2 rounded-full bg-background/85 shadow-md"
+                  className="absolute left-3 top-1/2 size-9 -translate-y-1/2 rounded-full bg-surface/85 shadow-md"
                   aria-label={t("attachmentsPanel.previous")}
                   onClick={() => movePreview(-1)}
                 >
@@ -298,7 +298,7 @@ export function AttachmentsPanel({
                 <Button
                   variant="secondary"
                   size="icon"
-                  className="absolute right-3 top-1/2 size-9 -translate-y-1/2 rounded-full bg-background/85 shadow-md"
+                  className="absolute right-3 top-1/2 size-9 -translate-y-1/2 rounded-full bg-surface/85 shadow-md"
                   aria-label={t("attachmentsPanel.next")}
                   onClick={() => movePreview(1)}
                 >
@@ -309,7 +309,7 @@ export function AttachmentsPanel({
           </div>
           <div className="flex shrink-0 items-center justify-end gap-3 px-1">
             {visibleImages.length > 1 && previewIndex >= 0 && (
-              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+              <span className="shrink-0 text-[11px] tabular-nums text-fg-muted">
                 {previewIndex + 1} / {visibleImages.length}
               </span>
             )}

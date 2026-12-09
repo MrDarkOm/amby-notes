@@ -23,7 +23,7 @@ export function RowCheckbox({
       title={label}
       data-no-drag=""
       className={cn(
-        "database-row-checkbox flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-muted-foreground/50 text-white outline-hidden focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring",
+        "database-row-checkbox flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-fg-muted/50 text-fg-on-accent outline-hidden focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-focus",
         className,
       )}
       onPointerDown={(event) => event.stopPropagation()}
@@ -56,7 +56,7 @@ export function RowSelectionBar({
     <div
       role="toolbar"
       aria-label={t("databaseRowMenu.selected", { count })}
-      className="absolute left-2 z-30 flex h-8 items-center gap-0.5 rounded-lg border border-border bg-popover px-1 text-sm text-popover-foreground shadow-md"
+      className="absolute left-2 z-30 flex h-8 items-center gap-0.5 rounded-lg border border-line bg-surface-overlay px-1 text-sm text-fg shadow-md"
       style={{ top }}
     >
       <span className="px-2 text-[13px] font-medium">
@@ -65,7 +65,7 @@ export function RowSelectionBar({
       {onDelete && (
         <button
           type="button"
-          className="flex h-6 items-center gap-1.5 rounded-md px-2 text-[13px] text-destructive outline-hidden hover:bg-destructive/10 focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex h-6 items-center gap-1.5 rounded-md px-2 text-[13px] text-danger outline-hidden hover:bg-danger/10 focus-visible:ring-1 focus-visible:ring-focus"
           onClick={onDelete}
         >
           <Trash2 className="size-3.5" />
@@ -76,7 +76,7 @@ export function RowSelectionBar({
         type="button"
         aria-label={t("databaseRowMenu.clearSelection")}
         title={t("databaseRowMenu.clearSelection")}
-        className="flex size-6 items-center justify-center rounded-md text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex size-6 items-center justify-center rounded-md text-fg-muted outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:ring-1 focus-visible:ring-focus"
         onClick={onClear}
       >
         <X className="size-4" />

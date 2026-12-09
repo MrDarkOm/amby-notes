@@ -14,6 +14,7 @@ const KNOWN_PREFERENCE_KEYS: ReadonlySet<string> = new Set([
   "theme",
   "amby:theme-mode",
   "amby:theme-background",
+  "amby:theme-background:v2",
   // Pre-tier migration keys read by app-config.ts when global JSON files are absent
   "amby:vault",
   "amby:vaults",

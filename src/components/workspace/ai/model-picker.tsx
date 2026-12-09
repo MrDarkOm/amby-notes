@@ -110,7 +110,7 @@ export function ModelPicker({
           aria-haspopup="listbox"
           aria-expanded={open}
           title={t("ai.activeModel")}
-          className="group flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md bg-transparent px-1.5 text-left text-xs text-muted-foreground outline-hidden hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring"
+          className="group flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md bg-transparent px-1.5 text-left text-xs text-fg-muted outline-hidden hover:bg-surface-hover/50 focus-visible:ring-1 focus-visible:ring-focus"
         >
           <span className="relative flex size-4 shrink-0 items-center justify-center">
             {active ? (
@@ -167,7 +167,7 @@ export function ModelPicker({
           ;(selected ?? listRef.current?.querySelector<HTMLElement>('[role="option"]'))?.focus()
         }}
       >
-        <div className="flex min-h-0 shrink-0 flex-col gap-1 border-r border-border p-1.5">
+        <div className="flex min-h-0 shrink-0 flex-col gap-1 border-r border-line p-1.5">
           {groups.length > 1 && (
             <div
               role="tablist"
@@ -184,8 +184,8 @@ export function ModelPicker({
                   title={candidate.label}
                   onClick={() => setGroupId(candidate.id)}
                   className={cn(
-                    "flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground",
-                    candidate.id === group?.id && "bg-accent text-foreground",
+                    "flex size-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg",
+                    candidate.id === group?.id && "bg-surface-hover text-fg",
                   )}
                 >
                   <ProviderIcon
@@ -205,16 +205,14 @@ export function ModelPicker({
               setOpen(false)
               onManage()
             }}
-            className="mt-auto flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="mt-auto flex size-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg"
           >
             <SlidersHorizontal className="size-4" aria-hidden="true" />
           </button>
         </div>
         <div className="flex min-h-0 min-w-44 flex-1 flex-col py-2 pl-2 pr-0">
           {group && (
-            <div className="px-2 pb-1 pr-3 pt-0.5 text-[11px] text-muted-foreground">
-              {group.label}
-            </div>
+            <div className="px-2 pb-1 pr-3 pt-0.5 text-[11px] text-fg-muted">{group.label}</div>
           )}
           <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">
             <div
@@ -245,24 +243,24 @@ export function ModelPicker({
                   aria-selected={model.value === activeModelId}
                   onClick={() => pick(model.value)}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[13px] outline-hidden hover:bg-accent focus-visible:bg-accent",
-                    model.value === activeModelId && "bg-accent/60",
+                    "flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[13px] outline-hidden hover:bg-surface-hover focus-visible:bg-surface-hover",
+                    model.value === activeModelId && "bg-surface-hover/60",
                   )}
                 >
                   <ProviderIcon
                     providerId={model.providerId}
                     modelId={model.modelId}
                     kind={model.kind}
-                    className="text-muted-foreground"
+                    className="text-fg-muted"
                   />
                   <span className="min-w-0 flex-1 truncate">{model.label}</span>
                   {index < MAX_SHORTCUTS && (
-                    <kbd className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-sans text-[11px] text-muted-foreground">
+                    <kbd className="shrink-0 rounded bg-surface-sunken px-1.5 py-0.5 font-sans text-[11px] text-fg-muted">
                       {shortcutLabel(index + 1)}
                     </kbd>
                   )}
                   {model.value === activeModelId && (
-                    <Check className="size-4 shrink-0 text-primary" />
+                    <Check className="size-4 shrink-0 text-accent" />
                   )}
                 </button>
               ))}

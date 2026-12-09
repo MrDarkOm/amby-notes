@@ -22,10 +22,7 @@ export function PageIcon({
   const icon = useViewStateStore((state) => state.iconOverrides[noteId])
   const setIcon = useViewStateStore((state) => state.setIcon)
   const fallback = (
-    <FileText
-      aria-hidden="true"
-      className={cn("size-4 shrink-0 text-muted-foreground", className)}
-    />
+    <FileText aria-hidden="true" className={cn("size-4 shrink-0 text-fg-muted", className)} />
   )
   if (editable) {
     return (

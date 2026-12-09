@@ -652,14 +652,14 @@ export function useDocumentMutations({
         <DialogFooter>
           <button
             type="button"
-            className="h-9 rounded-md border border-border px-3 text-sm text-foreground hover:bg-accent"
+            className="h-9 rounded-md border border-line px-3 text-sm text-fg hover:bg-surface-hover"
             onClick={() => finishPropertyMigration("backup")}
           >
             {t("infoPanel.databasePropertyMoveBackup")}
           </button>
           <button
             type="button"
-            className="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-90"
+            className="h-9 rounded-md bg-accent px-3 text-sm font-medium text-fg-on-accent hover:opacity-90"
             onClick={() => finishPropertyMigration("database")}
           >
             {t("infoPanel.databasePropertyMoveDatabase")}

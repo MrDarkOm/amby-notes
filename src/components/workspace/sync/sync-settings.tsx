@@ -159,7 +159,7 @@ export function SyncSettings({ port: given, vault: givenVault }: SyncSettingsPro
             </Button>
           </div>
         ) : (
-          <p className="text-[12px] text-muted-foreground">{t("sync.loading")}</p>
+          <p className="text-[12px] text-fg-muted">{t("sync.loading")}</p>
         )}
       </div>
     )
@@ -169,12 +169,12 @@ export function SyncSettings({ port: given, vault: givenVault }: SyncSettingsPro
     return (
       <div className="sync-settings-page">
         {status.keysMissing && (
-          <p role="status" className="rounded-lg border border-border px-3 py-2 text-[12px]">
+          <p role="status" className="rounded-lg border border-line px-3 py-2 text-[12px]">
             {t("sync.connected.keysMissing")}
           </p>
         )}
         {notice && (
-          <p role="status" className="rounded-lg border border-border px-3 py-2 text-[12px]">
+          <p role="status" className="rounded-lg border border-line px-3 py-2 text-[12px]">
             {notice}
           </p>
         )}
@@ -281,7 +281,7 @@ export function SyncSettings({ port: given, vault: givenVault }: SyncSettingsPro
         )}
       </section>
       {passwordChanged && (
-        <p role="status" className="text-[12px] text-muted-foreground">
+        <p role="status" className="text-[12px] text-fg-muted">
           {t("sync.changePassword.done")}
         </p>
       )}
@@ -343,7 +343,7 @@ export function SyncSettings({ port: given, vault: givenVault }: SyncSettingsPro
                         />
                       ) : (
                         <>
-                          <Laptop className="size-4 shrink-0 text-muted-foreground" />
+                          <Laptop className="size-4 shrink-0 text-fg-muted" />
                           <div className="sync-device-name sync-identity-name">
                             <p className="truncate text-[13px]">{name}</p>
                             <Button

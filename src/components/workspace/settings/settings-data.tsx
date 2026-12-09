@@ -113,7 +113,7 @@ export function DataTab({ vault }: { vault: string | null }) {
           type="button"
           variant="outline"
           size="sm"
-          className={cn(actionButton, "text-destructive hover:text-destructive")}
+          className={cn(actionButton, "text-danger hover:text-danger")}
           onClick={() => {
             setVaults([])
             void saveWorkspaces({

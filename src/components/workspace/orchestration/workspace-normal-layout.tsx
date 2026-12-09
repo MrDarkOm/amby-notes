@@ -384,7 +384,7 @@ export function WorkspaceNormalLayout({
                 : undefined
             }
             className={cn(
-              "amby-workspace-stage relative z-10 flex flex-1 gap-0 overflow-hidden bg-background",
+              "amby-workspace-stage relative z-10 flex flex-1 gap-0 overflow-hidden bg-surface",
               !leftDockPinned && "pl-2",
               (!rightPanelEnabled || !rightDockPinned) && "pr-2",
               isMultiPane && "-mt-11",

@@ -81,7 +81,7 @@ describe("adding a card under the cards", () => {
     )
     const lane = container.querySelector<HTMLElement>("[data-lane-drop]")!
     expect(lane.style.backgroundColor).toBe("")
-    expect(lane.className).toContain("bg-muted/40")
+    expect(lane.className).toContain("bg-surface-sunken/40")
     expect(screen.getByRole("button", { name: "Новая страница" }).style.color).toBe("")
   })
 

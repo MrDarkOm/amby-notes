@@ -257,7 +257,7 @@ export function GalleryView({
                 layout
                 aria-hidden="true"
                 data-slot-id={draggedId ?? undefined}
-                className="min-h-36 rounded-2xl border-2 border-dashed border-primary/50 bg-primary/5"
+                className="min-h-36 rounded-2xl border-2 border-dashed border-accent/50 bg-accent/5"
                 transition={{ layout: motionTransition(motionTransitions.reorder) }}
               />
             ) : item === CREATE_TILE ? (
@@ -265,7 +265,7 @@ export function GalleryView({
                 key="create-card"
                 type="button"
                 onClick={onCreateCard}
-                className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-hidden"
+                className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface-raised text-sm text-fg-muted outline-hidden"
               >
                 <Plus className="size-4" />
                 {t("databaseWorkspace.newPage")}
@@ -314,7 +314,7 @@ export function GalleryView({
                       key="create-card"
                       type="button"
                       onClick={onCreateCard}
-                      className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-hidden hover:bg-accent/30 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                      className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface-raised text-sm text-fg-muted outline-hidden hover:bg-surface-hover/30 hover:text-fg focus-visible:ring-1 focus-visible:ring-focus"
                     >
                       <Plus className="size-4" />
                       {t("databaseWorkspace.newPage")}
@@ -401,10 +401,10 @@ export function GalleryCard({
         reorder.begin(event, row.noteId, { lift: event.currentTarget, skipInteractive: true })
       }}
       className={cn(
-        "relative flex min-h-36 flex-col rounded-2xl border bg-card p-3.5 text-left shadow-xs",
+        "relative flex min-h-36 flex-col rounded-2xl border bg-surface-raised p-3.5 text-left shadow-xs",
         editing
-          ? "cursor-default border-primary/40 ring-2 ring-primary/20"
-          : "cursor-pointer border-border/60 hover:border-border hover:shadow-md",
+          ? "cursor-default border-accent/40 ring-2 ring-accent/20"
+          : "cursor-pointer border-line/60 hover:border-line hover:shadow-md",
       )}
       onOpen={
         editing
@@ -457,16 +457,11 @@ function LayoutStatus({
 }: Pick<GalleryViewProps, "loading" | "error" | "onRetry">) {
   const { t } = useTranslation()
   if (loading) {
-    return (
-      <p className="py-4 text-center text-xs text-muted-foreground">{t("databaseTable.loading")}</p>
-    )
+    return <p className="py-4 text-center text-xs text-fg-muted">{t("databaseTable.loading")}</p>
   }
   if (!error) return null
   return (
-    <div
-      role="alert"
-      className="flex items-center justify-center gap-2 py-4 text-xs text-destructive"
-    >
+    <div role="alert" className="flex items-center justify-center gap-2 py-4 text-xs text-danger">
       <span>{error}</span>
       <Button variant="ghost" size="sm" onClick={onRetry}>
         {t("databaseTable.retry")}

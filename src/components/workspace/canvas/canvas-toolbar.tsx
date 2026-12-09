@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { formatShortcut } from "../keyboard-shortcuts"
+import { userColorStyle } from "@/themes/user-color-style"
 import { useTranslation } from "react-i18next"
 import {
   AlignCenter,
@@ -58,7 +59,7 @@ export function ColorSwatches({ onPick }: { onPick: (key: string | undefined) =>
         title={t("canvas.reset")}
         aria-label={t("canvas.reset")}
         onClick={() => onPick(undefined)}
-        className="size-4 rounded-full border border-border bg-transparent hover:scale-110"
+        className="size-4 rounded-full border border-line bg-transparent hover:scale-110"
       />
       {PRESET_COLOR_KEYS.map((key) => (
         <button
@@ -67,8 +68,8 @@ export function ColorSwatches({ onPick }: { onPick: (key: string | undefined) =>
           title={t(`canvas.colorNames.${key}`)}
           aria-label={t(`canvas.colorNames.${key}`)}
           onClick={() => onPick(key)}
-          className="size-4 rounded-full border border-foreground/20 hover:scale-110"
-          style={{ backgroundColor: colorToCss(key) }}
+          className="size-4 rounded-full border border-fg/20 hover:scale-110"
+          style={userColorStyle({ backgroundColor: colorToCss(key) })}
         />
       ))}
     </div>
@@ -97,8 +98,8 @@ export function MenuItem({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-accent",
-        danger ? "text-destructive hover:text-destructive" : "text-foreground",
+        "flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-surface-hover",
+        danger ? "text-danger hover:text-danger" : "text-fg",
       )}
     >
       {children}
@@ -138,7 +139,7 @@ export function CanvasObjectsToolbar({
   const { t } = useTranslation()
 
   return (
-    <div className="absolute bottom-2 left-4 z-10 flex items-center gap-1 rounded-xl border border-border/80 bg-card/90 p-1 shadow-md backdrop-blur-md">
+    <div className="absolute bottom-2 left-4 z-10 flex items-center gap-1 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
       {/* Group 1: Cursor, Hand, Brush */}
       <ToolbarButton
         title={t("canvas.modeSelect")}
@@ -158,7 +159,7 @@ export function CanvasObjectsToolbar({
         <Paintbrush className="size-3.5" />
       </ToolbarButton>
 
-      <div className="mx-1 h-4 w-px bg-border/80" />
+      <div className="mx-1 h-4 w-px bg-line/80" />
 
       {/* Group 2: Connector, Object, Note, Image, Group */}
       {onToggleConnector ? (
@@ -231,7 +232,7 @@ export function CanvasAreaControls({
   return (
     <div className="absolute bottom-3 right-3 z-10 flex items-center select-none">
       {/* Consolidated Area Controls Block */}
-      <div className="flex items-center gap-0.5 rounded-xl border border-border/80 bg-card/90 p-1 shadow-md backdrop-blur-md">
+      <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
         <ToolbarButton title={t("canvas.zoomOut")} onClick={onZoomOut}>
           <ZoomOut className="size-3.5" />
         </ToolbarButton>
@@ -239,7 +240,7 @@ export function CanvasAreaControls({
           <ZoomIn className="size-3.5" />
         </ToolbarButton>
 
-        <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+        <div className="mx-0.5 h-3.5 w-px bg-line/80" />
 
         <ToolbarButton title={t("canvas.fitView")} onClick={onFitView}>
           <Maximize2 className="size-3.5" />
@@ -247,7 +248,7 @@ export function CanvasAreaControls({
 
         {!isLocked && (
           <>
-            <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+            <div className="mx-0.5 h-3.5 w-px bg-line/80" />
             <ToolbarButton
               title={`${t("canvas.undo")} (${formatShortcut("Mod+Z")})`}
               disabled={!canUndo}
@@ -265,7 +266,7 @@ export function CanvasAreaControls({
           </>
         )}
 
-        <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+        <div className="mx-0.5 h-3.5 w-px bg-line/80" />
 
         {onToggleLock ? (
           <ToolbarButton
@@ -283,7 +284,7 @@ export function CanvasAreaControls({
               <button
                 type="button"
                 title={t("canvas.settings")}
-                className="flex size-7 items-center justify-center rounded-lg text-foreground hover:bg-accent"
+                className="flex size-7 items-center justify-center rounded-lg text-fg hover:bg-surface-hover"
               >
                 <Settings2 className="size-3.5" />
               </button>
@@ -293,27 +294,25 @@ export function CanvasAreaControls({
               align="end"
               sideOffset={13}
               alignOffset={-5}
-              className="w-56 rounded-xl border border-border/80 bg-popover/95 p-2.5 text-foreground shadow-lg backdrop-blur-md"
+              className="w-56 rounded-xl border border-line/80 bg-surface-overlay/95 p-2.5 text-fg shadow-lg backdrop-blur-md"
             >
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-semibold text-foreground">
-                  {t("canvas.settings")}
-                </span>
+                <span className="text-xs font-semibold text-fg">{t("canvas.settings")}</span>
 
                 <div className="flex items-center justify-between gap-2 py-0.5">
-                  <span className="text-xs text-foreground/90">{t("canvas.snapGrid")}</span>
+                  <span className="text-xs text-fg/90">{t("canvas.snapGrid")}</span>
                   <Switch checked={snapGrid} onCheckedChange={onSnapGridChange} />
                 </div>
 
                 {onSnapGuidesChange ? (
                   <div className="flex items-center justify-between gap-2 py-0.5">
-                    <span className="text-xs text-foreground/90">{t("canvas.snapGuides")}</span>
+                    <span className="text-xs text-fg/90">{t("canvas.snapGuides")}</span>
                     <Switch checked={snapGuides} onCheckedChange={onSnapGuidesChange} />
                   </div>
                 ) : null}
 
-                <div className="pt-2 border-t border-border/70">
-                  <span className="text-[11px] font-medium text-muted-foreground">
+                <div className="pt-2 border-t border-line/70">
+                  <span className="text-[11px] font-medium text-fg-muted">
                     {t("canvas.bgStyle")}
                   </span>
                   <div className="mt-1.5 grid grid-cols-4 gap-1.5">
@@ -324,8 +323,8 @@ export function CanvasAreaControls({
                       className={cn(
                         "flex h-8 items-center justify-center rounded-lg border",
                         bgVariant === BackgroundVariant.Dots
-                          ? "border-primary bg-primary text-primary-foreground shadow-xs font-semibold"
-                          : "border-border/60 text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
+                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
                       )}
                     >
                       <svg className="size-4" viewBox="0 0 16 16" fill="currentColor">
@@ -347,8 +346,8 @@ export function CanvasAreaControls({
                       className={cn(
                         "flex h-8 items-center justify-center rounded-lg border",
                         bgVariant === BackgroundVariant.Lines
-                          ? "border-primary bg-primary text-primary-foreground shadow-xs font-semibold"
-                          : "border-border/60 text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
+                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
                       )}
                     >
                       <svg
@@ -370,8 +369,8 @@ export function CanvasAreaControls({
                       className={cn(
                         "flex h-8 items-center justify-center rounded-lg border",
                         bgVariant === BackgroundVariant.Cross
-                          ? "border-primary bg-primary text-primary-foreground shadow-xs font-semibold"
-                          : "border-border/60 text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
+                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
                       )}
                     >
                       <svg
@@ -395,8 +394,8 @@ export function CanvasAreaControls({
                       className={cn(
                         "flex h-8 items-center justify-center rounded-lg border",
                         bgVariant === "none"
-                          ? "border-primary bg-primary text-primary-foreground shadow-xs font-semibold"
-                          : "border-border/60 text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
+                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
                       )}
                     >
                       <svg
@@ -461,7 +460,7 @@ export function CanvasSelectionBar({
   if (selectedNodeCount === 0 && selectedEdgeCount === 0) return null
 
   return (
-    <div className="absolute bottom-14 left-4 z-20 flex items-center gap-1.5 rounded-xl border border-border/80 bg-card/95 p-1.5 shadow-xl backdrop-blur-md">
+    <div className="absolute bottom-14 left-4 z-20 flex items-center gap-1.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1.5 shadow-xl backdrop-blur-md">
       {/* Node selection tools */}
       {selectedNodeCount > 0 ? (
         <>
@@ -471,7 +470,7 @@ export function CanvasSelectionBar({
                 type="button"
                 title={t("canvas.color")}
                 aria-label={t("canvas.color")}
-                className="flex size-7 items-center justify-center rounded-lg text-foreground hover:bg-accent"
+                className="flex size-7 items-center justify-center rounded-lg text-fg hover:bg-surface-hover"
               >
                 <Palette className="size-3.5" />
               </button>
@@ -493,7 +492,7 @@ export function CanvasSelectionBar({
                   <button
                     type="button"
                     title={t("canvas.align")}
-                    className="flex size-7 items-center justify-center rounded-lg text-foreground hover:bg-accent"
+                    className="flex size-7 items-center justify-center rounded-lg text-fg hover:bg-surface-hover"
                   >
                     <AlignCenter className="size-3.5" />
                   </button>
@@ -559,7 +558,7 @@ export function CanvasSelectionBar({
                 type="button"
                 title={t("canvas.color")}
                 aria-label={t("canvas.color")}
-                className="flex size-7 items-center justify-center rounded-lg text-foreground hover:bg-accent"
+                className="flex size-7 items-center justify-center rounded-lg text-fg hover:bg-surface-hover"
               >
                 <Palette className="size-3.5" />
               </button>
@@ -587,10 +586,10 @@ export function CanvasSelectionBar({
         </>
       ) : null}
 
-      <div className="mx-0.5 h-4 w-px bg-border/80" />
+      <div className="mx-0.5 h-4 w-px bg-line/80" />
 
       <ToolbarButton title={t("canvas.delete")} onClick={onDelete}>
-        <Trash2 className="size-3.5 text-destructive" />
+        <Trash2 className="size-3.5 text-danger" />
       </ToolbarButton>
     </div>
   )
@@ -641,7 +640,7 @@ export function CanvasContextMenu({
         }}
       />
       <div
-        className="fixed z-30 min-w-[190px] overflow-hidden rounded-xl border border-border bg-card py-1 shadow-xl backdrop-blur-md"
+        className="fixed z-30 min-w-[190px] overflow-hidden rounded-xl border border-line bg-surface-raised py-1 shadow-xl backdrop-blur-md"
         style={{ left: menu.x, top: menu.y }}
       >
         {menu.kind === "pane" ? (
@@ -652,7 +651,7 @@ export function CanvasContextMenu({
                 onClose()
               }}
             >
-              <StickyNote className="size-3.5 text-muted-foreground" />
+              <StickyNote className="size-3.5 text-fg-muted" />
               {t("canvas.textCard")}
             </MenuItem>
             <MenuItem
@@ -661,7 +660,7 @@ export function CanvasContextMenu({
                 onClose()
               }}
             >
-              <FileText className="size-3.5 text-muted-foreground" />
+              <FileText className="size-3.5 text-fg-muted" />
               {t("canvas.noteCard")}
             </MenuItem>
             <MenuItem
@@ -670,7 +669,7 @@ export function CanvasContextMenu({
                 onClose()
               }}
             >
-              <FolderPlus className="size-3.5 text-muted-foreground" />
+              <FolderPlus className="size-3.5 text-fg-muted" />
               {t("canvas.group")}
             </MenuItem>
             {hasClipboard ? (
@@ -680,20 +679,20 @@ export function CanvasContextMenu({
                   onClose()
                 }}
               >
-                <Copy className="size-3.5 text-muted-foreground" />
+                <Copy className="size-3.5 text-fg-muted" />
                 {t("canvas.paste")}
               </MenuItem>
             ) : null}
             {onAutoLayout ? (
               <>
-                <div className="my-1 border-t border-border" />
+                <div className="my-1 border-t border-line" />
                 <MenuItem
                   onClick={() => {
                     onAutoLayout()
                     onClose()
                   }}
                 >
-                  <Network className="size-3.5 text-muted-foreground" />
+                  <Network className="size-3.5 text-fg-muted" />
                   {t("canvas.autoLayout")}
                 </MenuItem>
               </>
@@ -707,7 +706,7 @@ export function CanvasContextMenu({
                 onClose()
               }}
             >
-              <Copy className="size-3.5 text-muted-foreground" />
+              <Copy className="size-3.5 text-fg-muted" />
               {t("canvas.duplicate")}
             </MenuItem>
             <MenuItem
@@ -716,7 +715,7 @@ export function CanvasContextMenu({
                 onClose()
               }}
             >
-              <ArrowUpToLine className="size-3.5 text-muted-foreground" />
+              <ArrowUpToLine className="size-3.5 text-fg-muted" />
               {t("canvas.bringToFront")}
             </MenuItem>
             <MenuItem
@@ -725,10 +724,10 @@ export function CanvasContextMenu({
                 onClose()
               }}
             >
-              <ArrowDownToLine className="size-3.5 text-muted-foreground" />
+              <ArrowDownToLine className="size-3.5 text-fg-muted" />
               {t("canvas.sendToBack")}
             </MenuItem>
-            <div className="flex items-center gap-1 border-t border-border px-1 pt-1 text-muted-foreground">
+            <div className="flex items-center gap-1 border-t border-line px-1 pt-1 text-fg-muted">
               <Palette className="ml-1.5 size-3.5" />
               <ColorSwatches
                 onPick={(c) => {
@@ -737,7 +736,7 @@ export function CanvasContextMenu({
                 }}
               />
             </div>
-            <div className="border-t border-border" />
+            <div className="border-t border-line" />
             <MenuItem
               danger
               onClick={() => {
@@ -757,7 +756,7 @@ export function CanvasContextMenu({
                 onClose()
               }}
             >
-              <MoveRight className="size-3.5 text-muted-foreground" />
+              <MoveRight className="size-3.5 text-fg-muted" />
               {t("canvas.arrowRight")}
             </MenuItem>
             <MenuItem
@@ -766,7 +765,7 @@ export function CanvasContextMenu({
                 onClose()
               }}
             >
-              <MoveHorizontal className="size-3.5 text-muted-foreground" />
+              <MoveHorizontal className="size-3.5 text-fg-muted" />
               {t("canvas.arrowBoth")}
             </MenuItem>
             <MenuItem
@@ -775,10 +774,10 @@ export function CanvasContextMenu({
                 onClose()
               }}
             >
-              <Minus className="size-3.5 text-muted-foreground" />
+              <Minus className="size-3.5 text-fg-muted" />
               {t("canvas.noArrows")}
             </MenuItem>
-            <div className="flex items-center gap-1 border-t border-border px-1 pt-1 text-muted-foreground">
+            <div className="flex items-center gap-1 border-t border-line px-1 pt-1 text-fg-muted">
               <Palette className="ml-1.5 size-3.5" />
               <ColorSwatches
                 onPick={(c) => {
@@ -787,7 +786,7 @@ export function CanvasContextMenu({
                 }}
               />
             </div>
-            <div className="border-t border-border" />
+            <div className="border-t border-line" />
             <MenuItem
               danger
               onClick={() => {

@@ -80,7 +80,7 @@ function OptionRow({
       disabled={locked}
       onMove={onMove}
       onDropped={onDropped}
-      className="group/option rounded-lg px-1 py-0.5 hover:bg-accent/50"
+      className="group/option rounded-lg px-1 py-0.5 hover:bg-surface-hover/50"
     >
       <OptionMenuTrigger
         draft={draft}
@@ -92,7 +92,7 @@ function OptionRow({
             type="button"
             disabled={locked}
             aria-label={`${t("databaseOptions.moreActions")}: ${draft.name}`}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 pr-1 text-left outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 pr-1 text-left outline-hidden focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default"
           >
             <StatusBadge
               chip={{
@@ -103,15 +103,12 @@ function OptionRow({
               }}
             />
             {draft.isDefault && (
-              <span className="ml-auto text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              <span className="ml-auto text-[10px] font-medium uppercase tracking-wide text-fg-muted">
                 {t("databaseOptions.defaultBadge")}
               </span>
             )}
             <ChevronRight
-              className={cn(
-                "size-4 shrink-0 text-muted-foreground",
-                draft.isDefault ? "" : "ml-auto",
-              )}
+              className={cn("size-4 shrink-0 text-fg-muted", draft.isDefault ? "" : "ml-auto")}
             />
           </button>
         }
@@ -263,7 +260,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
           return (
             <section key={group} aria-label={t(`databaseOptions.group_${group}`)}>
               <div className="flex items-center justify-between px-1 pt-2">
-                <span className="text-[11px] font-medium text-muted-foreground">
+                <span className="text-[11px] font-medium text-fg-muted">
                   {t(`databaseOptions.group_${group}`)}
                 </span>
                 <button
@@ -271,7 +268,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
                   disabled={locked}
                   aria-label={`${t("databaseOptions.add")}: ${t(`databaseOptions.group_${group}`)}`}
                   title={t("databaseOptions.add")}
-                  className="flex size-6 items-center justify-center rounded text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40"
+                  className="flex size-6 items-center justify-center rounded text-fg-muted outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:ring-1 focus-visible:ring-focus disabled:opacity-40"
                   onClick={() => {
                     setGroupName("")
                     setAddingGroup(group)
@@ -308,7 +305,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
                   maxLength={80}
                   aria-label={t("databaseOptions.newOption")}
                   placeholder={t("databaseOptions.newOption")}
-                  className="mt-0.5 h-8 w-full rounded-lg border border-input bg-transparent px-2 text-[13px] outline-hidden focus:border-ring"
+                  className="mt-0.5 h-8 w-full rounded-lg border border-line-strong bg-transparent px-2 text-[13px] outline-hidden focus:border-focus"
                   onChange={(event) => setGroupName(event.target.value)}
                   onBlur={() => addToGroup(group)}
                   onKeyDown={(event) => {
@@ -328,7 +325,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
           )
         })}
         {problem && <NoticeLine text={problem} />}
-        <p className="pt-1 text-[11px] leading-snug text-muted-foreground">
+        <p className="pt-1 text-[11px] leading-snug text-fg-muted">
           {t("databaseOptions.removeHint")}
         </p>
       </div>
@@ -342,7 +339,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
           axis="y"
           values={order}
           onReorder={setOrder}
-          className="space-y-0.5 rounded-xl border border-border/70 bg-muted/20 p-1"
+          className="space-y-0.5 rounded-xl border border-line/70 bg-surface-sunken/20 p-1"
         >
           {order.map((draft, index) => (
             <OptionRow
@@ -359,7 +356,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
         </Reorder.Group>
       )}
       {order.length === 0 && (
-        <p className="rounded-xl border border-dashed border-border/70 px-3 py-3 text-center text-xs text-muted-foreground">
+        <p className="rounded-xl border border-dashed border-line/70 px-3 py-3 text-center text-xs text-fg-muted">
           {t("databaseOptions.empty")}
         </p>
       )}
@@ -367,7 +364,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
         <div className="relative min-w-0 flex-1">
           <Plus
             aria-hidden="true"
-            className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted"
           />
           <input
             value={newName}
@@ -375,7 +372,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
             maxLength={80}
             aria-label={t("databaseOptions.newOption")}
             placeholder={t("databaseOptions.newOption")}
-            className="amby-inset-icon-input h-8 w-full rounded-lg border border-dashed border-input bg-transparent pl-7 pr-2 text-[13px] outline-hidden placeholder:text-muted-foreground hover:border-foreground/30 focus:border-solid focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
+            className="amby-inset-icon-input h-8 w-full rounded-lg border border-dashed border-line-strong bg-transparent pl-7 pr-2 text-[13px] outline-hidden placeholder:text-fg-muted hover:border-fg/30 focus:border-solid focus-visible:ring-1 focus-visible:ring-focus disabled:opacity-60"
             onChange={(event) => setNewName(event.target.value)}
             onKeyDown={(event) => {
               if (!isEnterKey(event)) return
@@ -390,7 +387,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
           aria-label={t("databaseOptions.add")}
           title={t("databaseOptions.add")}
           className={cn(
-            "flex h-8 shrink-0 items-center rounded-lg border border-input px-2.5 text-xs outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40",
+            "flex h-8 shrink-0 items-center rounded-lg border border-line-strong px-2.5 text-xs outline-hidden hover:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus disabled:opacity-40",
           )}
           onClick={add}
         >
@@ -398,9 +395,7 @@ function InstantOptionsEditor({ property, disabled, onSave }: InstantOptionsEdit
         </button>
       </div>
       {problem && <NoticeLine text={problem} />}
-      <p className="text-[11px] leading-snug text-muted-foreground">
-        {t("databaseOptions.removeHint")}
-      </p>
+      <p className="text-[11px] leading-snug text-fg-muted">{t("databaseOptions.removeHint")}</p>
     </div>
   )
 }

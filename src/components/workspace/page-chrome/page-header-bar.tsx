@@ -76,7 +76,7 @@ function FloatingHistoryButton({
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex size-7 items-center justify-center rounded-md text-foreground/80 hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:text-muted-foreground disabled:opacity-25"
+      className="flex size-7 items-center justify-center rounded-md text-fg/80 hover:bg-surface-hover hover:text-fg disabled:pointer-events-none disabled:text-fg-muted disabled:opacity-25"
     >
       {icon}
     </button>
@@ -149,7 +149,7 @@ export function PageHeaderBar({
       title={isFocusMode ? t("docEditor.focusModeExit") : t("docEditor.focusModeEnter")}
       aria-label={isFocusMode ? t("docEditor.focusModeExit") : t("docEditor.focusModeEnter")}
       onClick={onToggleFocusMode}
-      className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+      className="flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"
     >
       {isFocusMode ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
     </button>
@@ -158,8 +158,8 @@ export function PageHeaderBar({
       data-help-target="focus"
       type="button"
       className={cn(
-        "flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-        isFocusMode && "bg-accent/60 text-foreground font-medium",
+        "flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg",
+        isFocusMode && "bg-surface-hover/60 text-fg font-medium",
       )}
       onClick={onToggleFocusMode}
       title={isFocusMode ? t("docEditor.focusModeExit") : t("docEditor.focusModeEnter")}
@@ -237,8 +237,8 @@ export function PageHeaderBar({
             <Button
               variant="ghost"
               size="icon"
-              className={`size-7 hover:bg-accent hover:text-accent-foreground disabled:opacity-25 ${
-                canGoBack ? "text-foreground/80" : "text-muted-foreground"
+              className={`size-7 hover:bg-surface-hover hover:text-fg disabled:opacity-25 ${
+                canGoBack ? "text-fg/80" : "text-fg-muted"
               } ${fadedByPath ? "pointer-events-none" : ""}`}
               animate={{ opacity: fadedByPath ? 0 : canGoBack ? 1 : 0.25 }}
               transition={motionTransitions.default}
@@ -252,8 +252,8 @@ export function PageHeaderBar({
             <Button
               variant="ghost"
               size="icon"
-              className={`size-7 hover:bg-accent hover:text-accent-foreground disabled:opacity-25 ${
-                canGoForward ? "text-foreground/80" : "text-muted-foreground"
+              className={`size-7 hover:bg-surface-hover hover:text-fg disabled:opacity-25 ${
+                canGoForward ? "text-fg/80" : "text-fg-muted"
               } ${fadedByPath ? "pointer-events-none" : ""}`}
               animate={{ opacity: fadedByPath ? 0 : canGoForward ? 1 : 0.25 }}
               transition={motionTransitions.default}
@@ -277,7 +277,7 @@ export function PageHeaderBar({
       <motion.div
         data-help-target="breadcrumbs"
         data-path-expanded={pathHovered || undefined}
-        className={`flex min-w-0 flex-1 items-center justify-center gap-1 px-2 text-xs [&[data-path-expanded=true]_[data-breadcrumb-segment]]:max-w-none ${pathHovered ? "absolute inset-x-4 top-2 z-20 min-h-10 justify-start overflow-visible rounded-lg bg-popover px-5 text-sm text-popover-foreground shadow-lg ring-1 ring-border" : (leftControls ? size.isTiny : size.isNarrow) ? "hidden" : "overflow-hidden"}`}
+        className={`flex min-w-0 flex-1 items-center justify-center gap-1 px-2 text-xs [&[data-path-expanded=true]_[data-breadcrumb-segment]]:max-w-none ${pathHovered ? "absolute inset-x-4 top-2 z-20 min-h-10 justify-start overflow-visible rounded-lg bg-surface-overlay px-5 text-sm text-fg shadow-lg ring-1 ring-line" : (leftControls ? size.isTiny : size.isNarrow) ? "hidden" : "overflow-hidden"}`}
         layout
         initial={false}
         animate={{ scale: pathHovered ? 1.01 : 1 }}
@@ -289,11 +289,11 @@ export function PageHeaderBar({
             trigger={
               <button
                 type="button"
-                className="flex max-w-[320px] items-center gap-1 rounded-md px-2 py-1 font-medium text-foreground hover:bg-accent"
+                className="flex max-w-[320px] items-center gap-1 rounded-md px-2 py-1 font-medium text-fg hover:bg-surface-hover"
                 title={t("tabs.tabMenu")}
               >
                 <span className="truncate">{focus?.title ?? ""}</span>
-                <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                <ChevronDown className="size-3.5 shrink-0 text-fg-muted" />
               </button>
             }
             tabs={focus?.tabs ?? []}

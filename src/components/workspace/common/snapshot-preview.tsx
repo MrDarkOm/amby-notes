@@ -74,7 +74,7 @@ export function SnapshotPreview({
       key={content}
       fallback={
         <div>
-          <p role="status" className="px-4 pt-4 text-xs text-muted-foreground">
+          <p role="status" className="px-4 pt-4 text-xs text-fg-muted">
             {t("snapshotPreview.readFailed")}
           </p>
           {source}

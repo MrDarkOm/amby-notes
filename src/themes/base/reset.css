@@ -1,6 +1,6 @@
 @layer base {
   * {
-    @apply border-border;
+    @apply border-line;
   }
 
   button:not(:disabled),
@@ -17,7 +17,7 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-surface text-fg;
   }
 }
 
@@ -74,7 +74,7 @@ html:not([data-keyboard-nav="true"])
    so the dock, tabs and toolbars clearly show focus during keyboard navigation. */
 html[data-keyboard-nav="true"]
   :where(button, a[href], summary, [role="button"], [role="tab"], [role="switch"]):focus-visible {
-  outline: 2px solid hsl(var(--ring));
+  outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
 
@@ -92,13 +92,13 @@ html.dark {
 }
 
 ::selection {
-  background: hsl(var(--primary) / 0.24);
-  color: hsl(var(--foreground));
+  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  color: var(--color-fg);
 }
 
 ::highlight(amby-selection) {
-  background-color: hsl(var(--primary) / 0.24);
-  color: hsl(var(--foreground));
+  background-color: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  color: var(--color-fg);
 }
 
 @layer base {

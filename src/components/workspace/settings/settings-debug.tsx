@@ -97,7 +97,7 @@ export function DebugSettings() {
               type="button"
               variant="outline"
               size="icon"
-              className="size-8 text-muted-foreground hover:text-foreground"
+              className="size-8 text-fg-muted hover:text-fg"
               title={t("settings.debug.openLogsFolder")}
               onClick={() => void runAction(openDebugLogFolder)}
             >

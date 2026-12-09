@@ -947,14 +947,14 @@ export function TiptapEditor({
         createPortal(
           <button
             type="button"
-            className="fixed z-85 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-foreground shadow-lg hover:bg-accent"
+            className="fixed z-85 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-line bg-surface-overlay px-2.5 py-1.5 text-xs font-medium text-fg shadow-lg hover:bg-surface-hover"
             style={{ left: inlineUnlink.left, top: inlineUnlink.top }}
             onPointerEnter={keepInlineUnlinkOpen}
             onPointerLeave={closeInlineUnlinkSoon}
             onMouseDown={(event) => event.preventDefault()}
             onClick={unlinkInlineToken}
           >
-            <Link2Off className="size-3.5 text-muted-foreground" />
+            <Link2Off className="size-3.5 text-fg-muted" />
             {i18n.t("editor.unlink")}
           </button>,
           document.body,

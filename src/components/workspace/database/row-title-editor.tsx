@@ -74,7 +74,7 @@ export function RowTitleEditor({
         disabled={!onCommit}
         title={value}
         className={cn(
-          "min-w-0 flex-1 cursor-pointer truncate text-left text-sm font-medium text-foreground outline-hidden disabled:cursor-default",
+          "min-w-0 flex-1 cursor-pointer truncate text-left text-sm font-medium text-fg outline-hidden disabled:cursor-default",
           className,
         )}
         onClick={(event) => {
@@ -94,7 +94,7 @@ export function RowTitleEditor({
               aria-label={value}
               aria-invalid={hintText ? true : undefined}
               aria-describedby={hintText ? "row-title-rename-hint" : undefined}
-              className="fixed z-200 h-11 rounded-lg border border-border bg-popover px-3.5 text-[15px] font-semibold text-popover-foreground shadow-xl outline-hidden ring-2 ring-ring/40"
+              className="fixed z-200 h-11 rounded-lg border border-line bg-surface-overlay px-3.5 text-[15px] font-semibold text-fg shadow-xl outline-hidden ring-2 ring-focus/40"
               style={{
                 left: Math.max(8, box.left - 6),
                 top: box.top + box.height / 2 - 22,

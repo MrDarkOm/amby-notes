@@ -1,31 +1,247 @@
 /*
  * Shared Tailwind 4 theme contract for Amby Notes and its plugins.
  * Imported by src/themes/index.css and by @amby/plugin-api/build-tailwind so
- * host and plugin utilities map the exact same semantic CSS custom properties.
+ * host and plugin utilities read the exact same live CSS custom properties.
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme inline {
-  --color-border: hsl(var(--border));
-  --color-input: hsl(var(--input));
-  --color-ring: hsl(var(--ring));
-  --color-background: hsl(var(--background));
-  --color-foreground: hsl(var(--foreground));
-  --color-primary: hsl(var(--primary));
-  --color-primary-foreground: hsl(var(--primary-foreground));
-  --color-secondary: hsl(var(--secondary));
-  --color-secondary-foreground: hsl(var(--secondary-foreground));
-  --color-destructive: hsl(var(--destructive));
-  --color-destructive-foreground: hsl(var(--destructive-foreground));
-  --color-muted: hsl(var(--muted));
-  --color-muted-foreground: hsl(var(--muted-foreground));
-  --color-accent: hsl(var(--accent));
-  --color-accent-foreground: hsl(var(--accent-foreground));
-  --color-popover: hsl(var(--popover));
-  --color-popover-foreground: hsl(var(--popover-foreground));
-  --color-card: hsl(var(--card));
-  --color-card-foreground: hsl(var(--card-foreground));
-  --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 2px);
+@theme {
+  /* Reset default Tailwind scales so only Amby tokens emit utilities. */
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --blur-*: initial;
+  --ease-*: initial;
+  --animate-*: initial;
+
+  /* ── Typography ─────────────────────────────────────────────────────────── */
+  --font-sans:
+    Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Noto Color Emoji";
+  --font-mono:
+    "JetBrains Mono", "Fira Code", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
+    "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
+
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.5 / 1);
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-xl: 1.25rem;
+  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: calc(2 / 1.5);
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: calc(2.25 / 1.875);
+
+  /* ── Radius (Stage 3 preserves current scale; --radius lives in tokens/space.css) */
   --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+
+  /* ── Elevation shadows (Stage 3 re-declares active scale; Stage 6 moves to --shadow-1..4) */
+  --shadow-2xs: 0 1px rgb(0 0 0 / 0.05);
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --shadow-editor-surface: 0 1px 2px rgba(20, 22, 28, 0.07), 0 5px 14px rgba(20, 22, 28, 0.045);
+  --shadow-panel: 0 1px 2px rgba(20, 22, 28, 0.065), 0 4px 12px rgba(20, 22, 28, 0.04);
+  --shadow-menu: 0 10px 24px rgba(20, 22, 28, 0.12), 0 2px 6px rgba(20, 22, 28, 0.05);
+  --shadow-drop-indicator: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  --shadow-sidebar-overlay-left:
+    0 1px 2px rgba(15, 23, 42, 0.05), 8px 12px 28px -6px rgba(15, 23, 42, 0.14),
+    2px 4px 10px -2px rgba(15, 23, 42, 0.06);
+  --shadow-sidebar-overlay-right:
+    0 1px 2px rgba(15, 23, 42, 0.05), -8px 12px 28px -6px rgba(15, 23, 42, 0.14),
+    -2px 4px 10px -2px rgba(15, 23, 42, 0.06);
+
+  /* ── Blur & motion easing ───────────────────────────────────────────────── */
+  --blur-xs: 4px;
+  --blur-sm: 8px;
+  --blur-md: 12px;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ── Semantic colours (light defaults; .dark & [data-accent] override in tokens/color.css) */
+  --color-surface: hsl(220 20% 97%);
+  --color-surface-raised: var(--palette-white, #ffffff);
+  --color-surface-sunken: hsl(220 16% 94%);
+  --color-surface-overlay: var(--palette-white, #ffffff);
+  --color-surface-hover: hsl(220 14% 94%);
+  --color-surface-selected: color-mix(in srgb, var(--color-accent) 8%, transparent);
+
+  --color-fg: hsl(222 26% 12%);
+  --color-fg-muted: hsl(222 10% 43%);
+  --color-fg-subtle: var(--palette-muted-light, #87909e);
+  --color-fg-inverse: var(--palette-white, #ffffff);
+  --color-fg-on-accent: var(--palette-white, #ffffff);
+  --color-fg-on-danger: var(--palette-white, #ffffff);
+
+  --color-line: hsl(220 13% 88%);
+  --color-line-subtle: #edf0f3;
+  --color-line-strong: hsl(220 13% 85%);
+
+  /* Default brand accent is rose (DEFAULT_PREFS.accent). */
+  --color-accent: var(--palette-rose-light, hsl(347 77% 50%));
+  --color-accent-hover: color-mix(in srgb, var(--color-accent) 88%, transparent);
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  --color-accent-fg: hsl(345 83% 41%);
+  --color-focus: var(--palette-rose-light, hsl(347 77% 50%));
+  --color-selection: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  --color-backdrop: rgb(0 0 0 / 0.5);
+
+  /* Status levels (solid / soft / fg / line) */
+  --color-danger: hsl(0 72% 52%);
+  --color-danger-soft: #fef2f2;
+  --color-danger-fg: #b91c1c;
+  --color-danger-line: #f87171;
+
+  --color-decision: #ea580c;
+  --color-decision-soft: #fff7ed;
+  --color-decision-fg: #c2410c;
+  --color-decision-line: #fb923c;
+
+  --color-warning: #f59e0b;
+  --color-warning-soft: #fefce8;
+  --color-warning-fg: #854d0e;
+  --color-warning-line: #eab308;
+
+  --color-info: #2563eb;
+  --color-info-soft: #eff6ff;
+  --color-info-fg: #1d4ed8;
+  --color-info-line: #60a5fa;
+
+  --color-success: #10b981;
+  --color-success-soft: #f0fdf4;
+  --color-success-fg: #15803d;
+  --color-success-line: #4ade80;
+
+  /* ── Component colours (light defaults) ─────────────────────────────────── */
+  --color-editor-bg: var(--palette-white, #ffffff);
+  --color-editor-fg: #292d36;
+  --color-editor-heading: var(--palette-ink-strong-light, #171a21);
+  --color-editor-heading-h2: #242832;
+  --color-editor-heading-h3: #303641;
+  --color-editor-heading-h4: #3c4450;
+  --color-editor-heading-muted: #596170;
+  --color-editor-strong: var(--palette-ink-strong-light, #171a21);
+  --color-editor-em: #596170;
+  --color-editor-del: #8d96a5;
+  --color-editor-caret: var(--color-accent);
+  --color-editor-placeholder: #9aa3b1;
+  --color-editor-rule: #e2e5ea;
+  --color-editor-underline: var(--color-accent);
+  --color-editor-link: var(--color-accent-fg);
+  --color-editor-link-hover: color-mix(in srgb, var(--color-accent-fg) 80%, transparent);
+  --color-editor-blockquote-bg: color-mix(in srgb, var(--color-accent) 5.5%, transparent);
+  --color-editor-blockquote-fg: #48515f;
+  --color-editor-blockquote-line: var(--color-accent);
+  --color-editor-broken-stripe-1: #f2f3f5;
+  --color-editor-broken-stripe-2: #e5e7eb;
+  --color-editor-callout-line: rgba(20, 22, 28, 0.1);
+  --color-editor-callout-emoji-hover: #f0f2f5;
+  --color-editor-handle-fg: #9aa3b1;
+  --color-editor-handle-hover-bg: #f0f2f5;
+  --color-editor-handle-hover-fg: var(--color-accent);
+  --color-editor-drop-line: var(--color-accent);
+
+  /* Data-bound Markdown highlights & markers (non-themable) */
+  --color-highlight-red: #fca5a5;
+  --color-highlight-orange: #fdba74;
+  --color-highlight-yellow: #fde047;
+  --color-highlight-green: #86efac;
+  --color-highlight-cyan: #67e8f9;
+  --color-highlight-blue: #93c5fd;
+  --color-highlight-purple: #d8b4fe;
+  --color-highlight-pink: #f9a8d4;
+  --color-highlight-gray: #cbd5e1;
+
+  --color-marker-red: #dc2626;
+  --color-marker-orange: #c2410c;
+  --color-marker-yellow: #a16207;
+  --color-marker-green: #15803d;
+  --color-marker-cyan: #0e7490;
+  --color-marker-blue: #2563eb;
+  --color-marker-purple: #7e22ce;
+  --color-marker-pink: #be185d;
+  --color-marker-gray: #6b7280;
+  --color-marker-teal: #0f766e;
+  --color-marker-emerald: #047857;
+  --color-marker-amber: #b45309;
+
+  /* Code, Pre, Tables, Tags, Wikilinks */
+  --color-code-bg: color-mix(in srgb, var(--color-accent-fg) 7%, transparent);
+  --color-code-fg: var(--color-accent-fg);
+  --color-code-line: #ded7f6;
+  --color-pre-bg: #f7f7f9;
+  --color-pre-fg: var(--palette-ink-light, #252a33);
+  --color-pre-line: #e0e3e9;
+
+  --color-table-header-bg: #f4f5f7;
+  --color-table-header-fg: var(--palette-ink-light, #252a33);
+  --color-table-line: var(--palette-border-input-light, #d5dae2);
+  --color-table-cell-line: #e2e5ea;
+  --color-table-row-even: #fafbfc;
+
+  --color-tag-bg: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  --color-tag-fg: var(--color-accent-fg);
+  --color-wikilink-bg: color-mix(in srgb, var(--color-accent) 6.5%, transparent);
+  --color-wikilink-fg: var(--color-accent);
+  --color-wikilink-line: color-mix(in srgb, var(--color-accent) 42%, transparent);
+
+  /* Menus, Panels, Slash Search, Chrome, Scrollbars */
+  --color-menu-bg: var(--palette-white, #ffffff);
+  --color-menu-line: var(--palette-border-light, #dfe3e9);
+  --color-menu-fg: var(--palette-ink-light, #252a33);
+  --color-menu-hover-bg: #f3f4f6;
+  --color-menu-hover-fg: var(--palette-ink-light, #252a33);
+
+  --color-panel-bg: var(--palette-white, #ffffff);
+  --color-panel-line: var(--palette-border-light, #dfe3e9);
+  --color-panel-header-line: #edf0f3;
+  --color-panel-input-bg: #f8f9fb;
+  --color-panel-input-line: var(--palette-border-input-light, #d5dae2);
+  --color-panel-input-focus-line: color-mix(in srgb, var(--color-accent) 70%, transparent);
+  --color-panel-fg: var(--palette-ink-light, #252a33);
+  --color-panel-muted: var(--palette-muted-light, #87909e);
+  --color-panel-subtle: var(--palette-muted-light, #87909e);
+  --color-panel-hover-bg: #f1f2f4;
+  --color-panel-hover-fg: var(--palette-ink-strong-light, #171a21);
+
+  --color-slash-search-bg: #f8f9fb;
+  --color-slash-search-line: var(--palette-border-input-light, #d5dae2);
+  --color-slash-search-fg: var(--palette-ink-light, #252a33);
+  --color-slash-search-placeholder: var(--palette-muted-light, #87909e);
+
+  --color-sidebar-overlay-line: color-mix(
+    in srgb,
+    var(--color-panel-line) 88%,
+    rgba(15, 23, 42, 0.14)
+  );
+  --color-sidebar-overlay-divider: color-mix(in srgb, var(--color-panel-line) 68%, transparent);
+  --color-sidebar-overlay-rail-bg: color-mix(
+    in srgb,
+    var(--color-surface-overlay) 55%,
+    var(--color-surface)
+  );
+
+  --color-activity-ghost-bg: var(--palette-white, #ffffff);
+  --color-activity-ghost-line: var(--palette-border-light, #dfe3e9);
+
+  --color-tree-gradient-start: hsl(350 89% 60%);
+  --color-tree-gradient-end: hsl(262 83% 58%);
+
+  --color-scrollbar-thumb: #c7cdd6;
+  --color-scrollbar-thumb-hover: #aeb6c2;
 }

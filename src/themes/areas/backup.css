@@ -14,10 +14,10 @@
 .backup-caption {
   font-size: 12px;
   line-height: 1.65;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 .backup-list {
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--color-line);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -31,11 +31,11 @@
   padding: 12px;
 }
 .backup-row + .backup-row {
-  border-top: 1px solid hsl(var(--border));
+  border-top: 1px solid var(--color-line);
 }
 .backup-symbol {
   padding-top: 2px;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
   flex-shrink: 0;
 }
 .backup-row-text {
@@ -48,7 +48,7 @@
 .backup-row-text p {
   margin-top: 3px;
   font-size: 11px;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 .backup-condition {
   display: flex;
@@ -56,14 +56,14 @@
   gap: 4px;
   margin-top: 5px;
   font-size: 10px;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 .backup-condition[data-state="verified"] {
-  color: var(--editor-text-green);
+  color: var(--color-marker-green);
 }
 .backup-condition[data-state="damaged"],
 .backup-condition[data-state="missing"] {
-  color: hsl(var(--destructive));
+  color: var(--color-danger);
 }
 .backup-actions {
   grid-column: 2;
@@ -80,13 +80,13 @@
   display: grid;
   gap: 10px;
   padding: 14px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--color-line);
   border-radius: 10px;
-  background: hsl(var(--muted) / 0.35);
+  background: color-mix(in srgb, var(--color-surface-sunken) 35%, transparent);
   font-size: 12px;
 }
 .backup-result p {
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
   line-height: 1.65;
 }
 .backup-result code {

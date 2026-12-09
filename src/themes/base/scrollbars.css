@@ -7,11 +7,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
+  background: var(--color-scrollbar-thumb);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
+  background: var(--color-scrollbar-thumb-hover);
 }
 ::-webkit-scrollbar-corner {
   background: transparent;

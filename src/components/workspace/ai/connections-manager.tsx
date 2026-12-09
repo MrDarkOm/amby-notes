@@ -53,9 +53,9 @@ import {
 } from "./connections"
 import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
-const field = "w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+const field = "w-full rounded-md border border-line bg-surface px-2 py-1.5 text-sm"
 const button =
-  "rounded-md border border-border px-2 py-1.5 text-xs hover:bg-accent disabled:opacity-50"
+  "rounded-md border border-line px-2 py-1.5 text-xs hover:bg-surface-hover disabled:opacity-50"
 
 interface CliStatus {
   installed: boolean
@@ -209,7 +209,7 @@ export function ConnectionsManager({
     <div className="flex flex-col gap-3">
       {error && <NoticeLine role="alert" text={error} />}
       {!settings.connections.length && (
-        <p className="text-xs text-muted-foreground">{t("aiConnections.noConnection")}</p>
+        <p className="text-xs text-fg-muted">{t("aiConnections.noConnection")}</p>
       )}
       {settings.connections.map((connection) => (
         <ConnectionCard
@@ -224,7 +224,7 @@ export function ConnectionsManager({
           {t("aiConnections.add")}
         </button>
       ) : (
-        <div className="space-y-2 rounded-xl border border-border p-3">
+        <div className="space-y-2 rounded-xl border border-line p-3">
           <label className="block text-xs">{t("aiConnections.provider")}</label>
           <AmbySelect
             aria-label={t("aiConnections.provider")}
@@ -248,7 +248,7 @@ export function ConnectionsManager({
             }}
           />
           {installed === false && installUrl && (
-            <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs">
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-sunken/50 px-3 py-2 text-xs">
               <span>{t("aiConnections.notInstalled", { name: provider.label })}</span>
               <button
                 className={button}
@@ -587,7 +587,7 @@ function ConnectionCard({
           : "ready"
       : null
   const iconButton =
-    "rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
+    "rounded-md p-1.5 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-40"
   const signIn = () => {
     if (!cli) return
     setLogin(true)
@@ -607,11 +607,11 @@ function ConnectionCard({
       .finally(() => setLogin(false))
   }
   return (
-    <section className="overflow-hidden rounded-lg border border-border">
+    <section className="overflow-hidden rounded-lg border border-line">
       <div className="flex items-center gap-1 p-2">
         <button
           type="button"
-          className="group flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-accent/50 focus-visible:bg-accent/50"
+          className="group flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-surface-hover/50 focus-visible:bg-surface-hover/50"
           aria-expanded={open}
           aria-label={t(open ? "aiConnections.collapse" : "aiConnections.expand", {
             name: connection.label,
@@ -622,17 +622,17 @@ function ConnectionCard({
             <ProviderIcon
               providerId={connection.provider}
               kind={canAddLocalAiModel(connection) ? "local" : "cloud"}
-              className="absolute inset-0 size-5 text-foreground/80 group-hover:opacity-0 group-focus-visible:opacity-0"
+              className="absolute inset-0 size-5 text-fg/80 group-hover:opacity-0 group-focus-visible:opacity-0"
             />
             {open ? (
-              <ChevronDown className="absolute inset-0 size-5 p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+              <ChevronDown className="absolute inset-0 size-5 p-0.5 text-fg-muted opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
             ) : (
-              <ChevronRight className="absolute inset-0 size-5 p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+              <ChevronRight className="absolute inset-0 size-5 p-0.5 text-fg-muted opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
             )}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{connection.label}</span>
-            <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-fg-muted">
               <span className="min-w-0 truncate">
                 {providerLabel} · {methodLabel}
                 {all.length > 0 &&
@@ -645,7 +645,7 @@ function ConnectionCard({
                   title={t(`aiConnections.state_${cliState}`)}
                   className={cn(
                     "size-2 shrink-0 rounded-full",
-                    cliState === "ready" ? "bg-emerald-500" : "bg-red-500",
+                    cliState === "ready" ? "bg-success" : "bg-danger",
                   )}
                 />
               )}
@@ -672,7 +672,7 @@ function ConnectionCard({
         )}
         <button
           type="button"
-          className={cn(iconButton, params && "bg-accent text-foreground")}
+          className={cn(iconButton, params && "bg-surface-hover text-fg")}
           aria-label={t("aiConnections.parameters")}
           title={t("aiConnections.parameters")}
           aria-expanded={params}
@@ -685,7 +685,7 @@ function ConnectionCard({
         </button>
         <button
           type="button"
-          className={cn(iconButton, "hover:bg-destructive/10 hover:text-destructive")}
+          className={cn(iconButton, "hover:bg-danger/10 hover:text-danger")}
           aria-label={t("aiConnections.remove")}
           title={t("aiConnections.remove")}
           disabled={busy}
@@ -694,10 +694,10 @@ function ConnectionCard({
           <Trash2 className="size-4" />
         </button>
       </div>
-      <div className={open ? "space-y-3 border-t border-border p-3" : "hidden"}>
+      <div className={open ? "space-y-3 border-t border-line p-3" : "hidden"}>
         {error && <NoticeLine role="alert" text={error} />}
         {needsAction && cli && status && (
-          <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-xs">
+          <div className="space-y-2 rounded-lg bg-surface-sunken/40 p-3 text-xs">
             <p>
               {t(
                 !status.installed
@@ -723,7 +723,7 @@ function ConnectionCard({
                   >
                     {t(copied ? "aiConnections.copied" : "aiConnections.copyCommand")}
                   </button>
-                  <code className="text-muted-foreground">{cli.installCommand}</code>
+                  <code className="text-fg-muted">{cli.installCommand}</code>
                 </>
               )}
               {status.supported && !status.signedIn && (
@@ -743,7 +743,7 @@ function ConnectionCard({
           </div>
         )}
         {params && (
-          <div className="space-y-2 rounded-lg bg-muted/40 p-3">
+          <div className="space-y-2 rounded-lg bg-surface-sunken/40 p-3">
             <label className="block text-xs">
               {t("aiConnections.name")}
               <input
@@ -779,9 +779,7 @@ function ConnectionCard({
               </>
             )}
             {cli && (
-              <p className="text-xs text-muted-foreground">
-                {t(`aiConnections.${cli.name}Isolation`)}
-              </p>
+              <p className="text-xs text-fg-muted">{t(`aiConnections.${cli.name}Isolation`)}</p>
             )}
             <div className="flex flex-wrap gap-2">
               <button className={button} disabled={busy} onClick={() => void save()}>
@@ -801,7 +799,7 @@ function ConnectionCard({
           </div>
         )}
         {connection.provider === "azure" && (
-          <p className="text-xs text-muted-foreground">{t("aiConnections.azureHint")}</p>
+          <p className="text-xs text-fg-muted">{t("aiConnections.azureHint")}</p>
         )}
         {all.length > 6 && (
           <input
@@ -813,7 +811,7 @@ function ConnectionCard({
           />
         )}
         {all.length === 0 && hiddenModels.length === 0 && !needsAction && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-fg-muted">
             {busy ? t("aiConnections.loading") : t("aiConnections.empty")}
           </p>
         )}
@@ -845,7 +843,7 @@ function ConnectionCard({
                 onReorder={(nextOrder) => {
                   if (canReorder) setDragOrder(nextOrder)
                 }}
-                className="ai-models-scroll -ml-3 -mr-2 max-h-72 divide-y divide-border/60 overflow-y-auto"
+                className="ai-models-scroll -ml-3 -mr-2 max-h-72 divide-y divide-line/60 overflow-y-auto"
                 title={t("aiConnections.catalogHint")}
               >
                 {displayModels.map((model) => (
@@ -872,12 +870,12 @@ function ConnectionCard({
                           ? "local"
                           : "cloud"
                       }
-                      className="mr-1.5 text-muted-foreground"
+                      className="mr-1.5 text-fg-muted"
                     />
                     <span className="min-w-0 flex-1 truncate">
                       {model.label}
                       {!model.available && (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-xs text-fg-muted">
                           {" "}
                           · {t("aiConnections.unavailable")}
                         </span>
@@ -886,10 +884,8 @@ function ConnectionCard({
                     <button
                       type="button"
                       className={cn(
-                        "rounded p-1 hover:bg-accent disabled:opacity-25",
-                        settings.baseModelId === model.id
-                          ? "text-amber-500"
-                          : "text-muted-foreground",
+                        "rounded p-1 hover:bg-surface-hover disabled:opacity-25",
+                        settings.baseModelId === model.id ? "text-warning-fg" : "text-fg-muted",
                       )}
                       aria-pressed={settings.baseModelId === model.id}
                       aria-label={t("aiConnections.baseModel", { model: model.label })}
@@ -912,7 +908,7 @@ function ConnectionCard({
                     </button>
                     <button
                       type="button"
-                      className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-25"
+                      className="rounded p-1 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-25"
                       aria-label={t("aiConnections.hideModel", { model: model.label })}
                       title={t("aiConnections.hideModel", { model: model.label })}
                       disabled={busy}
@@ -945,12 +941,12 @@ function ConnectionCard({
             )
           })()}
         {hiddenModels.length > 0 && (
-          <div className="border-t border-border/60 pt-2">
+          <div className="border-t border-line/60 pt-2">
             <button
               type="button"
               aria-expanded={showHidden}
               onClick={() => setShowHidden((value) => !value)}
-              className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-xs text-fg-muted hover:bg-surface-hover hover:text-fg"
             >
               {showHidden ? (
                 <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
@@ -960,11 +956,11 @@ function ConnectionCard({
               <span>{t("aiConnections.hiddenModels", { count: hiddenModels.length })}</span>
             </button>
             {showHidden && (
-              <div className="mt-1.5 divide-y divide-border/60">
+              <div className="mt-1.5 divide-y divide-line/60">
                 {hiddenModels.map((model) => (
                   <div
                     key={model.id}
-                    className="flex items-center gap-2 py-1.5 text-xs text-muted-foreground"
+                    className="flex items-center gap-2 py-1.5 text-xs text-fg-muted"
                   >
                     <ProviderIcon
                       providerId={connection.provider}
@@ -979,7 +975,7 @@ function ConnectionCard({
                     <span className="min-w-0 flex-1 truncate">{model.label}</span>
                     <button
                       type="button"
-                      className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-25"
+                      className="rounded p-1 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-25"
                       aria-label={t("aiConnections.showModel", { model: model.label })}
                       title={t("aiConnections.showModel", { model: model.label })}
                       disabled={busy}

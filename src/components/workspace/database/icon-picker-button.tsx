@@ -72,7 +72,7 @@ export function IconPickerButton({
         aria-expanded={position !== null}
         data-no-drag=""
         className={cn(
-          "flex shrink-0 items-center justify-center rounded-md outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none",
+          "flex shrink-0 items-center justify-center rounded-md outline-hidden hover:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus disabled:pointer-events-none",
           className,
         )}
         onPointerDown={(event) => event.stopPropagation()}

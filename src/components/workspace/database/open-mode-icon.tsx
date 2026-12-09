@@ -10,7 +10,7 @@ export function OpenModeIcon({ mode, className }: { mode: string; className?: st
       <svg
         viewBox="0 0 16 16"
         aria-hidden="true"
-        className={cn("size-3.5 shrink-0 text-muted-foreground", className)}
+        className={cn("size-3.5 shrink-0 text-fg-muted", className)}
         fill="none"
         stroke="currentColor"
         strokeWidth="1.3"
@@ -37,7 +37,7 @@ export function OpenModeIcon({ mode, className }: { mode: string; className?: st
     <svg
       viewBox="0 0 16 16"
       aria-hidden="true"
-      className={cn("size-3.5 shrink-0 text-muted-foreground", className)}
+      className={cn("size-3.5 shrink-0 text-fg-muted", className)}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.3"

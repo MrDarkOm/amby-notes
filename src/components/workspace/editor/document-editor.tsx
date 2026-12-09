@@ -541,7 +541,7 @@ export function DocumentEditor({
   )
   if (!document) {
     return (
-      <div className="flex h-full flex-1 flex-col bg-background">
+      <div className="flex h-full flex-1 flex-col bg-surface">
         {/* A tab with no file needs no back/forward or menu; focus mode keeps it for its tabs. */}
         {isFocusMode ? headerElement : null}
         <EmptyTab
@@ -633,9 +633,9 @@ export function DocumentEditor({
         className={
           isPeekSurface
             ? "amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-transparent"
-            : `amby-workspace-surface relative ${isFocusMode ? "" : "mb-2"} mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-(--note-surface)`
+            : `amby-workspace-surface relative ${isFocusMode ? "" : "mb-2"} mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg`
         }
-        style={isPeekSurface ? undefined : { boxShadow: "var(--note-surface-shadow)" }}
+        style={isPeekSurface ? undefined : { boxShadow: "var(--shadow-editor-surface)" }}
       >
         {headerElement}
         {isPeekSurface ? (

@@ -1,22 +1,15 @@
-@layer base {
-  :root {
-    --radius: 0.5rem;
-    /* Interface spacing scale; compact density sets this to 0.5 below. */
-    --amby-dock-width: 48px;
-    --app-density-spacing-scale: 1;
-    --app-density-padding-min: 0.25rem;
-    --app-density-gap-min: 0.25rem;
-    --app-density-margin-min: 0.125rem;
-  }
-}
-
-/* One inline inset for the body text and the page title, so their left edges line up. */
-:root {
-  --amby-editor-inline-pad: clamp(0.5rem, 1.5vw, 0.75rem);
-}
+/* Base radius and layout geometry / density spacing tokens. */
 
 :root {
   --radius: 0.65rem;
+  /* Interface spacing scale; compact density sets this to 0.5 below. */
+  --amby-dock-width: 48px;
+  /* One inline inset for the body text and the page title, so their left edges line up. */
+  --amby-editor-inline-pad: clamp(0.5rem, 1.5vw, 0.75rem);
+  --app-density-spacing-scale: 1;
+  --app-density-padding-min: 0.25rem;
+  --app-density-gap-min: 0.25rem;
+  --app-density-margin-min: 0.125rem;
 }
 
 html[data-density="compact"] {

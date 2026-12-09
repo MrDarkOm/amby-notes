@@ -603,6 +603,7 @@ export const de = {
       discoverThemes: "Designs entdecken",
       builtinThemes: "Integrierte Designs",
       importedThemes: "Importierte Designs",
+      themeImportSkipped: "Einige Designanpassungen wurden übersprungen ({{total}}). {{tokens}}",
       themeImportFailed:
         "Die Designdatei konnte nicht gelesen werden. Prüfen Sie das Format .amby-theme.json.",
       themeAuthor: "Von {{author}}",
@@ -2151,6 +2152,10 @@ export const de = {
       },
       pluginDevelopmentFailedLine:
         "Deine Dateien sind unverändert. Erstelle das Plugin neu oder lade es in den Plugin-Einstellungen erneut.",
+      themeMigration: {
+        title: "Einige Designs benötigen Aufmerksamkeit",
+        line: "Teilweise konvertiert: {{partial}}. Fehlgeschlagen: {{failed}}. Die Originale liegen in der Sicherung der Einstellungen. Importiere eine aktualisierte Datei unter „Erscheinungsbild“.",
+      },
       pluginFailed: {
         title: "Plugin „{{name}}“ konnte nicht geladen werden",
         line: "Ihre Dateien sind unverändert. Versuchen Sie, das Plugin unter Einstellungen → Plugins neu zu installieren.",

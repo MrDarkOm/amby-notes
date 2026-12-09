@@ -69,11 +69,11 @@ function reasonText(
 function UnsyncedRows({ items }: { items: Unsynced[] }) {
   const { t, i18n } = useTranslation()
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+    <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
       {items.map((item) => (
         <li key={`${item.path}\u0000${item.reason}`} className="px-3 py-2">
           <p className="break-all text-[12px]">{item.path}</p>
-          <p className="text-[11px] text-muted-foreground">{reasonText(item, t, i18n.language)}</p>
+          <p className="text-[11px] text-fg-muted">{reasonText(item, t, i18n.language)}</p>
         </li>
       ))}
     </ul>
@@ -90,7 +90,7 @@ export function UnsyncedList({ items }: { items: Unsynced[] }) {
   if (problems.length === 0) return null
   return (
     <section data-testid="sync-unsynced" className="space-y-1.5">
-      <h4 className="text-[12px] font-medium text-muted-foreground">
+      <h4 className="text-[12px] font-medium text-fg-muted">
         {t("sync.vault.unsynced.title", { count: problems.length })}
       </h4>
       <UnsyncedRows items={problems} />
@@ -254,9 +254,7 @@ export function AppDataConflictBody({
           <>
             <p className="text-[12px]">{t("sync.vault.conflicts.appData.properties")}</p>
             {choices}
-            <p className="text-[11px] text-muted-foreground">
-              {t("sync.vault.conflicts.appData.hint")}
-            </p>
+            <p className="text-[11px] text-fg-muted">{t("sync.vault.conflicts.appData.hint")}</p>
           </>
         }
       />
@@ -294,10 +292,10 @@ export function ConflictList({
   if (items.length === 0) return null
   return (
     <section data-testid="sync-conflicts" className="space-y-1.5">
-      <h4 className="text-[12px] font-medium text-muted-foreground">
+      <h4 className="text-[12px] font-medium text-fg-muted">
         {t("sync.vault.conflicts.title", { count: items.length })}
       </h4>
-      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+      <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
         {items.map((item) =>
           appDataConflictKind(item.originalPath) ? (
             <li key={item.id} className="space-y-2 px-3 py-2.5">
@@ -318,9 +316,7 @@ export function ConflictList({
                   { name: conflictName(item.originalPath) },
                 )}
               </p>
-              <p className="text-[12px] text-muted-foreground">
-                {t("sync.vault.conflicts.bothSafe")}
-              </p>
+              <p className="text-[12px] text-fg-muted">{t("sync.vault.conflicts.bothSafe")}</p>
               <Button type="button" size="sm" onClick={() => onCompare(item.id)}>
                 {t("sync.notices.compare")}
               </Button>
@@ -336,11 +332,7 @@ export function ConflictList({
             item.hasBase === true &&
             isPropertyGroupPath(item.originalPath)
           ),
-      ) && (
-        <p className="text-[11px] text-muted-foreground">
-          {t("sync.vault.conflicts.appData.hint")}
-        </p>
-      )}
+      ) && <p className="text-[11px] text-fg-muted">{t("sync.vault.conflicts.appData.hint")}</p>}
     </section>
   )
 }
@@ -405,7 +397,7 @@ export function StopNotice({
           <p className="text-[12px]">
             {t(incoming ? "sync.vault.stop.massIncomingText" : "sync.vault.stop.massOutgoingText")}
           </p>
-          <ul className="max-h-48 overflow-auto rounded-md border border-border bg-background/60">
+          <ul className="max-h-48 overflow-auto rounded-md border border-line bg-surface/60">
             {stop.files.map((file) => (
               <li
                 key={`${file.action}\u0000${file.path}`}
@@ -416,7 +408,7 @@ export function StopNotice({
             ))}
           </ul>
           {stop.total > stop.files.length && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-fg-muted">
               {t("sync.vault.stop.more", { count: stop.total - stop.files.length })}
             </p>
           )}
@@ -496,9 +488,9 @@ export function StopNotice({
     <div
       data-testid="sync-stop"
       role="alert"
-      className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2.5"
+      className="space-y-2 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2.5"
     >
-      <AlertTriangle className="size-4 text-destructive" aria-hidden="true" />
+      <AlertTriangle className="size-4 text-danger" aria-hidden="true" />
       {body}
     </div>
   )

@@ -62,7 +62,7 @@ export function FavoritesSection({
               key={item.id}
               style={rowStyle}
               className={`amby-density-inline-padding-left amby-tree-row group mb-px flex cursor-pointer items-center gap-1.5 rounded py-1 pr-[23px] text-[13px] hover:bg-accent ${
-                item.id === selectedId ? "bg-accent" : ""
+                item.id === selectedId ? "bg-surface-hover" : ""
               }`}
               onClick={() => onSelect(item.id)}
               onPointerDown={(event) => {
@@ -81,8 +81,8 @@ export function FavoritesSection({
                 onOpenInNewTab(item.id)
               }}
             >
-              <TreeItemIcon item={item} className="amby-tree-main-icon text-muted-foreground" />
-              <span data-press-name="" className="min-w-0 flex-1 truncate text-foreground">
+              <TreeItemIcon item={item} className="amby-tree-main-icon text-fg-muted" />
+              <span data-press-name="" className="min-w-0 flex-1 truncate text-fg">
                 {item.name}
               </span>
               <button

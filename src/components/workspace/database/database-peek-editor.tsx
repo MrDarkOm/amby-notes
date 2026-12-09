@@ -92,9 +92,7 @@ export function PeekRowEditor({
         </div>
       )}
       <div className="min-w-0 flex-1 overflow-y-auto px-6 py-5 sm:px-8">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-foreground">
-          {row.title}
-        </h1>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-fg">{row.title}</h1>
         {propertiesSection}
         {statusNode}
       </div>
@@ -102,14 +100,14 @@ export function PeekRowEditor({
   )
 
   if (error) {
-    return placeholderShell(<p className="mt-3 text-xs text-destructive">{error}</p>)
+    return placeholderShell(<p className="mt-3 text-xs text-danger">{error}</p>)
   }
   if (!mountReady) {
     return placeholderShell(null)
   }
   if (!document) {
     return placeholderShell(
-      <p className="mt-3 text-xs text-muted-foreground">{t("databasePeek.loading")}</p>,
+      <p className="mt-3 text-xs text-fg-muted">{t("databasePeek.loading")}</p>,
     )
   }
 
@@ -124,7 +122,7 @@ export function PeekRowEditor({
     >
       <React.Suspense
         fallback={placeholderShell(
-          <p className="mt-3 text-xs text-muted-foreground">{t("databasePeek.loading")}</p>,
+          <p className="mt-3 text-xs text-fg-muted">{t("databasePeek.loading")}</p>,
         )}
       >
         <PeekDocumentEditor

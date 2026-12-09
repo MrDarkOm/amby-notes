@@ -23,7 +23,7 @@ function ScrollArea({
     >
       <MotionScrollAreaViewport
         data-slot="scroll-area-viewport"
-        className="focus-visible:ring-ring/50 size-full rounded-[inherit] outline-hidden focus-visible:ring-1 focus-visible:outline-1"
+        className="focus-visible:ring-focus/50 size-full rounded-[inherit] outline-hidden focus-visible:ring-1 focus-visible:outline-1"
         transition={motionTransitions.fast}
       >
         {children}
@@ -54,7 +54,7 @@ function ScrollBar({
     >
       <ScrollAreaPrimitive.ScrollAreaThumb
         data-slot="scroll-area-thumb"
-        className="bg-border relative flex-1 rounded-full"
+        className="bg-line relative flex-1 rounded-full"
       />
     </MotionScrollAreaScrollbar>
   )

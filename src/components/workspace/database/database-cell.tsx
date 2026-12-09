@@ -234,7 +234,7 @@ export function DatabaseCell({
             {!wrap && selected.length > MAX_VISIBLE_RELATIONS && (
               <button
                 type="button"
-                className="rounded bg-muted/60 px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                className="rounded bg-surface-sunken/60 px-1.5 py-0.5 text-[11px] text-fg-muted hover:text-fg"
                 onClick={(event) => {
                   event.stopPropagation()
                   setRelationPickerOpen(true)
@@ -249,7 +249,7 @@ export function DatabaseCell({
             {!pending && (maxItems !== 1 || selected.length === 0) && (
               <button
                 type="button"
-                className="inline-flex items-center justify-center size-5 rounded text-muted-foreground hover:text-foreground hover:bg-accent/60 shrink-0"
+                className="inline-flex items-center justify-center size-5 rounded text-fg-muted hover:text-fg hover:bg-surface-hover/60 shrink-0"
                 onClick={(e) => {
                   e.stopPropagation()
                   setRelationPickerOpen(true)
@@ -263,7 +263,7 @@ export function DatabaseCell({
             {selected.length === 0 && (
               <button
                 type="button"
-                className="text-xs text-muted-foreground hover:text-foreground italic cursor-pointer"
+                className="text-xs text-fg-muted hover:text-fg italic cursor-pointer"
                 onClick={() => setRelationPickerOpen(true)}
               >
                 —
@@ -287,7 +287,7 @@ export function DatabaseCell({
           failed
             ? noticeTextClass("warning")
             : text === null
-              ? "italic text-muted-foreground"
+              ? "italic text-fg-muted"
               : "tabular-nums",
         )}
         title={failed ? computedError : undefined}
@@ -304,7 +304,7 @@ export function DatabaseCell({
   if (!supported) {
     return (
       <div
-        className="flex h-full items-center justify-start truncate px-1 text-left text-sm text-muted-foreground"
+        className="flex h-full items-center justify-start truncate px-1 text-left text-sm text-fg-muted"
         title={property.propertyType}
       >
         —
@@ -328,9 +328,9 @@ export function DatabaseCell({
           title={error ?? undefined}
           rows={compact ? 1 : 2}
           className={cn(
-            "min-w-0 w-full cursor-pointer resize-none bg-transparent text-left outline-hidden placeholder:text-muted-foreground/45 focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
+            "min-w-0 w-full cursor-pointer resize-none bg-transparent text-left outline-hidden placeholder:text-fg-muted/45 focus:cursor-text focus:bg-surface-hover/30 disabled:cursor-default disabled:opacity-60",
             compact
-              ? "min-h-7 overflow-hidden rounded-md px-1.5 py-1 text-[13px] leading-5 whitespace-pre-wrap wrap-break-word hover:bg-accent/40"
+              ? "min-h-7 overflow-hidden rounded-md px-1.5 py-1 text-[13px] leading-5 whitespace-pre-wrap wrap-break-word hover:bg-surface-hover/40"
               : "h-full px-2 py-2 text-sm leading-5",
             error && noticeTextClass("warning"),
           )}
@@ -367,8 +367,10 @@ export function DatabaseCell({
         placeholder={placeholder}
         title={error ?? undefined}
         className={cn(
-          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left outline-hidden placeholder:text-muted-foreground/45 focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
-          compact ? "h-7 px-1.5 text-[13px] hover:bg-accent/40" : "h-full min-h-8 px-2 text-sm",
+          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left outline-hidden placeholder:text-fg-muted/45 focus:cursor-text focus:bg-surface-hover/30 disabled:cursor-default disabled:opacity-60",
+          compact
+            ? "h-7 px-1.5 text-[13px] hover:bg-surface-hover/40"
+            : "h-full min-h-8 px-2 text-sm",
           error && noticeTextClass("warning"),
         )}
         onClick={stopRowSelection}

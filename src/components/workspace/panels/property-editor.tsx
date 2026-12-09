@@ -135,7 +135,7 @@ export function PropertyEditor({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-sm gap-3 border-border bg-popover p-4 text-foreground"
+        className="max-w-sm gap-3 border-line bg-surface-overlay p-4 text-fg"
         onOpenAutoFocus={(event) => {
           // A new property starts in its name: the button stays off until there is one.
           if (!draft.id) {
@@ -154,7 +154,7 @@ export function PropertyEditor({
               <button
                 ref={emojiRef}
                 type="button"
-                className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border text-base hover:bg-accent cursor-pointer"
+                className="flex size-9 shrink-0 items-center justify-center rounded-md border border-line text-base hover:bg-surface-hover cursor-pointer"
                 title={t("infoPanel.propertyIcon")}
               >
                 <IconValue
@@ -169,7 +169,7 @@ export function PropertyEditor({
               side="bottom"
               sideOffset={4}
               collisionPadding={16}
-              className="z-50 w-auto p-2 border-border bg-popover text-popover-foreground shadow-lg rounded-xl"
+              className="z-50 w-auto p-2 border-line bg-surface-overlay text-fg shadow-lg rounded-xl"
               onCloseAutoFocus={(event) => event.preventDefault()}
             >
               <EmojiPickerPanel
@@ -196,9 +196,9 @@ export function PropertyEditor({
           />
         </div>
         {!draft.name.trim() && (
-          <p className="-mt-1 text-xs text-muted-foreground">{t("infoPanel.nameRequired")}</p>
+          <p className="-mt-1 text-xs text-fg-muted">{t("infoPanel.nameRequired")}</p>
         )}
-        <label className="grid gap-1 text-[10px] text-muted-foreground">
+        <label className="grid gap-1 text-[10px] text-fg-muted">
           {t("infoPanel.propertyType")}
           <AmbySelect
             value={draft.propertyType}
@@ -224,14 +224,14 @@ export function PropertyEditor({
           />
         )}
         {!hasOptions(draft.propertyType) && (
-          <label className="grid gap-1 text-[10px] text-muted-foreground">
+          <label className="grid gap-1 text-[10px] text-fg-muted">
             {t("infoPanel.propertyValue")}
             {draft.propertyType === "checkbox" ? (
               <button
                 type="button"
                 role="checkbox"
                 aria-checked={draft.value === "true"}
-                className="flex h-9 items-center justify-between rounded-md border border-border px-3 text-xs text-foreground"
+                className="flex h-9 items-center justify-between rounded-md border border-line px-3 text-xs text-fg"
                 onClick={() =>
                   setDraft((value) => ({
                     ...value,
@@ -265,39 +265,39 @@ export function PropertyEditor({
           </label>
         )}
         {databaseContext && !draft.id && (
-          <div className="rounded-lg border border-border bg-accent/30 p-2.5 space-y-2">
-            <div className="text-xs font-medium text-foreground">
+          <div className="rounded-lg border border-line bg-surface-hover/30 p-2.5 space-y-2">
+            <div className="text-xs font-medium text-fg">
               {t("infoPanel.addToDatabaseQuestion")}
             </div>
             <div className="flex flex-col gap-2 text-xs">
-              <label className="flex items-start gap-2 cursor-pointer text-foreground">
+              <label className="flex items-start gap-2 cursor-pointer text-fg">
                 <input
                   type="radio"
                   name="addToDatabase"
                   checked={addToDatabase}
                   onChange={() => setAddToDatabase(true)}
-                  className="mt-0.5 size-3.5 text-primary"
+                  className="mt-0.5 size-3.5 text-accent"
                 />
                 <span className="leading-tight">
                   <span className="font-medium">{t("infoPanel.forEntireDatabase")}</span>
-                  <span className="block text-[10px] text-muted-foreground mt-0.5">
+                  <span className="block text-[10px] text-fg-muted mt-0.5">
                     {t("infoPanel.forEntireDatabaseDesc", {
                       database: databaseContext.name || databaseContext.databaseId,
                     })}
                   </span>
                 </span>
               </label>
-              <label className="flex items-start gap-2 cursor-pointer text-foreground">
+              <label className="flex items-start gap-2 cursor-pointer text-fg">
                 <input
                   type="radio"
                   name="addToDatabase"
                   checked={!addToDatabase}
                   onChange={() => setAddToDatabase(false)}
-                  className="mt-0.5 size-3.5 text-primary"
+                  className="mt-0.5 size-3.5 text-accent"
                 />
                 <span className="leading-tight">
                   <span className="font-medium">{t("infoPanel.onlyForThisNote")}</span>
-                  <span className="block text-[10px] text-muted-foreground mt-0.5">
+                  <span className="block text-[10px] text-fg-muted mt-0.5">
                     {t("infoPanel.onlyForThisNoteDesc")}
                   </span>
                 </span>
@@ -305,11 +305,11 @@ export function PropertyEditor({
             </div>
           </div>
         )}
-        <div className="flex items-center justify-between border-t border-border pt-3">
+        <div className="flex items-center justify-between border-t border-line pt-3">
           {draft.id ? (
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 text-xs text-destructive"
+              className="inline-flex items-center gap-1.5 text-xs text-danger"
               disabled={saving}
               onClick={async () => {
                 const attempt = saveAttempt.current

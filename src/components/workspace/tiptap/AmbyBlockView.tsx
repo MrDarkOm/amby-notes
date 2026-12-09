@@ -92,7 +92,7 @@ function UnsupportedAmbyBlockView() {
   const { t } = useTranslation()
   return (
     <NodeViewWrapper
-      className="amby-db-block my-2 rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground"
+      className="amby-db-block my-2 rounded-lg border border-dashed border-line px-3 py-3 text-xs text-fg-muted"
       contentEditable={false}
     >
       {t("databaseLinkedView.unsupported")}
@@ -181,30 +181,30 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
 
   return (
     <NodeViewWrapper
-      className="amby-db-block my-2 rounded-lg border border-border bg-card"
+      className="amby-db-block my-2 rounded-lg border border-line bg-surface-raised"
       data-block-type={node.attrs.blockType}
     >
       <div contentEditable={false} onKeyDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
+        <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-[11px] uppercase tracking-wider text-fg-muted">
           <Database className="size-3.5" />
           {t("dbBlock.database")}
         </div>
 
         {data === null ? (
-          <div className="px-3 py-4 text-[13px] text-muted-foreground">{t("dbBlock.loading")}</div>
+          <div className="px-3 py-4 text-[13px] text-fg-muted">{t("dbBlock.loading")}</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-[13px] text-foreground">
+            <table className="w-full border-collapse text-[13px] text-fg">
               <thead>
                 <tr>
                   {data.columns.map((col, c) => (
-                    <th key={c} className="border-b border-border p-0 text-left font-medium">
+                    <th key={c} className="border-b border-line p-0 text-left font-medium">
                       <div className="group flex items-center">
                         <input
                           value={col}
                           disabled={!editable}
                           onChange={(e) => setColumn(c, e.target.value)}
-                          className="w-full bg-transparent px-2 py-1.5 text-foreground outline-hidden placeholder:text-muted-foreground"
+                          className="w-full bg-transparent px-2 py-1.5 text-fg outline-hidden placeholder:text-fg-muted"
                           placeholder={t("dbBlock.columnPlaceholder")}
                         />
                         {editable && data.columns.length > 1 && (
@@ -212,7 +212,7 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                             type="button"
                             title={t("dbBlock.deleteColumn")}
                             onClick={() => removeColumn(c)}
-                            className="invisible mr-1 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground group-hover:visible"
+                            className="invisible mr-1 rounded p-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg group-hover:visible"
                           >
                             <X className="size-3" />
                           </button>
@@ -220,13 +220,13 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                       </div>
                     </th>
                   ))}
-                  <th className="w-8 border-b border-border">
+                  <th className="w-8 border-b border-line">
                     {editable && (
                       <button
                         type="button"
                         title={t("dbBlock.addColumn")}
                         onClick={addColumn}
-                        className="flex size-7 items-center justify-center text-muted-foreground hover:text-foreground"
+                        className="flex size-7 items-center justify-center text-fg-muted hover:text-fg"
                       >
                         <Plus className="size-3.5" />
                       </button>
@@ -238,7 +238,7 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                 {data.rows.map((row, r) => (
                   <tr key={r} className="group/row">
                     {row.map((cell, c) => (
-                      <td key={c} className="border-b border-border p-0 align-top">
+                      <td key={c} className="border-b border-line p-0 align-top">
                         <input
                           value={cell}
                           disabled={!editable}
@@ -247,13 +247,13 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                         />
                       </td>
                     ))}
-                    <td className="border-b border-border text-center align-middle">
+                    <td className="border-b border-line text-center align-middle">
                       {editable && (
                         <button
                           type="button"
                           title={t("dbBlock.deleteRow")}
                           onClick={() => removeRow(r)}
-                          className="invisible rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground group-hover/row:visible"
+                          className="invisible rounded p-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg group-hover/row:visible"
                         >
                           <X className="size-3" />
                         </button>
@@ -268,7 +268,7 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
               <button
                 type="button"
                 onClick={addRow}
-                className="flex w-full items-center gap-1.5 px-2 py-1.5 text-[12px] text-muted-foreground hover:bg-card hover:text-foreground"
+                className="flex w-full items-center gap-1.5 px-2 py-1.5 text-[12px] text-fg-muted hover:bg-surface-raised hover:text-fg"
               >
                 <Plus className="size-3.5" />
                 {t("dbBlock.addRow")}

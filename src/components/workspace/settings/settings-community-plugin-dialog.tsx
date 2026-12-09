@@ -211,7 +211,7 @@ export function AddCommunityPluginDialog({
           </TabsList>
 
           <TabsContent value="file" className="space-y-3 pt-2">
-            <p className="text-xs text-muted-foreground">{t("settings.plugins.fileHint")}</p>
+            <p className="text-xs text-fg-muted">{t("settings.plugins.fileHint")}</p>
             <div>
               <Button
                 type="button"
@@ -225,27 +225,25 @@ export function AddCommunityPluginDialog({
               </Button>
             </div>
             {filePreview && pickedPath && (
-              <div className="space-y-1 rounded-lg border border-border p-3">
+              <div className="space-y-1 rounded-lg border border-line p-3">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-medium">{filePreview.name}</p>
                   {filePreview.trust === "community" && (
-                    <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-[10px] font-medium text-fg-muted">
                       {t("settings.plugins.thirdPartyBadge")}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-fg-muted">
                   {t("settings.plugins.storeMetadata", {
                     author: filePreview.author,
                     version: filePreview.version,
                   })}
                 </p>
                 {filePreview.description && (
-                  <p className="text-xs text-muted-foreground">{filePreview.description}</p>
+                  <p className="text-xs text-fg-muted">{filePreview.description}</p>
                 )}
-                <p className="truncate text-[11px] text-muted-foreground">
-                  {fileBasename(pickedPath)}
-                </p>
+                <p className="truncate text-[11px] text-fg-muted">{fileBasename(pickedPath)}</p>
               </div>
             )}
             {error && <NoticeLine text={error} />}
@@ -282,7 +280,7 @@ export function AddCommunityPluginDialog({
                   }
                 }}
               />
-              <p className="text-xs text-muted-foreground">{t("settings.plugins.githubHint")}</p>
+              <p className="text-xs text-fg-muted">{t("settings.plugins.githubHint")}</p>
             </div>
             {error && <NoticeLine text={error} />}
             <DialogFooter>

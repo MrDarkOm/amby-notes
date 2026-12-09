@@ -32,7 +32,7 @@ export function RelationChip({ view, icon, onOpen, onUnlink, className }: Relati
     <>
       <IconValue
         value={ok ? (icon ?? undefined) : undefined}
-        fallback={<FileText className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
+        fallback={<FileText className="size-3 shrink-0 text-fg-muted" aria-hidden="true" />}
         className="size-3 shrink-0"
       />
       <span className="max-w-[130px] truncate font-medium">{label}</span>
@@ -41,9 +41,9 @@ export function RelationChip({ view, icon, onOpen, onUnlink, className }: Relati
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] max-w-full shrink-0 items-center gap-0.5 rounded-md bg-muted/80 pl-2 text-xs text-foreground",
-        view.status !== "ok" && "italic text-muted-foreground",
-        view.status === "error" && "text-destructive",
+        "inline-flex h-[22px] max-w-full shrink-0 items-center gap-0.5 rounded-md bg-surface-sunken/80 pl-2 text-xs text-fg",
+        view.status !== "ok" && "italic text-fg-muted",
+        view.status === "error" && "text-danger",
         className,
       )}
       title={view.status === "error" ? view.text : label}
@@ -67,7 +67,7 @@ export function RelationChip({ view, icon, onOpen, onUnlink, className }: Relati
       {onUnlink ? (
         <button
           type="button"
-          className="rounded p-1 text-muted-foreground hover:bg-background/80 hover:text-destructive focus-visible:text-destructive focus-visible:outline-hidden"
+          className="rounded p-1 text-fg-muted hover:bg-surface/80 hover:text-danger focus-visible:text-danger focus-visible:outline-hidden"
           aria-label={unlinkLabel}
           title={t("databaseWorkspace.relationRemoveItem")}
           onClick={(event) => {

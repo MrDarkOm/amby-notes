@@ -1,9 +1,9 @@
 /* ── Debug workspace ─────────────────────────────────────────────────────── */
 .amby-debug-dialog {
-  --debug-surface: hsl(var(--card));
-  --debug-line: hsl(var(--border));
-  --debug-muted: hsl(var(--muted-foreground));
-  background: hsl(var(--background));
+  --debug-surface: var(--color-surface-raised);
+  --debug-line: var(--color-line);
+  --debug-muted: var(--color-fg-muted);
+  background: var(--color-surface);
   width: min(94vw, 1020px) !important;
   max-width: 1020px !important;
   height: min(88vh, 850px) !important;
@@ -40,7 +40,7 @@
   gap: 0.25rem;
   justify-content: stretch;
   padding: 0.25rem;
-  background: hsl(var(--background));
+  background: var(--color-surface);
   border: 1px solid var(--debug-line);
 }
 .amby-debug-tab-list [role="tab"] {
@@ -82,18 +82,18 @@
   margin-top: 0.55rem;
   border: 1px solid var(--debug-line);
   border-radius: 0.5rem;
-  background: hsl(var(--card) / 0.45);
+  background: color-mix(in srgb, var(--color-surface-raised) 45%, transparent);
 }
 .amby-debug-disclosure > summary {
   padding: 0.55rem 0.7rem;
-  color: hsl(var(--foreground));
+  color: var(--color-fg);
   cursor: pointer;
   font-size: 11px;
   font-weight: 600;
   list-style-position: inside;
 }
 .amby-debug-disclosure > summary:focus-visible {
-  outline: 1px solid hsl(var(--ring));
+  outline: 1px solid var(--color-focus);
   outline-offset: 2px;
 }
 .amby-debug-disclosure > :not(summary) {
@@ -115,8 +115,8 @@
   background: hsl(142 55% 42% / 0.06);
 }
 .amby-debug-status-banner.is-error {
-  border-color: hsl(var(--destructive) / 0.35);
-  background: hsl(var(--destructive) / 0.06);
+  border-color: color-mix(in srgb, var(--color-danger) 35%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 6%, transparent);
 }
 .amby-debug-action-card {
   padding: 1rem 1.15rem;
@@ -125,7 +125,7 @@
   background: var(--debug-surface);
 }
 .amby-debug-action-card:hover {
-  border-color: hsl(var(--primary) / 0.4);
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
 }
 .amby-debug-report-intro {
   margin: 0.3rem 0 0;
@@ -160,11 +160,11 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0.25rem 0.5rem;
-  color: hsl(var(--foreground));
+  color: var(--color-fg);
   font-size: 11px;
 }
 .amby-debug-error-filter input {
-  accent-color: hsl(var(--primary));
+  accent-color: var(--color-accent);
 }
 .amby-debug-advanced-filters {
   display: grid;
@@ -179,8 +179,8 @@
   padding: 0 0.45rem;
   border: 1px solid var(--debug-line);
   border-radius: 0.4rem;
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
+  background: var(--color-surface);
+  color: var(--color-fg);
   font-size: 11px;
 }
 .amby-debug-advanced-filters > label {
@@ -224,7 +224,7 @@
   background: var(--debug-surface);
 }
 .amby-debug-report-steps > li.is-active {
-  border-color: hsl(var(--primary) / 0.6);
+  border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
 }
 .amby-debug-report-steps > li.is-complete {
   border-color: hsl(142 55% 42% / 0.5);
@@ -274,7 +274,7 @@
     font-size: 11px;
   }
   .amby-debug-editor-reasons strong {
-    color: hsl(var(--foreground));
+    color: var(--color-fg);
     font-weight: 600;
   }
 }
@@ -310,8 +310,8 @@
   padding: 0 0.5rem;
   border: 1px solid var(--debug-line);
   border-radius: 0.4rem;
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
+  background: var(--color-surface);
+  color: var(--color-fg);
   font-size: 11px;
 }
 .amby-debug-filters label {
@@ -328,8 +328,8 @@
   margin-bottom: 0.4rem;
   padding: 0.45rem 0.6rem;
   border-radius: 0.4rem;
-  background: hsl(var(--accent));
-  color: hsl(var(--accent-foreground));
+  background: var(--color-surface-hover);
+  color: var(--color-fg);
   font-size: 11px;
 }
 .amby-debug-event-list,
@@ -340,7 +340,7 @@
   overflow: auto;
   border: 1px solid var(--debug-line);
   border-radius: 0.5rem;
-  background: hsl(var(--background));
+  background: var(--color-surface);
 }
 .amby-debug-event {
   border-bottom: 1px solid var(--debug-line);
@@ -359,7 +359,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 0.6rem;
-  color: hsl(var(--foreground));
+  color: var(--color-fg);
   text-align: left;
 }
 .amby-debug-event-head > svg {
@@ -403,7 +403,7 @@
   padding: 0.65rem;
   border: 1px solid var(--debug-line);
   border-radius: 0.4rem;
-  background: hsl(var(--background));
+  background: var(--color-surface);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -420,8 +420,8 @@
   padding: 0.5rem;
   border: 1px solid var(--debug-line);
   border-radius: 0.4rem;
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
+  background: var(--color-surface);
+  color: var(--color-fg);
 }
 .amby-debug-report-preview {
   flex: 1;
@@ -448,7 +448,7 @@
   min-width: 1rem;
   padding: 0 0.2rem;
   border-radius: 9999px;
-  background: hsl(var(--background) / 0.3);
+  background: color-mix(in srgb, var(--color-surface) 30%, transparent);
   text-align: center;
   font-size: 9px;
 }

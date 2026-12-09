@@ -13,7 +13,7 @@
   gap: 12px;
   border-radius: 8px;
   padding: 12px 12px;
-  border-color: var(--callout-border-alpha);
+  border-color: var(--color-editor-callout-line);
   border-width: 1px;
   /* default NOTE — teal */
   background: rgba(20, 184, 166, 0.07);
@@ -35,7 +35,7 @@
 /* Explicit bg override (set via grip palette) takes precedence over callout-type. */
 .amby-callout-node[data-bg="none"] .amby-callout-inner {
   background: transparent;
-  border-color: var(--callout-border-alpha);
+  border-color: var(--color-editor-callout-line);
 }
 .amby-callout-node[data-bg="teal"] .amby-callout-inner {
   background: rgba(20, 184, 166, 0.12);
@@ -96,7 +96,7 @@
 }
 
 .amby-callout-emoji-btn:hover {
-  background: var(--callout-emoji-hover-bg);
+  background: var(--color-editor-callout-emoji-hover);
 }
 
 .amby-callout-content {
@@ -158,7 +158,7 @@
   width: 24px;
   height: 24px;
   border-radius: 4px;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
   cursor: pointer;
   border: none;
   background: transparent;
@@ -170,8 +170,8 @@
 }
 
 .amby-callout-fold-btn:hover {
-  background: var(--callout-emoji-hover-bg);
-  color: hsl(var(--foreground));
+  background: var(--color-editor-callout-emoji-hover);
+  color: var(--color-fg);
   opacity: 1 !important;
 }
 
@@ -231,15 +231,15 @@
   width: 22px;
   height: 22px;
   border-radius: 4px;
-  color: var(--block-handle-fg);
+  color: var(--color-editor-handle-fg);
   background: transparent;
   border: none;
   padding: 0;
 }
 
 .amby-block-handle-btn:hover {
-  background: var(--block-handle-hover-bg) !important;
-  color: var(--block-handle-hover-fg) !important;
+  background: var(--color-editor-handle-hover-bg) !important;
+  color: var(--color-editor-handle-hover-fg) !important;
 }
 
 .amby-block-handle-grip {
@@ -255,25 +255,25 @@
 .amby-block-drop-indicator {
   position: fixed;
   height: 2px;
-  background: var(--drop-indicator-color);
+  background: var(--color-editor-drop-line);
   border-radius: 2px;
   pointer-events: none;
   z-index: 9998;
-  box-shadow: 0 0 6px var(--drop-indicator-shadow);
+  box-shadow: 0 0 6px var(--shadow-drop-indicator);
 }
 
 .amby-block-drop-indicator--column {
   border-radius: 3px;
   box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--drop-indicator-color) 18%, transparent),
-    0 0 8px var(--drop-indicator-shadow);
+    0 0 0 3px color-mix(in srgb, var(--color-editor-drop-line) 18%, transparent),
+    0 0 8px var(--shadow-drop-indicator);
 }
 
 .amby-block-drop-indicator--cross-column {
   border-radius: 999px;
   box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--drop-indicator-color) 20%, transparent),
-    0 0 10px var(--drop-indicator-shadow);
+    0 0 0 3px color-mix(in srgb, var(--color-editor-drop-line) 20%, transparent),
+    0 0 10px var(--shadow-drop-indicator);
 }
 
 /* Editable Markdown columns. The source remains linear Markdown separated by
@@ -324,7 +324,7 @@
 
 .amby-tiptap .ProseMirror .amby-column.is-resizing-before > .amby-column-content,
 .amby-tiptap .ProseMirror .amby-column.is-resizing-after > .amby-column-content {
-  background: color-mix(in srgb, var(--drop-indicator-color) 8%, transparent);
+  background: color-mix(in srgb, var(--color-editor-drop-line) 8%, transparent);
 }
 
 .amby-tiptap .ProseMirror .amby-column + .amby-column::before {
@@ -344,14 +344,14 @@
 /* With the pointer on the divider: a grey strip as tall as the tallest column shows where to grab. */
 .amby-tiptap .ProseMirror .amby-column.is-resize-edge::before {
   width: 2px;
-  background: hsl(var(--foreground) / 0.22);
+  background: color-mix(in srgb, var(--color-fg) 22%, transparent);
 }
 
 /* While the border is being dragged the strip takes the accent colour. */
 .amby-tiptap .ProseMirror .amby-column-set.is-resizing .amby-column::before {
   width: 2px;
-  background: var(--drop-indicator-color);
-  box-shadow: 0 0 7px var(--drop-indicator-shadow);
+  background: var(--color-editor-drop-line);
+  box-shadow: 0 0 7px var(--shadow-drop-indicator);
 }
 
 body.amby-resizing-columns,
@@ -365,11 +365,11 @@ body.amby-resizing-columns * {
   z-index: 10010;
   transform: translateX(-50%);
   padding: 4px 8px;
-  border: 1px solid var(--menu-border);
+  border: 1px solid var(--color-menu-line);
   border-radius: 6px;
   color: var(--menu-fg);
-  background: var(--menu-bg);
-  box-shadow: var(--menu-shadow);
+  background: var(--color-menu-bg);
+  box-shadow: var(--shadow-menu);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -382,10 +382,10 @@ body.amby-resizing-columns * {
   width: 3px;
   transform: translateX(-50%);
   border-radius: 999px;
-  background: var(--drop-indicator-color);
+  background: var(--color-editor-drop-line);
   box-shadow:
-    0 0 0 4px color-mix(in srgb, var(--drop-indicator-color) 14%, transparent),
-    0 0 12px var(--drop-indicator-shadow);
+    0 0 0 4px color-mix(in srgb, var(--color-editor-drop-line) 14%, transparent),
+    0 0 12px var(--shadow-drop-indicator);
   pointer-events: none;
 }
 
@@ -404,8 +404,8 @@ body.amby-resizing-columns * {
 .amby-block-drag-ghost {
   position: relative;
   opacity: 0.92;
-  background: var(--editor-bg);
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  background: var(--color-editor-bg);
+  border: 1px solid color-mix(in srgb, var(--color-line) 72%, transparent);
   box-shadow:
     0 14px 36px rgba(15, 23, 42, 0.18),
     0 3px 10px rgba(15, 23, 42, 0.1);

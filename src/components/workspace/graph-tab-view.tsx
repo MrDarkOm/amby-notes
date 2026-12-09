@@ -4,6 +4,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { animate, type AnimationPlaybackControls } from "motion/react"
 import { LocateFixed, Network, RefreshCw, Settings2 } from "lucide-react"
+import { userColorStyle } from "@/themes/user-color-style"
 import {
   forceCenter,
   forceCollide,
@@ -1057,9 +1058,9 @@ export function GraphTabView({
     return (
       <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-transparent">
         <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center">
-          <Network className="size-12 text-muted-foreground" />
-          <p className="text-[14px] text-muted-foreground">{t("graph.noLinks")}</p>
-          <p className="text-[12px] text-muted-foreground">{t("graph.noLinksHint")}</p>
+          <Network className="size-12 text-fg-muted" />
+          <p className="text-[14px] text-fg-muted">{t("graph.noLinks")}</p>
+          <p className="text-[12px] text-fg-muted">{t("graph.noLinksHint")}</p>
         </div>
         {header}
       </div>
@@ -1141,8 +1142,8 @@ export function GraphTabView({
                   cx={0}
                   cy={0}
                   r={r}
-                  className={selected ? "fill-primary" : color ? undefined : NODE_CLASS[node.kind]}
-                  style={color ? { fill: color } : undefined}
+                  className={selected ? "fill-accent" : color ? undefined : NODE_CLASS[node.kind]}
+                  style={color ? userColorStyle({ fill: color }) : undefined}
                 />
               </g>
             )
@@ -1177,7 +1178,7 @@ export function GraphTabView({
       </svg>
 
       {simNodes.length === 0 ? (
-        <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[13px] text-muted-foreground">
+        <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[13px] text-fg-muted">
           {t("graph.nothingMatches")}
         </p>
       ) : null}
@@ -1247,8 +1248,8 @@ function TopButton({
       onClick={onClick}
       className={
         active
-          ? "flex size-7 items-center justify-center rounded-md bg-accent text-foreground"
-          : "flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          ? "flex size-7 items-center justify-center rounded-md bg-surface-hover text-fg"
+          : "flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"
       }
     >
       {children}

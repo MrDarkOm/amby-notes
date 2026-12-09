@@ -4,6 +4,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Check, CloudCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { userColorStyle } from "@/themes/user-color-style"
 import { cn } from "@/lib/utils"
 import { SUPPORTED_LANGUAGES } from "@/lib/i18n"
 import { BUILTIN_THEME_FAMILIES, type ThemeModePreference } from "@/lib/themes"
@@ -51,10 +52,10 @@ function themeFor(family: FamilyId, mode: ThemeModePreference): string {
 
 const choiceClass = (selected: boolean) =>
   cn(
-    "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+    "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-focus",
     selected
-      ? "border-primary bg-primary/5 font-medium text-foreground ring-1 ring-primary"
-      : "border-border bg-card text-foreground hover:bg-accent/40",
+      ? "border-accent bg-accent/5 font-medium text-fg ring-1 ring-accent"
+      : "border-line bg-surface-raised text-fg hover:bg-surface-hover/40",
   )
 
 /**
@@ -106,26 +107,29 @@ export function WelcomeWizard() {
   const familyDef = BUILTIN_THEME_FAMILIES.find((item) => item.id === family)
 
   return (
-    <div className="flex h-screen flex-col bg-background">
+    <div className="flex h-screen flex-col bg-surface">
       <EmptyStateHeader />
       <div className="amby-startup-content">
         <main aria-labelledby="welcome-step-title" className="amby-startup-panel gap-4">
           <header className="flex flex-col gap-1.5">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-fg-muted">
               {t("welcome.title")} ·{" "}
               {t("welcome.stepOf", { current: index + 1, total: STEPS.length })}
             </p>
-            <h1 id="welcome-step-title" className="text-xl font-semibold text-foreground">
+            <h1 id="welcome-step-title" className="text-xl font-semibold text-fg">
               {t(`welcome.${step}.title`)}
             </h1>
-            <p className="text-sm leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed text-fg-muted">
               {t(`welcome.${step}.description`)}
             </p>
             <div className="mt-2 flex gap-1.5" aria-hidden>
               {STEPS.map((item, i) => (
                 <span
                   key={item}
-                  className={cn("h-1 flex-1 rounded-full", i <= index ? "bg-primary" : "bg-muted")}
+                  className={cn(
+                    "h-1 flex-1 rounded-full",
+                    i <= index ? "bg-accent" : "bg-surface-sunken",
+                  )}
                 />
               ))}
             </div>
@@ -146,13 +150,13 @@ export function WelcomeWizard() {
                       onClick={() => void setPrefs({ language: item.code })}
                       className={choiceClass(selected)}
                     >
-                      {selected && <Check className="size-4 text-primary" aria-hidden />}
+                      {selected && <Check className="size-4 text-accent" aria-hidden />}
                       {item.nativeName}
                     </button>
                   )
                 })}
               </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
+              <p className="text-xs leading-relaxed text-fg-muted">
                 {t("welcome.language.skipHint")}
               </p>
             </div>
@@ -163,7 +167,7 @@ export function WelcomeWizard() {
           {step === "appearance" && (
             <div className="flex flex-col gap-5">
               <fieldset className="flex flex-col gap-2">
-                <legend className="mb-2 text-[12px] font-medium text-foreground">
+                <legend className="mb-2 text-[12px] font-medium text-fg">
                   {t("welcome.appearance.theme")}
                 </legend>
                 <div role="radiogroup" className="grid grid-cols-3 gap-2">
@@ -182,7 +186,7 @@ export function WelcomeWizard() {
                 </div>
               </fieldset>
               <fieldset className="flex flex-col gap-2">
-                <legend className="mb-2 text-[12px] font-medium text-foreground">
+                <legend className="mb-2 text-[12px] font-medium text-fg">
                   {t("welcome.appearance.mode")}
                 </legend>
                 <div role="radiogroup" className="grid grid-cols-3 gap-2">
@@ -201,7 +205,7 @@ export function WelcomeWizard() {
                 </div>
               </fieldset>
               <fieldset className="flex flex-col gap-2">
-                <legend className="mb-2 text-[12px] font-medium text-foreground">
+                <legend className="mb-2 text-[12px] font-medium text-fg">
                   {t("welcome.appearance.accent")}
                 </legend>
                 <div role="radiogroup" className="flex flex-wrap items-center gap-2.5">
@@ -217,15 +221,13 @@ export function WelcomeWizard() {
                         aria-label={label}
                         title={label}
                         onClick={() => void setPrefs({ accent })}
-                        style={{ background: ACCENT_HEX[accent] }}
+                        style={userColorStyle({ background: ACCENT_HEX[accent] })}
                         className={cn(
-                          "flex size-8 items-center justify-center rounded-full outline-hidden ring-2 ring-offset-2 ring-offset-card focus-visible:ring-ring",
-                          selected
-                            ? "ring-foreground/80"
-                            : "ring-transparent hover:ring-foreground/30",
+                          "flex size-8 items-center justify-center rounded-full outline-hidden ring-2 ring-offset-2 ring-offset-surface-raised focus-visible:ring-focus",
+                          selected ? "ring-fg/80" : "ring-transparent hover:ring-fg/30",
                         )}
                       >
-                        {selected && <Check className="size-4 text-white" aria-hidden />}
+                        {selected && <Check className="size-4 text-fg-on-accent" aria-hidden />}
                       </button>
                     )
                   })}
@@ -237,13 +239,13 @@ export function WelcomeWizard() {
           {step === "sync" && (
             <div className="flex flex-col gap-3">
               {!syncAvailable ? (
-                <p className="text-sm text-muted-foreground">{t("welcome.sync.unavailable")}</p>
+                <p className="text-sm text-fg-muted">{t("welcome.sync.unavailable")}</p>
               ) : connected ? (
                 <p
                   role="status"
-                  className="flex items-start gap-2 rounded-lg border border-border px-3 py-2 text-sm text-foreground"
+                  className="flex items-start gap-2 rounded-lg border border-line px-3 py-2 text-sm text-fg"
                 >
-                  <CloudCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                  <CloudCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
                   {t("welcome.sync.connected")}
                 </p>
               ) : connecting ? (
@@ -261,9 +263,7 @@ export function WelcomeWizard() {
                 </div>
               ) : (
                 <>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {t("welcome.sync.later")}
-                  </p>
+                  <p className="text-sm leading-relaxed text-fg-muted">{t("welcome.sync.later")}</p>
                   <Button
                     variant="outline"
                     className="self-start"
@@ -276,7 +276,7 @@ export function WelcomeWizard() {
             </div>
           )}
 
-          <footer className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
+          <footer className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
             {step === "language" ? (
               <Button variant="ghost" onClick={skip}>
                 {t("welcome.skip")}

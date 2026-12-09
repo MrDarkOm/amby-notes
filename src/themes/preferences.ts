@@ -26,5 +26,5 @@ export const EDITOR_CONTENT_WIDTH = {
 } as const
 
 export const CODE_EDITOR_THEME = {
-  selectionBackground: "hsl(var(--primary) / 0.22)",
+  selectionBackground: "color-mix(in srgb, var(--color-accent) 22%, transparent)",
 } as const

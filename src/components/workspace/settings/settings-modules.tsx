@@ -153,7 +153,7 @@ export function HistorySettings() {
 
   return (
     <div className="space-y-4">
-      <div className="divide-y divide-border rounded-lg border border-border">
+      <div className="divide-y divide-line rounded-lg border border-line">
         <Row label={t("settings.history.enabled")} hint={t("settings.history.enabledHint")}>
           <Switch
             checked={enabled}
@@ -188,7 +188,7 @@ export function HistorySettings() {
               localStorage.setItem("amby:history-max-copies", String(value))
               void persistSettings({ maxCopies: value })
             }}
-            className="h-8 w-24 rounded-md border border-border bg-card px-2 text-right text-[13px]"
+            className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-[13px]"
           />
         </Row>
         <Row label={t("settings.history.maxAgeDays")} hint={t("settings.history.maxAgeDaysHint")}>
@@ -203,7 +203,7 @@ export function HistorySettings() {
               setMaxAgeDays(value)
               void persistSettings({ maxAgeDays: value })
             }}
-            className="h-8 w-24 rounded-md border border-border bg-card px-2 text-right text-[13px]"
+            className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-[13px]"
           />
         </Row>
         <Row label={t("settings.history.clear")}>
@@ -227,7 +227,7 @@ export function HistorySettings() {
         </Row>
       </div>
       {notice ? (
-        <div className="rounded-md bg-muted/50 px-3 py-2 text-[12px] text-muted-foreground">
+        <div className="rounded-md bg-surface-sunken/50 px-3 py-2 text-[12px] text-fg-muted">
           {notice}
         </div>
       ) : null}
@@ -241,7 +241,7 @@ export function FavoritesSettings() {
   const panel = useSettingsStore((s) => s.prefs.favoritesPanel)
   const setPrefs = useSettingsStore((s) => s.setPrefs)
   return (
-    <div className="divide-y divide-border rounded-lg border border-border">
+    <div className="divide-y divide-line rounded-lg border border-line">
       <Row label={t("favoritesPlacement.inTree")} hint={t("favoritesPlacement.inTreeHint")}>
         <Switch
           checked={inTree}
@@ -635,7 +635,7 @@ export function ModulesTab({
       <ModuleSettingsLayout
         controls={
           <>
-            <div className="mb-1 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            <div className="mb-1 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
               {t("settings.modules.presetsTitle")}
             </div>
             <div className="mb-3 flex items-center gap-1 px-1">
@@ -685,7 +685,7 @@ export function ModulesTab({
                       setRenamePresetName(activeCustomPreset.label || "")
                       setRenameModalOpen(true)
                     }}
-                    className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                    className="rounded p-1.5 text-fg-muted hover:bg-surface-hover hover:text-fg"
                     title={t("settings.modules.renamePreset")}
                     aria-label={t("settings.modules.renamePreset")}
                   >
@@ -698,7 +698,7 @@ export function ModulesTab({
                         setPresetToDelete(activeCustomPreset)
                         setDeleteModalOpen(true)
                       }}
-                      className="rounded p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      className="rounded p-1.5 text-fg-muted hover:bg-danger/10 hover:text-danger"
                       title={t("settings.modules.deletePreset")}
                       aria-label={t("settings.modules.deletePreset")}
                     >
@@ -709,12 +709,12 @@ export function ModulesTab({
               )}
             </div>
             {activeCustomPreset && activePresetMissingPlugins.length > 0 && (
-              <div className="mb-3 space-y-1.5 rounded-md border border-border bg-muted/20 px-2 py-2">
+              <div className="mb-3 space-y-1.5 rounded-md border border-line bg-surface-sunken/20 px-2 py-2">
                 {activePresetMissingPlugins.map((plugin) => (
                   <div key={plugin.id} className="flex items-center justify-between gap-2 text-xs">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-foreground">{t(plugin.labelKey)}</p>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="truncate font-medium text-fg">{t(plugin.labelKey)}</p>
+                      <p className="text-[11px] text-fg-muted">
                         {t("settings.plugins.needsDownload")}
                       </p>
                     </div>
@@ -736,7 +736,7 @@ export function ModulesTab({
                 ))}
               </div>
             )}
-            <div className="mb-1 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            <div className="mb-1 px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
               {t("settings.modules.catalogue")}
             </div>
           </>
@@ -769,7 +769,7 @@ export function ModulesTab({
                 description={t("settings.modules.disabledDescription")}
               />
             ) : selected.id === "links" && graphModule ? (
-              <div className="divide-y divide-border rounded-lg border border-border">
+              <div className="divide-y divide-line rounded-lg border border-line">
                 <Row label={t(graphModule.labelKey)} hint={t(graphModule.descriptionKey)}>
                   <Switch
                     checked={activeModules.some((id) => toShortModuleId(id) === "graph")}
@@ -805,12 +805,12 @@ export function ModulesTab({
 
       {/* Dialog 1: Create Custom Preset */}
       <Dialog open={createPresetModalOpen} onOpenChange={setCreatePresetModalOpen}>
-        <DialogContent className="max-w-md border-border bg-card p-5">
+        <DialogContent className="max-w-md border-line bg-surface-raised p-5">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold">
               {t("settings.modules.createPreset")}
             </DialogTitle>
-            <DialogDescription className="mt-1.5 text-xs text-muted-foreground">
+            <DialogDescription className="mt-1.5 text-xs text-fg-muted">
               {t("settings.modules.newPresetPrompt")}
             </DialogDescription>
           </DialogHeader>
@@ -820,13 +820,13 @@ export function ModulesTab({
               value={newPresetName}
               onChange={(e) => setNewPresetName(e.target.value)}
               placeholder={t("settings.modules.newPresetDefaultName")}
-              className="h-8 w-full rounded-md border border-border bg-card px-2.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-hidden focus:ring-1 focus:ring-ring"
+              className="h-8 w-full rounded-md border border-line bg-surface-raised px-2.5 text-xs text-fg placeholder:text-fg-muted/60 focus:outline-hidden focus:ring-1 focus:ring-focus"
               autoFocus
               onKeyDown={(e) => {
                 if (isEnterKey(e)) void handleCreateNewPreset()
               }}
             />
-            <label className="mt-3 block text-xs text-muted-foreground">
+            <label className="mt-3 block text-xs text-fg-muted">
               {t("settings.modules.newPresetBase")}
               <AmbySelect
                 className="mt-1.5 w-full"
@@ -857,12 +857,12 @@ export function ModulesTab({
 
       {/* Dialog 4: Rename Preset */}
       <Dialog open={renameModalOpen} onOpenChange={setRenameModalOpen}>
-        <DialogContent className="max-w-md border-border bg-card p-5">
+        <DialogContent className="max-w-md border-line bg-surface-raised p-5">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold">
               {t("settings.modules.renamePreset")}
             </DialogTitle>
-            <DialogDescription className="mt-1.5 text-xs text-muted-foreground">
+            <DialogDescription className="mt-1.5 text-xs text-fg-muted">
               {t("settings.modules.renamePresetPrompt")}
             </DialogDescription>
           </DialogHeader>
@@ -871,7 +871,7 @@ export function ModulesTab({
               type="text"
               value={renamePresetName}
               onChange={(e) => setRenamePresetName(e.target.value)}
-              className="h-8 w-full rounded-md border border-border bg-card px-2.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-hidden focus:ring-1 focus:ring-ring"
+              className="h-8 w-full rounded-md border border-line bg-surface-raised px-2.5 text-xs text-fg placeholder:text-fg-muted/60 focus:outline-hidden focus:ring-1 focus:ring-focus"
               autoFocus
               onKeyDown={(e) => {
                 if (isEnterKey(e)) void handleSaveRenamePreset()
@@ -891,12 +891,12 @@ export function ModulesTab({
 
       {/* Dialog 5: Delete Preset Confirm */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="max-w-md border-border bg-card p-5">
+        <DialogContent className="max-w-md border-line bg-surface-raised p-5">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold">
               {t("settings.modules.deletePreset")}
             </DialogTitle>
-            <DialogDescription className="mt-1.5 text-xs text-muted-foreground">
+            <DialogDescription className="mt-1.5 text-xs text-fg-muted">
               {t("settings.modules.deletePresetConfirm", {
                 name: presetToDelete?.label || presetToDelete?.id,
               })}
@@ -918,12 +918,12 @@ export function ModulesTab({
         open={installFlow.missingPresetModalOpen}
         onOpenChange={installFlow.onMissingPresetOpenChange}
       >
-        <DialogContent className="max-w-md border-border bg-card p-5">
+        <DialogContent className="max-w-md border-line bg-surface-raised p-5">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold">
               {t("settings.plugins.presetMissingTitle")}
             </DialogTitle>
-            <DialogDescription className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+            <DialogDescription className="mt-1.5 text-xs leading-relaxed text-fg-muted">
               {t("settings.plugins.presetMissingDescription", {
                 name: installFlow.pendingPresetTarget?.presetLabel ?? "",
               })}
@@ -931,18 +931,18 @@ export function ModulesTab({
           </DialogHeader>
 
           {/* List of missing plugins */}
-          <div className="my-3 max-h-56 space-y-1.5 overflow-y-auto rounded-lg border border-border bg-muted/20 p-2">
+          <div className="my-3 max-h-56 space-y-1.5 overflow-y-auto rounded-lg border border-line bg-surface-sunken/20 p-2">
             {installFlow.pendingPresetTarget?.missingModules.map((mod) => {
               return (
                 <div
                   key={mod.id}
-                  className="flex items-center justify-between gap-2.5 rounded-md border border-border/50 bg-card/60 px-2.5 py-1.5 text-xs"
+                  className="flex items-center justify-between gap-2.5 rounded-md border border-line/50 bg-surface-raised/60 px-2.5 py-1.5 text-xs"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <ModuleSettingsIcon id={mod.id} className="size-4 shrink-0 text-primary" />
-                    <span className="truncate font-medium text-foreground">{t(mod.labelKey)}</span>
+                    <ModuleSettingsIcon id={mod.id} className="size-4 shrink-0 text-accent" />
+                    <span className="truncate font-medium text-fg">{t(mod.labelKey)}</span>
                   </div>
-                  <span className="shrink-0 text-[11px] text-muted-foreground">
+                  <span className="shrink-0 text-[11px] text-fg-muted">
                     {t("settings.plugins.needsDownload")}
                   </span>
                 </div>
@@ -952,7 +952,7 @@ export function ModulesTab({
 
           {/* Install progress if active */}
           {installFlow.isDownloadingMissing && installFlow.downloadProgress && (
-            <div className="flex items-center gap-2 rounded-md bg-primary/10 px-3 py-2 text-xs text-primary">
+            <div className="flex items-center gap-2 rounded-md bg-accent/10 px-3 py-2 text-xs text-accent">
               <Loader2 className="size-4 shrink-0" />
               <span>
                 {t("settings.plugins.presetInstallProgress", {

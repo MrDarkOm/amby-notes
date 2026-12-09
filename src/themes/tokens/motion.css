@@ -1,0 +1,16 @@
+/* Motion durations (easing curves live in @theme in packages/plugin-api/theme.css).
+   Reduced motion collapses all durations to 0ms. */
+
+:root {
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --duration-slow: 260ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+  }
+}

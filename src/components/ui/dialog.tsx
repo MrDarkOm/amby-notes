@@ -168,7 +168,7 @@ function DialogOverlay({
   return (
     <MotionDialogOverlay
       data-slot="dialog-overlay"
-      className={cn("fixed inset-0 z-50 bg-black/50", className)}
+      className={cn("fixed inset-0 z-50 bg-backdrop", className)}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={motionTransitions.enter}
@@ -197,7 +197,7 @@ function DialogContent({
       <MotionDialogContent
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-background p-6 shadow-lg sm:max-w-lg",
+          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-surface p-6 shadow-lg sm:max-w-lg",
           className,
         )}
         initial={{ opacity: 0, scale: 0.95, x: "-50%", y: verticalOffset }}
@@ -223,7 +223,7 @@ function DialogContent({
         {showCloseButton && (
           <MotionDialogClose
             data-slot="dialog-close"
-            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring absolute top-[19px] right-3.5 flex size-7 items-center justify-center rounded-md outline-hidden focus-visible:ring-1 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="text-fg-muted hover:bg-surface-hover hover:text-fg focus-visible:ring-focus absolute top-[19px] right-3.5 flex size-7 items-center justify-center rounded-md outline-hidden focus-visible:ring-1 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
             whileTap={{ scale: 0.92 }}
             transition={motionTransitions.fast}
           >
@@ -273,7 +273,7 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn("text-muted-foreground text-sm", className)}
+      className={cn("text-fg-muted text-sm", className)}
       {...props}
     />
   )

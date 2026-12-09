@@ -228,7 +228,7 @@ export const TreeNode = React.memo(
           onClick={(e) => e.stopPropagation()}
           aria-invalid={hintText ? true : undefined}
           aria-describedby={hintText ? `rename-hint-${item.id}` : undefined}
-          className="w-full min-w-0 bg-transparent p-0 text-[13px] text-foreground outline-hidden selection:bg-primary/25"
+          className="w-full min-w-0 bg-transparent p-0 text-[13px] text-fg outline-hidden selection:bg-accent/25"
         />
         {hintText && (
           <RenameHint
@@ -285,44 +285,44 @@ export const TreeNode = React.memo(
           (noteAvailable || canvasAvailable || databaseAvailable || sketchAvailable)))
 
     const ctxItems = (
-      <ContextMenuContent className="w-60 border-border bg-popover text-foreground">
+      <ContextMenuContent className="w-60 border-line bg-surface-overlay text-fg">
         {isMultiSelection && (
-          <ContextMenuLabel className="text-xs text-muted-foreground">
+          <ContextMenuLabel className="text-xs text-fg-muted">
             {t("tree.selectedCount", { count: contextSelectionIds.length })}
           </ContextMenuLabel>
         )}
         {/* Zone 1: actions affecting the selected file. */}
         {!isMultiSelection && onOpenInNewTab && (
           <ContextMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
             onSelect={() => onOpenInNewTab(item.id)}
           >
-            <SquareArrowOutUpRight className="size-3.5 text-muted-foreground" />
+            <SquareArrowOutUpRight className="size-3.5 text-fg-muted" />
             {t("tree.openInNewTab")}
           </ContextMenuItem>
         )}
         {!isMultiSelection && onOpenSplitRight && (
           <ContextMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
             onSelect={() => onOpenSplitRight(item.id)}
           >
-            <Columns2 className="size-3.5 text-muted-foreground" />
+            <Columns2 className="size-3.5 text-fg-muted" />
             {t("tabs.openToRight")}
           </ContextMenuItem>
         )}
         {!isMultiSelection && item.type !== "folder" && onOpenInNewWindow && (
           <ContextMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
             onSelect={() => onOpenInNewWindow(item.id)}
           >
-            <AppWindow className="size-3.5 text-muted-foreground" />
+            <AppWindow className="size-3.5 text-fg-muted" />
             {t("tree.openInNewWindow")}
           </ContextMenuItem>
         )}
         {!isMultiSelection && (
           <ContextMenuSub>
-            <ContextMenuSubTrigger className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white data-[state=open]:bg-accent">
-              <Smile className="size-3.5 text-muted-foreground" />
+            <ContextMenuSubTrigger className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg data-[state=open]:bg-surface-hover">
+              <Smile className="size-3.5 text-fg-muted" />
               {t("tree.fileAppearance")}
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-0 rounded-[10px] border-0 bg-transparent p-0 shadow-none">
@@ -336,18 +336,18 @@ export const TreeNode = React.memo(
           </ContextMenuSub>
         )}
 
-        {!isMultiSelection && <ContextMenuSeparator className="bg-accent" />}
+        {!isMultiSelection && <ContextMenuSeparator className="bg-surface-hover" />}
 
         {/* Zone 2: nest, attach, bookmark. */}
         {!isMultiSelection && canNest && (
           <ContextMenuSub>
-            <ContextMenuSubTrigger className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white data-[state=open]:bg-accent">
-              <FilePlus className="size-3.5 text-muted-foreground" />
+            <ContextMenuSubTrigger className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg data-[state=open]:bg-surface-hover">
+              <FilePlus className="size-3.5 text-fg-muted" />
               {t("tree.nest")}
             </ContextMenuSubTrigger>
-            <ContextMenuSubContent className="w-52 border-border bg-popover text-foreground">
+            <ContextMenuSubContent className="w-52 border-line bg-surface-overlay text-fg">
               <ContextMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                 onSelect={() => {
                   // Let Radix finish restoring focus after the context menu closes;
                   // otherwise that restore can blur the rename input immediately.
@@ -355,51 +355,51 @@ export const TreeNode = React.memo(
                   window.setTimeout(() => void onNewFile?.(parentId), 80)
                 }}
               >
-                <FileText className="size-3.5 text-muted-foreground" />
+                <FileText className="size-3.5 text-fg-muted" />
                 {t("filesPanel.newNote")}
               </ContextMenuItem>
               {templatesEnabled && (
                 <ContextMenuItem
-                  className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                  className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                   onSelect={() => {
                     const parentPath = item.path
                     window.setTimeout(() => showTemplateDialog(parentPath), 80)
                   }}
                 >
-                  <Files className="size-3.5 text-muted-foreground" />
+                  <Files className="size-3.5 text-fg-muted" />
                   {t("filesPanel.newFromTemplate")}
                 </ContextMenuItem>
               )}
               {sketchEnabled && onNewSketch && (
                 <ContextMenuItem
-                  className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                  className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                   onSelect={() => {
                     const parentId = item.id
                     window.setTimeout(() => void onNewSketch(parentId), 80)
                   }}
                 >
-                  <PenLine className="size-3.5 text-muted-foreground" />
+                  <PenLine className="size-3.5 text-fg-muted" />
                   {t("filesPanel.newSketch")}
                 </ContextMenuItem>
               )}
               {onNewDatabase && (
                 <ContextMenuItem
-                  className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                  className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                   onSelect={() => onNewDatabase(item.id)}
                 >
-                  <Database className="size-3.5 text-muted-foreground" />
+                  <Database className="size-3.5 text-fg-muted" />
                   {t("filesPanel.database")}
                 </ContextMenuItem>
               )}
               {onNewFolder && (
                 <ContextMenuItem
-                  className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                  className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                   onSelect={() => {
                     const parentId = item.id
                     window.setTimeout(() => void onNewFolder(parentId), 80)
                   }}
                 >
-                  <FolderPlus className="size-3.5 text-muted-foreground" />
+                  <FolderPlus className="size-3.5 text-fg-muted" />
                   {t("filesPanel.newFolder")}
                 </ContextMenuItem>
               )}
@@ -408,53 +408,53 @@ export const TreeNode = React.memo(
         )}
         {!isMultiSelection && canAttach && (
           <ContextMenuSub>
-            <ContextMenuSubTrigger className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white data-[state=open]:bg-accent">
-              <Paperclip className="size-3.5 text-muted-foreground" />
+            <ContextMenuSubTrigger className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg data-[state=open]:bg-surface-hover">
+              <Paperclip className="size-3.5 text-fg-muted" />
               {t("tree.attach")}
             </ContextMenuSubTrigger>
-            <ContextMenuSubContent className="w-52 border-border bg-popover text-foreground">
+            <ContextMenuSubContent className="w-52 border-line bg-surface-overlay text-fg">
               {onAttachLayer && noteAvailable && (
                 <ContextMenuItem
-                  className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                  className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                   onSelect={() => setPendingAttach("note")}
                 >
-                  <FileText className="size-3.5 text-muted-foreground" />
+                  <FileText className="size-3.5 text-fg-muted" />
                   {t("tree.attachNote")}
                 </ContextMenuItem>
               )}
               {attachLooseVisual && (
                 <ContextMenuItem
-                  className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                  className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                   onSelect={() => attachLooseVisual(item.id)}
                 >
-                  <FileText className="size-3.5 text-muted-foreground" />
+                  <FileText className="size-3.5 text-fg-muted" />
                   {t("tree.attachToNote")}
                 </ContextMenuItem>
               )}
               {onAttachLayer && canvasAvailable && (
                 <ContextMenuItem
-                  className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                  className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                   onSelect={() => setPendingAttach("canvas")}
                 >
-                  <LayoutGrid className="size-3.5 text-muted-foreground" />
+                  <LayoutGrid className="size-3.5 text-fg-muted" />
                   {t("tree.attachCanvas")}
                 </ContextMenuItem>
               )}
               {onAttachLayer && databaseAvailable && (
                 <ContextMenuItem
-                  className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                  className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                   onSelect={() => setPendingAttach("database")}
                 >
-                  <Database className="size-3.5 text-muted-foreground" />
+                  <Database className="size-3.5 text-fg-muted" />
                   {t("tree.attachDatabase")}
                 </ContextMenuItem>
               )}
               {onAttachLayer && sketchAvailable && (
                 <ContextMenuItem
-                  className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                  className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                   onSelect={() => setPendingAttach("sketch")}
                 >
-                  <PenLine className="size-3.5 text-muted-foreground" />
+                  <PenLine className="size-3.5 text-fg-muted" />
                   {t("tree.attachSketch")}
                 </ContextMenuItem>
               )}
@@ -463,60 +463,60 @@ export const TreeNode = React.memo(
         )}
         {!isMultiSelection && item.type === "folder" && onConvertFolderToNote && (
           <ContextMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
             onSelect={() => onConvertFolderToNote(item.id)}
           >
-            <FileText className="size-3.5 text-muted-foreground" />
+            <FileText className="size-3.5 text-fg-muted" />
             {t("tree.convertToNote")}
           </ContextMenuItem>
         )}
         {!isMultiSelection && onToggleFavorite && (
           <ContextMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
             onSelect={() => onToggleFavorite(item.id)}
           >
             {favorites?.has(item.id) ? (
-              <Star className="size-3.5 fill-current text-primary" />
+              <Star className="size-3.5 fill-current text-accent" />
             ) : (
-              <Star className="size-3.5 text-muted-foreground" />
+              <Star className="size-3.5 text-fg-muted" />
             )}
             {favorites?.has(item.id) ? t("tree.removeBookmark") : t("tree.addBookmark")}
           </ContextMenuItem>
         )}
 
-        {!isMultiSelection && <ContextMenuSeparator className="bg-accent" />}
+        {!isMultiSelection && <ContextMenuSeparator className="bg-surface-hover" />}
 
         {/* Zone 3: filesystem operations. */}
         {!isMultiSelection && onOpenInExplorer && (
           <ContextMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
             onSelect={() => onOpenInExplorer(item.path ?? item.id)}
           >
-            <FolderOpen className="size-3.5 text-muted-foreground" />
+            <FolderOpen className="size-3.5 text-fg-muted" />
             {t("tree.showInExplorer", { place: fileManagerPlace() })}
           </ContextMenuItem>
         )}
         {!isMultiSelection && item.type === "file" && onCloneFile && (
           <ContextMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
             onSelect={() => onCloneFile(item.id)}
           >
-            <Copy className="size-3.5 text-muted-foreground" />
+            <Copy className="size-3.5 text-fg-muted" />
             {t("tree.clone")}
           </ContextMenuItem>
         )}
         {!isMultiSelection && !item.bundleMember && (
           <ContextMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
             onSelect={() => setTimeout(() => onStartEdit(item.id), 80)}
           >
-            <Pencil className="size-3.5 text-muted-foreground" />
+            <Pencil className="size-3.5 text-fg-muted" />
             {t("tree.rename")}
           </ContextMenuItem>
         )}
         {isMultiSelection ? (
           <ContextMenuItem
-            className="flex items-center gap-2 text-[13px] text-destructive focus:bg-destructive/10 focus:text-destructive"
+            className="flex items-center gap-2 text-[13px] text-danger focus:bg-danger/10 focus:text-danger"
             onSelect={() => {
               if (onDeleteMany) onDeleteMany(contextSelectionIds)
               else onDelete?.(item.id)
@@ -528,14 +528,14 @@ export const TreeNode = React.memo(
         ) : (
           <>
             <ContextMenuItem
-              className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+              className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
               onSelect={() => onDelete?.(item.id, "archive")}
             >
-              <Archive className="size-3.5 text-muted-foreground" />
+              <Archive className="size-3.5 text-fg-muted" />
               {t("tree.archive")}
             </ContextMenuItem>
             <ContextMenuItem
-              className="flex items-center gap-2 text-[13px] text-destructive focus:bg-destructive/10 focus:text-destructive"
+              className="flex items-center gap-2 text-[13px] text-danger focus:bg-danger/10 focus:text-danger"
               onSelect={() => onDelete?.(item.id)}
             >
               <Trash2 className="size-3.5" />
@@ -551,10 +551,10 @@ export const TreeNode = React.memo(
               return (
                 <ContextMenuItem
                   key={entry.id}
-                  className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                  className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                   onSelect={() => entry.onSelect(item)}
                 >
-                  {Icon && <Icon className="size-3.5 text-muted-foreground" />}
+                  {Icon && <Icon className="size-3.5 text-fg-muted" />}
                   {entry.label}
                 </ContextMenuItem>
               )
@@ -573,7 +573,7 @@ export const TreeNode = React.memo(
       >
         <DialogContent
           showCloseButton={false}
-          className="w-72 border-border bg-popover p-4 text-foreground sm:max-w-xs"
+          className="w-72 border-line bg-surface-overlay p-4 text-fg sm:max-w-xs"
           onKeyDown={(e) => {
             if (isEnterKey(e)) {
               e.preventDefault()
@@ -596,7 +596,7 @@ export const TreeNode = React.memo(
           <div className="mt-1 flex justify-end gap-2">
             <button
               type="button"
-              className="rounded border border-border px-2.5 py-1 text-xs text-foreground hover:bg-card"
+              className="rounded border border-line px-2.5 py-1 text-xs text-fg hover:bg-surface-raised"
               onClick={() => setPendingAttach(null)}
             >
               {t("tree.cancel")}
@@ -604,7 +604,7 @@ export const TreeNode = React.memo(
             <button
               type="button"
               autoFocus
-              className="rounded bg-foreground px-2.5 py-1 text-xs font-medium text-background hover:bg-foreground/90"
+              className="rounded bg-fg px-2.5 py-1 text-xs font-medium text-surface hover:bg-fg/90"
               onClick={() => {
                 if (pendingAttach) {
                   onAttachLayer?.(item.id, pendingAttach)
@@ -620,21 +620,21 @@ export const TreeNode = React.memo(
     )
 
     const buttonCls = cn(
-      "amby-density-inline-padding-left amby-tree-row flex w-full items-center gap-1.5 rounded pl-0 py-1 pr-[23px] text-left text-[13px] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
+      "amby-density-inline-padding-left amby-tree-row flex w-full items-center gap-1.5 rounded pl-0 py-1 pr-[23px] text-left text-[13px] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus",
       // Hover stays a step lighter than selection, so a hovered row never reads as selected.
-      isSelected ? "bg-accent" : "hover:bg-accent/60",
+      isSelected ? "bg-surface-hover" : "hover:bg-surface-hover/60",
       isEditing &&
-        "relative bg-background outline-solid outline-1 -outline-offset-1 outline-primary/60 hover:bg-background",
+        "relative bg-surface outline-solid outline-1 -outline-offset-1 outline-accent/60 hover:bg-surface",
       isDragSource && "opacity-40",
     )
     const selectedAttr = isSelected ? { "data-tree-selected": "true" } : {}
-    const mainIconClassName = "amby-tree-main-icon text-muted-foreground"
+    const mainIconClassName = "amby-tree-main-icon text-fg-muted"
     const folderIconNode = hasChildren ? (
       <span className="amby-tree-folder-icon relative inline-flex size-4 shrink-0 items-center justify-center">
         <TreeItemIcon item={item} className={mainIconClassName} />
         <button
           type="button"
-          className="amby-tree-folder-toggle absolute inset-0 z-10 flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+          className="amby-tree-folder-toggle absolute inset-0 z-10 flex size-4 items-center justify-center rounded-sm text-fg-muted hover:text-fg focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
           aria-label={isOpen ? t("tree.collapse") : t("tree.expand")}
           title={isOpen ? t("tree.collapse") : t("tree.expand")}
           onPointerDown={(event) => event.stopPropagation()}
@@ -660,7 +660,7 @@ export const TreeNode = React.memo(
             data-tree-reorder-target={item.id}
             data-tree-reorder-target-path={item.path}
             data-tree-move-target={canReceiveMove ? item.id : undefined}
-            className={cn(isDragTarget && "rounded bg-accent ring-1 ring-inset ring-ring")}
+            className={cn(isDragTarget && "rounded bg-surface-hover ring-1 ring-inset ring-focus")}
           >
             <ContextMenu>
               <ContextMenuTrigger asChild>
@@ -742,7 +742,9 @@ export const TreeNode = React.memo(
               data-tree-reorder-target={item.id}
               data-tree-reorder-target-path={item.path}
               data-tree-move-target={canReceiveMove ? item.id : undefined}
-              className={cn(isDragTarget && "rounded bg-accent ring-1 ring-inset ring-ring")}
+              className={cn(
+                isDragTarget && "rounded bg-surface-hover ring-1 ring-inset ring-focus",
+              )}
               title={folderContentsTooltip}
               onContextMenu={handleContextMenu}
             >
