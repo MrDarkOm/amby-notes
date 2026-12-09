@@ -16,9 +16,14 @@ export function auditTsx(
   menuRolesOutsideUi: number
 }
 
-export function auditCss(source: string): {
+export function auditCss(
+  source: string,
+  path?: string,
+): {
   customPropertyColors: number
   declarationColors: number
+  selectorColors: number
+  literalDurations: number
   boxShadows: number
 }
 

@@ -115,13 +115,13 @@
 }
 
 .amby-block-row.is-danger {
-  color: #f87171;
+  color: var(--color-editor-menu-danger);
 }
 
 .amby-block-row.is-danger:hover,
 .amby-block-row.is-danger[data-kbd-active="true"] {
-  background: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
+  background: color-mix(in oklab, var(--color-editor-menu-danger-active) 12%, transparent);
+  color: var(--color-editor-menu-danger-active);
 }
 
 .amby-block-row-icon {
@@ -243,7 +243,7 @@
 .amby-block-panel-url-actions button.is-primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #fafafa;
+  color: var(--color-editor-menu-on-accent);
 }
 
 .amby-block-panel-url-actions button.is-primary:hover {
@@ -314,7 +314,7 @@
 .amby-ctx-heading-btn.is-active {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #fafafa;
+  color: var(--color-editor-menu-on-accent);
 }
 
 .amby-ctx-text-input {
@@ -360,7 +360,7 @@
 .amby-ctx-align-btn.is-active {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #fafafa;
+  color: var(--color-editor-menu-on-accent);
 }
 
 /* ── Turn into submenu (right popover) ───────────────────────────────────── */

@@ -43,12 +43,12 @@
 /* ── High-contrast light-theme icon and swatch overrides ──────────────────
    Ensure teal, emerald, green, amber, ginger, and cyan icons and previews
    remain sharp and readable against light surfaces without altering their
-   dark-mode vibrancy. */
+   dark-mode vibrancy. Attribute values match stored icon and swatch IDs. */
 html:not(.dark) [data-amby-icon-color="#eab308"],
 html:not(.dark) [data-amby-icon-color="#f59e0b"],
 html:not(.dark) [data-amby-icon-color="#fbbf24"],
 html:not(.dark) [data-amby-icon-color="#facc15"] {
-  color: #b45309 !important;
+  color: var(--color-marker-amber) !important;
 }
 
 html:not(.dark) span[data-amby-icon-color="#eab308"],
@@ -61,12 +61,12 @@ html:not(.dark) span[data-amby-icon-color="#facc15"],
 html:not(.dark) button[data-amby-icon-color="#facc15"],
 html:not(.dark) [data-amby-color="#f59e0b"].amby-ctx-swatch,
 html:not(.dark) [data-amby-color="#eab308"].amby-ctx-swatch {
-  background: #b45309 !important;
+  background: var(--color-marker-amber) !important;
 }
 
 html:not(.dark) [data-amby-icon-color="#f97316"],
 html:not(.dark) [data-amby-icon-color="#fb923c"] {
-  color: #c2410c !important;
+  color: var(--color-marker-orange) !important;
 }
 
 html:not(.dark) span[data-amby-icon-color="#f97316"],
@@ -74,14 +74,14 @@ html:not(.dark) button[data-amby-icon-color="#f97316"],
 html:not(.dark) span[data-amby-icon-color="#fb923c"],
 html:not(.dark) button[data-amby-icon-color="#fb923c"],
 html:not(.dark) [data-amby-color="#f97316"].amby-ctx-swatch {
-  background: #c2410c !important;
+  background: var(--color-marker-orange) !important;
 }
 
 html:not(.dark) [data-amby-icon-color="#22c55e"],
 html:not(.dark) [data-amby-icon-color="#10b981"],
 html:not(.dark) [data-amby-icon-color="#4ade80"],
 html:not(.dark) [data-amby-icon-color="#34d399"] {
-  color: #15803d !important;
+  color: var(--color-marker-green) !important;
 }
 
 html:not(.dark) span[data-amby-icon-color="#22c55e"],
@@ -94,14 +94,14 @@ html:not(.dark) span[data-amby-icon-color="#34d399"],
 html:not(.dark) button[data-amby-icon-color="#34d399"],
 html:not(.dark) [data-amby-color="#22c55e"].amby-ctx-swatch,
 html:not(.dark) [data-amby-color="#10b981"].amby-ctx-swatch {
-  background: #15803d !important;
+  background: var(--color-marker-green) !important;
 }
 
 html:not(.dark) [data-amby-icon-color="#14b8a6"],
 html:not(.dark) [data-amby-icon-color="#06b6d4"],
 html:not(.dark) [data-amby-icon-color="#2dd4bf"],
 html:not(.dark) [data-amby-icon-color="#22d3ee"] {
-  color: #0e7490 !important;
+  color: var(--color-marker-cyan) !important;
 }
 
 html:not(.dark) span[data-amby-icon-color="#14b8a6"],
@@ -114,19 +114,19 @@ html:not(.dark) span[data-amby-icon-color="#22d3ee"],
 html:not(.dark) button[data-amby-icon-color="#22d3ee"],
 html:not(.dark) [data-amby-color="#14b8a6"].amby-ctx-swatch,
 html:not(.dark) [data-amby-color="#06b6d4"].amby-ctx-swatch {
-  background: #0e7490 !important;
+  background: var(--color-marker-cyan) !important;
 }
 
 html:not(.dark) [data-amby-icon-color="#0ea5e9"],
 html:not(.dark) [data-amby-icon-color="#38bdf8"] {
-  color: #0369a1 !important;
+  color: var(--color-icon-contrast-sky) !important;
 }
 
 html:not(.dark) span[data-amby-icon-color="#0ea5e9"],
 html:not(.dark) button[data-amby-icon-color="#0ea5e9"],
 html:not(.dark) span[data-amby-icon-color="#38bdf8"],
 html:not(.dark) button[data-amby-icon-color="#38bdf8"] {
-  background: #0369a1 !important;
+  background: var(--color-icon-contrast-sky) !important;
 }
 
 .amby-nested-notes-top {

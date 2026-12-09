@@ -111,8 +111,8 @@
   background: var(--debug-surface);
 }
 .amby-debug-status-banner.is-healthy {
-  border-color: hsl(142 55% 42% / 0.35);
-  background: hsl(142 55% 42% / 0.06);
+  border-color: color-mix(in oklab, var(--color-debug-healthy) 35%, transparent);
+  background: color-mix(in oklab, var(--color-debug-healthy) 6%, transparent);
 }
 .amby-debug-status-banner.is-error {
   border-color: color-mix(in srgb, var(--color-danger) 35%, transparent);
@@ -227,7 +227,7 @@
   border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
 }
 .amby-debug-report-steps > li.is-complete {
-  border-color: hsl(142 55% 42% / 0.5);
+  border-color: color-mix(in oklab, var(--color-debug-healthy) 50%, transparent);
 }
 .amby-debug-report-steps strong {
   font-size: 11px;
@@ -348,10 +348,10 @@
   font-size: 11px;
 }
 .amby-debug-event.is-error {
-  border-left: 2px solid #ef4444;
+  border-left: 2px solid var(--color-debug-error);
 }
 .amby-debug-event.is-warn {
-  border-left: 2px solid #f59e0b;
+  border-left: 2px solid var(--color-debug-warning-stripe);
 }
 .amby-debug-event-head {
   display: flex;
@@ -379,17 +379,17 @@
   white-space: nowrap;
 }
 .amby-debug-level {
-  color: #60a5fa;
+  color: var(--color-debug-info);
   text-transform: uppercase;
 }
 .amby-debug-event.is-error .amby-debug-level {
-  color: #f87171;
+  color: var(--color-debug-error-label);
 }
 .amby-debug-event.is-warn .amby-debug-level {
-  color: #fbbf24;
+  color: var(--color-debug-warning-label);
 }
 .amby-debug-repeat {
-  color: #f87171;
+  color: var(--color-debug-error-label);
 }
 .amby-debug-event-details {
   padding: 0.25rem 0.8rem 0.7rem 2rem;
@@ -431,17 +431,17 @@
 }
 .amby-debug-alert {
   padding: 0.45rem 1.25rem;
-  background: hsl(0 72% 45% / 0.12);
-  color: #ef4444;
+  background: color-mix(in oklab, var(--color-debug-error-alert) 12%, transparent);
+  color: var(--color-debug-error);
   font-size: 11px;
 }
 .amby-debug-alert.is-success {
-  background: hsl(142 72% 35% / 0.12);
-  color: #22c55e;
+  background: color-mix(in oklab, var(--color-debug-success-alert) 12%, transparent);
+  color: var(--color-debug-success);
 }
 .amby-debug-settings-error {
   padding: 0.5rem 1rem;
-  color: #ef4444;
+  color: var(--color-debug-error);
   font-size: 11px;
 }
 .amby-debug-indicator-count {

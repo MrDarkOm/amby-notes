@@ -19,7 +19,9 @@ function declarationsOf(source: string, selector: string): string {
   return [...source.matchAll(rule)].map((match) => match[1]).join("\n")
 }
 
-const paletteRoot = declarationsOf(paletteCss, ":root")
+const paletteDefaults = [":root", "@theme static"]
+  .map((selector) => declarationsOf(paletteCss, selector))
+  .join("\n")
 
 function valueOf(block: string, token: string): string | null {
   const found = new RegExp(`${token}\\s*:\\s*([^;]+);`, "u").exec(block)
@@ -31,7 +33,7 @@ function resolveColor(raw: string | null): string | null {
   if (!raw) return null
   const varMatch = /^var\(\s*(--palette-[a-z0-9-]+)(?:\s*,\s*([\s\S]+))?\)$/u.exec(raw.trim())
   if (varMatch) {
-    return valueOf(paletteRoot, varMatch[1]) ?? varMatch[2]?.trim() ?? raw
+    return valueOf(paletteDefaults, varMatch[1]) ?? varMatch[2]?.trim() ?? raw
   }
   return raw.trim()
 }

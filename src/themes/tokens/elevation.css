@@ -1,8 +1,31 @@
 /* Elevation. The scale --shadow-1..4 and the layers --z-* live in
    packages/plugin-api/theme.css; the steps use the same value in both modes (neutral black at
-   low alpha), so only the component shadows below need dark-mode overrides. */
+   low alpha). Component shadows preserve their own edge and inset geometry. */
+
+:root {
+  --shadow-database-frozen-edge: 6px 0 8px -6px
+    color-mix(in oklab, var(--palette-black) 22%, transparent);
+  --shadow-database-peek-side: -6px 0 18px
+    color-mix(in oklab, var(--palette-black) 18%, transparent);
+  --shadow-activity-bar-drop-target: inset 0 0 0 2px
+    color-mix(in oklab, var(--color-activity-bar-drop-target) 50%, transparent);
+  --shadow-activity-button-pressed:
+    inset 0 1px 3px color-mix(in oklab, var(--palette-black) 16%, transparent),
+    inset 0 -1px 0 color-mix(in oklab, var(--palette-white) 34%, transparent);
+  --shadow-editor-wikilink-bevel: 0 1px 0 color-mix(in oklab, var(--palette-white) 5%, transparent)
+    inset;
+  --shadow-editor-image-resizer:
+    0 0 0 1px color-mix(in srgb, var(--color-surface) 30%, transparent),
+    0 1px 4px color-mix(in oklab, var(--palette-black) 25%, transparent);
+  --shadow-editor-image-resizer-active:
+    0 0 0 1px color-mix(in srgb, var(--color-surface) 40%, transparent),
+    0 1px 6px color-mix(in oklab, var(--palette-black) 35%, transparent);
+}
 
 .dark {
+  --shadow-activity-button-pressed:
+    inset 0 1px 2px color-mix(in oklab, var(--palette-black) 38%, transparent),
+    inset 0 0 0 1px color-mix(in oklab, var(--palette-white) 6%, transparent);
   --shadow-editor-surface: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 5px 14px rgba(0, 0, 0, 0.18);
   --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 4px 12px rgba(0, 0, 0, 0.16);
   --shadow-sidebar-overlay-left:

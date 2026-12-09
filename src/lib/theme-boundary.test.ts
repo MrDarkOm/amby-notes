@@ -1,8 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { __unstable__loadDesignSystem } from "@tailwindcss/node"
 import { Scanner } from "@tailwindcss/oxide"
-import postcss from "postcss"
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
 import { designRegressions, runAudit } from "../../scripts/design-audit.mjs"
@@ -47,94 +46,6 @@ const STYLE_COLOR_PROPS = new Set([
   "stroke",
 ])
 
-/**
- * Explicit allowlist of colour literals in non-token theme CSS declarations (`file :: prop: value`).
- * Each group is either data-bound user content, OS-specific window chrome, or an elevation/status
- * literal deferred to Stage 6. Adding any new literal anywhere else fails the guard.
- */
-const ALLOWED_THEME_CSS_COLOR_DECLS = new Set([
-  // Tailwind zero-ring reset
-  "src/themes/base/reset.css :: --tw-ring-shadow: 0 0 #0000",
-
-  // Data-bound light-theme contrast overrides for stored user icon/swatch hex values
-  "src/themes/components/primitives.css :: color: #b45309",
-  "src/themes/components/primitives.css :: background: #b45309",
-  "src/themes/components/primitives.css :: color: #c2410c",
-  "src/themes/components/primitives.css :: background: #c2410c",
-  "src/themes/components/primitives.css :: color: #15803d",
-  "src/themes/components/primitives.css :: background: #15803d",
-  "src/themes/components/primitives.css :: color: #0e7490",
-  "src/themes/components/primitives.css :: background: #0e7490",
-  "src/themes/components/primitives.css :: color: #0369a1",
-  "src/themes/components/primitives.css :: background: #0369a1",
-
-  // Data-bound callout tint colours + drag preview elevation
-  "src/themes/areas/editor-blocks.css :: background: rgba(20, 184, 166, 0.07)",
-  "src/themes/areas/editor-blocks.css :: background: rgba(245, 158, 11, 0.08)",
-  "src/themes/areas/editor-blocks.css :: background: rgba(14, 165, 233, 0.08)",
-  "src/themes/areas/editor-blocks.css :: background: rgba(34, 197, 94, 0.08)",
-  "src/themes/areas/editor-blocks.css :: background: rgba(239, 68, 68, 0.08)",
-  "src/themes/areas/editor-blocks.css :: background: rgba(20, 184, 166, 0.12)",
-  "src/themes/areas/editor-blocks.css :: background: rgba(245, 158, 11, 0.12)",
-  "src/themes/areas/editor-blocks.css :: background: rgba(14, 165, 233, 0.12)",
-  "src/themes/areas/editor-blocks.css :: background: rgba(34, 197, 94, 0.12)",
-  "src/themes/areas/editor-blocks.css :: background: rgba(239, 68, 68, 0.12)",
-  "src/themes/areas/editor-blocks.css :: background: rgba(168, 85, 247, 0.14)",
-  "src/themes/areas/editor-blocks.css :: background: rgba(113, 113, 122, 0.18)",
-
-  // OS window chrome (macOS traffic lights + Windows close button + tab bevels)
-  "src/themes/areas/settings.css :: border: 1px solid rgb(0 0 0 / 10%)",
-  "src/themes/areas/settings.css :: background: #ff5f57",
-  "src/themes/areas/settings.css :: background: #febc2e",
-  "src/themes/areas/settings.css :: background: #28c840",
-  "src/themes/areas/settings.css :: color: rgb(0 0 0 / 60%)",
-  "src/themes/areas/settings.css :: border-color: rgb(0 0 0 / 50%)",
-  "src/themes/areas/window-chrome.css :: background: #c42b1c",
-  "src/themes/areas/window-chrome.css :: color: #ffffff",
-  "src/themes/areas/window-chrome.css :: background: color-mix(in srgb, var(--color-surface-sunken) 92%, #000)",
-  "src/themes/areas/window-chrome.css :: color: color-mix(in srgb, var(--color-fg-muted) 88%, #000)",
-  "src/themes/areas/window-chrome.css :: background: color-mix(in srgb, var(--color-surface-sunken) 96%, #fff)",
-  "src/themes/areas/window-chrome.css :: background: color-mix(in srgb, var(--color-editor-bg) 80%, #000)",
-  "src/themes/areas/window-chrome.css :: background: color-mix(in srgb, var(--color-editor-bg) 94%, #fff)",
-  "src/themes/areas/window-chrome.css :: box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.34)",
-  "src/themes/areas/window-chrome.css :: box-shadow: inset 0 1px 2px rgb(0 0 0 / 38%), inset 0 0 0 1px rgb(255 255 255 / 6%)",
-  "src/themes/areas/window-chrome.css :: box-shadow: inset 0 0 0 2px rgba(56, 189, 248, 0.5)",
-
-  // Database selection accent + shadows (Stage 6 consolidation)
-  "src/themes/areas/database.css :: --database-row-bg: color-mix(in srgb, var(--color-editor-bg) 90%, #2383e2 10%)",
-  "src/themes/areas/database.css :: border-color: #2383e2",
-  "src/themes/areas/database.css :: background-color: #2383e2",
-  "src/themes/areas/database.css :: box-shadow: 6px 0 8px -6px hsl(0 0% 0% / 0.22)",
-  "src/themes/areas/database.css :: box-shadow: -6px 0 18px rgba(0, 0, 0, 0.18)",
-
-  // Graph slider thumb & node-kind categorical fills
-  "src/themes/areas/graph.css :: background: #fff",
-  "src/themes/areas/graph.css :: fill: #10b981",
-  "src/themes/areas/graph.css :: fill: #f59e0b",
-
-  // Elevation shadows, scrims, and area status colours deferred to Stage 6
-  "src/themes/areas/editor.css :: box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset",
-  "src/themes/areas/editor-media.css :: box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-surface) 30%, transparent), 0 1px 4px rgba(0, 0, 0, 0.25)",
-  "src/themes/areas/editor-media.css :: box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-surface) 40%, transparent), 0 1px 6px rgba(0, 0, 0, 0.35)",
-  "src/themes/areas/editor-menus.css :: color: #f87171",
-  "src/themes/areas/editor-menus.css :: background: rgba(239, 68, 68, 0.12)",
-  "src/themes/areas/editor-menus.css :: color: #ef4444",
-  "src/themes/areas/editor-menus.css :: color: #fafafa",
-  "src/themes/areas/help.css :: fill: hsl(224 24% 8% / 0.48)",
-  "src/themes/areas/debug.css :: border-color: hsl(142 55% 42% / 0.35)",
-  "src/themes/areas/debug.css :: background: hsl(142 55% 42% / 0.06)",
-  "src/themes/areas/debug.css :: border-color: hsl(142 55% 42% / 0.5)",
-  "src/themes/areas/debug.css :: border-left: 2px solid #ef4444",
-  "src/themes/areas/debug.css :: border-left: 2px solid #f59e0b",
-  "src/themes/areas/debug.css :: color: #60a5fa",
-  "src/themes/areas/debug.css :: color: #f87171",
-  "src/themes/areas/debug.css :: color: #fbbf24",
-  "src/themes/areas/debug.css :: background: hsl(0 72% 45% / 0.12)",
-  "src/themes/areas/debug.css :: color: #ef4444",
-  "src/themes/areas/debug.css :: background: hsl(142 72% 35% / 0.12)",
-  "src/themes/areas/debug.css :: color: #22c55e",
-])
-
 const componentSources = import.meta.glob("../components/**/*.{ts,tsx}", {
   query: "?raw",
   import: "default",
@@ -146,10 +57,6 @@ const allSrcSources = import.meta.glob("../**/*.{ts,tsx}", {
   import: "default",
   eager: true,
 }) as Record<string, string>
-
-function normalizeWhitespace(value: string): string {
-  return value.replace(/\s+/gu, " ").trim()
-}
 
 function collectInlineStyleColorViolations(
   file: string,
@@ -186,7 +93,7 @@ function collectInlineStyleColorViolations(
 
 /** Static palette values, raw inline colours, and unbacked utility names belong out of components. */
 describe("theme boundary", () => {
-  it("keeps menu roles in the shared kit and ratchets styled buttons and arbitrary font sizes by file", () => {
+  it("enforces hard CSS literal limits and keeps styled button and font-size ratchets by file", () => {
     expect(designRegressions(runAudit().files, designAuditBaseline.files)).toEqual([])
   })
 
@@ -304,28 +211,6 @@ describe("theme boundary", () => {
         ts.forEachChild(node, inspect)
       }
       inspect(parsed)
-    }
-    expect(failures).toEqual([])
-  })
-
-  it("forbids unallowlisted hex, rgb, or hsl literals in src/themes/{base,components,areas}", () => {
-    const failures: string[] = []
-    const dirs = ["src/themes/base", "src/themes/components", "src/themes/areas"]
-    for (const dir of dirs) {
-      for (const name of readdirSync(resolve(REPO_ROOT, dir)).sort()) {
-        if (!name.endsWith(".css") || name === "prosemirror-base.css") continue
-        const relPath = `${dir}/${name}`
-        const source = readFileSync(resolve(REPO_ROOT, relPath), "utf8")
-        const tree = postcss.parse(source, { from: relPath })
-        tree.walkDecls((decl) => {
-          if (!colorLiteral.test(decl.value)) return
-          const key = `${relPath} :: ${decl.prop}: ${normalizeWhitespace(decl.value)}`
-          if (!ALLOWED_THEME_CSS_COLOR_DECLS.has(key)) {
-            const line = decl.source?.start?.line ?? 0
-            failures.push(`${relPath}:${line} ${decl.prop}: ${normalizeWhitespace(decl.value)}`)
-          }
-        })
-      }
     }
     expect(failures).toEqual([])
   })

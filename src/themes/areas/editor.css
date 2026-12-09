@@ -490,7 +490,7 @@
   line-height: 1.45;
   cursor: pointer;
   vertical-align: baseline;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  box-shadow: var(--shadow-editor-wikilink-bevel);
   user-select: none;
 }
 

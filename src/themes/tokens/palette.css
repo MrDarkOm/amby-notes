@@ -1,8 +1,12 @@
-/* Shared colour primitives referenced by multiple semantic/component tokens.
-   Defined outside @theme so they never emit Tailwind utility classes. */
+/* Shared colour primitives. The fixed neutrals are available to Tailwind's
+   fallback generator. The palette namespace has no utility classes. */
+
+@theme static {
+  --palette-black: #000000;
+  --palette-white: #ffffff;
+}
 
 :root {
-  --palette-white: #ffffff;
   --palette-ink-strong-light: #171a21;
   --palette-ink-light: #252a33;
   --palette-muted-light: #87909e;

@@ -15,9 +15,9 @@ Core rules (plan §3):
 - **Plain `@theme`, never `@theme inline`.** Utilities compile to `var(--color-…)` so dark mode (`.dark`), accent selection (`[data-accent=…]`), and portable themes (inline properties on `<html>`) repaint at runtime without rebuilding CSS.
 - **Namespace resets enforce the scale at build time.** Before declaring Amby's tokens, `@theme` resets `--color-*: initial;`, `--font-*: initial;`, `--text-*: initial;`, `--radius-*: initial;`, `--shadow-*: initial;`, `--ease-*: initial;`, and `--animate-*: initial;`. Default Tailwind palette utilities (`bg-red-500`, `text-white`, `bg-slate-200`) then generate no CSS and fail the unknown-utility guard (§8).
 - **Three tiers, each referencing only the tier below:**
-  1. **Primitives (`--palette-*`, outside `@theme`).** Raw light and dark neutral, accent, and status scales in `src/themes/tokens/palette.css`. Outside `@theme`, so they never emit utility classes; only semantic tokens reference them.
+  1. **Primitives (`--palette-*`).** Raw light and dark neutral, accent, and status scales in `src/themes/tokens/palette.css`. The palette namespace has no utility classes. Fixed black and white also serve as neutral endpoints for tints, bevels, and platform chrome. Their `@theme static` block lets Tailwind resolve them when compiling fallbacks for older WebViews.
   2. **Semantic tokens (in `@theme`).** Role-named tokens in `tokens/color.css`, `tokens/type.css`, `tokens/space.css`, `tokens/elevation.css`, and `tokens/motion.css`. Portable themes repaint the whole app primarily through this tier.
-  3. **Component tokens (in `@theme` or `:root`/`.dark`).** Scoped visual refinements (`--color-editor-*`, `--color-code-*`, `--color-pre-*`, `--color-table-*`, `--color-tag-*`, `--color-wikilink-*`, `--color-menu-*`, `--color-panel-*`, `--color-scrollbar-*`). Every component token defaults to a semantic token so a theme overriding only semantic tokens stays coherent, while themes like Catppuccin or Gruvbox can still customize editor headings, code chips, or tables.
+  3. **Component tokens (in `@theme` or `:root`/`.dark`).** Scoped visual refinements (`--color-editor-*`, `--color-code-*`, `--color-pre-*`, `--color-table-*`, `--color-tag-*`, `--color-wikilink-*`, `--color-menu-*`, `--color-panel-*`, `--color-scrollbar-*`). Use semantic defaults where a component follows the theme. Component palettes can carry independent defaults where the original appearance depends on a specific colour.
   4. **Layout / runtime preference variables (outside `@theme`, non-themable).** Runtime preferences (`--app-font-scale`, `--editor-font-size`) and density/geometry vars (`--amby-dock-width`, `--amby-editor-inline-pad`, `--app-density-*`) remain outside `@theme` and are never exposed to portable themes.
 - **Registry parity.** CSS holds values; [tokens.ts](../src/themes/tokens.ts) holds metadata (`name`, `tier`, `category`, `kind`, `themable`, `description`). [tokens-registry.test.ts](../src/themes/tokens-registry.test.ts) verifies that every registered token is defined in `packages/plugin-api/theme.css` / `src/themes/tokens/*.css` in both modes and every global token defined there is registered.
 
@@ -285,7 +285,7 @@ for the storage contract.
   - **854** files scanned, **257** files modified, **4,674** total rewrites, **2** skipped occurrences (`src/components/workspace/use-settings-store.ts:208` standalone `"--background"` for bootstrap storage, and `src/themes/areas/emoji.css:19` self-cycle `--color-accent: hsl(var(--primary))`).
   - Breakdown by rule: `tw-color-utility` 3,227 · `css-def-rename` 516 · `css-var-rename` 354 · `css-hsl-unwrap` 251 · `css-def-wrap-hsl` 124 · `css-hsl-alpha-to-color-mix` 87 · `tw-arb-var-to-utility` 55 · `css-def-merge-dedup` 50 · `css-def-drop` 4 · `css-var-collapse-fallback` 3 · `css-apply-utility` 3.
 
-## 9. Stage 3B Guards
+## 9. Design Guards
 
 Implemented in Stage 3B (extending `src/lib/theme-boundary.test.ts` and adding a dedicated Vitest guard):
 
@@ -298,6 +298,15 @@ Implemented in Stage 3B (extending `src/lib/theme-boundary.test.ts` and adding a
    - Every token in `TOKEN_REGISTRY` (`src/themes/tokens.ts`) is defined in `src/themes/tokens/*.css` (and every colour/shadow token has both light and dark values, or explicitly inherits light).
    - Every custom property defined in `src/themes/tokens/*.css` is present in `TOKEN_REGISTRY` (excluding `--palette-*` primitives in `tokens/palette.css`).
    - Zero dead `@layer base` token overrides remain.
+5. **Application CSS literal ban:** `npm run design:audit -- --check` and the theme boundary test enforce zero unallowlisted hex, literal colour functions, fixed black/white values, and literal times in the app stylesheets outside `tokens/`. The per-file baseline cannot raise those limits. The audit allowlists exact stored marker, highlight, icon and swatch selector values, the fixed black/white SVG help mask, and the upstream ProseMirror gap-cursor border. The vendored emoji-mart stylesheet retains its upstream shadow-DOM fallbacks.
+
+### Component defaults and motion
+
+[Component colours](../src/themes/tokens/component-color.css) give light and dark the same original values for callout tints, editor menus, database selection, graph node kinds, diagnostics, the help scrim, the sky icon contrast override and activity-bar drop targets. The host `@theme static` block gives Tailwind the defaults needed to preserve opacity in its older-WebView fallbacks. Portable themes can override these colours through the registry. The macOS settings traffic lights and Windows close hover keep their platform colours. The Markdown marker table uses the existing marker and highlight tokens, and light icon contrast reuses the marker values where they match.
+
+[Component elevation](../src/themes/tokens/elevation.css) holds the database frozen edge and peek, activity rail bevel and drop target, wiki-link bevel and image-resizer shadows. The pressed activity button has a dark-mode override. Tints over transparency use `color-mix(in oklab, var(--token) N%, transparent)`. Existing mixes between opaque colours keep their sRGB interpolation.
+
+[Motion](../src/themes/tokens/motion.css) defines `--duration-fast` (120 ms), `--duration-normal` (180 ms), and `--duration-slow` (260 ms). All three resolve to zero under reduced motion. The shared `--ease-standard` and `--ease-emphasized` use the same cubic Bézier. The current CSS has no animation or transition declarations to remap. Motion orchestration lives in React and is covered by the [motion boundary test](../src/lib/motion-boundary.test.ts).
 
 ## Appendix A: Palette Leaks & Inline Style Colours (Resolved in Stage 3B)
 

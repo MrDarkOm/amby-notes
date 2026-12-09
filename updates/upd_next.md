@@ -36,3 +36,4 @@
 - Applied shared controls and compact typography to editor and page controls, templates, the image and block tools, Canvas, and Sketch.
 - Replaced the Tailwind shadow sizes and numeric z-index values with a four-step shadow scale and named stacking layers, enforced by the design audit.
 - Dialog titles keep clear of the close button, so the first field no longer starts right under it.
+- Moved application CSS colours and component shadows to tokens and made the design audit reject new colour and duration literals.

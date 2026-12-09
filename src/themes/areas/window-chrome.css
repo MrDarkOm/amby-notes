@@ -23,8 +23,8 @@
 }
 
 .amby-window-control--close:hover {
-  background: #c42b1c;
-  color: #ffffff;
+  background: var(--color-window-close-hover);
+  color: var(--palette-white);
 }
 
 /* ── Activity bar buttons (left/right vertical rails) ────────────────────── */
@@ -126,42 +126,37 @@ header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab
 }
 
 .amby-activity-button:hover:not([data-active="true"]) {
-  background: color-mix(in srgb, var(--color-surface-sunken) 92%, #000);
+  background: color-mix(in srgb, var(--color-surface-sunken) 92%, var(--palette-black));
 }
 
 .amby-activity-button[data-active="true"] {
-  color: color-mix(in srgb, var(--color-fg-muted) 88%, #000);
-  background: color-mix(in srgb, var(--color-surface-sunken) 92%, #000);
-  box-shadow:
-    inset 0 1px 3px rgba(0, 0, 0, 0.16),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.34);
+  color: color-mix(in srgb, var(--color-fg-muted) 88%, var(--palette-black));
+  background: color-mix(in srgb, var(--color-surface-sunken) 92%, var(--palette-black));
+  box-shadow: var(--shadow-activity-button-pressed);
 }
 
 .amby-activity-button[data-active="true"]:hover {
-  color: color-mix(in srgb, var(--color-fg-muted) 88%, #000);
-  background: color-mix(in srgb, var(--color-surface-sunken) 96%, #fff);
+  color: color-mix(in srgb, var(--color-fg-muted) 88%, var(--palette-black));
+  background: color-mix(in srgb, var(--color-surface-sunken) 96%, var(--palette-white));
 }
 
 /* In dark themes the rail sits on a lighter workspace. Make the selected
    button read as a pressed surface instead of letting it blend into the rail. */
 html.dark .amby-activity-button:hover:not([data-active="true"]) {
   border-color: transparent;
-  background: color-mix(in srgb, var(--color-editor-bg) 80%, #000);
+  background: color-mix(in srgb, var(--color-editor-bg) 80%, var(--palette-black));
 }
 
 html.dark .amby-activity-button[data-active="true"] {
   border-color: transparent;
   color: color-mix(in srgb, var(--color-fg) 58%, var(--color-fg-muted));
-  background: color-mix(in srgb, var(--color-editor-bg) 80%, #000);
-  box-shadow:
-    inset 0 1px 2px rgb(0 0 0 / 38%),
-    inset 0 0 0 1px rgb(255 255 255 / 6%);
+  background: color-mix(in srgb, var(--color-editor-bg) 80%, var(--palette-black));
 }
 
 html.dark .amby-activity-button[data-active="true"]:hover {
   border-color: transparent;
   color: color-mix(in srgb, var(--color-fg) 64%, var(--color-fg-muted));
-  background: color-mix(in srgb, var(--color-editor-bg) 94%, #fff);
+  background: color-mix(in srgb, var(--color-editor-bg) 94%, var(--palette-white));
 }
 
 .amby-activity-button[data-drop-target="true"] {
@@ -170,7 +165,7 @@ html.dark .amby-activity-button[data-active="true"]:hover {
 }
 
 [data-activity-bar][data-drop-target="true"] {
-  box-shadow: inset 0 0 0 2px rgba(56, 189, 248, 0.5);
+  box-shadow: var(--shadow-activity-bar-drop-target);
 }
 
 [data-activity-zone][data-drop-target="true"] {

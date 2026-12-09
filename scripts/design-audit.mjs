@@ -8,7 +8,9 @@ import postcss from "postcss"
 import ts from "typescript"
 
 const root = new URL("../", import.meta.url)
-const excludedThemeCss = new Set(["emoji-mart-base.css", "base/prosemirror-base.css"])
+// The vendored shadow-DOM picker keeps the upstream CSS and its fallback colours.
+const vendorThemeCss = "src/themes/emoji-mart-base.css"
+const guardedThemeCss = /^src\/themes\/(?!tokens\/).+\.css$/
 const paletteUtility =
   /(?:^|:)!?(?:bg|text|border|ring|outline|fill|stroke|from|to|via|divide|placeholder|decoration|shadow)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+|white|black)(?:\/(?:[\w.%]+|\[[^\]]+\]))?$/
 const arbitraryColorUtility =
@@ -165,15 +167,111 @@ export function auditTsx(source, path = "source.tsx") {
 const ignoredCssValues = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\burl\([^)]*\)/gi
 // Only literal channels count. A function can also wrap variables or a relative color.
 const cssColors =
-  /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})(?![\w-])|\b(?:rgb|hsl)a?\((?:[\d.%,+/\s-]|deg|grad|rad|turn|none|e)+\)/gi
+  /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})(?![\w-])|\b(?:(?:(?:rgb|hsl)a?|hwb|(?:ok)?(?:lab|lch))\(|color\(\s*(?:srgb(?:-linear)?|display-p3|a98-rgb|prophoto-rgb|rec2020|xyz(?:-d50|-d65)?)\s+)(?:[\d.%,+/\s-]|deg|grad|rad|turn|none|e)+\)|(?<![\w-])(?:black|white)(?![\w-])/gi
+const cssTimes = /(?<![\w.-])[+-]?(?:\d*\.\d+|\d+)(?:e[+-]?\d+)?m?s(?![\w-])/gi
+const selectorAttribute = /\[\s*([\w-]+)\s*([~|^$*]?=)\s*(["'])(.*?)\3\s*([is])?\s*\]/gi
 
-export function auditCss(source) {
-  const counts = { customPropertyColors: 0, declarationColors: 0, boxShadows: 0 }
-  postcss.parse(source).walkDecls(({ prop, value }) => {
-    const literals = value.replace(ignoredCssValues, "").match(cssColors)?.length ?? 0
+const fixedColourDeclarations = new Set([
+  // SVG luminance masks require fixed white to reveal and fixed black to punch through.
+  "src/themes/areas/help.css :: .amby-help-mask-base :: fill: white",
+  "src/themes/areas/help.css :: .amby-help-mask-hole :: fill: black",
+  // Match the upstream Tiptap gap cursor declaration in the parity test.
+  "src/themes/base/prosemirror-base.css :: .ProseMirror-gapcursor:after :: border-top: 1px solid black",
+])
+
+const storedColourSelectors = new Map([
+  // These values are persisted identifiers. Declarations on the rules still use tokens.
+  [
+    "src/themes/areas/editor.css :: data-amby-highlight",
+    [
+      "#7f1d1d",
+      "#7c2d12",
+      "#713f12",
+      "#14532d",
+      "#164e63",
+      "#1e3a8a",
+      "#4c1d95",
+      "#831843",
+      "#3f3f46",
+    ],
+  ],
+  [
+    "src/themes/areas/editor.css :: data-amby-color",
+    [
+      "#ef4444",
+      "#f97316",
+      "#eab308",
+      "#22c55e",
+      "#06b6d4",
+      "#3b82f6",
+      "#a855f7",
+      "#f472b6",
+      "#e5e7eb",
+      "#f59e0b",
+      "#14b8a6",
+      "#10b981",
+    ],
+  ],
+  [
+    "src/themes/components/primitives.css :: data-amby-icon-color",
+    [
+      "#eab308",
+      "#f59e0b",
+      "#fbbf24",
+      "#facc15",
+      "#f97316",
+      "#fb923c",
+      "#22c55e",
+      "#10b981",
+      "#4ade80",
+      "#34d399",
+      "#14b8a6",
+      "#06b6d4",
+      "#2dd4bf",
+      "#22d3ee",
+      "#0ea5e9",
+      "#38bdf8",
+    ],
+  ],
+  [
+    "src/themes/components/primitives.css :: data-amby-color",
+    [
+      "#f59e0b",
+      "#eab308",
+      "#f97316",
+      "#22c55e",
+      "#10b981",
+      "#14b8a6",
+      "#06b6d4",
+      "#0ea5e9",
+      "#38bdf8",
+    ],
+  ],
+])
+
+export function auditCss(source, path = "source.css") {
+  const counts = {
+    customPropertyColors: 0,
+    declarationColors: 0,
+    selectorColors: 0,
+    literalDurations: 0,
+    boxShadows: 0,
+  }
+  const tree = postcss.parse(source, { from: path })
+  tree.walkDecls(({ prop, value, parent }) => {
+    const raw = value.replace(ignoredCssValues, " ")
+    const key = `${path} :: ${parent.selector} :: ${prop}: ${value.replace(/\s+/gu, " ")}`
     const category = prop.startsWith("--") ? "customPropertyColors" : "declarationColors"
-    counts[category] += literals
+    if (!fixedColourDeclarations.has(key)) counts[category] += raw.match(cssColors)?.length ?? 0
+    counts.literalDurations += raw.match(cssTimes)?.length ?? 0
     counts.boxShadows += Number(prop.toLowerCase() === "box-shadow")
+  })
+  tree.walkRules(({ selector }) => {
+    for (const [, attribute, operator, , value, modifier] of selector.matchAll(selectorAttribute)) {
+      const allowed = storedColourSelectors.get(`${path} :: ${attribute}`)
+      if (operator === "=" && !modifier && allowed?.includes(value)) continue
+      counts.selectorColors += value.match(cssColors)?.length ?? 0
+    }
   })
   return counts
 }
@@ -193,13 +291,14 @@ export function runAudit() {
 
   const themePaths = readdirSync(new URL("src/themes/", root), { recursive: true })
     .map((path) => String(path).replaceAll("\\", "/"))
-    .filter((path) => path.endsWith(".css") && !excludedThemeCss.has(path))
+    .filter((path) => path.endsWith(".css"))
     .sort()
     .map((path) => `src/themes/${path}`)
+    .filter((path) => path !== vendorThemeCss)
 
   for (const path of [...paths.map((path) => `src/${path}`), ...themePaths]) {
     const source = readFileSync(new URL(path, root), "utf8")
-    const counts = path.endsWith(".css") ? auditCss(source) : auditTsx(source, path)
+    const counts = path.endsWith(".css") ? auditCss(source, path) : auditTsx(source, path)
     for (const [name, count] of Object.entries(counts)) {
       if (name === "zIndexValues") {
         for (const value of count) zIndexValues.add(value)
@@ -228,6 +327,13 @@ export function designRegressions(files, baseline) {
       arbitraryFontSizes: baseline[file]?.arbitraryFontSizes ?? 0,
       rawShadows: 0,
       rawZIndices: 0,
+      ...(file !== vendorThemeCss &&
+        guardedThemeCss.test(file) && {
+          customPropertyColors: 0,
+          declarationColors: 0,
+          selectorColors: 0,
+          literalDurations: 0,
+        }),
     }
     for (const [metric, limit] of Object.entries(limits)) {
       if (counts[metric] > limit) failures.push(`${file}: ${metric} ${counts[metric]} > ${limit}`)

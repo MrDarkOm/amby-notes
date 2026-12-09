@@ -40,6 +40,12 @@ state colour on the circular `.amby-sync-badge` fill inside the arcs in [areas/s
 Settings content is centered at a maximum of 760px across sections and search;
 scroll areas reserve a stable gutter and inset their thumbs from panel edges.
 
+[Component colour defaults](tokens/component-color.css) and [component shadows](tokens/elevation.css)
+preserve the appearance of area styles. The [design audit](../../scripts/design-audit.mjs) and
+[theme boundary test](../lib/theme-boundary.test.ts) enforce zero unallowlisted colour and duration
+literals outside `tokens/`. The audit records exceptions for stored-colour selectors, the help map
+mask, the upstream ProseMirror gap cursor, and the vendored emoji picker stylesheet.
+
 Settings and the welcome wizard share [built-in families](index.ts). The
 [preference store](../components/workspace/use-settings-store.ts) resolves
 system variants and applies them through [theme application](../components/workspace/theme-application.ts).

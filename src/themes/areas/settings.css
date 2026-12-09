@@ -1,26 +1,26 @@
 /* Browser fallback for the native settings window controls. */
 .settings-traffic-light {
-  border: 1px solid rgb(0 0 0 / 10%);
+  border: 1px solid color-mix(in oklab, var(--palette-black) 10%, transparent);
 }
 
 .settings-traffic-light--close {
-  background: #ff5f57;
+  background: var(--color-settings-traffic-light-close);
 }
 
 .settings-traffic-light--minimize {
-  background: #febc2e;
+  background: var(--color-settings-traffic-light-minimize);
 }
 
 .settings-traffic-light--maximize {
-  background: #28c840;
+  background: var(--color-settings-traffic-light-maximize);
 }
 
 .settings-traffic-light-icon {
-  color: rgb(0 0 0 / 60%);
+  color: color-mix(in oklab, var(--palette-black) 60%, transparent);
 }
 
 .settings-traffic-light-glyph {
-  border-color: rgb(0 0 0 / 50%);
+  border-color: color-mix(in oklab, var(--palette-black) 50%, transparent);
 }
 
 /* Inset the scrollbar thumb from rounded panel edges without adding phantom side gutters. */

@@ -30,18 +30,22 @@
 /* Rows ticked with the checkbox in the gutter. Sticky cells read the same colour, so a frozen
    column does not cut a hole in the tint. */
 .database-row-selected {
-  --database-row-bg: color-mix(in srgb, var(--color-editor-bg) 90%, #2383e2 10%);
+  --database-row-bg: color-mix(
+    in srgb,
+    var(--color-editor-bg) 90%,
+    var(--color-database-selection) 10%
+  );
   background-color: var(--database-row-bg);
 }
 
 .database-row-checkbox[aria-checked="true"] {
-  border-color: #2383e2;
-  background-color: #2383e2;
+  border-color: var(--color-database-selection);
+  background-color: var(--color-database-selection);
 }
 
 /* The last pinned column of a table: a soft edge shows that the columns up to it stay put. */
 .database-frozen-edge {
-  box-shadow: 6px 0 8px -6px hsl(0 0% 0% / 0.22);
+  box-shadow: var(--shadow-database-frozen-edge);
 }
 
 /* Database table scrollbar: clear visible track and accessible thumb for horizontal/vertical navigation */
@@ -80,7 +84,7 @@
 .amby-peek-side {
   contain: layout paint style;
   will-change: transform;
-  box-shadow: -6px 0 18px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-database-peek-side);
 }
 
 .amby-peek-side[data-closing="true"] {

@@ -67,7 +67,7 @@ html:not([data-keyboard-nav="true"])
     [tabindex]:not(input):not(textarea):not([contenteditable="true"])
   ):is(:focus, :focus-visible) {
   outline: none !important;
-  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-shadow: 0 0 transparent !important;
 }
 
 /* Tab-driven keyboard focus on a control without its own focus style gets the accent ring,

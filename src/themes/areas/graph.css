@@ -12,7 +12,7 @@
   width: 22px;
   height: 14px;
   border-radius: 9999px;
-  background: #fff;
+  background: var(--palette-white);
   border: 1px solid var(--color-line);
   box-shadow: var(--shadow-1);
   cursor: pointer;
@@ -21,7 +21,7 @@
   width: 22px;
   height: 14px;
   border-radius: 9999px;
-  background: #fff;
+  background: var(--palette-white);
   border: 1px solid var(--color-line);
   box-shadow: var(--shadow-1);
   cursor: pointer;
@@ -65,10 +65,10 @@
   fill: color-mix(in srgb, var(--color-fg) 28%, var(--color-editor-bg));
 }
 .amby-graph .graph-node-tag {
-  fill: #10b981;
+  fill: var(--color-graph-node-tag);
 }
 .amby-graph .graph-node-attachment {
-  fill: #f59e0b;
+  fill: var(--color-graph-node-attachment);
 }
 /* A halo in the surface colour keeps a label readable where a link crosses it. */
 .amby-graph text {

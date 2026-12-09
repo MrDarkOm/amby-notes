@@ -17,8 +17,9 @@
 }
 
 .amby-help-scrim {
-  fill: hsl(224 24% 8% / 0.48);
+  fill: color-mix(in oklab, var(--color-help-map-scrim) 48%, transparent);
 }
+/* Luminance breaks the scrim where the fixed black cutout covers the white mask. */
 .amby-help-mask-base {
   fill: white;
 }

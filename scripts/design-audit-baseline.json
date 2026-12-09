@@ -763,47 +763,35 @@
     "src/themes/areas/backup.css": {},
     "src/themes/areas/code-and-math.css": {},
     "src/themes/areas/database.css": {
-      "customPropertyColors": 1,
-      "declarationColors": 4,
       "boxShadows": 8
     },
-    "src/themes/areas/debug.css": {
-      "declarationColors": 14
-    },
+    "src/themes/areas/debug.css": {},
     "src/themes/areas/editor-blocks.css": {
-      "declarationColors": 12,
       "boxShadows": 7
     },
     "src/themes/areas/editor-media.css": {
-      "declarationColors": 3,
       "boxShadows": 8
     },
     "src/themes/areas/editor-menus.css": {
-      "declarationColors": 6,
       "boxShadows": 2
     },
     "src/themes/areas/editor-wikilinks.css": {},
     "src/themes/areas/editor.css": {
-      "declarationColors": 1,
       "boxShadows": 3
     },
     "src/themes/areas/emoji.css": {
       "boxShadows": 1
     },
     "src/themes/areas/graph.css": {
-      "declarationColors": 4,
       "boxShadows": 3
     },
     "src/themes/areas/help.css": {
-      "declarationColors": 1,
       "boxShadows": 7
     },
     "src/themes/areas/history.css": {},
     "src/themes/areas/mermaid.css": {},
     "src/themes/areas/notices.css": {},
-    "src/themes/areas/settings.css": {
-      "declarationColors": 6
-    },
+    "src/themes/areas/settings.css": {},
     "src/themes/areas/sidebar-tree.css": {
       "boxShadows": 2
     },
@@ -817,12 +805,10 @@
     },
     "src/themes/areas/sync.css": {},
     "src/themes/areas/window-chrome.css": {
-      "declarationColors": 15,
-      "boxShadows": 15
+      "boxShadows": 14
     },
-    "src/themes/base/reset.css": {
-      "customPropertyColors": 1
-    },
+    "src/themes/base/prosemirror-base.css": {},
+    "src/themes/base/reset.css": {},
     "src/themes/base/scrollbars.css": {},
     "src/themes/base/typography.css": {},
     "src/themes/components/density.css": {
@@ -831,19 +817,22 @@
     "src/themes/components/overlays.css": {
       "boxShadows": 2
     },
-    "src/themes/components/primitives.css": {
-      "declarationColors": 10
-    },
+    "src/themes/components/primitives.css": {},
     "src/themes/index.css": {},
     "src/themes/tokens/color.css": {
       "customPropertyColors": 146
     },
+    "src/themes/tokens/component-color.css": {
+      "customPropertyColors": 29
+    },
     "src/themes/tokens/elevation.css": {
       "customPropertyColors": 12
     },
-    "src/themes/tokens/motion.css": {},
+    "src/themes/tokens/motion.css": {
+      "literalDurations": 6
+    },
     "src/themes/tokens/palette.css": {
-      "customPropertyColors": 14
+      "customPropertyColors": 15
     },
     "src/themes/tokens/space.css": {},
     "src/themes/tokens/type.css": {}
@@ -875,8 +864,10 @@
     "styledRawButtonsOutsideUi": 41,
     "sharedButtons": 479,
     "menuRolesOutsideUi": 0,
-    "customPropertyColors": 174,
-    "declarationColors": 76,
-    "boxShadows": 66
+    "customPropertyColors": 202,
+    "declarationColors": 0,
+    "selectorColors": 0,
+    "literalDurations": 6,
+    "boxShadows": 65
   }
 }

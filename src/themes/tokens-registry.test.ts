@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import tailwind from "@tailwindcss/postcss"
 import postcss from "postcss"
 import { describe, expect, it } from "vitest"
 import { cn } from "@/lib/utils"
@@ -40,9 +41,15 @@ function collectDefinedTokens() {
         }
         if (inTheme && node.type === "decl") {
           const prop = node.prop.trim()
-          if (prop.startsWith("--") && !prop.endsWith("-*") && !prop.includes("--line-height")) {
+          if (
+            prop.startsWith("--") &&
+            !prop.startsWith("--palette-") &&
+            !prop.endsWith("-*") &&
+            !prop.includes("--line-height")
+          ) {
             lightDefs.add(prop)
             allGlobalDefs.add(prop)
+            if (file.label === "src/themes/tokens/component-color.css") darkDefs.add(prop)
           }
           continue
         }
@@ -120,6 +127,29 @@ describe("design token registry <-> CSS parity", () => {
       .filter((name) => !TOKEN_BY_NAME.has(name) && !tailwindInternal.has(name))
       .sort()
     expect(unregistered).toEqual([])
+  })
+
+  it("preserves opacity in compiled fallbacks for engines without color-mix", async () => {
+    const from = resolve(themesDir, "index.css")
+    const { root } = await postcss([tailwind({ optimize: true })]).process(
+      readFileSync(from, "utf8"),
+      { from },
+    )
+    const fallbacks = new Map<string, string>()
+    root.walkDecls((decl) => {
+      if (decl.parent?.type !== "rule" || decl.parent.parent?.type === "atrule") return
+      const { selector } = decl.parent
+      if (selector === ".amby-callout-inner" && decl.prop === "background") {
+        fallbacks.set("callout", decl.value)
+      }
+      if (decl.prop === "--shadow-database-frozen-edge") {
+        fallbacks.set("frozen edge", decl.value)
+      }
+    })
+    expect(Object.fromEntries(fallbacks)).toEqual({
+      callout: "#14b8a612",
+      "frozen edge": "6px 0 8px -6px #00000038",
+    })
   })
 })
 

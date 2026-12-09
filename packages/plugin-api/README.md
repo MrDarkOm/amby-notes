@@ -292,6 +292,19 @@ These utilities set only font size. The existing `text-xs` (`0.75rem`) and `text
 The default Tailwind `shadow-{xs,sm,md,lg,xl,2xl}` utilities do not exist. Use the named layers for
 anything that floats above the app; keep `z-0` to `z-30` for ordering inside one positioned parent.
 
+#### Host component colours
+
+The host also registers component colours. Plugins can reference them with `var(--…)` in
+CSS and in colour defaults in the manifest. The app supplies these properties at runtime.
+The shared Tailwind reference stylesheet supplies utilities for the shared scales above.
+
+| Host token                                                | Use                                               |
+| --------------------------------------------------------- | ------------------------------------------------- |
+| `--color-database-selection`                              | Selected database rows and checkboxes             |
+| `--color-graph-node-tag`, `--color-graph-node-attachment` | Tag and attachment node fills                     |
+| `--color-editor-callout-tint-*`                           | Base hues for editor callout backgrounds          |
+| `--color-editor-menu-*`                                   | Destructive and on-accent editor menu foregrounds |
+
 #### PluginRoot and portals
 
 Amby wraps registered React surfaces and settings in a `PluginRoot`. The wrapper uses

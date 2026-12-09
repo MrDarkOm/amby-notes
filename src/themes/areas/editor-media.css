@@ -604,9 +604,7 @@
   height: 36px;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--color-fg) 35%, transparent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-surface) 30%, transparent),
-    0 1px 4px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-editor-image-resizer);
 }
 
 .amby-image-resizer--left {
@@ -617,17 +615,13 @@
   height: 36px;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--color-fg) 35%, transparent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-surface) 30%, transparent),
-    0 1px 4px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-editor-image-resizer);
 }
 
 .amby-image-resizer:hover,
 .amby-image-wrap.is-resizing .amby-image-resizer {
   background: var(--color-accent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-surface) 40%, transparent),
-    0 1px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-editor-image-resizer-active);
 }
 
 .amby-image-size-badge {

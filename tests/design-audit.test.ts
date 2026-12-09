@@ -93,7 +93,7 @@ describe("design audit matchers", () => {
         #abc {
           --accent: #abcd;
           --triplet: 0 0% 40%;
-          --mixed: rgb(1 2 3 / .5) hsl(0, 0%, 50%);
+          --mixed: rgb(1 2 3 / .5) hsl(0, 0%, 50%) color(display-p3 1 0 0);
           color: var(--accent, #12345678);
           background: hsl(var(--surface) / .5);
           outline-color: hsl(from #fed h s l);
@@ -103,6 +103,60 @@ describe("design audit matchers", () => {
           background: url(illustration.svg#abc);
         }
       `),
-    ).toEqual({ customPropertyColors: 3, declarationColors: 4, boxShadows: 2 })
+    ).toEqual({
+      customPropertyColors: 4,
+      declarationColors: 4,
+      selectorColors: 0,
+      literalDurations: 0,
+      boxShadows: 2,
+    })
+  })
+
+  it("hard-fails CSS colours and times even when the baseline already contains them", () => {
+    const path = "src/themes/areas/nested/example.css"
+    const counts = auditCss(
+      `[data-marker="#abc"] {
+        --delay: -2.5e-1s;
+        --fallback: var(--color-example, #abcd);
+        fill: BLACK;
+        animation: 120ms example, var(--duration-fast) linear 0.2S example;
+        transition-delay: calc(var(--duration-normal) + 10ms);
+        content: "15ms #bad";
+        background: url(120ms.svg#bad);
+      }`,
+      path,
+    )
+    expect(counts).toMatchObject({
+      customPropertyColors: 1,
+      declarationColors: 1,
+      selectorColors: 1,
+      literalDurations: 4,
+    })
+    expect(designRegressions({ [path]: counts }, { [path]: counts })).toEqual([
+      `${path}: customPropertyColors 1 > 0`,
+      `${path}: declarationColors 1 > 0`,
+      `${path}: selectorColors 1 > 0`,
+      `${path}: literalDurations 4 > 0`,
+    ])
+    expect(designRegressions({ "src/themes/tokens/example.css": counts }, {})).toEqual([])
+    expect(designRegressions({ "src/themes/emoji-mart-base.css": counts }, {})).toEqual([])
+    expect(designRegressions({ "src/themes/index.css": { declarationColors: 1 } }, {})).toEqual([
+      "src/themes/index.css: declarationColors 1 > 0",
+    ])
+  })
+
+  it("scopes fixed-mask and stored-colour exceptions to their specific uses", () => {
+    expect(
+      auditCss(
+        ".amby-help-mask-base { fill: white; stroke: white } .other { fill: white }",
+        "src/themes/areas/help.css",
+      ),
+    ).toMatchObject({ declarationColors: 2 })
+    expect(
+      auditCss(
+        '.amby-tiptap .ProseMirror [data-amby-highlight="#7f1d1d"] { color: #abc } [data-other="#7f1d1d"] {}',
+        "src/themes/areas/editor.css",
+      ),
+    ).toMatchObject({ declarationColors: 1, selectorColors: 1 })
   })
 })

@@ -34,12 +34,14 @@ comments and records both original Git blobs and optimized output hashes. No Pyt
 | Token inventory and v1 → v2 codemod                                                                                | [token-inventory.mjs](token-inventory.mjs), [token-inventory.test.mjs](token-inventory.test.mjs), [codemod-tokens.mjs](codemod-tokens.mjs), [codemod-tokens.test.mjs](codemod-tokens.test.mjs)                                                        |
 | CI gates and release automation                                                                                    | [.github/workflows/](../.github/workflows/)                                                                                                                                                                                                           |
 
-The design audit reports counts per TSX file and for the app stylesheet. Use
+The design audit reports counts per TSX and CSS file. Use
 `npm run --silent design:audit -- --json` for JSON or use
-`--check` to enforce the per-file ratchets and shared menu-role boundary. Add
+`--check` to enforce the per-file ratchets, shared menu-role boundary, and hard zero
+limits for unallowlisted colour literals and time values outside the [token stylesheets](../src/themes/tokens/). Add
 `--baseline scripts/design-audit-baseline.json` after the npm argument separator to lower the reference when counts drop.
 Omitted per-file metrics are zero. The audit counts static utility text and inline style
-properties visible in TSX, and literal colors in CSS declarations.
+properties visible in TSX, and literal colours and times in CSS declarations.
+Stored-colour selector exceptions and fixed declaration exceptions live in the audit.
 
 Signing keys come from Keychain or `AMBY_MODULE_SIGNING_KEY`. Plugin `.amby-pkg` builds live in each
 plugin repository, for example `MrDarkOm/AmbyNotes-CreativeWorkshop` (external plugin repository).
