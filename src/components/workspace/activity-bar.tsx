@@ -409,7 +409,7 @@ export function ActivityBar({
         className={cn(
           "amby-activity-button relative flex size-8 items-center justify-center rounded-md border text-fg-muted",
           isActive
-            ? "border-line/70 bg-editor-bg text-fg shadow-inner font-medium"
+            ? "border-line/70 bg-editor-bg text-fg font-medium"
             : "border-transparent hover:border-line/40 hover:bg-editor-bg hover:text-fg hover:shadow-xs",
         )}
         whileTap={{ scale: 0.88, y: 1 }}
