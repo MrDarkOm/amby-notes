@@ -1,9 +1,10 @@
-# Design Tokens (Stage 3 Proposal)
+# Design Tokens
 
-Status: **Proposed (Stage 3, Part A — pending review before Part B mass rename).**
+Status: **Implemented (Stage 3B).**
 Owner plan: [design-system.md](road/design-system.md) (§3, §6, §8, §9).
 Typed map: [v1-token-map.ts](../src/themes/v1-token-map.ts).
-Registry skeleton: [tokens.ts](../src/themes/tokens.ts).
+Token registry: [tokens.ts](../src/themes/tokens.ts) (verified by [tokens-registry.test.ts](../src/themes/tokens-registry.test.ts)).
+User-data inline style helper: [user-color-style.ts](../src/themes/user-color-style.ts).
 
 ## 1. Architecture and Token Tiers
 
@@ -14,11 +15,11 @@ Core rules (plan §3):
 - **Plain `@theme`, never `@theme inline`.** Utilities compile to `var(--color-…)` so dark mode (`.dark`), accent selection (`[data-accent=…]`), and portable themes (inline properties on `<html>`) repaint at runtime without rebuilding CSS.
 - **Namespace resets enforce the scale at build time.** Before declaring Amby's tokens, `@theme` resets `--color-*: initial;`, `--font-*: initial;`, `--text-*: initial;`, `--radius-*: initial;`, `--shadow-*: initial;`, `--ease-*: initial;`, and `--animate-*: initial;`. Default Tailwind palette utilities (`bg-red-500`, `text-white`, `bg-slate-200`) then generate no CSS and fail the unknown-utility guard (§8).
 - **Three tiers, each referencing only the tier below:**
-  1. **Primitives (`--palette-*`, outside `@theme`).** Raw light and dark neutral, accent, and status scales in `src/themes/tokens/palette.css` (added in Stage 3B). Outside `@theme`, so they never emit utility classes; only semantic tokens reference them.
+  1. **Primitives (`--palette-*`, outside `@theme`).** Raw light and dark neutral, accent, and status scales in `src/themes/tokens/palette.css`. Outside `@theme`, so they never emit utility classes; only semantic tokens reference them.
   2. **Semantic tokens (in `@theme`).** Role-named tokens in `tokens/color.css`, `tokens/type.css`, `tokens/space.css`, `tokens/elevation.css`, and `tokens/motion.css`. Portable themes repaint the whole app primarily through this tier.
   3. **Component tokens (in `@theme` or `:root`/`.dark`).** Scoped visual refinements (`--color-editor-*`, `--color-code-*`, `--color-pre-*`, `--color-table-*`, `--color-tag-*`, `--color-wikilink-*`, `--color-menu-*`, `--color-panel-*`, `--color-scrollbar-*`). Every component token defaults to a semantic token so a theme overriding only semantic tokens stays coherent, while themes like Catppuccin or Gruvbox can still customize editor headings, code chips, or tables.
   4. **Layout / runtime preference variables (outside `@theme`, non-themable).** Runtime preferences (`--app-font-scale`, `--editor-font-size`) and density/geometry vars (`--amby-dock-width`, `--amby-editor-inline-pad`, `--app-density-*`) remain outside `@theme` and are never exposed to portable themes.
-- **Registry parity.** CSS holds values; [tokens.ts](../src/themes/tokens.ts) holds metadata (`name`, `tier`, `category`, `kind`, `themable`, `description`). A Stage 3B test verifies that every registered token is defined in `src/themes/tokens/*.css` in both modes and every token defined there is registered.
+- **Registry parity.** CSS holds values; [tokens.ts](../src/themes/tokens.ts) holds metadata (`name`, `tier`, `category`, `kind`, `themable`, `description`). [tokens-registry.test.ts](../src/themes/tokens-registry.test.ts) verifies that every registered token is defined in `packages/plugin-api/theme.css` / `src/themes/tokens/*.css` in both modes and every global token defined there is registered.
 
 ## 2. Naming Scheme (Avoiding Tailwind Stutter)
 
@@ -32,7 +33,7 @@ Even with property-specific namespaces available, Amby adopts **flat `--color-*`
 
 ### Ten Common Classes (Before → After)
 
-| Role                     | Current (v1)                                                                        | Proposed (v2)                                      |
+| Role                     | Legacy (v1)                                                                         | Canonical (v2)                                     |
 | ------------------------ | ----------------------------------------------------------------------------------- | -------------------------------------------------- |
 | Primary text             | `text-foreground`                                                                   | `text-fg`                                          |
 | Muted metadata text      | `text-muted-foreground`                                                             | `text-fg-muted`                                    |
@@ -236,9 +237,9 @@ Implemented in Stage 3B (extending `src/lib/theme-boundary.test.ts` and adding a
    - Every custom property defined in `src/themes/tokens/*.css` is present in `TOKEN_REGISTRY` (excluding `--palette-*` primitives in `tokens/palette.css`).
    - Zero dead `@layer base` token overrides remain.
 
-## Appendix A: Palette Leaks & Inline Style Colours Plan
+## Appendix A: Palette Leaks & Inline Style Colours (Resolved in Stage 3B)
 
-Exact inventory from `npm run design:audit` (**111** Tailwind palette classes, **0** arbitrary colour utilities, **31** inline `style` colour properties).
+Audit inventory before Stage 3B: **111** TSX + **2** TS (`card-markdown.ts`) Tailwind palette classes, **0** arbitrary colour utilities, and **31** inline `style` colour properties. After Stage 3B, `npm run design:audit` reports `paletteColors: 0`, `arbitraryColors: 0`, and `inlineStyleColors: 0` (29 user-data/swatch styles routed through [user-color-style.ts](../src/themes/user-color-style.ts), 2 UI-chrome inline styles eliminated), enforced by [theme-boundary.test.ts](../src/lib/theme-boundary.test.ts).
 
 ### A.1 Tailwind Palette Classes (111 occurrences → 0 in Stage 3B)
 

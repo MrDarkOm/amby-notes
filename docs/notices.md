@@ -79,7 +79,7 @@ Choosing the place, in order, the first that fits:
 
 ## 5. Notification center
 
-- **The button** — the bell in the dock, above settings: an ordinary dock button of the same kind as the others, always present. It opens a **stack of cards right at the bell**, not a side panel: the stack floats beside the dock, on the side where the dock is, grows upward from the window’s bottom inset, its height is limited by the window, with scrolling inside. It sits on one backing, like popup menus (background `--popover`, thin border, shadow, rounding), scrolling inside; it aligns with the dock’s inner edge and sits 8 pixels above the bottom of the window, keeping the dock buttons visible and clickable. It closes by clicking the bell again, by clicking elsewhere, and by `Esc`; focus returns to the button; while the bell is open it is highlighted.
+- **The button** — the bell in the dock, above settings: an ordinary dock button of the same kind as the others, always present. It opens a **stack of cards right at the bell**, not a side panel: the stack floats beside the dock, on the side where the dock is, grows upward from the window’s bottom inset, its height is limited by the window, with scrolling inside. It sits on one backing, like popup menus (background `--color-surface-overlay`, thin border, shadow, rounding), scrolling inside; it aligns with the dock’s inner edge and sits 8 pixels above the bottom of the window, keeping the dock buttons visible and clickable. It closes by clicking the bell again, by clicking elsewhere, and by `Esc`; focus returns to the button; while the bell is open it is highlighted.
 - **Sections:**
   - "Требует решения" (Needs a decision) — `danger` and `decision`;
   - "Внимание" (Attention) — `warning`;
@@ -138,7 +138,7 @@ The rules on top of it:
 ## 8. Under the element
 
 - A line under a field, cell, or button, in the same panel or popover where the action took place.
-- The line is drawn by `NoticeLine` ([notice-line.tsx](../src/components/workspace/notices/notice-line.tsx)): the icon and color of the level (`warning`), not the red `text-destructive`; this is how it is in the property editors of databases and notes and in cells (the cell mark is `noticeTextClass`). The guard keeps the list of these files.
+- The line is drawn by `NoticeLine` ([notice-line.tsx](../src/components/workspace/notices/notice-line.tsx)): the icon and color of the level (`warning`), not the red `text-danger`; this is how it is in the property editors of databases and notes and in cells (the cell mark is `noticeTextClass`). The guard keeps the list of these files.
 - It disappears on the next attempt or when the input changes.
 - It does not go to the center: the person is looking at that place anyway.
 - Example: a name that was not accepted on rename (taken, invalid characters). The field stays open with the entered
@@ -225,8 +225,8 @@ confirmLabel, destructive })` from [confirm.ts](../src/lib/confirm.ts) returns `
 
 ## 11. Appearance
 
-- Level colors are tokens in `src/themes/` (`--notice-danger`, `--notice-decision`, `--notice-warning`,
-  `--notice-info`, `--notice-success` with background, text, and border variants). Classes like `text-amber-500`
+- Level colors are tokens in `src/themes/` (`--color-danger`, `--color-decision`, `--color-warning`,
+  `--color-info`, `--color-success` with `-soft`, `-fg`, and `-line` variants). Classes like `text-amber-500`
   are not used in notice components.
 - The icon is tied to the level (Lucide): `danger` — `OctagonAlert`, `decision` — `TriangleAlert`,
   `warning` — `CircleAlert`, `info` — `Info`, `success` — `CircleCheck`. Good news never

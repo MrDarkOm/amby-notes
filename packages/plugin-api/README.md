@@ -196,7 +196,8 @@ The host declares `@layer theme, base, components, plugins, utilities;` so unsco
 **Scoping guidance**
 
 - Prefix every custom class and data attribute with your plugin ID (for example `.my-plugin-card`, `[data-my-plugin-panel]`).
-- Use Amby theme tokens (`hsl(var(--background))`, `hsl(var(--card))`, `hsl(var(--foreground))`, `hsl(var(--muted-foreground))`, `hsl(var(--border))`, `hsl(var(--primary))`, `--notice-*`) so your UI matches light, dark, and portable themes.
+- Use Amby v2 design tokens — either via Tailwind utilities (`bg-surface`, `bg-surface-raised`, `bg-surface-overlay`, `bg-surface-sunken`, `hover:bg-surface-hover`, `text-fg`, `text-fg-muted`, `border-line`, `bg-accent`, `text-fg-on-accent`, `ring-focus`, `bg-warning-soft`, `text-warning-fg`, `border-warning-line`) or CSS custom properties (`var(--color-surface)`, `var(--color-surface-raised)`, `var(--color-fg)`, `var(--color-fg-muted)`, `var(--color-line)`, `var(--color-accent)`, `var(--color-{danger,decision,warning,info,success}-{soft,fg,line})`) — so your UI matches light, dark, and portable themes. All `--color-*` tokens hold full CSS colours (do not wrap them in `hsl(...)`).
+- `@amby/plugin-api/theme.css` resets Tailwind's default colour palette (`--color-*: initial;`) and default font/radius/shadow scales: default palette utilities such as `bg-red-500`, `text-white`, or `bg-slate-200` generate no CSS. Use semantic Amby tokens instead.
 - Avoid broad element or global chrome selectors (`*`, `body`, `html`, `button`, `.ProseMirror`, header/dock/dialog layout overrides) and avoid `!important` on host containers.
 - Do not reference remote URLs (`url(https://...)`, `@import`): the packaged CSP blocks remote origins.
 
