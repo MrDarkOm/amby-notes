@@ -157,7 +157,7 @@ export function FolderView({
                   variant="outline"
                   size={null}
                   type="button"
-                  className="border-line bg-surface-raised shadow-none dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover h-9 rounded-lg px-3 font-normal whitespace-normal"
+                  className="border-line bg-surface-raised shadow-none dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover h-auto min-h-9 min-w-0 shrink rounded-lg px-3 py-1 text-left font-normal whitespace-normal"
                   onClick={() => onConvertToNote(folder.id)}
                 >
                   <CompositeNoteIcon className="size-4" />
@@ -168,7 +168,7 @@ export function FolderView({
                 variant="outline"
                 size={null}
                 type="button"
-                className="border-line bg-surface-raised shadow-none dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover h-9 rounded-lg px-3 font-normal whitespace-normal"
+                className="border-line bg-surface-raised shadow-none dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover h-auto min-h-9 min-w-0 shrink rounded-lg px-3 py-1 text-left font-normal whitespace-normal"
                 onClick={() => onNewFolder(destination)}
               >
                 <FolderPlus className="size-4" />
@@ -178,7 +178,7 @@ export function FolderView({
                 variant="default"
                 size={null}
                 type="button"
-                className="h-9 rounded-lg px-3 font-normal whitespace-normal"
+                className="h-auto min-h-9 min-w-0 shrink rounded-lg px-3 py-1 text-left font-normal whitespace-normal"
                 onClick={() => onNewNote(destination)}
               >
                 <Plus className="size-4" />

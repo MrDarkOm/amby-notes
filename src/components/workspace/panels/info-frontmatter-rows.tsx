@@ -90,7 +90,7 @@ function OptionValue({
           type="button"
           data-testid="option-trigger"
           disabled={disabled}
-          className="min-h-7 flex-wrap gap-1 px-1 py-1 text-xs whitespace-normal hover:bg-surface-hover/40 focus-visible:bg-surface-hover/40 disabled:pointer-events-auto disabled:opacity-100"
+          className="h-auto min-h-7 min-w-0 shrink flex-wrap gap-1 px-1 py-1 text-left text-xs whitespace-normal hover:bg-surface-hover/40 focus-visible:bg-surface-hover/40 disabled:pointer-events-auto disabled:opacity-100"
         >
           {selected.length > 0 ? (
             selected.map((value) => (
@@ -315,7 +315,7 @@ export function FrontmatterPropertyValue({
         type="button"
         disabled={disabled}
         onClick={() => setIsEditingList(true)}
-        className="min-h-7 flex-wrap gap-1 px-1 py-1 text-xs whitespace-normal hover:bg-surface-hover/40 focus-visible:bg-surface-hover/40 disabled:pointer-events-auto disabled:opacity-100"
+        className="h-auto min-h-7 min-w-0 shrink flex-wrap gap-1 px-1 py-1 text-left text-xs whitespace-normal hover:bg-surface-hover/40 focus-visible:bg-surface-hover/40 disabled:pointer-events-auto disabled:opacity-100"
       >
         {items.length > 0 ? (
           items.map((item, index) => (
@@ -552,7 +552,6 @@ export function FrontmatterPropertyRow({
                     size="icon-sm"
                     ref={iconButtonRef}
                     label={t("infoPanel.propertyIcon")}
-                    legacyTitle
                     disabled={!onIconChange}
                     onClick={() => setShowEmojiPicker(true)}
                     className="cursor-pointer rounded-lg border border-line bg-surface hover:bg-surface-hover disabled:cursor-default disabled:pointer-events-auto disabled:opacity-100"

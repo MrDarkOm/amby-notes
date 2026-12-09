@@ -1,3 +1,5 @@
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { Check, Trash2, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "@/lib/utils"
@@ -15,15 +17,15 @@ export function RowCheckbox({
   className?: string
 }) {
   return (
-    <button
-      type="button"
+    <IconButton
+      variant={null}
+      size="icon-xs"
+      label={label}
       role="checkbox"
       aria-checked={checked}
-      aria-label={label}
-      title={label}
       data-no-drag=""
       className={cn(
-        "database-row-checkbox flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-fg-muted/50 text-fg-on-accent outline-hidden focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-focus",
+        "database-row-checkbox size-4 rounded-[4px] border border-fg-muted/50 text-fg-on-accent focus-visible:opacity-100 focus-visible:ring-focus",
         className,
       )}
       onPointerDown={(event) => event.stopPropagation()}
@@ -33,7 +35,7 @@ export function RowCheckbox({
       }}
     >
       {checked && <Check className="size-3" strokeWidth={3} />}
-    </button>
+    </IconButton>
   )
 }
 
@@ -59,28 +61,27 @@ export function RowSelectionBar({
       className="absolute left-2 z-30 flex h-8 items-center gap-0.5 rounded-lg border border-line bg-surface-overlay px-1 text-sm text-fg shadow-md"
       style={{ top }}
     >
-      <span className="px-2 text-[13px] font-medium">
-        {t("databaseRowMenu.selected", { count })}
-      </span>
+      <span className="px-2 text-ui font-medium">{t("databaseRowMenu.selected", { count })}</span>
       {onDelete && (
-        <button
+        <Button
+          variant="danger"
+          size={null}
           type="button"
-          className="flex h-6 items-center gap-1.5 rounded-md px-2 text-[13px] text-danger outline-hidden hover:bg-danger/10 focus-visible:ring-1 focus-visible:ring-focus"
+          className="h-6 gap-1.5 px-2 text-ui font-normal focus-visible:ring-focus"
           onClick={onDelete}
         >
           <Trash2 className="size-3.5" />
           {t("databaseRowMenu.delete")}
-        </button>
+        </Button>
       )}
-      <button
-        type="button"
-        aria-label={t("databaseRowMenu.clearSelection")}
-        title={t("databaseRowMenu.clearSelection")}
-        className="flex size-6 items-center justify-center rounded-md text-fg-muted outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:ring-1 focus-visible:ring-focus"
+      <IconButton
+        size="icon-xs"
+        label={t("databaseRowMenu.clearSelection")}
+        className="focus-visible:ring-focus"
         onClick={onClear}
       >
         <X className="size-4" />
-      </button>
+      </IconButton>
     </div>
   )
 }

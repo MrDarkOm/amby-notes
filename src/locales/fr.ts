@@ -1144,7 +1144,6 @@ export const fr = {
     relationClearAll: "Tout effacer",
     relationAdd: "Ajouter une relation",
     relationOpenPage: "Ouvrir la page",
-    relationRemoveItem: "Supprimer le lien",
     relationNoResults: "Aucun résultat",
     relationSearchError: "Impossible de charger les pages",
     relationRetry: "Réessayer",

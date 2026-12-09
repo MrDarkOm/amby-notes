@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { Check, ChevronRight } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
@@ -25,12 +26,14 @@ export function Row({
   danger?: boolean
 }) {
   return (
-    <button
+    <Button
+      variant="row"
+      size={null}
       type="button"
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-hidden hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-50",
+        "h-8 gap-2.5 rounded-lg px-2.5 text-ui focus-visible:bg-surface-hover focus-visible:ring-focus",
         danger && "text-danger hover:bg-danger/10 focus-visible:bg-danger/10",
       )}
     >
@@ -50,7 +53,7 @@ export function Row({
       )}
       {trailing}
       {chevron && <ChevronRight className="size-4 shrink-0 text-fg-muted/70" />}
-    </button>
+    </Button>
   )
 }
 
@@ -82,14 +85,16 @@ export function ChoiceRow({
   onClick: () => void
 }) {
   return (
-    <button
+    <Button
+      variant="row"
+      size={null}
       type="button"
       role="radio"
       aria-checked={selected}
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left outline-hidden hover:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-50",
+        "h-auto min-w-0 shrink gap-2.5 rounded-lg px-2.5 py-2 text-left whitespace-normal focus-visible:ring-focus",
         selected && "bg-accent/10",
       )}
     >
@@ -99,13 +104,13 @@ export function ChoiceRow({
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px]">{label}</span>
+        <span className="block truncate text-ui">{label}</span>
         {description && (
           <span className="block text-xs leading-snug text-fg-muted">{description}</span>
         )}
       </span>
       {selected && <Check className="size-4 shrink-0 text-accent" />}
-    </button>
+    </Button>
   )
 }
 
@@ -123,7 +128,7 @@ export function SwitchRow({
 }) {
   return (
     <div className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 hover:bg-surface-hover">
-      <span className="min-w-0 flex-1 truncate text-[13px]">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-ui">{label}</span>
       <Switch checked={checked} disabled={disabled} aria-label={label} onCheckedChange={onChange} />
     </div>
   )

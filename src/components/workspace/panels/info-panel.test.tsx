@@ -287,7 +287,7 @@ describe("InfoPanel frontmatter properties", () => {
     const priorityTrigger = screen.getByTitle("priority")
     fireEvent.click(priorityTrigger)
 
-    const iconButton = screen.getByTitle("Иконка свойства")
+    const iconButton = screen.getByRole("button", { name: "Иконка свойства" })
     expect(iconButton).not.toBeNull()
 
     fireEvent.click(iconButton)

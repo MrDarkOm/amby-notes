@@ -1,5 +1,6 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { ArrowLeft, Check, Database, Search } from "lucide-react"
@@ -102,15 +103,14 @@ export function DatabaseViewPicker({
     <div className={cn("flex min-h-0 flex-col", className)} data-testid="database-view-picker">
       <div className="flex items-center gap-2 border-b border-line/80 bg-surface-sunken/20 px-3 py-2">
         {expanded ? (
-          <button
-            type="button"
-            className="rounded p-0.5 text-fg-muted hover:bg-surface-hover/50 hover:text-fg"
-            aria-label={t("databasePicker.back")}
-            title={t("databasePicker.back")}
+          <IconButton
+            size="icon-xs"
+            label={t("databasePicker.back")}
+            className="size-5 rounded hover:bg-surface-hover/50"
             onClick={() => setExpandedId(null)}
           >
             <ArrowLeft className="size-4" />
-          </button>
+          </IconButton>
         ) : (
           <Search className="size-4 shrink-0 text-fg-muted" />
         )}
@@ -149,7 +149,7 @@ export function DatabaseViewPicker({
           <p role="alert" className="px-3 py-6 text-center text-xs text-danger">
             {t("databasePicker.error")}
             {catalogError && (
-              <span className="mt-1 block text-[11px] text-fg-muted">{catalogError}</span>
+              <span className="mt-1 block text-2xs text-fg-muted">{catalogError}</span>
             )}
           </p>
         ) : expanded ? (
@@ -166,7 +166,7 @@ export function DatabaseViewPicker({
             return (
               <React.Fragment key={option.kind === "view" ? option.view.viewId : option.layout}>
                 {first && (
-                  <p className="px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-fg-muted">
+                  <p className="px-3 pb-1 pt-2 text-3xs uppercase tracking-wide text-fg-muted">
                     {option.kind === "view"
                       ? t("databasePicker.savedViews")
                       : t("databasePicker.showAs")}
@@ -255,7 +255,7 @@ function PickerRow({
     >
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className="shrink-0 text-[11px] text-fg-muted">{hint}</span>
+      <span className="shrink-0 text-2xs text-fg-muted">{hint}</span>
       {selected && <Check className="size-3.5 shrink-0 text-fg-muted" />}
     </div>
   )

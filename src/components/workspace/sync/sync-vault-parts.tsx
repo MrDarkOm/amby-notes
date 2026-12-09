@@ -132,7 +132,7 @@ export function SyncVaultFooter({
       variant={null}
       size={null}
       type="button"
-      className="sync-footer-toggle gap-[7px] rounded-none text-2xs font-normal focus-visible:ring-0"
+      className="sync-footer-toggle h-auto min-w-0 shrink gap-[7px] rounded-none text-left text-2xs font-normal whitespace-normal focus-visible:ring-0"
       aria-expanded={shown === part}
       aria-controls={`${id}-${part}`}
       data-testid={`sync-footer-${part}`}

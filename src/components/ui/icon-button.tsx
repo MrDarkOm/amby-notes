@@ -6,13 +6,12 @@ import { buttonVariants } from "./button-styles"
 export function IconButton({
   className,
   label,
-  legacyTitle = false,
   shortcut,
   size = "icon-compact",
   variant = "toolbar",
   type = "button",
   ...props
-}: IconButtonProps & { legacyTitle?: boolean }) {
+}: IconButtonProps) {
   return (
     <button
       {...props}
@@ -20,7 +19,6 @@ export function IconButton({
       data-slot="icon-button"
       className={cn(buttonVariants({ variant, size, className }))}
       aria-label={label}
-      title={legacyTitle ? label : undefined}
       data-amby-tooltip={label}
       data-amby-tooltip-shortcut={shortcut}
     />

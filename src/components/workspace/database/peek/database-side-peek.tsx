@@ -384,7 +384,7 @@ export function DatabaseSidePeek({
               {t("databasePeek.yamlConflicts", { count: yamlSync.result.conflicts.length })}
             </h3>
             {yamlSync.result.conflicts.map((conflict) => (
-              <div key={conflict.propertyId} className="space-y-2 text-[11px]">
+              <div key={conflict.propertyId} className="space-y-2 text-2xs">
                 <p className="font-medium">{conflict.yamlKey}</p>
                 <p className="break-all text-fg-muted">
                   {t("databasePeek.yamlConflictValues", {
@@ -420,7 +420,7 @@ export function DatabaseSidePeek({
                     </label>
                     <input
                       id={`yaml-manual-${conflict.propertyId}`}
-                      className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-[10px] text-fg outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
+                      className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-3xs text-fg outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
                       value={manualValues[conflict.propertyId] ?? ""}
                       onChange={(event) =>
                         setManualValues((values) => ({

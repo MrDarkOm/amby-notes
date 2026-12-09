@@ -345,7 +345,7 @@ function ModelEditor({
           variant="outline"
           size={null}
           type="button"
-          className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover self-start px-2.5 py-1 text-xs font-normal text-fg"
+          className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover h-auto min-w-0 shrink self-start px-2.5 py-1 text-left text-xs font-normal whitespace-normal text-fg"
           onClick={() => void codexAction("signIn")}
         >
           {t("models.codexSignIn")}
@@ -356,7 +356,7 @@ function ModelEditor({
           variant="outline"
           size={null}
           type="button"
-          className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover self-start px-2.5 py-1 text-xs font-normal text-fg"
+          className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover h-auto min-w-0 shrink self-start px-2.5 py-1 text-left text-xs font-normal whitespace-normal text-fg"
           onClick={() => void codexAction("signOut")}
         >
           {t("models.codexSignOut")}
@@ -421,7 +421,6 @@ function ModelEditor({
               <IconButton
                 size="icon-xs"
                 label={t("models.clearKey")}
-                legacyTitle
                 disabled={savingKey}
                 onClick={() => void handleClearKey()}
                 className="size-6.5 hover:text-danger"

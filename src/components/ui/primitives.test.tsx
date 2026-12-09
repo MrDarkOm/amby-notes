@@ -47,20 +47,14 @@ it("supports animated icon buttons without forwarding animation props to the DOM
   const click = vi.fn()
   const ref = vi.fn()
   render(
-    <MotionIconButton
-      label="New tab"
-      legacyTitle
-      ref={ref}
-      whileTap={{ scale: 0.92 }}
-      onClick={click}
-    >
+    <MotionIconButton label="New tab" ref={ref} whileTap={{ scale: 0.92 }} onClick={click}>
       <svg />
     </MotionIconButton>,
   )
   const button = screen.getByRole("button", { name: "New tab" })
   expect(ref).toHaveBeenCalledWith(button)
   expect(button.getAttribute("data-amby-tooltip")).toBe("New tab")
-  expect(button.getAttribute("title")).toBe("New tab")
+  expect(button.hasAttribute("title")).toBe(false)
   expect(button.hasAttribute("whileTap")).toBe(false)
   fireEvent.click(button)
   expect(click).toHaveBeenCalledOnce()

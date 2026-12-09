@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { Plus } from "lucide-react"
@@ -200,9 +201,15 @@ export function BoardView({
         >
           <span>{error ?? t("databaseTable.loading")}</span>
           {error && (
-            <button type="button" className="underline" onClick={onRetry}>
+            <Button
+              variant="link"
+              size={null}
+              type="button"
+              className="text-xs font-normal text-inherit underline"
+              onClick={onRetry}
+            >
               {t("databaseTable.retry")}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -327,7 +334,7 @@ function BoardLane({
           />
         )}
         <span className="truncate">{label}</span>
-        <span className="shrink-0 rounded-full bg-surface/70 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-fg-muted">
+        <span className="shrink-0 rounded-full bg-surface/70 px-1.5 py-0.5 text-3xs font-medium tabular-nums text-fg-muted">
           {count}
         </span>
         {recolor && (
@@ -407,11 +414,13 @@ function BoardLane({
           )}
         </AnimatePresence>
         {onCreateCard && (
-          <button
+          <Button
+            variant={null}
+            size={null}
             type="button"
             onClick={() => onCreateCard(laneKey)}
             // A quiet dashed card right under the last card, in the lane's own colour.
-            className="mt-1 flex h-10 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-fg-muted outline-hidden hover:bg-surface/60 focus-visible:ring-1 focus-visible:ring-focus"
+            className="mt-1 h-10 w-full justify-start rounded-xl border border-dashed px-3 font-normal text-fg-muted hover:bg-surface/60 focus-visible:ring-focus"
             style={
               tint
                 ? userColorStyle({
@@ -423,7 +432,7 @@ function BoardLane({
           >
             <Plus className="size-4" />
             {t("databaseWorkspace.newPage")}
-          </button>
+          </Button>
         )}
         {rows.length === 0 && !dropTarget && !onCreateCard && (
           <p className="px-3 py-6 text-center text-xs text-fg-muted">

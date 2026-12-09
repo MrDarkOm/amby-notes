@@ -130,10 +130,10 @@ export function RollupSettings({
         />
       </SettingInlineRow>
       {relation && targets.length === 0 && (
-        <p className="px-1 pt-1 text-[11px] text-fg-muted">{t("databaseRollup.noTargets")}</p>
+        <p className="px-1 pt-1 text-2xs text-fg-muted">{t("databaseRollup.noTargets")}</p>
       )}
       {isDraftComplete(draft) && target && (
-        <p className="px-1 pt-1.5 text-[11px] leading-snug text-fg-muted">
+        <p className="px-1 pt-1.5 text-2xs leading-snug text-fg-muted">
           {t("databaseRollup.summary", {
             aggregation: t(`databaseRollup.agg.${draft.aggregation}`),
             field: target.name,

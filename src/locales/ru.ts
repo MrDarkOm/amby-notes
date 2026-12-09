@@ -1114,7 +1114,6 @@ export const ru = {
     relationClearAll: "Очистить все",
     relationAdd: "Добавить связь",
     relationOpenPage: "Открыть страницу",
-    relationRemoveItem: "Удалить связь",
     relationNoResults: "Ничего не найдено",
     relationSearchError: "Не удалось загрузить страницы",
     relationRetry: "Повторить",

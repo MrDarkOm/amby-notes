@@ -1,5 +1,7 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { motion } from "motion/react"
 import { useTranslation } from "react-i18next"
@@ -343,7 +345,9 @@ export function ViewSettingsPanel({
                 const Icon = getViewLayoutIcon(candidate)
                 const active = layout === candidate
                 return (
-                  <button
+                  <Button
+                    variant={null}
+                    size={null}
                     key={candidate}
                     type="button"
                     role="radio"
@@ -351,13 +355,13 @@ export function ViewSettingsPanel({
                     disabled={locked || mutationBusy}
                     onClick={() => void changeActiveViewLayout(candidate)}
                     className={cn(
-                      "flex flex-col items-center gap-2 rounded-xl border px-3 py-3 text-xs font-medium outline-hidden hover:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-50",
+                      "h-auto min-w-0 shrink flex-col rounded-xl border px-3 py-3 text-left text-xs whitespace-normal hover:bg-surface-hover focus-visible:ring-focus",
                       active ? "border-accent bg-accent/10 text-accent" : "border-line/70 text-fg",
                     )}
                   >
                     <Icon className="size-5" />
                     {t(`databaseLayouts.${candidate}`)}
-                  </button>
+                  </Button>
                 )
               })}
             </div>
@@ -365,7 +369,7 @@ export function ViewSettingsPanel({
               <div className="mt-2 space-y-0.5 border-t border-line/60 pt-2">
                 <div className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 hover:bg-surface-hover">
                   <ImageIcon className="size-4 shrink-0 text-fg-muted" />
-                  <span className="min-w-0 flex-1 truncate text-[13px]">
+                  <span className="min-w-0 flex-1 truncate text-ui">
                     {t("databaseWorkspace.galleryCover")}
                   </span>
                   <Switch
@@ -377,7 +381,7 @@ export function ViewSettingsPanel({
                 </div>
                 <div className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 hover:bg-surface-hover">
                   <Scaling className="size-4 shrink-0 text-fg-muted" />
-                  <span className="min-w-0 flex-1 truncate text-[13px]">
+                  <span className="min-w-0 flex-1 truncate text-ui">
                     {t("databaseWorkspace.cardSize")}
                   </span>
                   <StopSlider
@@ -403,16 +407,20 @@ export function ViewSettingsPanel({
               </span>
               {properties.length > 1 && activeView && (
                 <span className="flex gap-3">
-                  <button
+                  <Button
+                    variant="toolbar"
+                    size={null}
                     type="button"
-                    className="hover:text-fg"
+                    className="text-xs font-normal hover:bg-transparent active:bg-transparent"
                     onClick={() => setViewHiddenPropertyIds(activeView.viewId, new Set())}
                   >
                     {t("databaseWorkspace.showAllProperties")}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="toolbar"
+                    size={null}
                     type="button"
-                    className="hover:text-fg"
+                    className="text-xs font-normal hover:bg-transparent active:bg-transparent"
                     onClick={() =>
                       setViewHiddenPropertyIds(
                         activeView.viewId,
@@ -421,7 +429,7 @@ export function ViewSettingsPanel({
                     }
                   >
                     {t("databaseWorkspace.hideAllProperties")}
-                  </button>
+                  </Button>
                 </span>
               )}
             </div>
@@ -551,7 +559,7 @@ export function ViewSettingsPanel({
               />
             ))}
             {properties.length === 0 && (
-              <p className="px-2.5 py-2 text-[13px] text-fg-muted">
+              <p className="px-2.5 py-2 text-ui text-fg-muted">
                 {t("databaseWorkspace.noProperties")}
               </p>
             )}
@@ -587,11 +595,11 @@ export function ViewSettingsPanel({
                 value={editedProperty.name}
                 label={t("databaseProperty.name")}
                 onCommit={(name) => schema.onRenameProperty(editedProperty.propertyId, name)}
-                className="h-8 flex-1 rounded-md bg-surface px-2 text-[13px] font-medium"
+                className="h-8 flex-1 rounded-md bg-surface px-2 text-ui font-medium"
               />
             </div>
             <div className="space-y-1">
-              <span className="px-0.5 text-[11px] font-medium text-fg-muted">
+              <span className="px-0.5 text-2xs font-medium text-fg-muted">
                 {t("databaseProperty.type")}
               </span>
               <AmbySelect
@@ -684,7 +692,7 @@ export function ViewSettingsPanel({
             label={t("databaseWorkspace.viewName")}
             inputRef={nameRef}
             onCommit={onRenameView}
-            className="h-8 flex-1 rounded-md bg-surface px-2 text-[13px] font-medium"
+            className="h-8 flex-1 rounded-md bg-surface px-2 text-ui font-medium"
           />
         </div>
       )}
@@ -810,33 +818,26 @@ export function ViewSettingsPanel({
     <div className="flex h-full max-h-[inherit] w-full flex-col overflow-hidden rounded-2xl border border-line/70 bg-surface-raised text-fg shadow-md">
       <header className="flex h-10 shrink-0 items-center gap-1 border-b border-line/60 px-2">
         {page !== "root" && (
-          <button
-            type="button"
-            aria-label={t("databaseSettings.back")}
-            title={t("databaseSettings.back")}
+          <IconButton
+            label={t("databaseSettings.back")}
             onClick={back}
-            className="flex size-7 items-center justify-center rounded-md text-fg-muted outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:ring-1 focus-visible:ring-focus"
+            className="focus-visible:ring-focus"
           >
             <ChevronLeft className="size-4" />
-          </button>
+          </IconButton>
         )}
         <h2
-          className={cn(
-            "min-w-0 flex-1 truncate text-[13px] font-semibold",
-            page === "root" && "pl-2",
-          )}
+          className={cn("min-w-0 flex-1 truncate text-ui font-semibold", page === "root" && "pl-2")}
         >
           {titles[page]}
         </h2>
-        <button
-          type="button"
-          aria-label={t("common.close")}
-          title={t("common.close")}
+        <IconButton
+          label={t("common.close")}
           onClick={onClose}
-          className="flex size-7 items-center justify-center rounded-md text-fg-muted outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:ring-1 focus-visible:ring-focus"
+          className="focus-visible:ring-focus"
         >
           <X className="size-4" />
-        </button>
+        </IconButton>
       </header>
       <div
         ref={scrollBodyRef}

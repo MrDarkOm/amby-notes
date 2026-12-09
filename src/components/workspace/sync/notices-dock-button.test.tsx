@@ -57,13 +57,11 @@ describe("where the button stands", () => {
 describe("the button in the dock", () => {
   it("is always there, with a bell, like the other buttons, and no number while nothing is wrong", () => {
     render(<NoticesDock />)
-    const button = dockButton()!
-    expect(button).not.toBeNull()
+    const button = screen.getByRole("button", { name: "Уведомления" })
     expect(button.getAttribute("data-activity-zone")).toBe("action")
     expect(button.getAttribute("class")).toContain("amby-activity-button")
     expect(button.querySelector("svg.lucide-bell")).not.toBeNull()
     expect(button.getAttribute("aria-label")).toBe("Уведомления")
-    expect(button.getAttribute("title")).toBe("Уведомления")
     expect(count()).toBeNull()
   })
 

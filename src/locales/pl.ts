@@ -1123,7 +1123,6 @@ export const pl = {
     relationClearAll: "Wyczyść wszystko",
     relationAdd: "Dodaj relację",
     relationOpenPage: "Otwórz stronę",
-    relationRemoveItem: "Usuń link",
     relationNoResults: "Nic nie znaleziono",
     relationSearchError: "Nie udało się wczytać stron",
     relationRetry: "Spróbuj ponownie",

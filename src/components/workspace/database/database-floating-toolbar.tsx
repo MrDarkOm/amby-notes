@@ -1,5 +1,7 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { useTranslation } from "react-i18next"
 import { formatRedoShortcut, formatShortcut } from "../keyboard-shortcuts"
 import { Lock, Maximize2, Redo2, Settings2, Undo2, Unlock } from "lucide-react"
@@ -38,7 +40,7 @@ export function DatabaseFloatingToolbar({
     <div className="pointer-events-none absolute bottom-3 right-3 z-10 select-none max-w-[calc(100%-1.5rem)]">
       <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
         {/* Statistics: Row count & Property count */}
-        <div className="flex items-center px-1.5 text-[11px] text-fg-muted select-none">
+        <div className="flex items-center px-1.5 text-2xs text-fg-muted select-none">
           <span>{t("databaseWorkspace.rowsCount", { count: rowCount })}</span>
           <span className="mx-1.5 text-line/80">·</span>
           <span>{t("databaseWorkspace.propertiesCount", { count: propertyCount })}</span>
@@ -83,14 +85,13 @@ export function DatabaseFloatingToolbar({
         {onContentWidthChange ? (
           <Popover>
             <PopoverTrigger asChild>
-              <button
-                type="button"
-                title={t("common.settings")}
+              <IconButton
+                label={t("common.settings")}
                 onMouseDown={(e) => e.preventDefault()}
-                className="flex size-7 items-center justify-center rounded-lg text-fg hover:bg-surface-hover hover:text-fg select-none"
+                className="select-none rounded-lg text-fg"
               >
                 <Settings2 className="size-3.5" />
-              </button>
+              </IconButton>
             </PopoverTrigger>
             <PopoverContent
               side="top"
@@ -102,25 +103,27 @@ export function DatabaseFloatingToolbar({
               <div className="flex flex-col gap-3">
                 <span className="text-xs font-semibold text-fg">{t("common.settings")}</span>
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-fg-muted flex items-center gap-1.5">
+                  <span className="text-2xs font-medium text-fg-muted flex items-center gap-1.5">
                     <Maximize2 className="size-3 text-fg-muted" />
                     {t("settings.editor.contentWidth")}
                   </span>
                   <div className="grid grid-cols-3 gap-1 rounded-lg border border-line/70 bg-surface-sunken/40 p-0.5">
                     {(["normal", "wide", "full"] as const).map((width) => (
-                      <button
+                      <Button
+                        variant={null}
+                        size={null}
                         key={width}
                         type="button"
                         onClick={() => onContentWidthChange(width)}
                         className={cn(
-                          "rounded-md py-1 text-center text-xs font-medium",
+                          "min-w-0 py-1 text-center text-xs whitespace-normal",
                           contentWidth === width
                             ? "bg-accent text-fg-on-accent font-semibold shadow-xs"
                             : "text-fg-muted hover:bg-surface-hover/50 hover:text-fg",
                         )}
                       >
                         {width === "full" ? "100%" : t(`settings.editor.${width}`)}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>

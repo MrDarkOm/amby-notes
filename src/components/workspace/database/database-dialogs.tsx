@@ -300,9 +300,11 @@ export function DatabasePropertyDialog({
                 {t("databaseWorkspace.relationLimit")}
               </span>
               <div className="grid grid-cols-2 gap-2">
-                <button
+                <Button
+                  variant={null}
+                  size={null}
                   type="button"
-                  className={`flex items-center justify-center rounded-md border px-3 py-1.5 text-xs ${
+                  className={`h-auto min-w-0 shrink border px-3 py-1.5 text-left text-xs font-normal whitespace-normal ${
                     relationMaxItems === null
                       ? "border-accent bg-accent/10 text-accent font-semibold"
                       : "border-line-strong bg-surface text-fg-muted hover:bg-surface-hover/50"
@@ -310,10 +312,12 @@ export function DatabasePropertyDialog({
                   onClick={() => onRelationMaxItemsChange(null)}
                 >
                   {t("databaseWorkspace.relationLimitNoLimit")}
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant={null}
+                  size={null}
                   type="button"
-                  className={`flex items-center justify-center rounded-md border px-3 py-1.5 text-xs ${
+                  className={`h-auto min-w-0 shrink border px-3 py-1.5 text-left text-xs font-normal whitespace-normal ${
                     relationMaxItems === 1
                       ? "border-accent bg-accent/10 text-accent font-semibold"
                       : "border-line-strong bg-surface text-fg-muted hover:bg-surface-hover/50"
@@ -321,7 +325,7 @@ export function DatabasePropertyDialog({
                   onClick={() => onRelationMaxItemsChange(1)}
                 >
                   {t("databaseWorkspace.relationLimitSingle")}
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -332,9 +336,11 @@ export function DatabasePropertyDialog({
                   {t("databaseWorkspace.relationSelfDirection")}
                 </span>
                 <div className="grid grid-cols-2 gap-2">
-                  <button
+                  <Button
+                    variant={null}
+                    size={null}
                     type="button"
-                    className={`rounded-md border p-2 text-left text-xs ${
+                    className={`h-auto min-w-0 shrink justify-start border p-2 text-left text-xs font-normal whitespace-normal ${
                       relationSelfDual
                         ? "border-accent bg-accent/10 text-accent font-semibold"
                         : "border-line-strong bg-surface text-fg-muted hover:bg-surface-hover/50"
@@ -342,10 +348,12 @@ export function DatabasePropertyDialog({
                     onClick={() => onRelationSelfDualChange(true)}
                   >
                     <div>{t("databaseWorkspace.relationSelfDual")}</div>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant={null}
+                    size={null}
                     type="button"
-                    className={`rounded-md border p-2 text-left text-xs ${
+                    className={`h-auto min-w-0 shrink justify-start border p-2 text-left text-xs font-normal whitespace-normal ${
                       !relationSelfDual
                         ? "border-accent bg-accent/10 text-accent font-semibold"
                         : "border-line-strong bg-surface text-fg-muted hover:bg-surface-hover/50"
@@ -353,7 +361,7 @@ export function DatabasePropertyDialog({
                     onClick={() => onRelationSelfDualChange(false)}
                   >
                     <div>{t("databaseWorkspace.relationSelfSingle")}</div>
-                  </button>
+                  </Button>
                 </div>
                 {relationSelfDual && (
                   <label className="space-y-1 text-xs text-fg-muted block pt-1">

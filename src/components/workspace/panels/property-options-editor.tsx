@@ -107,7 +107,6 @@ export function PropertyOptionsEditor({
           />
           <IconButton
             label={t("infoPanel.defaultOption")}
-            legacyTitle
             aria-pressed={Boolean(row.trim()) && chosen === row.trim()}
             disabled={!row.trim()}
             onClick={() => {
@@ -126,7 +125,6 @@ export function PropertyOptionsEditor({
           </IconButton>
           <IconButton
             label={t("infoPanel.removeOption")}
-            legacyTitle
             onClick={() => {
               const next = rows.filter((_, at) => at !== index)
               const rest = next.length ? next : [""]

@@ -185,7 +185,7 @@ export function DatabasePropertyRow({
               size={null}
               type="button"
               disabled={disabled}
-              className="min-h-7 min-w-0 flex-1 justify-start rounded px-1 py-1 text-left text-xs leading-4 font-normal whitespace-normal wrap-break-word text-fg-muted hover:text-fg disabled:cursor-default disabled:pointer-events-auto disabled:opacity-100 focus-visible:ring-focus"
+              className="h-auto min-h-7 min-w-0 flex-1 shrink justify-start rounded px-1 py-1 text-left text-xs leading-4 font-normal whitespace-normal wrap-break-word text-fg-muted hover:text-fg disabled:cursor-default disabled:pointer-events-auto disabled:opacity-100 focus-visible:ring-focus"
               title={property.name}
             >
               {property.name}
@@ -464,7 +464,7 @@ export function PropertyRow({
           size={null}
           type="button"
           disabled={disabled}
-          className="min-h-7 min-w-0 flex-1 justify-start rounded px-1 py-1 text-left text-xs leading-4 font-normal whitespace-normal wrap-break-word text-fg-muted hover:text-fg disabled:cursor-default disabled:pointer-events-auto disabled:opacity-100 focus-visible:ring-focus"
+          className="h-auto min-h-7 min-w-0 flex-1 shrink justify-start rounded px-1 py-1 text-left text-xs leading-4 font-normal whitespace-normal wrap-break-word text-fg-muted hover:text-fg disabled:cursor-default disabled:pointer-events-auto disabled:opacity-100 focus-visible:ring-focus"
           title={property.name}
           onClick={onEdit}
         >

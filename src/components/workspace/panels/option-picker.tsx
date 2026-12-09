@@ -189,10 +189,12 @@ export function OptionPicker({
             type="button"
             disabled={disabled}
             onClick={create}
-            className="justify-start gap-1 px-1.5 py-1 text-xs font-normal"
+            className="h-auto min-w-0 shrink justify-start gap-1 px-1.5 py-1 text-left text-xs font-normal whitespace-normal"
           >
             <Plus className="size-3" />
-            {t("infoPanel.createOption", { value: text })}
+            <span className="min-w-0 wrap-anywhere">
+              {t("infoPanel.createOption", { value: text })}
+            </span>
           </Button>
         )}
       </div>

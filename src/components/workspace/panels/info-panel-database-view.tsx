@@ -247,7 +247,7 @@ export function InfoPanelDatabaseView({
               variant="toolbar"
               size={null}
               type="button"
-              className="justify-start gap-2 rounded px-1.5 py-1 text-xs font-normal hover:bg-transparent active:bg-transparent disabled:cursor-not-allowed disabled:pointer-events-auto"
+              className="h-auto min-w-0 shrink justify-start gap-2 rounded px-1.5 py-1 text-left text-xs font-normal whitespace-normal hover:bg-transparent active:bg-transparent disabled:cursor-not-allowed disabled:pointer-events-auto"
               title={t("infoPanel.addProperty")}
               disabled={databaseSchemaBusy}
               onClick={() => openInsertEditor(undefined)}

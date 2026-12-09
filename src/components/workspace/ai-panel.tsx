@@ -881,7 +881,7 @@ export function AiPanel({
               type="button"
               disabled={consentBusy}
               onClick={() => void decideConsent(false)}
-              className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover px-3 py-1.5 whitespace-normal rounded font-normal"
+              className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover h-auto min-w-0 shrink rounded px-3 py-1.5 text-left font-normal whitespace-normal"
             >
               {consent && isCliAgentModel(consent.model)
                 ? t(`ai.${isClaudeCodeModel(consent.model) ? "claude" : "codex"}ConsentDeny`)
@@ -893,7 +893,7 @@ export function AiPanel({
               type="button"
               disabled={consentBusy}
               onClick={() => void decideConsent(true)}
-              className="px-3 py-1.5 whitespace-normal rounded font-normal"
+              className="h-auto min-w-0 shrink rounded px-3 py-1.5 text-left font-normal whitespace-normal"
             >
               {t("ai.consentAllow")}
             </Button>

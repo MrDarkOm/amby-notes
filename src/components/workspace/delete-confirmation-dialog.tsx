@@ -67,7 +67,7 @@ export function DeleteConfirmationDialog({
               variant="outline"
               size={null}
               type="button"
-              className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover px-3 py-1.5 whitespace-normal whitespace-normal text-xs font-normal"
+              className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs font-normal whitespace-normal"
               onClick={onCancel}
             >
               {t("docEditor.cancel")}
@@ -76,7 +76,7 @@ export function DeleteConfirmationDialog({
               variant="destructive"
               size={null}
               type="button"
-              className="px-3 py-1.5 whitespace-normal text-xs dark:bg-danger"
+              className="h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs whitespace-normal dark:bg-danger"
               onClick={onDiscard}
             >
               {t("workspace.deleteDiscard")}
@@ -86,7 +86,7 @@ export function DeleteConfirmationDialog({
               size={null}
               type="button"
               autoFocus
-              className="px-3 py-1.5 whitespace-normal text-xs"
+              className="h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs whitespace-normal"
               onClick={onKeepRecovery}
             >
               {t("workspace.deleteKeepRecovery")}
@@ -131,7 +131,7 @@ export function DeleteConfirmationDialog({
             variant="outline"
             size={null}
             type="button"
-            className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover px-3 py-1.5 whitespace-normal whitespace-normal text-xs font-normal"
+            className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs font-normal whitespace-normal"
             onClick={onCancel}
           >
             {t("docEditor.cancel")}
@@ -141,7 +141,7 @@ export function DeleteConfirmationDialog({
             size={null}
             type="button"
             autoFocus
-            className="px-3 py-1.5 whitespace-normal text-xs dark:bg-danger"
+            className="h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs whitespace-normal dark:bg-danger"
             onClick={() => onConfirm(dontAskAgain)}
           >
             {t("docEditor.delete")}
@@ -151,7 +151,7 @@ export function DeleteConfirmationDialog({
               variant="outline"
               size={null}
               type="button"
-              className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover px-3 py-1.5 whitespace-normal whitespace-normal text-xs font-normal"
+              className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs font-normal whitespace-normal"
               onClick={onArchive}
             >
               {t("workspace.archive")}

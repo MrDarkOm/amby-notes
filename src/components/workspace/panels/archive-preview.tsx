@@ -122,7 +122,7 @@ export function ArchivePreview({
                     type="button"
                     key={child.path}
                     onClick={() => setPath(child.path)}
-                    className="justify-start px-3 py-2 whitespace-normal hover:bg-surface-hover/40"
+                    className="h-auto min-w-0 shrink justify-start px-3 py-2 text-left whitespace-normal hover:bg-surface-hover/40"
                   >
                     {child.directory ? (
                       <Folder className="size-4 shrink-0 text-fg-muted" />

@@ -1,3 +1,5 @@
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { renameFailureText, type RenameOutcome } from "../file-actions/rename-outcome"
 import { RenameHint } from "../notices/rename-hint"
 import * as React from "react"
@@ -53,7 +55,7 @@ export interface RowMenuModel {
 type Page = "main" | "open" | "move" | "properties" | "icon"
 
 const ITEM =
-  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-hidden hover:bg-surface-hover focus-visible:bg-surface-hover disabled:pointer-events-none disabled:opacity-50"
+  "h-auto min-h-8 min-w-0 shrink justify-start px-2 py-1 text-left text-ui font-normal whitespace-normal focus-visible:bg-surface-hover"
 
 interface RowGrabProps {
   row: DatabaseRow
@@ -116,13 +118,15 @@ export function RowGrab({
             aria-expanded={open}
             data-no-drag=""
             style={{ touchAction: "none" }}
-            className={cn(
-              "flex size-5 shrink-0 items-center justify-center rounded text-fg-muted/70 outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-focus",
-              reorderEnabled ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
-              open && "bg-surface-hover text-fg",
-              faded && !open && "opacity-0",
-              className,
-            )}
+            className={
+              /* The row grip handles drag and keyboard reorder as well as a click to open the menu. */ cn(
+                "flex size-5 shrink-0 items-center justify-center rounded text-fg-muted/70 outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-focus",
+                reorderEnabled ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+                open && "bg-surface-hover text-fg",
+                faded && !open && "opacity-0",
+                className,
+              )
+            }
             onPointerDown={(event) => {
               // The press is left to bubble so that any other open menu sees it and closes.
               if (!reorderEnabled) {
@@ -265,23 +269,41 @@ function RowMenuPages({
             : t("databaseRowMenu.openSide")
     return (
       <PageShell title={t("databaseRowMenu.open")} onBack={() => setPage("main")}>
-        <button type="button" className={ITEM} onClick={() => void run(menu.onOpen)}>
+        <Button
+          variant="row"
+          size={null}
+          type="button"
+          className={ITEM}
+          onClick={() => void run(menu.onOpen)}
+        >
           <OpenModeIcon mode={menu.openMode} />
           <span className="flex-1 truncate">{modeLabel}</span>
-          <span className="text-[11px] text-fg-muted">{t("databaseRowMenu.asInView")}</span>
-        </button>
+          <span className="text-2xs text-fg-muted">{t("databaseRowMenu.asInView")}</span>
+        </Button>
         {/* A new-tab view already opens in a new tab: the first item says it. */}
         {menu.onOpenInNewTab && menu.openMode !== "newTab" && (
-          <button type="button" className={ITEM} onClick={() => void run(menu.onOpenInNewTab)}>
+          <Button
+            variant="row"
+            size={null}
+            type="button"
+            className={ITEM}
+            onClick={() => void run(menu.onOpenInNewTab)}
+          >
             <OpenModeIcon mode="newTab" />
             {t("databaseRowMenu.openNewTab")}
-          </button>
+          </Button>
         )}
         {menu.onOpenInNewWindow && (
-          <button type="button" className={ITEM} onClick={() => void run(menu.onOpenInNewWindow)}>
+          <Button
+            variant="row"
+            size={null}
+            type="button"
+            className={ITEM}
+            onClick={() => void run(menu.onOpenInNewWindow)}
+          >
             <AppWindow className="size-3.5 text-fg-muted" />
             {t("databaseRowMenu.openNewWindow")}
-          </button>
+          </Button>
         )}
       </PageShell>
     )
@@ -303,7 +325,13 @@ function RowMenuPages({
       <RowHeader row={row} onRename={menu.onRename} onPickIcon={() => setPage("icon")} />
       <Separator />
       {menu.onToggleFavorite && (
-        <button type="button" className={ITEM} onClick={() => void run(menu.onToggleFavorite)}>
+        <Button
+          variant="row"
+          size={null}
+          type="button"
+          className={ITEM}
+          onClick={() => void run(menu.onToggleFavorite)}
+        >
           <Star
             className={cn(
               "size-3.5",
@@ -311,29 +339,49 @@ function RowMenuPages({
             )}
           />
           {menu.isFavorite ? t("databaseRowMenu.removeFavorite") : t("databaseRowMenu.addFavorite")}
-        </button>
+        </Button>
       )}
       {menu.renderProperties && (
-        <button type="button" className={ITEM} onClick={() => setPage("properties")}>
+        <Button
+          variant="row"
+          size={null}
+          type="button"
+          className={ITEM}
+          onClick={() => setPage("properties")}
+        >
           <SlidersHorizontal className="size-3.5 text-fg-muted" />
           <span className="flex-1">{t("databaseRowMenu.properties")}</span>
           <ChevronRight className="size-3.5 text-fg-muted" />
-        </button>
+        </Button>
       )}
-      <button type="button" className={ITEM} onClick={() => setPage("open")}>
+      <Button
+        variant="row"
+        size={null}
+        type="button"
+        className={ITEM}
+        onClick={() => setPage("open")}
+      >
         <OpenModeIcon mode={menu.openMode} />
         <span className="flex-1">{t("databaseRowMenu.open")}</span>
         <ChevronRight className="size-3.5 text-fg-muted" />
-      </button>
+      </Button>
       <Separator />
       {menu.onCopyLink && (
-        <button type="button" className={ITEM} onClick={() => void run(menu.onCopyLink)}>
+        <Button
+          variant="row"
+          size={null}
+          type="button"
+          className={ITEM}
+          onClick={() => void run(menu.onCopyLink)}
+        >
           <Link2 className="size-3.5 text-fg-muted" />
           {t("databaseRowMenu.copyLink")}
-        </button>
+        </Button>
       )}
       {menu.onDuplicate && (
-        <button
+        <Button
+          variant="row"
+          size={null}
           type="button"
           className={ITEM}
           disabled={busy}
@@ -341,24 +389,32 @@ function RowMenuPages({
         >
           <Copy className="size-3.5 text-fg-muted" />
           {t("databaseRowMenu.duplicate")}
-        </button>
+        </Button>
       )}
       {menu.onMoveTo && (
-        <button type="button" className={ITEM} onClick={() => setPage("move")}>
+        <Button
+          variant="row"
+          size={null}
+          type="button"
+          className={ITEM}
+          onClick={() => setPage("move")}
+        >
           <FolderInput className="size-3.5 text-fg-muted" />
           <span className="flex-1">{t("databaseRowMenu.moveTo")}</span>
           <ChevronRight className="size-3.5 text-fg-muted" />
-        </button>
+        </Button>
       )}
       {menu.onDelete && (
-        <button
+        <Button
+          variant="danger"
+          size={null}
           type="button"
-          className={cn(ITEM, "text-danger hover:text-danger")}
+          className={cn(ITEM, "w-full focus-visible:bg-danger/10")}
           onClick={() => void run(menu.onDelete)}
         >
           <Trash2 className="size-3.5" />
           {t("databaseRowMenu.delete")}
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -383,15 +439,14 @@ function PageShell({
   return (
     <div className={cn("flex flex-col gap-0.5", width)}>
       <div className="flex items-center gap-1 px-0.5 pb-1">
-        <button
-          type="button"
-          aria-label={t("databaseRowMenu.back")}
-          title={t("databaseRowMenu.back")}
-          className="flex size-6 items-center justify-center rounded-md text-fg-muted outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:ring-1 focus-visible:ring-focus"
+        <IconButton
+          size="icon-xs"
+          label={t("databaseRowMenu.back")}
+          className="focus-visible:ring-focus"
           onClick={onBack}
         >
           <ChevronLeft className="size-4" />
-        </button>
+        </IconButton>
         <span className="text-xs font-medium text-fg-muted">{title}</span>
       </div>
       {children}
@@ -438,15 +493,15 @@ function RowHeader({
   return (
     <div className="px-0.5 py-1">
       <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          aria-label={t("databaseCard.changeIcon")}
-          title={t("databaseCard.changeIcon")}
-          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-line bg-surface-sunken/40 outline-hidden hover:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus"
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
+          label={t("databaseCard.changeIcon")}
+          className="cursor-pointer border border-line bg-surface-sunken/40 focus-visible:ring-focus"
           onClick={onPickIcon}
         >
           <PageIcon noteId={row.noteId} />
-        </button>
+        </IconButton>
         <input
           ref={inputRef}
           value={name}
@@ -455,7 +510,7 @@ function RowHeader({
           aria-describedby={hintText ? "row-menu-rename-hint" : undefined}
           aria-label={t("databaseRowMenu.name")}
           placeholder={t("databaseRowMenu.name")}
-          className="h-8 min-w-0 flex-1 rounded-md border border-line bg-surface-sunken/40 px-2.5 text-[13px] font-medium outline-hidden hover:bg-surface-sunken/70 focus:border-focus focus:bg-surface disabled:opacity-70"
+          className="h-8 min-w-0 flex-1 rounded-md border border-line bg-surface-sunken/40 px-2.5 text-ui font-medium outline-hidden hover:bg-surface-sunken/70 focus:border-focus focus:bg-surface disabled:opacity-70"
           onChange={(event) => setName(event.target.value)}
           onBlur={commit}
           onKeyDown={(event) => {
@@ -526,7 +581,7 @@ function MovePage({
           value={query}
           placeholder={t("databaseRowMenu.searchDatabases")}
           aria-label={t("databaseRowMenu.searchDatabases")}
-          className="amby-inset-icon-input h-8 w-full rounded-md border border-line bg-transparent pl-8 pr-2 text-[13px] outline-hidden focus:border-focus"
+          className="amby-inset-icon-input h-8 w-full rounded-md border border-line bg-transparent pl-8 pr-2 text-ui outline-hidden focus:border-focus"
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>
@@ -537,7 +592,9 @@ function MovePage({
           </p>
         ) : (
           targets.map((database) => (
-            <button
+            <Button
+              variant="row"
+              size={null}
               key={database.databaseId}
               type="button"
               disabled={busy}
@@ -545,7 +602,7 @@ function MovePage({
               onClick={() => onPick(database.databaseId)}
             >
               <span className="truncate">{database.title}</span>
-            </button>
+            </Button>
           ))
         )}
       </div>

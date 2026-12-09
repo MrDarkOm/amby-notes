@@ -541,7 +541,7 @@ export function SidebarSearch({
                           setKind("all")
                           focusInput()
                         }}
-                        className="ml-auto rounded bg-surface-hover px-2 py-0.5 text-xs/[inherit] font-normal text-fg hover:bg-surface-hover/70"
+                        className="ml-auto h-auto min-w-0 shrink rounded bg-surface-hover px-2 py-0.5 text-left text-xs/[inherit] font-normal whitespace-normal text-fg hover:bg-surface-hover/70"
                       >
                         {t("search.searchEverywhere")}
                       </Button>

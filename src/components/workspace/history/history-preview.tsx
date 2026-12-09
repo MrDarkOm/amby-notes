@@ -505,8 +505,9 @@ function HistoryPreviewContents({
           >
             <Trash2 />
           </Button>
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex min-w-0 flex-col items-end gap-1">
             <Button
+              className="h-auto min-h-9 min-w-0 shrink text-left whitespace-normal"
               disabled={history.busy || !history.preview || history.previewLoading}
               onClick={() =>
                 chosenServer

@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/primitives"
 import { useTranslation } from "react-i18next"
 import { cn } from "@/lib/utils"
 import { userColorStyle } from "@/themes/user-color-style"
@@ -8,9 +9,9 @@ export function StatusBadge({ chip, className }: { chip: DisplayChip; className?
   const { t } = useTranslation()
   const label = chip.label ?? t("databaseValue.unknownOption")
   return (
-    <span
+    <Badge
       className={cn(
-        "inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 truncate rounded-md px-2 text-xs font-medium text-fg",
+        "h-[22px] max-w-full shrink-0 gap-1.5 truncate rounded-md py-0 text-fg",
         chip.color ? undefined : "bg-surface-sunken",
         chip.state === "missing" && "italic text-fg-muted",
         className,
@@ -31,7 +32,7 @@ export function StatusBadge({ chip, className }: { chip: DisplayChip; className?
         />
       )}
       <span className="truncate">{label}</span>
-    </span>
+    </Badge>
   )
 }
 

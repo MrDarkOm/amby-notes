@@ -1128,7 +1128,6 @@ export const ptBR = {
     relationClearAll: "Limpar tudo",
     relationAdd: "Adicionar relação",
     relationOpenPage: "Abrir página",
-    relationRemoveItem: "Remover link",
     relationNoResults: "Nada encontrado",
     relationSearchError: "Não foi possível carregar as páginas",
     relationRetry: "Tentar novamente",

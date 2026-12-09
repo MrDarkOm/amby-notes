@@ -360,7 +360,7 @@ export function ConnectWizard({
                     variant="link"
                     size={null}
                     type="button"
-                    className="sync-auth-link sync-auth-forgot font-normal focus-visible:ring-0"
+                    className="sync-auth-link sync-auth-forgot h-auto min-w-0 shrink text-left font-normal whitespace-normal focus-visible:ring-0"
                     disabled={busy}
                     onClick={() => goTo("recover")}
                   >
@@ -532,7 +532,12 @@ export function ConnectWizard({
         </fieldset>
       </SettingsGroup>
       <div data-testid="wizard-actions" className="sync-auth-submit">
-        <Button type="submit" disabled={!canSubmit} aria-busy={busy}>
+        <Button
+          type="submit"
+          className="h-auto min-h-9 min-w-0 shrink text-left whitespace-normal"
+          disabled={!canSubmit}
+          aria-busy={busy}
+        >
           {busy && <Spinner className="text-inherit" />}
           {t(`sync.wizard.actions.${primary}`)}
         </Button>
