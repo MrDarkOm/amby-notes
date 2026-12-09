@@ -2,7 +2,8 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Download, ExternalLink, Trash2, Upload } from "lucide-react"
+import { useTheme } from "next-themes"
+import { Copy, Download, ExternalLink, Pencil, Plus, Trash2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import {
@@ -20,6 +21,7 @@ import {
   BUILTIN_THEME_FAMILIES,
   BUILTIN_THEMES,
   builtinThemeFamilyForId,
+  resolveThemePalette,
   themeById,
   withUniqueThemeId,
   type BuiltinTheme,
@@ -30,6 +32,7 @@ import { parseThemeImport } from "@/themes/convert-theme-v1"
 import { NoticeLine } from "../notices/notice-line"
 import { NoticeLevelIcon, NoticeShell } from "../notices/notice-level"
 import { Row, selectTrigger } from "./settings-common"
+import { ThemeEditorDialog, type ThemeEditorLaunch } from "./theme-editor/theme-editor-dialog"
 
 function builtinThemeName(theme: BuiltinTheme, t: (key: string) => string): string {
   const key: Record<BuiltinTheme["id"], string> = {
@@ -75,6 +78,8 @@ export function ThemeLibrary({
   onThemesChange: (themes: ThemeDefinition[]) => void | Promise<void>
 }) {
   const { t } = useTranslation()
+  const { systemTheme } = useTheme()
+  const [editor, setEditor] = React.useState<ThemeEditorLaunch | null>(null)
   const [importNotice, setImportNotice] = React.useState<string | null>(null)
   // The theme that was just removed, so it can be put back (docs/notices.md, section 9: a reversible action is
   // not asked about, it can be taken back).
@@ -150,6 +155,43 @@ export function ThemeLibrary({
         }),
       )
     }
+  }
+
+  function openEditor(kind: "edit" | "copy") {
+    const palette = resolveThemePalette(selected, systemTheme)
+    const mode = palette.mode === "light" ? "light" : "dark"
+    const plugins = "plugins" in palette ? palette.plugins : undefined
+    if (kind === "edit" && selectedCustomTheme) {
+      setEditor({
+        original: selectedCustomTheme,
+        name: selectedCustomTheme.name,
+        mode,
+        tokens: { ...selectedCustomTheme.tokens } as Record<string, string>,
+        plugins,
+        baseTokens: {},
+      })
+      return
+    }
+    const name = "builtin" in selected ? builtinThemeName(selected, t) : selected.name
+    setEditor({
+      name: t("settings.appearance.themeEditor.copyName", { name }),
+      mode,
+      tokens: { ...palette.tokens } as Record<string, string>,
+      plugins,
+      // A copy of a built-in theme resets to the built-in value; a copy of a user theme to the defaults.
+      baseTokens: "builtin" in selected ? ({ ...palette.tokens } as Record<string, string>) : {},
+    })
+  }
+
+  async function saveEditedTheme(theme: ThemeDefinition): Promise<boolean> {
+    const exists = themes.some((item) => item.id === theme.id)
+    const saved = exists ? theme : withUniqueThemeId(theme, themes)
+    const next = exists
+      ? themes.map((item) => (item.id === theme.id ? theme : item))
+      : [...themes, saved]
+    if (!(await saveThemes(next))) return false
+    onSelect(saved.id)
+    return true
   }
 
   async function exportTheme(theme: ThemeDefinition) {
@@ -257,6 +299,38 @@ export function ThemeLibrary({
         </div>
       </Row>
 
+      <Row
+        label={t("settings.appearance.themeEditor.rowLabel")}
+        hint={t("settings.appearance.themeEditor.rowHint")}
+      >
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant={null}
+            size={null}
+            className={themeActionClass}
+            onClick={() => openEditor(selectedCustomTheme ? "edit" : "copy")}
+          >
+            {selectedCustomTheme ? <Pencil className="size-3.5" /> : <Copy className="size-3.5" />}
+            {t(
+              selectedCustomTheme
+                ? "settings.appearance.themeEditor.edit"
+                : "settings.appearance.themeEditor.duplicate",
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant={null}
+            size={null}
+            className={themeActionClass}
+            onClick={() => openEditor("copy")}
+          >
+            <Plus className="size-3.5" />
+            {t("settings.appearance.themeEditor.newTheme")}
+          </Button>
+        </div>
+      </Row>
+
       {selectedFamily && selectedMode && Object.keys(selectedFamily.variants).length > 1 && (
         <Row
           label={t("settings.appearance.themeMode")}
@@ -321,6 +395,14 @@ export function ThemeLibrary({
         </NoticeShell>
       )}
       {importNotice && <NoticeLine text={importNotice} className="px-4 py-2" />}
+      {editor && (
+        <ThemeEditorDialog
+          launch={editor}
+          themes={themes}
+          onSave={saveEditedTheme}
+          onClose={() => setEditor(null)}
+        />
+      )}
     </>
   )
 }

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Bug, FolderOpen, Terminal } from "lucide-react"
+import { Bug, FolderOpen, Palette, Terminal } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -17,6 +17,7 @@ import { type LogLevelPref } from "../app-config"
 import { Row, selectTrigger } from "./settings-common"
 import { LogViewerDialog } from "./log-viewer-dialog"
 import { isTauri, openDebugLogFolder, toggleDebugDevtools } from "@/lib/storage"
+import { DESIGN_REFERENCE_RETURN_KEY } from "@/dev/design-reference-return"
 import { useDebugStore } from "./use-debug-store"
 
 export function DebugSettings() {
@@ -141,6 +142,28 @@ export function DebugSettings() {
           >
             <Terminal className="size-3.5" />
             {t("settings.debug.openDevTools")}
+          </Button>
+        </Row>
+      )}
+
+      {import.meta.env.DEV && (
+        <Row
+          label={t("settings.debug.designReference")}
+          hint={t("settings.debug.designReferenceHint")}
+        >
+          <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <a
+              href="?ambyView=design-reference"
+              // The desktop window has no tabs: open the page in place and let it lead back here.
+              target={isTauri() ? undefined : "_blank"}
+              rel="noreferrer"
+              onClick={() =>
+                sessionStorage.setItem(DESIGN_REFERENCE_RETURN_KEY, window.location.href)
+              }
+            >
+              <Palette className="size-3.5" />
+              {t("settings.debug.openDesignReference")}
+            </a>
           </Button>
         </Row>
       )}

@@ -85,6 +85,34 @@ warning. An incoming ID that is already in use gets a numeric suffix. Export
 always writes format 2. Removing a theme changes the app's library while
 preserving the source file.
 
+## Editing themes
+
+Settings → Appearance → Theme library has **Edit** (a user theme), **Duplicate and edit**
+(a built-in theme, which is never modified) and **New theme** (a copy of the current theme).
+They open the theme editor, a large dialog ([theme-editor-dialog.tsx](../src/components/workspace/settings/theme-editor/theme-editor-dialog.tsx)).
+
+- Categories are generated from the token registry, themable tokens only: Colors (surfaces, text,
+  lines, accent, status, components), Type (font families), Shape (radii), Elevation (shadows) and
+  Plugins. Plugins lists the tokens of installed plugins. Stored overrides of plugins that are not
+  installed are shown read-only and saved unchanged. A search box filters by name or description.
+- A theme has one `mode` and one token set, so the editor edits that set. The mode can be switched
+  between light and dark; a theme that should exist in both modes is two themes.
+- Each row accepts a typed value, validated by the same grammar as import. An invalid value is
+  shown under the field and is never applied. Reset returns the row to the base: the value of the
+  built-in theme the copy came from, or the stylesheet default.
+- Changes apply at once, as inline properties on `<html>`, through the same code the settings store
+  uses ([use-theme-preview.ts](../src/components/workspace/settings/theme-editor/use-theme-preview.ts)).
+  The preview panel shows real shared components. Cancelling restores the previous values; closing
+  with unsaved changes asks once. An accent chosen in Appearance takes priority over theme accents,
+  and the editor says so.
+- **Save** writes only `themeLibrary.themes`, through the serialized settings write. The theme's
+  other fields and plugin sections that were not edited are kept. The legacy `themes` key is never
+  written. Nothing is written until Save. **Export** uses the existing format-2 export.
+- A name is required and unique among user themes. A new theme gets an ID from its name.
+
+In development builds the [design reference](design-tokens.md#design-reference-development-builds)
+renders every token and shared component under each built-in theme.
+
 ## Installed-theme migration and rollback
 
 On the first load of an existing `settings.json`, Amby preflights every entry
