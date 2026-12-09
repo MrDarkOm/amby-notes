@@ -1,5 +1,6 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { userColorStyle } from "@/themes/user-color-style"
@@ -227,7 +228,7 @@ export function FileNode({ data, selected }: NodeProps) {
       {isImage ? (
         imgUrl ? (
           <div className="flex h-full w-full flex-col overflow-hidden">
-            <div className="flex items-center justify-between border-b border-line/60 bg-surface-sunken/40 px-2 py-1 text-[11px] text-fg-muted">
+            <div className="flex items-center justify-between border-b border-line/60 bg-surface-sunken/40 px-2 py-1 text-2xs text-fg-muted">
               <span className="truncate">{title}</span>
               <ImageIcon className="size-3.5 shrink-0" />
             </div>
@@ -273,14 +274,15 @@ export function FileNode({ data, selected }: NodeProps) {
             </div>
 
             {file && previewState.exists ? (
-              <button
+              <IconButton
+                size="icon-xs"
                 type="button"
                 onClick={handleOpen}
-                title={t("canvas.openNote")}
-                className="rounded p-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg"
+                label={t("canvas.openNote")}
+                className="rounded p-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg size-auto"
               >
                 <SquareArrowOutUpRight className="size-3" />
-              </button>
+              </IconButton>
             ) : null}
           </div>
 
@@ -290,7 +292,7 @@ export function FileNode({ data, selected }: NodeProps) {
               <div className="flex h-full flex-col items-center justify-center gap-1 text-center text-xs text-danger">
                 <FileX className="size-5" />
                 <span className="font-medium">{t("canvas.fileNotFound")}</span>
-                <span className="truncate max-w-[90%] text-[10px] text-fg-muted">{file}</span>
+                <span className="truncate max-w-[90%] text-3xs text-fg-muted">{file}</span>
               </div>
             ) : isSketch ? (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-fg-muted">
@@ -298,7 +300,7 @@ export function FileNode({ data, selected }: NodeProps) {
                   <Paintbrush className="size-5" />
                 </div>
                 <span className="text-xs font-medium text-fg">{title}</span>
-                <span className="text-[10px] text-fg-muted">{t("canvas.doubleClickOpen")}</span>
+                <span className="text-3xs text-fg-muted">{t("canvas.doubleClickOpen")}</span>
               </div>
             ) : previewState.loading ? (
               <div className="flex h-full items-center justify-center text-xs text-fg-muted">

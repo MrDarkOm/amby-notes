@@ -166,31 +166,36 @@ export function TemplateNoteDialog({ onCreate, onCreateTemplate }: TemplateNoteD
                   className="grid max-h-60 gap-1 overflow-y-auto"
                 >
                   {items.map((item) => (
-                    <button
+                    <Button
+                      variant={null}
+                      size={null}
                       key={item.path}
                       type="button"
                       role="radio"
                       aria-checked={template === item.name}
                       onClick={() => setTemplate(item.name)}
                       className={cn(
-                        "flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-sm",
+                        "gap-2 rounded-md border px-2.5 py-1.5 text-sm",
                         template === item.name
                           ? "border-accent/60 bg-surface-hover/40"
                           : "border-line hover:bg-surface-hover/30",
+                        "justify-start font-normal",
                       )}
                     >
                       <Files className="size-3.5 shrink-0 text-fg-muted" />
                       <span className="truncate">{item.name}</span>
-                    </button>
+                    </Button>
                   ))}
-                  <button
+                  <Button
+                    variant={null}
+                    size={null}
                     type="button"
                     onClick={startTemplate}
-                    className="flex items-center gap-2 rounded-md border border-dashed border-line px-2.5 py-1.5 text-left text-sm text-fg-muted hover:bg-surface-hover/30 hover:text-fg"
+                    className="gap-2 rounded-md border border-dashed border-line px-2.5 py-1.5 text-sm text-fg-muted hover:bg-surface-hover/30 hover:text-fg h-auto min-w-0 shrink text-left whitespace-normal justify-start font-normal"
                   >
                     <Plus className="size-3.5 shrink-0" />
-                    <span className="truncate">{t("templates.dialog.newTemplate")}</span>
-                  </button>
+                    <span className="min-w-0">{t("templates.dialog.newTemplate")}</span>
+                  </Button>
                 </div>
               )}
             </div>

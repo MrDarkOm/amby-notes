@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 
 import type { PageCrumb } from "./page-chrome-types"
@@ -57,18 +58,20 @@ export function PageBreadcrumbs({
         return (
           <React.Fragment key={crumb.key}>
             {!isLast && open ? (
-              <button
+              <Button
+                variant="toolbar"
+                size={null}
                 type="button"
                 data-breadcrumb-segment
-                className="max-w-[200px] truncate rounded px-1 py-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg"
+                className="max-w-[200px] rounded px-1 py-0.5 min-w-0 justify-start gap-0 text-[length:inherit] leading-[inherit] font-normal"
                 onClick={open}
                 title={crumb.label}
               >
                 {crumb.icon ? (
                   <span className="mr-1 inline-flex align-middle">{crumb.icon}</span>
                 ) : null}
-                {crumb.label}
-              </button>
+                <span className="truncate">{crumb.label}</span>
+              </Button>
             ) : (
               <span
                 data-breadcrumb-segment

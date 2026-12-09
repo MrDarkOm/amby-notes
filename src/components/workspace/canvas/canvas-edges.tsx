@@ -106,7 +106,9 @@ export function CanvasEdge({
         ) : selected ? (
           <button
             type="button"
-            className="nodrag nopan absolute z-10 cursor-pointer rounded border border-dashed border-line bg-surface-raised/80 px-1.5 py-0.5 text-[10px] text-fg-muted opacity-60 shadow-xs hover:opacity-100"
+            className={
+              /* This edge-label hit target is positioned by React Flow and suppresses pane dragging. */ "nodrag nopan absolute z-10 cursor-pointer rounded border border-dashed border-line bg-surface-raised/80 px-1.5 py-0.5 text-3xs text-fg-muted opacity-60 shadow-xs hover:opacity-100"
+            }
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
               pointerEvents: "all",

@@ -99,7 +99,7 @@ export function SketchNoteEmbeddable({ notePath, vault, onOpenNote }: SketchNote
           <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center text-xs text-danger py-4">
             <FileX className="size-5" />
             <span className="font-semibold">{t("canvas.fileNotFound")}</span>
-            <span className="truncate max-w-[90%] text-[10px] text-fg-muted">{notePath}</span>
+            <span className="truncate max-w-[90%] text-3xs text-fg-muted">{notePath}</span>
           </div>
         ) : previewState.loading ? (
           <div className="flex h-full items-center justify-center text-xs text-fg-muted">

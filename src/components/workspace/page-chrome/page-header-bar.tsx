@@ -1,3 +1,5 @@
+import { MotionIconButton } from "@/components/ui/icon-button"
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { motion } from "motion/react"
@@ -64,22 +66,22 @@ function FloatingHistoryButton({
   disabled,
   icon,
 }: {
-  label?: string
+  label: string
   onClick?: () => void
   disabled: boolean
   icon: React.ReactNode
 }) {
   return (
-    <button
+    <IconButton
+      size="icon-compact"
       type="button"
-      title={label}
-      aria-label={label}
+      label={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex size-7 items-center justify-center rounded-md text-fg/80 hover:bg-surface-hover hover:text-fg disabled:pointer-events-none disabled:text-fg-muted disabled:opacity-25"
+      className="text-fg/80 disabled:text-fg-muted disabled:opacity-25"
     >
       {icon}
-    </button>
+    </IconButton>
   )
 }
 
@@ -143,31 +145,30 @@ export function PageHeaderBar({
   }
 
   const focusToggle = hideFocusToggle ? null : floating ? (
-    <button
+    <IconButton
+      size="icon-compact"
       type="button"
       data-help-target="focus"
-      title={isFocusMode ? t("docEditor.focusModeExit") : t("docEditor.focusModeEnter")}
-      aria-label={isFocusMode ? t("docEditor.focusModeExit") : t("docEditor.focusModeEnter")}
+
+      label={isFocusMode ? t("docEditor.focusModeExit") : t("docEditor.focusModeEnter")}
       onClick={onToggleFocusMode}
-      className="flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"
+      className=""
     >
       {isFocusMode ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
-    </button>
+    </IconButton>
   ) : size.isTiny ? null : (
-    <motion.button
+    <MotionIconButton
+      size="icon-compact"
       data-help-target="focus"
       type="button"
-      className={cn(
-        "flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg",
-        isFocusMode && "bg-surface-hover/60 text-fg font-medium",
-      )}
+      className={cn("", isFocusMode && "bg-surface-hover/60 text-fg font-medium")}
       onClick={onToggleFocusMode}
-      title={isFocusMode ? t("docEditor.focusModeExit") : t("docEditor.focusModeEnter")}
+      label={isFocusMode ? t("docEditor.focusModeExit") : t("docEditor.focusModeEnter")}
       whileTap={{ scale: 0.92 }}
       transition={motionTransitions.fast}
     >
       {isFocusMode ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
-    </motion.button>
+    </MotionIconButton>
   )
 
   const actions = typeof leadingActions === "function" ? leadingActions(size) : leadingActions
@@ -181,13 +182,13 @@ export function PageHeaderBar({
         {showHistory ? (
           <div className={FLOATING_PILL} data-help-target="page-history">
             <FloatingHistoryButton
-              label={backLabel}
+              label={backLabel ?? t("settings.shortcuts.back")}
               onClick={onBack}
               disabled={!canGoBack}
               icon={<ChevronLeft className="size-3.5" />}
             />
             <FloatingHistoryButton
-              label={forwardLabel}
+              label={forwardLabel ?? t("settings.shortcuts.forward")}
               onClick={onForward}
               disabled={!canGoForward}
               icon={<ChevronRight className="size-3.5" />}
@@ -234,9 +235,9 @@ export function PageHeaderBar({
         {leftControls}
         {showHistory && (
           <>
-            <Button
+            <MotionIconButton
               variant="ghost"
-              size="icon"
+              size="icon-compact"
               className={`size-7 hover:bg-surface-hover hover:text-fg disabled:opacity-25 ${
                 canGoBack ? "text-fg/80" : "text-fg-muted"
               } ${fadedByPath ? "pointer-events-none" : ""}`}
@@ -244,14 +245,13 @@ export function PageHeaderBar({
               transition={motionTransitions.default}
               onClick={onBack}
               disabled={!canGoBack}
-              title={backLabel}
-              aria-label={backLabel}
+              label={backLabel ?? t("settings.shortcuts.back")}
             >
               <ChevronLeft className="size-3.5" />
-            </Button>
-            <Button
+            </MotionIconButton>
+            <MotionIconButton
               variant="ghost"
-              size="icon"
+              size="icon-compact"
               className={`size-7 hover:bg-surface-hover hover:text-fg disabled:opacity-25 ${
                 canGoForward ? "text-fg/80" : "text-fg-muted"
               } ${fadedByPath ? "pointer-events-none" : ""}`}
@@ -259,11 +259,10 @@ export function PageHeaderBar({
               transition={motionTransitions.default}
               onClick={onForward}
               disabled={!canGoForward}
-              title={forwardLabel}
-              aria-label={forwardLabel}
+              label={forwardLabel ?? t("settings.shortcuts.forward")}
             >
               <ChevronRight className="size-3.5" />
-            </Button>
+            </MotionIconButton>
           </>
         )}
         {focusChrome && (
@@ -287,14 +286,16 @@ export function PageHeaderBar({
         {focusChrome ? (
           <TabsMenu
             trigger={
-              <button
+              <Button
+                variant="ghost"
+                size={null}
                 type="button"
-                className="flex max-w-[320px] items-center gap-1 rounded-md px-2 py-1 font-medium text-fg hover:bg-surface-hover"
+                className="max-w-[320px] gap-1 rounded-md px-2 py-1 font-medium text-fg justify-start"
                 title={t("tabs.tabMenu")}
               >
                 <span className="truncate">{focus?.title ?? ""}</span>
                 <ChevronDown className="size-3.5 shrink-0 text-fg-muted" />
-              </button>
+              </Button>
             }
             tabs={focus?.tabs ?? []}
             activeTabKey={focus?.activeTabKey ?? ""}

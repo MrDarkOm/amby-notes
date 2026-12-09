@@ -102,7 +102,7 @@ test("a selected picture gets picture actions, not text formatting", async ({ pa
   expect(bar.y).toBeGreaterThanOrEqual(picture.y + picture.height)
   expect(Math.abs(bar.x - picture.x)).toBeLessThan(2)
   // The text toolbar is not offered for a picture.
-  await expect(page.getByTitle(ru.editorToolbar.bold)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: ru.editorToolbar.bold })).toHaveCount(0)
 
   const download = page.waitForEvent("download")
   await toolbar.getByRole("button", { name: ru.editorToolbar.imageSave }).click()

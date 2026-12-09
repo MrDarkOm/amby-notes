@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button"
+import { Kbd } from "@/components/ui/primitives"
 import * as React from "react"
 import {
   BookOpen,
@@ -148,20 +150,22 @@ export function EmptyTab({
       : []
 
   const renderAction = ({ id, label, icon: Icon, shortcut, run }: Action) => (
-    <button
+    <Button
+      variant="outline"
+      size={null}
       key={id}
       type="button"
       onClick={run}
-      className="flex w-full items-center gap-3 rounded-full border border-line/70 bg-surface-raised px-4 py-3 text-left text-sm text-fg hover:border-accent/40 hover:bg-surface-hover/40"
+      className="w-full gap-3 rounded-full border-line/70 bg-surface-raised px-4 py-3 text-sm text-fg hover:border-accent/40 hover:bg-surface-hover/40 h-auto min-w-0 shrink text-left whitespace-normal justify-start shadow-none dark:border-line/70 dark:bg-surface-raised dark:hover:bg-surface-hover/40"
     >
       <Icon className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1">{label}</span>
       {shortcut && (
-        <kbd className="shrink-0 rounded-full bg-surface-hover px-2.5 py-0.5 font-sans text-xs text-fg-muted">
+        <Kbd className="shrink-0 rounded-full bg-surface-hover px-2.5 py-0.5 font-sans text-xs text-fg-muted border-0 leading-[inherit]">
           {keycaps(shortcut)}
-        </kbd>
+        </Kbd>
       )}
-    </button>
+    </Button>
   )
 
   const pluginSections =
@@ -185,7 +189,7 @@ export function EmptyTab({
       <div className="flex w-full max-w-xs flex-col gap-2.5">{actions.map(renderAction)}</div>
       {creativeActions.length > 0 && (
         <div className="mt-7 flex w-full max-w-xs flex-col gap-2.5">
-          <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-fg-muted">
+          <p className="px-2 text-2xs font-medium uppercase tracking-wide text-fg-muted">
             {t("docEditor.empty.creative")}
           </p>
           {creativeActions.map(renderAction)}
@@ -193,7 +197,7 @@ export function EmptyTab({
       )}
       {pluginSections.map((section) => (
         <div key={section.id} className="mt-7 flex w-full max-w-xs flex-col gap-2.5">
-          <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-fg-muted">
+          <p className="px-2 text-2xs font-medium uppercase tracking-wide text-fg-muted">
             {section.title}
           </p>
           {section.actions.map(renderAction)}

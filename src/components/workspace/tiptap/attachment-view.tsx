@@ -132,7 +132,9 @@ export function AttachmentPlayer({ kind, candidates, name, remote, open }: Attac
       {open && !remote && (
         <button
           type="button"
-          className="amby-attachment-open"
+          className={
+            /* This node-view action is part of the attachment's non-editable hit area. */ "amby-attachment-open"
+          }
           // The editor must neither move its cursor nor start a drag from the button.
           onMouseDown={(event) => event.preventDefault()}
           onClick={(event) => {

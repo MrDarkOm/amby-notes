@@ -185,16 +185,16 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
       data-block-type={node.attrs.blockType}
     >
       <div contentEditable={false} onKeyDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-[11px] uppercase tracking-wider text-fg-muted">
+        <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-2xs uppercase tracking-wider text-fg-muted">
           <Database className="size-3.5" />
           {t("dbBlock.database")}
         </div>
 
         {data === null ? (
-          <div className="px-3 py-4 text-[13px] text-fg-muted">{t("dbBlock.loading")}</div>
+          <div className="px-3 py-4 text-ui text-fg-muted">{t("dbBlock.loading")}</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-[13px] text-fg">
+            <table className="w-full border-collapse text-ui text-fg">
               <thead>
                 <tr>
                   {data.columns.map((col, c) => (
@@ -212,7 +212,9 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                             type="button"
                             title={t("dbBlock.deleteColumn")}
                             onClick={() => removeColumn(c)}
-                            className="invisible mr-1 rounded p-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg group-hover:visible"
+                            className={
+                              /* This inline node-view control edits the block without entering the document selection. */ "invisible mr-1 rounded p-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg group-hover:visible"
+                            }
                           >
                             <X className="size-3" />
                           </button>
@@ -226,7 +228,9 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                         type="button"
                         title={t("dbBlock.addColumn")}
                         onClick={addColumn}
-                        className="flex size-7 items-center justify-center text-fg-muted hover:text-fg"
+                        className={
+                          /* This inline node-view control edits the block without entering the document selection. */ "flex size-7 items-center justify-center text-fg-muted hover:text-fg"
+                        }
                       >
                         <Plus className="size-3.5" />
                       </button>
@@ -253,7 +257,9 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                           type="button"
                           title={t("dbBlock.deleteRow")}
                           onClick={() => removeRow(r)}
-                          className="invisible rounded p-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg group-hover/row:visible"
+                          className={
+                            /* This inline node-view control edits the block without entering the document selection. */ "invisible rounded p-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg group-hover/row:visible"
+                          }
                         >
                           <X className="size-3" />
                         </button>
@@ -268,7 +274,9 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
               <button
                 type="button"
                 onClick={addRow}
-                className="flex w-full items-center gap-1.5 px-2 py-1.5 text-[12px] text-fg-muted hover:bg-surface-raised hover:text-fg"
+                className={
+                  /* This inline node-view control edits the block without entering the document selection. */ "flex w-full items-center gap-1.5 px-2 py-1.5 text-xs/[inherit] text-fg-muted hover:bg-surface-raised hover:text-fg"
+                }
               >
                 <Plus className="size-3.5" />
                 {t("dbBlock.addRow")}

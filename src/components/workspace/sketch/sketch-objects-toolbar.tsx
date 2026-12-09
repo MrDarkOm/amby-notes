@@ -1,5 +1,7 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -79,24 +81,24 @@ export function SketchToolbarButton({
   [key: string]: unknown
 }) {
   return (
-    <button
+    <IconButton
+      size="icon-compact"
       type="button"
-      title={title}
+      label={title}
       disabled={disabled}
       onClick={onClick}
       onMouseDown={onMouseDown}
       {...props}
       className={cn(
-        "flex size-7 items-center justify-center rounded-lg select-none",
-        active
-          ? "bg-surface-hover text-fg font-medium"
-          : "text-fg-muted hover:bg-surface-hover hover:text-fg",
-        disabled && "opacity-40 cursor-not-allowed hover:bg-transparent",
+        "rounded-lg select-none",
+        active ? "bg-surface-hover text-fg font-medium" : "",
+        disabled &&
+          "disabled:pointer-events-auto disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent",
         className,
       )}
     >
       {children}
-    </button>
+    </IconButton>
   )
 }
 
@@ -219,19 +221,18 @@ export function SketchToolbar({
 
       {/* 3. Object (Shapes dropdown / flyout, click to open) */}
       <div ref={shapeContainerRef} className="relative">
-        <button
+        <Button
+          variant="toolbar"
+          size="icon-compact"
           type="button"
-          title={`${t("sketch.object")} (${t(SHAPE_CONFIG[activeShape]?.labelKey ?? "sketch.rectangle")})`}
+          data-amby-tooltip={`${t("sketch.object")} (${t(SHAPE_CONFIG[activeShape]?.labelKey ?? "sketch.rectangle")})`}
           aria-label={t("sketch.object")}
           data-testid="sketch-object-button"
           onClick={handleToggleShapeFlyout}
-          className={cn(
-            "flex size-7 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg",
-            isShapeActive && "bg-surface-hover text-fg font-medium",
-          )}
+          className={cn("rounded-lg", isShapeActive && "bg-surface-hover text-fg font-medium")}
         >
           <ActiveShapeIcon className="size-3.5" />
-        </button>
+        </Button>
 
         {/* Click Flyout for Shapes */}
         {isShapeFlyoutOpen && (
@@ -240,20 +241,20 @@ export function SketchToolbar({
               const ShapeIcon = SHAPE_CONFIG[shape].icon
               const isSelected = activeShape === shape
               return (
-                <button
+                <IconButton
+                  size="icon-compact"
                   key={shape}
                   type="button"
-                  title={t(SHAPE_CONFIG[shape].labelKey)}
-                  aria-label={t(SHAPE_CONFIG[shape].labelKey)}
+                  label={t(SHAPE_CONFIG[shape].labelKey)}
                   data-testid={`sketch-shape-${shape}`}
                   onClick={() => handleShapeClick(shape)}
                   className={cn(
-                    "flex size-7 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg",
+                    "rounded-lg",
                     isSelected && isShapeActive && "bg-surface-hover text-fg font-medium",
                   )}
                 >
                   <ShapeIcon className="size-3.5" />
-                </button>
+                </IconButton>
               )
             })}
           </div>
@@ -315,61 +316,66 @@ export function SketchToolbar({
 
       {/* 9. Insert Tool (Flyout for Note, Image, Web embed) */}
       <div ref={insertContainerRef} className="relative">
-        <button
+        <IconButton
+          size="icon-compact"
           type="button"
-          title={t("sketch.insert")}
-          aria-label={t("sketch.insert")}
+          label={t("sketch.insert")}
           data-testid="sketch-insert-button"
           onClick={handleToggleInsertFlyout}
-          className={cn(
-            "flex size-7 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg",
-            isInsertActive && "bg-surface-hover text-fg font-medium",
-          )}
+          className={cn("rounded-lg", isInsertActive && "bg-surface-hover text-fg font-medium")}
         >
           <InsertIcon className="size-3.5" />
-        </button>
+        </IconButton>
 
         {/* Click Flyout for Insert with labels */}
         {isInsertFlyoutOpen && (
           <div className="absolute bottom-[calc(100%+0.5rem)] left-1/2 -translate-x-1/2 z-50 flex flex-col gap-0.5 min-w-44 rounded-xl border border-line/80 bg-surface-raised/95 p-1 shadow-md backdrop-blur-md">
             {/* Note Card */}
-            <button
+            <Button
+              variant="toolbar"
+              size={null}
               type="button"
               data-testid="sketch-insert-note-card"
               onClick={handleInsertNoteCard}
-              className="flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-left text-fg-muted hover:bg-surface-hover hover:text-fg"
+              className="gap-2 px-2.5 py-1.5 rounded-lg text-xs h-auto min-w-0 shrink text-left whitespace-normal w-full justify-start font-normal"
             >
               <FileText className="size-3.5 shrink-0" />
               <span>{t("sketch.noteCard")}</span>
-            </button>
+            </Button>
 
             {/* Image */}
-            <button
+            <Button
+              variant="toolbar"
+              size={null}
               type="button"
               data-testid="sketch-insert-image"
               onClick={() => handleToolClick("image")}
               className={cn(
-                "flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-left text-fg-muted hover:bg-surface-hover hover:text-fg",
+                "gap-2 px-2.5 py-1.5 rounded-lg text-xs",
                 activeTool === "image" && "bg-surface-hover text-fg font-medium",
+                "h-auto min-w-0 shrink text-left whitespace-normal w-full justify-start font-normal",
               )}
             >
               <ImageIcon className="size-3.5 shrink-0" />
               <span>{t("sketch.image")}</span>
-            </button>
+            </Button>
 
             {/* Web Embed */}
-            <button
+            <Button
+              variant="toolbar"
+              size={null}
               type="button"
               data-testid="sketch-insert-web-embed"
               onClick={() => handleToolClick("embeddable")}
               className={cn(
-                "flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-left text-fg-muted hover:bg-surface-hover hover:text-fg",
+                "gap-2 px-2.5 py-1.5 rounded-lg text-xs",
                 activeTool === "embeddable" && "bg-surface-hover text-fg font-medium",
+                "h-auto min-w-0 shrink text-left whitespace-normal w-full justify-start font-normal",
               )}
             >
               <Globe className="size-3.5 shrink-0" />
               <span>{t("sketch.webEmbed")}</span>
-            </button>
+            </Button>
           </div>
         )}
       </div>

@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import { insertImageBlock } from "./image-placement"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
@@ -309,6 +310,7 @@ export function BlockInsertPanel({
                       aria-selected={active === idx}
                       disabled={disabled}
                       className={
+                        /* The listbox option is a compound editor hit area for a block name and hint. */
                         "amby-block-row" +
                         (active === idx ? " is-active" : "") +
                         (disabled ? " is-disabled" : "")
@@ -332,9 +334,15 @@ export function BlockInsertPanel({
             )}
           </div>
           <div className="amby-block-panel-footer">
-            <button type="button" className="amby-block-panel-close" onClick={onClose}>
+            <Button
+              variant={null}
+              size={null}
+              type="button"
+              className="amby-block-panel-close h-auto min-w-0 shrink text-left whitespace-normal font-normal"
+              onClick={onClose}
+            >
               {t("blockPanel.close")}
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -355,12 +363,24 @@ export function BlockInsertPanel({
             onMouseDown={(e) => e.stopPropagation()}
           />
           <div className="amby-block-panel-url-actions">
-            <button type="button" onClick={() => setMode("list")}>
+            <Button
+              variant={null}
+              size={null}
+              className="h-auto min-w-0 shrink text-left whitespace-normal font-normal"
+              type="button"
+              onClick={() => setMode("list")}
+            >
               {t("blockPanel.back")}
-            </button>
-            <button type="button" className="is-primary" onClick={applyUrl}>
+            </Button>
+            <Button
+              variant={null}
+              size={null}
+              type="button"
+              className="is-primary h-auto min-w-0 shrink text-left whitespace-normal font-normal"
+              onClick={applyUrl}
+            >
               {t("blockPanel.insert")}
-            </button>
+            </Button>
           </div>
         </div>
       )}

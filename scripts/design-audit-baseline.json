@@ -55,44 +55,31 @@
       "sharedButtons": 1
     },
     "src/components/workspace/ai/attach-menu.tsx": {
-      "rawButtons": 6,
-      "styledRawButtonsOutsideUi": 6,
-      "sharedButtons": 1
+      "rawButtons": 2,
+      "styledRawButtonsOutsideUi": 2,
+      "sharedButtons": 2
     },
     "src/components/workspace/ai/chat-list.tsx": {
-      "arbitraryFontSizes": 2,
-      "rawButtons": 5,
-      "styledRawButtonsOutsideUi": 3
+      "rawButtons": 1,
+      "styledRawButtonsOutsideUi": 1
     },
     "src/components/workspace/ai/composer.tsx": {
-      "arbitraryFontSizes": 3,
-      "rawButtons": 8,
-      "styledRawButtonsOutsideUi": 8
+      "sharedButtons": 2
     },
     "src/components/workspace/ai/connections-manager.tsx": {
-      "arbitraryFontSizes": 1,
-      "rawButtons": 21,
-      "styledRawButtonsOutsideUi": 21
+      "sharedButtons": 17
     },
     "src/components/workspace/ai/empty-chat.tsx": {
-      "arbitraryFontSizes": 1,
-      "rawButtons": 2,
-      "styledRawButtonsOutsideUi": 2
+      "sharedButtons": 2
     },
     "src/components/workspace/ai/message-view.tsx": {
-      "arbitraryFontSizes": 4,
-      "rawButtons": 5,
-      "styledRawButtonsOutsideUi": 5
+      "sharedButtons": 3
     },
     "src/components/workspace/ai/model-picker.tsx": {
-      "arbitraryFontSizes": 3,
-      "rawButtons": 4,
-      "styledRawButtonsOutsideUi": 4
+      "sharedButtons": 2
     },
     "src/components/workspace/ai/proposal-cards.tsx": {
-      "arbitraryFontSizes": 2,
-      "rawButtons": 3,
-      "styledRawButtonsOutsideUi": 3
+      "sharedButtons": 3
     },
     "src/components/workspace/ai/provider-icon.tsx": {},
     "src/components/workspace/backup/backup-panel.tsx": {
@@ -100,7 +87,6 @@
     },
     "src/components/workspace/canvas-editor.tsx": {},
     "src/components/workspace/canvas/canvas-edges.tsx": {
-      "arbitraryFontSizes": 1,
       "zIndexValues": ["z-10", "z-30"],
       "rawButtons": 1,
       "styledRawButtonsOutsideUi": 1
@@ -110,27 +96,17 @@
     },
     "src/components/workspace/canvas/canvas-help-modal.tsx": {},
     "src/components/workspace/canvas/canvas-mermaid-dialog.tsx": {
-      "arbitraryFontSizes": 1,
-      "rawButtons": 5,
-      "styledRawButtonsOutsideUi": 5
+      "sharedButtons": 5
     },
     "src/components/workspace/canvas/canvas-minimap-panel.tsx": {
-      "zIndexValues": ["z-10", "z-20"],
-      "rawButtons": 2,
-      "styledRawButtonsOutsideUi": 2
+      "zIndexValues": ["z-10", "z-20"]
     },
     "src/components/workspace/canvas/canvas-module.tsx": {},
-    "src/components/workspace/canvas/canvas-nodes.tsx": {
-      "arbitraryFontSizes": 3,
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
-    },
+    "src/components/workspace/canvas/canvas-nodes.tsx": {},
     "src/components/workspace/canvas/canvas-note-picker-modal.tsx": {},
     "src/components/workspace/canvas/canvas-toolbar.tsx": {
-      "arbitraryFontSizes": 1,
       "zIndexValues": ["z-10", "z-20", "z-30"],
-      "rawButtons": 11,
-      "styledRawButtonsOutsideUi": 11
+      "sharedButtons": 1
     },
     "src/components/workspace/common/note-picker-modal.tsx": {},
     "src/components/workspace/common/snapshot-image.tsx": {},
@@ -138,10 +114,7 @@
       "sharedButtons": 1
     },
     "src/components/workspace/common/snapshot-read-preview.tsx": {},
-    "src/components/workspace/common/toolbar-button.tsx": {
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
-    },
+    "src/components/workspace/common/toolbar-button.tsx": {},
     "src/components/workspace/database-kind-list.tsx": {
       "rawButtons": 1,
       "styledRawButtonsOutsideUi": 1
@@ -315,36 +288,25 @@
     },
     "src/components/workspace/document-editor.tsx": {},
     "src/components/workspace/editor/document-actions.tsx": {
-      "arbitraryFontSizes": 1,
-      "rawButtons": 4,
-      "styledRawButtonsOutsideUi": 4
+      "sharedButtons": 4
     },
     "src/components/workspace/editor/document-area-controls.tsx": {
-      "arbitraryFontSizes": 2,
-      "rawButtons": 3,
-      "styledRawButtonsOutsideUi": 3
+      "sharedButtons": 3
     },
     "src/components/workspace/editor/document-body.tsx": {
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
+      "sharedButtons": 1
     },
     "src/components/workspace/editor/document-breadcrumbs.tsx": {},
     "src/components/workspace/editor/document-editor.tsx": {},
-    "src/components/workspace/editor/document-header.tsx": {
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
-    },
+    "src/components/workspace/editor/document-header.tsx": {},
     "src/components/workspace/editor/document-menu.tsx": {},
     "src/components/workspace/editor/document-title.tsx": {
       "zIndexValues": ["z-10"]
     },
     "src/components/workspace/editor/empty-tab.tsx": {
-      "arbitraryFontSizes": 2,
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
+      "sharedButtons": 1
     },
     "src/components/workspace/editor/module-required-fallback.tsx": {
-      "arbitraryFontSizes": 2,
       "sharedButtons": 3
     },
     "src/components/workspace/emoji-picker-warmup.tsx": {},
@@ -399,14 +361,10 @@
     "src/components/workspace/new-item-modal.tsx": {
       "sharedButtons": 5
     },
-    "src/components/workspace/note-modules/note-modules-settings.tsx": {
-      "arbitraryFontSizes": 1
-    },
+    "src/components/workspace/note-modules/note-modules-settings.tsx": {},
     "src/components/workspace/note-modules/note-modules.tsx": {},
     "src/components/workspace/note-modules/template-note-dialog.tsx": {
-      "rawButtons": 2,
-      "styledRawButtonsOutsideUi": 2,
-      "sharedButtons": 4
+      "sharedButtons": 6
     },
     "src/components/workspace/note-notices/note-notices.tsx": {
       "sharedButtons": 18
@@ -447,24 +405,17 @@
     },
     "src/components/workspace/orchestration/workspace-overlays.tsx": {},
     "src/components/workspace/page-chrome/page-breadcrumbs.tsx": {
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
+      "sharedButtons": 1
     },
     "src/components/workspace/page-chrome/page-floating-bar.tsx": {
-      "arbitraryFontSizes": 1,
-      "zIndexValues": ["z-0", "z-10"],
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
+      "zIndexValues": ["z-0", "z-10"]
     },
     "src/components/workspace/page-chrome/page-header-bar.tsx": {
       "zIndexValues": ["z-10", "z-20", "z-30"],
-      "rawButtons": 3,
-      "styledRawButtonsOutsideUi": 3,
-      "sharedButtons": 2
+      "sharedButtons": 1
     },
     "src/components/workspace/page-chrome/page-menu-items.tsx": {},
     "src/components/workspace/page-chrome/page-menu.tsx": {
-      "arbitraryFontSizes": 1,
       "sharedButtons": 1
     },
     "src/components/workspace/pane-tab-bar.tsx": {
@@ -637,21 +588,16 @@
     "src/components/workspace/sidebar-tree.tsx": {},
     "src/components/workspace/sketch-editor.tsx": {},
     "src/components/workspace/sketch/sketch-editor.tsx": {
-      "zIndexValues": ["z-10"],
-      "rawButtons": 2,
-      "styledRawButtonsOutsideUi": 2
+      "zIndexValues": ["z-10"]
     },
     "src/components/workspace/sketch/sketch-error-boundary.tsx": {
       "sharedButtons": 1
     },
     "src/components/workspace/sketch/sketch-module.tsx": {},
-    "src/components/workspace/sketch/sketch-note-embeddable.tsx": {
-      "arbitraryFontSizes": 1
-    },
+    "src/components/workspace/sketch/sketch-note-embeddable.tsx": {},
     "src/components/workspace/sketch/sketch-objects-toolbar.tsx": {
       "zIndexValues": ["z-50"],
-      "rawButtons": 7,
-      "styledRawButtonsOutsideUi": 7
+      "sharedButtons": 4
     },
     "src/components/workspace/source-editor.tsx": {},
     "src/components/workspace/surface-error-boundary.tsx": {
@@ -704,76 +650,57 @@
       "sharedButtons": 1
     },
     "src/components/workspace/tiptap/AmbyBlockView.tsx": {
-      "arbitraryFontSizes": 4,
       "rawButtons": 4,
       "styledRawButtonsOutsideUi": 4
     },
     "src/components/workspace/tiptap/BlockActionsPanel.tsx": {
-      "rawButtons": 3,
-      "styledRawButtonsOutsideUi": 3
+      "sharedButtons": 3
     },
     "src/components/workspace/tiptap/BlockHandles.tsx": {
       "rawButtons": 1,
       "styledRawButtonsOutsideUi": 1
     },
     "src/components/workspace/tiptap/BlockInsertPanel.tsx": {
-      "rawButtons": 3,
-      "styledRawButtonsOutsideUi": 2
+      "sharedButtons": 3
     },
     "src/components/workspace/tiptap/BubbleToolbar.tsx": {
-      "arbitraryFontSizes": 9,
       "zIndexValues": ["z-50"],
-      "rawButtons": 3,
-      "styledRawButtonsOutsideUi": 3
+      "sharedButtons": 2
     },
     "src/components/workspace/tiptap/CalloutView.tsx": {
       "rawButtons": 1,
       "styledRawButtonsOutsideUi": 1
     },
     "src/components/workspace/tiptap/EmojiPickerPanel.tsx": {
-      "arbitraryFontSizes": 2,
       "zIndexValues": ["z-10"],
-      "rawButtons": 9,
-      "styledRawButtonsOutsideUi": 9
+      "sharedButtons": 5
     },
     "src/components/workspace/tiptap/FindBar.tsx": {
-      "arbitraryFontSizes": 1,
       "zIndexValues": ["z-20"],
-      "rawButtons": 4,
-      "styledRawButtonsOutsideUi": 4
-    },
-    "src/components/workspace/tiptap/ImageCropDialog.tsx": {
-      "arbitraryFontSizes": 1,
-      "rawButtons": 2,
-      "styledRawButtonsOutsideUi": 2,
       "sharedButtons": 1
     },
+    "src/components/workspace/tiptap/ImageCropDialog.tsx": {
+      "sharedButtons": 2
+    },
     "src/components/workspace/tiptap/ImageLightbox.tsx": {
-      "rawButtons": 7,
-      "styledRawButtonsOutsideUi": 7
+      "sharedButtons": 1
     },
     "src/components/workspace/tiptap/ImageToolbar.tsx": {
-      "arbitraryFontSizes": 2,
-      "zIndexValues": ["z-50"],
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
+      "zIndexValues": ["z-50"]
     },
     "src/components/workspace/tiptap/InlineSuggestPanel.tsx": {
-      "arbitraryFontSizes": 2,
       "zIndexValues": ["z-85"],
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
+      "sharedButtons": 1
     },
     "src/components/workspace/tiptap/TableControls.tsx": {
-      "arbitraryFontSizes": 1,
       "zIndexValues": ["z-40"],
-      "rawButtons": 10,
-      "styledRawButtonsOutsideUi": 10
+      "rawButtons": 2,
+      "styledRawButtonsOutsideUi": 2,
+      "sharedButtons": 3
     },
     "src/components/workspace/tiptap/TiptapEditor.tsx": {
       "zIndexValues": ["z-85"],
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
+      "sharedButtons": 1
     },
     "src/components/workspace/tiptap/WikiLinkContextMenu.tsx": {
       "sharedButtons": 3
@@ -784,18 +711,13 @@
       "styledRawButtonsOutsideUi": 1
     },
     "src/components/workspace/tiptap/note-page-controls.tsx": {
-      "arbitraryFontSizes": 1,
       "zIndexValues": ["-z-10"],
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1,
-      "sharedButtons": 2
+      "sharedButtons": 3
     },
     "src/components/workspace/tiptap/note-page-dialogs.tsx": {
       "sharedButtons": 1
     },
-    "src/components/workspace/tiptap/transclusion-view.tsx": {
-      "arbitraryFontSizes": 4
-    },
+    "src/components/workspace/tiptap/transclusion-view.tsx": {},
     "src/components/workspace/tree/sidebar-tree.tsx": {},
     "src/components/workspace/tree/tree-icons.tsx": {},
     "src/components/workspace/tree/tree-message.tsx": {
@@ -932,7 +854,7 @@
     "paletteColors": 0,
     "arbitraryColors": 0,
     "inlineStyleColors": 0,
-    "arbitraryFontSizes": 67,
+    "arbitraryFontSizes": 7,
     "arbitraryZIndices": 0,
     "zIndexValues": [
       "-z-10",
@@ -947,9 +869,9 @@
       "z-50",
       "z-85"
     ],
-    "rawButtons": 187,
-    "styledRawButtonsOutsideUi": 178,
-    "sharedButtons": 406,
+    "rawButtons": 47,
+    "styledRawButtonsOutsideUi": 41,
+    "sharedButtons": 479,
     "menuRolesOutsideUi": 0,
     "customPropertyColors": 174,
     "declarationColors": 98,

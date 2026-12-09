@@ -79,7 +79,7 @@ export interface NotePagesSource {
 }
 
 const PILL =
-  "h-9 max-w-60 flex-none gap-2 rounded-full border border-transparent px-3.5 text-[0.9375rem] font-medium"
+  "h-9 max-w-60 flex-none gap-2 rounded-full border border-transparent px-3.5 text-md font-medium"
 // The open tab's background is a shared pill that slides between tabs (`layoutId`); the text colour follows
 // `aria-selected`, because the context menu wrapper sets its own `data-state`.
 const TAB =
@@ -611,18 +611,21 @@ export function NotePageControls({
                   }}
                 >
                   <DropdownMenuTrigger asChild>
-                    <button
+                    <Button
+                      variant="secondary"
+                      size={null}
                       type="button"
                       id={`${panelId}-${active}`}
                       aria-label={`${t("docEditor.notePages.label")}: ${title(pages[active], active)}`}
                       className={cn(
                         PILL,
-                        "inline-flex min-w-0 items-center bg-surface-sunken text-fg hover:bg-surface-sunken/80",
+                        "min-w-0 bg-surface-sunken text-fg hover:bg-surface-sunken/80",
+                        "justify-start",
                       )}
                     >
                       <span className="truncate">{title(pages[active], active)}</span>
                       <ChevronDown className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
-                    </button>
+                    </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="start"
