@@ -45,7 +45,9 @@ async function buildPlugin() {
     style: "styles.css",
   }
   const content = [`${normalizePath(src)}/**/*.{js,jsx,ts,tsx,html}`]
-  const utilities = await buildTailwindUtilities({ pluginId: manifest.id, content })
+  const themePath = path.join(src, "theme.css")
+  const themeCss = existsSync(themePath) ? await readFile(themePath, "utf8") : undefined
+  const utilities = await buildTailwindUtilities({ pluginId: manifest.id, content, themeCss })
   const includeStyles = existsSync(path.join(src, "styles.css"))
   const result = await build({
     configFile: false,

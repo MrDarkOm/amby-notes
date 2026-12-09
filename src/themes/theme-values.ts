@@ -1,4 +1,4 @@
-import { TOKEN_BY_NAME } from "./tokens"
+import { TOKEN_BY_NAME } from "./tokens.ts"
 
 const forbiddenCss =
   /(?:url\s*\(|@import|expression\s*\(|javascript:|[;{}\\]|\/\*|[^\P{Cc}\t\n\r])/iu
@@ -89,12 +89,13 @@ function literalColor(value: string): boolean {
   )
 }
 
-function isColor(value: string, token: string): boolean {
+function isColor(value: string, token: string, portable: boolean): boolean {
   const ref = /^var\(\s*(--[a-z0-9-]+)\s*\)$/u.exec(value)?.[1]
   if (ref) return ref !== token && TOKEN_BY_NAME.get(ref)?.kind === "color"
   // CSS.supports accepts unresolved substitution functions in arbitrary positions.
   if (/\b(?:var|env|attr)\s*\(/iu.test(value) || cssWide.test(value)) return false
   if (
+    !portable &&
     globalThis.CSS?.supports("color", "red") &&
     !globalThis.CSS.supports("color", "invalid-color")
   )
@@ -119,7 +120,7 @@ function shadowLayers(value: string): string[][] {
   return depth === 0 ? layers : []
 }
 
-function isShadow(value: string): boolean {
+function isShadow(value: string, portable: boolean): boolean {
   if (value.toLowerCase() === "none") return true
   const layers = shadowLayers(value)
   return (
@@ -134,7 +135,7 @@ function isShadow(value: string): boolean {
       if (dimensions >= 3 && !cssLength(layer[first + 2], length, false)) return false
       const rest = [...layer.slice(0, first), ...layer.slice(end)]
       const inset = rest.filter((part) => part.toLowerCase() === "inset").length
-      const colors = rest.filter((part) => isColor(part, "")).length
+      const colors = rest.filter((part) => isColor(part, "", portable)).length
       return inset <= 1 && colors <= 1 && rest.length === inset + colors
     })
   )
@@ -143,17 +144,26 @@ function isShadow(value: string): boolean {
 const fontFamily =
   /^(?:"[^"\r\n]+"|'[^'\r\n]+'|[\p{L}_-][\p{L}\p{M}\p{N}_-]*(?:[ \t]+[\p{L}_-][\p{L}\p{M}\p{N}_-]*)*)(?:[ \t]*,[ \t]*(?:"[^"\r\n]+"|'[^'\r\n]+'|[\p{L}_-][\p{L}\p{M}\p{N}_-]*(?:[ \t]+[\p{L}_-][\p{L}\p{M}\p{N}_-]*)*))*$/u
 
-export function validateThemeValue(kind: string, token: string, raw: unknown): string | undefined {
+export function validateThemeValue(
+  kind: string,
+  token: string,
+  raw: unknown,
+  portable = false,
+): string | undefined {
   if (typeof raw !== "string" || raw.length > 240) return undefined
   const value = raw.trim()
   if (!value || forbiddenCss.test(value) || cssWide.test(value)) return undefined
+  if (portable) {
+    const ref = /^var\(\s*(--[a-z0-9-]+)\s*\)$/u.exec(value)?.[1]
+    if (ref) return ref !== token && TOKEN_BY_NAME.get(ref)?.kind === kind ? value : undefined
+  }
   switch (kind) {
     case "color":
-      return isColor(value, token) ? value : undefined
+      return isColor(value, token, portable) ? value : undefined
     case "length":
       return cssLength(value, radius, false) ? value : undefined
     case "shadow":
-      return isShadow(value) ? value : undefined
+      return isShadow(value, portable) ? value : undefined
     case "font-family":
       return fontFamily.test(value) ? value : undefined
     default:

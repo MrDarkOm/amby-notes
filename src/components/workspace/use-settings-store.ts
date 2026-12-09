@@ -16,7 +16,7 @@ import {
   themeById,
   type ThemeDefinition,
 } from "@/lib/themes"
-import { applyThemeTokensToElement } from "./theme-application"
+import { applyPluginThemeOverrides, applyThemeTokensToElement } from "./theme-application"
 import {
   DEFAULT_EXPERIMENTAL,
   DEFAULT_PREFS,
@@ -222,6 +222,23 @@ export function useApplyPreferences(): boolean {
       cancelled = true
     }
   }, [hydrated, palette, prefs, setTheme, theme])
+
+  React.useEffect(() => {
+    if (!hydrated) return
+    const style = document.documentElement.style
+    const apply = () =>
+      applyPluginThemeOverrides(
+        style,
+        "plugins" in palette ? palette : {},
+        moduleHost.getActivePluginTokens(),
+      )
+    apply()
+    const unsubscribe = moduleHost.subscribePluginTokens(apply)
+    return () => {
+      unsubscribe()
+      applyPluginThemeOverrides(style, {}, new Map())
+    }
+  }, [hydrated, palette])
 
   return hydrated && applied
 }

@@ -14,6 +14,13 @@ import type { Decoration as PmDecoration, DecorationSet as PmDecorationSet } fro
 import type { TFunction } from "i18next"
 
 import { getHostExport } from "./runtime-bridge"
+
+export const PluginRoot = (props: { pluginId: string; children: React.ReactNode }) =>
+  React.createElement(getHostExport<React.ComponentType<typeof props>>("PluginRoot"), props)
+
+export function usePluginPortalContainer(): HTMLElement | null {
+  return getHostExport<() => HTMLElement | null>("usePluginPortalContainer")()
+}
 import type { PageMenuItem } from "./extension"
 import type { PluginI18nTools, PluginTranslationResult } from "./i18n"
 import type {

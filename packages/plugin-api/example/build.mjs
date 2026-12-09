@@ -51,6 +51,7 @@ async function main() {
   const manifest = JSON.parse(readFileSync(path.join(__dirname, "manifest.json"), "utf8"))
   const utilities = await buildTailwindUtilities({
     pluginId: manifest.id,
+    themeCss: readFileSync(path.join(__dirname, "src/theme.css"), "utf8"),
     content: [path.join(__dirname, "src/**/*.{ts,tsx}")],
   })
   const styles = readFileSync(path.join(__dirname, "src/styles.css"), "utf8")

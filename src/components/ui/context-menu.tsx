@@ -1,5 +1,7 @@
 "use client"
 
+import { useScopedPortalTarget } from "@/lib/modules/host/plugin-portals"
+
 import * as React from "react"
 import * as ContextMenuPrimitive from "@radix-ui/react-context-menu"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
@@ -32,8 +34,15 @@ function ContextMenuGroup({ ...props }: React.ComponentProps<typeof ContextMenuP
   return <ContextMenuPrimitive.Group data-slot="context-menu-group" {...props} />
 }
 
-function ContextMenuPortal({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Portal>) {
-  return <ContextMenuPrimitive.Portal data-slot="context-menu-portal" {...props} />
+function ContextMenuPortal({
+  container,
+  ...props
+}: React.ComponentProps<typeof ContextMenuPrimitive.Portal>) {
+  const target = useScopedPortalTarget(container)
+  if (target === null) return null
+  return (
+    <ContextMenuPrimitive.Portal data-slot="context-menu-portal" container={target} {...props} />
+  )
 }
 
 function ContextMenuSub({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Sub>) {
@@ -101,7 +110,7 @@ function ContextMenuContent({
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
   return (
-    <ContextMenuPrimitive.Portal>
+    <ContextMenuPortal>
       <ContextMenuPrimitive.Content
         data-slot="context-menu-content"
         className={cn(
@@ -118,7 +127,7 @@ function ContextMenuContent({
           {children}
         </motion.div>
       </ContextMenuPrimitive.Content>
-    </ContextMenuPrimitive.Portal>
+    </ContextMenuPortal>
   )
 }
 

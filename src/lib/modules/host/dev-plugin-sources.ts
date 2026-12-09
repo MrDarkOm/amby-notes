@@ -1,9 +1,15 @@
-import { isReservedCommunityPluginId, toCanonicalModuleId, type ModuleManifest } from "../types"
+import {
+  isReservedCommunityPluginId,
+  toCanonicalModuleId,
+  type ModuleManifest,
+  type PluginTokenDeclaration,
+} from "../types"
 import type { ModuleDefinition } from "./sdk"
 
 interface DevPluginSource {
   definition: ModuleDefinition
   styleSource: string | null
+  tokens?: Record<string, PluginTokenDeclaration>
 }
 
 /** Lists local community checkouts for Settings without evaluating their entry modules. */
@@ -63,7 +69,12 @@ export async function loadDevPluginSource(
         .sort()
         .map((key) => imported[key]),
     ].find((candidate): candidate is ModuleDefinition => isDefinition(candidate, id))
-    if (definition) return { definition, styleSource: source.style.trim() ? source.style : null }
+    if (definition)
+      return {
+        definition,
+        styleSource: source.style.trim() ? source.style : null,
+        tokens: source.tokens,
+      }
     console.warn(`[amby-dev-plugins] Skipping "${id}": no matching ModuleDefinition export`)
   } catch (error) {
     console.warn(`[amby-dev-plugins] Skipping "${id}": source import failed`, error)

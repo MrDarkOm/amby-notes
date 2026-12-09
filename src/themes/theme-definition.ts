@@ -1,3 +1,4 @@
+import { pluginTokenKind } from "./plugin-tokens"
 import { isValidPackageModuleId } from "@/lib/modules/package-manager/validator"
 import { TOKEN_BY_NAME } from "./tokens"
 import { validateThemeValue } from "./theme-values"
@@ -28,23 +29,6 @@ function record(value: unknown): value is Record<string, unknown> {
 
 function text(value: unknown, max: number): string | undefined {
   return typeof value === "string" && value.length <= max ? value.trim() || undefined : undefined
-}
-
-const pluginTokenNamespaces = [
-  ["color", "color"],
-  ["radius", "length"],
-  ["shadow", "shadow"],
-  ["font", "font-family"],
-] as const
-
-function pluginKind(pluginId: string, token: string) {
-  const slug = pluginId.toLowerCase().replace(/[^a-z0-9-]/gu, "-")
-  return pluginTokenNamespaces.find(([namespace]) => {
-    const prefix = `--${namespace}-plugin-${slug}-`
-    return (
-      token.startsWith(prefix) && /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(token.slice(prefix.length))
-    )
-  })?.[1]
 }
 
 export function validateThemeDefinition(raw: unknown): ThemeValidation {
@@ -79,8 +63,11 @@ export function validateThemeDefinition(raw: unknown): ThemeValidation {
     }
     const overrides: Record<string, string> = {}
     for (const [token, rawValue] of Object.entries(section)) {
-      const kind = pluginKind(id, token)
-      const value = kind ? validateThemeValue(kind, token, rawValue) : undefined
+      const kind = pluginTokenKind(id, token)
+      const value = kind
+        ? (validateThemeValue(kind, token, rawValue, true) ??
+          validateThemeValue(kind, token, rawValue))
+        : undefined
       if (value === undefined || typeof rawValue !== "string") {
         skippedTokens.push(`plugins.${id}.${token}`)
       } else {

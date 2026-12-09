@@ -1,18 +1,17 @@
-/* Scope all rules with your plugin ID prefix and rely on Amby theme tokens. */
-.example-hello-world-card {
+/* Scope custom rules to the plugin root and rely on Amby theme tokens. */
+:where([data-amby-plugin="example.hello-world"]) .example-hello-world-card {
   padding: 0.75rem 1rem;
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
-  background-color: var(--color-surface-raised);
   color: var(--color-fg);
 }
 
-.example-hello-world-title {
+:where([data-amby-plugin="example.hello-world"]) .example-hello-world-title {
   font-size: 0.875rem;
   font-weight: 600;
 }
 
-.example-hello-world-body {
+:where([data-amby-plugin="example.hello-world"]) .example-hello-world-body {
   font-size: 0.75rem;
   color: var(--color-fg-muted);
 }

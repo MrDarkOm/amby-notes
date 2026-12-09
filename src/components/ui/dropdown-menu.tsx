@@ -1,5 +1,7 @@
 "use client"
 
+import { useScopedPortalTarget } from "@/lib/modules/host/plugin-portals"
+
 import * as React from "react"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
@@ -23,9 +25,14 @@ function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrim
 }
 
 function DropdownMenuPortal({
+  container,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>) {
-  return <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
+  const target = useScopedPortalTarget(container)
+  if (target === null) return null
+  return (
+    <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" container={target} {...props} />
+  )
 }
 
 function DropdownMenuTrigger({
@@ -41,7 +48,7 @@ function DropdownMenuContent({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPortal>
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
@@ -59,7 +66,7 @@ function DropdownMenuContent({
           {children}
         </motion.div>
       </DropdownMenuPrimitive.Content>
-    </DropdownMenuPrimitive.Portal>
+    </DropdownMenuPortal>
   )
 }
 

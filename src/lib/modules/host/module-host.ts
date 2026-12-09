@@ -1,3 +1,7 @@
+import { validatePluginTokens } from "@/themes/plugin-tokens"
+import { removePluginPortal } from "./plugin-portals"
+import { scopePluginEditor, scopePluginRender, scopePluginTab } from "./plugin-contributions"
+import type { PluginTokenDeclaration } from "../types"
 import { create } from "zustand"
 import packageJson from "../../../../package.json"
 import { findModule } from "@/components/workspace/modules"
@@ -219,6 +223,10 @@ export class ModuleHost {
   private definitions = new Map<string, ModuleDefinition>()
   private loadedCommunityIds = new Set<string>()
   private moduleStyles = new Map<string, string>()
+  private declaredTokens = new Map<string, Record<string, PluginTokenDeclaration>>()
+  private activePluginTokens = new Map<string, Record<string, PluginTokenDeclaration>>()
+  private pluginTokenStyles = new Map<string, HTMLStyleElement>()
+  private pluginTokenListeners = new Set<() => void>()
   private activeModules = new Set<string>()
   private failedModules = new Set<string>()
   private activeContexts = new Map<string, ModuleHostContext>()
@@ -327,9 +335,16 @@ export class ModuleHost {
     dismissPluginFailureNotice(canonicalId)
   }
 
-  registerModule(def: ModuleDefinition, styleSource?: string | null): void {
+  registerModule(
+    def: ModuleDefinition,
+    styleSource?: string | null,
+    tokenSource = def.manifest.tokens,
+  ): void {
     const canonicalId = toCanonicalModuleId(def.manifest.id)
     this.definitions.set(canonicalId, def)
+    const tokens = validatePluginTokens(canonicalId, tokenSource)
+    if (tokens && Object.keys(tokens).length) this.declaredTokens.set(canonicalId, tokens)
+    else this.declaredTokens.delete(canonicalId)
     if (styleSource !== undefined) {
       if (styleSource && styleSource.trim().length > 0) {
         this.moduleStyles.set(canonicalId, styleSource)
@@ -341,6 +356,43 @@ export class ModuleHost {
       useModuleHostFailedStore.setState((state) => ({
         definitionsVersion: state.definitionsVersion + 1,
       }))
+    }
+  }
+
+  subscribePluginTokens(listener: () => void): () => void {
+    this.pluginTokenListeners.add(listener)
+    return () => this.pluginTokenListeners.delete(listener)
+  }
+
+  getActivePluginTokens(): ReadonlyMap<string, Record<string, PluginTokenDeclaration>> {
+    return this.activePluginTokens
+  }
+
+  private injectPluginTokens(id: string): void {
+    const tokens = this.declaredTokens.get(id)
+    if (!tokens) return
+    if (typeof document !== "undefined") {
+      const style = document.createElement("style")
+      style.dataset.ambyModuleTokens = id
+      const declarations = (mode: "light" | "dark") =>
+        Object.entries(tokens)
+          .map(([name, spec]) => `${name}:${spec[mode]}`)
+          .join(";")
+      style.textContent = `@layer theme {:root{${declarations("light")}}.dark{${declarations("dark")}}}`
+      this.pluginTokenStyles.get(id)?.remove()
+      this.pluginTokenStyles.set(id, style)
+      document.head.append(style)
+    }
+    this.activePluginTokens.set(id, tokens)
+    for (const listener of this.pluginTokenListeners) listener()
+  }
+
+  private removePluginPresentation(id: string): void {
+    this.pluginTokenStyles.get(id)?.remove()
+    this.pluginTokenStyles.delete(id)
+    removePluginPortal(id)
+    if (this.activePluginTokens.delete(id)) {
+      for (const listener of this.pluginTokenListeners) listener()
     }
   }
 
@@ -367,6 +419,7 @@ export class ModuleHost {
   createExtensionApi(def: ModuleDefinition, context: ModuleHostContext): ExtensionApi {
     const broker = new CapabilityBroker(def.manifest, context)
     const canonicalId = toCanonicalModuleId(def.manifest.id)
+    const plugin = !isBuiltinModuleId(canonicalId)
 
     return {
       context,
@@ -386,11 +439,34 @@ export class ModuleHost {
         },
       },
       files: {
-        register: (handler) => this.files.register(handler),
+        register: (handler) =>
+          this.files.register(
+            plugin
+              ? {
+                  ...handler,
+                  moduleId: canonicalId,
+                  renderFallback:
+                    handler.renderFallback &&
+                    scopePluginRender(canonicalId, handler.renderFallback.bind(handler)),
+                }
+              : handler,
+          ),
       },
       panels: {
-        register: (panel) => this.panels.register(panel, canonicalId),
-        registerFilesView: (view) => this.panels.registerFilesView(view, canonicalId),
+        register: (panel) =>
+          this.panels.register(
+            plugin
+              ? { ...panel, render: scopePluginRender(canonicalId, panel.render.bind(panel)) }
+              : panel,
+            canonicalId,
+          ),
+        registerFilesView: (view) =>
+          this.panels.registerFilesView(
+            plugin
+              ? { ...view, render: scopePluginRender(canonicalId, view.render.bind(view)) }
+              : view,
+            canonicalId,
+          ),
         registerCreateSection: (section) => this.panels.registerCreateSection(section, canonicalId),
         registerEmptyTabSection: (section) =>
           this.panels.registerEmptyTabSection(section, canonicalId),
@@ -405,10 +481,18 @@ export class ModuleHost {
         register: (provider) => this.treeDecorations.register(provider, canonicalId),
       },
       tabKinds: {
-        register: (contribution) => this.tabKinds.register(contribution, canonicalId),
+        register: (contribution) =>
+          this.tabKinds.register(
+            plugin ? scopePluginTab(canonicalId, contribution) : contribution,
+            canonicalId,
+          ),
       },
       editorExtensions: {
-        register: (contribution) => this.editorExtensions.register(contribution, canonicalId),
+        register: (contribution) =>
+          this.editorExtensions.register(
+            plugin ? scopePluginEditor(canonicalId, contribution) : contribution,
+            canonicalId,
+          ),
       },
       workspaceEvents: {
         onPathsMoved: (listener) => this.workspaceEvents.onPathsMoved(listener, canonicalId),
@@ -458,7 +542,7 @@ export class ModuleHost {
       if (source) {
         this.clearPluginFailure(canonicalId)
         if (community) this.loadedCommunityIds.add(canonicalId)
-        this.registerModule(source.definition, source.styleSource)
+        this.registerModule(source.definition, source.styleSource, source.tokens ?? {})
         return source.definition
       }
     }
@@ -485,6 +569,7 @@ export class ModuleHost {
     entrySource: string,
     styleSource: string | null,
     isCommunity: boolean,
+    tokens: Record<string, PluginTokenDeclaration> | undefined,
   ): Promise<ModuleDefinition | null> {
     try {
       const { installSharedModulesRegistry } = await import("./shared-modules")
@@ -507,7 +592,7 @@ export class ModuleHost {
       if (isCommunity) {
         this.loadedCommunityIds.add(canonicalId)
       }
-      this.registerModule(def, styleSource)
+      this.registerModule(def, styleSource, tokens ?? {})
       return def
     } catch (error) {
       if (!this.developmentPlugins.has(canonicalId)) {
@@ -574,6 +659,7 @@ export class ModuleHost {
       bundle.entrySource,
       bundle.styleSource,
       false,
+      normalizedManifest.tokens,
     )
   }
 
@@ -637,7 +723,13 @@ export class ModuleHost {
       return null
     }
 
-    return this.importPluginEntryFromBlob(canonicalId, bundle.entrySource, bundle.styleSource, true)
+    return this.importPluginEntryFromBlob(
+      canonicalId,
+      bundle.entrySource,
+      bundle.styleSource,
+      true,
+      normalizedManifest.tokens,
+    )
   }
 
   async activateModule(moduleId: string, vault: string | null): Promise<boolean> {
@@ -696,12 +788,17 @@ export class ModuleHost {
 
     try {
       await def.activate(api)
+      if (this.isCommunityModule(canonicalId) && !this.isThirdPartyPluginsEnabled()) {
+        await this.unregisterModule(canonicalId)
+        return false
+      }
       const styleCss = this.moduleStyles.get(canonicalId)
       if (styleCss) {
         injectModuleStyle(canonicalId, styleCss)
       }
       this.activeModules.add(canonicalId)
       this.activeContexts.set(canonicalId, context)
+      this.injectPluginTokens(canonicalId)
       if (this.isPluginModule(canonicalId)) {
         this.clearPluginFailure(canonicalId)
       }
@@ -776,6 +873,7 @@ export class ModuleHost {
       this.registeredI18nLangs.delete(canonicalId)
     }
     removeModuleStyle(canonicalId)
+    this.removePluginPresentation(canonicalId)
     await this.tasks.stopAllForModule(canonicalId)
 
     this.activeModules.delete(canonicalId)
@@ -797,6 +895,8 @@ export class ModuleHost {
 
     removeModuleStyle(canonicalId)
     this.moduleStyles.delete(canonicalId)
+    this.removePluginPresentation(canonicalId)
+    this.declaredTokens.delete(canonicalId)
     this.loadedCommunityIds.delete(canonicalId)
     this.attemptedDevelopmentIds.delete(canonicalId)
     if (!keepFailureNotice) this.clearPluginFailure(canonicalId)

@@ -1,4 +1,4 @@
-import type { ModuleKind, ModulePermission } from "../types.ts"
+import type { ModuleKind, ModulePermission, PluginTokenDeclaration } from "../types.ts"
 
 export const PACKAGE_FORMAT_VERSION = 1
 
@@ -14,6 +14,7 @@ export interface PackageManifest {
   maxAppVersion?: string
   entry: string
   style?: string
+  tokens?: Record<string, PluginTokenDeclaration>
   permissions: ModulePermission[]
   dependencies?: Record<string, string>
   contributions?: {

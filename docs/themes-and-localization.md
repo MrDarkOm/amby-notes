@@ -75,7 +75,9 @@ Plugin overrides are grouped by package ID. Each token name includes its kind
 prefix (`--color-`, `--radius-`, `--shadow-`, or `--font-`), `plugin-`,
 the lowercase package ID with punctuation replaced by hyphens, and the token
 name. Amby preserves valid sections across saving and export even when the
-plugin is missing. Applying the data is part of the plugin token contract.
+plugin is missing. Amby applies overrides for matching declared tokens as inline
+properties on `<html>` while the plugin is active. It removes those properties
+on deactivation, uninstall, or theme change while retaining the stored values.
 
 Import converts a format-1 file once, then validates the resulting format-2
 theme. When a theme imports with skipped overrides, Appearance shows one
