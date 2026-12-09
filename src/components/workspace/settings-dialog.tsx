@@ -311,7 +311,7 @@ function SettingsWindowFrame({
           event.preventDefault()
           settingsButton.focus()
         }}
-        className="flex max-w-none flex-col gap-0 overflow-hidden rounded-xl border-line bg-surface p-0 shadow-2xl sm:max-w-none"
+        className="flex max-w-none flex-col gap-0 overflow-hidden rounded-xl border-line bg-surface p-0 shadow-4 sm:max-w-none"
         style={{
           width: maximized ? "calc(100vw - 16px)" : "min(1024px, calc(100vw - 32px))",
           height: maximized ? "calc(100vh - 16px)" : "min(720px, calc(100vh - 32px))",
@@ -604,7 +604,7 @@ export function SettingsDialog({
               key={id}
               value={id}
               title={t(labelKey)}
-              className="h-10 w-full flex-none justify-center rounded-lg px-0 text-left sm:justify-start sm:px-3 data-[state=active]:bg-surface-raised data-[state=active]:shadow-xs"
+              className="h-10 w-full flex-none justify-center rounded-lg px-0 text-left sm:justify-start sm:px-3 data-[state=active]:bg-surface-raised data-[state=active]:shadow-1"
             >
               <Icon className="size-4 shrink-0" />
               <span className="hidden truncate sm:inline">{t(labelKey)}</span>
@@ -614,7 +614,7 @@ export function SettingsDialog({
 
         <div
           className={cn(
-            "settings-section-panel m-3 ml-0 min-w-0 flex-1 rounded-xl border border-line bg-panel-bg shadow-xs",
+            "settings-section-panel m-3 ml-0 min-w-0 flex-1 rounded-xl border border-line bg-panel-bg shadow-1",
             (activeSection === "modules" || activeSection === "plugins") && !query.trim()
               ? "flex flex-col overflow-hidden p-0"
               : "overflow-y-auto px-4 py-5 sm:px-7",

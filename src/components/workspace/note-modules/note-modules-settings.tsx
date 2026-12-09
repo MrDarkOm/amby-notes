@@ -63,7 +63,7 @@ function FolderField({
         id={id}
         value={draft}
         placeholder={placeholder}
-        className="h-8 font-mono text-[12px]"
+        className="h-8 font-mono text-xs/[inherit]"
         aria-invalid={problem !== null}
         onChange={(event) => {
           setDraft(event.target.value)

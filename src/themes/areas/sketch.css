@@ -66,7 +66,7 @@
   top: auto !important;
   left: auto !important;
   margin: 0 !important;
-  z-index: 50 !important;
+  z-index: var(--z-dropdown) !important;
 }
 
 .amby-sketch-editor .excalidraw .dropdown-menu .dropdown-menu-container {
@@ -75,9 +75,7 @@
   border: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent) !important;
   border-radius: 0.75rem !important;
   padding: 0.375rem !important;
-  box-shadow:
-    0 10px 15px -3px rgb(0 0 0 / 0.1),
-    0 4px 6px -4px rgb(0 0 0 / 0.1) !important;
+  box-shadow: var(--shadow-3) !important;
   backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
   min-width: 14rem !important;
@@ -146,17 +144,13 @@
   color: var(--color-fg) !important;
   backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
-  box-shadow:
-    0 10px 15px -3px rgb(0 0 0 / 0.1),
-    0 4px 6px -4px rgb(0 0 0 / 0.1) !important;
+  box-shadow: var(--shadow-3) !important;
   z-index: 25 !important;
   overflow: hidden !important;
 }
 
 .amby-sketch-editor .excalidraw .sidebar--docked {
-  box-shadow:
-    0 10px 15px -3px rgb(0 0 0 / 0.1),
-    0 4px 6px -4px rgb(0 0 0 / 0.1) !important;
+  box-shadow: var(--shadow-3) !important;
 }
 
 .amby-sketch-editor .excalidraw .sidebar__header {
@@ -195,7 +189,7 @@
   border: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent) !important;
   border-radius: var(--radius-lg, 12px) !important;
   padding: 4px 10px !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+  box-shadow: var(--shadow-2) !important;
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;

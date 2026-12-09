@@ -79,3 +79,16 @@ test("plugin @theme declarations generate utilities that read live token values"
   assert.match(css, /background-color: var\(--color-plugin-example-tokens-card, transparent\)/u)
   assert.doesNotMatch(css, /--color-plugin-example-tokens-card:/u)
 })
+
+test("emits the shadow steps and named z layers and drops the default shadow sizes", async () => {
+  const css = await buildTailwindUtilities({
+    pluginId: "example.tokens",
+    content: [{ raw: "shadow-3 shadow-md z-popover z-drag z-50" }],
+  })
+
+  assert.match(css, /\.shadow-3\b/u)
+  assert.match(css, /\.shadow-3\b[^}]*0 10px 15px -3px/u)
+  assert.doesNotMatch(css, /\.shadow-md\b/u)
+  assert.match(css, /\.z-popover\b[^}]*var\(--z-popover\)/u)
+  assert.match(css, /\.z-drag\b[^}]*var\(--z-drag\)/u)
+})

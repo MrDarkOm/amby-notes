@@ -66,7 +66,7 @@ function ToastCard({ toast }: { toast: NoticeToast }) {
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
-      className="pointer-events-auto flex cursor-pointer items-start gap-2 rounded-lg px-3 py-2 text-xs/[inherit] text-fg shadow-lg"
+      className="pointer-events-auto flex cursor-pointer items-start gap-2 rounded-lg px-3 py-2 text-xs/[inherit] text-fg shadow-3"
     >
       <NoticeLevelIcon level={toast.level} className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -118,7 +118,7 @@ export function NoticeToastHost() {
     <div
       data-testid="notice-toasts"
       style={anchor}
-      className="pointer-events-none fixed z-50 flex w-[min(22rem,calc(100vw-4rem))] flex-col items-stretch gap-2"
+      className="pointer-events-none fixed z-toast flex w-[min(22rem,calc(100vw-4rem))] flex-col items-stretch gap-2"
     >
       {shown.map((toast) => (
         <ToastCard key={toast.id} toast={toast} />

@@ -1,5 +1,7 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
@@ -123,7 +125,7 @@ export function FindBar({ editor, initialQuery, request, onClose }: FindBarProps
     >
       <div
         role="search"
-        className="amby-find-bar pointer-events-auto flex h-9 items-center gap-1 rounded-lg border border-line bg-surface-overlay px-2 text-fg shadow-lg"
+        className="amby-find-bar pointer-events-auto flex h-9 items-center gap-1 rounded-lg border border-line bg-surface-overlay px-2 text-fg shadow-3"
         onKeyDown={(event) => {
           if (event.key === "Escape" && !event.defaultPrevented) {
             event.preventDefault()
@@ -152,21 +154,23 @@ export function FindBar({ editor, initialQuery, request, onClose }: FindBarProps
         />
         <span
           aria-live="polite"
-          className="min-w-18 text-right text-[11px] tabular-nums text-fg-muted"
+          className="min-w-18 text-right text-2xs tabular-nums text-fg-muted"
         >
           {status}
         </span>
         {paged && found && selected ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
+              <Button
+                variant="toolbar"
+                size="icon-xs"
                 type="button"
                 className={buttonClass}
                 aria-label={t("docEditor.notePages.findResults")}
-                title={pageName(selected.from)}
+                data-amby-tooltip={pageName(selected.from)}
               >
                 <List className="size-3.5" />
-              </button>
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="max-h-80 w-72 overflow-y-auto">
               {found.matches.map((match, index) => {
@@ -195,34 +199,37 @@ export function FindBar({ editor, initialQuery, request, onClose }: FindBarProps
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
-        <button
+        <IconButton
+          size="icon-xs"
           type="button"
           className={buttonClass}
-          title={t("editor.find.previous")}
+          label={t("editor.find.previous")}
           disabled={total === 0}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => step(-1)}
         >
           <ChevronUp className="size-3.5" />
-        </button>
-        <button
+        </IconButton>
+        <IconButton
+          size="icon-xs"
           type="button"
           className={buttonClass}
-          title={t("editor.find.next")}
+          label={t("editor.find.next")}
           disabled={total === 0}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => step(1)}
         >
           <ChevronDown className="size-3.5" />
-        </button>
-        <button
+        </IconButton>
+        <IconButton
+          size="icon-xs"
           type="button"
           className={buttonClass}
-          title={t("editor.find.close")}
+          label={t("editor.find.close")}
           onClick={close}
         >
           <X className="size-3.5" />
-        </button>
+        </IconButton>
       </div>
     </div>
   )

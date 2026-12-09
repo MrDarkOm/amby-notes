@@ -9,7 +9,7 @@ export const buttonVariants = cva(
         destructive:
           "bg-danger text-fg-on-danger hover:bg-danger/90 active:bg-danger/80 focus-visible:ring-danger/20 dark:focus-visible:ring-danger/40 dark:bg-danger/60",
         outline:
-          "border bg-surface shadow-xs hover:bg-surface-hover hover:text-fg active:bg-fg/10 dark:bg-line-strong/30 dark:border-line-strong dark:hover:bg-line-strong/50",
+          "border bg-surface shadow-1 hover:bg-surface-hover hover:text-fg active:bg-fg/10 dark:bg-line-strong/30 dark:border-line-strong dark:hover:bg-line-strong/50",
         secondary:
           "bg-surface-sunken text-fg hover:bg-surface-sunken/80 active:bg-surface-sunken/60",
         ghost:

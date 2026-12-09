@@ -1,10 +1,12 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { formatShortcut } from "../keyboard-shortcuts"
 import type { Editor } from "@tiptap/react"
 import { useTranslation } from "react-i18next"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 import {
   Bold,
   CheckSquare,
@@ -15,7 +17,6 @@ import {
   Link,
   List,
   ListOrdered,
-  Loader2,
   MessageSquare,
   Palette,
   Pilcrow,
@@ -97,9 +98,10 @@ function ToolbarButton({
   onClick: () => void
 }) {
   return (
-    <button
+    <IconButton
+      size="icon-compact"
       type="button"
-      title={title}
+      label={title}
       className={`flex size-7 items-center justify-center rounded ${
         active ? "bg-surface-hover text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg"
       }`}
@@ -107,7 +109,7 @@ function ToolbarButton({
       onClick={onClick}
     >
       {children}
-    </button>
+    </IconButton>
   )
 }
 
@@ -354,7 +356,7 @@ export function BubbleToolbar({
   return (
     <div
       ref={toolbarRef}
-      className="amby-floating-menu fixed z-50 flex items-center gap-1 rounded-md border border-line bg-surface-overlay p-1 shadow-xl backdrop-blur-sm"
+      className="amby-floating-menu fixed z-popover flex items-center gap-1 rounded-md border border-line bg-surface-overlay p-1 shadow-4 backdrop-blur-sm"
       style={{ left: resolvedLeft, top, visibility: hidden ? "hidden" : undefined }}
       onMouseDown={(e) => {
         // Prevent editor blur when clicking toolbar buttons; allow it for
@@ -433,7 +435,7 @@ export function BubbleToolbar({
         active={panel === "wikilink"}
         onClick={openWikilinkPanel}
       >
-        <span className="text-[10px] font-semibold">[[</span>
+        <span className="text-3xs font-semibold">[[</span>
       </ToolbarButton>
       <ToolbarButton
         title={t("editorToolbar.urlLink", { shortcut: formatShortcut("Mod+K") })}
@@ -464,21 +466,36 @@ export function BubbleToolbar({
       </ToolbarButton>
 
       {panel && (
-        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-xl">
+        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-4">
           {/* ── Heading picker ─────────────────────────────────────────────── */}
           {panel === "heading" && (
             <div className="grid grid-cols-3 gap-1">
-              {HEADINGS.map(({ label, level, Icon }) => (
-                <button
-                  key={label}
-                  type="button"
-                  className="flex h-8 min-w-10 items-center justify-center rounded px-2 text-xs font-semibold text-fg hover:bg-surface-hover hover:text-fg"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setHeading(level)}
-                >
-                  {Icon ? <Icon className="size-3.5" /> : label}
-                </button>
-              ))}
+              {HEADINGS.map(({ label, level, Icon }) =>
+                Icon ? (
+                  <IconButton
+                    key={label}
+                    size="icon-sm"
+                    label={t("blockItems.paragraph.title")}
+                    className="min-w-10 rounded text-fg"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setHeading(level)}
+                  >
+                    <Icon className="size-3.5" />
+                  </IconButton>
+                ) : (
+                  <Button
+                    key={label}
+                    variant="toolbar"
+                    size={null}
+                    type="button"
+                    className="h-8 min-w-10 rounded px-2 text-xs font-semibold text-fg"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setHeading(level)}
+                  >
+                    {label}
+                  </Button>
+                ),
+              )}
             </div>
           )}
 
@@ -548,7 +565,7 @@ export function BubbleToolbar({
           {panel === "link" && (
             <div className="flex flex-col gap-1 px-1.5 py-1">
               <div className="flex items-center gap-1.5">
-                <span className="w-8 shrink-0 text-[10px] text-fg-muted">
+                <span className="w-8 shrink-0 text-3xs text-fg-muted">
                   {t("editorToolbar.url")}
                 </span>
                 <input
@@ -566,7 +583,7 @@ export function BubbleToolbar({
               </div>
               {!linkHasSelection && (
                 <div className="flex items-center gap-1.5">
-                  <span className="w-8 shrink-0 text-[10px] text-fg-muted">
+                  <span className="w-8 shrink-0 text-3xs text-fg-muted">
                     {t("editorToolbar.linkText")}
                   </span>
                   <input
@@ -582,7 +599,7 @@ export function BubbleToolbar({
                   />
                 </div>
               )}
-              <p className="text-[10px] text-fg-muted">{t("editorToolbar.linkHint")}</p>
+              <p className="text-3xs text-fg-muted">{t("editorToolbar.linkHint")}</p>
             </div>
           )}
 
@@ -590,34 +607,34 @@ export function BubbleToolbar({
           {panel === "ai" && (
             <div className="flex w-44 flex-col gap-0.5 p-0.5">
               {AI_ACTIONS.map((action) => (
-                <button
+                <Button
+                  variant="toolbar"
+                  size={null}
                   key={action.id}
                   type="button"
                   disabled={aiBusy}
-                  className="flex items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-surface-hover hover:text-fg disabled:opacity-50"
+                  className="gap-2 rounded px-2 py-1.5 text-ui text-fg disabled:opacity-50 h-auto min-w-0 shrink text-left whitespace-normal font-normal"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => void runAiAction(action)}
                 >
                   <Sparkles className="size-3.5 text-accent" />
                   {t(action.labelKey)}
-                </button>
+                </Button>
               ))}
               {aiBusy && (
-                <div className="flex items-center gap-2 px-2 py-1.5 text-[12px] text-fg-muted">
-                  <MotionSpinner>
-                    <Loader2 className="size-3.5" />
-                  </MotionSpinner>
+                <div className="flex items-center gap-2 px-2 py-1.5 text-xs/[inherit] text-fg-muted">
+                  <Spinner className="[&_svg]:size-3.5" />
                   {t("ai.generating")}
                 </div>
               )}
-              {aiError && <div className="px-2 py-1.5 text-[11px] text-danger">{aiError}</div>}
+              {aiError && <div className="px-2 py-1.5 text-2xs text-danger">{aiError}</div>}
             </div>
           )}
 
           {/* ── Wikilink input ──────────────────────────────────────────────── */}
           {panel === "wikilink" && (
             <div className="flex items-center gap-1.5 px-1.5 py-1">
-              <span className="text-[10px] text-fg-muted">[[</span>
+              <span className="text-3xs text-fg-muted">[[</span>
               <input
                 autoFocus
                 type="text"
@@ -630,7 +647,7 @@ export function BubbleToolbar({
                   (e) => e.stopPropagation() /* let focus transfer; outer guard handles blur */
                 }
               />
-              <span className="text-[10px] text-fg-muted">]]</span>
+              <span className="text-3xs text-fg-muted">]]</span>
             </div>
           )}
         </div>

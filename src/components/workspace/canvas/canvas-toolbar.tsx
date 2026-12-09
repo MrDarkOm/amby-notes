@@ -1,5 +1,7 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { formatShortcut } from "../keyboard-shortcuts"
 import { userColorStyle } from "@/themes/user-color-style"
@@ -54,21 +56,23 @@ export function ColorSwatches({ onPick }: { onPick: (key: string | undefined) =>
   const { t } = useTranslation()
   return (
     <div className="flex items-center gap-1.5 px-2 py-1">
-      <button
+      <IconButton
+        variant={null}
+        size="icon-xs"
         type="button"
-        title={t("canvas.reset")}
-        aria-label={t("canvas.reset")}
+        label={t("canvas.reset")}
         onClick={() => onPick(undefined)}
-        className="size-4 rounded-full border border-line bg-transparent hover:scale-110"
+        className="rounded-full border border-line bg-transparent hover:scale-110 size-4"
       />
       {PRESET_COLOR_KEYS.map((key) => (
-        <button
+        <IconButton
+          variant={null}
+          size="icon-xs"
           key={key}
           type="button"
-          title={t(`canvas.colorNames.${key}`)}
-          aria-label={t(`canvas.colorNames.${key}`)}
+          label={t(`canvas.colorNames.${key}`)}
           onClick={() => onPick(key)}
-          className="size-4 rounded-full border border-fg/20 hover:scale-110"
+          className="rounded-full border border-fg/20 hover:scale-110 size-4"
           style={userColorStyle({ backgroundColor: colorToCss(key) })}
         />
       ))}
@@ -94,16 +98,19 @@ export function MenuItem({
   danger?: boolean
 }) {
   return (
-    <button
+    <Button
+      variant="row"
+      size={null}
       type="button"
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-surface-hover",
+        "gap-2 px-2.5 py-1.5 text-xs",
         danger ? "text-danger hover:text-danger" : "text-fg",
+        "h-auto min-w-0 shrink text-left whitespace-normal ",
       )}
     >
       {children}
-    </button>
+    </Button>
   )
 }
 
@@ -139,7 +146,7 @@ export function CanvasObjectsToolbar({
   const { t } = useTranslation()
 
   return (
-    <div className="absolute bottom-2 left-4 z-10 flex items-center gap-1 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
+    <div className="absolute bottom-2 left-4 z-10 flex items-center gap-1 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
       {/* Group 1: Cursor, Hand, Brush */}
       <ToolbarButton
         title={t("canvas.modeSelect")}
@@ -232,7 +239,7 @@ export function CanvasAreaControls({
   return (
     <div className="absolute bottom-3 right-3 z-10 flex items-center select-none">
       {/* Consolidated Area Controls Block */}
-      <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
+      <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
         <ToolbarButton title={t("canvas.zoomOut")} onClick={onZoomOut}>
           <ZoomOut className="size-3.5" />
         </ToolbarButton>
@@ -281,20 +288,21 @@ export function CanvasAreaControls({
         {onSnapGridChange && onBgVariantChange ? (
           <Popover>
             <PopoverTrigger asChild>
-              <button
+              <IconButton
+                size="icon-compact"
                 type="button"
-                title={t("canvas.settings")}
-                className="flex size-7 items-center justify-center rounded-lg text-fg hover:bg-surface-hover"
+                label={t("canvas.settings")}
+                className="rounded-lg text-fg"
               >
                 <Settings2 className="size-3.5" />
-              </button>
+              </IconButton>
             </PopoverTrigger>
             <PopoverContent
               side="top"
               align="end"
               sideOffset={13}
               alignOffset={-5}
-              className="w-56 rounded-xl border border-line/80 bg-surface-overlay/95 p-2.5 text-fg shadow-lg backdrop-blur-md"
+              className="w-56 rounded-xl border border-line/80 bg-surface-overlay/95 p-2.5 text-fg shadow-3 backdrop-blur-md"
             >
               <div className="flex flex-col gap-2">
                 <span className="text-xs font-semibold text-fg">{t("canvas.settings")}</span>
@@ -312,19 +320,20 @@ export function CanvasAreaControls({
                 ) : null}
 
                 <div className="pt-2 border-t border-line/70">
-                  <span className="text-[11px] font-medium text-fg-muted">
-                    {t("canvas.bgStyle")}
-                  </span>
+                  <span className="text-2xs font-medium text-fg-muted">{t("canvas.bgStyle")}</span>
                   <div className="mt-1.5 grid grid-cols-4 gap-1.5">
-                    <button
+                    <IconButton
+                      variant={null}
+                      size="icon-sm"
                       type="button"
-                      title={t("canvas.bgDots")}
+                      label={t("canvas.bgDots")}
                       onClick={() => onBgVariantChange(BackgroundVariant.Dots)}
                       className={cn(
-                        "flex h-8 items-center justify-center rounded-lg border",
+                        "rounded-lg border",
                         bgVariant === BackgroundVariant.Dots
-                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          ? "border-accent bg-accent text-fg-on-accent shadow-1 font-semibold"
                           : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
+                        "w-auto",
                       )}
                     >
                       <svg className="size-4" viewBox="0 0 16 16" fill="currentColor">
@@ -338,16 +347,19 @@ export function CanvasAreaControls({
                         <circle cx="8" cy="13" r="1.2" />
                         <circle cx="13" cy="13" r="1.2" />
                       </svg>
-                    </button>
-                    <button
+                    </IconButton>
+                    <IconButton
+                      variant={null}
+                      size="icon-sm"
                       type="button"
-                      title={t("canvas.bgLines")}
+                      label={t("canvas.bgLines")}
                       onClick={() => onBgVariantChange(BackgroundVariant.Lines)}
                       className={cn(
-                        "flex h-8 items-center justify-center rounded-lg border",
+                        "rounded-lg border",
                         bgVariant === BackgroundVariant.Lines
-                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          ? "border-accent bg-accent text-fg-on-accent shadow-1 font-semibold"
                           : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
+                        "w-auto",
                       )}
                     >
                       <svg
@@ -361,16 +373,19 @@ export function CanvasAreaControls({
                         <line x1="5.5" y1="1" x2="5.5" y2="15" />
                         <line x1="10.5" y1="1" x2="10.5" y2="15" />
                       </svg>
-                    </button>
-                    <button
+                    </IconButton>
+                    <IconButton
+                      variant={null}
+                      size="icon-sm"
                       type="button"
-                      title={t("canvas.bgCross")}
+                      label={t("canvas.bgCross")}
                       onClick={() => onBgVariantChange(BackgroundVariant.Cross)}
                       className={cn(
-                        "flex h-8 items-center justify-center rounded-lg border",
+                        "rounded-lg border",
                         bgVariant === BackgroundVariant.Cross
-                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          ? "border-accent bg-accent text-fg-on-accent shadow-1 font-semibold"
                           : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
+                        "w-auto",
                       )}
                     >
                       <svg
@@ -386,16 +401,19 @@ export function CanvasAreaControls({
                         <line x1="6" y1="12" x2="10" y2="12" />
                         <line x1="8" y1="10" x2="8" y2="14" />
                       </svg>
-                    </button>
-                    <button
+                    </IconButton>
+                    <IconButton
+                      variant={null}
+                      size="icon-sm"
                       type="button"
-                      title={t("canvas.bgNone")}
+                      label={t("canvas.bgNone")}
                       onClick={() => onBgVariantChange("none")}
                       className={cn(
-                        "flex h-8 items-center justify-center rounded-lg border",
+                        "rounded-lg border",
                         bgVariant === "none"
-                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          ? "border-accent bg-accent text-fg-on-accent shadow-1 font-semibold"
                           : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
+                        "w-auto",
                       )}
                     >
                       <svg
@@ -408,7 +426,7 @@ export function CanvasAreaControls({
                         <rect x="2.5" y="2.5" width="11" height="11" rx="2" strokeDasharray="2 2" />
                         <line x1="3" y1="13" x2="13" y2="3" />
                       </svg>
-                    </button>
+                    </IconButton>
                   </div>
                 </div>
               </div>
@@ -460,20 +478,20 @@ export function CanvasSelectionBar({
   if (selectedNodeCount === 0 && selectedEdgeCount === 0) return null
 
   return (
-    <div className="absolute bottom-14 left-4 z-20 flex items-center gap-1.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1.5 shadow-xl backdrop-blur-md">
+    <div className="absolute bottom-14 left-4 z-20 flex items-center gap-1.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1.5 shadow-4 backdrop-blur-md">
       {/* Node selection tools */}
       {selectedNodeCount > 0 ? (
         <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
+              <IconButton
+                size="icon-compact"
                 type="button"
-                title={t("canvas.color")}
-                aria-label={t("canvas.color")}
-                className="flex size-7 items-center justify-center rounded-lg text-fg hover:bg-surface-hover"
+                label={t("canvas.color")}
+                className="rounded-lg text-fg"
               >
                 <Palette className="size-3.5" />
-              </button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="p-1">
               <ColorSwatches onPick={onSetColor} />
@@ -489,13 +507,14 @@ export function CanvasSelectionBar({
               {/* Align Dropdown */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button
+                  <IconButton
+                    size="icon-compact"
                     type="button"
-                    title={t("canvas.align")}
-                    className="flex size-7 items-center justify-center rounded-lg text-fg hover:bg-surface-hover"
+                    label={t("canvas.align")}
+                    className="rounded-lg text-fg"
                   >
                     <AlignCenter className="size-3.5" />
-                  </button>
+                  </IconButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-44 text-xs">
                   <DropdownMenuItem onClick={() => onAlign("left")}>
@@ -554,14 +573,14 @@ export function CanvasSelectionBar({
         <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
+              <IconButton
+                size="icon-compact"
                 type="button"
-                title={t("canvas.color")}
-                aria-label={t("canvas.color")}
-                className="flex size-7 items-center justify-center rounded-lg text-fg hover:bg-surface-hover"
+                label={t("canvas.color")}
+                className="rounded-lg text-fg"
               >
                 <Palette className="size-3.5" />
-              </button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="p-1">
               <ColorSwatches onPick={onSetColor} />
@@ -641,7 +660,7 @@ export function CanvasContextMenu({
         }}
       />
       <div
-        className="fixed z-30 min-w-[190px] overflow-hidden rounded-xl border border-line bg-surface-raised py-1 shadow-xl backdrop-blur-md"
+        className="fixed z-30 min-w-[190px] overflow-hidden rounded-xl border border-line bg-surface-raised py-1 shadow-4 backdrop-blur-md"
         style={{ left: menu.x, top: menu.y }}
       >
         {menu.kind === "pane" ? (

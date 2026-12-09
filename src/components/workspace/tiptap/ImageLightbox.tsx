@@ -1,5 +1,7 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import type { Editor } from "@tiptap/react"
@@ -139,77 +141,87 @@ export function ImageLightbox({
             />
             {pictures.length > 1 && (
               <>
-                <button
+                <IconButton
+                  variant={null}
+                  size="icon-lg"
                   type="button"
                   className="amby-lightbox-arrow amby-lightbox-arrow--previous"
-                  aria-label={t("attachmentsPanel.previous")}
+                  label={t("attachmentsPanel.previous")}
                   onClick={() => step(-1)}
                 >
                   <ChevronLeft className="size-5" />
-                </button>
-                <button
+                </IconButton>
+                <IconButton
+                  variant={null}
+                  size="icon-lg"
                   type="button"
                   className="amby-lightbox-arrow amby-lightbox-arrow--next"
-                  aria-label={t("attachmentsPanel.next")}
+                  label={t("attachmentsPanel.next")}
                   onClick={() => step(1)}
                 >
                   <ChevronRight className="size-5" />
-                </button>
+                </IconButton>
               </>
             )}
             <div className="amby-lightbox-bar">
-              <button
+              <IconButton
+                variant={null}
+                size="icon-sm"
                 type="button"
                 className="amby-lightbox-button"
-                title={t("lightbox.zoomOut")}
-                aria-label={t("lightbox.zoomOut")}
+                label={t("lightbox.zoomOut")}
                 onClick={() => zoomBy(1 / STEP)}
               >
                 <Minus className="size-4" />
-              </button>
-              <button
+              </IconButton>
+              <Button
+                variant={null}
+                size={null}
                 type="button"
-                className="amby-lightbox-percent"
-                title={t("lightbox.fit")}
+                className="amby-lightbox-percent font-normal text-[length:inherit] leading-[inherit]"
+                data-amby-tooltip={t("lightbox.fit")}
                 aria-label={t("lightbox.fit")}
                 onClick={fit}
               >
                 {Math.round(scale * 100)}%
-              </button>
-              <button
+              </Button>
+              <IconButton
+                variant={null}
+                size="icon-sm"
                 type="button"
                 className="amby-lightbox-button"
-                title={t("lightbox.zoomIn")}
-                aria-label={t("lightbox.zoomIn")}
+                label={t("lightbox.zoomIn")}
                 onClick={() => zoomBy(STEP)}
               >
                 <Plus className="size-4" />
-              </button>
+              </IconButton>
               <span className="amby-lightbox-divider" />
               {pictures.length > 1 && (
                 <span className="amby-lightbox-counter">
                   {index + 1} / {pictures.length}
                 </span>
               )}
-              <button
+              <IconButton
+                variant={null}
+                size="icon-sm"
                 type="button"
                 className="amby-lightbox-button"
-                title={t("editorToolbar.imageSave")}
-                aria-label={t("editorToolbar.imageSave")}
+                label={t("editorToolbar.imageSave")}
                 onClick={() => void saveNoteImage(editor, picture.src, picture.shownSrc)}
               >
                 <Download className="size-4" />
-              </button>
+              </IconButton>
               <span className="amby-lightbox-divider" />
-              <button
+              <IconButton
+                variant={null}
+                size="icon-sm"
                 type="button"
                 className="amby-lightbox-button"
-                title={t("common.close")}
-                aria-label={t("common.close")}
+                label={t("common.close")}
                 onClick={onClose}
               >
                 <Minimize2 className="size-4" />
-              </button>
+              </IconButton>
             </div>
           </div>
         </DialogPrimitive.Content>

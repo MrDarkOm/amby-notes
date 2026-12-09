@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/icon-button"
 import { useMemo, type ComponentType, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, Database, FileText, LayoutGrid, PenLine } from "lucide-react"
@@ -312,11 +313,13 @@ export function DocumentHeader({
     return isUltraNarrow ? (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button
+          <IconButton
+            variant={null}
+            size="icon-compact"
             type="button"
             data-help-target="layers"
-            title={t("docEditor.layers")}
-            aria-label={t("docEditor.layers")}
+
+            label={t("docEditor.layers")}
             className="amby-layer-switch-button mr-1"
           >
             {activeLayer === "database" ? (
@@ -328,7 +331,7 @@ export function DocumentHeader({
             ) : (
               <FileText className="size-3.5" />
             )}
-          </button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48 border-line bg-surface-overlay text-fg">
           {showNoteButton && (

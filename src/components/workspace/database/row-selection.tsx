@@ -58,7 +58,7 @@ export function RowSelectionBar({
     <div
       role="toolbar"
       aria-label={t("databaseRowMenu.selected", { count })}
-      className="absolute left-2 z-30 flex h-8 items-center gap-0.5 rounded-lg border border-line bg-surface-overlay px-1 text-sm text-fg shadow-md"
+      className="absolute left-2 z-30 flex h-8 items-center gap-0.5 rounded-lg border border-line bg-surface-overlay px-1 text-sm text-fg shadow-2"
       style={{ top }}
     >
       <span className="px-2 text-ui font-medium">{t("databaseRowMenu.selected", { count })}</span>

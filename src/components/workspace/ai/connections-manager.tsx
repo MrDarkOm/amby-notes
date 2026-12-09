@@ -1,3 +1,6 @@
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Reorder } from "motion/react"
@@ -6,7 +9,6 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
-  Loader2,
   RefreshCw,
   Star,
   Settings2,
@@ -220,9 +222,15 @@ export function ConnectionsManager({
         />
       ))}
       {!adding ? (
-        <button className={button} onClick={() => setAdding(true)}>
+        <Button
+          variant={null}
+          size={null}
+          type="button"
+          className={cn(button, "h-auto min-w-0 shrink text-left whitespace-normal font-normal")}
+          onClick={() => setAdding(true)}
+        >
           {t("aiConnections.add")}
-        </button>
+        </Button>
       ) : (
         <div className="space-y-2 rounded-xl border border-line p-3">
           <label className="block text-xs">{t("aiConnections.provider")}</label>
@@ -250,14 +258,20 @@ export function ConnectionsManager({
           {installed === false && installUrl && (
             <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-sunken/50 px-3 py-2 text-xs">
               <span>{t("aiConnections.notInstalled", { name: provider.label })}</span>
-              <button
-                className={button}
+              <Button
+                variant={null}
+                size={null}
+                type="button"
+                className={cn(
+                  button,
+                  "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
+                )}
                 // Opening the page of the app failed: nothing changed, the button can be pressed
                 // again.
                 onClick={() => void openWebAddress(installUrl).catch(() => {})}
               >
                 {t("aiConnections.downloadApp", { name: provider.label })}
-              </button>
+              </Button>
             </div>
           )}
           <label className="block text-xs">{t("aiConnections.method")}</label>
@@ -309,12 +323,26 @@ export function ConnectionsManager({
               )}
             </>
           )}
-          <button className={button} disabled={busy} onClick={() => void add()}>
+          <Button
+            variant={null}
+            size={null}
+            type="button"
+            className={cn(button, "h-auto min-w-0 shrink text-left whitespace-normal font-normal")}
+            disabled={busy}
+            onClick={() => void add()}
+          >
             {t("aiConnections.addConnection")}
-          </button>{" "}
-          <button className={button} disabled={busy} onClick={() => setAdding(false)}>
+          </Button>{" "}
+          <Button
+            variant={null}
+            size={null}
+            type="button"
+            className={cn(button, "h-auto min-w-0 shrink text-left whitespace-normal font-normal")}
+            disabled={busy}
+            onClick={() => setAdding(false)}
+          >
             {t("common.cancel")}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -586,8 +614,7 @@ function ConnectionCard({
           ? "signedOut"
           : "ready"
       : null
-  const iconButton =
-    "rounded-md p-1.5 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-40"
+  const iconButton = "disabled:opacity-40"
   const signIn = () => {
     if (!cli) return
     setLogin(true)
@@ -609,9 +636,11 @@ function ConnectionCard({
   return (
     <section className="overflow-hidden rounded-lg border border-line">
       <div className="flex items-center gap-1 p-2">
-        <button
+        <Button
+          variant="row"
+          size={null}
           type="button"
-          className="group flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-surface-hover/50 focus-visible:bg-surface-hover/50"
+          className="group min-w-0 flex-1 gap-2 rounded-md px-1.5 py-1 hover:bg-surface-hover/50 focus-visible:bg-surface-hover/50 h-auto shrink text-left whitespace-normal w-auto justify-start"
           aria-expanded={open}
           aria-label={t(open ? "aiConnections.collapse" : "aiConnections.expand", {
             name: connection.label,
@@ -632,7 +661,7 @@ function ConnectionCard({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{connection.label}</span>
-            <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-fg-muted">
+            <span className="flex min-w-0 items-center gap-1.5 text-2xs text-fg-muted">
               <span className="min-w-0 truncate">
                 {providerLabel} · {methodLabel}
                 {all.length > 0 &&
@@ -651,13 +680,15 @@ function ConnectionCard({
               )}
             </span>
           </span>
-        </button>
+        </Button>
         {connection.provider !== "azure" && (
-          <button
+          <Button
+            variant="toolbar"
+            size="icon-compact"
             type="button"
             className={iconButton}
             aria-label={t("aiConnections.refresh")}
-            title={
+            data-amby-tooltip={
               connection.catalogUpdatedAt
                 ? `${t("aiConnections.refresh")}\n${t("aiConnections.catalogUpdated", {
                     time: new Date(connection.catalogUpdatedAt).toLocaleString(),
@@ -667,14 +698,14 @@ function ConnectionCard({
             disabled={busy || (connection.method !== "api" && !status?.signedIn)}
             onClick={() => void refresh()}
           >
-            {busy ? <Loader2 className="size-4" /> : <RefreshCw className="size-4" />}
-          </button>
+            {busy ? <Spinner className="text-inherit" /> : <RefreshCw className="size-4" />}
+          </Button>
         )}
-        <button
+        <IconButton
+          size="icon-compact"
           type="button"
           className={cn(iconButton, params && "bg-surface-hover text-fg")}
-          aria-label={t("aiConnections.parameters")}
-          title={t("aiConnections.parameters")}
+          label={t("aiConnections.parameters")}
           aria-expanded={params}
           onClick={() => {
             setOpen(true)
@@ -682,17 +713,17 @@ function ConnectionCard({
           }}
         >
           <Settings2 className="size-4" />
-        </button>
-        <button
+        </IconButton>
+        <IconButton
+          size="icon-compact"
           type="button"
           className={cn(iconButton, "hover:bg-danger/10 hover:text-danger")}
-          aria-label={t("aiConnections.remove")}
-          title={t("aiConnections.remove")}
+          label={t("aiConnections.remove")}
           disabled={busy}
           onClick={() => void remove()}
         >
           <Trash2 className="size-4" />
-        </button>
+        </IconButton>
       </div>
       <div className={open ? "space-y-3 border-t border-line p-3" : "hidden"}>
         {error && <NoticeLine role="alert" text={error} />}
@@ -710,11 +741,26 @@ function ConnectionCard({
             <div className="flex flex-wrap items-center gap-2">
               {(!status.installed || !status.supported) && (
                 <>
-                  <button className={button} onClick={() => void openWebAddress(cli.installUrl)}>
+                  <Button
+                    variant={null}
+                    size={null}
+                    type="button"
+                    className={cn(
+                      button,
+                      "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
+                    )}
+                    onClick={() => void openWebAddress(cli.installUrl)}
+                  >
                     {t("aiConnections.install")}
-                  </button>
-                  <button
-                    className={button}
+                  </Button>
+                  <Button
+                    variant={null}
+                    size={null}
+                    type="button"
+                    className={cn(
+                      button,
+                      "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
+                    )}
                     onClick={() =>
                       void navigator.clipboard
                         .writeText(cli.installCommand)
@@ -722,23 +768,51 @@ function ConnectionCard({
                     }
                   >
                     {t(copied ? "aiConnections.copied" : "aiConnections.copyCommand")}
-                  </button>
+                  </Button>
                   <code className="text-fg-muted">{cli.installCommand}</code>
                 </>
               )}
               {status.supported && !status.signedIn && (
-                <button className={button} disabled={login} onClick={signIn}>
+                <Button
+                  variant={null}
+                  size={null}
+                  type="button"
+                  className={cn(
+                    button,
+                    "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
+                  )}
+                  disabled={login}
+                  onClick={signIn}
+                >
                   {t(cli.name === "claude" ? "aiConnections.claudeSignIn" : "aiConnections.signIn")}
-                </button>
+                </Button>
               )}
               {login && (
-                <button className={button} onClick={() => void cli.cancel()}>
+                <Button
+                  variant={null}
+                  size={null}
+                  type="button"
+                  className={cn(
+                    button,
+                    "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
+                  )}
+                  onClick={() => void cli.cancel()}
+                >
                   {t("aiConnections.cancel")}
-                </button>
+                </Button>
               )}
-              <button className={button} onClick={() => void check()}>
+              <Button
+                variant={null}
+                size={null}
+                type="button"
+                className={cn(
+                  button,
+                  "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
+                )}
+                onClick={() => void check()}
+              >
                 {t("aiConnections.check")}
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -782,18 +856,47 @@ function ConnectionCard({
               <p className="text-xs text-fg-muted">{t(`aiConnections.${cli.name}Isolation`)}</p>
             )}
             <div className="flex flex-wrap gap-2">
-              <button className={button} disabled={busy} onClick={() => void save()}>
+              <Button
+                variant={null}
+                size={null}
+                type="button"
+                className={cn(
+                  button,
+                  "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
+                )}
+                disabled={busy}
+                onClick={() => void save()}
+              >
                 {t("aiConnections.save")}
-              </button>
+              </Button>
               {cli && status?.signedIn && (
-                <button className={button} disabled={login} onClick={signOut}>
+                <Button
+                  variant={null}
+                  size={null}
+                  type="button"
+                  className={cn(
+                    button,
+                    "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
+                  )}
+                  disabled={login}
+                  onClick={signOut}
+                >
                   {t("aiConnections.signOut")}
-                </button>
+                </Button>
               )}
               {cli && !needsAction && (
-                <button className={button} onClick={() => void check()}>
+                <Button
+                  variant={null}
+                  size={null}
+                  type="button"
+                  className={cn(
+                    button,
+                    "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
+                  )}
+                  onClick={() => void check()}
+                >
                   {t("aiConnections.check")}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -881,15 +984,20 @@ function ConnectionCard({
                         </span>
                       )}
                     </span>
-                    <button
+                    <Button
+                      variant={null}
+                      size="icon-xs"
                       type="button"
                       className={cn(
-                        "rounded p-1 hover:bg-surface-hover disabled:opacity-25",
-                        settings.baseModelId === model.id ? "text-warning-fg" : "text-fg-muted",
+                        cn(
+                          "rounded p-1 hover:bg-surface-hover disabled:opacity-25",
+                          settings.baseModelId === model.id ? "text-warning-fg" : "text-fg-muted",
+                        ),
+                        "size-auto",
                       )}
                       aria-pressed={settings.baseModelId === model.id}
                       aria-label={t("aiConnections.baseModel", { model: model.label })}
-                      title={t("aiConnections.baseModelHint")}
+                      data-amby-tooltip={t("aiConnections.baseModelHint")}
                       disabled={busy || !model.enabled}
                       onClick={() => {
                         // The failed save is already reported by the settings window
@@ -905,12 +1013,13 @@ function ConnectionCard({
                           settings.baseModelId === model.id && "fill-current",
                         )}
                       />
-                    </button>
-                    <button
+                    </Button>
+                    <IconButton
+                      variant={null}
+                      size="icon-xs"
                       type="button"
-                      className="rounded p-1 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-25"
-                      aria-label={t("aiConnections.hideModel", { model: model.label })}
-                      title={t("aiConnections.hideModel", { model: model.label })}
+                      className="rounded p-1 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-25 size-auto"
+                      label={t("aiConnections.hideModel", { model: model.label })}
                       disabled={busy}
                       onClick={() => {
                         // The failed save is already reported by the settings window
@@ -921,7 +1030,7 @@ function ConnectionCard({
                       }}
                     >
                       <EyeOff className="size-3.5" />
-                    </button>
+                    </IconButton>
                     <Switch
                       className="ml-1"
                       aria-label={t("aiConnections.enabled", { model: model.label })}
@@ -942,11 +1051,13 @@ function ConnectionCard({
           })()}
         {hiddenModels.length > 0 && (
           <div className="border-t border-line/60 pt-2">
-            <button
+            <Button
+              variant="toolbar"
+              size={null}
               type="button"
               aria-expanded={showHidden}
               onClick={() => setShowHidden((value) => !value)}
-              className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-xs text-fg-muted hover:bg-surface-hover hover:text-fg"
+              className="gap-1.5 px-1 py-0.5 text-xs h-auto min-w-0 shrink text-left whitespace-normal justify-start font-normal"
             >
               {showHidden ? (
                 <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
@@ -954,7 +1065,7 @@ function ConnectionCard({
                 <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
               )}
               <span>{t("aiConnections.hiddenModels", { count: hiddenModels.length })}</span>
-            </button>
+            </Button>
             {showHidden && (
               <div className="mt-1.5 divide-y divide-line/60">
                 {hiddenModels.map((model) => (
@@ -973,11 +1084,12 @@ function ConnectionCard({
                       className="shrink-0 opacity-60"
                     />
                     <span className="min-w-0 flex-1 truncate">{model.label}</span>
-                    <button
+                    <IconButton
+                      variant={null}
+                      size="icon-xs"
                       type="button"
-                      className="rounded p-1 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-25"
-                      aria-label={t("aiConnections.showModel", { model: model.label })}
-                      title={t("aiConnections.showModel", { model: model.label })}
+                      className="rounded p-1 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-25 size-auto"
+                      label={t("aiConnections.showModel", { model: model.label })}
                       disabled={busy}
                       onClick={() => {
                         // The failed save is already reported by the settings window
@@ -988,7 +1100,7 @@ function ConnectionCard({
                       }}
                     >
                       <Eye className="size-3.5" />
-                    </button>
+                    </IconButton>
                   </div>
                 ))}
               </div>
@@ -1004,8 +1116,14 @@ function ConnectionCard({
               value={custom}
               onChange={(event) => setCustom(event.target.value)}
             />
-            <button
-              className={button}
+            <Button
+              variant={null}
+              size={null}
+              type="button"
+              className={cn(
+                button,
+                "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
+              )}
               disabled={busy || !custom.trim()}
               onClick={() => {
                 try {
@@ -1024,7 +1142,7 @@ function ConnectionCard({
               }}
             >
               {t("aiConnections.addLocal")}
-            </button>
+            </Button>
           </div>
         )}
       </div>

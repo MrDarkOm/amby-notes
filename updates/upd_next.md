@@ -32,3 +32,7 @@
 - Applied shared controls and typography to database layouts, tabs, row actions, property editors, and relation pickers. Icon buttons use their accessible labels for shared tooltips.
 - Kept long action labels readable in narrow dialogs, panels, and database pickers by allowing the buttons to wrap.
 - Applied shared controls and compact typography to settings, the file tree, and graph controls. Long action labels can wrap in narrow panels and dialogs.
+- Applied shared controls and compact typography to AI chat and connection management, keeping long action labels readable in narrow panels.
+- Applied shared controls and compact typography to editor and page controls, templates, the image and block tools, Canvas, and Sketch.
+- Replaced the Tailwind shadow sizes and numeric z-index values with a four-step shadow scale and named stacking layers, enforced by the design audit.
+- Dialog titles keep clear of the close button, so the first field no longer starts right under it.

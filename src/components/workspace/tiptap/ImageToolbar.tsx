@@ -1,5 +1,6 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import type { Editor } from "@tiptap/react"
 import { NodeSelection } from "@tiptap/pm/state"
@@ -55,10 +56,10 @@ function ToolbarButton({
   children: React.ReactNode
 }) {
   return (
-    <button
+    <IconButton
+      size="icon-compact"
       type="button"
-      title={title}
-      aria-label={title}
+      label={title}
       className={`flex size-7 items-center justify-center rounded ${
         active ? "bg-surface-hover text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg"
       }`}
@@ -66,7 +67,7 @@ function ToolbarButton({
       onClick={onClick}
     >
       {children}
-    </button>
+    </IconButton>
   )
 }
 
@@ -145,7 +146,7 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
     <div
       ref={toolbarRef}
       data-image-toolbar
-      className="amby-floating-menu fixed z-50 flex items-center gap-1 rounded-md border border-line bg-surface-overlay p-1 shadow-xl backdrop-blur-sm"
+      className="amby-floating-menu fixed z-popover flex items-center gap-1 rounded-md border border-line bg-surface-overlay p-1 shadow-4 backdrop-blur-sm"
       style={{ left: resolvedLeft, top, visibility: hidden ? "hidden" : undefined }}
       onMouseDown={(event) => {
         // Keep the editor focused when a button is pressed; the caption field takes the focus.
@@ -223,7 +224,7 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
       </ToolbarButton>
 
       {panel && (
-        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-xl">
+        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-4">
           {panel === "caption" && (
             <div className="flex w-72 flex-col gap-1 p-1">
               <input
@@ -242,11 +243,9 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
                     refocusPicture(editor, pos)
                   }
                 }}
-                className="h-8 w-full rounded border border-line bg-surface px-2 text-[13px] text-fg outline-hidden focus:ring-1 focus:ring-focus"
+                className="h-8 w-full rounded border border-line bg-surface px-2 text-ui text-fg outline-hidden focus:ring-1 focus:ring-focus"
               />
-              <span className="px-0.5 text-[10px] text-fg-muted">
-                {t("editorToolbar.linkHint")}
-              </span>
+              <span className="px-0.5 text-3xs text-fg-muted">{t("editorToolbar.linkHint")}</span>
             </div>
           )}
           {panel === "align" && (

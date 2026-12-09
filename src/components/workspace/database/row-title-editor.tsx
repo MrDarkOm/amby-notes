@@ -96,7 +96,7 @@ export function RowTitleEditor({
               aria-label={value}
               aria-invalid={hintText ? true : undefined}
               aria-describedby={hintText ? "row-title-rename-hint" : undefined}
-              className="fixed z-200 h-11 rounded-lg border border-line bg-surface-overlay px-3.5 text-md font-semibold text-fg shadow-xl outline-hidden ring-2 ring-focus/40"
+              className="fixed z-popover h-11 rounded-lg border border-line bg-surface-overlay px-3.5 text-md font-semibold text-fg shadow-4 outline-hidden ring-2 ring-focus/40"
               style={{
                 left: Math.max(8, box.left - 6),
                 top: box.top + box.height / 2 - 22,
@@ -123,7 +123,7 @@ export function RowTitleEditor({
               <RenameHint
                 id="row-title-rename-hint"
                 text={hintText}
-                className="fixed z-200"
+                className="fixed z-popover"
                 style={{
                   left: Math.max(8, box.left - 6),
                   top: box.top + box.height / 2 + 26,

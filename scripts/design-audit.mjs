@@ -17,6 +17,11 @@ const arbitraryFontUtility =
   /(?:^|:)!?text-\[(?:\d*\.)?\d+(?:px|rem)\](?:\/(?:[\w.%]+|\[[^\]]+\]))?!?$/
 const zIndexUtility = /(?:^|:)!?(-?z-(?:[\w-]+|\[[^\]]+\]))$/
 const arbitraryZIndexUtility = /^-?z-\[[+-]?\d+\]$/
+// Elevation lives on shadow-1..4; layers above local stacking live on the named z utilities.
+const rawShadowUtility =
+  /(?:^|:)!?shadow-(?:2xs|xs|sm|md|lg|xl|2xl|\[[^\]]+\])(?:\/(?:[\w.%]+|\[[^\]]+\]))?!?$/
+const rawZIndexUtility = /(?:^|:)!?-?z-(?:\[[^\]]+\]|(\d+))!?$/
+const minNamedZIndex = 40
 const styleColors = new Set([
   "color",
   "background",
@@ -33,6 +38,8 @@ function emptyTsxCounts() {
     inlineStyleColors: 0,
     arbitraryFontSizes: 0,
     arbitraryZIndices: 0,
+    rawShadows: 0,
+    rawZIndices: 0,
     zIndexValues: [],
     rawButtons: 0,
     styledRawButtonsOutsideUi: 0,
@@ -104,6 +111,10 @@ export function auditTsx(source, path = "source.tsx") {
         counts.paletteColors += Number(paletteUtility.test(word))
         counts.arbitraryColors += Number(arbitraryColorUtility.test(word))
         counts.arbitraryFontSizes += Number(arbitraryFontUtility.test(word))
+        counts.rawShadows += Number(rawShadowUtility.test(word))
+        const rawZ = rawZIndexUtility.exec(word)
+        if (rawZ && (rawZ[1] === undefined || Number(rawZ[1]) >= minNamedZIndex))
+          counts.rawZIndices++
         const zIndex = zIndexUtility.exec(word)?.[1]
         if (zIndex) {
           counts.arbitraryZIndices += Number(arbitraryZIndexUtility.test(zIndex))
@@ -215,6 +226,8 @@ export function designRegressions(files, baseline) {
       menuRolesOutsideUi: 0,
       styledRawButtonsOutsideUi: baseline[file]?.styledRawButtonsOutsideUi ?? 0,
       arbitraryFontSizes: baseline[file]?.arbitraryFontSizes ?? 0,
+      rawShadows: 0,
+      rawZIndices: 0,
     }
     for (const [metric, limit] of Object.entries(limits)) {
       if (counts[metric] > limit) failures.push(`${file}: ${metric} ${counts[metric]} > ${limit}`)

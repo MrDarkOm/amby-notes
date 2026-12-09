@@ -212,6 +212,7 @@ export function SyncVaultPanel({
           type="button"
           variant="outline"
           size="sm"
+          className="h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal"
           disabled={busy}
           onClick={() => {
             setError(null)
@@ -371,6 +372,7 @@ export function SyncVaultPanel({
         <Button
           type="button"
           size="sm"
+          className="h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal"
           disabled={!canEnable}
           aria-busy={busy}
           onClick={() => void enable()}
@@ -449,6 +451,7 @@ export function SyncVaultPanel({
           <Button
             type="button"
             size="sm"
+            className="h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal"
             variant={state === "problem" || state === "pending" ? "default" : "outline"}
             disabled={busy || status.phase === "running"}
             onClick={() => void act(() => port.runNow())}

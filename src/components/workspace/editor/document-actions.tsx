@@ -1,12 +1,14 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+import { Kbd } from "@/components/ui/primitives"
+import { MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { FileText, Search } from "lucide-react"
 
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { motion } from "motion/react"
 import { motionTransitions } from "@/lib/motion-config"
 import { cn } from "@/lib/utils"
 import {
@@ -41,10 +43,11 @@ export function LayerButton({
 }) {
   const { t } = useTranslation()
   const button = (
-    <motion.button
+    <MotionIconButton
+      variant={null}
+      size="icon-compact"
       type="button"
-      title={title}
-      aria-label={title}
+      label={title}
       aria-pressed={active}
       onClick={onActivate}
       className="amby-layer-switch-button"
@@ -52,7 +55,7 @@ export function LayerButton({
       transition={motionTransitions.fast}
     >
       {icon}
-    </motion.button>
+    </MotionIconButton>
   )
 
   if (layer === "note") return button
@@ -101,7 +104,7 @@ export function LayerConfirmDialog({
           }
         }}
       >
-        <p className="text-[13px] leading-snug">
+        <p className="text-ui leading-snug">
           {layerConfirm === "canvas"
             ? t("docEditor.confirmCreateCanvas")
             : layerConfirm === "sketch"
@@ -111,23 +114,27 @@ export function LayerConfirmDialog({
                 : t("docEditor.confirmCreateNote")}
         </p>
         <div className="mt-1 flex justify-end gap-2">
-          <button
+          <Button
+            variant="outline"
+            size={null}
             type="button"
-            className="rounded border border-line px-2.5 py-1 text-xs text-fg hover:bg-surface-raised"
+            className="rounded border-line px-2.5 py-1 text-xs text-fg hover:bg-surface-raised h-auto min-w-0 shrink text-left whitespace-normal bg-transparent font-normal shadow-none dark:border-line dark:bg-transparent dark:hover:bg-surface-raised"
             onClick={onClose}
           >
             {t("docEditor.cancel")}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant={null}
+            size={null}
             type="button"
             autoFocus
-            className="rounded bg-fg px-2.5 py-1 text-xs font-medium text-surface hover:bg-fg/90"
+            className="rounded bg-fg px-2.5 py-1 text-xs font-medium text-surface hover:bg-fg/90 h-auto min-w-0 shrink text-left whitespace-normal"
             onClick={() => {
               if (layerConfirm) onConfirm(layerConfirm)
             }}
           >
             {t("docEditor.create")}
-          </button>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -265,7 +272,9 @@ export function FilePickerModal({
             >
               {moveOptions.length > 0 ? (
                 moveOptions.map((option, index) => (
-                  <button
+                  <Button
+                    variant="row"
+                    size={null}
                     key={option.id}
                     ref={(element) => {
                       optionRefs.current[index] = element
@@ -274,16 +283,17 @@ export function FilePickerModal({
                     role="option"
                     aria-selected={activeIndex === index}
                     className={cn(
-                      "flex w-full items-center rounded-md px-3 py-2 text-left text-sm",
+                      "rounded-md px-3 py-2 text-sm",
                       activeIndex === index
                         ? "bg-surface-hover text-fg"
                         : "text-fg hover:bg-surface-hover/70",
+                      "h-auto min-w-0 shrink text-left whitespace-normal text-sm font-normal",
                     )}
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => activateOption(index)}
                   >
                     {option.label}
-                  </button>
+                  </Button>
                 ))
               ) : (
                 <div className="px-3 py-8 text-center text-sm text-fg-muted">
@@ -293,29 +303,29 @@ export function FilePickerModal({
             </div>
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-line px-4 py-2 text-xs text-fg-muted">
               <span className="inline-flex items-center gap-1.5">
-                <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-medium">
+                <Kbd className="rounded px-1.5 py-0.5 font-medium text-[length:inherit] leading-[inherit]">
                   ↑↓
-                </kbd>
+                </Kbd>
                 {t("docEditor.filePickerNavigate")}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-medium">
+                <Kbd className="rounded px-1.5 py-0.5 font-medium text-[length:inherit] leading-[inherit]">
                   ↵
-                </kbd>
+                </Kbd>
                 {t("docEditor.filePickerMoveHint")}
               </span>
               {onCreateFolder && (
                 <span className="inline-flex items-center gap-1.5">
-                  <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-medium">
+                  <Kbd className="rounded px-1.5 py-0.5 font-medium text-[length:inherit] leading-[inherit]">
                     {t("docEditor.filePickerCreateFolderKey")}
-                  </kbd>
+                  </Kbd>
                   {t("docEditor.filePickerCreateFolderHint")}
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5">
-                <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-medium">
+                <Kbd className="rounded px-1.5 py-0.5 font-medium text-[length:inherit] leading-[inherit]">
                   {t("docEditor.filePickerCancelKey")}
-                </kbd>
+                </Kbd>
                 {t("docEditor.filePickerCancelHint")}
               </span>
             </div>
@@ -338,14 +348,16 @@ export function FilePickerModal({
             </div>
             <div className="max-h-72 space-y-1 overflow-y-auto">
               {pickerItems.map((item, index) => (
-                <button
+                <Button
+                  variant="row"
+                  size={null}
                   key={item.id}
                   ref={(element) => {
                     optionRefs.current[index] = element
                   }}
                   type="button"
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs hover:bg-surface-hover",
+                    "gap-2 rounded-md px-2.5 py-2 text-xs",
                     activeIndex === index && "bg-surface-hover text-fg",
                   )}
                   onMouseEnter={() => setActiveIndex(index)}
@@ -353,7 +365,7 @@ export function FilePickerModal({
                 >
                   <FileText className="size-4 text-fg-muted" />
                   <span className="truncate">{item.name}</span>
-                </button>
+                </Button>
               ))}
               {pickerItems.length === 0 && (
                 <div className="px-3 py-6 text-center text-xs text-fg-muted">

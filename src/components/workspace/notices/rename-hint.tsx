@@ -26,7 +26,7 @@ export function RenameHint({
       style={style}
       data-testid="rename-hint"
       className={cn(
-        "flex items-start gap-1.5 rounded-md px-2 py-1 text-2xs leading-snug text-fg shadow-md",
+        "flex items-start gap-1.5 rounded-md px-2 py-1 text-2xs leading-snug text-fg shadow-2",
         className,
       )}
     >

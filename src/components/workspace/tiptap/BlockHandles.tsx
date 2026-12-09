@@ -292,7 +292,9 @@ export function BlockHandles({ editor, vaultPath, notePath }: BlockHandlesProps)
     >
       <button
         type="button"
-        className="amby-block-handle-btn amby-block-handle-grip"
+        className={
+          /* This is the drag handle for the editor block. */ "amby-block-handle-btn amby-block-handle-grip"
+        }
         onMouseDown={(e) => e.preventDefault()}
         onPointerDown={(event) => {
           // Close an already-open menu synchronously. Waiting for pointerup is

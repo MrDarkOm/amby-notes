@@ -144,7 +144,7 @@ export function DatabasePropertyRow({
       data-sortable-property-id={property.propertyId}
       className={cn(
         "relative grid min-h-8 grid-cols-[minmax(7rem,42%)_minmax(0,1fr)] items-start gap-1",
-        dragging && "z-10 rounded-md bg-surface/95 shadow-xs",
+        dragging && "z-10 rounded-md bg-surface/95 shadow-1",
       )}
     >
       <div className="group/property flex min-h-8 min-w-0 items-center gap-1 rounded-md px-1 py-0.5 hover:bg-surface-hover/60 has-focus-visible:bg-surface-hover/60">
@@ -274,7 +274,7 @@ export function DatabaseSchemaRow({
       data-sortable-property-id={property.propertyId}
       className={cn(
         "group/property relative flex min-h-8 items-center gap-1 rounded-md px-1 py-0.5 hover:bg-surface-hover/60 has-focus-visible:bg-surface-hover/60",
-        dragging && "z-10 bg-surface/95 shadow-xs",
+        dragging && "z-10 bg-surface/95 shadow-1",
       )}
     >
       <PropertyDragIcon
@@ -438,7 +438,7 @@ export function PropertyRow({
       data-sortable-property-id={property.id}
       className={cn(
         "relative grid min-h-8 grid-cols-[minmax(7rem,42%)_minmax(0,1fr)] items-start gap-1",
-        dragging && "z-10 rounded-md bg-surface/95 shadow-xs",
+        dragging && "z-10 rounded-md bg-surface/95 shadow-1",
       )}
     >
       <div className="group/property flex min-h-8 min-w-0 items-center gap-1 rounded-md px-1 py-0.5 hover:bg-surface-hover/60 has-focus-visible:bg-surface-hover/60">

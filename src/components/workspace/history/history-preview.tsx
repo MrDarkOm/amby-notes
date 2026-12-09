@@ -361,7 +361,7 @@ function HistoryPreviewContents({
       }}
     >
       <DialogContent
-        className="flex h-[min(76vh,720px)] min-h-0 max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-surface p-0 shadow-2xl sm:max-w-4xl"
+        className="flex h-[min(76vh,720px)] min-h-0 max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-surface p-0 shadow-4 sm:max-w-4xl"
         onEscapeKeyDown={(event) => {
           if (history.busy) event.preventDefault()
         }}

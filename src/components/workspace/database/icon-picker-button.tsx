@@ -86,7 +86,7 @@ export function IconPickerButton({
       {position &&
         createPortal(
           <div
-            className="fixed z-300"
+            className="fixed z-dropdown"
             style={{ left: position.left, top: position.top }}
             onClick={(event) => event.stopPropagation()}
             onPointerDown={(event) => event.stopPropagation()}

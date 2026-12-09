@@ -170,7 +170,7 @@ export function WorkspaceFocusLayout({
   return (
     <div
       data-help-area="content"
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface"
+      className="fixed inset-0 z-base flex flex-col overflow-hidden bg-surface"
       onMouseMove={(e) => {
         const w = window.innerWidth
         if (e.clientX < 20) setFocusShowLeft(true)
@@ -245,7 +245,7 @@ export function WorkspaceFocusLayout({
 
       {/* Left sidebar overlay. */}
       <motion.div
-        className="amby-sidebar-overlay amby-sidebar-overlay--left fixed inset-y-0 left-0 z-40 flex flex-col py-2"
+        className="amby-sidebar-overlay amby-sidebar-overlay--left fixed inset-y-0 left-0 z-sticky flex flex-col py-2"
         data-open={focusShowLeft ? "true" : "false"}
         initial={false}
         animate={{ x: focusShowLeft ? 0 : "-100%", opacity: focusShowLeft ? 1 : 0 }}
@@ -282,7 +282,7 @@ export function WorkspaceFocusLayout({
       {/* Right sidebar overlay */}
       {rightPanelEnabled && (
         <motion.div
-          className="amby-sidebar-overlay amby-sidebar-overlay--right fixed inset-y-0 right-0 z-40 flex py-2"
+          className="amby-sidebar-overlay amby-sidebar-overlay--right fixed inset-y-0 right-0 z-sticky flex py-2"
           data-open={focusShowRight ? "true" : "false"}
           initial={false}
           animate={{ x: focusShowRight ? 0 : "100%", opacity: focusShowRight ? 1 : 0 }}

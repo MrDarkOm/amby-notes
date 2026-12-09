@@ -545,7 +545,7 @@ function NoteNoticesOf({
         <div
           data-testid="note-notices-frame"
           style={frameStyle}
-          className="note-notices-panel pointer-events-auto flex w-[min(24rem,calc(100vw-3rem))] max-w-[calc(100vw-3rem)] shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-surface-overlay text-fg shadow-lg"
+          className="note-notices-panel pointer-events-auto flex w-[min(24rem,calc(100vw-3rem))] max-w-[calc(100vw-3rem)] shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-surface-overlay text-fg shadow-3"
         >
           <Button
             variant="row"
@@ -573,7 +573,7 @@ function NoteNoticesOf({
         <div
           data-testid="note-notices-frame"
           style={frameStyle}
-          className="note-notices-pill pointer-events-auto w-fit max-w-[min(20rem,calc(100vw-3rem))] shrink-0 overflow-hidden rounded-full border border-line bg-surface-overlay text-fg shadow-md"
+          className="note-notices-pill pointer-events-auto w-fit max-w-[min(20rem,calc(100vw-3rem))] shrink-0 overflow-hidden rounded-full border border-line bg-surface-overlay text-fg shadow-2"
         >
           <Button
             variant="row"

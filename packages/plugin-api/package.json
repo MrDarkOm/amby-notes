@@ -19,6 +19,7 @@
   "files": [
     "src",
     "theme.css",
+    "z-layers.css",
     "build-tailwind.mjs",
     "build-tailwind.d.mts",
     "README.md",

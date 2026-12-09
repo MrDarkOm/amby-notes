@@ -1,5 +1,7 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ImagePlus, Search, Trash2, Upload, type LucideIcon } from "lucide-react"
@@ -86,11 +88,12 @@ function IconGrid({ icons, iconColor, onSelect }: IconGridProps) {
               style={{ transform: `translateY(${Math.round(virtualRow.start)}px)` }}
             >
               {rowIcons.map(([name, Icon]) => (
-                <button
+                <IconButton
+                  size="icon-xs"
                   key={name}
                   type="button"
-                  title={name}
-                  className="flex aspect-square items-center justify-center rounded-md hover:bg-surface-hover"
+                  label={name}
+                  className="aspect-square size-auto w-full rounded-md"
                   onClick={() => onSelect(name)}
                 >
                   <Icon
@@ -98,7 +101,7 @@ function IconGrid({ icons, iconColor, onSelect }: IconGridProps) {
                     data-amby-icon-color={iconColor ? iconColor.toLowerCase() : undefined}
                     style={userColorStyle({ color: iconColor })}
                   />
-                </button>
+                </IconButton>
               ))}
             </div>
           )
@@ -349,29 +352,35 @@ export function EmojiPickerPanel({
     >
       <div className="flex h-11 items-stretch px-2">
         {tabs.map(([value, label]) => (
-          <button
+          <Button
+            variant={null}
+            size={null}
             key={value}
             type="button"
             className={cn(
-              "relative px-3 text-xs text-fg-muted hover:text-fg",
-              tab === value &&
-                "text-fg after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-accent",
+              cn(
+                "relative px-3 text-xs text-fg-muted hover:text-fg",
+                tab === value &&
+                  "text-fg after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-accent",
+              ),
+              "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
             )}
             onClick={() => selectTab(value)}
           >
             {label}
-          </button>
+          </Button>
         ))}
         {onClear && (
-          <button
+          <IconButton
+            variant="danger"
+            size="icon-sm"
             type="button"
-            title={t("emojiPicker.removeIcon")}
-            aria-label={t("emojiPicker.removeIcon")}
-            className="ml-auto flex size-8 self-center items-center justify-center rounded-md text-danger hover:bg-danger/10"
+            label={t("emojiPicker.removeIcon")}
+            className="ml-auto self-center"
             onClick={onClear}
           >
             <Trash2 className="size-4" />
-          </button>
+          </IconButton>
         )}
       </div>
 
@@ -399,10 +408,11 @@ export function EmojiPickerPanel({
                 className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-hidden placeholder:text-fg-muted"
               />
             </label>
-            <button
+            <IconButton
+              size="icon-lg"
               type="button"
-              title={t("emojiPicker.iconColor")}
-              className="flex size-10 shrink-0 items-center justify-center rounded-[10px] border border-line hover:bg-surface-hover"
+              label={t("emojiPicker.iconColor")}
+              className="rounded-[10px] border border-line hover:bg-surface-hover"
               onClick={() => setColorOpen((open) => !open)}
             >
               <span
@@ -410,17 +420,19 @@ export function EmojiPickerPanel({
                 data-amby-icon-color={iconColor ? iconColor.toLowerCase() : undefined}
                 style={userColorStyle({ backgroundColor: iconColor })}
               />
-            </button>
+            </IconButton>
             {colorOpen && (
-              <div className="absolute right-3 top-[58px] z-10 grid grid-cols-3 gap-2 rounded-lg border border-line bg-surface-overlay p-2 shadow-lg">
+              <div className="absolute right-3 top-[58px] z-10 grid grid-cols-3 gap-2 rounded-lg border border-line bg-surface-overlay p-2 shadow-3">
                 {ICON_PICKER_COLORS.map((color) => (
-                  <button
+                  <IconButton
+                    variant={null}
+                    size="icon-compact"
                     key={color}
                     type="button"
-                    aria-label={color}
+                    label={color}
                     data-amby-icon-color={color.toLowerCase()}
                     className={cn(
-                      "size-7 rounded-full border-2",
+                      "rounded-full border-2",
                       iconColor === color ? "border-fg" : "border-transparent",
                     )}
                     style={userColorStyle({ backgroundColor: color })}
@@ -532,29 +544,36 @@ export function EmojiPickerPanel({
                 />
               </label>
               <div className="flex w-full justify-end gap-2">
-                <button
+                <Button
+                  variant="toolbar"
+                  size={null}
                   type="button"
-                  className="h-8 rounded-md px-3 text-xs text-fg-muted hover:bg-surface-hover"
+                  className="rounded-md px-3 text-xs h-auto min-w-0 shrink text-left whitespace-normal min-h-8 py-1 font-normal"
                   onClick={closeCrop}
                 >
                   {t("emojiPicker.cancel")}
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="default"
+                  size={null}
                   type="button"
                   disabled={!cropDraft.name.trim()}
-                  className="h-8 rounded-md bg-accent px-3 text-xs font-medium text-fg-on-accent disabled:opacity-50"
+                  className="rounded-md px-3 text-xs font-medium h-auto min-w-0 shrink text-left whitespace-normal min-h-8 py-1"
                   onClick={saveCrop}
                 >
                   {t("emojiPicker.saveCustom")}
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
-            <button
+            <Button
+              variant={null}
+              size={null}
               type="button"
               className={cn(
-                "flex h-32 w-full shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line bg-surface-hover/20 text-fg-muted hover:border-accent/50 hover:bg-surface-hover/40",
+                "w-full flex-col gap-2 rounded-lg border border-dashed border-line bg-surface-hover/20 text-fg-muted hover:border-accent/50 hover:bg-surface-hover/40",
                 dragging && "border-accent bg-surface-hover/60",
+                "h-auto min-w-0 shrink text-left whitespace-normal min-h-32 py-2 font-normal",
               )}
               onClick={() => inputRef.current?.click()}
               onDragEnter={(event) => {
@@ -573,30 +592,32 @@ export function EmojiPickerPanel({
                 )
               }}
             >
-              <span className="flex size-9 items-center justify-center rounded-full bg-surface shadow-xs">
+              <span className="flex size-9 items-center justify-center rounded-full bg-surface shadow-1">
                 {dragging ? <Upload className="size-4" /> : <ImagePlus className="size-4" />}
               </span>
               <span className="text-sm font-medium text-fg">{t("emojiPicker.uploadImage")}</span>
               <span className="text-xs">{t("emojiPicker.dropImage")}</span>
-            </button>
+            </Button>
           )}
           {!cropDraft && customEmoji.length > 0 && (
             <div className="border-t border-line pt-3">
-              <p className="mb-2 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
+              <p className="mb-2 text-3xs font-medium uppercase tracking-wider text-fg-muted">
                 {t("emojiPicker.custom")}
               </p>
               <div className="grid grid-cols-4 gap-2">
                 {customEmoji.map((item) => (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size={null}
                     key={item.id}
                     type="button"
                     title={item.name}
-                    className="flex min-w-0 flex-col items-center gap-1 rounded-md p-1 hover:bg-surface-hover"
+                    className="min-w-0 flex-col gap-1 rounded-md p-1 justify-start font-normal"
                     onClick={() => onSelect({ native: item.value })}
                   >
                     <IconValue value={item.value} className="size-10" />
-                    <span className="w-full truncate text-[10px] text-fg-muted">{item.name}</span>
-                  </button>
+                    <span className="w-full truncate text-3xs text-fg-muted">{item.name}</span>
+                  </Button>
                 ))}
               </div>
             </div>

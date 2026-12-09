@@ -1,5 +1,6 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
@@ -20,26 +21,28 @@ export function ToolbarButton({
   children,
   className,
   onMouseDown,
+  "aria-label": accessibleName,
   ...props
 }: ToolbarButtonProps) {
   return (
-    <button
+    <IconButton
+      variant={active ? "default" : "toolbar"}
+      size="icon-compact"
       type="button"
-      title={title}
+      label={accessibleName ?? title}
       disabled={disabled}
       onClick={onClick}
       onMouseDown={onMouseDown}
       {...props}
       className={cn(
-        "flex size-7 items-center justify-center rounded-lg select-none",
-        active
-          ? "bg-accent text-fg-on-accent shadow-2xs font-medium"
-          : "text-fg hover:bg-surface-hover hover:text-fg",
-        disabled && "opacity-40 cursor-not-allowed hover:bg-transparent",
+        "rounded-lg select-none",
+        active ? "shadow-1" : "text-fg",
+        disabled &&
+          "disabled:pointer-events-auto disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent",
         className,
       )}
     >
       {children}
-    </button>
+    </IconButton>
   )
 }

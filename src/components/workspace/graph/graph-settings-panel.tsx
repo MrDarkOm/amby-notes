@@ -72,7 +72,7 @@ export function GraphSettingsPanel({
 
   return (
     <div
-      className="flex max-h-full w-64 flex-col overflow-hidden rounded-xl border border-line/80 bg-surface-raised/95 text-fg shadow-lg backdrop-blur-md"
+      className="flex max-h-full w-64 flex-col overflow-hidden rounded-xl border border-line/80 bg-surface-raised/95 text-fg shadow-3 backdrop-blur-md"
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >

@@ -109,7 +109,9 @@ export function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
         <div ref={emojiSlotRef} className="amby-callout-emoji-slot" contentEditable={false}>
           <motion.button
             type="button"
-            className="amby-callout-emoji-btn"
+            className={
+              /* This node-view control keeps the editor's existing focus and selection handling. */ "amby-callout-emoji-btn"
+            }
             whileTap={editor.isEditable ? { scale: 0.96 } : undefined}
             transition={motionTransitions.default}
             onClick={(e) => {
@@ -174,7 +176,9 @@ export function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
         >
           <button
             type="button"
-            className={`amby-callout-fold-btn${isFoldable ? " is-foldable" : ""}`}
+            className={
+              /* This node-view control keeps the editor's existing focus and selection handling. */ `amby-callout-fold-btn${isFoldable ? " is-foldable" : ""}`
+            }
             onClick={toggleFold}
             title={isCollapsed ? t("callout.expand") : t("callout.collapse")}
             aria-label={isCollapsed ? t("callout.expand") : t("callout.collapse")}

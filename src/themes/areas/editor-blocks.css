@@ -76,7 +76,7 @@
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  z-index: 50;
+  z-index: var(--z-dropdown);
 }
 
 .amby-callout-emoji-btn {
@@ -198,7 +198,7 @@
 
 .amby-block-handles {
   position: fixed;
-  z-index: 40;
+  z-index: var(--z-sticky);
   display: flex;
   align-items: center;
 }
@@ -258,7 +258,7 @@
   background: var(--color-editor-drop-line);
   border-radius: 2px;
   pointer-events: none;
-  z-index: 9998;
+  z-index: calc(var(--z-drag) - 1);
   box-shadow: 0 0 6px var(--shadow-drop-indicator);
 }
 
@@ -362,7 +362,7 @@ body.amby-resizing-columns * {
 
 .amby-column-resize-label {
   position: fixed;
-  z-index: 10010;
+  z-index: calc(var(--z-drag) + 1);
   transform: translateX(-50%);
   padding: 4px 8px;
   border: 1px solid var(--color-menu-line);
@@ -378,7 +378,7 @@ body.amby-resizing-columns * {
 
 .amby-column-resize-guide {
   position: fixed;
-  z-index: 10009;
+  z-index: var(--z-drag);
   width: 3px;
   transform: translateX(-50%);
   border-radius: 999px;
@@ -396,7 +396,7 @@ body.amby-resizing-columns * {
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 9999;
+  z-index: var(--z-drag);
   pointer-events: none;
   will-change: transform;
 }
@@ -406,9 +406,7 @@ body.amby-resizing-columns * {
   opacity: 0.92;
   background: var(--color-editor-bg);
   border: 1px solid color-mix(in srgb, var(--color-line) 72%, transparent);
-  box-shadow:
-    0 14px 36px rgba(15, 23, 42, 0.18),
-    0 3px 10px rgba(15, 23, 42, 0.1);
+  box-shadow: var(--shadow-3);
   border-radius: 8px;
   padding: 5px 9px;
   transform-origin: 24px 50%;

@@ -50,7 +50,7 @@ export function WorkspaceLayout({
     // The full-window focus mode layer replaces the workspace layout.
     return (
       <div
-        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface"
+        className="fixed inset-0 z-base flex flex-col overflow-hidden bg-surface"
         onMouseMove={onFocusPointerMove}
       >
         {focusContent}

@@ -815,7 +815,7 @@ export function ViewSettingsPanel({
     else back()
   }
   const card = (
-    <div className="flex h-full max-h-[inherit] w-full flex-col overflow-hidden rounded-2xl border border-line/70 bg-surface-raised text-fg shadow-md">
+    <div className="flex h-full max-h-[inherit] w-full flex-col overflow-hidden rounded-2xl border border-line/70 bg-surface-raised text-fg shadow-2">
       <header className="flex h-10 shrink-0 items-center gap-1 border-b border-line/60 px-2">
         {page !== "root" && (
           <IconButton

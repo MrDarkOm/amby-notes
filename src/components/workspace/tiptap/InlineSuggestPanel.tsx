@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { FileText, Hash } from "lucide-react"
@@ -41,19 +42,21 @@ export function InlineSuggestPanel({ editor }: { editor: Editor }) {
     <div
       role="listbox"
       data-inline-suggest={state.kind ?? undefined}
-      className="fixed z-85 flex flex-col rounded-lg border border-line bg-surface-overlay p-1 text-fg shadow-lg"
+      className="fixed z-popover flex flex-col rounded-lg border border-line bg-surface-overlay p-1 text-fg shadow-3"
       style={{ left, top: Math.max(8, top), width: PANEL_WIDTH }}
       // The editor keeps the focus and the selection while the list is used.
       onMouseDown={(event) => event.preventDefault()}
     >
       {state.items.map((item, index) => (
-        <button
+        <Button
+          variant="row"
+          size={null}
           key={item.value}
           type="button"
           role="option"
           aria-selected={index === state.index}
           className={cn(
-            "flex h-[30px] w-full items-center gap-2 rounded-md px-2 text-left text-[13px]",
+            "h-[30px] gap-2 rounded-md px-2 text-ui",
             index === state.index ? "bg-surface-hover text-fg" : "hover:bg-surface-hover/60",
           )}
           onClick={() => state.select(index)}
@@ -61,11 +64,11 @@ export function InlineSuggestPanel({ editor }: { editor: Editor }) {
           <Icon className="size-3.5 shrink-0 text-fg-muted" />
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
           {item.detail ? (
-            <span className="max-w-[45%] shrink-0 truncate text-[11px] text-fg-muted">
+            <span className="max-w-[45%] shrink-0 truncate text-2xs text-fg-muted">
               {item.detail}
             </span>
           ) : null}
-        </button>
+        </Button>
       ))}
     </div>,
     document.body,

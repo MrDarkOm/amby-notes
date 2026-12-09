@@ -1,5 +1,7 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { FileText, Folder, CornerDownLeft, Mic, Search, Square, X } from "lucide-react"
@@ -42,16 +44,16 @@ function ContextChip({
       <Icon className="size-3 shrink-0 text-fg-muted" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{label.title}</span>
       {onRemove && (
-        <button
+        <IconButton
+          size="icon-xs"
           type="button"
           disabled={loading}
-          aria-label={t("ai.removeContext")}
-          title={t("ai.removeContext")}
-          className="ml-auto flex h-6 w-7 shrink-0 items-center justify-center rounded-r-md text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-40"
+          label={t("ai.removeContext")}
+          className="ml-auto h-6 w-7 rounded-none rounded-r-md disabled:opacity-40"
           onClick={onRemove}
         >
           <X className="size-3" />
-        </button>
+        </IconButton>
       )}
     </span>
   )
@@ -160,7 +162,7 @@ function ContextChips({
         sideOffset={4}
         alignOffset={box?.alignOffset ?? 0}
         style={box ? { width: box.width } : undefined}
-        className={cn("max-w-none rounded-xl p-1.5 shadow-md", !box && "w-64")}
+        className={cn("max-w-none rounded-xl p-1.5 shadow-2", !box && "w-64")}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onMouseEnter={enter}
         onMouseLeave={leave}
@@ -177,19 +179,19 @@ function ContextChips({
             return (
               <li
                 key={`${label.entry.kind}:${label.entry.id}`}
-                className="flex min-h-9 items-center gap-2 rounded-lg pl-2 pr-0 text-[13px] hover:bg-surface-hover"
+                className="flex min-h-9 items-center gap-2 rounded-lg pl-2 pr-0 text-ui hover:bg-surface-hover"
               >
                 <Icon className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{label.title}</span>
-                <button
+                <IconButton
+                  size="icon"
                   type="button"
-                  aria-label={t("ai.removeContext")}
-                  title={t("ai.removeContext")}
-                  className="flex h-9 w-10 shrink-0 items-center justify-center rounded-r-lg text-fg-muted hover:bg-surface hover:text-fg"
+                  label={t("ai.removeContext")}
+                  className="h-9 w-10 rounded-none rounded-r-lg hover:bg-surface"
                   onClick={() => remove(label.entry)}
                 >
                   <X className="size-3.5" />
-                </button>
+                </IconButton>
               </li>
             )
           })}
@@ -218,7 +220,7 @@ function ContextUsage({ bytes }: { bytes: number }) {
       title={label}
       aria-label={label}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-0.5 text-[11px] tabular-nums",
+        "inline-flex shrink-0 items-center gap-1 rounded-md px-1 py-0.5 text-2xs tabular-nums",
         percent >= 90 ? "text-danger" : percent >= 75 ? "text-warning-fg" : "text-fg-muted",
       )}
     >
@@ -377,10 +379,12 @@ export function Composer({
           <div
             role="listbox"
             aria-label={t("ai.addMention")}
-            className="absolute bottom-full left-3 right-3 max-h-48 overflow-auto rounded-lg border border-line bg-surface-overlay p-1 shadow-lg"
+            className="absolute bottom-full left-3 right-3 max-h-48 overflow-auto rounded-lg border border-line bg-surface-overlay p-1 shadow-3"
           >
             {chat && !chat.autoCurrent && currentDoc && (
-              <button
+              <Button
+                variant="row"
+                size={null}
                 type="button"
                 role="option"
                 aria-selected="false"
@@ -390,24 +394,26 @@ export function Composer({
                   onAddCurrent()
                   field.current?.focus()
                 }}
-                className="flex w-full items-center gap-1.5 truncate rounded px-2 py-1 text-left text-xs hover:bg-surface-hover"
+                className="gap-1.5 truncate rounded px-2 py-1 text-xs"
               >
                 <FileText className="size-3 shrink-0" />
                 <span className="truncate">{t("ai.addContext")}</span>
-              </button>
+              </Button>
             )}
             {chat && !chat.autoCurrent && currentDoc && choices.length > 0 && (
               <div role="separator" className="mx-1 my-1 h-px bg-line" />
             )}
             {choices.length
               ? choices.map((item) => (
-                  <button
+                  <Button
+                    variant="row"
+                    size={null}
                     type="button"
                     role="option"
                     aria-selected="false"
                     key={item.id}
                     onClick={() => onPickMention(item)}
-                    className="flex w-full items-center gap-1.5 truncate rounded px-2 py-1 text-left text-xs hover:bg-surface-hover"
+                    className="gap-1.5 truncate rounded px-2 py-1 text-xs"
                   >
                     {item.type === "folder" ? (
                       <Folder className="size-3 shrink-0" />
@@ -415,7 +421,7 @@ export function Composer({
                       <FileText className="size-3 shrink-0" />
                     )}
                     <span className="truncate">{item.name}</span>
-                  </button>
+                  </Button>
                 ))
               : !(chat && !chat.autoCurrent && currentDoc) && (
                   <p className="p-2 text-xs text-fg-muted">{t("ai.noMentions")}</p>
@@ -445,7 +451,7 @@ export function Composer({
         )}
         <div
           data-composer-box
-          className="flex flex-col gap-1.5 rounded-2xl border border-line bg-surface-raised px-2.5 py-2 shadow-xs focus-within:border-focus"
+          className="flex flex-col gap-1.5 rounded-2xl border border-line bg-surface-raised px-2.5 py-2 shadow-1 focus-within:border-focus"
         >
           {attached && attached.length > 0 && (
             <ul className="flex flex-wrap gap-1.5" aria-label={t("ai.attach.list")}>
@@ -456,15 +462,17 @@ export function Composer({
                 >
                   <FileText className="size-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">{file.name}</span>
-                  <button
+                  <IconButton
+                    variant={null}
+                    size="icon-xs"
                     type="button"
                     disabled={loading}
-                    aria-label={t("ai.attach.remove", { name: file.name })}
+                    label={t("ai.attach.remove", { name: file.name })}
                     onClick={() => chat && useAttachmentStore.getState().remove(chat.id, index)}
-                    className="shrink-0 text-fg-muted hover:text-fg disabled:opacity-40"
+                    className="shrink-0 text-fg-muted hover:text-fg disabled:opacity-40 size-auto"
                   >
                     <X className="size-3" />
-                  </button>
+                  </IconButton>
                 </li>
               ))}
             </ul>
@@ -481,7 +489,7 @@ export function Composer({
             }}
             rows={1}
             placeholder={t("ai.messagePlaceholder")}
-            className="max-h-48 min-h-7 w-full min-w-0 resize-none bg-transparent px-1 text-[14px] leading-relaxed text-fg outline-hidden placeholder:text-fg-muted"
+            className="max-h-48 min-h-7 w-full min-w-0 resize-none bg-transparent px-1 text-sm/[inherit] leading-relaxed text-fg outline-hidden placeholder:text-fg-muted"
           />
           <div data-composer-actions className="flex w-full min-w-0 items-center gap-1">
             <input
@@ -510,38 +518,41 @@ export function Composer({
             />
             <span className="min-w-0 flex-1" />
             {canDictate && (
-              <button
+              <IconButton
+                size="icon-compact"
                 type="button"
                 disabled={loading || !chat}
-                title={t("ai.dictation.label")}
-                aria-label={t("ai.dictation.label")}
+
+                label={t("ai.dictation.label")}
                 onClick={() => void dictate()}
                 className={iconButton}
               >
                 <Mic className="size-4" />
-              </button>
+              </IconButton>
             )}
             {loading ? (
-              <button
+              <IconButton
+                size="icon-compact"
                 type="button"
                 onClick={onStop}
-                title={t("ai.stop")}
-                aria-label={t("ai.stop")}
+
+                label={t("ai.stop")}
                 className={iconButton}
               >
                 <Square className="size-3.5 fill-current" />
-              </button>
+              </IconButton>
             ) : (
-              <button
+              <IconButton
+                size="icon-compact"
                 type="button"
                 onClick={onSend}
                 disabled={!input.trim() || switching || !chat}
-                title={t("ai.send")}
-                aria-label={t("ai.send")}
+
+                label={t("ai.send")}
                 className={cn(iconButton, "text-fg")}
               >
                 <CornerDownLeft className="size-4" />
-              </button>
+              </IconButton>
             )}
           </div>
         </div>

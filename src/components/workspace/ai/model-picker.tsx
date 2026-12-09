@@ -1,5 +1,8 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
+import { Kbd } from "@/components/ui/primitives"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Check, ChevronDown, SlidersHorizontal } from "lucide-react"
@@ -103,14 +106,16 @@ export function ModelPicker({
   const body = (
     <>
       <PopoverTrigger asChild>
-        <button
+        <Button
+          variant="toolbar"
+          size={null}
           type="button"
           role="combobox"
           aria-label={t("ai.activeModel")}
           aria-haspopup="listbox"
           aria-expanded={open}
           title={t("ai.activeModel")}
-          className="group flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md bg-transparent px-1.5 text-left text-xs text-fg-muted outline-hidden hover:bg-surface-hover/50 focus-visible:ring-1 focus-visible:ring-focus"
+          className="group h-7 max-w-full min-w-0 gap-1.5 rounded-md bg-transparent px-1.5 text-xs hover:bg-surface-hover/50 focus-visible:ring-1 focus-visible:ring-focus justify-start"
         >
           <span className="relative flex size-4 shrink-0 items-center justify-center">
             {active ? (
@@ -149,7 +154,7 @@ export function ModelPicker({
           <span className="min-w-0 truncate">
             {active?.label ?? t(models.length ? "ai.selectModel" : "ai.noModelsOpenSettings")}
           </span>
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -158,7 +163,7 @@ export function ModelPicker({
         alignOffset={menu?.alignOffset ?? 0}
         style={menu?.width && menu.width > 0 ? { width: menu.width } : undefined}
         className={cn(
-          "flex h-60 max-h-[min(15rem,var(--radix-popover-content-available-height))] gap-0 rounded-xl p-0 shadow-md",
+          "flex h-60 max-h-[min(15rem,var(--radix-popover-content-available-height))] gap-0 rounded-xl p-0 shadow-2",
           menu ? "w-(--radix-popover-trigger-width) max-w-none" : "w-auto max-w-[min(22rem,90vw)]",
         )}
         onOpenAutoFocus={(event) => {
@@ -175,16 +180,16 @@ export function ModelPicker({
               className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
             >
               {groups.map((candidate) => (
-                <button
+                <IconButton
+                  size="icon-sm"
                   key={candidate.id}
                   type="button"
                   role="tab"
                   aria-selected={candidate.id === group?.id}
-                  aria-label={candidate.label}
-                  title={candidate.label}
+                  label={candidate.label}
                   onClick={() => setGroupId(candidate.id)}
                   className={cn(
-                    "flex size-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg",
+                    "rounded-lg",
                     candidate.id === group?.id && "bg-surface-hover text-fg",
                   )}
                 >
@@ -193,26 +198,26 @@ export function ModelPicker({
                     kind={candidate.kind}
                     className="size-[18px]"
                   />
-                </button>
+                </IconButton>
               ))}
             </div>
           )}
-          <button
+          <IconButton
+            size="icon-sm"
             type="button"
-            aria-label={t("ai.manageModels")}
-            title={t("ai.manageModels")}
+            label={t("ai.manageModels")}
             onClick={() => {
               setOpen(false)
               onManage()
             }}
-            className="mt-auto flex size-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg"
+            className="mt-auto rounded-lg"
           >
             <SlidersHorizontal className="size-4" aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
         <div className="flex min-h-0 min-w-44 flex-1 flex-col py-2 pl-2 pr-0">
           {group && (
-            <div className="px-2 pb-1 pr-3 pt-0.5 text-[11px] text-fg-muted">{group.label}</div>
+            <div className="px-2 pb-1 pr-3 pt-0.5 text-2xs text-fg-muted">{group.label}</div>
           )}
           <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">
             <div
@@ -236,14 +241,16 @@ export function ModelPicker({
               }}
             >
               {items.map((model, index) => (
-                <button
+                <Button
+                  variant="row"
+                  size={null}
                   key={model.value}
                   type="button"
                   role="option"
                   aria-selected={model.value === activeModelId}
                   onClick={() => pick(model.value)}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[13px] outline-hidden hover:bg-surface-hover focus-visible:bg-surface-hover",
+                    "gap-3 rounded-lg px-2 py-1.5 text-ui focus-visible:bg-surface-hover",
                     model.value === activeModelId && "bg-surface-hover/60",
                   )}
                 >
@@ -255,14 +262,14 @@ export function ModelPicker({
                   />
                   <span className="min-w-0 flex-1 truncate">{model.label}</span>
                   {index < MAX_SHORTCUTS && (
-                    <kbd className="shrink-0 rounded bg-surface-sunken px-1.5 py-0.5 font-sans text-[11px] text-fg-muted">
+                    <Kbd className="shrink-0 rounded border-0 px-1.5 py-0.5 font-sans text-2xs leading-[inherit]">
                       {shortcutLabel(index + 1)}
-                    </kbd>
+                    </Kbd>
                   )}
                   {model.value === activeModelId && (
                     <Check className="size-4 shrink-0 text-accent" />
                   )}
-                </button>
+                </Button>
               ))}
             </div>
           </ScrollArea>

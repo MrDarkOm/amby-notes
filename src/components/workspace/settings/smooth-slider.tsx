@@ -148,7 +148,7 @@ export function SmoothSlider({
           />
           <motion.span
             aria-hidden="true"
-            className="absolute top-1/2 -ml-2 -mt-2 size-4 rounded-full border-2 border-accent bg-surface shadow-xs"
+            className="absolute top-1/2 -ml-2 -mt-2 size-4 rounded-full border-2 border-accent bg-surface shadow-1"
             initial={false}
             animate={{
               left: `${ratio * 100}%`,

@@ -37,7 +37,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <MotionTabsTrigger
       data-slot="tabs-trigger"
       className={cn(
-        "data-[state=active]:bg-surface dark:data-[state=active]:text-fg focus-visible:border-focus focus-visible:ring-focus/50 focus-visible:outline-focus dark:data-[state=active]:border-line-strong dark:data-[state=active]:bg-line-strong/30 text-fg dark:text-fg-muted inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap focus-visible:ring-1 focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-xs [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "data-[state=active]:bg-surface dark:data-[state=active]:text-fg focus-visible:border-focus focus-visible:ring-focus/50 focus-visible:outline-focus dark:data-[state=active]:border-line-strong dark:data-[state=active]:bg-line-strong/30 text-fg dark:text-fg-muted inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap focus-visible:ring-1 focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       whileTap={{ scale: 0.98 }}

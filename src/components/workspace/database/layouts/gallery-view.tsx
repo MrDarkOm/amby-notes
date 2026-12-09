@@ -405,10 +405,10 @@ export function GalleryCard({
         reorder.begin(event, row.noteId, { lift: event.currentTarget, skipInteractive: true })
       }}
       className={cn(
-        "relative flex min-h-36 flex-col rounded-2xl border bg-surface-raised p-3.5 text-left shadow-xs",
+        "relative flex min-h-36 flex-col rounded-2xl border bg-surface-raised p-3.5 text-left shadow-1",
         editing
           ? "cursor-default border-accent/40 ring-2 ring-accent/20"
-          : "cursor-pointer border-line/60 hover:border-line hover:shadow-md",
+          : "cursor-pointer border-line/60 hover:border-line hover:shadow-2",
       )}
       onOpen={
         editing

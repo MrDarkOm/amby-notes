@@ -80,7 +80,7 @@ export function PanelSettingsView({
             return (
               <div
                 className={`flex h-full items-center gap-1.5 rounded-md pr-2 pl-0.5 text-ui ${
-                  dragged ? "bg-surface-hover shadow-xs" : "hover:bg-surface-hover/50"
+                  dragged ? "bg-surface-hover shadow-1" : "hover:bg-surface-hover/50"
                 }`}
               >
                 <button

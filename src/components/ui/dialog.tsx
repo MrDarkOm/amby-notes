@@ -205,7 +205,7 @@ function DialogContent({
       <MotionDialogContent
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-surface p-6 shadow-lg sm:max-w-lg",
+          "fixed top-[50%] left-[50%] z-dialog grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-surface p-6 shadow-3 sm:max-w-lg",
           className,
         )}
         initial={{ opacity: 0, scale: 0.95, x: "-50%", y: verticalOffset }}
@@ -248,7 +248,11 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      className={cn(
+        // Clears the absolutely placed close button: no title under it, content starts below it.
+        "flex min-h-8 flex-col justify-center gap-2 pr-8 text-center sm:text-left",
+        className,
+      )}
       {...props}
     />
   )

@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -60,7 +61,7 @@ function DiffView({ diff }: { diff: string }) {
         !line.startsWith("---") && !line.startsWith("+++") && !line.startsWith("\\ No newline"),
     )
   return (
-    <pre className="max-h-48 overflow-auto rounded-md bg-surface-sunken/50 p-2 font-mono text-[11px] leading-snug">
+    <pre className="max-h-48 overflow-auto rounded-md bg-surface-sunken/50 p-2 font-mono text-2xs leading-snug">
       {lines.map((line, index) => (
         <div
           key={index}
@@ -86,7 +87,7 @@ function AffectedList({ card }: { card: PlacedCard }) {
     <>
       <ul
         aria-label={t("ai.proposal.affected")}
-        className="max-h-32 list-none overflow-auto rounded-md bg-surface-sunken/30 p-2 font-mono text-[11px] leading-snug"
+        className="max-h-32 list-none overflow-auto rounded-md bg-surface-sunken/30 p-2 font-mono text-2xs leading-snug"
       >
         {card.affected.map((path) => (
           <li key={path} className="break-all">
@@ -225,22 +226,29 @@ function Card({
       <div className="flex items-center gap-1.5">
         {card.state === "pending" && (
           <>
-            <button
+            <Button
+              variant="default"
+              size={null}
               type="button"
               disabled={busy || unsaved}
               onClick={() => void run("apply")}
-              className={cn(button, "bg-accent text-fg-on-accent hover:bg-accent/90")}
+              className={cn(
+                cn(button, "bg-accent text-fg-on-accent hover:bg-accent/90"),
+                "h-auto min-w-0 shrink text-left whitespace-normal ",
+              )}
             >
               {t("ai.proposal.apply")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant={null}
+              size={null}
               type="button"
               disabled={busy}
               onClick={() => void run("reject")}
-              className={button}
+              className={cn(button, "h-auto min-w-0 shrink text-left whitespace-normal ")}
             >
               {t("ai.proposal.reject")}
-            </button>
+            </Button>
           </>
         )}
         {card.state === "applied" && (
@@ -263,14 +271,16 @@ function Card({
               )}
             </span>
             {card.canUndo && (
-              <button
+              <Button
+                variant={null}
+                size={null}
                 type="button"
                 disabled={busy || unsaved}
                 onClick={() => void run("undo")}
-                className={button}
+                className={cn(button, "h-auto min-w-0 shrink text-left whitespace-normal ")}
               >
                 {t("ai.proposal.undo")}
-              </button>
+              </Button>
             )}
           </>
         )}

@@ -57,7 +57,7 @@ export class StartupErrorBoundary extends Component<
 
     return (
       <main className="flex min-h-screen items-center justify-center bg-surface p-6 text-fg">
-        <section className="w-full max-w-lg rounded-xl border border-line bg-surface-raised p-7 shadow-xs">
+        <section className="w-full max-w-lg rounded-xl border border-line bg-surface-raised p-7 shadow-1">
           <p className="text-sm font-medium text-danger">{i18n.t("startup.recover")}</p>
           <h1 className="mt-2 text-2xl font-semibold">{i18n.t("startup.title")}</h1>
           <p className="mt-3 text-sm leading-6 text-fg-muted">{i18n.t("startup.description")}</p>

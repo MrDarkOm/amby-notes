@@ -101,7 +101,7 @@ export function StopSlider<T extends string>({
             className={cn(
               "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full",
               position === index
-                ? "size-3.5 bg-accent shadow-xs ring-4 ring-accent/20"
+                ? "size-3.5 bg-accent shadow-1 ring-4 ring-accent/20"
                 : position < index
                   ? "size-2 bg-accent"
                   : "size-2 bg-line",

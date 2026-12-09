@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/icon-button"
 import { IS_SITE_DEMO } from "@/lib/site-demo"
 import * as React from "react"
 import { Lock, LockOpen, Redo2, Settings2, Undo2 } from "lucide-react"
@@ -84,7 +85,7 @@ export function PageFloatingBar({
       <div
         key="stats"
         data-help-target="page-stats"
-        className="flex items-center px-1.5 text-[11px] text-fg-muted select-none"
+        className="flex items-center px-1.5 text-2xs text-fg-muted select-none"
       >
         {summary !== undefined ? (
           summary
@@ -143,23 +144,24 @@ export function PageFloatingBar({
     settings.content ? (
       <Popover>
         <PopoverTrigger asChild>
-          <button
+          <IconButton
+            size="icon-compact"
             type="button"
             data-help-target="page-settings"
-            title={settings.title}
+            label={settings.title}
             disabled={IS_SITE_DEMO}
             onMouseDown={(e) => e.preventDefault()}
-            className="flex size-7 items-center justify-center rounded-lg text-fg hover:bg-surface-hover hover:text-fg select-none"
+            className="rounded-lg text-fg select-none"
           >
             <Settings2 className="size-3.5" />
-          </button>
+          </IconButton>
         </PopoverTrigger>
         <PopoverContent
           side="top"
           align="end"
           sideOffset={13}
           alignOffset={-5}
-          className="w-64 rounded-xl border border-line/80 bg-surface-overlay/95 p-3 text-fg shadow-lg backdrop-blur-md"
+          className="w-64 rounded-xl border border-line/80 bg-surface-overlay/95 p-3 text-fg shadow-3 backdrop-blur-md"
         >
           {settings.content}
         </PopoverContent>
@@ -202,7 +204,7 @@ export function PageFloatingBar({
       className="pointer-events-none absolute bottom-3 right-3 z-10 select-none max-w-[calc(100%-1.5rem)]"
     >
       {peek}
-      <div className="pointer-events-auto relative z-10 flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
+      <div className="pointer-events-auto relative z-10 flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
         {sections.map((section, index) => (
           <React.Fragment key={index}>
             {index > 0 ? SEPARATOR : null}
