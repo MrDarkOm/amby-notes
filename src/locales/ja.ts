@@ -53,6 +53,7 @@ export const ja = {
       interface: "インターフェイス",
       editing: "編集",
       colorsEffects: "カラーと効果",
+      glass: "ガラス",
       typography: "タイポグラフィ",
       updates: "アップデート",
       commandLine: "コマンドライン",
@@ -600,6 +601,9 @@ export const ja = {
         "テーマファイルを読み込めませんでした。.amby-theme.json の形式を確認してください。",
       themeAuthor: "作者：{{author}}",
       glassEffects: "ガラス効果",
+      glassHint: "半透明の面からウィンドウの背景が透けて見えます。",
+      glassStyle: "ガラスのスタイル",
+      glassStyles: { liquid: "リキッドガラス", frosted: "すりガラス", clear: "クリア" },
       themeEditor: {
         rowLabel: "テーマエディター",
         rowHint:

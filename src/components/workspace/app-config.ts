@@ -400,6 +400,8 @@ export interface AppPreferences {
   theme: ThemePref
   accent: AccentId
   glassEffects: boolean
+  /** Look of the glass while `glassEffects` is on. */
+  glassStyle: GlassStyle
   /** Kept in step with `fontSize` for older builds; `fontSize` is what applies. */
   fontScale: FontScale
   /** Interface font size in percent (see `FONT_SIZE`). */
@@ -432,6 +434,9 @@ export interface AppPreferences {
   shortcuts: ShortcutBindings
 }
 
+export const GLASS_STYLES = ["liquid", "frosted", "clear"] as const
+export type GlassStyle = (typeof GLASS_STYLES)[number]
+
 interface GlassEnvironment {
   native: boolean
   platform: string
@@ -453,6 +458,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   theme: "dark",
   accent: "rose",
   glassEffects: defaultGlassEffects(),
+  glassStyle: "liquid",
   fontScale: "md",
   fontSize: FONT_SIZE.default,
   fontFamily: "system",
@@ -555,6 +561,7 @@ export function normalizeAppPreferences(
     theme: isThemeId(migratedTheme) ? migratedTheme : "dark",
     accent: oneOf<AccentId>(d.accent, ACCENTS, DEFAULT_PREFS.accent),
     glassEffects: typeof d.glassEffects === "boolean" ? d.glassEffects : defaultGlassEffects(),
+    glassStyle: oneOf<GlassStyle>(d.glassStyle, [...GLASS_STYLES], DEFAULT_PREFS.glassStyle),
     fontScale,
     // Settings saved before the percent slider keep the size their three-step value stood for.
     fontSize: boundedNumber(

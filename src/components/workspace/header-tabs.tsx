@@ -825,6 +825,7 @@ export function HeaderTabs({
 
   return (
     <header
+      data-glass-frame=""
       className={cn(
         "relative z-30 flex h-11 select-none items-stretch",
         hideCenterStrip ? "pointer-events-none bg-transparent" : "bg-surface",
@@ -845,12 +846,14 @@ export function HeaderTabs({
       {controlsSide === "left" ? (
         <div
           data-window-controls-spacer="left"
+          data-glass-frame=""
           className="pointer-events-auto w-[80px] shrink-0 bg-surface"
           onMouseDown={handleDragStart}
         />
       ) : (
         <div
           data-sidebar-toggle-slot="left"
+          data-glass-frame=""
           className="pointer-events-auto flex shrink-0 items-center justify-center bg-surface"
           style={{ width: ACTIVITY_BAR_WIDTH }}
           onMouseDown={handleDragStart}
@@ -861,6 +864,7 @@ export function HeaderTabs({
 
       {/* Workspace switcher (left panel header column, only when panel open) */}
       <motion.div
+        data-glass-frame=""
         className="pointer-events-auto flex shrink-0 items-center overflow-hidden bg-surface"
         style={{ width: leftHeaderWidth }}
         onMouseDown={handleDragStart}
@@ -1064,6 +1068,7 @@ export function HeaderTabs({
       )}
       {/* Match the exact body panel width so tabs end on the panel divider. */}
       <motion.div
+        data-glass-frame=""
         style={{ width: rightColumnWidth }}
         className="pointer-events-auto shrink-0 bg-surface"
         onMouseDown={handleDragStart}
@@ -1073,6 +1078,7 @@ export function HeaderTabs({
       {controlsSide !== "right" && rightPanelEnabled && (
         <div
           data-sidebar-toggle-slot="right"
+          data-glass-frame=""
           className="pointer-events-auto flex shrink-0 items-center justify-center bg-surface"
           style={{ width: ACTIVITY_BAR_WIDTH }}
           onMouseDown={handleDragStart}

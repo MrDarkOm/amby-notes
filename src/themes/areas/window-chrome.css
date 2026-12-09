@@ -4,17 +4,18 @@
   background: var(--color-surface);
 }
 
-/* The window material shows through one tint coat on the outer frame: only
-   the body paints it, and every frame part inside the app root painted with the
-   surface colour (tab header, activity bars, stage gaps) is cleared so the coats
-   do not stack. Portalled menus and dialogs live outside #root and keep their
-   own fill; the root is cleared too, as index.html paints it before the app
-   stylesheet loads. */
+/* The window material shows through one tint coat on the outer frame (its share is the style's
+   `--glass-frame-mix`, tokens/glass.css): only the body paints it, and every frame part inside the
+   app root is cleared so the coats do not stack. Frame parts are marked `data-glass-frame` (tab
+   header, activity bars, stage, editor wrapper, start screens, settings frame); a control that merely
+   uses the surface colour, such as a switch thumb, is never matched. Portalled menus and dialogs
+   live outside #root and keep their own fill; the root is cleared too, as index.html paints it
+   before the app stylesheet loads. */
 html[data-native-glass="true"],
 html[data-native-glass="true"] #root .amby-window-controls,
 html[data-native-glass="true"]
   #root
-  :is(.bg-surface, [data-activity-bar]):not(
+  :is([data-glass-frame], [data-activity-bar]):not(
     .amby-sidebar-overlay-surface,
     .amby-sidebar-overlay-surface *
   ) {
@@ -22,7 +23,7 @@ html[data-native-glass="true"]
 }
 
 html[data-native-glass="true"] body {
-  background-color: transparent;
+  background-color: color-mix(in oklch, var(--color-surface) var(--glass-frame-mix), transparent);
 }
 
 /* Under native glass the three working panels let the window material through
@@ -30,11 +31,29 @@ html[data-native-glass="true"] body {
    down inside #root only, so portalled menus and dialogs stay solid. */
 html[data-native-glass="true"] {
   --glass-panel-base: var(--color-editor-bg);
+  --glass-raised-base: var(--color-surface-raised);
+  --glass-sunken-base: var(--color-surface-sunken);
 }
 
 html[data-native-glass="true"] #root {
-  --color-editor-bg: color-mix(in oklch, var(--glass-panel-base) 45%, transparent);
+  --color-editor-bg: color-mix(
+    in oklch,
+    var(--glass-panel-base) var(--glass-panel-mix),
+    transparent
+  );
   --color-panel-bg: var(--color-editor-bg);
+  /* Cards, raised groups, inputs and wells drawn on a panel keep the panel's share, so they stay
+     tonal steps of the glass instead of solid patches. */
+  --color-surface-raised: color-mix(
+    in oklch,
+    var(--glass-raised-base) var(--glass-panel-mix),
+    transparent
+  );
+  --color-surface-sunken: color-mix(
+    in oklch,
+    var(--glass-sunken-base) var(--glass-panel-mix),
+    transparent
+  );
 }
 
 .amby-window-control {

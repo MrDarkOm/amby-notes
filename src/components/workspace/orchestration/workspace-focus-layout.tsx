@@ -170,6 +170,7 @@ export function WorkspaceFocusLayout({
   return (
     <div
       data-help-area="content"
+      data-glass-frame=""
       className="fixed inset-0 z-base flex flex-col overflow-hidden bg-surface"
       onMouseMove={(e) => {
         const w = window.innerWidth

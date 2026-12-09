@@ -54,6 +54,7 @@ export const ptBR = {
       interface: "Interface",
       editing: "Edição",
       colorsEffects: "Cores e efeitos",
+      glass: "Vidro",
       typography: "Tipografia",
       updates: "Atualizações",
       commandLine: "Linha de comando",
@@ -603,6 +604,9 @@ export const ptBR = {
         "Não foi possível ler o arquivo do tema. Verifique o formato .amby-theme.json.",
       themeAuthor: "Por {{author}}",
       glassEffects: "Efeitos de vidro",
+      glassHint: "Superfícies translúcidas deixam o fundo da janela aparecer.",
+      glassStyle: "Estilo de vidro",
+      glassStyles: { liquid: "Vidro líquido", frosted: "Fosco", clear: "Transparente" },
       themeEditor: {
         rowLabel: "Editor de temas",
         rowHint:

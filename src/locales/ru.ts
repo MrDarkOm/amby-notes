@@ -50,6 +50,7 @@ export const ru = {
       interface: "Интерфейс",
       editing: "Редактирование",
       colorsEffects: "Цвета и эффекты",
+      glass: "Стекло",
       typography: "Шрифты",
       updates: "Обновления",
       commandLine: "Командная строка",
@@ -592,6 +593,9 @@ export const ru = {
       themeImportFailed: "Не удалось прочитать файл темы. Проверьте формат .amby-theme.json.",
       themeAuthor: "Автор: {{author}}",
       glassEffects: "Эффект стекла",
+      glassHint: "Полупрозрачные поверхности пропускают фон окна.",
+      glassStyle: "Вид стекла",
+      glassStyles: { liquid: "Жидкое стекло", frosted: "Матовое", clear: "Прозрачное" },
       themeEditor: {
         rowLabel: "Редактор тем",
         rowHint:

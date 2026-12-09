@@ -571,6 +571,7 @@ export function ActivityBar({
         >
           <motion.div
             data-activity-bar={side}
+            data-glass-frame=""
             className={cn(
               "absolute inset-y-0 flex flex-col bg-surface",
               side === "left" ? "left-0" : "right-0",

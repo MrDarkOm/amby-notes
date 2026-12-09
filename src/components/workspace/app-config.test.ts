@@ -1086,4 +1086,13 @@ describe("glass effects preference", () => {
     expect(normalizeAppPreferences({ glassEffects: true }).glassEffects).toBe(true)
     expect(normalizeAppPreferences({}).glassEffects).toBe(defaultGlassEffects())
   })
+
+  it("keeps a known glass style and falls back to liquid for missing or unknown values", () => {
+    expect(DEFAULT_PREFS.glassStyle).toBe("liquid")
+    expect(normalizeAppPreferences({ glassStyle: "frosted" }).glassStyle).toBe("frosted")
+    expect(normalizeAppPreferences({ glassStyle: "clear" }).glassStyle).toBe("clear")
+    expect(normalizeAppPreferences({}).glassStyle).toBe("liquid")
+    expect(normalizeAppPreferences({ glassStyle: "neon" }).glassStyle).toBe("liquid")
+    expect(normalizeAppPreferences({ glassStyle: 3 }).glassStyle).toBe("liquid")
+  })
 })

@@ -57,6 +57,7 @@ export const es = {
       interface: "Interfaz",
       editing: "Edición",
       colorsEffects: "Colores y efectos",
+      glass: "Cristal",
       typography: "Tipografía",
       updates: "Actualizaciones",
       commandLine: "Línea de comandos",
@@ -609,6 +610,9 @@ export const es = {
       themeImportFailed: "No se pudo leer el archivo del tema. Revisa el formato .amby-theme.json.",
       themeAuthor: "De {{author}}",
       glassEffects: "Efectos de cristal",
+      glassHint: "Las superficies translúcidas dejan ver el fondo de la ventana.",
+      glassStyle: "Estilo de cristal",
+      glassStyles: { liquid: "Cristal líquido", frosted: "Esmerilado", clear: "Transparente" },
       themeEditor: {
         rowLabel: "Editor de temas",
         rowHint:

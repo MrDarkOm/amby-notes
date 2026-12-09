@@ -4,11 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const setEffects = vi.fn(() => Promise.resolve())
 const clearEffects = vi.fn(() => Promise.resolve())
+let windowLabel = "main"
 
 vi.mock("@tauri-apps/api/window", () => ({
-  Effect: { HudWindow: "hudWindow", Mica: "mica" },
+  Effect: { HudWindow: "hudWindow", Sidebar: "sidebar", Mica: "mica", Acrylic: "acrylic" },
   EffectState: { Active: "active" },
-  getCurrentWindow: () => ({ label: "main", setEffects, clearEffects }),
+  getCurrentWindow: () => ({ label: windowLabel, setEffects, clearEffects }),
 }))
 vi.mock("@/lib/storage", () => ({ isTauri: () => true }))
 
@@ -22,6 +23,8 @@ beforeEach(() => {
   setEffects.mockClear()
   clearEffects.mockClear()
   setPlatform("MacIntel")
+  windowLabel = "main"
+  Object.defineProperty(navigator, "userAgentData", { value: undefined, configurable: true })
 })
 
 afterEach(() => {
@@ -51,5 +54,57 @@ describe("useWindowGlass", () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(setEffects).not.toHaveBeenCalled()
     expect(document.documentElement.dataset.nativeGlass).toBeUndefined()
+  })
+
+  it("uses the same see-through material for every style on macOS", async () => {
+    const { rerender } = renderHook(({ style }) => useWindowGlass(true, true, style), {
+      initialProps: { style: "frosted" as "liquid" | "frosted" | "clear" },
+    })
+    await waitFor(() =>
+      expect(setEffects).toHaveBeenLastCalledWith({ effects: ["hudWindow"], state: "active" }),
+    )
+    setEffects.mockClear()
+    rerender({ style: "clear" })
+    await waitFor(() => expect(setEffects).toHaveBeenCalledTimes(1))
+    expect(setEffects).toHaveBeenLastCalledWith({ effects: ["hudWindow"], state: "active" })
+    expect(document.documentElement.dataset.nativeGlass).toBe("true")
+  })
+
+  it("uses Acrylic for liquid and clear and Mica for frosted on Windows 11", async () => {
+    setPlatform("Win32")
+    Object.defineProperty(navigator, "userAgentData", {
+      value: {
+        platform: "Windows",
+        getHighEntropyValues: async () => ({ platformVersion: "15.0.0" }),
+      },
+      configurable: true,
+    })
+    const { rerender } = renderHook(({ style }) => useWindowGlass(true, true, style), {
+      initialProps: { style: "liquid" as "liquid" | "frosted" | "clear" },
+    })
+    await waitFor(() =>
+      expect(setEffects).toHaveBeenLastCalledWith({ effects: ["acrylic"], state: "active" }),
+    )
+    rerender({ style: "frosted" })
+    await waitFor(() =>
+      expect(setEffects).toHaveBeenLastCalledWith({ effects: ["mica"], state: "active" }),
+    )
+    rerender({ style: "clear" })
+    await waitFor(() =>
+      expect(setEffects).toHaveBeenLastCalledWith({ effects: ["acrylic"], state: "active" }),
+    )
+  })
+
+  it("also carries the glass in the settings window but not in note windows", async () => {
+    windowLabel = "settings"
+    renderHook(() => useWindowGlass(true, true, "liquid"))
+    await waitFor(() => expect(document.documentElement.dataset.nativeGlass).toBe("true"))
+  })
+
+  it("leaves note windows opaque", async () => {
+    windowLabel = "note-1"
+    renderHook(() => useWindowGlass(true, true, "liquid"))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(setEffects).not.toHaveBeenCalled()
   })
 })

@@ -27,6 +27,7 @@ import {
   Search,
   Sparkles,
   SwatchBook,
+  GlassWater,
   Type,
   UserRound,
   X,
@@ -63,10 +64,12 @@ import {
 import { MODULE_REGISTRY } from "./modules"
 import {
   ACCENTS,
+  GLASS_STYLES,
   SETTINGS_SAVE_ERROR_EVENT,
   type ContentWidth,
   type Density,
   type FontFamily,
+  type GlassStyle,
   type Language,
   type ThemePref,
   type NotePagesPref,
@@ -101,6 +104,9 @@ const TOOLTIP_DELAY_STEP = 100
 const TOOLTIP_OFF = TOOLTIP_DELAY_MAX + TOOLTIP_DELAY_STEP
 
 const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform)
+// macOS and Windows windows are transparent so the native glass material can show through.
+const glassPlatform =
+  isMac || (typeof navigator !== "undefined" && /Windows/u.test(navigator.userAgent))
 const SETTINGS_WINDOW_LABEL = "settings"
 const SETTINGS_MODULE_CHANGE_EVENT = "amby:settings-module-change"
 const SETTINGS_PRESET_CHANGE_EVENT = "amby:settings-preset-change"
@@ -204,6 +210,7 @@ async function openSettingsWindowNow(
       minimizable: true,
       closable: true,
       decorations: isMac,
+      transparent: glassPlatform,
       titleBarStyle: isMac ? "overlay" : undefined,
       hiddenTitle: isMac,
       trafficLightPosition: isMac ? new LogicalPosition(14, 22) : undefined,
@@ -288,7 +295,10 @@ function SettingsWindowFrame({
 }) {
   if (standalone) {
     return (
-      <div className="flex h-screen w-screen min-w-0 flex-col overflow-hidden bg-surface">
+      <div
+        data-glass-frame=""
+        className="flex h-screen w-screen min-w-0 flex-col overflow-hidden bg-surface"
+      >
         {children}
       </div>
     )
@@ -580,6 +590,7 @@ export function SettingsDialog({
       <Tabs
         value={activeSection}
         onValueChange={(value) => setActiveSection(value as SettingsSectionId)}
+        data-glass-frame=""
         className="min-h-0 flex-1 flex-row gap-0 bg-surface"
       >
         <TabsList className="h-auto w-14 shrink-0 flex-col items-stretch justify-start gap-1 rounded-none bg-transparent p-2 sm:w-60 sm:p-3">
@@ -699,14 +710,40 @@ export function SettingsDialog({
                     </Select>
                   </Row>
                 </SettingsGroup>
-                <SettingsGroup title={t("settings.groups.colorsEffects")} icon={SwatchBook}>
-                  <Row label={t("settings.appearance.glassEffects")}>
+                <SettingsGroup title={t("settings.groups.glass")} icon={GlassWater}>
+                  <Row
+                    label={t("settings.appearance.glassEffects")}
+                    hint={t("settings.appearance.glassHint")}
+                  >
                     <Switch
                       aria-label={t("settings.appearance.glassEffects")}
                       checked={prefs.glassEffects}
                       onCheckedChange={(glassEffects) => setPrefs({ glassEffects })}
                     />
                   </Row>
+                  <Row label={t("settings.appearance.glassStyle")}>
+                    <Select
+                      value={prefs.glassStyle}
+                      disabled={!prefs.glassEffects}
+                      onValueChange={(v) => setPrefs({ glassStyle: v as GlassStyle })}
+                    >
+                      <SelectTrigger
+                        className={selectTrigger}
+                        aria-label={t("settings.appearance.glassStyle")}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {GLASS_STYLES.map((style) => (
+                          <SelectItem key={style} value={style}>
+                            {t(`settings.appearance.glassStyles.${style}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Row>
+                </SettingsGroup>
+                <SettingsGroup title={t("settings.groups.colorsEffects")} icon={SwatchBook}>
                   <Row label={t("settings.appearance.accent")}>
                     <div className="flex items-center gap-1.5">
                       {ACCENTS.map((a) => (
@@ -1159,6 +1196,7 @@ function SettingsWindowHeader({
   return (
     <header
       data-tauri-drag-region={native ? "" : undefined}
+      data-glass-frame=""
       className="group relative flex h-11 shrink-0 select-none items-center bg-surface"
       onDoubleClick={(event) => {
         if ((event.target as HTMLElement).closest("button, input, [role='button']")) return

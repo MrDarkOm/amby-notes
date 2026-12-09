@@ -48,6 +48,7 @@ export const en = {
       interface: "Interface",
       editing: "Editing",
       colorsEffects: "Colors & effects",
+      glass: "Glass",
       typography: "Typography",
       updates: "Updates",
       commandLine: "Command line",
@@ -588,6 +589,9 @@ export const en = {
       themeImportFailed: "Could not read the theme file. Check the .amby-theme.json format.",
       themeAuthor: "By {{author}}",
       glassEffects: "Glass effects",
+      glassHint: "Translucent surfaces let the window background show through.",
+      glassStyle: "Glass style",
+      glassStyles: { liquid: "Liquid glass", frosted: "Frosted", clear: "Clear" },
       themeEditor: {
         rowLabel: "Theme editor",
         rowHint:

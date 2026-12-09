@@ -56,6 +56,7 @@ export const fr = {
       interface: "Interface",
       editing: "Édition",
       colorsEffects: "Couleurs et effets",
+      glass: "Verre",
       typography: "Typographie",
       updates: "Mises à jour",
       commandLine: "Ligne de commande",
@@ -611,6 +612,9 @@ export const fr = {
         "Impossible de lire le fichier du thème. Vérifiez le format .amby-theme.json.",
       themeAuthor: "Par {{author}}",
       glassEffects: "Effets de verre",
+      glassHint: "Les surfaces translucides laissent voir l'arrière-plan de la fenêtre.",
+      glassStyle: "Style de verre",
+      glassStyles: { liquid: "Verre liquide", frosted: "Dépoli", clear: "Transparent" },
       themeEditor: {
         rowLabel: "Éditeur de thèmes",
         rowHint:

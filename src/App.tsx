@@ -39,6 +39,7 @@ function StartupPulse() {
   return (
     <main
       aria-busy="true"
+      data-glass-frame=""
       className="flex h-screen items-center justify-center bg-surface text-fg-muted"
     >
       <MotionPulse className="size-5 rounded-full bg-surface-sunken" />

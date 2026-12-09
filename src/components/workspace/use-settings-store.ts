@@ -162,7 +162,7 @@ export function useApplyPreferences(): boolean {
   const { setTheme, systemTheme } = useTheme()
   const theme = themeById(prefs.theme, themes)
   const palette = resolveThemePalette(theme, systemTheme)
-  useWindowGlass(prefs.glassEffects, hydrated)
+  useWindowGlass(prefs.glassEffects, hydrated, prefs.glassStyle)
 
   React.useEffect(() => {
     void useSettingsStore.getState().hydrate()
@@ -193,6 +193,7 @@ export function useApplyPreferences(): boolean {
     const root = document.documentElement
     root.dataset.accent = prefs.accent
     root.dataset.glassEffects = String(prefs.glassEffects)
+    root.dataset.glassStyle = prefs.glassStyle
     root.dataset.density = prefs.density
     root.dataset.rainbowTree = String(prefs.rainbowTree)
     root.dataset.treeGuides = String(prefs.treeGuides)

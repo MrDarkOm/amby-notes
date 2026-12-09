@@ -32,6 +32,13 @@ describe("Tauri window capabilities", () => {
     }
   })
 
+  it("allows the window material only in the main and settings windows", () => {
+    for (const capability of [defaultCapability, settingsWindowCapability]) {
+      expect(capability.permissions).toContain("core:window:allow-set-effects")
+    }
+    expect(noteWindowCapability.permissions).not.toContain("core:window:allow-set-effects")
+  })
+
   it("allows the two updater steps only in the main and settings windows", () => {
     for (const capability of [defaultCapability, settingsWindowCapability]) {
       expect(

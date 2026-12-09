@@ -56,6 +56,7 @@ export const de = {
       interface: "Oberfläche",
       editing: "Bearbeitung",
       colorsEffects: "Farben & Effekte",
+      glass: "Glas",
       typography: "Typografie",
       updates: "Updates",
       commandLine: "Befehlszeile",
@@ -612,6 +613,9 @@ export const de = {
         "Die Designdatei konnte nicht gelesen werden. Prüfen Sie das Format .amby-theme.json.",
       themeAuthor: "Von {{author}}",
       glassEffects: "Glaseffekte",
+      glassHint: "Durchscheinende Flächen lassen den Fensterhintergrund durchscheinen.",
+      glassStyle: "Glasstil",
+      glassStyles: { liquid: "Flüssigglas", frosted: "Mattiert", clear: "Klar" },
       themeEditor: {
         rowLabel: "Theme-Editor",
         rowHint:

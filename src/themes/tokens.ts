@@ -1475,6 +1475,57 @@ export const TOKEN_REGISTRY: readonly TokenSpec[] = [
     description: "Elevation step 4: dialogs, large overlays and lifted drag ghosts.",
   },
   {
+    name: "--glass-frame-mix",
+    tier: "semantic",
+    category: "elevation",
+    kind: "number",
+    themable: false,
+    description:
+      "Share of the frame colour painted over the native window material (per glass style).",
+  },
+  {
+    name: "--glass-panel-mix",
+    tier: "semantic",
+    category: "elevation",
+    kind: "number",
+    themable: false,
+    description:
+      "Share of the panel, raised and sunken colours kept over the window material (per glass style).",
+  },
+  {
+    name: "--glass-overlay-mix",
+    tier: "semantic",
+    category: "elevation",
+    kind: "number",
+    themable: false,
+    description:
+      "Share of the overlay colour kept by floating layers under glass (per glass style).",
+  },
+  {
+    name: "--glass-filter",
+    tier: "semantic",
+    category: "elevation",
+    kind: "number",
+    themable: false,
+    description: "Backdrop filter of floating layers under glass (per glass style).",
+  },
+  {
+    name: "--glass-edge",
+    tier: "semantic",
+    category: "elevation",
+    kind: "shadow",
+    themable: false,
+    description: "Specular highlight along the top edge of a floating glass layer.",
+  },
+  {
+    name: "--glass-ring",
+    tier: "semantic",
+    category: "elevation",
+    kind: "shadow",
+    themable: false,
+    description: "Faint inner glow ring around a floating glass layer.",
+  },
+  {
     name: "--z-base",
     tier: "semantic",
     category: "elevation",
