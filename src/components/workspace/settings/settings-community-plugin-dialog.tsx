@@ -229,7 +229,7 @@ export function AddCommunityPluginDialog({
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-medium">{filePreview.name}</p>
                   {filePreview.trust === "community" && (
-                    <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-[10px] font-medium text-fg-muted">
+                    <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-3xs font-medium text-fg-muted">
                       {t("settings.plugins.thirdPartyBadge")}
                     </span>
                   )}
@@ -243,7 +243,7 @@ export function AddCommunityPluginDialog({
                 {filePreview.description && (
                   <p className="text-xs text-fg-muted">{filePreview.description}</p>
                 )}
-                <p className="truncate text-[11px] text-fg-muted">{fileBasename(pickedPath)}</p>
+                <p className="truncate text-2xs text-fg-muted">{fileBasename(pickedPath)}</p>
               </div>
             )}
             {error && <NoticeLine text={error} />}

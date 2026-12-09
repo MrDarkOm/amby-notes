@@ -97,7 +97,7 @@ export function NotePickerModal({
                       <div className="flex flex-col min-w-0 flex-1">
                         <span className="text-xs font-medium truncate text-fg">{displayName}</span>
                         {relPath !== displayName && (
-                          <span className="text-[10px] text-fg-muted truncate">{relPath}</span>
+                          <span className="text-3xs text-fg-muted truncate">{relPath}</span>
                         )}
                       </div>
                     </CommandItem>

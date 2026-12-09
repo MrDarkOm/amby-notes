@@ -1,8 +1,7 @@
 import * as React from "react"
-import { Loader2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 
 import type { SnapshotAssets } from "./snapshot-assets"
 
@@ -88,9 +87,7 @@ export function SnapshotPreview({
             aria-label={t("snapshotPreview.loading")}
             className="flex justify-center p-6"
           >
-            <MotionSpinner>
-              <Loader2 className="size-4" />
-            </MotionSpinner>
+            <Spinner className="text-inherit [&_svg]:size-4" />
           </div>
         }
       >

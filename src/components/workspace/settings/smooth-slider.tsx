@@ -163,7 +163,7 @@ export function SmoothSlider({
       </div>
       <span
         className={cn(
-          "w-10 text-right text-[12px] tabular-nums whitespace-nowrap text-fg-muted",
+          "w-10 text-right text-xs/[inherit] tabular-nums whitespace-nowrap text-fg-muted",
           valueClassName,
         )}
       >

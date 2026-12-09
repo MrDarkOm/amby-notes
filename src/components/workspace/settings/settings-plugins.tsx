@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { Download, ExternalLink, RefreshCw, Store } from "lucide-react"
 import packageJson from "../../../../package.json"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/primitives"
 import {
   Dialog,
   DialogContent,
@@ -907,22 +908,23 @@ export function PluginsTab({
 
                 <TabsContent value="community" className="pt-2">
                   {storeCommunityPlugins.length === 0 ? (
-                    <div className="space-y-2 rounded-lg border border-dashed border-line px-4 py-6 text-center">
-                      <p className="text-sm font-medium text-fg">
-                        {t("settings.plugins.storeCommunityEmptyTitle")}
-                      </p>
-                      <p className="text-xs text-fg-muted">
-                        {t("settings.plugins.storeCommunityEmptyDescription")}
-                      </p>
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
-                        onClick={() => void openWebAddress(PLUGIN_REGISTRY_README_URL)}
-                      >
-                        {t("settings.plugins.storeCommunitySubmitLink")}
-                        <ExternalLink className="size-3" />
-                      </button>
-                    </div>
+                    <EmptyState
+                      className="rounded-lg border border-dashed border-line py-6"
+                      title={t("settings.plugins.storeCommunityEmptyTitle")}
+                      hint={t("settings.plugins.storeCommunityEmptyDescription")}
+                      action={
+                        <Button
+                          variant="link"
+                          size={null}
+                          type="button"
+                          className="h-auto min-w-0 max-w-full shrink gap-1 text-left text-xs whitespace-normal"
+                          onClick={() => void openWebAddress(PLUGIN_REGISTRY_README_URL)}
+                        >
+                          {t("settings.plugins.storeCommunitySubmitLink")}
+                          <ExternalLink className="size-3" />
+                        </Button>
+                      }
+                    />
                   ) : (
                     <ul className="max-h-80 space-y-2 overflow-y-auto">
                       {storeCommunityPlugins.map((resolved) => {
@@ -984,7 +986,7 @@ export function PluginsTab({
                             <div className="min-w-0 flex-1 space-y-1">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <p className="text-sm font-medium">{entry.name}</p>
-                                <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-[10px] font-medium text-fg-muted">
+                                <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-3xs font-medium text-fg-muted">
                                   {t("settings.plugins.thirdPartyBadge")}
                                 </span>
                               </div>
@@ -999,16 +1001,18 @@ export function PluginsTab({
                               {entry.description && (
                                 <p className="text-xs text-fg-muted">{entry.description}</p>
                               )}
-                              <button
+                              <Button
+                                variant="link"
+                                size={null}
                                 type="button"
-                                className="inline-flex max-w-full items-center gap-1 text-[11px] text-accent hover:underline"
+                                className="min-w-0 max-w-full shrink gap-1 text-2xs font-normal"
                                 onClick={() =>
                                   void openWebAddress(`https://github.com/${entry.repo}`)
                                 }
                               >
                                 <span className="truncate">{entry.repo}</span>
                                 <ExternalLink className="size-3 shrink-0" />
-                              </button>
+                              </Button>
                             </div>
                             <Button
                               variant={buttonVariant}
@@ -1055,7 +1059,7 @@ export function PluginsTab({
                 aria-label={t("settings.plugins.thirdPartySwitch")}
               />
             </div>
-            <p className="text-[11px] leading-snug text-fg-muted">
+            <p className="text-2xs leading-snug text-fg-muted">
               {t("settings.plugins.thirdPartySwitchHint")}
             </p>
           </div>
@@ -1174,7 +1178,7 @@ export function PluginsTab({
                     <h3 className="text-sm font-medium text-fg">
                       {selectedCommunity.name || selectedCommunity.id}
                     </h3>
-                    <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-[10px] font-medium text-fg-muted">
+                    <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-3xs font-medium text-fg-muted">
                       {t("settings.plugins.thirdPartyBadge")}
                     </span>
                   </div>
@@ -1189,7 +1193,7 @@ export function PluginsTab({
                   {selectedCommunity.description && (
                     <p className="text-xs text-fg-muted">{selectedCommunity.description}</p>
                   )}
-                  <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-fg-muted">
+                  <div className="flex flex-wrap items-center gap-3 pt-1 text-2xs text-fg-muted">
                     {selectedCommunity.source !== "builtin" && (
                       <span>
                         {selectedGithubRepo
@@ -1198,14 +1202,16 @@ export function PluginsTab({
                       </span>
                     )}
                     {selectedCommunity.authorUrl && (
-                      <button
+                      <Button
+                        variant="link"
+                        size={null}
                         type="button"
-                        className="inline-flex items-center gap-1 text-accent hover:underline"
+                        className="h-auto min-w-0 shrink text-left whitespace-normal gap-1 text-2xs font-normal"
                         onClick={() => void openWebAddress(selectedCommunity.authorUrl!)}
                       >
                         {t("settings.plugins.authorLink")}
                         <ExternalLink className="size-3" />
-                      </button>
+                      </Button>
                     )}
                   </div>
                   {selectedGithubUpdate && selectedCanonicalId && (
@@ -1240,10 +1246,10 @@ export function PluginsTab({
 
               {selectedNeedsDownload ? (
                 <div className="space-y-4 rounded-lg border border-dashed border-line px-5 py-8 text-center">
-                  <p className="text-[13px] font-medium text-fg">
+                  <p className="text-ui font-medium text-fg">
                     {t("settings.plugins.needsDownloadTitle", { name: labelForPlugin(selected) })}
                   </p>
-                  <p className="mx-auto max-w-md text-[11px] leading-5 text-fg-muted">
+                  <p className="mx-auto max-w-md text-2xs leading-5 text-fg-muted">
                     {t("settings.plugins.needsDownloadDescription")}
                   </p>
                   <div className="flex justify-center">
@@ -1263,10 +1269,10 @@ export function PluginsTab({
                 </div>
               ) : selectedCommunity && !thirdPartyPluginsEnabled ? (
                 <div className="space-y-3 rounded-lg border border-dashed border-line px-5 py-7 text-center">
-                  <p className="text-[13px] font-medium text-fg">
+                  <p className="text-ui font-medium text-fg">
                     {t("settings.plugins.thirdPartyOffTitle")}
                   </p>
-                  <p className="mx-auto max-w-md text-[11px] leading-5 text-fg-muted">
+                  <p className="mx-auto max-w-md text-2xs leading-5 text-fg-muted">
                     {t("settings.plugins.thirdPartyOffDescription")}
                   </p>
                   <div className="flex justify-center">

@@ -326,7 +326,7 @@ export function ConnectWizard({
               <Button
                 variant={null}
                 size={null}
-                className="min-w-0 whitespace-normal focus-visible:ring-0"
+                className="h-auto min-w-0 shrink whitespace-normal focus-visible:ring-0"
                 key={mode}
                 type="button"
                 disabled={busy}

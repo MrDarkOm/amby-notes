@@ -48,7 +48,7 @@ export function TreeIcon({ icon, className }: { icon?: string; className?: strin
   if (isRichIconValue(icon)) return <IconValue value={icon} className={cls} />
   if (icon && !KNOWN_ICONS.has(icon)) {
     return (
-      <span className={cn(cls, "flex items-center justify-center text-[14px] leading-4")}>
+      <span className={cn(cls, "flex items-center justify-center text-sm leading-4")}>
         <EmojiGlyph value={icon} />
       </span>
     )

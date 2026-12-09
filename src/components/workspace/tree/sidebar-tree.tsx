@@ -583,7 +583,7 @@ function SidebarTreeView({
               pointerEvents: "none",
               zIndex: 9999,
             }}
-            className="flex items-center gap-1.5 rounded-md bg-surface-hover px-2 py-1 text-[12px] text-fg shadow-xl ring-1 ring-accent/45"
+            className="flex items-center gap-1.5 rounded-md bg-surface-hover px-2 py-1 text-xs/[inherit] text-fg shadow-xl ring-1 ring-accent/45"
           >
             <FileText className="size-3.5 shrink-0" />
             <span className="max-w-40 truncate">{ptrDrag.sourceName}</span>

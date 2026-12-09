@@ -170,7 +170,7 @@ describe("sidebar tree interactions", () => {
   it("keeps nested branches collapsed across tree unmounts and item refreshes", () => {
     const props = { items, selectedId: null, onSelect: vi.fn() }
     const first = render(<SidebarTree {...props} />)
-    fireEvent.click(screen.getAllByTitle(i18n.t("tree.collapse"))[1])
+    fireEvent.click(screen.getAllByRole("button", { name: i18n.t("tree.collapse") })[1])
     expect(screen.queryByRole("treeitem", { name: "Child" })).toBeNull()
     first.unmount()
 
@@ -184,11 +184,11 @@ describe("sidebar tree interactions", () => {
     second.rerender(<SidebarTree {...props} items={structuredClone(items)} />)
     expect(screen.queryByRole("treeitem", { name: "Child" })).toBeNull()
 
-    fireEvent.click(screen.getByTitle(i18n.t("tree.collapse")))
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("tree.collapse") }))
     second.unmount()
     render(<SidebarTree {...props} />)
     expect(screen.queryByRole("treeitem", { name: "Parent" })).toBeNull()
-    fireEvent.click(screen.getByTitle(i18n.t("tree.expand")))
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("tree.expand") }))
     expect(screen.queryByRole("treeitem", { name: "Child" })).toBeNull()
   })
 
@@ -200,7 +200,7 @@ describe("sidebar tree interactions", () => {
     expect(onSelect).toHaveBeenCalledWith(items[0].id)
     expect(screen.queryByRole("treeitem", { name: "Parent" })).toBeNull()
     onSelect.mockClear()
-    fireEvent.click(screen.getByTitle(i18n.t("tree.expand")))
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("tree.expand") }))
     expect(onSelect).not.toHaveBeenCalled()
     expect(screen.getByRole("treeitem", { name: "Parent" })).toBeTruthy()
   })

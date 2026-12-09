@@ -33,7 +33,8 @@ import { NoticeLine } from "../notices/notice-line"
 import { Row, selectTrigger } from "./settings-common"
 
 /** Matches the small outline buttons of the other settings rows. */
-const actionButton = "h-7 text-[12px] font-normal [&_svg:not([class*='size-'])]:size-3.5"
+const actionButton =
+  "h-auto min-h-7 min-w-0 max-w-48 shrink py-1 text-left text-xs/[inherit] font-normal whitespace-normal [&_svg:not([class*='size-'])]:size-3.5"
 
 export function DataTab({ vault }: { vault: string | null }) {
   const { t } = useTranslation()

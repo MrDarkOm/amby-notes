@@ -37,7 +37,9 @@ export function ShortcutsTab() {
   return (
     <div className="flex flex-col gap-4 py-1">
       <div className="flex items-start justify-between gap-4">
-        <p className="max-w-2xl text-[12px] text-fg-muted">{t("settings.shortcuts.description")}</p>
+        <p className="max-w-2xl text-xs/[inherit] text-fg-muted">
+          {t("settings.shortcuts.description")}
+        </p>
         <Button
           type="button"
           variant="outline"
@@ -62,9 +64,11 @@ export function ShortcutsTab() {
               key={definition.id}
               className="flex min-h-14 items-center justify-between gap-4 px-3 py-2.5"
             >
-              <span className="min-w-0 text-[13px] text-fg">{t(definition.labelKey)}</span>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
+              <span className="min-w-0 text-ui text-fg">{t(definition.labelKey)}</span>
+              <div className="flex w-42 min-w-0 items-center gap-1.5">
+                <Button
+                  variant={null}
+                  size={null}
                   type="button"
                   aria-label={t("settings.shortcuts.change", {
                     action: t(definition.labelKey),
@@ -95,7 +99,7 @@ export function ShortcutsTab() {
                     updateShortcut(definition.id, result.binding)
                   }}
                   className={cn(
-                    "min-w-32 rounded-md border px-3 py-1.5 text-center font-mono text-[11px] outline-hidden focus-visible:ring-1 focus-visible:ring-focus/50",
+                    "h-auto min-w-0 shrink text-left whitespace-normal w-full border px-3 py-1.5 font-mono text-2xs font-normal",
                     isRecording
                       ? "border-accent bg-accent/10 text-accent"
                       : "border-line bg-surface-raised text-fg-muted hover:bg-surface-hover hover:text-fg",
@@ -104,7 +108,7 @@ export function ShortcutsTab() {
                   {isRecording
                     ? t("settings.shortcuts.recording")
                     : formatShortcut(shortcuts[definition.id])}
-                </button>
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"
@@ -124,7 +128,7 @@ export function ShortcutsTab() {
 
       <p
         role={message ? "alert" : undefined}
-        className={cn("min-h-5 text-[12px]", message ? "text-danger" : "text-fg-muted")}
+        className={cn("min-h-5 text-xs/[inherit]", message ? "text-danger" : "text-fg-muted")}
       >
         {message ?? t("settings.shortcuts.recordingHint")}
       </p>

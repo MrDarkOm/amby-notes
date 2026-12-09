@@ -1,10 +1,10 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Loader2, SquareTerminal } from "lucide-react"
+import { SquareTerminal } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 import {
   CliPathOperationError,
   resolveCliPathPort,
@@ -119,11 +119,7 @@ export function CliPathSettings({
             aria-busy={busy}
             onClick={() => void (on ? run(() => port.remove()) : add())}
           >
-            {busy && (
-              <MotionSpinner>
-                <Loader2 />
-              </MotionSpinner>
-            )}
+            {busy && <Spinner className="text-inherit" />}
             {t(on ? "settings.cliPath.remove" : "settings.cliPath.add")}
           </Button>
         )}

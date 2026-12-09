@@ -181,6 +181,7 @@ export function ArchiveServerSection({
               <Button
                 variant="outline"
                 size="sm"
+                className="h-auto min-h-8 min-w-0 max-w-full shrink py-1 text-left whitespace-normal"
                 disabled={busy || ticked.size === 0}
                 onClick={() => void restore()}
               >

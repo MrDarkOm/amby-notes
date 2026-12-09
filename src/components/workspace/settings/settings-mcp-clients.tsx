@@ -1,11 +1,10 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 import { cn } from "@/lib/utils"
 import {
   McpClientOperationError,
@@ -158,11 +157,11 @@ export function McpClientsSettings({
       aria-describedby={isolationHintId}
       className="settings-row px-4 py-3"
     >
-      <div id={headingId} className="text-[13px] text-fg">
+      <div id={headingId} className="text-ui text-fg">
         {t("settings.mcpClients.title")}
       </div>
       {!isolated && (
-        <div className="mt-0.5 text-[11px] text-fg-muted">{t("settings.mcpClients.hint")}</div>
+        <div className="mt-0.5 text-2xs text-fg-muted">{t("settings.mcpClients.hint")}</div>
       )}
       <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
         {clients.map((item) => {
@@ -194,12 +193,12 @@ export function McpClientsSettings({
                 kind="cloud"
                 className="size-6"
               />
-              <div className="mt-2 text-[13px] font-medium text-fg">{name}</div>
+              <div className="mt-2 text-ui font-medium text-fg">{name}</div>
               {!isolated && (
                 <div
                   data-testid={`mcp-client-${item.client}`}
                   title={item.connected && item.vault ? item.vault : undefined}
-                  className="mt-0.5 text-[11px] leading-snug text-fg-muted"
+                  className="mt-0.5 text-2xs leading-snug text-fg-muted"
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <span
@@ -227,7 +226,7 @@ export function McpClientsSettings({
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-7 w-full text-[12px] font-normal"
+                    className="h-auto min-h-7 w-full min-w-0 shrink py-1 text-left text-xs/[inherit] font-normal whitespace-normal"
                     disabled={isolated || busy !== null}
                     aria-busy={busy === item.client}
                     aria-label={`${t(action)}: ${name}`}
@@ -237,15 +236,11 @@ export function McpClientsSettings({
                         : connect(item.client, write))
                     }
                   >
-                    {busy === item.client && (
-                      <MotionSpinner>
-                        <Loader2 />
-                      </MotionSpinner>
-                    )}
+                    {busy === item.client && <Spinner className="text-inherit" />}
                     {t(action)}
                   </Button>
                 )}
-                <label className="flex items-center gap-2 text-[11px] text-fg-muted">
+                <label className="flex items-center gap-2 text-2xs text-fg-muted">
                   <Switch
                     checked={write}
                     disabled={isolated || !item.found || busy !== null}
