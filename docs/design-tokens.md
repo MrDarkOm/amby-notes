@@ -398,3 +398,13 @@ Format-2 theme overrides for declared tokens take precedence as inline propertie
 `<html>`. The theme retains the overrides when the plugin is absent or disabled.
 The [plugin API guide](../packages/plugin-api/README.md#3-plugin-styles-stylescss) describes
 how to register these variable names in a reference `@theme` block for scoped utilities.
+
+## Design reference (development builds)
+
+`npm run dev` serves a reference page at `/?ambyView=design-reference` (Settings → Debugging has a link
+in development builds). It lists every registry token by category with its resolved value in each
+built-in theme (swatches for colors), samples for radii, shadows, text sizes and layers, and every
+shared component in `src/components/ui/` in its variants and sizes. A switcher renders the page under
+each built-in theme. It is a checking tool for design changes and for theme authors and adds no
+tokens. The page lives in `src/dev/` and is referenced only behind `import.meta.env.DEV`, so it is
+not in the production bundle (check `dist/` after `npm run build`).

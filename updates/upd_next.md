@@ -37,3 +37,5 @@
 - Replaced the Tailwind shadow sizes and numeric z-index values with a four-step shadow scale and named stacking layers, enforced by the design audit.
 - Dialog titles keep clear of the close button, so the first field no longer starts right under it.
 - Moved application CSS colours and component shadows to tokens and made the design audit reject new colour and duration literals.
+- Added a theme editor in Settings → Appearance: edit a theme's colors, fonts, corners and plugin styles with a live preview, or duplicate a built-in theme to change it.
+- Added a development-only design reference page that shows every token and shared component under each built-in theme.

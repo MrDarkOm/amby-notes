@@ -211,6 +211,10 @@ A format-2 theme can set
 Amby applies matching declared overrides inline on `<html>` while the plugin is active. The values
 stay in the theme when the plugin is disabled, uninstalled, or absent.
 
+Theme authors do not need to edit JSON: the theme editor in Settings → Appearance lists every
+declared token of an installed plugin (using its `description` as the label) next to the host's own
+tokens, with a live preview. Overrides of plugins that are not installed are kept unchanged.
+
 #### Build scoped utilities
 
 Use `themeCss` to register your tokens in a plain `@theme` block. Tailwind uses the values as

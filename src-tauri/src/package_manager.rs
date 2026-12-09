@@ -4407,7 +4407,7 @@ mod tests {
         let tokens = serde_json::from_str(r##"{
             "radius": {"kind":"length","light":"var(--radius-md)","dark":"25%"},
             "card": {"kind":"color","light":"var(--color-surface-raised)","dark":"#023","description":"Card"},
-            "elevation": {"kind":"shadow","light":"var(--shadow-md)","dark":"inset 0 1px 2px rgb(0 0 0 / 40%)"},
+            "elevation": {"kind":"shadow","light":"var(--shadow-2)","dark":"inset 0 1px 2px rgb(0 0 0 / 40%)"},
             "type": {"kind":"font-family","light":"var(--font-sans)","dark":"\"Iowan Old Style\", serif"}
         }"##).unwrap();
         manifest.tokens = Some(tokens);
