@@ -192,20 +192,22 @@ In Stage 3, each non-colour Tailwind namespace is reset (`--font-*: initial;`, `
 | **Z-index**               | `z-10` (37), `z-50` (24), `z-20` (14), `z-30` (11), `z-40` (11), `z-100` (5), `z-200` (3), `z-0` (2), `z-85` (2), `z-300` (1), `-z-10` (1)                 | Keep Tailwind numeric `z-*` utilities untouched in Stage 3                                                                                                                                                                               | **Stage 6:** introduce `@utility z-{base,sticky,dropdown,popover,dialog,toast,tooltip,drag}` |
 | **Motion**                | `duration-*` (0), `ease-*` (0), `animate-*` (0)                                                                                                            | Declare `--duration-{fast: 120ms, normal: 180ms, slow: 260ms}`, `--ease-{standard, emphasized}` (`cubic-bezier(0.2, 0, 0, 1)`), collapsed under `@media (prefers-reduced-motion: reduce)`                                                | Adopt in shared `ui/` primitives                                                             |
 
-## 7. Runtime Theme Application During Stage 3
+## 7. Runtime theme application
 
-Stage 3 renames tokens across the app while Stage 4 introduces Theme Format 2 and the persistent settings migration. To guarantee installed user themes (format 1, old token names and HSL triplets) keep working throughout Stage 3 without silently modifying user data:
+[Theme application](../src/components/workspace/theme-application.ts) clears
+themable inline properties before setting the selected format-2 palette.
+An explicit non-default accent preference takes precedence over theme accent
+tokens. The built-in palettes are bundled JSON in `src/themes/builtin/`.
 
-1. **Keep `THEME_TOKENS` and `parseThemeDefinition` (format 1) untouched in Stage 3.** User themes saved in `GlobalSettings.themes` still parse and validate without dropping keys.
-2. **Map format-1 user themes at application time only** in [use-settings-store.ts](../src/components/workspace/use-settings-store.ts):
-   - On clear, remove every v2 themable property from `document.documentElement.style`.
-   - For built-in themes (`BUILTIN_THEMES`), rename their token maps directly to v2 names and full CSS colours in Stage 3B and apply them directly.
-   - For installed format-1 user themes (`version === 1`), translate each `(oldToken, rawValue)` through `V1_TOKEN_MAP`: drop `action === "drop"` entries, wrap raw HSL triplets as `hsl(${rawValue})` when `entry.format === "hsl-triplet"`, and apply `root.style.setProperty(entry.newName, translatedValue)` (avoiding overwrite when a merged alias like `--card-foreground` follows `--foreground` if `--foreground` was already set, or letting canonical keys win).
-3. **Update early reload bootstrap** in [index.html](../index.html) and [theme-bootstrap.js](../public/theme-bootstrap.js):
-   - `index.html` switches from `hsl(var(--background, 220 20% 97%))` to `var(--color-surface, hsl(220 20% 97%))` (and `hsl(0 0% 18%)` in `html.dark`).
-   - `use-settings-store.ts` writes the resolved `--color-surface` full colour to `localStorage["amby:theme-background"]`.
-   - `theme-bootstrap.js` accepts both full colours (`#hex`, `hsl(...)`, `rgb(...)`) and legacy bare HSL triplets (wrapping legacy triplets as `hsl(...)`) and sets `--color-surface` on `<html>`.
-4. **Stage 4 removes the temporary format-1 runtime translation** once the backed-up `v1 → v2` migration runs on `GlobalSettings.themes`.
+The first-paint script reads a complete colour from
+`localStorage["amby:theme-background:v2"]` and applies it to
+`--color-surface` when the browser accepts it. The original storage key
+remains available to older builds.
+
+[The format-1 converter](../src/themes/convert-theme-v1.ts) is used when
+importing an old file and when migrating installed themes. See
+[portable themes and rollback](themes-and-localization.md#installed-theme-migration-and-rollback)
+for the storage contract.
 
 ## 8. Codemod Design (`scripts/codemod-tokens.mjs`)
 

@@ -35,35 +35,81 @@ built-in theme tokens, color palettes, previews, and appearance preference
 values. Components may consume these values but do not own static colors.
 `src/lib/theme-boundary.test.ts` enforces this for component source files.
 
-Themes live in the global settings library and can be exported as
-`.amby-theme.json`. The app never executes a theme as CSS or JavaScript: it
-accepts only approved visual tokens, which prevents a downloaded theme from
-changing layout, injecting styles, or loading remote resources.
+Settings → Appearance imports and exports `.amby-theme.json`. A theme contains
+approved visual overrides for Amby's [design-token registry](design-tokens.md).
+The format supports light and dark palettes. System mode is an application
+setting that chooses between built-in palettes.
 
 ```json
 {
   "format": "amby-theme",
-  "version": 1,
+  "version": 2,
   "id": "forest-night",
   "name": "Forest Night",
   "author": "Example author",
   "description": "A muted dark green theme.",
   "mode": "dark",
   "tokens": {
-    "--background": "150 20% 8%",
-    "--note-surface": "#102018",
-    "--editor-fg": "#e8f5e9",
-    "--link-color": "#86efac"
+    "--color-surface": "#102018",
+    "--color-fg": "hsl(150 15% 92%)",
+    "--radius-md": "6px",
+    "--font-sans": "\"Iowan Old Style\", serif"
+  },
+  "plugins": {
+    "amby.creative": {
+      "--color-plugin-amby-creative-card-bg": "#13241b"
+    }
   }
 }
 ```
 
-`id` is a lowercase kebab-case identifier. `mode` is `light` or `dark`; the
-system mode remains an application choice, not an importable package. Theme
-imports never overwrite a built-in or existing theme: a numeric suffix is added
-when necessary. Removing an imported theme only removes it from Amby's library;
-the source JSON file is never changed.
+A theme can set tokens marked `themable` in
+[`src/themes/tokens.ts`](../src/themes/tokens.ts). Colours use complete CSS
+values such as hex, `hsl()`, `rgb()`, or `oklch()`. A colour can also
+reference a registered colour token through `var(--color-…)`. Radius values
+use nonnegative dimensions or percentages. Shadows use standard offsets,
+optional blur and spread, and a colour. Font stacks list local family names.
+Layout and spacing tokens, remote resources, and CSS rules are outside the format.
 
-The preferences screen includes bundled themes, import/export, and a GitHub
-code-search entry point for community `.amby-theme.json` files. Install themes
-only from sources you trust, even though Amby validates their format.
+Plugin overrides are grouped by package ID. Each token name includes its kind
+prefix (`--color-`, `--radius-`, `--shadow-`, or `--font-`), `plugin-`,
+the lowercase package ID with punctuation replaced by hyphens, and the token
+name. Amby preserves valid sections across saving and export even when the
+plugin is missing. Applying the data is part of the plugin token contract.
+
+Import converts a format-1 file once, then validates the resulting format-2
+theme. When a theme imports with skipped overrides, Appearance shows one
+warning. An incoming ID that is already in use gets a numeric suffix. Export
+always writes format 2. Removing a theme changes the app's library while
+preserving the source file.
+
+## Installed-theme migration and rollback
+
+On the first load of an existing `settings.json`, Amby preflights every entry
+in the legacy `themes` array. Before publishing, it saves the original settings
+beside the file as `settings.json.corrupt-<timestamp>.json`. This uses the
+existing settings backup convention and contains the complete original JSON.
+Amby then publishes `themeLibrary.version = 2` and the converted themes in
+one atomic settings write. A failed backup or write leaves the migration
+eligible to retry on the next launch.
+
+The outcome in `themeLibrary.migration` records the source version, time,
+backup name, and counts for fully converted, partly converted, and failed
+themes. Failed entries are listed by ID when available and remain in the
+backup. Several overrides may map to the same token. If their values differ,
+the canonical old token wins and the other override is counted as a partial
+conversion. A partial or failed conversion appears once as a warning in the
+notification center.
+
+Amby 0.1.9 continues to use the original `themes` value. The conversion retains
+installed IDs so existing selections still work in both builds. A
+`themeLibrary` marked version 2 ends the migration, even if an older build
+later edits the old library. To bring over a theme added in 0.1.9 after the
+migration, export it there and use **Import theme** in the new build.
+
+To rerun the migration, quit Amby and back up the current `settings.json`.
+Export any themes added or edited in the new build, then remove the top-level
+`themeLibrary` key, leaving `themes` intact. At the next launch Amby rebuilds
+the library from `themes` and makes a new backup. Reimport any saved format-2
+files you want to keep. Restoring the complete older settings backup also
+restores the other settings to their values at the time of conversion.
