@@ -121,10 +121,7 @@ export function FolderView({
                   ].includes(folder.icon) ? (
                     <IconValue value={folder.icon} className="size-7" />
                   ) : (
-                    <Folder
-                      className="size-7 text-amber-600 dark:text-amber-500"
-                      strokeWidth={1.8}
-                    />
+                    <Folder className="size-7 text-warning-fg" strokeWidth={1.8} />
                   )}
                 </motion.button>
                 {iconPickerOpen && (
@@ -217,7 +214,7 @@ export function FolderView({
                     <span
                       className={cn(
                         "flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-fg-muted group-hover:text-fg",
-                        item.type === "folder" && "text-amber-600 dark:text-amber-500",
+                        item.type === "folder" && "text-warning-fg",
                       )}
                     >
                       {itemIcon(item)}

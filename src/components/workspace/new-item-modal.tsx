@@ -42,7 +42,7 @@ const SURFACE =
 
 const ROW = `flex items-start gap-3 p-3 text-left ${SURFACE}`
 
-const TILE = `flex min-w-0 flex-col items-center justify-center gap-1.5 px-2 py-3 text-center text-fg-muted hover:text-foreground ${SURFACE}`
+const TILE = `flex min-w-0 flex-col items-center justify-center gap-1.5 px-2 py-3 text-center text-fg-muted hover:text-fg ${SURFACE}`
 
 export function NewItemModal({
   open,
@@ -122,7 +122,7 @@ export function NewItemModal({
                 aria-label={label}
                 data-new-item={id}
                 onClick={() => run(action)}
-                className={`flex w-16 shrink-0 flex-col items-center justify-center gap-1 px-1 text-fg-muted hover:text-foreground ${SURFACE}`}
+                className={`flex w-16 shrink-0 flex-col items-center justify-center gap-1 px-1 text-fg-muted hover:text-fg ${SURFACE}`}
               >
                 <Icon className="size-4" />
                 <span className="max-w-full truncate text-[11px] leading-none">{short}</span>

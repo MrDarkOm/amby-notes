@@ -144,7 +144,7 @@ export function TabsMenu({
       <DropdownMenuContent align={align} className="w-56 border-line bg-surface-overlay text-fg">
         <DropdownMenuItem
           disabled={!activeFileId}
-          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
           onSelect={() => activeFileId && onToggleFavorite?.(activeFileId)}
         >
           {activeFileId && favorites?.has(activeFileId) ? (
@@ -164,7 +164,7 @@ export function TabsMenu({
             <DropdownMenuSeparator className="bg-surface-hover" />
             {onSplitRight && (
               <DropdownMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                 onSelect={onSplitRight}
               >
                 <Columns2 className="size-3.5 text-fg-muted" />
@@ -173,7 +173,7 @@ export function TabsMenu({
             )}
             {onSplitDown && (
               <DropdownMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                 onSelect={onSplitDown}
               >
                 <Rows2 className="size-3.5 text-fg-muted" />
@@ -182,7 +182,7 @@ export function TabsMenu({
             )}
             {onUnsplitAll && (
               <DropdownMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                 onSelect={onUnsplitAll}
               >
                 <X className="size-3.5 text-fg-muted" />
@@ -194,7 +194,7 @@ export function TabsMenu({
         <DropdownMenuSeparator className="bg-surface-hover" />
         {onCloseOtherTabs && tabs.length > 1 && (
           <DropdownMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
             onSelect={onCloseOtherTabs}
           >
             <X className="size-3.5 text-fg-muted" />
@@ -203,7 +203,7 @@ export function TabsMenu({
         )}
         {onClosePane && (
           <DropdownMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
             onSelect={onClosePane}
           >
             <X className="size-3.5 text-fg-muted" />
@@ -211,7 +211,7 @@ export function TabsMenu({
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
-          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
           onSelect={onCloseAllTabs}
         >
           <X className="size-3.5 text-fg-muted" />
@@ -224,7 +224,7 @@ export function TabsMenu({
               <DropdownMenuItem
                 key={tab.key}
                 className={cn(
-                  "flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white",
+                  "flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg",
                   activeTabKey === tab.key && "bg-surface-hover text-fg",
                 )}
                 onSelect={() => onTabChange(tab.key)}

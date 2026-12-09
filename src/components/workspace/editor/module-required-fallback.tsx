@@ -68,7 +68,7 @@ export function ModuleRequiredFallback({
       <p className="mt-2 max-w-md text-xs leading-relaxed text-fg-muted">{description}</p>
 
       <div className="mt-3 flex items-center gap-1.5 text-[11px] text-fg-muted/80">
-        <ShieldCheck className="size-3.5 text-emerald-500" />
+        <ShieldCheck className="size-3.5 text-success-fg" />
         <span>{t("moduleRequired.filePreserved")}</span>
       </div>
 

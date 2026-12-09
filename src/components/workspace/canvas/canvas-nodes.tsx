@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
+import { userColorStyle } from "@/themes/user-color-style"
 import { Handle, Position, NodeResizer, type NodeProps } from "@xyflow/react"
 import {
   FileText,
@@ -365,10 +366,10 @@ export function GroupNode({ id, data, selected }: NodeProps) {
       )}
       style={
         customAccent
-          ? {
+          ? userColorStyle({
               borderColor: customAccent,
               backgroundColor: `${customAccent}08`,
-            }
+            })
           : undefined
       }
       onMouseEnter={() => setHover(true)}
@@ -406,7 +407,7 @@ export function GroupNode({ id, data, selected }: NodeProps) {
         ) : (
           <span
             className="truncate text-xs font-medium tracking-wide text-fg-muted group-hover:text-fg"
-            style={customAccent ? { color: customAccent } : undefined}
+            style={customAccent ? userColorStyle({ color: customAccent }) : undefined}
           >
             {d.label || t("canvas.groupFallback")}
           </span>

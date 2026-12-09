@@ -782,8 +782,8 @@ export function DatabaseWorkspace({
             </div>
           )}
           {searchOpen && (
-            <div className="my-1 flex shrink-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-1 dark:bg-surface-sunken/40">
-              <Search className="size-4 text-slate-400 dark:text-fg-muted" />
+            <div className="my-1 flex shrink-0 items-center gap-2 rounded-lg bg-surface-sunken/60 px-3 py-1">
+              <Search className="size-4 text-fg-muted" />
               <Input
                 autoFocus
                 value={searchQuery}

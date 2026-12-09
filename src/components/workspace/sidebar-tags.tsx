@@ -247,7 +247,7 @@ export function SidebarTags({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-7 text-fg-muted hover:bg-surface-hover hover:text-white"
+                  className="size-7 text-fg-muted hover:bg-surface-hover hover:text-fg"
                   title={t("tagsPanel.sortOrder")}
                   aria-label={t("tagsPanel.sortOrder")}
                 >
@@ -261,7 +261,7 @@ export function SidebarTags({
                 {(["name", "count"] as const).map((key) => (
                   <DropdownMenuItem
                     key={key}
-                    className="relative pr-8 text-[13px] focus:bg-surface-hover focus:text-white"
+                    className="relative pr-8 text-[13px] focus:bg-surface-hover focus:text-fg"
                     onSelect={() => chooseSort(key)}
                   >
                     {t(key === "name" ? "tagsPanel.sortName" : "tagsPanel.sortCount")}

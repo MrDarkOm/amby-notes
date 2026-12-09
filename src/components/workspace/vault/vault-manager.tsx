@@ -48,7 +48,7 @@ export interface VaultManagerProps {
   onRevealVault: (id: string) => Promise<void>
 }
 
-const MENU_ITEM = "flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+const MENU_ITEM = "flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
 
 /** Known vaults with their actions, the vault chooser and the language switch. */
 export function VaultManager({

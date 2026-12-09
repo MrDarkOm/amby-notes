@@ -40,13 +40,6 @@
   }
 }
 
-/* Accent hover/focus states should remain readable in the light theme. */
-.hover\:bg-accent.hover\:text-white:hover,
-.focus\:bg-accent.focus\:text-white:focus,
-[aria-selected="true"].aria-selected\:text-white {
-  color: var(--color-fg) !important;
-}
-
 /* ── High-contrast light-theme icon and swatch overrides ──────────────────
    Ensure teal, emerald, green, amber, ginger, and cyan icons and previews
    remain sharp and readable against light surfaces without altering their

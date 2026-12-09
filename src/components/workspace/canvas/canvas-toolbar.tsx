@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { formatShortcut } from "../keyboard-shortcuts"
+import { userColorStyle } from "@/themes/user-color-style"
 import { useTranslation } from "react-i18next"
 import {
   AlignCenter,
@@ -68,7 +69,7 @@ export function ColorSwatches({ onPick }: { onPick: (key: string | undefined) =>
           aria-label={t(`canvas.colorNames.${key}`)}
           onClick={() => onPick(key)}
           className="size-4 rounded-full border border-fg/20 hover:scale-110"
-          style={{ backgroundColor: colorToCss(key) }}
+          style={userColorStyle({ backgroundColor: colorToCss(key) })}
         />
       ))}
     </div>

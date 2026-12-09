@@ -711,7 +711,7 @@ export function TableView({
                   }
                 }}
               >
-                <span className="h-full w-px bg-slate-200 group-hover/resizer:w-0.5 group-hover/resizer:bg-accent dark:bg-line" />
+                <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
               </span>
             </div>
             {visibleProperties.map((property, propertyIndex) => {
@@ -837,7 +837,7 @@ export function TableView({
                       }
                     }}
                   >
-                    <span className="h-full w-px bg-slate-200 group-hover/resizer:w-0.5 group-hover/resizer:bg-accent dark:bg-line" />
+                    <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
                   </span>
                 </div>
               )
@@ -972,7 +972,7 @@ export function TableView({
                     aria-selected={selectedNoteId === row.noteId}
                     data-reorder-id={row.noteId}
                     className={cn(
-                      "group/row grid border-b border-slate-200 text-sm dark:border-line/60",
+                      "group/row grid border-b border-line/70 text-sm",
                       selection.selected.has(row.noteId) && "database-row-selected",
                       lifted && "database-row-lifted",
                     )}
@@ -1113,7 +1113,7 @@ export function TableView({
             <div className="flex items-center px-2 py-1.5" style={tableWidthStyle}>
               <button
                 type="button"
-                className="sticky left-2 z-10 inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-fg-muted hover:bg-slate-100 hover:text-fg dark:hover:bg-surface-hover/50"
+                className="sticky left-2 z-10 inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-fg-muted hover:bg-surface-hover/60 hover:text-fg"
                 onClick={onCreateRow}
               >
                 <Plus className="size-3.5" />

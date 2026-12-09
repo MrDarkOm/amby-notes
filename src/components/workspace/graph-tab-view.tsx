@@ -4,6 +4,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { animate, type AnimationPlaybackControls } from "motion/react"
 import { LocateFixed, Network, RefreshCw, Settings2 } from "lucide-react"
+import { userColorStyle } from "@/themes/user-color-style"
 import {
   forceCenter,
   forceCollide,
@@ -1142,7 +1143,7 @@ export function GraphTabView({
                   cy={0}
                   r={r}
                   className={selected ? "fill-accent" : color ? undefined : NODE_CLASS[node.kind]}
-                  style={color ? { fill: color } : undefined}
+                  style={color ? userColorStyle({ fill: color }) : undefined}
                 />
               </g>
             )

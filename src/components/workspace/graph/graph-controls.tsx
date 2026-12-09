@@ -143,7 +143,7 @@ export function GraphResetDialog({
           <button
             type="button"
             autoFocus
-            className="rounded-md bg-danger px-3 py-1.5 text-xs font-medium text-white hover:bg-danger/90"
+            className="rounded-md bg-danger px-3 py-1.5 text-xs font-medium text-fg-on-danger hover:bg-danger/90"
             onClick={onConfirm}
           >
             {t("graph.resetConfirm.confirm")}

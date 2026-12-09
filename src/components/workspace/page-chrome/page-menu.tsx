@@ -16,8 +16,8 @@ import {
 import type { PageMenuGroup, PageMenuItem } from "./page-chrome-types"
 
 const ROW = "flex items-center gap-2 text-[13px]"
-const ROW_NORMAL = `${ROW} focus:bg-accent focus:text-white`
-const ROW_DESTRUCTIVE = `${ROW} text-destructive focus:bg-danger/10 focus:text-danger`
+const ROW_NORMAL = `${ROW} focus:bg-surface-hover focus:text-fg`
+const ROW_DESTRUCTIVE = `${ROW} text-danger focus:bg-danger/10 focus:text-danger`
 
 /** The groups that have rows, so no separator stands at an end or twice in a row. */
 function shownGroups(groups: PageMenuGroup[]): PageMenuGroup[] {
@@ -63,7 +63,7 @@ function MenuItems({ groups }: { groups: PageMenuGroup[] }) {
                   {item.label}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent
-                  className={`${item.submenuWidth ?? "w-48"} border-border bg-surface-overlay text-fg`}
+                  className={`${item.submenuWidth ?? "w-48"} border-line bg-surface-overlay text-fg`}
                 >
                   <MenuItems groups={item.submenu} />
                 </DropdownMenuSubContent>

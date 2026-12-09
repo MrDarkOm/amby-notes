@@ -4,6 +4,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Check, CloudCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { userColorStyle } from "@/themes/user-color-style"
 import { cn } from "@/lib/utils"
 import { SUPPORTED_LANGUAGES } from "@/lib/i18n"
 import { BUILTIN_THEME_FAMILIES, type ThemeModePreference } from "@/lib/themes"
@@ -220,13 +221,13 @@ export function WelcomeWizard() {
                         aria-label={label}
                         title={label}
                         onClick={() => void setPrefs({ accent })}
-                        style={{ background: ACCENT_HEX[accent] }}
+                        style={userColorStyle({ background: ACCENT_HEX[accent] })}
                         className={cn(
-                          "flex size-8 items-center justify-center rounded-full outline-hidden ring-2 ring-offset-2 ring-offset-card focus-visible:ring-focus",
+                          "flex size-8 items-center justify-center rounded-full outline-hidden ring-2 ring-offset-2 ring-offset-surface-raised focus-visible:ring-focus",
                           selected ? "ring-fg/80" : "ring-transparent hover:ring-fg/30",
                         )}
                       >
-                        {selected && <Check className="size-4 text-white" aria-hidden />}
+                        {selected && <Check className="size-4 text-fg-on-accent" aria-hidden />}
                       </button>
                     )
                   })}

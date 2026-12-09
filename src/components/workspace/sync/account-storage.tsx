@@ -369,7 +369,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
                 onCloseAutoFocus={(event) => event.preventDefault()}
               >
                 <DropdownMenuItem
-                  className="text-[13px] focus:bg-surface-hover focus:text-white"
+                  className="text-[13px] focus:bg-surface-hover focus:text-fg"
                   onSelect={() => void deleteFromServer(space)}
                 >
                   {t("sync.account.deleteFromServer")}

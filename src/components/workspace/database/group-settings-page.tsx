@@ -4,6 +4,7 @@ import * as React from "react"
 import { Eye, EyeOff } from "lucide-react"
 import { Reorder } from "motion/react"
 import { useTranslation } from "react-i18next"
+import { userColorStyle } from "@/themes/user-color-style"
 import type { DatabasePropertySummary } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 import {
@@ -167,9 +168,9 @@ export function GroupSettingsPage({
                     )}
                     style={
                       lane.color
-                        ? {
+                        ? userColorStyle({
                             backgroundColor: `color-mix(in srgb, ${lane.color} 22%, transparent)`,
-                          }
+                          })
                         : undefined
                     }
                   >

@@ -557,7 +557,7 @@ export function FilesPanel(props: PanelRenderProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-7 text-fg-muted hover:bg-surface-hover hover:text-white"
+                className="size-7 text-fg-muted hover:bg-surface-hover hover:text-fg"
                 // The button names where it goes: the bookmarks, or back to the files.
                 title={
                   panelView === "favorites"
@@ -589,7 +589,7 @@ export function FilesPanel(props: PanelRenderProps) {
                   key={view.id}
                   variant="ghost"
                   size="icon"
-                  className="size-7 text-fg-muted hover:bg-surface-hover hover:text-white"
+                  className="size-7 text-fg-muted hover:bg-surface-hover hover:text-fg"
                   title={label}
                   aria-label={label}
                   onClick={() => toggleView(view.id)}
@@ -601,7 +601,7 @@ export function FilesPanel(props: PanelRenderProps) {
             <Button
               variant="ghost"
               size="icon"
-              className={`size-7 hover:bg-surface-hover hover:text-white ${
+              className={`size-7 hover:bg-surface-hover hover:text-fg ${
                 settingsOpen ? "bg-surface-hover text-accent" : "text-fg-muted"
               }`}
               title={t("filesPanel.settings")}
@@ -642,7 +642,7 @@ export function FilesPanel(props: PanelRenderProps) {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="relative size-7 text-fg-muted hover:bg-surface-hover hover:text-white"
+                      className="relative size-7 text-fg-muted hover:bg-surface-hover hover:text-fg"
                       title={t("filesPanel.viewOptions")}
                       aria-label={t("filesPanel.viewOptions")}
                     >
@@ -672,7 +672,7 @@ export function FilesPanel(props: PanelRenderProps) {
                                 <DropdownMenuSeparator className="bg-surface-hover" />
                               )}
                               <DropdownMenuItem
-                                className="relative flex items-start gap-2 pr-9 text-[13px] whitespace-normal wrap-break-word focus:bg-surface-hover focus:text-white"
+                                className="relative flex items-start gap-2 pr-9 text-[13px] whitespace-normal wrap-break-word focus:bg-surface-hover focus:text-fg"
                                 onSelect={() => setSortSelection({ key, direction })}
                               >
                                 <Icon className="size-3.5 text-fg-muted" />
@@ -701,7 +701,7 @@ export function FilesPanel(props: PanelRenderProps) {
                           return (
                             <DropdownMenuItem
                               key={kind}
-                              className="relative flex items-center gap-2 pr-8 text-[13px] focus:bg-surface-hover focus:text-white"
+                              className="relative flex items-center gap-2 pr-8 text-[13px] focus:bg-surface-hover focus:text-fg"
                               // Several kinds can be chosen in a row, so the menu stays open.
                               onSelect={(event) => {
                                 event.preventDefault()
@@ -724,7 +724,7 @@ export function FilesPanel(props: PanelRenderProps) {
                           <>
                             <DropdownMenuSeparator className="bg-surface-hover" />
                             <DropdownMenuItem
-                              className="text-[13px] focus:bg-surface-hover focus:text-white"
+                              className="text-[13px] focus:bg-surface-hover focus:text-fg"
                               onSelect={() => setTypeFilter([])}
                             >
                               {t("filesPanel.filterReset")}
@@ -877,7 +877,7 @@ export function FilesPanel(props: PanelRenderProps) {
                       </ContextMenuTrigger>
                       <ContextMenuContent className="w-72 border-line bg-surface-overlay text-fg">
                         <ContextMenuItem
-                          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+                          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                           onSelect={() => {
                             if (!vault) onOpenVault()
                             else window.setTimeout(() => void onNewFile?.(null), 80)
@@ -888,7 +888,7 @@ export function FilesPanel(props: PanelRenderProps) {
                         </ContextMenuItem>
                         {templatesEnabled && (
                           <ContextMenuItem
-                            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+                            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                             onSelect={() => {
                               if (!vault) onOpenVault()
                               else window.setTimeout(() => showTemplateDialog(null), 80)
@@ -899,7 +899,7 @@ export function FilesPanel(props: PanelRenderProps) {
                           </ContextMenuItem>
                         )}
                         <ContextMenuItem
-                          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+                          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                           onSelect={() => {
                             if (!vault) onOpenVault()
                             else onNewFolder?.(null)
@@ -910,7 +910,7 @@ export function FilesPanel(props: PanelRenderProps) {
                         </ContextMenuItem>
                         {canvasEnabled && (
                           <ContextMenuItem
-                            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+                            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                             onSelect={() => {
                               if (!vault) onOpenVault()
                               else onNewCanvas?.(null)
@@ -922,7 +922,7 @@ export function FilesPanel(props: PanelRenderProps) {
                         )}
                         {sketchEnabled && (
                           <ContextMenuItem
-                            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
+                            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg"
                             onSelect={() => {
                               if (!vault) onOpenVault()
                               else onNewSketch?.(null)
@@ -934,7 +934,7 @@ export function FilesPanel(props: PanelRenderProps) {
                         )}
                         <ContextMenuItem
                           disabled={!canCreateDatabase}
-                          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white disabled:opacity-50"
+                          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-fg disabled:opacity-50"
                           onSelect={() => handleNewDatabaseClick()}
                         >
                           <Database className="size-3.5" />

@@ -34,7 +34,6 @@ function StartupPulse() {
     <main
       aria-busy="true"
       className="flex h-screen items-center justify-center bg-surface text-fg-muted"
-      style={{ background: "var(--color-surface, hsl(220 20% 97%))" }}
     >
       <MotionPulse className="size-5 rounded-full bg-surface-sunken" />
     </main>

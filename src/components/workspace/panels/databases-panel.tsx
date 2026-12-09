@@ -78,7 +78,7 @@ function DiagnosticHint({ message }: { message: string }) {
             }
           }}
         >
-          <AlertTriangle className="size-3.5 text-amber-600 dark:text-amber-500" />
+          <AlertTriangle className="size-3.5 text-warning-fg" />
         </Button>
       </PopoverAnchor>
       <PopoverContent
@@ -172,7 +172,7 @@ export function DatabasesPanel({
         </div>
       ) : status === "error" ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 text-center">
-          <AlertTriangle className="size-7 text-amber-600 dark:text-amber-500" />
+          <AlertTriangle className="size-7 text-warning-fg" />
           <p className="text-xs font-medium">{t("databasePanel.loadFailed")}</p>
           <p className="wrap-break-word text-[11px] text-fg-muted">{error}</p>
         </div>

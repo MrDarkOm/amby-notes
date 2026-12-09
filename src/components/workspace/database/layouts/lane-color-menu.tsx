@@ -4,6 +4,7 @@ import * as React from "react"
 import { MoreHorizontal } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { userColorStyle } from "@/themes/user-color-style"
 import { cn } from "@/lib/utils"
 import { OPTION_COLORS } from "../option-model"
 
@@ -53,7 +54,7 @@ export function LaneColorMenu({
                 "size-6 rounded-full border border-line/70 outline-hidden focus-visible:ring-1 focus-visible:ring-focus",
                 candidate.hex === current && "ring-2 ring-accent ring-offset-1",
               )}
-              style={{ backgroundColor: candidate.hex }}
+              style={userColorStyle({ backgroundColor: candidate.hex })}
               onClick={() => {
                 onChange(candidate.hex)
                 setOpen(false)

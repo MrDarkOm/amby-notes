@@ -3,6 +3,7 @@ import { Check, Star, Trash2 } from "lucide-react"
 import { NoticeLine } from "../notices/notice-line"
 import { useTranslation } from "react-i18next"
 import { cn } from "@/lib/utils"
+import { userColorStyle } from "@/themes/user-color-style"
 import { PickerShell } from "./picker-shell"
 import { OPTION_COLORS, STATUS_GROUPS, type OptionDraft, type StatusGroup } from "./option-model"
 import { reportOperationError } from "@/lib/operation-errors"
@@ -125,8 +126,10 @@ export function OptionEditMenu({ draft, status, onChange, onRemove, onDone }: Op
         >
           <span
             aria-hidden="true"
-            className="size-5 shrink-0 rounded-[5px] border border-black/10"
-            style={{ backgroundColor: `color-mix(in srgb, ${color.hex} 35%, white)` }}
+            className="size-5 shrink-0 rounded-[5px] border border-line/60"
+            style={userColorStyle({
+              backgroundColor: `color-mix(in srgb, ${color.hex} 35%, white)`,
+            })}
           />
           <span className="flex-1">{t(`databaseOptions.colorNames.${color.id}`)}</span>
           {draft.color.toLowerCase() === color.hex && <Check className="size-3.5" />}

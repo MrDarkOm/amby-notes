@@ -313,7 +313,7 @@ function ModelEditor({
             aria-hidden="true"
             className={cn(
               "mt-1 size-2 shrink-0 rounded-full",
-              codexHint === "ready" ? "bg-emerald-500" : "bg-amber-500",
+              codexHint === "ready" ? "bg-success" : "bg-warning",
             )}
           />
           <p className="text-xs leading-snug text-fg">{t(`models.codexStatus.${codexHint}`)}</p>
@@ -371,7 +371,7 @@ function ModelEditor({
           <div className="flex items-center justify-between">
             <label className={label}>{t("models.apiKey")}</label>
             {credInfo?.exists && (
-              <span className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+              <span className="flex items-center gap-1 text-[11px] text-success-fg">
                 <KeyRound className="size-3" />
                 {t("models.keyStoredInKeychain")}
               </span>

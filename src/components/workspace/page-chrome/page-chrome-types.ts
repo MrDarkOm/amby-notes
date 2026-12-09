@@ -15,7 +15,7 @@ export interface PageCrumb {
 export interface PageMenuItem {
   id: string
   label: React.ReactNode
-  /** The glyph, already sized and coloured by the surface (`size-3.5 text-muted-foreground`). */
+  /** The glyph, already sized and coloured by the surface (`size-3.5 text-fg-muted`). */
   icon?: React.ReactNode
   /** The label fills the row even without a mark, so a mark that appears later has room. */
   growLabel?: boolean

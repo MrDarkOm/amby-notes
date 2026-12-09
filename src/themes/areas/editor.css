@@ -570,7 +570,7 @@
 
 /* An empty page of a note (its heading is on the tab): a quiet invitation to start writing. */
 .amby-tiptap .ProseMirror .amby-note-page-empty {
-  color: var(--editor-placeholder, var(--color-fg-muted));
+  color: var(--color-editor-placeholder);
   cursor: text;
   user-select: none;
 }

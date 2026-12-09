@@ -19,7 +19,7 @@ export function renderCardHtml(text: string): string {
   html = html.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, target: string, alias?: string) => {
     const t = target.trim()
     const label = (alias ?? target).trim()
-    return `<span class="canvas-wikilink cursor-pointer text-sky-600 dark:text-sky-400 hover:underline" data-wikilink="${escapeHtml(t)}">${escapeHtml(label)}</span>`
+    return `<span class="canvas-wikilink cursor-pointer text-wikilink-fg hover:underline" data-wikilink="${escapeHtml(t)}">${escapeHtml(label)}</span>`
   })
   // #tag → styled span
   html = html.replace(

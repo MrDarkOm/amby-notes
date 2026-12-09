@@ -473,7 +473,7 @@ export function DatabaseSidePeek({
       initial={{ opacity: 0 }}
       animate={closing ? { opacity: 0 } : { opacity: 1 }}
       transition={{ duration: closing ? 0.15 : 0.17, ease: closing ? "easeIn" : "easeOut" }}
-      className="amby-peek-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      className="amby-peek-backdrop fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}

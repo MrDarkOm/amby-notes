@@ -697,7 +697,7 @@ export function AiPanel({
               title={t("ai.chatList")}
               aria-label={t("ai.chatList")}
               onClick={openChatList}
-              className="size-8 shrink-0 text-fg-muted hover:bg-surface-hover hover:text-white"
+              className="size-8 shrink-0 text-fg-muted hover:bg-surface-hover hover:text-fg"
             >
               <MessagesSquare className="size-4" />
             </Button>

@@ -19,7 +19,7 @@
 .database-row-lifted {
   position: relative;
   z-index: 5;
-  background-color: var(--note-surface, #fff);
+  background-color: var(--color-editor-bg);
   box-shadow: 0 6px 20px hsl(0 0% 0% / 0.18);
 }
 
@@ -30,7 +30,7 @@
 /* Rows ticked with the checkbox in the gutter. Sticky cells read the same colour, so a frozen
    column does not cut a hole in the tint. */
 .database-row-selected {
-  --database-row-bg: color-mix(in srgb, var(--note-surface, #fff) 90%, #2383e2 10%);
+  --database-row-bg: color-mix(in srgb, var(--color-editor-bg) 90%, #2383e2 10%);
   background-color: var(--database-row-bg);
 }
 

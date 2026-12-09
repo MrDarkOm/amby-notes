@@ -4,6 +4,7 @@ import * as React from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ImagePlus, Search, Trash2, Upload, type LucideIcon } from "lucide-react"
 import { useTheme } from "next-themes"
+import { userColorStyle } from "@/themes/user-color-style"
 import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
@@ -95,7 +96,7 @@ function IconGrid({ icons, iconColor, onSelect }: IconGridProps) {
                   <Icon
                     className="size-5"
                     data-amby-icon-color={iconColor ? iconColor.toLowerCase() : undefined}
-                    style={{ color: iconColor }}
+                    style={userColorStyle({ color: iconColor })}
                   />
                 </button>
               ))}
@@ -407,7 +408,7 @@ export function EmojiPickerPanel({
               <span
                 className="size-4 rounded-full"
                 data-amby-icon-color={iconColor ? iconColor.toLowerCase() : undefined}
-                style={{ backgroundColor: iconColor }}
+                style={userColorStyle({ backgroundColor: iconColor })}
               />
             </button>
             {colorOpen && (
@@ -422,7 +423,7 @@ export function EmojiPickerPanel({
                       "size-7 rounded-full border-2",
                       iconColor === color ? "border-fg" : "border-transparent",
                     )}
-                    style={{ backgroundColor: color }}
+                    style={userColorStyle({ backgroundColor: color })}
                     onClick={() => {
                       setIconColor(color)
                       setColorOpen(false)

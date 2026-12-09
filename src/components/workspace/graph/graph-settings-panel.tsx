@@ -4,6 +4,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { ChevronRight, Plus, RotateCcw, Search, X } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
+import { userColorStyle } from "@/themes/user-color-style"
 import { cn } from "@/lib/utils"
 import {
   GRAPH_RANGES,
@@ -138,7 +139,7 @@ export function GraphSettingsPanel({
               <label
                 title={t("graph.settings.groupColor")}
                 className="relative size-5 shrink-0 cursor-pointer rounded-full border border-line/60"
-                style={{ backgroundColor: group.color }}
+                style={userColorStyle({ backgroundColor: group.color })}
               >
                 <input
                   type="color"
@@ -287,9 +288,7 @@ function GraphSlider({
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
           className="amby-graph-slider h-1 min-w-0 flex-1 cursor-pointer appearance-none rounded-full"
-          style={{
-            background: `linear-gradient(to right, var(--color-accent) ${percent}%, var(--color-surface-sunken) ${percent}%)`,
-          }}
+          style={{ "--graph-slider-pct": `${percent}%` } as React.CSSProperties}
         />
       </span>
     </label>

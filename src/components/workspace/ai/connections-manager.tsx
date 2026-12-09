@@ -645,7 +645,7 @@ function ConnectionCard({
                   title={t(`aiConnections.state_${cliState}`)}
                   className={cn(
                     "size-2 shrink-0 rounded-full",
-                    cliState === "ready" ? "bg-emerald-500" : "bg-red-500",
+                    cliState === "ready" ? "bg-success" : "bg-danger",
                   )}
                 />
               )}
@@ -885,7 +885,7 @@ function ConnectionCard({
                       type="button"
                       className={cn(
                         "rounded p-1 hover:bg-surface-hover disabled:opacity-25",
-                        settings.baseModelId === model.id ? "text-amber-500" : "text-fg-muted",
+                        settings.baseModelId === model.id ? "text-warning-fg" : "text-fg-muted",
                       )}
                       aria-pressed={settings.baseModelId === model.id}
                       aria-label={t("aiConnections.baseModel", { model: model.label })}

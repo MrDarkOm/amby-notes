@@ -4,6 +4,7 @@ import { Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { DatabaseFieldRef, DatabasePropertySummary, DatabaseRow } from "@/lib/storage"
 import { createPortal } from "react-dom"
+import { userColorStyle } from "@/themes/user-color-style"
 import { AnimatePresence, motion } from "motion/react"
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 import { cardSpring } from "../database-motion"
@@ -306,7 +307,7 @@ function BoardLane({
       // The column takes a light tint of its option's colour.
       style={
         tint && !dropTarget
-          ? { backgroundColor: `color-mix(in srgb, ${tint} 12%, transparent)` }
+          ? userColorStyle({ backgroundColor: `color-mix(in srgb, ${tint} 12%, transparent)` })
           : undefined
       }
       initial={{ opacity: 0, y: 12 }}
@@ -322,7 +323,7 @@ function BoardLane({
           <span
             aria-hidden="true"
             className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: color }}
+            style={userColorStyle({ backgroundColor: color })}
           />
         )}
         <span className="truncate">{label}</span>
@@ -413,7 +414,10 @@ function BoardLane({
             className="mt-1 flex h-10 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-fg-muted outline-hidden hover:bg-surface/60 focus-visible:ring-1 focus-visible:ring-focus"
             style={
               tint
-                ? { color: tint, borderColor: `color-mix(in srgb, ${tint} 45%, transparent)` }
+                ? userColorStyle({
+                    color: tint,
+                    borderColor: `color-mix(in srgb, ${tint} 45%, transparent)`,
+                  })
                 : undefined
             }
           >

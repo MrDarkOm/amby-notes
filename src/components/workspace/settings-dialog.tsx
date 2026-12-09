@@ -4,6 +4,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { LogicalPosition } from "@tauri-apps/api/dpi"
 import { emitTo, listen } from "@tauri-apps/api/event"
+import { userColorStyle } from "@/themes/user-color-style"
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
@@ -708,9 +709,9 @@ export function SettingsDialog({
                           title={a}
                           aria-pressed={prefs.accent === a}
                           onClick={() => setPrefs({ accent: a })}
-                          style={{ background: ACCENT_HEX[a] }}
+                          style={userColorStyle({ background: ACCENT_HEX[a] })}
                           className={cn(
-                            "flex size-6 items-center justify-center rounded-full ring-2 ring-offset-2 ring-offset-background",
+                            "flex size-6 items-center justify-center rounded-full ring-2 ring-offset-2 ring-offset-surface",
                             prefs.accent === a ? "ring-fg/80" : "ring-transparent hover:ring-fg/30",
                           )}
                           initial={false}
@@ -718,7 +719,7 @@ export function SettingsDialog({
                           whileTap={{ scale: 0.94 }}
                           transition={motionTransitions.default}
                         >
-                          {prefs.accent === a && <Check className="size-3.5 text-white" />}
+                          {prefs.accent === a && <Check className="size-3.5 text-fg-on-accent" />}
                         </motion.button>
                       ))}
                     </div>
@@ -1222,7 +1223,7 @@ function SettingsWindowHeader({
             onClick={onClose}
             onDoubleClick={(event) => event.stopPropagation()}
             aria-label={t("settings.window.close")}
-            className="flex h-11 w-12 items-center justify-center text-fg-muted hover:bg-red-600 hover:text-white"
+            className="flex h-11 w-12 items-center justify-center text-fg-muted hover:bg-danger hover:text-fg-on-danger"
           >
             <X className="size-4" />
           </button>

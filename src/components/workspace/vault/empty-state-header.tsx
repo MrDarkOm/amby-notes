@@ -72,19 +72,19 @@ export function EmptyStateHeader() {
         <div className="flex shrink-0 items-center">
           <button
             onClick={() => isTauri() && getCurrentWindow().minimize()}
-            className="flex h-10 w-12 items-center justify-center text-fg-muted hover:bg-surface-hover hover:text-white"
+            className="flex h-10 w-12 items-center justify-center text-fg-muted hover:bg-surface-hover hover:text-fg"
           >
             <Minus className="size-4" />
           </button>
           <button
             onClick={() => isTauri() && getCurrentWindow().toggleMaximize()}
-            className="flex h-10 w-12 items-center justify-center text-fg-muted hover:bg-surface-hover hover:text-white"
+            className="flex h-10 w-12 items-center justify-center text-fg-muted hover:bg-surface-hover hover:text-fg"
           >
             {isMaximized ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
           </button>
           <button
             onClick={() => isTauri() && getCurrentWindow().close()}
-            className="flex h-10 w-12 items-center justify-center text-fg-muted hover:bg-red-600 hover:text-white"
+            className="flex h-10 w-12 items-center justify-center text-fg-muted hover:bg-danger hover:text-fg-on-danger"
           >
             <X className="size-4" />
           </button>

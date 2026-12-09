@@ -768,7 +768,7 @@ export function ViewSettingsPanel({
           )}
           {handleToggleLock && (
             <Row
-              icon={isDatabaseLocked ? <Lock className="text-amber-500" /> : <Unlock />}
+              icon={isDatabaseLocked ? <Lock className="text-warning-fg" /> : <Unlock />}
               label={
                 isDatabaseLocked
                   ? t("databaseWorkspace.unlockDatabase")

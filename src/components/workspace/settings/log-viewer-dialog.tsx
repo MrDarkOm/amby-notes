@@ -321,7 +321,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                 <FileClock className="size-3.5" />
                 {t("settings.debug.report")}
                 {store.recording && !store.recording.endedAt && (
-                  <span className="ml-1 size-2 rounded-full bg-purple-500" />
+                  <span className="ml-1 size-2 rounded-full bg-accent" />
                 )}
               </span>
               <small>{t("settings.debug.reportPurpose")}</small>
@@ -343,7 +343,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                 {errorCount > 0 ? (
                   <CircleAlert className="size-5 shrink-0 text-danger" />
                 ) : (
-                  <CheckCircle2 className="size-5 shrink-0 text-emerald-500" />
+                  <CheckCircle2 className="size-5 shrink-0 text-success-fg" />
                 )}
                 <div>
                   <h3 className="text-sm font-semibold">
@@ -424,7 +424,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
 
               <div className="amby-debug-action-card">
                 <div className="flex items-start gap-3">
-                  <div className="shrink-0 rounded-lg bg-purple-500/10 p-2 text-purple-400">
+                  <div className="shrink-0 rounded-lg bg-accent-soft p-2 text-accent-fg">
                     <FileClock className="size-5" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -442,7 +442,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                         variant="default"
                         size="sm"
                         onClick={startProblemCapture}
-                        className="bg-purple-600 text-white hover:bg-purple-500"
+                        className="bg-accent text-fg-on-accent hover:bg-accent-hover"
                       >
                         {t("settings.debug.cardReportAction")} →
                       </Button>
@@ -469,7 +469,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                         <span
                           className={cn(
                             "size-2 rounded-full",
-                            backend?.vaultOpen ? "bg-emerald-500" : "bg-fg-muted",
+                            backend?.vaultOpen ? "bg-success" : "bg-fg-muted",
                           )}
                         />
                         {backend?.vaultOpen
@@ -483,7 +483,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                         <span
                           className={cn(
                             "size-2 rounded-full",
-                            backend?.watcherRunning ? "bg-emerald-500" : "bg-fg-muted",
+                            backend?.watcherRunning ? "bg-success" : "bg-fg-muted",
                           )}
                         />
                         {backend?.watcherRunning
@@ -497,7 +497,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                         <span
                           className={cn(
                             "size-2 rounded-full",
-                            backend?.indexReady ? "bg-emerald-500" : "bg-amber-500",
+                            backend?.indexReady ? "bg-success" : "bg-warning",
                           )}
                         />
                         {backend?.indexReady
@@ -530,7 +530,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                         className={cn(
                           "font-medium",
                           (store.health?.documents.dirty ?? 0) > 0 &&
-                            "font-semibold text-amber-400",
+                            "font-semibold text-warning-fg",
                         )}
                       >
                         {store.health?.documents.dirty ?? 0}

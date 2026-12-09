@@ -87,7 +87,7 @@ export function PanelSettingsView({
                   type="button"
                   aria-label={t("filesPanel.sectionMove", { name: titles[id] })}
                   title={t("filesPanel.sectionMoveHint")}
-                  className={`flex h-6 w-5 shrink-0 touch-none items-center justify-center rounded text-fg-muted hover:text-fg focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring ${
+                  className={`flex h-6 w-5 shrink-0 touch-none items-center justify-center rounded text-fg-muted hover:text-fg focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus ${
                     dragged ? "cursor-grabbing" : "cursor-grab"
                   }`}
                   onPointerDown={(event) => {

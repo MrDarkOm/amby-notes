@@ -14,7 +14,7 @@ const buttonVariants = cva(
       variant: {
         default: "bg-accent text-fg-on-accent hover:bg-accent/90 active:bg-accent/80",
         destructive:
-          "bg-danger text-white hover:bg-danger/90 active:bg-danger/80 focus-visible:ring-danger/20 dark:focus-visible:ring-danger/40 dark:bg-danger/60",
+          "bg-danger text-fg-on-danger hover:bg-danger/90 active:bg-danger/80 focus-visible:ring-danger/20 dark:focus-visible:ring-danger/40 dark:bg-danger/60",
         outline:
           "border bg-surface shadow-xs hover:bg-surface-hover hover:text-fg active:bg-fg/10 dark:bg-line-strong/30 dark:border-line-strong dark:hover:bg-line-strong/50",
         secondary:

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { userColorStyle } from "@/themes/user-color-style"
 import type {
   DatabaseFilterNode,
   DatabasePropertySummary,
@@ -169,7 +170,7 @@ export function GalleryLanesView({
                 style={
                   lane.color
                     ? colorColumns
-                      ? { backgroundColor: `${lane.color}33` }
+                      ? userColorStyle({ backgroundColor: `${lane.color}33` })
                       : undefined
                     : undefined
                 }
@@ -178,7 +179,7 @@ export function GalleryLanesView({
                   <span
                     aria-hidden="true"
                     className="size-2 rounded-full"
-                    style={{ backgroundColor: lane.color }}
+                    style={userColorStyle({ backgroundColor: lane.color })}
                   />
                 )}
                 {label(lane.key, lane.label)}

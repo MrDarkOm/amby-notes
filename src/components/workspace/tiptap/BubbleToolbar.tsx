@@ -472,7 +472,7 @@ export function BubbleToolbar({
                 <button
                   key={label}
                   type="button"
-                  className="flex h-8 min-w-10 items-center justify-center rounded px-2 text-xs font-semibold text-fg hover:bg-surface-hover hover:text-white"
+                  className="flex h-8 min-w-10 items-center justify-center rounded px-2 text-xs font-semibold text-fg hover:bg-surface-hover hover:text-fg"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => setHeading(level)}
                 >
@@ -594,7 +594,7 @@ export function BubbleToolbar({
                   key={action.id}
                   type="button"
                   disabled={aiBusy}
-                  className="flex items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-surface-hover hover:text-white disabled:opacity-50"
+                  className="flex items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-surface-hover hover:text-fg disabled:opacity-50"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => void runAiAction(action)}
                 >

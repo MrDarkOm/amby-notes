@@ -23,7 +23,7 @@ export function RowCheckbox({
       title={label}
       data-no-drag=""
       className={cn(
-        "database-row-checkbox flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-fg-muted/50 text-white outline-hidden focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-focus",
+        "database-row-checkbox flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-fg-muted/50 text-fg-on-accent outline-hidden focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-focus",
         className,
       )}
       onPointerDown={(event) => event.stopPropagation()}

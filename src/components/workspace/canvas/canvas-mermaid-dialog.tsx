@@ -118,7 +118,7 @@ export function CanvasMermaidDialog({
           {/* Diagnostics and preview stats */}
           <div className="flex flex-col gap-1 rounded-md border border-line/60 bg-surface-sunken/30 p-2.5 text-xs">
             {parsed.isValid ? (
-              <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+              <div className="flex items-center gap-2 text-success-fg">
                 <CheckCircle2 className="size-3.5 shrink-0" />
                 <span>
                   {t("canvas.mermaidSyntaxValid")} ·{" "}
@@ -141,10 +141,7 @@ export function CanvasMermaidDialog({
             {parsed.diagnostics
               .filter((d) => d.severity === "warning")
               .map((w, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center gap-2 text-amber-600 dark:text-amber-400 text-[11px]"
-                >
+                <div key={idx} className="flex items-center gap-2 text-warning-fg text-[11px]">
                   <AlertTriangle className="size-3 shrink-0" />
                   <span>{w.message}</span>
                 </div>

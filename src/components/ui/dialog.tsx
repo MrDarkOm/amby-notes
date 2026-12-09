@@ -168,7 +168,7 @@ function DialogOverlay({
   return (
     <MotionDialogOverlay
       data-slot="dialog-overlay"
-      className={cn("fixed inset-0 z-50 bg-black/50", className)}
+      className={cn("fixed inset-0 z-50 bg-backdrop", className)}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={motionTransitions.enter}

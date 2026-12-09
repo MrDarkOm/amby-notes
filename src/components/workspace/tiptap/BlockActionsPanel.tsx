@@ -1,6 +1,7 @@
 "use client"
 
 import { EmojiGlyph } from "@/components/ui/emoji-glyph"
+import { userColorStyle } from "@/themes/user-color-style"
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
@@ -669,7 +670,7 @@ function CalloutContext({
                 className={
                   sw.id === "none" ? "amby-ctx-swatch amby-ctx-swatch--none" : "amby-ctx-swatch"
                 }
-                style={sw.color ? { background: sw.color } : undefined}
+                style={sw.color ? userColorStyle({ background: sw.color }) : undefined}
                 onClick={() => setBg(sw.id)}
               >
                 {sw.id === "none" && <Droplet className="size-3" />}
@@ -691,7 +692,7 @@ function CalloutContext({
                 className={
                   c.color == null ? "amby-ctx-swatch amby-ctx-swatch--none" : "amby-ctx-swatch"
                 }
-                style={c.color ? { background: c.color } : undefined}
+                style={c.color ? userColorStyle({ background: c.color }) : undefined}
                 onClick={() => setTextColor(c.color)}
               >
                 {c.color == null && <Droplet className="size-3" />}

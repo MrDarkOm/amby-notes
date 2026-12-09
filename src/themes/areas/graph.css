@@ -1,6 +1,11 @@
 /* Link graph settings: range sliders with a pill thumb over a filled track. */
 .amby-graph-slider {
   outline: none;
+  background: linear-gradient(
+    to right,
+    var(--color-accent) var(--graph-slider-pct, 0%),
+    var(--color-surface-sunken) var(--graph-slider-pct, 0%)
+  );
 }
 .amby-graph-slider::-webkit-slider-thumb {
   appearance: none;

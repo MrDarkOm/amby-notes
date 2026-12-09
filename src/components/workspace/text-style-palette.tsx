@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { useTheme } from "next-themes"
 import { motion } from "motion/react"
 import { motionTransitions } from "@/lib/motion-config"
+import { userColorStyle } from "@/themes/user-color-style"
 import {
   EDITOR_BACKGROUND_COLORS,
   EDITOR_BACKGROUND_COLOR_PREVIEWS,
@@ -30,7 +31,7 @@ function ColorButton({
       className="size-5 rounded border border-line focus:outline-hidden focus:ring-1 focus:ring-fg/30"
       whileTap={{ scale: 0.94 }}
       transition={motionTransitions.fast}
-      style={{ backgroundColor: color }}
+      style={userColorStyle({ backgroundColor: color })}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => onClick(value)}
     />
