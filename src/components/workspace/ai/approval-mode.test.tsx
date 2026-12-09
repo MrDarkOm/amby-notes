@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import { ApprovalModeButton } from "./approval-mode"
@@ -28,6 +28,21 @@ describe("approval mode button", () => {
     expect(items[0].getAttribute("aria-checked")).toBe("true")
     await act(async () => fireEvent.click(items[1]))
     expect(onChange).toHaveBeenCalledWith("auto")
+  })
+
+  it("selects a mode with arrows and Enter and restores focus", async () => {
+    const onChange = vi.fn()
+    render(<ApprovalModeButton mode="manual" onChange={onChange} />)
+    const trigger = screen.getByRole("button")
+    trigger.focus()
+    await act(async () => fireEvent.click(trigger))
+    const [manual, automatic] = screen.getAllByRole("menuitemradio")
+    expect(document.activeElement).toBe(manual)
+    fireEvent.keyDown(manual, { key: "ArrowDown" })
+    expect(document.activeElement).toBe(automatic)
+    await act(async () => fireEvent.keyDown(automatic, { key: "Enter" }))
+    expect(onChange).toHaveBeenCalledWith("auto")
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 
   it("shows a different icon title for each mode and can be disabled", () => {

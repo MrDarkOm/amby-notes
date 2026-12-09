@@ -47,6 +47,7 @@ export function WorkspaceLayout({
     )
 
   if (isFocusMode) {
+    // The full-window focus mode layer replaces the workspace layout.
     return (
       <div
         className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface"

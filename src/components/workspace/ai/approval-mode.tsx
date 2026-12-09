@@ -3,6 +3,8 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Hand, Shield, ShieldAlert } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { MenuItem, MenuSurface } from "@/components/ui/menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import type { ApprovalMode } from "./use-proposal-store"
@@ -30,24 +32,31 @@ export function ApprovalModeButton({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <Button
+          variant="toolbar"
+          size="icon-compact"
           type="button"
           disabled={disabled}
           title={t(`ai.approval.${mode}.label`)}
           aria-label={t("ai.approval.title")}
           aria-haspopup="menu"
           aria-expanded={open}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-40"
+          className="disabled:opacity-40"
         >
           <ApprovalIcon mode={mode} className="size-3.5" />
-        </button>
+        </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" side="top" sideOffset={6} className="w-64 p-1">
-        <div role="menu" aria-label={t("ai.approval.title")} className="flex flex-col">
+      <PopoverContent
+        align="end"
+        side="top"
+        sideOffset={6}
+        className="w-64 border-0 bg-transparent p-0 shadow-none"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        <MenuSurface aria-label={t("ai.approval.title")} restoreFocus={false}>
           {MODES.map((candidate) => (
-            <button
+            <MenuItem
               key={candidate}
-              type="button"
               role="menuitemradio"
               aria-checked={candidate === mode}
               onClick={() => {
@@ -55,7 +64,7 @@ export function ApprovalModeButton({
                 onChange(candidate)
               }}
               className={cn(
-                "flex items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-surface-hover",
+                "items-start rounded-md text-xs",
                 candidate === mode && "bg-surface-hover/60",
               )}
             >
@@ -64,9 +73,9 @@ export function ApprovalModeButton({
                 <span className="font-medium text-fg">{t(`ai.approval.${candidate}.label`)}</span>
                 <span className="text-fg-muted">{t(`ai.approval.${candidate}.hint`)}</span>
               </span>
-            </button>
+            </MenuItem>
           ))}
-        </div>
+        </MenuSurface>
       </PopoverContent>
     </Popover>
   )

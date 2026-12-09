@@ -4,82 +4,6 @@
   position: fixed;
   z-index: 90;
   width: 264px;
-  padding: 6px;
-  border: 1px solid var(--color-menu-line);
-  border-radius: 10px;
-  background: var(--color-menu-bg);
-  box-shadow: var(--shadow-menu);
-  color: var(--color-menu-fg);
-}
-
-.amby-wikilink-menu-title {
-  overflow: hidden;
-  padding: 6px 28px 6px 8px;
-  color: var(--color-panel-muted);
-  font-size: 0.72rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.amby-wikilink-menu-actions {
-  display: grid;
-  gap: 1px;
-}
-
-.amby-wikilink-menu-actions button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-menu-fg);
-  cursor: pointer;
-  font-size: 0.8rem;
-  text-align: left;
-}
-
-.amby-wikilink-menu-actions button:hover {
-  background: var(--color-menu-hover-bg);
-  color: var(--color-menu-hover-fg);
-}
-
-.amby-wikilink-menu-actions button.is-danger {
-  color: #f87171;
-}
-
-.amby-wikilink-menu-actions button.is-danger:hover {
-  background: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
-}
-
-.amby-wikilink-menu-actions svg,
-.amby-wikilink-menu-close svg {
-  width: 15px;
-  height: 15px;
-}
-
-.amby-wikilink-menu-close {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  display: grid;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  place-items: center;
-  background: transparent;
-  color: var(--color-panel-muted);
-  cursor: pointer;
-}
-
-.amby-wikilink-menu-close:hover {
-  background: var(--color-panel-hover-bg);
-  color: var(--color-menu-hover-fg);
 }
 
 .amby-wikilink-menu-edit {
@@ -116,24 +40,6 @@
 }
 
 .amby-wikilink-menu-edit-actions button {
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--color-menu-fg);
-  cursor: pointer;
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   padding: 5px 7px;
-}
-
-.amby-wikilink-menu-edit-actions button:hover {
-  background: var(--color-menu-hover-bg);
-}
-
-.amby-wikilink-menu-edit-actions button.is-primary {
-  background: var(--color-accent);
-  color: white;
-}
-
-.amby-wikilink-menu-edit-actions button.is-primary:hover {
-  background: var(--color-accent-hover);
 }

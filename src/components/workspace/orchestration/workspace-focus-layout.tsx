@@ -166,6 +166,7 @@ export function WorkspaceFocusLayout({
   const vault = useVaultStore((s) => s.vault) ?? ""
   const activeContributedTab = useTabKind(activeTab?.kind)
   const creativeFailed = useIsModuleFailed("amby.creative")
+  // The full-window focus mode layer hosts the active workspace and its edge panels.
   return (
     <div
       data-help-area="content"

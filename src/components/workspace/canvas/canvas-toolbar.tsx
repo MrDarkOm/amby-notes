@@ -631,6 +631,7 @@ export function CanvasContextMenu({
 
   return (
     <>
+      {/* This click-catcher dismisses the canvas action list without blocking the canvas as a modal. */}
       <div
         className="fixed inset-0 z-20"
         onClick={onClose}
