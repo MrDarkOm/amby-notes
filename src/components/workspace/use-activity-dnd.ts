@@ -78,7 +78,7 @@ export function useActivityDnD({ onDrop, zoneForButton }: UseActivityDnDOptions)
         ghost.style.left = "0"
         ghost.style.top = "0"
         ghost.style.pointerEvents = "none"
-        ghost.style.zIndex = "9999"
+        ghost.style.zIndex = "var(--z-drag)"
         document.body.appendChild(ghost)
         ghostRef.current = ghost
         return ghost

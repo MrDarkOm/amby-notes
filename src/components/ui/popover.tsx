@@ -106,7 +106,7 @@ function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-surface-overlay p-4 text-fg shadow-md outline-hidden",
+          "z-popover w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-surface-overlay p-4 text-fg shadow-2 outline-hidden",
           className,
         )}
         initial={floatingSurfaceInitial}

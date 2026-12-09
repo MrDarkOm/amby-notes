@@ -109,7 +109,7 @@ export function SearchModal({
         style={{ transformOrigin: origin ?? "50% 0" }}
         initial={{ opacity: 0, scale: origin ? 0.06 : 0.96, x: "-50%", y: 0 }}
         transition={motionTransition(spotlightTransition)}
-        className="top-[14%] left-1/2 w-[640px] max-w-[calc(100%-2rem)] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden rounded-2xl border-line bg-surface p-0 shadow-2xl sm:max-w-[640px]"
+        className="top-[14%] left-1/2 w-[640px] max-w-[calc(100%-2rem)] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden rounded-2xl border-line bg-surface p-0 shadow-4 sm:max-w-[640px]"
       >
         <DialogTitle className="sr-only">{t("search.title")}</DialogTitle>
         <SidebarSearch

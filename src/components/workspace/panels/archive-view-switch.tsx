@@ -23,7 +23,7 @@ export function ArchiveViewSwitch({
     <div
       role="group"
       aria-label={t("panels.archive")}
-      className="flex items-center gap-0.5 rounded-lg border border-line/60 bg-surface-sunken/40 p-0.5 shadow-2xs"
+      className="flex items-center gap-0.5 rounded-lg border border-line/60 bg-surface-sunken/40 p-0.5 shadow-1"
     >
       {items.map(({ cloud: target, label, Icon }) => {
         const active = cloud === target
@@ -39,7 +39,7 @@ export function ArchiveViewSwitch({
             className={cn(
               "cursor-pointer select-none",
               active
-                ? "border border-line/80 bg-editor-bg text-fg shadow-xs"
+                ? "border border-line/80 bg-editor-bg text-fg shadow-1"
                 : "hover:bg-surface-hover/40",
             )}
           >

@@ -2,7 +2,7 @@
    while this menu offers the common link-level actions without editing text in place. */
 .amby-wikilink-menu {
   position: fixed;
-  z-index: 90;
+  z-index: var(--z-popover);
   width: 264px;
 }
 

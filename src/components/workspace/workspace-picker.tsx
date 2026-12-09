@@ -56,7 +56,7 @@ export function WorkspacePicker({
       <PopoverContent
         align="start"
         sideOffset={4}
-        className="w-56 border-line bg-surface-overlay p-1 shadow-xl"
+        className="w-56 border-line bg-surface-overlay p-1 shadow-4"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex max-h-56 flex-col overflow-y-auto">

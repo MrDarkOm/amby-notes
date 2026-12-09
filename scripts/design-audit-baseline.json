@@ -17,7 +17,7 @@
     "src/components/ui/context-menu.tsx": {},
     "src/components/ui/dialog-layer.tsx": {},
     "src/components/ui/dialog.tsx": {
-      "zIndexValues": ["z-50"]
+      "zIndexValues": ["z-dialog"]
     },
     "src/components/ui/dropdown-menu.tsx": {},
     "src/components/ui/emoji-glyph.tsx": {},
@@ -31,20 +31,20 @@
       "rawButtons": 1
     },
     "src/components/ui/popover.tsx": {
-      "zIndexValues": ["z-50"]
+      "zIndexValues": ["z-popover"]
     },
     "src/components/ui/primitives.tsx": {
       "rawButtons": 1
     },
     "src/components/ui/scroll-area.tsx": {},
     "src/components/ui/select.tsx": {
-      "zIndexValues": ["z-50"]
+      "zIndexValues": ["z-dropdown"]
     },
     "src/components/ui/switch.tsx": {},
     "src/components/ui/tabs.tsx": {},
     "src/components/ui/tooltip-provider.tsx": {
       "arbitraryFontSizes": 2,
-      "zIndexValues": ["z-100"]
+      "zIndexValues": ["z-tooltip"]
     },
     "src/components/workspace/activity-bar.tsx": {},
     "src/components/workspace/ai-panel.tsx": {
@@ -143,7 +143,7 @@
       "sharedButtons": 1
     },
     "src/components/workspace/database/database-title-header.tsx": {
-      "zIndexValues": ["z-10", "z-50"]
+      "zIndexValues": ["z-10", "z-dropdown"]
     },
     "src/components/workspace/database/database-toolbar-actions.tsx": {
       "sharedButtons": 6
@@ -171,11 +171,11 @@
       "sharedButtons": 1
     },
     "src/components/workspace/database/icon-picker-button.tsx": {
-      "zIndexValues": ["z-300"]
+      "zIndexValues": ["z-dropdown"]
     },
     "src/components/workspace/database/layouts/board-card.tsx": {},
     "src/components/workspace/database/layouts/board-view.tsx": {
-      "zIndexValues": ["z-200"],
+      "zIndexValues": ["z-drag"],
       "sharedButtons": 2
     },
     "src/components/workspace/database/layouts/card-edit-toggle.tsx": {
@@ -192,7 +192,7 @@
       "sharedButtons": 2
     },
     "src/components/workspace/database/layouts/row-drag-ghost.tsx": {
-      "zIndexValues": ["z-100"]
+      "zIndexValues": ["z-drag"]
     },
     "src/components/workspace/database/linked-database.tsx": {},
     "src/components/workspace/database/linked-view-controls.tsx": {
@@ -212,7 +212,7 @@
     },
     "src/components/workspace/database/page-icon.tsx": {},
     "src/components/workspace/database/peek/database-side-peek.tsx": {
-      "zIndexValues": ["z-20", "z-40"],
+      "zIndexValues": ["z-20", "z-sticky"],
       "sharedButtons": 9
     },
     "src/components/workspace/database/peek/peek-properties.tsx": {},
@@ -221,7 +221,7 @@
       "sharedButtons": 2
     },
     "src/components/workspace/database/property-header-menu.tsx": {
-      "zIndexValues": ["z-100"],
+      "zIndexValues": ["z-dropdown"],
       "sharedButtons": 1
     },
     "src/components/workspace/database/property-settings-ui.tsx": {
@@ -252,7 +252,7 @@
       "sharedButtons": 1
     },
     "src/components/workspace/database/row-title-editor.tsx": {
-      "zIndexValues": ["z-200"],
+      "zIndexValues": ["z-popover"],
       "rawButtons": 1,
       "styledRawButtonsOutsideUi": 1
     },
@@ -318,7 +318,7 @@
       "sharedButtons": 2
     },
     "src/components/workspace/folder-view.tsx": {
-      "zIndexValues": ["z-50"],
+      "zIndexValues": ["z-dropdown"],
       "sharedButtons": 3
     },
     "src/components/workspace/graph-tab-view.tsx": {
@@ -376,12 +376,12 @@
     "src/components/workspace/notices/notice-level.tsx": {},
     "src/components/workspace/notices/notice-line.tsx": {},
     "src/components/workspace/notices/notice-toasts-host.tsx": {
-      "zIndexValues": ["z-50"],
+      "zIndexValues": ["z-toast"],
       "sharedButtons": 2
     },
     "src/components/workspace/notices/notices-host.tsx": {},
     "src/components/workspace/notices/notices-stack.tsx": {
-      "zIndexValues": ["z-50"],
+      "zIndexValues": ["z-toast"],
       "sharedButtons": 9
     },
     "src/components/workspace/notices/rename-hint.tsx": {},
@@ -398,10 +398,10 @@
     },
     "src/components/workspace/orchestration/use-workspace-dock.tsx": {},
     "src/components/workspace/orchestration/workspace-focus-layout.tsx": {
-      "zIndexValues": ["z-40", "z-50"]
+      "zIndexValues": ["z-base", "z-sticky"]
     },
     "src/components/workspace/orchestration/workspace-normal-layout.tsx": {
-      "zIndexValues": ["z-0", "z-10", "z-40"]
+      "zIndexValues": ["z-0", "z-10", "z-sticky"]
     },
     "src/components/workspace/orchestration/workspace-overlays.tsx": {},
     "src/components/workspace/page-chrome/page-breadcrumbs.tsx": {
@@ -419,7 +419,7 @@
       "sharedButtons": 1
     },
     "src/components/workspace/pane-tab-bar.tsx": {
-      "zIndexValues": ["z-100", "z-30", "z-40"]
+      "zIndexValues": ["z-30", "z-drag", "z-sticky"]
     },
     "src/components/workspace/panel-definitions.tsx": {},
     "src/components/workspace/panel-host.tsx": {},
@@ -465,7 +465,7 @@
       "sharedButtons": 3
     },
     "src/components/workspace/panels/info-frontmatter-rows.tsx": {
-      "zIndexValues": ["z-50"],
+      "zIndexValues": ["z-popover"],
       "rawButtons": 1,
       "styledRawButtonsOutsideUi": 1,
       "sharedButtons": 4
@@ -505,7 +505,7 @@
       "sharedButtons": 2
     },
     "src/components/workspace/panels/property-editor.tsx": {
-      "zIndexValues": ["z-50"],
+      "zIndexValues": ["z-popover"],
       "sharedButtons": 3
     },
     "src/components/workspace/panels/property-options-editor.tsx": {
@@ -596,7 +596,7 @@
     "src/components/workspace/sketch/sketch-module.tsx": {},
     "src/components/workspace/sketch/sketch-note-embeddable.tsx": {},
     "src/components/workspace/sketch/sketch-objects-toolbar.tsx": {
-      "zIndexValues": ["z-50"],
+      "zIndexValues": ["z-dropdown"],
       "sharedButtons": 4
     },
     "src/components/workspace/source-editor.tsx": {},
@@ -664,7 +664,7 @@
       "sharedButtons": 3
     },
     "src/components/workspace/tiptap/BubbleToolbar.tsx": {
-      "zIndexValues": ["z-50"],
+      "zIndexValues": ["z-popover"],
       "sharedButtons": 2
     },
     "src/components/workspace/tiptap/CalloutView.tsx": {
@@ -686,20 +686,20 @@
       "sharedButtons": 1
     },
     "src/components/workspace/tiptap/ImageToolbar.tsx": {
-      "zIndexValues": ["z-50"]
+      "zIndexValues": ["z-popover"]
     },
     "src/components/workspace/tiptap/InlineSuggestPanel.tsx": {
-      "zIndexValues": ["z-85"],
+      "zIndexValues": ["z-popover"],
       "sharedButtons": 1
     },
     "src/components/workspace/tiptap/TableControls.tsx": {
-      "zIndexValues": ["z-40"],
+      "zIndexValues": ["z-sticky"],
       "rawButtons": 2,
       "styledRawButtonsOutsideUi": 2,
       "sharedButtons": 3
     },
     "src/components/workspace/tiptap/TiptapEditor.tsx": {
-      "zIndexValues": ["z-85"],
+      "zIndexValues": ["z-popover"],
       "sharedButtons": 1
     },
     "src/components/workspace/tiptap/WikiLinkContextMenu.tsx": {
@@ -732,7 +732,7 @@
     },
     "src/components/workspace/tree/tree-scrollbar.tsx": {},
     "src/components/workspace/vault/empty-state-header.tsx": {
-      "zIndexValues": ["z-50"]
+      "zIndexValues": ["z-dropdown"]
     },
     "src/components/workspace/vault/start-screen.tsx": {},
     "src/components/workspace/vault/vault-manager.tsx": {
@@ -744,14 +744,14 @@
       "sharedButtons": 8
     },
     "src/components/workspace/workspace-layout.tsx": {
-      "zIndexValues": ["z-50"]
+      "zIndexValues": ["z-base"]
     },
     "src/components/workspace/workspace-orchestration.tsx": {},
     "src/components/workspace/workspace-picker.tsx": {
       "sharedButtons": 3
     },
     "src/components/workspace/workspace-shell.tsx": {
-      "zIndexValues": ["z-50"],
+      "zIndexValues": ["z-toast"],
       "sharedButtons": 1
     },
     "src/components/workspace/workspace.tsx": {},
@@ -764,18 +764,18 @@
     "src/themes/areas/code-and-math.css": {},
     "src/themes/areas/database.css": {
       "customPropertyColors": 1,
-      "declarationColors": 6,
+      "declarationColors": 4,
       "boxShadows": 8
     },
     "src/themes/areas/debug.css": {
       "declarationColors": 14
     },
     "src/themes/areas/editor-blocks.css": {
-      "declarationColors": 14,
+      "declarationColors": 12,
       "boxShadows": 7
     },
     "src/themes/areas/editor-media.css": {
-      "declarationColors": 4,
+      "declarationColors": 3,
       "boxShadows": 8
     },
     "src/themes/areas/editor-menus.css": {
@@ -791,11 +791,11 @@
       "boxShadows": 1
     },
     "src/themes/areas/graph.css": {
-      "declarationColors": 6,
+      "declarationColors": 4,
       "boxShadows": 3
     },
     "src/themes/areas/help.css": {
-      "declarationColors": 6,
+      "declarationColors": 1,
       "boxShadows": 7
     },
     "src/themes/areas/history.css": {},
@@ -808,7 +808,6 @@
       "boxShadows": 2
     },
     "src/themes/areas/sketch.css": {
-      "declarationColors": 7,
       "boxShadows": 4
     },
     "src/themes/areas/startup.css": {},
@@ -818,7 +817,7 @@
     },
     "src/themes/areas/sync.css": {},
     "src/themes/areas/window-chrome.css": {
-      "declarationColors": 16,
+      "declarationColors": 15,
       "boxShadows": 15
     },
     "src/themes/base/reset.css": {
@@ -830,7 +829,6 @@
       "boxShadows": 3
     },
     "src/themes/components/overlays.css": {
-      "declarationColors": 2,
       "boxShadows": 2
     },
     "src/themes/components/primitives.css": {
@@ -856,25 +854,29 @@
     "inlineStyleColors": 0,
     "arbitraryFontSizes": 7,
     "arbitraryZIndices": 0,
+    "rawShadows": 0,
+    "rawZIndices": 0,
     "zIndexValues": [
       "-z-10",
       "z-0",
       "z-10",
-      "z-100",
       "z-20",
-      "z-200",
       "z-30",
-      "z-300",
-      "z-40",
-      "z-50",
-      "z-85"
+      "z-base",
+      "z-dialog",
+      "z-drag",
+      "z-dropdown",
+      "z-popover",
+      "z-sticky",
+      "z-toast",
+      "z-tooltip"
     ],
     "rawButtons": 47,
     "styledRawButtonsOutsideUi": 41,
     "sharedButtons": 479,
     "menuRolesOutsideUi": 0,
     "customPropertyColors": 174,
-    "declarationColors": 98,
+    "declarationColors": 76,
     "boxShadows": 66
   }
 }

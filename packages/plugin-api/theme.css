@@ -51,17 +51,14 @@
   --radius-xl: 0.75rem;
   --radius-2xl: 1rem;
 
-  /* ── Elevation shadows (Stage 3 re-declares active scale; Stage 6 moves to --shadow-1..4) */
-  --shadow-2xs: 0 1px rgb(0 0 0 / 0.05);
-  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  /* ── Elevation scale: 1 hairline, 2 menus/cards, 3 popovers/panels, 4 dialogs ── */
+  --shadow-1: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-2: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-3: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-4: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --shadow-editor-surface: 0 1px 2px rgba(20, 22, 28, 0.07), 0 5px 14px rgba(20, 22, 28, 0.045);
   --shadow-panel: 0 1px 2px rgba(20, 22, 28, 0.065), 0 4px 12px rgba(20, 22, 28, 0.04);
-  --shadow-menu: 0 10px 24px rgba(20, 22, 28, 0.12), 0 2px 6px rgba(20, 22, 28, 0.05);
+  --shadow-menu: var(--shadow-3);
   --shadow-drop-indicator: color-mix(in srgb, var(--color-accent) 55%, transparent);
   --shadow-sidebar-overlay-left:
     0 1px 2px rgba(15, 23, 42, 0.05), 8px 12px 28px -6px rgba(15, 23, 42, 0.14),
@@ -248,4 +245,18 @@
 
   --color-scrollbar-thumb: #c7cdd6;
   --color-scrollbar-thumb-hover: #aeb6c2;
+}
+
+/* ── Stacking layers (app-level surfaces). Local ordering inside one positioned
+   parent keeps the small numeric z-0..z-30 utilities; see docs/design-tokens.md.
+   The z-{layer} utilities live in z-layers.css (a theme(reference) import allows only @theme). */
+@theme static {
+  --z-base: 0;
+  --z-sticky: 40;
+  --z-dialog: 50;
+  --z-popover: 60;
+  --z-dropdown: 70;
+  --z-toast: 80;
+  --z-tooltip: 90;
+  --z-drag: 100;
 }

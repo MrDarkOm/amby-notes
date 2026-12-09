@@ -168,7 +168,7 @@ export function DatabaseToolbarActions({
               <div className="ml-2 inline-flex items-stretch">
                 <Button
                   size="sm"
-                  className="h-8 rounded-l-md rounded-r-none bg-accent px-3 text-xs text-fg-on-accent shadow-xs hover:bg-accent/90"
+                  className="h-8 rounded-l-md rounded-r-none bg-accent px-3 text-xs text-fg-on-accent shadow-1 hover:bg-accent/90"
                   disabled={isDatabaseLocked || vaultGeneration === null}
                   onClick={() => openRowDialog({ kind: "default" })}
                 >
@@ -179,7 +179,7 @@ export function DatabaseToolbarActions({
                   <DropdownMenuTrigger asChild>
                     <Button
                       size="icon-sm"
-                      className="h-8 w-8 rounded-l-none rounded-r-md border-l border-fg-on-accent/25 bg-accent text-fg-on-accent shadow-xs hover:bg-accent/90"
+                      className="h-8 w-8 rounded-l-none rounded-r-md border-l border-fg-on-accent/25 bg-accent text-fg-on-accent shadow-1 hover:bg-accent/90"
                       disabled={isDatabaseLocked || vaultGeneration === null}
                       aria-label={t("databaseWorkspace.chooseTemplate")}
                       title={t("databaseWorkspace.chooseTemplate")}

@@ -59,11 +59,11 @@ export function BoardCard({
       lift={!editing}
       enterIndex={enterIndex}
       className={cn(
-        "relative w-full rounded-xl border bg-surface-raised px-3 py-2.5 text-left text-xs shadow-xs aria-disabled:opacity-60",
+        "relative w-full rounded-xl border bg-surface-raised px-3 py-2.5 text-left text-xs shadow-1 aria-disabled:opacity-60",
         // A card that can be dragged has no selectable text; its inputs (edit mode) keep theirs.
         editing
           ? "cursor-default border-accent/40 ring-2 ring-accent/20"
-          : "cursor-grab select-none border-line/60 hover:border-line hover:shadow-md",
+          : "cursor-grab select-none border-line/60 hover:border-line hover:shadow-2",
         dragging && "opacity-35",
       )}
       disabled={pending}

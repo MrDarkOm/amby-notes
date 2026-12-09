@@ -7,6 +7,8 @@ export function auditTsx(
   inlineStyleColors: number
   arbitraryFontSizes: number
   arbitraryZIndices: number
+  rawShadows: number
+  rawZIndices: number
   zIndexValues: string[]
   rawButtons: number
   styledRawButtonsOutsideUi: number

@@ -125,7 +125,7 @@ export function FindBar({ editor, initialQuery, request, onClose }: FindBarProps
     >
       <div
         role="search"
-        className="amby-find-bar pointer-events-auto flex h-9 items-center gap-1 rounded-lg border border-line bg-surface-overlay px-2 text-fg shadow-lg"
+        className="amby-find-bar pointer-events-auto flex h-9 items-center gap-1 rounded-lg border border-line bg-surface-overlay px-2 text-fg shadow-3"
         onKeyDown={(event) => {
           if (event.key === "Escape" && !event.defaultPrevented) {
             event.preventDefault()

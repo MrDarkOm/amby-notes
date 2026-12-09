@@ -119,6 +119,7 @@ export async function buildTailwindUtilities({ pluginId, content, themeCss }) {
     '@import "tailwindcss/theme.css" theme(reference);',
     '@import "./theme.css" theme(reference);',
     `@import "tailwindcss/utilities.css" layer(${layer}) source(none);`,
+    '@import "./z-layers.css";',
     referenceTheme(themeCss),
     ...sources,
   ].join("\n")

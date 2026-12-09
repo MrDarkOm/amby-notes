@@ -440,7 +440,7 @@ function StackBody({ port }: { port: SyncPort }) {
       aria-label={t("notices.centre.title")}
       tabIndex={-1}
       style={anchor}
-      className="fixed z-50 flex w-[min(22rem,calc(100vw-5rem))] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface-overlay p-2.5 text-fg shadow-lg outline-hidden"
+      className="fixed z-toast flex w-[min(22rem,calc(100vw-5rem))] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface-overlay p-2.5 text-fg shadow-3 outline-hidden"
     >
       {centre.decision.length > 0 && (
         <section data-testid="notices-section-decision" className="space-y-2">

@@ -163,7 +163,7 @@ export function ModelPicker({
         alignOffset={menu?.alignOffset ?? 0}
         style={menu?.width && menu.width > 0 ? { width: menu.width } : undefined}
         className={cn(
-          "flex h-60 max-h-[min(15rem,var(--radix-popover-content-available-height))] gap-0 rounded-xl p-0 shadow-md",
+          "flex h-60 max-h-[min(15rem,var(--radix-popover-content-available-height))] gap-0 rounded-xl p-0 shadow-2",
           menu ? "w-(--radix-popover-trigger-width) max-w-none" : "w-auto max-w-[min(22rem,90vw)]",
         )}
         onOpenAutoFocus={(event) => {

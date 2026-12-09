@@ -205,7 +205,7 @@ function DialogContent({
       <MotionDialogContent
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-surface p-6 shadow-lg sm:max-w-lg",
+          "fixed top-[50%] left-[50%] z-dialog grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-surface p-6 shadow-3 sm:max-w-lg",
           className,
         )}
         initial={{ opacity: 0, scale: 0.95, x: "-50%", y: verticalOffset }}

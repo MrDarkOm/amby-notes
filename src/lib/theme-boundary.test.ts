@@ -81,7 +81,6 @@ const ALLOWED_THEME_CSS_COLOR_DECLS = new Set([
   "src/themes/areas/editor-blocks.css :: background: rgba(239, 68, 68, 0.12)",
   "src/themes/areas/editor-blocks.css :: background: rgba(168, 85, 247, 0.14)",
   "src/themes/areas/editor-blocks.css :: background: rgba(113, 113, 122, 0.18)",
-  "src/themes/areas/editor-blocks.css :: box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18), 0 3px 10px rgba(15, 23, 42, 0.1)",
 
   // OS window chrome (macOS traffic lights + Windows close button + tab bevels)
   "src/themes/areas/settings.css :: border: 1px solid rgb(0 0 0 / 10%)",
@@ -100,40 +99,28 @@ const ALLOWED_THEME_CSS_COLOR_DECLS = new Set([
   "src/themes/areas/window-chrome.css :: box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.34)",
   "src/themes/areas/window-chrome.css :: box-shadow: inset 0 1px 2px rgb(0 0 0 / 38%), inset 0 0 0 1px rgb(255 255 255 / 6%)",
   "src/themes/areas/window-chrome.css :: box-shadow: inset 0 0 0 2px rgba(56, 189, 248, 0.5)",
-  "src/themes/areas/window-chrome.css :: box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55)",
 
   // Database selection accent + shadows (Stage 6 consolidation)
   "src/themes/areas/database.css :: --database-row-bg: color-mix(in srgb, var(--color-editor-bg) 90%, #2383e2 10%)",
   "src/themes/areas/database.css :: border-color: #2383e2",
   "src/themes/areas/database.css :: background-color: #2383e2",
-  "src/themes/areas/database.css :: box-shadow: 0 6px 20px hsl(0 0% 0% / 0.18)",
-  "src/themes/areas/database.css :: box-shadow: 0 8px 24px hsl(0 0% 0% / 0.22)",
   "src/themes/areas/database.css :: box-shadow: 6px 0 8px -6px hsl(0 0% 0% / 0.22)",
   "src/themes/areas/database.css :: box-shadow: -6px 0 18px rgba(0, 0, 0, 0.18)",
 
   // Graph slider thumb & node-kind categorical fills
   "src/themes/areas/graph.css :: background: #fff",
-  "src/themes/areas/graph.css :: box-shadow: 0 1px 3px rgb(0 0 0 / 0.25)",
   "src/themes/areas/graph.css :: fill: #10b981",
   "src/themes/areas/graph.css :: fill: #f59e0b",
 
   // Elevation shadows, scrims, and area status colours deferred to Stage 6
-  "src/themes/components/overlays.css :: box-shadow: 0 16px 40px rgb(0 0 0 / 0.24), 0 3px 10px rgb(0 0 0 / 0.15)",
   "src/themes/areas/editor.css :: box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset",
   "src/themes/areas/editor-media.css :: box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-surface) 30%, transparent), 0 1px 4px rgba(0, 0, 0, 0.25)",
   "src/themes/areas/editor-media.css :: box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-surface) 40%, transparent), 0 1px 6px rgba(0, 0, 0, 0.35)",
-  "src/themes/areas/editor-media.css :: box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2)",
   "src/themes/areas/editor-menus.css :: color: #f87171",
   "src/themes/areas/editor-menus.css :: background: rgba(239, 68, 68, 0.12)",
   "src/themes/areas/editor-menus.css :: color: #ef4444",
   "src/themes/areas/editor-menus.css :: color: #fafafa",
   "src/themes/areas/help.css :: fill: hsl(224 24% 8% / 0.48)",
-  "src/themes/areas/help.css :: box-shadow: 0 6px 24px hsl(224 24% 8% / 0.1)",
-  "src/themes/areas/help.css :: box-shadow: 0 24px 80px hsl(224 24% 8% / 0.24)",
-  "src/themes/areas/help.css :: box-shadow: 0 1px 4px hsl(224 24% 8% / 0.08)",
-  "src/themes/areas/help.css :: box-shadow: 0 2px 8px hsl(224 24% 8% / 0.1)",
-  "src/themes/areas/sketch.css :: box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
-  "src/themes/areas/sketch.css :: box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15)",
   "src/themes/areas/debug.css :: border-color: hsl(142 55% 42% / 0.35)",
   "src/themes/areas/debug.css :: background: hsl(142 55% 42% / 0.06)",
   "src/themes/areas/debug.css :: border-color: hsl(142 55% 42% / 0.5)",
@@ -201,6 +188,15 @@ function collectInlineStyleColorViolations(
 describe("theme boundary", () => {
   it("keeps menu roles in the shared kit and ratchets styled buttons and arbitrary font sizes by file", () => {
     expect(designRegressions(runAudit().files, designAuditBaseline.files)).toEqual([])
+  })
+
+  it("keeps elevation on shadow-1..4 and app-level stacking on the named z layers", () => {
+    const offenders = Object.entries(runAudit().files).flatMap(([file, counts]) =>
+      counts.rawShadows || counts.rawZIndices
+        ? [`${file}: shadows ${counts.rawShadows ?? 0}, z ${counts.rawZIndices ?? 0}`]
+        : [],
+    )
+    expect(offenders).toEqual([])
   })
 
   it("keeps static color literals out of components", () => {

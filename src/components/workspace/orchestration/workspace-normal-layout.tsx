@@ -308,13 +308,13 @@ export function WorkspaceNormalLayout({
             <>
               {!leftPanel.mounted && (
                 <div
-                  className="fixed bottom-0 left-0 top-11 z-40 w-1"
+                  className="fixed bottom-0 left-0 top-11 z-sticky w-1"
                   onMouseEnter={() => setSidebarHover("left", true)}
                 />
               )}
               {leftPanel.mounted && (
                 <motion.div
-                  className="amby-sidebar-overlay amby-sidebar-overlay--left fixed bottom-0 left-0 top-11 z-40 pb-2"
+                  className="amby-sidebar-overlay amby-sidebar-overlay--left fixed bottom-0 left-0 top-11 z-sticky pb-2"
                   data-open={isLeftSidebarVisible ? "true" : "false"}
                   style={{
                     width: "calc(var(--amby-left-panel-width, 300px) + var(--amby-dock-width))",
@@ -450,13 +450,13 @@ export function WorkspaceNormalLayout({
           <>
             {!rightPanel.mounted && (
               <div
-                className="fixed bottom-0 right-0 top-11 z-40 w-1"
+                className="fixed bottom-0 right-0 top-11 z-sticky w-1"
                 onMouseEnter={() => setSidebarHover("right", true)}
               />
             )}
             {rightPanel.mounted && (
               <motion.div
-                className="amby-sidebar-overlay amby-sidebar-overlay--right fixed bottom-0 right-0 top-11 z-40 pb-2"
+                className="amby-sidebar-overlay amby-sidebar-overlay--right fixed bottom-0 right-0 top-11 z-sticky pb-2"
                 data-open={isRightSidebarVisible ? "true" : "false"}
                 style={{
                   width: "calc(var(--amby-right-panel-width, 300px) + var(--amby-dock-width))",
@@ -575,7 +575,7 @@ function PinnedSidePanel({
         }}
         {...hover}
         className={cn(
-          "fixed bottom-0 top-11 z-40 max-w-[calc(100vw-2.5rem)]",
+          "fixed bottom-0 top-11 z-sticky max-w-[calc(100vw-2.5rem)]",
           side === "left"
             ? "amby-sidebar-overlay--compact-left left-(--amby-dock-width)"
             : "amby-sidebar-overlay--compact-right right-(--amby-dock-width)",

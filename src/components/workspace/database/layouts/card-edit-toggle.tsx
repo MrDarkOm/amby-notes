@@ -34,7 +34,7 @@ export function CardEditToggle({ editing, active, onToggle }: CardEditToggleProp
       whileTap={{ scale: 0.88 }}
       transition={motionTransitions.fast}
       className={cn(
-        "absolute right-1.5 top-1.5 z-10 border border-line/60 bg-surface-raised/95 shadow-xs focus-visible:ring-focus",
+        "absolute right-1.5 top-1.5 z-10 border border-line/60 bg-surface-raised/95 shadow-1 focus-visible:ring-focus",
         editing && "border-accent/40 text-accent",
       )}
       onClick={(event) => {

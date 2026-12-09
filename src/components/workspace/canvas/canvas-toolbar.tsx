@@ -146,7 +146,7 @@ export function CanvasObjectsToolbar({
   const { t } = useTranslation()
 
   return (
-    <div className="absolute bottom-2 left-4 z-10 flex items-center gap-1 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
+    <div className="absolute bottom-2 left-4 z-10 flex items-center gap-1 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
       {/* Group 1: Cursor, Hand, Brush */}
       <ToolbarButton
         title={t("canvas.modeSelect")}
@@ -239,7 +239,7 @@ export function CanvasAreaControls({
   return (
     <div className="absolute bottom-3 right-3 z-10 flex items-center select-none">
       {/* Consolidated Area Controls Block */}
-      <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
+      <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
         <ToolbarButton title={t("canvas.zoomOut")} onClick={onZoomOut}>
           <ZoomOut className="size-3.5" />
         </ToolbarButton>
@@ -302,7 +302,7 @@ export function CanvasAreaControls({
               align="end"
               sideOffset={13}
               alignOffset={-5}
-              className="w-56 rounded-xl border border-line/80 bg-surface-overlay/95 p-2.5 text-fg shadow-lg backdrop-blur-md"
+              className="w-56 rounded-xl border border-line/80 bg-surface-overlay/95 p-2.5 text-fg shadow-3 backdrop-blur-md"
             >
               <div className="flex flex-col gap-2">
                 <span className="text-xs font-semibold text-fg">{t("canvas.settings")}</span>
@@ -331,7 +331,7 @@ export function CanvasAreaControls({
                       className={cn(
                         "rounded-lg border",
                         bgVariant === BackgroundVariant.Dots
-                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          ? "border-accent bg-accent text-fg-on-accent shadow-1 font-semibold"
                           : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
                         "w-auto",
                       )}
@@ -357,7 +357,7 @@ export function CanvasAreaControls({
                       className={cn(
                         "rounded-lg border",
                         bgVariant === BackgroundVariant.Lines
-                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          ? "border-accent bg-accent text-fg-on-accent shadow-1 font-semibold"
                           : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
                         "w-auto",
                       )}
@@ -383,7 +383,7 @@ export function CanvasAreaControls({
                       className={cn(
                         "rounded-lg border",
                         bgVariant === BackgroundVariant.Cross
-                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          ? "border-accent bg-accent text-fg-on-accent shadow-1 font-semibold"
                           : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
                         "w-auto",
                       )}
@@ -411,7 +411,7 @@ export function CanvasAreaControls({
                       className={cn(
                         "rounded-lg border",
                         bgVariant === "none"
-                          ? "border-accent bg-accent text-fg-on-accent shadow-xs font-semibold"
+                          ? "border-accent bg-accent text-fg-on-accent shadow-1 font-semibold"
                           : "border-line/60 text-fg-muted hover:border-line hover:bg-surface-hover hover:text-fg",
                         "w-auto",
                       )}
@@ -478,7 +478,7 @@ export function CanvasSelectionBar({
   if (selectedNodeCount === 0 && selectedEdgeCount === 0) return null
 
   return (
-    <div className="absolute bottom-14 left-4 z-20 flex items-center gap-1.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1.5 shadow-xl backdrop-blur-md">
+    <div className="absolute bottom-14 left-4 z-20 flex items-center gap-1.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1.5 shadow-4 backdrop-blur-md">
       {/* Node selection tools */}
       {selectedNodeCount > 0 ? (
         <>
@@ -660,7 +660,7 @@ export function CanvasContextMenu({
         }}
       />
       <div
-        className="fixed z-30 min-w-[190px] overflow-hidden rounded-xl border border-line bg-surface-raised py-1 shadow-xl backdrop-blur-md"
+        className="fixed z-30 min-w-[190px] overflow-hidden rounded-xl border border-line bg-surface-raised py-1 shadow-4 backdrop-blur-md"
         style={{ left: menu.x, top: menu.y }}
       >
         {menu.kind === "pane" ? (

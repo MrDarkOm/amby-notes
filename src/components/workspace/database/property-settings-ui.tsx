@@ -54,9 +54,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(option.id)}
           className={cn(
             "block min-w-0 flex-1 truncate px-2 py-1 text-xs font-normal focus-visible:ring-focus",
-            value === option.id
-              ? "bg-surface font-medium shadow-xs"
-              : "text-fg-muted hover:text-fg",
+            value === option.id ? "bg-surface font-medium shadow-1" : "text-fg-muted hover:text-fg",
           )}
         >
           {option.label}

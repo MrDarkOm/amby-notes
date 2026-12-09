@@ -38,7 +38,7 @@ export function DatabaseFloatingToolbar({
 
   return (
     <div className="pointer-events-none absolute bottom-3 right-3 z-10 select-none max-w-[calc(100%-1.5rem)]">
-      <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
         {/* Statistics: Row count & Property count */}
         <div className="flex items-center px-1.5 text-2xs text-fg-muted select-none">
           <span>{t("databaseWorkspace.rowsCount", { count: rowCount })}</span>
@@ -98,7 +98,7 @@ export function DatabaseFloatingToolbar({
               align="end"
               sideOffset={13}
               alignOffset={-5}
-              className="w-64 rounded-xl border border-line/80 bg-surface-overlay/95 p-3 text-fg shadow-lg backdrop-blur-md"
+              className="w-64 rounded-xl border border-line/80 bg-surface-overlay/95 p-3 text-fg shadow-3 backdrop-blur-md"
             >
               <div className="flex flex-col gap-3">
                 <span className="text-xs font-semibold text-fg">{t("common.settings")}</span>
@@ -118,7 +118,7 @@ export function DatabaseFloatingToolbar({
                         className={cn(
                           "min-w-0 py-1 text-center text-xs whitespace-normal",
                           contentWidth === width
-                            ? "bg-accent text-fg-on-accent font-semibold shadow-xs"
+                            ? "bg-accent text-fg-on-accent font-semibold shadow-1"
                             : "text-fg-muted hover:bg-surface-hover/50 hover:text-fg",
                         )}
                       >

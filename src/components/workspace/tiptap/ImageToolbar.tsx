@@ -146,7 +146,7 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
     <div
       ref={toolbarRef}
       data-image-toolbar
-      className="amby-floating-menu fixed z-50 flex items-center gap-1 rounded-md border border-line bg-surface-overlay p-1 shadow-xl backdrop-blur-sm"
+      className="amby-floating-menu fixed z-popover flex items-center gap-1 rounded-md border border-line bg-surface-overlay p-1 shadow-4 backdrop-blur-sm"
       style={{ left: resolvedLeft, top, visibility: hidden ? "hidden" : undefined }}
       onMouseDown={(event) => {
         // Keep the editor focused when a button is pressed; the caption field takes the focus.
@@ -224,7 +224,7 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
       </ToolbarButton>
 
       {panel && (
-        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-xl">
+        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-4">
           {panel === "caption" && (
             <div className="flex w-72 flex-col gap-1 p-1">
               <input

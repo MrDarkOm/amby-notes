@@ -36,7 +36,7 @@ export function ToolbarButton({
       {...props}
       className={cn(
         "rounded-lg select-none",
-        active ? "shadow-2xs" : "text-fg",
+        active ? "shadow-1" : "text-fg",
         disabled &&
           "disabled:pointer-events-auto disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent",
         className,

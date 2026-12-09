@@ -131,7 +131,7 @@ export function RelationPickerPopover({
       trigger={trigger || children}
       align={align}
       popoverClassName={cn(
-        "w-80 p-0 shadow-lg border border-line bg-surface-overlay text-fg rounded-lg overflow-hidden flex flex-col max-h-[380px]",
+        "w-80 p-0 shadow-3 border border-line bg-surface-overlay text-fg rounded-lg overflow-hidden flex flex-col max-h-[380px]",
         className,
       )}
       inlineClassName="p-0"

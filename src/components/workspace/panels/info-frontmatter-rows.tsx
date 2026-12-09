@@ -110,7 +110,7 @@ function OptionValue({
         side="bottom"
         sideOffset={4}
         collisionPadding={16}
-        className="z-50 w-auto rounded-xl border border-line bg-surface-overlay p-2 text-fg shadow-lg"
+        className="z-popover w-auto rounded-xl border border-line bg-surface-overlay p-2 text-fg shadow-3"
       >
         <OptionPicker
           options={parsed.options}
@@ -522,10 +522,10 @@ export function FrontmatterPropertyRow({
             sideOffset={4}
             collisionPadding={16}
             className={cn(
-              "z-50",
+              "z-popover",
               showEmojiPicker
                 ? "w-auto border-0 bg-transparent p-0 shadow-none"
-                : "w-64 rounded-xl border border-line bg-surface-overlay p-2 text-fg shadow-lg",
+                : "w-64 rounded-xl border border-line bg-surface-overlay p-2 text-fg shadow-3",
             )}
             onKeyDown={(event) => {
               if (event.key === "Escape" && showEmojiPicker) {

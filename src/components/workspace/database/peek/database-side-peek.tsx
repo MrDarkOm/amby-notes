@@ -279,8 +279,8 @@ export function DatabaseSidePeek({
       }
       className={
         variant === "center"
-          ? "amby-peek-center flex h-[88vh] w-[min(58rem,92vw)] flex-col overflow-hidden rounded-2xl border border-line/75 bg-editor-bg shadow-2xl"
-          : "amby-peek-side absolute inset-y-0 right-0 z-40 flex max-w-full flex-col overflow-hidden border-l border-line/75 bg-editor-bg"
+          ? "amby-peek-center flex h-[88vh] w-[min(58rem,92vw)] flex-col overflow-hidden rounded-2xl border border-line/75 bg-editor-bg shadow-4"
+          : "amby-peek-side absolute inset-y-0 right-0 z-sticky flex max-w-full flex-col overflow-hidden border-l border-line/75 bg-editor-bg"
       }
     >
       {variant === "side" && (

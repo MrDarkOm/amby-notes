@@ -321,7 +321,7 @@ export function AttachMenu({
         onOpenAutoFocus={(event) => event.preventDefault()}
         className={cn(
           "max-w-none rounded-xl",
-          view === "menu" ? "border-0 bg-transparent p-0 shadow-none" : "p-1.5 shadow-md",
+          view === "menu" ? "border-0 bg-transparent p-0 shadow-none" : "p-1.5 shadow-2",
           !box && "w-72",
         )}
       >

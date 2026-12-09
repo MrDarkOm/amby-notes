@@ -185,7 +185,7 @@ export function AmbySelect({
       <PopoverContent
         align="start"
         sideOffset={4}
-        className={cn("w-auto max-w-[min(24rem,90vw)] rounded-xl p-1 shadow-md", listClassName)}
+        className={cn("w-auto max-w-[min(24rem,90vw)] rounded-xl p-1 shadow-2", listClassName)}
         style={{
           minWidth: "max(var(--radix-popover-trigger-width), 9rem)",
           ...(listWidth ? { width: listWidth } : null),

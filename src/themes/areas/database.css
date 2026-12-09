@@ -20,11 +20,11 @@
   position: relative;
   z-index: 5;
   background-color: var(--color-editor-bg);
-  box-shadow: 0 6px 20px hsl(0 0% 0% / 0.18);
+  box-shadow: var(--shadow-3);
 }
 
 .database-row-drag-ghost {
-  box-shadow: 0 8px 24px hsl(0 0% 0% / 0.22);
+  box-shadow: var(--shadow-3);
 }
 
 /* Rows ticked with the checkbox in the gutter. Sticky cells read the same colour, so a frozen

@@ -36,7 +36,7 @@
 .sync-auth-tabs > button[aria-pressed="true"] {
   background: var(--color-surface);
   color: var(--color-fg);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-fg) 7%, transparent);
+  box-shadow: var(--shadow-1);
 }
 .sync-auth-tabs > button:focus-visible,
 .sync-auth-link:focus-visible {

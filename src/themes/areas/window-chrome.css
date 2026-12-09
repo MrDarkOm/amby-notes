@@ -213,7 +213,7 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   background: var(--color-activity-ghost-bg);
   border: 1px solid var(--color-activity-ghost-line);
   border-radius: 6px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--shadow-3);
   padding: 4px;
   will-change: transform;
 }

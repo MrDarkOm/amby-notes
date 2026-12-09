@@ -54,7 +54,7 @@ export function CanvasMermaidDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl border-line bg-surface p-6 text-fg shadow-2xl">
+      <DialogContent className="max-w-xl border-line bg-surface p-6 text-fg shadow-4">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Workflow className="size-5 text-accent" />

@@ -181,7 +181,7 @@ export function BoardView({
         createPortal(
           <motion.div
             aria-hidden="true"
-            className="pointer-events-none fixed left-0 top-0 z-200 rounded-xl border border-accent/50 bg-surface-raised px-3 py-2.5 text-xs shadow-2xl"
+            className="pointer-events-none fixed left-0 top-0 z-drag rounded-xl border border-accent/50 bg-surface-raised px-3 py-2.5 text-xs shadow-4"
             initial={{ scale: 1, rotate: 0 }}
             animate={{ scale: 1.04, rotate: 2 }}
             transition={motionTransition(cardSpring)}

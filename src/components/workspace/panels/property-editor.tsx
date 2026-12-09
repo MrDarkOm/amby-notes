@@ -172,7 +172,7 @@ export function PropertyEditor({
               side="bottom"
               sideOffset={4}
               collisionPadding={16}
-              className="z-50 w-auto p-2 border-line bg-surface-overlay text-fg shadow-lg rounded-xl"
+              className="z-popover w-auto p-2 border-line bg-surface-overlay text-fg shadow-3 rounded-xl"
               onCloseAutoFocus={(event) => event.preventDefault()}
             >
               <EmojiPickerPanel

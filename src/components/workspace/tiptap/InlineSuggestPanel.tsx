@@ -42,7 +42,7 @@ export function InlineSuggestPanel({ editor }: { editor: Editor }) {
     <div
       role="listbox"
       data-inline-suggest={state.kind ?? undefined}
-      className="fixed z-85 flex flex-col rounded-lg border border-line bg-surface-overlay p-1 text-fg shadow-lg"
+      className="fixed z-popover flex flex-col rounded-lg border border-line bg-surface-overlay p-1 text-fg shadow-3"
       style={{ left, top: Math.max(8, top), width: PANEL_WIDTH }}
       // The editor keeps the focus and the selection while the list is used.
       onMouseDown={(event) => event.preventDefault()}

@@ -2,7 +2,7 @@
 .amby-image-drag-preview {
   position: fixed;
   inset: 0 auto auto 0;
-  z-index: 10000;
+  z-index: var(--z-drag);
   pointer-events: none;
   will-change: transform;
 }
@@ -10,9 +10,7 @@
   display: block;
   max-width: none;
   border-radius: 8px;
-  box-shadow:
-    0 16px 40px rgb(0 0 0 / 0.24),
-    0 3px 10px rgb(0 0 0 / 0.15);
+  box-shadow: var(--shadow-4);
   transform-origin: top left;
 }
 .amby-image-drag-source {
@@ -70,14 +68,14 @@
 
 .amby-note-page-drag-preview {
   position: fixed;
-  z-index: 60;
+  z-index: var(--z-drag);
   display: flex;
   align-items: center;
   background: var(--color-surface-overlay);
   color: var(--color-fg);
   box-shadow:
     0 0 0 1px var(--color-line),
-    0 6px 18px color-mix(in srgb, var(--color-fg) 13%, transparent);
+    var(--shadow-3);
   pointer-events: none;
   user-select: none;
 }

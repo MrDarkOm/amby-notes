@@ -1082,7 +1082,7 @@ export function FilesPanel(props: PanelRenderProps) {
                   <div
                     style={treeRowInsetStyle()}
                     className={`${panelSectionHeadingClassName} h-full rounded ${
-                      dragged ? "cursor-grabbing bg-surface-hover text-fg shadow-xs" : ""
+                      dragged ? "cursor-grabbing bg-surface-hover text-fg shadow-1" : ""
                     }`}
                   >
                     <span className="truncate">{sectionTitles[id]}</span>
@@ -1099,7 +1099,7 @@ export function FilesPanel(props: PanelRenderProps) {
           {createButtonShown && (
             <Button
               data-help-target="create"
-              className="w-full gap-2 border border-fg/10 bg-fg/10 font-medium text-fg shadow-xs hover:bg-fg/15 hover:shadow-md active:shadow-xs focus-visible:ring-1 focus-visible:ring-fg/20"
+              className="w-full gap-2 border border-fg/10 bg-fg/10 font-medium text-fg shadow-1 hover:bg-fg/15 hover:shadow-2 active:shadow-1 focus-visible:ring-1 focus-visible:ring-fg/20"
               whileTap={{ y: 1, scale: 0.99 }}
               onClick={handleNewButtonClick}
             >

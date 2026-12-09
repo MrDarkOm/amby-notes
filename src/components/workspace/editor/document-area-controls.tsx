@@ -70,7 +70,7 @@ export function DocumentAreaControls({
                   cn(
                     "rounded-md py-1 text-center text-xs font-medium",
                     contentWidth === width
-                      ? "bg-accent text-fg-on-accent font-semibold shadow-xs"
+                      ? "bg-accent text-fg-on-accent font-semibold shadow-1"
                       : "text-fg-muted hover:bg-surface-hover/50 hover:text-fg",
                   ),
                   "h-auto min-w-0 shrink text-left whitespace-normal px-1",
@@ -101,7 +101,7 @@ export function DocumentAreaControls({
                   cn(
                     "rounded-md py-1 text-center text-xs font-medium",
                     nestedNotesPlacement === placement
-                      ? "bg-accent text-fg-on-accent font-semibold shadow-xs"
+                      ? "bg-accent text-fg-on-accent font-semibold shadow-1"
                       : "text-fg-muted hover:bg-surface-hover/50 hover:text-fg",
                   ),
                   "h-auto min-w-0 shrink text-left whitespace-normal px-1",

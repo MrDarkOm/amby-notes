@@ -422,7 +422,7 @@ export function EmojiPickerPanel({
               />
             </IconButton>
             {colorOpen && (
-              <div className="absolute right-3 top-[58px] z-10 grid grid-cols-3 gap-2 rounded-lg border border-line bg-surface-overlay p-2 shadow-lg">
+              <div className="absolute right-3 top-[58px] z-10 grid grid-cols-3 gap-2 rounded-lg border border-line bg-surface-overlay p-2 shadow-3">
                 {ICON_PICKER_COLORS.map((color) => (
                   <IconButton
                     variant={null}
@@ -592,7 +592,7 @@ export function EmojiPickerPanel({
                 )
               }}
             >
-              <span className="flex size-9 items-center justify-center rounded-full bg-surface shadow-xs">
+              <span className="flex size-9 items-center justify-center rounded-full bg-surface shadow-1">
                 {dragging ? <Upload className="size-4" /> : <ImagePlus className="size-4" />}
               </span>
               <span className="text-sm font-medium text-fg">{t("emojiPicker.uploadImage")}</span>

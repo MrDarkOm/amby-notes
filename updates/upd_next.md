@@ -34,3 +34,4 @@
 - Applied shared controls and compact typography to settings, the file tree, and graph controls. Long action labels can wrap in narrow panels and dialogs.
 - Applied shared controls and compact typography to AI chat and connection management, keeping long action labels readable in narrow panels.
 - Applied shared controls and compact typography to editor and page controls, templates, the image and block tools, Canvas, and Sketch.
+- Replaced the Tailwind shadow sizes and numeric z-index values with a four-step shadow scale and named stacking layers, enforced by the design audit.

@@ -161,7 +161,7 @@ export function PageFloatingBar({
           align="end"
           sideOffset={13}
           alignOffset={-5}
-          className="w-64 rounded-xl border border-line/80 bg-surface-overlay/95 p-3 text-fg shadow-lg backdrop-blur-md"
+          className="w-64 rounded-xl border border-line/80 bg-surface-overlay/95 p-3 text-fg shadow-3 backdrop-blur-md"
         >
           {settings.content}
         </PopoverContent>
@@ -204,7 +204,7 @@ export function PageFloatingBar({
       className="pointer-events-none absolute bottom-3 right-3 z-10 select-none max-w-[calc(100%-1.5rem)]"
     >
       {peek}
-      <div className="pointer-events-auto relative z-10 flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
+      <div className="pointer-events-auto relative z-10 flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
         {sections.map((section, index) => (
           <React.Fragment key={index}>
             {index > 0 ? SEPARATOR : null}

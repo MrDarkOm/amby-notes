@@ -28,7 +28,7 @@ export function CanvasMinimapPanel({
           type="button"
           label={t("canvas.showMinimap")}
           onClick={onToggle}
-          className="rounded-xl border border-line/80 bg-surface-raised/90 text-fg shadow-md backdrop-blur-md hover:bg-surface-hover hover:text-fg"
+          className="rounded-xl border border-line/80 bg-surface-raised/90 text-fg shadow-2 backdrop-blur-md hover:bg-surface-hover hover:text-fg"
         >
           <Map className="size-4" />
         </IconButton>
@@ -37,13 +37,13 @@ export function CanvasMinimapPanel({
   }
 
   return (
-    <div className="absolute bottom-14 right-4 z-10 select-none overflow-hidden rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
+    <div className="absolute bottom-14 right-4 z-10 select-none overflow-hidden rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
       <IconButton
         size="icon-sm"
         type="button"
         label={t("canvas.hideMinimap")}
         onClick={onToggle}
-        className="absolute top-2 right-2 z-20 rounded-xl border border-line/80 bg-surface-raised/90 text-fg shadow-md backdrop-blur-md hover:bg-surface-hover hover:text-fg"
+        className="absolute top-2 right-2 z-20 rounded-xl border border-line/80 bg-surface-raised/90 text-fg shadow-2 backdrop-blur-md hover:bg-surface-hover hover:text-fg"
       >
         <Minimize2 className="size-4" />
       </IconButton>

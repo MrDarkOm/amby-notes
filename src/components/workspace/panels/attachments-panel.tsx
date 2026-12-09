@@ -263,7 +263,7 @@ export function AttachmentsPanel({
           if (!open) setPreviewImage(null)
         }}
       >
-        <DialogContent className="flex h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-3 border-line bg-surface/95 p-3 shadow-2xl backdrop-blur-sm">
+        <DialogContent className="flex h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-3 border-line bg-surface/95 p-3 shadow-4 backdrop-blur-sm">
           <DialogTitle className="min-w-0 whitespace-normal px-1 pr-10 text-sm font-medium leading-5 wrap-anywhere">
             {previewImage?.name ?? t("attachmentsPanel.preview")}
           </DialogTitle>
@@ -291,7 +291,7 @@ export function AttachmentsPanel({
                 <Button
                   variant="secondary"
                   size="icon"
-                  className="absolute left-3 top-1/2 size-9 -translate-y-1/2 rounded-full bg-surface/85 shadow-md"
+                  className="absolute left-3 top-1/2 size-9 -translate-y-1/2 rounded-full bg-surface/85 shadow-2"
                   aria-label={t("attachmentsPanel.previous")}
                   onClick={() => movePreview(-1)}
                 >
@@ -300,7 +300,7 @@ export function AttachmentsPanel({
                 <Button
                   variant="secondary"
                   size="icon"
-                  className="absolute right-3 top-1/2 size-9 -translate-y-1/2 rounded-full bg-surface/85 shadow-md"
+                  className="absolute right-3 top-1/2 size-9 -translate-y-1/2 rounded-full bg-surface/85 shadow-2"
                   aria-label={t("attachmentsPanel.next")}
                   onClick={() => movePreview(1)}
                 >

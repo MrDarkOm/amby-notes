@@ -598,7 +598,7 @@ export function LinkedViewPane({
               {canCreate && !compact && (
                 <Button
                   size="sm"
-                  className="ml-2 h-8 gap-1 rounded-md px-3 text-xs shadow-xs"
+                  className="ml-2 h-8 gap-1 rounded-md px-3 text-xs shadow-1"
                   disabled={creating}
                   onClick={() => void createRecord()}
                 >

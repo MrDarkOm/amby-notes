@@ -130,7 +130,7 @@ export function TableControls({ editor }: { editor: Editor }) {
 
   const button = "min-h-6 gap-1 rounded text-2xs text-fg-muted hover:bg-surface-hover hover:text-fg"
   const strip =
-    "fixed z-40 flex items-center justify-center rounded border border-dashed border-line/80 bg-surface-raised/80 text-fg-muted hover:border-accent hover:text-fg"
+    "fixed z-sticky flex items-center justify-center rounded border border-dashed border-line/80 bg-surface-raised/80 text-fg-muted hover:border-accent hover:text-fg"
   // The buttons take no focus: the cursor stays in its cell.
   const keepFocus = (event: React.MouseEvent) => event.preventDefault()
   const above = box.top - TOOLBAR_HEIGHT - 6
@@ -141,7 +141,7 @@ export function TableControls({ editor }: { editor: Editor }) {
         role="toolbar"
         aria-label={t("tableControls.title")}
         data-table-controls="bar"
-        className="fixed z-40 flex items-center gap-0.5 rounded-lg border border-line bg-surface-overlay px-1 shadow-md"
+        className="fixed z-sticky flex items-center gap-0.5 rounded-lg border border-line bg-surface-overlay px-1 shadow-2"
         style={{
           left: Math.max(8, box.left),
           top: above >= 8 ? above : box.bottom + EDGE + 10,

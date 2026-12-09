@@ -162,7 +162,7 @@ function ContextChips({
         sideOffset={4}
         alignOffset={box?.alignOffset ?? 0}
         style={box ? { width: box.width } : undefined}
-        className={cn("max-w-none rounded-xl p-1.5 shadow-md", !box && "w-64")}
+        className={cn("max-w-none rounded-xl p-1.5 shadow-2", !box && "w-64")}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onMouseEnter={enter}
         onMouseLeave={leave}
@@ -379,7 +379,7 @@ export function Composer({
           <div
             role="listbox"
             aria-label={t("ai.addMention")}
-            className="absolute bottom-full left-3 right-3 max-h-48 overflow-auto rounded-lg border border-line bg-surface-overlay p-1 shadow-lg"
+            className="absolute bottom-full left-3 right-3 max-h-48 overflow-auto rounded-lg border border-line bg-surface-overlay p-1 shadow-3"
           >
             {chat && !chat.autoCurrent && currentDoc && (
               <Button
@@ -451,7 +451,7 @@ export function Composer({
         )}
         <div
           data-composer-box
-          className="flex flex-col gap-1.5 rounded-2xl border border-line bg-surface-raised px-2.5 py-2 shadow-xs focus-within:border-focus"
+          className="flex flex-col gap-1.5 rounded-2xl border border-line bg-surface-raised px-2.5 py-2 shadow-1 focus-within:border-focus"
         >
           {attached && attached.length > 0 && (
             <ul className="flex flex-wrap gap-1.5" aria-label={t("ai.attach.list")}>

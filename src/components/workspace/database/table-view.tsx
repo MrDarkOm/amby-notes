@@ -1002,7 +1002,7 @@ export function TableView({
                             size="icon-xs"
                             label={openButtonLabel}
                             className={cn(
-                              "absolute right-1 top-1/2 z-10 -translate-y-1/2 bg-editor-bg opacity-0 shadow-xs group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-focus",
+                              "absolute right-1 top-1/2 z-10 -translate-y-1/2 bg-editor-bg opacity-0 shadow-1 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-focus",
                               isRowOpenInPeek && "opacity-100! bg-surface-hover/80 text-fg",
                             )}
                             // Shown at once on hover, never faded: a fading button over the

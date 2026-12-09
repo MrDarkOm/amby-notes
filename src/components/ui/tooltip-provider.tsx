@@ -326,7 +326,7 @@ export function TooltipProvider() {
         <motion.div
           key={`${tooltip.content}:${tooltip.left}:${tooltip.top}`}
           role="tooltip"
-          className="pointer-events-none fixed z-100 max-w-[320px] wrap-break-word whitespace-pre-line rounded-lg border border-line bg-surface-overlay px-3 py-1.5 text-[13px] font-medium text-fg shadow-xl"
+          className="pointer-events-none fixed z-tooltip max-w-[320px] wrap-break-word whitespace-pre-line rounded-lg border border-line bg-surface-overlay px-3 py-1.5 text-[13px] font-medium text-fg shadow-4"
           initial={{
             opacity: 0,
             y: tooltip.side === "bottom" ? -4 : tooltip.side === "top" ? 4 : 0,

@@ -236,7 +236,7 @@ export function SketchToolbar({
 
         {/* Click Flyout for Shapes */}
         {isShapeFlyoutOpen && (
-          <div className="absolute bottom-[calc(100%+0.5rem)] left-1/2 -translate-x-1/2 z-50 flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1 shadow-md backdrop-blur-md">
+          <div className="absolute bottom-[calc(100%+0.5rem)] left-1/2 -translate-x-1/2 z-dropdown flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1 shadow-2 backdrop-blur-md">
             {SHAPES_LIST.map((shape) => {
               const ShapeIcon = SHAPE_CONFIG[shape].icon
               const isSelected = activeShape === shape
@@ -329,7 +329,7 @@ export function SketchToolbar({
 
         {/* Click Flyout for Insert with labels */}
         {isInsertFlyoutOpen && (
-          <div className="absolute bottom-[calc(100%+0.5rem)] left-1/2 -translate-x-1/2 z-50 flex flex-col gap-0.5 min-w-44 rounded-xl border border-line/80 bg-surface-raised/95 p-1 shadow-md backdrop-blur-md">
+          <div className="absolute bottom-[calc(100%+0.5rem)] left-1/2 -translate-x-1/2 z-dropdown flex flex-col gap-0.5 min-w-44 rounded-xl border border-line/80 bg-surface-raised/95 p-1 shadow-2 backdrop-blur-md">
             {/* Note Card */}
             <Button
               variant="toolbar"

@@ -127,7 +127,7 @@ export function FolderView({
                   )}
                 </MotionIconButton>
                 {iconPickerOpen && (
-                  <div className="absolute left-0 top-full z-50 mt-1">
+                  <div className="absolute left-0 top-full z-dropdown mt-1">
                     <EmojiPickerPanel
                       triggerRef={iconTriggerRef}
                       onSelect={(icon) => {

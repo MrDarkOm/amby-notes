@@ -272,6 +272,26 @@ Keep remote resources out of plugin CSS.
 These utilities set only font size. The existing `text-xs` (`0.75rem`) and `text-sm`
 (`0.875rem`) include a default line-height.
 
+#### Shared elevation tokens
+
+| Utility      | Token               | Use                               |
+| ------------ | ------------------- | --------------------------------- |
+| `shadow-1`   | `--shadow-1`        | Hairline lift for controls        |
+| `shadow-2`   | `--shadow-2`        | Menus, cards, compact toolbars    |
+| `shadow-3`   | `--shadow-3`        | Popovers and floating panels      |
+| `shadow-4`   | `--shadow-4`        | Dialogs and large overlays        |
+| `z-base`     | `--z-base` (0)      | Root of your own surface          |
+| `z-sticky`   | `--z-sticky` (40)   | Docked chrome above content       |
+| `z-dialog`   | `--z-dialog` (50)   | Dialogs                           |
+| `z-popover`  | `--z-popover` (60)  | Floating popovers and toolbars    |
+| `z-dropdown` | `--z-dropdown` (70) | Menus and selects                 |
+| `z-toast`    | `--z-toast` (80)    | Toasts and full-screen viewers    |
+| `z-tooltip`  | `--z-tooltip` (90)  | Tooltips                          |
+| `z-drag`     | `--z-drag` (100)    | Drag previews and drop indicators |
+
+The default Tailwind `shadow-{xs,sm,md,lg,xl,2xl}` utilities do not exist. Use the named layers for
+anything that floats above the app; keep `z-0` to `z-30` for ordering inside one positioned parent.
+
 #### PluginRoot and portals
 
 Amby wraps registered React surfaces and settings in a `PluginRoot`. The wrapper uses

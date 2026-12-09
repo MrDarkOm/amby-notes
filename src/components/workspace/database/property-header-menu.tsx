@@ -198,7 +198,7 @@ export function PropertyHeaderMenu({
               <IconValue value={iconValue} fallback={PropertyTypeIcon} className="size-4" />
             </IconButton>
             {iconPickerOpen && onIconChange && (
-              <div className="absolute left-0 top-full z-100 mt-1">
+              <div className="absolute left-0 top-full z-dropdown mt-1">
                 <EmojiPickerPanel
                   triggerRef={iconTriggerRef}
                   onSelect={(next) => {

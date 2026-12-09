@@ -950,7 +950,7 @@ export function TiptapEditor({
             variant="outline"
             size={null}
             type="button"
-            className="fixed z-85 -translate-x-1/2 gap-1.5 rounded-md border-line bg-surface-overlay px-2.5 py-1.5 text-xs font-medium text-fg shadow-lg h-auto min-w-0 shrink text-left whitespace-normal dark:border-line dark:bg-surface-overlay dark:hover:bg-surface-hover"
+            className="fixed z-popover -translate-x-1/2 gap-1.5 rounded-md border-line bg-surface-overlay px-2.5 py-1.5 text-xs font-medium text-fg shadow-3 h-auto min-w-0 shrink text-left whitespace-normal dark:border-line dark:bg-surface-overlay dark:hover:bg-surface-hover"
             style={{ left: inlineUnlink.left, top: inlineUnlink.top }}
             onPointerEnter={keepInlineUnlinkOpen}
             onPointerLeave={closeInlineUnlinkSoon}
