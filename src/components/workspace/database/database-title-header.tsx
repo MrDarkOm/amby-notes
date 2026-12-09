@@ -51,7 +51,7 @@ export function DatabaseTitleHeader({
         <motion.button
           ref={iconTriggerRef}
           type="button"
-          className="text-3xl leading-none focus:outline-hidden dark:text-foreground"
+          className="text-3xl leading-none focus:outline-hidden dark:text-fg"
           whileTap={{ scale: 0.96 }}
           transition={motionTransitions.default}
           title={t("databaseWorkspace.changeIcon")}
@@ -100,7 +100,7 @@ export function DatabaseTitleHeader({
             if (isEnterKey(event)) commitDatabaseTitle()
             if (event.key === "Escape") cancelDatabaseTitle()
           }}
-          className="h-8 min-w-0 w-full cursor-text border-0 bg-transparent p-0 text-2xl font-semibold leading-none tracking-tight text-foreground outline-hidden sm:h-10 sm:text-3xl"
+          className="h-8 min-w-0 w-full cursor-text border-0 bg-transparent p-0 text-2xl font-semibold leading-none tracking-tight text-fg outline-hidden sm:h-10 sm:text-3xl"
         />
         {titleHint && (
           <RenameHint

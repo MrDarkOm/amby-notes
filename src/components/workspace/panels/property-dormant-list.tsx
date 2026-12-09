@@ -11,7 +11,7 @@ import {
 import { reportOperationError } from "@/lib/operation-errors"
 
 const buttonClass =
-  "rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+  "rounded-md px-2 py-1 text-xs text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-50"
 
 /**
  * The records of the look whose key is not in the header of the note: grey, below the active
@@ -53,7 +53,7 @@ export function PropertyDormantList({ noteId }: { noteId: string }) {
   if (dormant.length === 0) return null
   return (
     <section className="space-y-1 text-xs opacity-70">
-      <h3 className="font-medium text-foreground">{t("infoPanel.groups.dormantTitle")}</h3>
+      <h3 className="font-medium text-fg">{t("infoPanel.groups.dormantTitle")}</h3>
       <ul className="space-y-1">
         {dormant.map((item) => (
           <li key={item.name} className="flex items-center gap-2">

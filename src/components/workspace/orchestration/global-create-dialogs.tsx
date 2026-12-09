@@ -161,7 +161,7 @@ export function GlobalCreateDialogs({ props }: { props: PanelRenderProps }) {
       />
 
       <Dialog open={databaseDialogOpen} onOpenChange={setDatabaseDialogOpen}>
-        <DialogContent className="max-w-sm border-border bg-background text-foreground">
+        <DialogContent className="max-w-sm border-line bg-surface text-fg">
           <DialogHeader>
             <DialogTitle>{t("newItem.databaseTitle")}</DialogTitle>
             <DialogDescription>
@@ -194,7 +194,7 @@ export function GlobalCreateDialogs({ props }: { props: PanelRenderProps }) {
                 aria-invalid={databaseNameError}
               />
               {databaseNameError && (
-                <p className="text-xs text-destructive">{t("newItem.databaseNameRequired")}</p>
+                <p className="text-xs text-danger">{t("newItem.databaseNameRequired")}</p>
               )}
               {databaseCreateFailed && (
                 <NoticeLine role="alert" text={t("newItem.databaseCreateFailed")} />

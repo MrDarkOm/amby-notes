@@ -84,7 +84,7 @@ export function PeekHeaderControls({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="size-7 text-muted-foreground hover:text-foreground"
+          className="size-7 text-fg-muted hover:text-fg"
           onClick={onClose}
           title={t("common.close")}
         >
@@ -96,7 +96,7 @@ export function PeekHeaderControls({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="size-7 text-muted-foreground hover:text-foreground"
+            className="size-7 text-fg-muted hover:text-fg"
             title={t("databasePeek.switchOpenMode")}
             aria-label={t("databasePeek.switchOpenMode")}
           >
@@ -112,16 +112,16 @@ export function PeekHeaderControls({
             >
               <OpenModeIcon mode={mode} className="size-3.5" />
               <span className="flex-1 truncate">{t(`databaseWorkspace.openModes.${mode}`)}</span>
-              {activeMode === mode && <Check className="size-3.5 shrink-0 text-primary" />}
+              {activeMode === mode && <Check className="size-3.5 shrink-0 text-accent" />}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <span className="mx-0.5 h-3.5 w-px shrink-0 bg-border/60" aria-hidden="true" />
+      <span className="mx-0.5 h-3.5 w-px shrink-0 bg-line/60" aria-hidden="true" />
       <Button
         variant="ghost"
         size="icon-sm"
-        className="size-7 text-muted-foreground hover:text-foreground"
+        className="size-7 text-fg-muted hover:text-fg"
         disabled={!canPrevious}
         onClick={onPrevious}
         title={t("databasePeek.previous")}
@@ -131,7 +131,7 @@ export function PeekHeaderControls({
       <Button
         variant="ghost"
         size="icon-sm"
-        className="size-7 text-muted-foreground hover:text-foreground"
+        className="size-7 text-fg-muted hover:text-fg"
         disabled={!canNext}
         onClick={onNext}
         title={t("databasePeek.next")}
@@ -292,8 +292,8 @@ export function DatabaseSidePeek({
       }
       className={
         variant === "center"
-          ? "amby-peek-center flex h-[88vh] w-[min(58rem,92vw)] flex-col overflow-hidden rounded-2xl border border-border/75 bg-(--note-surface) shadow-2xl"
-          : "amby-peek-side absolute inset-y-0 right-0 z-40 flex max-w-full flex-col overflow-hidden border-l border-border/75 bg-(--note-surface)"
+          ? "amby-peek-center flex h-[88vh] w-[min(58rem,92vw)] flex-col overflow-hidden rounded-2xl border border-line/75 bg-editor-bg shadow-2xl"
+          : "amby-peek-side absolute inset-y-0 right-0 z-40 flex max-w-full flex-col overflow-hidden border-l border-line/75 bg-editor-bg"
       }
     >
       {variant === "side" && (
@@ -306,14 +306,14 @@ export function DatabaseSidePeek({
           <div
             className={
               resizing
-                ? "mx-auto h-full w-0.5 bg-primary/60"
-                : "mx-auto h-full w-0.5 bg-transparent group-hover/peek-resize:bg-primary/45"
+                ? "mx-auto h-full w-0.5 bg-accent/60"
+                : "mx-auto h-full w-0.5 bg-transparent group-hover/peek-resize:bg-accent/45"
             }
           />
         </div>
       )}
       {!hideHeader && (
-        <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border/35 px-2.5">
+        <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line/35 px-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-1">
             <PeekHeaderControls
               variant={variant}
@@ -326,11 +326,11 @@ export function DatabaseSidePeek({
               onOpenFullPage={onOpenFullPage}
             />
             {breadcrumbParts.length > 0 ? (
-              <span className="ml-1.5 min-w-0 truncate text-xs text-muted-foreground/75">
+              <span className="ml-1.5 min-w-0 truncate text-xs text-fg-muted/75">
                 {breadcrumbParts.join(" / ")}
               </span>
             ) : !body ? (
-              <span className="ml-1.5 flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <span className="ml-1.5 flex min-w-0 items-center gap-1.5 text-xs font-medium text-fg-muted">
                 <PageIcon noteId={row.noteId} />
                 <span className="truncate">{row.title}</span>
               </span>
@@ -341,7 +341,7 @@ export function DatabaseSidePeek({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="size-7 text-muted-foreground hover:text-foreground"
+                className="size-7 text-fg-muted hover:text-fg"
                 disabled={yamlSync.busy}
                 onClick={yamlSync.onSync}
                 title={t("databasePeek.syncYaml")}
@@ -360,7 +360,7 @@ export function DatabaseSidePeek({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="size-7 text-muted-foreground hover:text-foreground"
+                className="size-7 text-fg-muted hover:text-fg"
                 onClick={onClose}
                 title={t("common.close")}
               >
@@ -373,7 +373,7 @@ export function DatabaseSidePeek({
       {propertiesSection && (
         <section
           aria-label={t("databasePeek.properties")}
-          className="max-h-[40%] shrink-0 overflow-y-auto border-b border-border/50 px-6 py-3"
+          className="max-h-[40%] shrink-0 overflow-y-auto border-b border-line/50 px-6 py-3"
         >
           {propertiesSection}
         </section>
@@ -388,18 +388,18 @@ export function DatabaseSidePeek({
         {body ? (
           <div className="flex min-h-0 flex-1">{body}</div>
         ) : (
-          <p className="text-sm text-muted-foreground">{t("databasePeek.bodyPlaceholder")}</p>
+          <p className="text-sm text-fg-muted">{t("databasePeek.bodyPlaceholder")}</p>
         )}
         {yamlSync?.error && <NoticeLine role="alert" text={yamlSync.error} className="m-4" />}
         {yamlSync?.result && yamlSync.result.conflicts.length > 0 && (
-          <section className="m-4 max-h-64 space-y-2 overflow-y-auto rounded-md border border-destructive/30 bg-destructive/5 p-3">
+          <section className="m-4 max-h-64 space-y-2 overflow-y-auto rounded-md border border-danger/30 bg-danger/5 p-3">
             <h3 className="text-xs font-semibold">
               {t("databasePeek.yamlConflicts", { count: yamlSync.result.conflicts.length })}
             </h3>
             {yamlSync.result.conflicts.map((conflict) => (
               <div key={conflict.propertyId} className="space-y-2 text-[11px]">
                 <p className="font-medium">{conflict.yamlKey}</p>
-                <p className="break-all text-muted-foreground">
+                <p className="break-all text-fg-muted">
                   {t("databasePeek.yamlConflictValues", {
                     shard: conflict.shardJson,
                     yaml: conflict.yamlJson,
@@ -426,14 +426,14 @@ export function DatabaseSidePeek({
                 {yamlSync && (
                   <div className="space-y-1">
                     <label
-                      className="block text-muted-foreground"
+                      className="block text-fg-muted"
                       htmlFor={`yaml-manual-${conflict.propertyId}`}
                     >
                       {t("databasePeek.manualValue")}
                     </label>
                     <input
                       id={`yaml-manual-${conflict.propertyId}`}
-                      className="w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-[10px] text-foreground outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                      className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-[10px] text-fg outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
                       value={manualValues[conflict.propertyId] ?? ""}
                       onChange={(event) =>
                         setManualValues((values) => ({

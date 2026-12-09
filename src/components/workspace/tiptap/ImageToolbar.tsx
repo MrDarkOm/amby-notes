@@ -60,9 +60,7 @@ function ToolbarButton({
       title={title}
       aria-label={title}
       className={`flex size-7 items-center justify-center rounded ${
-        active
-          ? "bg-accent text-foreground"
-          : "text-muted-foreground hover:bg-accent hover:text-foreground"
+        active ? "bg-surface-hover text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg"
       }`}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
@@ -147,7 +145,7 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
     <div
       ref={toolbarRef}
       data-image-toolbar
-      className="amby-floating-menu fixed z-50 flex items-center gap-1 rounded-md border border-border bg-popover p-1 shadow-xl backdrop-blur-sm"
+      className="amby-floating-menu fixed z-50 flex items-center gap-1 rounded-md border border-line bg-surface-overlay p-1 shadow-xl backdrop-blur-sm"
       style={{ left: resolvedLeft, top, visibility: hidden ? "hidden" : undefined }}
       onMouseDown={(event) => {
         // Keep the editor focused when a button is pressed; the caption field takes the focus.
@@ -198,9 +196,9 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
           )}
         </>
       )}
-      <div className="mx-1 h-5 w-px bg-accent" />
+      <div className="mx-1 h-5 w-px bg-surface-hover" />
       <ToolbarButton title={t("editorToolbar.imageCopy")} onClick={() => void copy()}>
-        {copied ? <Check className="size-3.5 text-primary" /> : <Copy className="size-3.5" />}
+        {copied ? <Check className="size-3.5 text-accent" /> : <Copy className="size-3.5" />}
       </ToolbarButton>
       <ToolbarButton
         title={t("editorToolbar.imageSave")}
@@ -216,7 +214,7 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
           <RotateCcw className="size-3.5" />
         </ToolbarButton>
       )}
-      <div className="mx-1 h-5 w-px bg-accent" />
+      <div className="mx-1 h-5 w-px bg-surface-hover" />
       <ToolbarButton
         title={t("editorToolbar.imageDelete")}
         onClick={() => editor.chain().focus().deleteSelection().run()}
@@ -225,7 +223,7 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
       </ToolbarButton>
 
       {panel && (
-        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-border bg-popover p-1 shadow-xl">
+        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-xl">
           {panel === "caption" && (
             <div className="flex w-72 flex-col gap-1 p-1">
               <input
@@ -244,9 +242,9 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
                     refocusPicture(editor, pos)
                   }
                 }}
-                className="h-8 w-full rounded border border-border bg-background px-2 text-[13px] text-foreground outline-hidden focus:ring-1 focus:ring-ring"
+                className="h-8 w-full rounded border border-line bg-surface px-2 text-[13px] text-fg outline-hidden focus:ring-1 focus:ring-focus"
               />
-              <span className="px-0.5 text-[10px] text-muted-foreground">
+              <span className="px-0.5 text-[10px] text-fg-muted">
                 {t("editorToolbar.linkHint")}
               </span>
             </div>

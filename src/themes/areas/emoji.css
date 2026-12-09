@@ -2,9 +2,9 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 em-emoji-picker {
-  --color-background: var(--menu-bg);
-  --color-border: var(--menu-border);
-  --color-border-over: var(--panel-input-focus-border);
+  --color-background: var(--color-menu-bg);
+  --color-border: var(--color-menu-line);
+  --color-border-over: var(--color-panel-input-focus-line);
   --border-radius: 0;
   --font-size: 12px;
   --shadow: none;
@@ -15,7 +15,7 @@ em-emoji-picker {
 /* The picker Amby renders (picker-runtime.ts) follows the app accent, text colour and
    font instead of emoji-mart's blue and its Apple-only font stack. */
 amby-emoji-picker {
-  --color-foreground: hsl(var(--foreground));
+  --color-foreground: var(--color-fg);
   --color-accent: hsl(var(--primary));
   --font-family: var(
     --app-font-family,
@@ -30,10 +30,10 @@ amby-emoji-picker {
 
 .amby-emoji-picker-panel {
   overflow: hidden;
-  border: 1px solid var(--menu-border);
+  border: 1px solid var(--color-menu-line);
   border-radius: 10px;
-  background: var(--menu-bg);
-  box-shadow: var(--menu-shadow);
+  background: var(--color-menu-bg);
+  box-shadow: var(--shadow-menu);
 }
 
 /* One retained picker: geometrically laid out for image/row warmup, never interactive. */

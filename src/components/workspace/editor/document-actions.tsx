@@ -65,7 +65,7 @@ export function LayerButton({
         </ContextMenuItem>
         <ContextMenuItem
           onSelect={() => onDelete?.(layer)}
-          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+          className="text-danger focus:bg-danger/10 focus:text-danger"
         >
           {t("docEditor.delete")}
         </ContextMenuItem>
@@ -93,7 +93,7 @@ export function LayerConfirmDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="w-72 border-border bg-popover p-4 text-foreground sm:max-w-xs"
+        className="w-72 border-line bg-surface-overlay p-4 text-fg sm:max-w-xs"
         onKeyDown={(e) => {
           if (isEnterKey(e)) {
             e.preventDefault()
@@ -113,7 +113,7 @@ export function LayerConfirmDialog({
         <div className="mt-1 flex justify-end gap-2">
           <button
             type="button"
-            className="rounded border border-border px-2.5 py-1 text-xs text-foreground hover:bg-card"
+            className="rounded border border-line px-2.5 py-1 text-xs text-fg hover:bg-surface-raised"
             onClick={onClose}
           >
             {t("docEditor.cancel")}
@@ -121,7 +121,7 @@ export function LayerConfirmDialog({
           <button
             type="button"
             autoFocus
-            className="rounded bg-foreground px-2.5 py-1 text-xs font-medium text-background hover:bg-foreground/90"
+            className="rounded bg-fg px-2.5 py-1 text-xs font-medium text-surface hover:bg-fg/90"
             onClick={() => {
               if (layerConfirm) onConfirm(layerConfirm)
             }}
@@ -238,7 +238,7 @@ export function FilePickerModal({
         onKeyDown={isMoveMode ? handlePickerKeyDown : undefined}
         className={
           isMoveMode
-            ? "w-[min(44rem,calc(100vw-2rem))] max-w-none gap-0 overflow-hidden border-border bg-popover p-0 text-foreground sm:max-w-none"
+            ? "w-[min(44rem,calc(100vw-2rem))] max-w-none gap-0 overflow-hidden border-line bg-surface-overlay p-0 text-fg sm:max-w-none"
             : "max-w-sm gap-3 p-4"
         }
       >
@@ -247,7 +247,7 @@ export function FilePickerModal({
             <DialogHeader className="sr-only">
               <DialogTitle>{t("docEditor.moveFile")}</DialogTitle>
             </DialogHeader>
-            <div className="border-b border-border px-4 py-3">
+            <div className="border-b border-line px-4 py-3">
               <Input
                 autoFocus
                 value={filePickerQuery}
@@ -276,8 +276,8 @@ export function FilePickerModal({
                     className={cn(
                       "flex w-full items-center rounded-md px-3 py-2 text-left text-sm",
                       activeIndex === index
-                        ? "bg-accent text-accent-foreground"
-                        : "text-foreground hover:bg-accent/70",
+                        ? "bg-surface-hover text-fg"
+                        : "text-fg hover:bg-surface-hover/70",
                     )}
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => activateOption(index)}
@@ -286,34 +286,34 @@ export function FilePickerModal({
                   </button>
                 ))
               ) : (
-                <div className="px-3 py-8 text-center text-sm text-muted-foreground">
+                <div className="px-3 py-8 text-center text-sm text-fg-muted">
                   {t("docEditor.noMergeTargets")}
                 </div>
               )}
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-line px-4 py-2 text-xs text-fg-muted">
               <span className="inline-flex items-center gap-1.5">
-                <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium">
+                <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-medium">
                   ↑↓
                 </kbd>
                 {t("docEditor.filePickerNavigate")}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium">
+                <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-medium">
                   ↵
                 </kbd>
                 {t("docEditor.filePickerMoveHint")}
               </span>
               {onCreateFolder && (
                 <span className="inline-flex items-center gap-1.5">
-                  <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium">
+                  <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-medium">
                     {t("docEditor.filePickerCreateFolderKey")}
                   </kbd>
                   {t("docEditor.filePickerCreateFolderHint")}
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5">
-                <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium">
+                <kbd className="rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-medium">
                   {t("docEditor.filePickerCancelKey")}
                 </kbd>
                 {t("docEditor.filePickerCancelHint")}
@@ -326,7 +326,7 @@ export function FilePickerModal({
               <DialogTitle className="text-sm">{t("docEditor.mergeWith")}</DialogTitle>
             </DialogHeader>
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
               <Input
                 autoFocus
                 value={filePickerQuery}
@@ -345,18 +345,18 @@ export function FilePickerModal({
                   }}
                   type="button"
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs hover:bg-accent",
-                    activeIndex === index && "bg-accent text-accent-foreground",
+                    "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs hover:bg-surface-hover",
+                    activeIndex === index && "bg-surface-hover text-fg",
                   )}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => activateOption(index)}
                 >
-                  <FileText className="size-4 text-muted-foreground" />
+                  <FileText className="size-4 text-fg-muted" />
                   <span className="truncate">{item.name}</span>
                 </button>
               ))}
               {pickerItems.length === 0 && (
-                <div className="px-3 py-6 text-center text-xs text-muted-foreground">
+                <div className="px-3 py-6 text-center text-xs text-fg-muted">
                   {t("docEditor.noMergeTargets")}
                 </div>
               )}

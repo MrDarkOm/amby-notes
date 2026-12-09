@@ -29,10 +29,8 @@ export function EmojiLicenses() {
         <div id={id} className="mt-2 space-y-1 pl-1">
           {[...licenses, ...searchLicenses].map(({ file, text }) => (
             <details key={file} className="py-1">
-              <summary className="cursor-pointer text-foreground hover:text-foreground/80">
-                {file}
-              </summary>
-              <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md border border-border p-3 text-[11px] text-muted-foreground">
+              <summary className="cursor-pointer text-fg hover:text-fg/80">{file}</summary>
+              <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md border border-line p-3 text-[11px] text-fg-muted">
                 {text}
               </pre>
             </details>

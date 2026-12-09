@@ -1,18 +1,18 @@
 /* Where a dragged database row or card would land. */
 .database-row-drop-before {
-  box-shadow: inset 0 2px 0 hsl(var(--primary)) !important;
+  box-shadow: inset 0 2px 0 var(--color-accent) !important;
 }
 
 .database-row-drop-after {
-  box-shadow: inset 0 -2px 0 hsl(var(--primary)) !important;
+  box-shadow: inset 0 -2px 0 var(--color-accent) !important;
 }
 
 .database-row-drop-left {
-  box-shadow: inset 3px 0 0 hsl(var(--primary)) !important;
+  box-shadow: inset 3px 0 0 var(--color-accent) !important;
 }
 
 .database-row-drop-right {
-  box-shadow: inset -3px 0 0 hsl(var(--primary)) !important;
+  box-shadow: inset -3px 0 0 var(--color-accent) !important;
 }
 
 /* A row of a table or list lifted by its grip; it follows the pointer and the others make room. */
@@ -51,7 +51,7 @@
 }
 
 .amby-table-scroll::-webkit-scrollbar-track {
-  background: color-mix(in srgb, var(--scrollbar-thumb) 18%, transparent);
+  background: color-mix(in srgb, var(--color-scrollbar-thumb) 18%, transparent);
   border-radius: 5px;
 }
 
@@ -64,11 +64,11 @@
   min-width: 48px;
   min-height: 48px;
   border-radius: 5px;
-  background: var(--scrollbar-thumb);
+  background: var(--color-scrollbar-thumb);
 }
 
 .amby-table-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
+  background: var(--color-scrollbar-thumb-hover);
 }
 
 /* The tab strip of a database shortcut scrolls without drawing a bar under the tabs. */

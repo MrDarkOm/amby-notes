@@ -50,7 +50,7 @@ function Field({
         {label}
       </label>
       {children(id)}
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-[11px] text-fg-muted">{hint}</p>}
     </div>
   )
 }

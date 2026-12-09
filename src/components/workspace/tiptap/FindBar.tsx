@@ -111,7 +111,7 @@ export function FindBar({ editor, initialQuery, request, onClose }: FindBarProps
       ? t("editor.find.none")
       : t("editor.find.count", { current: (found?.current ?? 0) + 1, total })
   const buttonClass =
-    "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
+    "flex size-6 items-center justify-center rounded text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-40"
 
   const bar = (
     <div
@@ -123,7 +123,7 @@ export function FindBar({ editor, initialQuery, request, onClose }: FindBarProps
     >
       <div
         role="search"
-        className="amby-find-bar pointer-events-auto flex h-9 items-center gap-1 rounded-lg border border-border bg-popover px-2 text-foreground shadow-lg"
+        className="amby-find-bar pointer-events-auto flex h-9 items-center gap-1 rounded-lg border border-line bg-surface-overlay px-2 text-fg shadow-lg"
         onKeyDown={(event) => {
           if (event.key === "Escape" && !event.defaultPrevented) {
             event.preventDefault()
@@ -137,7 +137,7 @@ export function FindBar({ editor, initialQuery, request, onClose }: FindBarProps
           value={query}
           aria-label={t("editor.find.placeholder")}
           placeholder={t("editor.find.placeholder")}
-          className="w-44 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground"
+          className="w-44 bg-transparent text-sm outline-hidden placeholder:text-fg-muted"
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (isEnterKey(event)) {
@@ -152,7 +152,7 @@ export function FindBar({ editor, initialQuery, request, onClose }: FindBarProps
         />
         <span
           aria-live="polite"
-          className="min-w-18 text-right text-[11px] tabular-nums text-muted-foreground"
+          className="min-w-18 text-right text-[11px] tabular-nums text-fg-muted"
         >
           {status}
         </span>
@@ -188,7 +188,7 @@ export function FindBar({ editor, initialQuery, request, onClose }: FindBarProps
                     }}
                   >
                     <span className="block truncate font-medium">{pageName(match.from)}</span>
-                    <span className="block truncate text-muted-foreground">{text}</span>
+                    <span className="block truncate text-fg-muted">{text}</span>
                   </DropdownMenuItem>
                 )
               })}

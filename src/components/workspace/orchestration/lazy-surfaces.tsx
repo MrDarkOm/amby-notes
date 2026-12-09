@@ -51,7 +51,7 @@ export function LazyEditorFallback({
   }, [])
   const spinner = slow && (
     <MotionSpinner>
-      <span className="size-5 rounded-full border-2 border-muted-foreground border-t-transparent" />
+      <span className="size-5 rounded-full border-2 border-fg-muted border-t-transparent" />
     </MotionSpinner>
   )
   if (bare) {
@@ -59,8 +59,8 @@ export function LazyEditorFallback({
   }
   return (
     <div
-      className="amby-workspace-surface relative mb-2 mt-0 flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-border/80 bg-(--note-surface)"
-      style={{ boxShadow: "var(--note-surface-shadow)" }}
+      className="amby-workspace-surface relative mb-2 mt-0 flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-line/80 bg-editor-bg"
+      style={{ boxShadow: "var(--shadow-editor-surface)" }}
     >
       {spinner}
     </div>

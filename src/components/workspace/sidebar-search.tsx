@@ -89,7 +89,7 @@ function highlight(text: string, query: string): React.ReactNode {
   return (
     <>
       {text.slice(0, start)}
-      <mark className="bg-transparent font-semibold text-primary">{text.slice(start, end)}</mark>
+      <mark className="bg-transparent font-semibold text-accent">{text.slice(start, end)}</mark>
       {text.slice(end)}
     </>
   )
@@ -314,27 +314,27 @@ export function SidebarSearch({
         onMouseEnter={() => setSelectedIndex(i)}
         className={cn(
           "flex w-full flex-col items-start gap-0.5 rounded-md px-2.5 py-1.5 text-left",
-          i === selectedIndex ? "bg-accent" : "hover:bg-accent/60",
+          i === selectedIndex ? "bg-surface-hover" : "hover:bg-surface-hover/60",
         )}
       >
         <div className="flex w-full min-w-0 items-center gap-2">
           {result.matchType === "tag" ? (
-            <Hash className="size-4 shrink-0 text-primary" />
+            <Hash className="size-4 shrink-0 text-accent" />
           ) : (
-            <TreeItemIcon item={result.item} className="text-muted-foreground" />
+            <TreeItemIcon item={result.item} className="text-fg-muted" />
           )}
-          <span className="min-w-0 truncate text-[13px] text-foreground">
+          <span className="min-w-0 truncate text-[13px] text-fg">
             {result.matchType === "tag" ? result.item.name : highlight(result.item.name, nameQuery)}
           </span>
           {result.path && (
             // The folder gives way before the name does.
-            <span className="min-w-12 shrink-4 truncate text-[11px] text-muted-foreground">
+            <span className="min-w-12 shrink-4 truncate text-[11px] text-fg-muted">
               {result.path}
             </span>
           )}
         </div>
         {result.snippet && (
-          <p className="line-clamp-2 w-full pl-6 text-[11px] leading-snug text-primary/70 wrap-anywhere">
+          <p className="line-clamp-2 w-full pl-6 text-[11px] leading-snug text-accent/70 wrap-anywhere">
             {result.matchType === "tag" ? result.snippet : highlight(result.snippet, nameQuery)}
           </p>
         )}
@@ -342,7 +342,7 @@ export function SidebarSearch({
     )
   }
 
-  const scopeLabelClass = "text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+  const scopeLabelClass = "text-[11px] font-medium uppercase tracking-wider text-fg-muted"
 
   function renderScopeItem(scope: SearchScope) {
     return (
@@ -357,10 +357,10 @@ export function SidebarSearch({
             scope.id === activeScope?.id ? "opacity-100" : "opacity-0",
           )}
         />
-        <Folder className="size-3.5 shrink-0 text-muted-foreground" />
+        <Folder className="size-3.5 shrink-0 text-fg-muted" />
         <span className="flex min-w-0 flex-col">
           <span className="truncate">{scope.name}</span>
-          <span className="truncate text-[11px] text-muted-foreground">
+          <span className="truncate text-[11px] text-fg-muted">
             {[scope.path, t("search.entriesCount", { count: scope.itemCount })]
               .filter(Boolean)
               .join(" · ")}
@@ -371,7 +371,7 @@ export function SidebarSearch({
   }
 
   const groupHeadingClass =
-    "px-2.5 pt-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+    "px-2.5 pt-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-fg-muted"
   const showList = Boolean(typed) || browsing
 
   return (
@@ -379,7 +379,7 @@ export function SidebarSearch({
     <div className="flex min-w-0 flex-col">
       {/* Search bar */}
       <div className="flex h-14 shrink-0 items-center gap-3 px-4">
-        <Search className="size-5 shrink-0 text-muted-foreground" />
+        <Search className="size-5 shrink-0 text-fg-muted" />
         {/* Focused on mount so keys typed right after opening are not lost. */}
         <input
           ref={inputRef}
@@ -400,7 +400,7 @@ export function SidebarSearch({
               ? t("search.scopedPlaceholder", { name: activeScope.name })
               : t("search.placeholder")
           }
-          className="min-w-0 flex-1 bg-transparent text-[18px] text-foreground placeholder:text-muted-foreground outline-hidden"
+          className="min-w-0 flex-1 bg-transparent text-[18px] text-fg placeholder:text-fg-muted outline-hidden"
         />
         {query && (
           <button
@@ -410,7 +410,7 @@ export function SidebarSearch({
               setQuery("")
               focusInput()
             }}
-            className="shrink-0 text-muted-foreground hover:text-foreground"
+            className="shrink-0 text-fg-muted hover:text-fg"
           >
             <X className="size-4" />
           </button>
@@ -418,7 +418,7 @@ export function SidebarSearch({
       </div>
 
       {/* Filters: what to look for, and where. */}
-      <div className="flex h-9 shrink-0 items-center gap-1 border-t border-border px-3">
+      <div className="flex h-9 shrink-0 items-center gap-1 border-t border-line px-3">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scrollbar-none">
           {kinds.map((k) => (
             <button
@@ -433,8 +433,8 @@ export function SidebarSearch({
               className={cn(
                 "shrink-0 rounded-md px-2 py-0.5 text-[12px]",
                 k === kind
-                  ? "bg-accent text-foreground"
-                  : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                  ? "bg-surface-hover text-fg"
+                  : "text-fg-muted hover:bg-surface-hover/60 hover:text-fg",
               )}
             >
               {t(`search.kinds.${k}`)}
@@ -450,8 +450,8 @@ export function SidebarSearch({
                 className={cn(
                   "flex max-w-[40%] shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[12px]",
                   activeScope
-                    ? "bg-accent text-foreground"
-                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                    ? "bg-surface-hover text-fg"
+                    : "text-fg-muted hover:bg-surface-hover/60 hover:text-fg",
                 )}
               >
                 <Folder className="size-3.5 shrink-0" />
@@ -507,7 +507,7 @@ export function SidebarSearch({
       >
         <div ref={panelRef}>
           {showList && (
-            <div className="border-t border-border">
+            <div className="border-t border-line">
               <div
                 ref={listRef}
                 id={listId}
@@ -516,15 +516,15 @@ export function SidebarSearch({
                 className="max-h-[min(56vh,520px)] overflow-y-auto"
               >
                 {typed === "#" || (kind === "tag" && !typed) ? (
-                  <div className="flex items-center gap-2 px-4 py-3 text-[12px] text-muted-foreground">
+                  <div className="flex items-center gap-2 px-4 py-3 text-[12px] text-fg-muted">
                     <Hash className="size-3.5 shrink-0" />
                     <span>
                       {t("search.keepTyping")} · {t("search.examplePrefix")}{" "}
-                      <span className="text-primary">#{t("search.exampleTag")}</span>
+                      <span className="text-accent">#{t("search.exampleTag")}</span>
                     </span>
                   </div>
                 ) : results.length === 0 ? (
-                  <div className="flex items-center gap-3 px-4 py-3 text-[12px] text-muted-foreground">
+                  <div className="flex items-center gap-3 px-4 py-3 text-[12px] text-fg-muted">
                     <span className="min-w-0 truncate">
                       {searching
                         ? t("search.searchingContent")
@@ -540,7 +540,7 @@ export function SidebarSearch({
                           setKind("all")
                           focusInput()
                         }}
-                        className="ml-auto shrink-0 rounded-md bg-accent px-2 py-0.5 text-foreground hover:bg-accent/70"
+                        className="ml-auto shrink-0 rounded-md bg-surface-hover px-2 py-0.5 text-fg hover:bg-surface-hover/70"
                       >
                         {t("search.searchEverywhere")}
                       </button>
@@ -564,18 +564,20 @@ export function SidebarSearch({
 
               {browsing && (
                 // Pinned under the list: it does not scroll away with the files.
-                <div className="flex items-center gap-1 border-t border-border p-1.5">
+                <div className="flex items-center gap-1 border-t border-line p-1.5">
                   <button
                     type="button"
                     onClick={() => onCreateNote?.()}
                     onMouseEnter={() => setSelectedIndex(createIndex)}
                     className={cn(
-                      "flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[13px] text-foreground",
-                      selectedIndex === createIndex ? "bg-accent" : "hover:bg-accent/60",
+                      "flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[13px] text-fg",
+                      selectedIndex === createIndex
+                        ? "bg-surface-hover"
+                        : "hover:bg-surface-hover/60",
                     )}
                   >
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded bg-accent">
-                      <Plus className="size-3.5 text-muted-foreground" />
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded bg-surface-hover">
+                      <Plus className="size-3.5 text-fg-muted" />
                     </span>
                     <span className="truncate">{t("search.createNote")}</span>
                   </button>
@@ -587,7 +589,7 @@ export function SidebarSearch({
                       title={label}
                       aria-label={label}
                       onClick={run}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                      className="flex size-8 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"
                     >
                       <Icon className="size-4" />
                     </button>
@@ -595,7 +597,7 @@ export function SidebarSearch({
                 </div>
               )}
 
-              <div className="flex items-center gap-3 border-t border-border px-4 py-1.5 text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-3 border-t border-line px-4 py-1.5 text-[11px] text-fg-muted">
                 <span>
                   <kbd className="font-sans">↑↓</kbd> {t("search.hintNavigate")}
                 </span>

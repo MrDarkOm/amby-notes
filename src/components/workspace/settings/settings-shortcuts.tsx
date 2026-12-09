@@ -37,9 +37,7 @@ export function ShortcutsTab() {
   return (
     <div className="flex flex-col gap-4 py-1">
       <div className="flex items-start justify-between gap-4">
-        <p className="max-w-2xl text-[12px] text-muted-foreground">
-          {t("settings.shortcuts.description")}
-        </p>
+        <p className="max-w-2xl text-[12px] text-fg-muted">{t("settings.shortcuts.description")}</p>
         <Button
           type="button"
           variant="outline"
@@ -55,7 +53,7 @@ export function ShortcutsTab() {
         </Button>
       </div>
 
-      <div className="divide-y divide-border rounded-lg border border-border">
+      <div className="divide-y divide-line rounded-lg border border-line">
         {SHORTCUT_DEFINITIONS.map((definition) => {
           const isRecording = recording === definition.id
           const isDefault = shortcuts[definition.id] === definition.defaultBinding
@@ -64,7 +62,7 @@ export function ShortcutsTab() {
               key={definition.id}
               className="flex min-h-14 items-center justify-between gap-4 px-3 py-2.5"
             >
-              <span className="min-w-0 text-[13px] text-foreground">{t(definition.labelKey)}</span>
+              <span className="min-w-0 text-[13px] text-fg">{t(definition.labelKey)}</span>
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
@@ -97,10 +95,10 @@ export function ShortcutsTab() {
                     updateShortcut(definition.id, result.binding)
                   }}
                   className={cn(
-                    "min-w-32 rounded-md border px-3 py-1.5 text-center font-mono text-[11px] outline-hidden focus-visible:ring-1 focus-visible:ring-ring/50",
+                    "min-w-32 rounded-md border px-3 py-1.5 text-center font-mono text-[11px] outline-hidden focus-visible:ring-1 focus-visible:ring-focus/50",
                     isRecording
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground",
+                      ? "border-accent bg-accent/10 text-accent"
+                      : "border-line bg-surface-raised text-fg-muted hover:bg-surface-hover hover:text-fg",
                   )}
                 >
                   {isRecording
@@ -126,10 +124,7 @@ export function ShortcutsTab() {
 
       <p
         role={message ? "alert" : undefined}
-        className={cn(
-          "min-h-5 text-[12px]",
-          message ? "text-destructive" : "text-muted-foreground",
-        )}
+        className={cn("min-h-5 text-[12px]", message ? "text-danger" : "text-fg-muted")}
       >
         {message ?? t("settings.shortcuts.recordingHint")}
       </p>

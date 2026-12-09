@@ -46,11 +46,9 @@ export function ModuleSettingsIcon({ id, className }: { id: string; className?: 
 
 export function ModuleMessage({ title, description }: { title: string; description: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-border px-5 py-8 text-center">
-      <p className="text-[13px] font-medium text-foreground">{title}</p>
-      <p className="mx-auto mt-1 max-w-md text-[11px] leading-5 text-muted-foreground">
-        {description}
-      </p>
+    <div className="rounded-lg border border-dashed border-line px-5 py-8 text-center">
+      <p className="text-[13px] font-medium text-fg">{title}</p>
+      <p className="mx-auto mt-1 max-w-md text-[11px] leading-5 text-fg-muted">{description}</p>
     </div>
   )
 }
@@ -66,7 +64,7 @@ export function ModuleSettingsLayout({
 }) {
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[220px_minmax(0,1fr)]">
-      <aside className="overflow-y-auto border-b border-border p-2 lg:border-b-0 lg:border-r">
+      <aside className="overflow-y-auto border-b border-line p-2 lg:border-b-0 lg:border-r">
         {controls}
         {list}
       </aside>
@@ -128,7 +126,7 @@ export function ModuleSettingsList({
             key={module.id}
             className={cn(
               "flex items-center gap-1 rounded-md",
-              selectedId === module.id ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
+              selectedId === module.id ? "bg-surface-hover text-fg" : "hover:bg-surface-hover/50",
             )}
           >
             <button
@@ -136,19 +134,16 @@ export function ModuleSettingsList({
               onClick={() => onSelectedChange(module.id)}
               className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
             >
-              <ModuleSettingsIcon
-                id={module.id}
-                className="size-4 shrink-0 text-muted-foreground"
-              />
-              <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{label}</span>
+              <ModuleSettingsIcon id={module.id} className="size-4 shrink-0 text-fg-muted" />
+              <span className="min-w-0 flex-1 truncate text-[13px] text-fg">{label}</span>
               {badge && (
-                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                <span className="shrink-0 rounded bg-surface-sunken px-1.5 py-0.5 text-[10px] font-medium text-fg-muted">
                   {badge}
                 </span>
               )}
             </button>
             {status ? (
-              <span className="mr-2 shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+              <span className="mr-2 shrink-0 rounded bg-surface-sunken px-1.5 py-0.5 text-[11px] text-fg-muted">
                 {status}
               </span>
             ) : !itemToggleHidden?.(module) ? (

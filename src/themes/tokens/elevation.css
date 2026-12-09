@@ -1,40 +1,40 @@
 @layer base {
   :root {
-    --note-surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 10px 28px rgba(0, 0, 0, 0.06);
-    --menu-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
-    --drop-indicator-shadow: rgba(124, 58, 237, 0.55);
+    --shadow-editor-surface: 0 1px 2px rgba(0, 0, 0, 0.06), 0 10px 28px rgba(0, 0, 0, 0.06);
+    --shadow-menu: 0 8px 28px rgba(0, 0, 0, 0.12);
+    --shadow-drop-indicator: rgba(124, 58, 237, 0.55);
   }
 
   .dark {
-    --note-surface-shadow:
+    --shadow-editor-surface:
       0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 12px 32px rgba(0, 0, 0, 0.32);
-    --menu-shadow: 0 8px 28px rgba(0, 0, 0, 0.7);
-    --drop-indicator-shadow: rgba(124, 58, 237, 0.55);
+    --shadow-menu: 0 8px 28px rgba(0, 0, 0, 0.7);
+    --shadow-drop-indicator: rgba(124, 58, 237, 0.55);
   }
 }
 
 :root {
-  --note-surface-shadow: 0 1px 2px rgba(20, 22, 28, 0.07), 0 5px 14px rgba(20, 22, 28, 0.045);
-  --panel-shadow: 0 1px 2px rgba(20, 22, 28, 0.065), 0 4px 12px rgba(20, 22, 28, 0.04);
-  --sidebar-overlay-shadow-left:
+  --shadow-editor-surface: 0 1px 2px rgba(20, 22, 28, 0.07), 0 5px 14px rgba(20, 22, 28, 0.045);
+  --shadow-panel: 0 1px 2px rgba(20, 22, 28, 0.065), 0 4px 12px rgba(20, 22, 28, 0.04);
+  --shadow-sidebar-overlay-left:
     0 1px 2px rgba(15, 23, 42, 0.05), 8px 12px 28px -6px rgba(15, 23, 42, 0.14),
     2px 4px 10px -2px rgba(15, 23, 42, 0.06);
-  --sidebar-overlay-shadow-right:
+  --shadow-sidebar-overlay-right:
     0 1px 2px rgba(15, 23, 42, 0.05), -8px 12px 28px -6px rgba(15, 23, 42, 0.14),
     -2px 4px 10px -2px rgba(15, 23, 42, 0.06);
-  --menu-shadow: 0 10px 24px rgba(20, 22, 28, 0.12), 0 2px 6px rgba(20, 22, 28, 0.05);
-  --drop-indicator-shadow: hsl(var(--primary) / 0.55);
+  --shadow-menu: 0 10px 24px rgba(20, 22, 28, 0.12), 0 2px 6px rgba(20, 22, 28, 0.05);
+  --shadow-drop-indicator: color-mix(in srgb, var(--color-accent) 55%, transparent);
 }
 
 .dark {
-  --note-surface-shadow: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 5px 14px rgba(0, 0, 0, 0.18);
-  --panel-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 4px 12px rgba(0, 0, 0, 0.16);
-  --sidebar-overlay-shadow-left:
+  --shadow-editor-surface: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 5px 14px rgba(0, 0, 0, 0.18);
+  --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 4px 12px rgba(0, 0, 0, 0.16);
+  --shadow-sidebar-overlay-left:
     0 1px 0 rgba(255, 255, 255, 0.04) inset, 10px 14px 34px -6px rgba(0, 0, 0, 0.52),
     2px 4px 12px -2px rgba(0, 0, 0, 0.3);
-  --sidebar-overlay-shadow-right:
+  --shadow-sidebar-overlay-right:
     0 1px 0 rgba(255, 255, 255, 0.04) inset, -10px 14px 34px -6px rgba(0, 0, 0, 0.52),
     -2px 4px 12px -2px rgba(0, 0, 0, 0.3);
-  --menu-shadow: 0 12px 28px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.2);
-  --drop-indicator-shadow: hsl(var(--primary) / 0.55);
+  --shadow-menu: 0 12px 28px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.2);
+  --shadow-drop-indicator: color-mix(in srgb, var(--color-accent) 55%, transparent);
 }

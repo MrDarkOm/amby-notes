@@ -40,9 +40,9 @@ function levelOf(used: number, limit: number): Level {
 }
 
 const LEVEL_CLASS: Record<Level, string> = {
-  ok: "bg-primary",
+  ok: "bg-accent",
   warn: NOTICE_LOOK.warning.dot,
-  full: "bg-destructive",
+  full: "bg-danger",
 }
 
 /**
@@ -245,7 +245,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
             ? t("sync.account.plan", { name: plan.title ?? plan.name })
             : t("sync.account.ownServerUnlimited")}
           {plan?.sync && plan.untilMs !== null && (
-            <span data-testid="plan-until" className="font-normal text-muted-foreground">
+            <span data-testid="plan-until" className="font-normal text-fg-muted">
               {" "}
               {t("sync.account.planUntil", {
                 date: new Intl.DateTimeFormat(i18n.language, {
@@ -274,7 +274,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
               aria-valuemax={100}
               aria-valuenow={Math.min(100, (used / quota) * 100)}
               data-level={level}
-              className="h-1.5 overflow-hidden rounded-full bg-muted"
+              className="h-1.5 overflow-hidden rounded-full bg-surface-sunken"
             >
               <div
                 className={cn("h-full", LEVEL_CLASS[level])}
@@ -289,7 +289,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
           <p className="text-[12px]">{t("sync.account.used", { used: size(used) })}</p>
         )}
         {data.limitsKnown && (
-          <ul className="space-y-0.5 text-[12px] text-muted-foreground">
+          <ul className="space-y-0.5 text-[12px] text-fg-muted">
             {limits.maxSpaces !== null && (
               <li>
                 {t("sync.account.limitSpaces", {
@@ -316,13 +316,11 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
           </ul>
         )}
         {data.usage.historyBytes > 0 && (
-          <p data-testid="account-history" className="text-[12px] text-muted-foreground">
+          <p data-testid="account-history" className="text-[12px] text-fg-muted">
             {t("sync.account.historyLine", { size: size(data.usage.historyBytes) })}
           </p>
         )}
-        {plan && (
-          <p className="text-[11px] text-muted-foreground">{t("sync.account.ownerChangesPlan")}</p>
-        )}
+        {plan && <p className="text-[11px] text-fg-muted">{t("sync.account.ownerChangesPlan")}</p>}
       </div>
       <ul className="sync-storage-list">
         {sorted.map((space) => (
@@ -340,7 +338,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
                 </p>
                 <p className="shrink-0 text-[12px]">{size(space.liveBytes)}</p>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-fg-muted">
                 {space.thisVault
                   ? t("sync.account.thisVault")
                   : space.boundFolder !== null
@@ -348,7 +346,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
                     : t("sync.account.elsewhere")}
               </p>
               {space.historyBytes > 0 && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-fg-muted">
                   {t("sync.account.rowHistory", { size: size(space.historyBytes) })}
                 </p>
               )}
@@ -360,18 +358,18 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
                   title={t("sync.account.rowActions")}
                   aria-label={t("sync.account.rowActions")}
                   disabled={deleting}
-                  className="flex size-6 shrink-0 items-center justify-center rounded outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                  className="flex size-6 shrink-0 items-center justify-center rounded outline-hidden hover:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus disabled:opacity-50"
                 >
-                  <MoreHorizontal className="size-3.5 text-muted-foreground" />
+                  <MoreHorizontal className="size-3.5 text-fg-muted" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
-                className="border-border bg-popover text-foreground"
+                className="border-line bg-surface-overlay text-fg"
                 align="end"
                 onCloseAutoFocus={(event) => event.preventDefault()}
               >
                 <DropdownMenuItem
-                  className="text-[13px] focus:bg-accent focus:text-white"
+                  className="text-[13px] focus:bg-surface-hover focus:text-white"
                   onSelect={() => void deleteFromServer(space)}
                 >
                   {t("sync.account.deleteFromServer")}
@@ -382,7 +380,7 @@ export function AccountStorage({ port: given, revision = 0 }: AccountStorageProp
         ))}
       </ul>
       {deleted && (
-        <p role="status" className="text-[12px] text-muted-foreground">
+        <p role="status" className="text-[12px] text-fg-muted">
           {t("sync.account.deleteDone")}
         </p>
       )}

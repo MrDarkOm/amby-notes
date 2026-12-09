@@ -58,7 +58,7 @@
   position: absolute;
   inset: 0;
   border-radius: 8px;
-  background: hsl(var(--primary) / 0.24);
+  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
   content: "";
   pointer-events: none;
 }
@@ -73,7 +73,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: hsl(var(--background) / 0.94);
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
 }
 
 .amby-lightbox-image {
@@ -81,7 +81,7 @@
   max-height: none;
   flex: none;
   border-radius: 6px;
-  box-shadow: var(--menu-shadow);
+  box-shadow: var(--shadow-menu);
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -96,11 +96,11 @@
   gap: 2px;
   padding: 4px;
   transform: translateX(-50%);
-  border: 1px solid var(--menu-border);
+  border: 1px solid var(--color-menu-line);
   border-radius: 10px;
-  background: var(--menu-bg);
-  box-shadow: var(--menu-shadow);
-  color: var(--menu-item-fg);
+  background: var(--color-menu-bg);
+  box-shadow: var(--shadow-menu);
+  color: var(--color-menu-fg);
   font-size: 0.8rem;
 }
 
@@ -125,7 +125,7 @@
   height: 32px;
   padding: 0 6px;
   font-variant-numeric: tabular-nums;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 
 .amby-lightbox-button:hover,
@@ -134,19 +134,19 @@
 .amby-lightbox-button:focus-visible,
 .amby-lightbox-percent:focus-visible,
 .amby-lightbox-arrow:focus-visible {
-  background: var(--menu-item-hover-bg);
+  background: var(--color-menu-hover-bg);
 }
 
 .amby-lightbox-divider {
   width: 1px;
   height: 20px;
   margin: 0 2px;
-  background: var(--menu-border);
+  background: var(--color-menu-line);
 }
 
 .amby-lightbox-counter {
   padding: 0 8px;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -156,11 +156,11 @@
   width: 40px;
   height: 40px;
   transform: translateY(-50%);
-  border: 1px solid var(--menu-border);
+  border: 1px solid var(--color-menu-line);
   border-radius: 999px;
-  background: var(--menu-bg);
-  box-shadow: var(--menu-shadow);
-  color: var(--menu-item-fg);
+  background: var(--color-menu-bg);
+  box-shadow: var(--shadow-menu);
+  color: var(--color-menu-fg);
 }
 
 .amby-lightbox-arrow--previous {
@@ -174,8 +174,8 @@
 /* The crop window: a bar with the shape menu, the title and the buttons over a dark stage; the
    frame has corner brackets and a pill on each edge to take hold of. */
 .amby-crop-dialog {
-  background: var(--menu-bg);
-  color: var(--menu-item-fg);
+  background: var(--color-menu-bg);
+  color: var(--color-menu-fg);
 }
 
 .amby-crop-header {
@@ -183,7 +183,7 @@
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  border-bottom: 1px solid var(--menu-border);
+  border-bottom: 1px solid var(--color-menu-line);
 }
 
 .amby-crop-title {
@@ -202,14 +202,14 @@
 }
 
 .amby-crop-cancel {
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
   font-size: 0.95rem;
   outline: none;
 }
 
 .amby-crop-cancel:hover,
 .amby-crop-cancel:focus-visible {
-  color: var(--menu-item-fg);
+  color: var(--color-menu-fg);
 }
 
 .amby-crop-shape-button {
@@ -219,14 +219,14 @@
   gap: 6px;
   padding: 7px 10px;
   border-radius: 8px;
-  background: hsl(var(--muted));
-  color: var(--menu-item-fg);
+  background: var(--color-surface-sunken);
+  color: var(--color-menu-fg);
   outline: none;
 }
 
 .amby-crop-shape-button:hover,
 .amby-crop-shape-button:focus-visible {
-  background: var(--menu-item-hover-bg);
+  background: var(--color-menu-hover-bg);
 }
 
 .amby-crop-stage {
@@ -239,8 +239,8 @@
 }
 
 .amby-crop-frame {
-  box-shadow: 0 0 0 9999px hsl(var(--background) / 0.72);
-  color: hsl(var(--muted-foreground));
+  box-shadow: 0 0 0 9999px color-mix(in srgb, var(--color-surface) 72%, transparent);
+  color: var(--color-fg-muted);
 }
 
 .amby-crop-frame.is-circle {
@@ -252,7 +252,7 @@
   position: absolute;
   touch-action: none;
   /* The handle is drawn in a soft halo of the page colour, so it reads on any picture. */
-  filter: drop-shadow(0 0 1px hsl(var(--background) / 0.7));
+  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--color-surface) 70%, transparent));
 }
 
 /* A corner: a short bracket just outside the frame's corner. The box is the grip. */
@@ -394,7 +394,7 @@
   width: 0;
   min-width: 100%;
   margin-top: 0.3rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
   font-size: 0.85em;
   line-height: 1.35;
   text-align: center;
@@ -407,10 +407,10 @@
   min-height: 40px;
   background: repeating-linear-gradient(
     45deg,
-    var(--broken-stripe-1),
-    var(--broken-stripe-1) 6px,
-    var(--broken-stripe-2) 6px,
-    var(--broken-stripe-2) 12px
+    var(--color-editor-broken-stripe-1),
+    var(--color-editor-broken-stripe-1) 6px,
+    var(--color-editor-broken-stripe-2) 6px,
+    var(--color-editor-broken-stripe-2) 12px
   );
 }
 
@@ -460,17 +460,17 @@
   width: fit-content;
   max-width: 100%;
   padding: 0.5rem 0.75rem;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--color-line);
   border-radius: 8px;
-  background: hsl(var(--card));
-  color: hsl(var(--foreground));
+  background: var(--color-surface-raised);
+  color: var(--color-fg);
 }
 
 .amby-attachment-icon {
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 
 .amby-attachment-text {
@@ -483,7 +483,7 @@
   flex: none;
   margin-left: 0.5rem;
   padding: 0.25rem 0.625rem;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--color-line);
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -492,7 +492,7 @@
 }
 
 .amby-attachment-open:hover {
-  background: hsl(var(--accent));
+  background: var(--color-surface-hover);
 }
 
 .amby-attachment-name {
@@ -505,7 +505,7 @@
 
 .amby-attachment-note {
   font-size: 0.6875rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 
 /* ── Bookmark cards (a paragraph that is one titled web link) ────────────── */
@@ -515,9 +515,9 @@
   max-width: 640px;
   margin: 0.5rem 0;
   padding: 0.625rem 6rem 0.625rem 0.875rem;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--color-line);
   border-radius: 8px;
-  background: hsl(var(--card));
+  background: var(--color-surface-raised);
 }
 
 .ProseMirror p.amby-bookmark::after {
@@ -527,7 +527,7 @@
   white-space: nowrap;
   font-size: 0.75rem;
   line-height: 1.4;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 
 .ProseMirror p.amby-bookmark::after {
@@ -545,16 +545,16 @@
 
 .amby-bookmark-actions button {
   padding: 0.25rem 0.625rem;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--color-line);
   border-radius: 6px;
   background: transparent;
-  color: hsl(var(--foreground));
+  color: var(--color-fg);
   font-size: 0.75rem;
   cursor: pointer;
 }
 
 .amby-bookmark-actions button:hover {
-  background: hsl(var(--accent));
+  background: var(--color-surface-hover);
 }
 
 .ProseMirror p.amby-bookmark a {
@@ -603,9 +603,9 @@
   width: 4px;
   height: 36px;
   border-radius: 9999px;
-  background: hsl(var(--foreground) / 0.35);
+  background: color-mix(in srgb, var(--color-fg) 35%, transparent);
   box-shadow:
-    0 0 0 1px hsl(var(--background) / 0.3),
+    0 0 0 1px color-mix(in srgb, var(--color-surface) 30%, transparent),
     0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
@@ -616,17 +616,17 @@
   width: 4px;
   height: 36px;
   border-radius: 9999px;
-  background: hsl(var(--foreground) / 0.35);
+  background: color-mix(in srgb, var(--color-fg) 35%, transparent);
   box-shadow:
-    0 0 0 1px hsl(var(--background) / 0.3),
+    0 0 0 1px color-mix(in srgb, var(--color-surface) 30%, transparent),
     0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
 .amby-image-resizer:hover,
 .amby-image-wrap.is-resizing .amby-image-resizer {
-  background: hsl(var(--primary));
+  background: var(--color-accent);
   box-shadow:
-    0 0 0 1px hsl(var(--background) / 0.4),
+    0 0 0 1px color-mix(in srgb, var(--color-surface) 40%, transparent),
     0 1px 6px rgba(0, 0, 0, 0.35);
 }
 
@@ -640,9 +640,9 @@
   font-size: 11px;
   font-weight: 500;
   line-height: 1.4;
-  background: hsl(var(--card) / 0.9);
-  color: hsl(var(--foreground));
-  border: 1px solid hsl(var(--border));
+  background: color-mix(in srgb, var(--color-surface-raised) 90%, transparent);
+  color: var(--color-fg);
+  border: 1px solid var(--color-line);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   pointer-events: none;
   z-index: 20;

@@ -127,9 +127,9 @@ export function TableControls({ editor }: { editor: Editor }) {
     apply((state, dispatch) => appendToTable(state, box.tablePos, what, dispatch))
 
   const button =
-    "flex h-6 items-center gap-1 rounded px-1.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+    "flex h-6 items-center gap-1 rounded px-1.5 text-[11px] text-fg-muted hover:bg-surface-hover hover:text-fg"
   const strip =
-    "fixed z-40 flex items-center justify-center rounded border border-dashed border-border/80 bg-card/80 text-muted-foreground hover:border-primary hover:text-foreground"
+    "fixed z-40 flex items-center justify-center rounded border border-dashed border-line/80 bg-surface-raised/80 text-fg-muted hover:border-accent hover:text-fg"
   // The buttons take no focus: the cursor stays in its cell.
   const keepFocus = (event: React.MouseEvent) => event.preventDefault()
   const above = box.top - TOOLBAR_HEIGHT - 6
@@ -140,7 +140,7 @@ export function TableControls({ editor }: { editor: Editor }) {
         role="toolbar"
         aria-label={t("tableControls.title")}
         data-table-controls="bar"
-        className="fixed z-40 flex items-center gap-0.5 rounded-lg border border-border bg-popover px-1 shadow-md"
+        className="fixed z-40 flex items-center gap-0.5 rounded-lg border border-line bg-surface-overlay px-1 shadow-md"
         style={{
           left: Math.max(8, box.left),
           top: above >= 8 ? above : box.bottom + EDGE + 10,
@@ -180,21 +180,21 @@ export function TableControls({ editor }: { editor: Editor }) {
         >
           <BetweenVerticalEnd className="size-3.5" />
         </button>
-        <span className="mx-0.5 h-4 w-px bg-border" />
+        <span className="mx-0.5 h-4 w-px bg-line" />
         {ALIGNMENTS.map(({ to, label, icon: Icon }) => (
           <button
             key={to}
             type="button"
             data-table-align={to}
             aria-pressed={box.align === to}
-            className={cn(button, box.align === to && "bg-accent text-foreground")}
+            className={cn(button, box.align === to && "bg-surface-hover text-fg")}
             title={t(label)}
             onClick={() => apply(alignColumn(to))}
           >
             <Icon className="size-3.5" />
           </button>
         ))}
-        <span className="mx-0.5 h-4 w-px bg-border" />
+        <span className="mx-0.5 h-4 w-px bg-line" />
         <button
           type="button"
           className={button}

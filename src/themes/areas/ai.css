@@ -24,14 +24,14 @@
   list-style: decimal;
 }
 .ai-chat-markdown a {
-  color: var(--primary);
+  color: var(--color-accent);
   text-decoration: underline;
 }
 .ai-chat-markdown pre {
   overflow-x: auto;
   white-space: pre;
   padding: 0.5rem;
-  background: var(--muted);
+  background: var(--color-surface-sunken);
   border-radius: 0.375rem;
 }
 .ai-chat-markdown code {

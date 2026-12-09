@@ -83,7 +83,7 @@ describe("built-in theme system modes", () => {
     await waitFor(() => {
       expect(root.dataset.ambyTheme).toBe(theme)
       expect(root.classList.contains("light")).toBe(true)
-      expect(root.style.getPropertyValue("--background")).toBe(background(lightId))
+      expect(root.style.getPropertyValue("--color-surface")).toBe(background(lightId))
     })
 
     expect(matchMedia).toHaveBeenCalledWith("(prefers-color-scheme: dark)")
@@ -96,11 +96,11 @@ describe("built-in theme system modes", () => {
 
     changeAppearance(true)
     expect(root.classList.contains("dark")).toBe(true)
-    expect(root.style.getPropertyValue("--background")).toBe(background(darkId))
+    expect(root.style.getPropertyValue("--color-surface")).toBe(background(darkId))
 
     changeAppearance(false)
     expect(root.classList.contains("light")).toBe(true)
-    expect(root.style.getPropertyValue("--background")).toBe(background(lightId))
+    expect(root.style.getPropertyValue("--color-surface")).toBe(background(lightId))
     expect((await loadSettings()).prefs.theme).toBe(theme)
   })
 })

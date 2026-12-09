@@ -87,9 +87,10 @@ function createWikiLinkButton(
       button,
       {
         y: -1,
-        backgroundColor: "color-mix(in srgb, var(--wikilink-bg) 65%, var(--wikilink-fg))",
-        borderColor: "var(--wikilink-fg)",
-        color: "var(--link-hover-color)",
+        backgroundColor:
+          "color-mix(in srgb, var(--color-wikilink-bg) 65%, var(--color-wikilink-fg))",
+        borderColor: "var(--color-wikilink-fg)",
+        color: "var(--color-editor-link-hover)",
       },
       motionTransition(motionTransitions.default),
     )
@@ -99,9 +100,9 @@ function createWikiLinkButton(
       button,
       {
         y: 0,
-        backgroundColor: "var(--wikilink-bg)",
-        borderColor: "var(--wikilink-underline)",
-        color: "var(--wikilink-fg)",
+        backgroundColor: "var(--color-wikilink-bg)",
+        borderColor: "var(--color-wikilink-line)",
+        color: "var(--color-wikilink-fg)",
       },
       motionTransition(motionTransitions.default),
     )

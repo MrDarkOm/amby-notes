@@ -101,9 +101,7 @@ function ToolbarButton({
       type="button"
       title={title}
       className={`flex size-7 items-center justify-center rounded ${
-        active
-          ? "bg-accent text-foreground"
-          : "text-muted-foreground hover:bg-accent hover:text-foreground"
+        active ? "bg-surface-hover text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg"
       }`}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
@@ -356,7 +354,7 @@ export function BubbleToolbar({
   return (
     <div
       ref={toolbarRef}
-      className="amby-floating-menu fixed z-50 flex items-center gap-1 rounded-md border border-border bg-popover p-1 shadow-xl backdrop-blur-sm"
+      className="amby-floating-menu fixed z-50 flex items-center gap-1 rounded-md border border-line bg-surface-overlay p-1 shadow-xl backdrop-blur-sm"
       style={{ left: resolvedLeft, top, visibility: hidden ? "hidden" : undefined }}
       onMouseDown={(e) => {
         // Prevent editor blur when clicking toolbar buttons; allow it for
@@ -425,7 +423,7 @@ export function BubbleToolbar({
         <MessageSquare className="size-3.5" />
       </ToolbarButton>
 
-      <div className="mx-1 h-5 w-px bg-accent" />
+      <div className="mx-1 h-5 w-px bg-surface-hover" />
 
       <ToolbarButton title={t("editor.tag")} active={panel === "tag"} onClick={openTagPanel}>
         <Hash className="size-3.5" />
@@ -445,7 +443,7 @@ export function BubbleToolbar({
         <Link className="size-3.5" />
       </ToolbarButton>
 
-      <div className="mx-1 h-5 w-px bg-accent" />
+      <div className="mx-1 h-5 w-px bg-surface-hover" />
 
       <ToolbarButton
         title={t("editor.color")}
@@ -455,18 +453,18 @@ export function BubbleToolbar({
         <Palette className="size-3.5" />
       </ToolbarButton>
 
-      <div className="mx-1 h-5 w-px bg-accent" />
+      <div className="mx-1 h-5 w-px bg-surface-hover" />
 
       <ToolbarButton
         title={t("editorToolbar.ai")}
         active={panel === "ai"}
         onClick={() => openPanel("ai")}
       >
-        <Sparkles className="size-3.5 text-primary" />
+        <Sparkles className="size-3.5 text-accent" />
       </ToolbarButton>
 
       {panel && (
-        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-border bg-popover p-1 shadow-xl">
+        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-xl">
           {/* ── Heading picker ─────────────────────────────────────────────── */}
           {panel === "heading" && (
             <div className="grid grid-cols-3 gap-1">
@@ -474,7 +472,7 @@ export function BubbleToolbar({
                 <button
                   key={label}
                   type="button"
-                  className="flex h-8 min-w-10 items-center justify-center rounded px-2 text-xs font-semibold text-foreground hover:bg-accent hover:text-white"
+                  className="flex h-8 min-w-10 items-center justify-center rounded px-2 text-xs font-semibold text-fg hover:bg-surface-hover hover:text-white"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => setHeading(level)}
                 >
@@ -530,11 +528,11 @@ export function BubbleToolbar({
           {/* ── Tag input ───────────────────────────────────────────────────── */}
           {panel === "tag" && (
             <div className="flex items-center gap-1.5 px-1.5 py-1">
-              <span className="text-xs text-muted-foreground">#</span>
+              <span className="text-xs text-fg-muted">#</span>
               <input
                 autoFocus
                 type="text"
-                className="w-40 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
+                className="w-40 bg-transparent text-sm text-fg outline-hidden placeholder:text-fg-muted"
                 placeholder={t("editorToolbar.tagPlaceholder")}
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
@@ -550,13 +548,13 @@ export function BubbleToolbar({
           {panel === "link" && (
             <div className="flex flex-col gap-1 px-1.5 py-1">
               <div className="flex items-center gap-1.5">
-                <span className="w-8 shrink-0 text-[10px] text-muted-foreground">
+                <span className="w-8 shrink-0 text-[10px] text-fg-muted">
                   {t("editorToolbar.url")}
                 </span>
                 <input
                   autoFocus
                   type="url"
-                  className="w-48 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
+                  className="w-48 bg-transparent text-sm text-fg outline-hidden placeholder:text-fg-muted"
                   placeholder={t("editorToolbar.urlPlaceholder")}
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
@@ -568,12 +566,12 @@ export function BubbleToolbar({
               </div>
               {!linkHasSelection && (
                 <div className="flex items-center gap-1.5">
-                  <span className="w-8 shrink-0 text-[10px] text-muted-foreground">
+                  <span className="w-8 shrink-0 text-[10px] text-fg-muted">
                     {t("editorToolbar.linkText")}
                   </span>
                   <input
                     type="text"
-                    className="w-48 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
+                    className="w-48 bg-transparent text-sm text-fg outline-hidden placeholder:text-fg-muted"
                     placeholder={t("editorToolbar.linkLabel")}
                     value={linkLabel}
                     onChange={(e) => setLinkLabel(e.target.value)}
@@ -584,7 +582,7 @@ export function BubbleToolbar({
                   />
                 </div>
               )}
-              <p className="text-[10px] text-muted-foreground">{t("editorToolbar.linkHint")}</p>
+              <p className="text-[10px] text-fg-muted">{t("editorToolbar.linkHint")}</p>
             </div>
           )}
 
@@ -596,34 +594,34 @@ export function BubbleToolbar({
                   key={action.id}
                   type="button"
                   disabled={aiBusy}
-                  className="flex items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-foreground hover:bg-accent hover:text-white disabled:opacity-50"
+                  className="flex items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-surface-hover hover:text-white disabled:opacity-50"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => void runAiAction(action)}
                 >
-                  <Sparkles className="size-3.5 text-primary" />
+                  <Sparkles className="size-3.5 text-accent" />
                   {t(action.labelKey)}
                 </button>
               ))}
               {aiBusy && (
-                <div className="flex items-center gap-2 px-2 py-1.5 text-[12px] text-muted-foreground">
+                <div className="flex items-center gap-2 px-2 py-1.5 text-[12px] text-fg-muted">
                   <MotionSpinner>
                     <Loader2 className="size-3.5" />
                   </MotionSpinner>
                   {t("ai.generating")}
                 </div>
               )}
-              {aiError && <div className="px-2 py-1.5 text-[11px] text-destructive">{aiError}</div>}
+              {aiError && <div className="px-2 py-1.5 text-[11px] text-danger">{aiError}</div>}
             </div>
           )}
 
           {/* ── Wikilink input ──────────────────────────────────────────────── */}
           {panel === "wikilink" && (
             <div className="flex items-center gap-1.5 px-1.5 py-1">
-              <span className="text-[10px] text-muted-foreground">[[</span>
+              <span className="text-[10px] text-fg-muted">[[</span>
               <input
                 autoFocus
                 type="text"
-                className="w-44 bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
+                className="w-44 bg-transparent text-sm text-fg outline-hidden placeholder:text-fg-muted"
                 placeholder={t("editorToolbar.noteName")}
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
@@ -632,7 +630,7 @@ export function BubbleToolbar({
                   (e) => e.stopPropagation() /* let focus transfer; outer guard handles blur */
                 }
               />
-              <span className="text-[10px] text-muted-foreground">]]</span>
+              <span className="text-[10px] text-fg-muted">]]</span>
             </div>
           )}
         </div>

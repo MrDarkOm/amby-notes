@@ -54,10 +54,10 @@ export function PeekProperties({
         return (
           <div
             key={property.propertyId}
-            className="grid min-h-8 grid-cols-[minmax(8rem,34%)_minmax(0,1fr)] items-start gap-2 rounded-md px-1.5 py-0.5 hover:bg-accent/35"
+            className="grid min-h-8 grid-cols-[minmax(8rem,34%)_minmax(0,1fr)] items-start gap-2 rounded-md px-1.5 py-0.5 hover:bg-surface-hover/35"
           >
             <dt
-              className="flex h-7 min-w-0 items-center gap-2 text-[13px] text-muted-foreground"
+              className="flex h-7 min-w-0 items-center gap-2 text-[13px] text-fg-muted"
               title={property.name}
             >
               <IconValue

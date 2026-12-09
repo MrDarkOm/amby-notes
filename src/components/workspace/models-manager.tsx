@@ -84,9 +84,7 @@ export function ModelsManager({
       <div className="flex flex-col gap-2 p-3">
         {storageError && <NoticeLine role="alert" text={storageError} />}
         {ai.models.length === 0 && (
-          <p className="px-1 py-4 text-center text-[12px] text-muted-foreground">
-            {t("models.empty")}
-          </p>
+          <p className="px-1 py-4 text-center text-[12px] text-fg-muted">{t("models.empty")}</p>
         )}
         <div role="radiogroup" aria-label={t("ai.activeModel")} className="flex flex-col gap-2">
           {ai.models.map((m) => {
@@ -97,8 +95,8 @@ export function ModelsManager({
               <div
                 key={m.id}
                 className={cn(
-                  "overflow-hidden rounded-xl border bg-card",
-                  active ? "border-primary/40" : "border-border",
+                  "overflow-hidden rounded-xl border bg-surface-raised",
+                  active ? "border-accent/40" : "border-line",
                 )}
               >
                 <div className="flex items-center gap-1 pl-2 pr-1">
@@ -111,34 +109,34 @@ export function ModelsManager({
                     onClick={() => {
                       if (!active) onChange({ ...ai, activeModelId: m.id })
                     }}
-                    className="flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-accent"
+                    className="flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-surface-hover"
                   >
                     <span
                       className={cn(
                         "flex size-3.5 items-center justify-center rounded-full border",
-                        active ? "border-primary bg-primary" : "border-muted-foreground/60",
+                        active ? "border-accent bg-accent" : "border-fg-muted/60",
                       )}
                     >
-                      {active && <span className="size-1.5 rounded-full bg-primary-foreground" />}
+                      {active && <span className="size-1.5 rounded-full bg-fg-on-accent" />}
                     </span>
                   </button>
                   <button
                     type="button"
                     aria-expanded={open}
                     onClick={() => setOpenId(open ? null : m.id)}
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-2.5 text-left hover:bg-accent/50"
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-2.5 text-left hover:bg-surface-hover/50"
                   >
                     <ProviderIcon
                       providerId={m.provider}
                       modelId={m.model}
                       kind={isLocalAiModel(m) ? "local" : "cloud"}
-                      className="size-[18px] text-foreground/80"
+                      className="size-[18px] text-fg/80"
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-foreground">
+                      <span className="block truncate text-[13px] font-medium text-fg">
                         {m.label || t("models.namePlaceholder")}
                       </span>
-                      <span className="block truncate text-xs text-muted-foreground">
+                      <span className="block truncate text-xs text-fg-muted">
                         {provider?.label ?? m.provider}
                       </span>
                     </span>
@@ -147,19 +145,19 @@ export function ModelsManager({
                         <HardDrive
                           role="img"
                           aria-label={t("ai.localModel")}
-                          className="size-3.5 shrink-0 text-muted-foreground"
+                          className="size-3.5 shrink-0 text-fg-muted"
                         />
                       ) : (
                         <Cloud
                           role="img"
                           aria-label={t("ai.cloudModel")}
-                          className="size-3.5 shrink-0 text-muted-foreground"
+                          className="size-3.5 shrink-0 text-fg-muted"
                         />
                       ))}
                     {open ? (
-                      <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                      <ChevronDown className="size-4 shrink-0 text-fg-muted" />
                     ) : (
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                      <ChevronRight className="size-4 shrink-0 text-fg-muted" />
                     )}
                   </button>
                 </div>
@@ -177,7 +175,7 @@ export function ModelsManager({
         <button
           type="button"
           onClick={addModel}
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-border px-2 py-2.5 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-line px-2 py-2.5 text-[13px] text-fg-muted hover:bg-surface-hover hover:text-fg"
         >
           <Plus className="size-3.5" />
           {t("models.add")}
@@ -199,8 +197,8 @@ function ModelEditor({
   const { t } = useTranslation()
   const provider = findProvider(model.provider)
   const field =
-    "h-8 w-full min-w-0 rounded-lg border border-border bg-background px-2.5 text-[13px] text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring"
-  const label = "text-xs text-muted-foreground"
+    "h-8 w-full min-w-0 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-fg outline-hidden placeholder:text-fg-muted focus:border-focus"
+  const label = "text-xs text-fg-muted"
   const set = (patch: Partial<AiModel>) => onChange({ ...model, ...patch })
 
   const codex = isCodexModel(model)
@@ -307,7 +305,7 @@ function ModelEditor({
   const connection = codex ? (
     <div
       data-codex-connection
-      className="flex flex-col gap-2 rounded-lg border border-border bg-background p-2.5"
+      className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-2.5"
     >
       {codexHint && (
         <div className="flex items-start gap-2">
@@ -318,18 +316,16 @@ function ModelEditor({
               codexHint === "ready" ? "bg-emerald-500" : "bg-amber-500",
             )}
           />
-          <p className="text-xs leading-snug text-foreground">
-            {t(`models.codexStatus.${codexHint}`)}
-          </p>
+          <p className="text-xs leading-snug text-fg">{t(`models.codexStatus.${codexHint}`)}</p>
         </div>
       )}
       {codexError && <NoticeLine role="alert" text={codexError} className="leading-snug" />}
       {codexBusy === "signIn" && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-fg-muted">
           <span className="min-w-0 flex-1">{t("models.codexWaiting")}</span>
           <button
             type="button"
-            className="shrink-0 rounded-md border border-border px-2 py-1 text-xs text-foreground hover:bg-accent"
+            className="shrink-0 rounded-md border border-line px-2 py-1 text-xs text-fg hover:bg-surface-hover"
             onClick={() => void aiCodexLoginCancel()}
           >
             {t("models.codexCancel")}
@@ -339,7 +335,7 @@ function ModelEditor({
       {!codexBusy && codexHint === "signedOut" && (
         <button
           type="button"
-          className="self-start rounded-md border border-border px-2.5 py-1 text-xs text-foreground hover:bg-accent"
+          className="self-start rounded-md border border-line px-2.5 py-1 text-xs text-fg hover:bg-surface-hover"
           onClick={() => void codexAction("signIn")}
         >
           {t("models.codexSignIn")}
@@ -348,7 +344,7 @@ function ModelEditor({
       {!codexBusy && codexHint === "ready" && (
         <button
           type="button"
-          className="self-start rounded-md border border-border px-2.5 py-1 text-xs text-foreground hover:bg-accent"
+          className="self-start rounded-md border border-line px-2.5 py-1 text-xs text-fg hover:bg-surface-hover"
           onClick={() => void codexAction("signOut")}
         >
           {t("models.codexSignOut")}
@@ -404,7 +400,7 @@ function ModelEditor({
                 title={t("models.keySaved")}
                 disabled={savingKey}
                 onClick={() => void handleSaveKey(inputKey)}
-                className="shrink-0 rounded-md bg-primary/15 p-1.5 text-primary hover:bg-primary/25"
+                className="shrink-0 rounded-md bg-accent/15 p-1.5 text-accent hover:bg-accent/25"
               >
                 <Check className="size-3.5" />
               </button>
@@ -414,7 +410,7 @@ function ModelEditor({
                 title={t("models.clearKey")}
                 disabled={savingKey}
                 onClick={() => void handleClearKey()}
-                className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-destructive"
+                className="shrink-0 rounded-md p-1.5 text-fg-muted hover:bg-surface-hover hover:text-danger"
               >
                 <X className="size-3.5" />
               </button>
@@ -436,7 +432,7 @@ function ModelEditor({
         </div>
       )}
 
-      <label className="flex items-center justify-between gap-3 text-[13px] text-foreground">
+      <label className="flex items-center justify-between gap-3 text-[13px] text-fg">
         <span>{t("models.supportsTools")}</span>
         <Switch
           aria-label={t("models.supportsTools")}
@@ -448,7 +444,7 @@ function ModelEditor({
   )
 
   return (
-    <div className="flex flex-col gap-3 border-t border-border px-3 pb-3 pt-3">
+    <div className="flex flex-col gap-3 border-t border-line px-3 pb-3 pt-3">
       <div className="flex flex-col gap-1">
         <label className={label}>{t("models.namePlaceholder")}</label>
         <input
@@ -491,7 +487,7 @@ function ModelEditor({
       {connection}
 
       {provider?.kind === "cloud" && (
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className="text-xs leading-relaxed text-fg-muted">
           {t(codex ? "models.codexPrivacyNote" : "models.privacyNote")}
         </p>
       )}
@@ -499,7 +495,7 @@ function ModelEditor({
       <button
         type="button"
         onClick={onDelete}
-        className="self-start rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-destructive"
+        className="self-start rounded-md px-1.5 py-1 text-xs text-fg-muted hover:bg-surface-hover hover:text-danger"
       >
         {t("models.delete")}
       </button>

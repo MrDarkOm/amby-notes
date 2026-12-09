@@ -422,7 +422,7 @@ function CanvasEditorInner({
           onPaneContextMenu={(e) => openMenu(e as React.MouseEvent, "pane")}
           onNodeContextMenu={(e, n) => openMenu(e, "node", n.id)}
           onEdgeContextMenu={(e, ed) => openMenu(e, "edge", ed.id)}
-          className="bg-(--note-surface)"
+          className="bg-editor-bg"
         >
           {bgVariant !== "none" ? (
             <Background

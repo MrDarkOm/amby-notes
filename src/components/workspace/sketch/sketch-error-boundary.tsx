@@ -18,12 +18,12 @@ function SketchErrorFallback({ onReset }: { onReset: () => void }) {
   const { t } = useTranslation()
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center bg-background text-foreground">
-      <div className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive mb-4">
+    <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center bg-surface text-fg">
+      <div className="flex size-12 items-center justify-center rounded-full bg-danger/10 text-danger mb-4">
         <AlertTriangle className="size-6" />
       </div>
       <h3 className="text-base font-medium mb-1">{t("newItem.sketchErrorTitle")}</h3>
-      <p className="text-sm text-muted-foreground max-w-sm mb-4">{t("newItem.sketchErrorDesc")}</p>
+      <p className="text-sm text-fg-muted max-w-sm mb-4">{t("newItem.sketchErrorDesc")}</p>
       <Button variant="outline" size="sm" onClick={onReset}>
         {t("newItem.sketchRetry")}
       </Button>

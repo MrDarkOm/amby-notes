@@ -94,15 +94,13 @@ export function ChatList({
       <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">
         <div className="space-y-3 px-3 pb-3">
           {error && <NoticeLine role="alert" text={t("ai.chatSaveFailed")} />}
-          {filtered.length === 0 && (
-            <p className="text-xs text-muted-foreground">{t("ai.noChats")}</p>
-          )}
+          {filtered.length === 0 && <p className="text-xs text-fg-muted">{t("ai.noChats")}</p>}
           {(["today", "yesterday", "earlier"] as const).map((section) => {
             const rows = filtered.filter((entry) => group(entry) === section)
             if (!rows.length) return null
             return (
               <section key={section}>
-                <h3 className="mb-1 px-1 text-xs font-medium text-muted-foreground">
+                <h3 className="mb-1 px-1 text-xs font-medium text-fg-muted">
                   {t(`ai.${section}`)}
                 </h3>
                 {rows.map((entry) => (
@@ -111,8 +109,8 @@ export function ChatList({
                     data-chat-row
                     aria-current={entry.id === currentId ? "true" : undefined}
                     className={cn(
-                      "group/row relative flex items-center gap-1 rounded-lg px-1 hover:bg-accent",
-                      entry.id === currentId && "bg-accent/60",
+                      "group/row relative flex items-center gap-1 rounded-lg px-1 hover:bg-surface-hover",
+                      entry.id === currentId && "bg-surface-hover/60",
                     )}
                   >
                     {editing === entry.id ? (
@@ -125,7 +123,7 @@ export function ChatList({
                             if (isEnterKey(event)) void rename(entry)
                             if (event.key === "Escape") setEditing(null)
                           }}
-                          className="min-w-0 flex-1 rounded border border-border bg-card px-1 text-sm"
+                          className="min-w-0 flex-1 rounded border border-line bg-surface-raised px-1 text-sm"
                         />
                         <button
                           type="button"
@@ -161,7 +159,7 @@ export function ChatList({
                                   : "ai.unnamedChat",
                               )}
                             {entry.status !== "ready" && (
-                              <span className="ml-1 text-[10px] text-muted-foreground">
+                              <span className="ml-1 text-[10px] text-fg-muted">
                                 {t(
                                   entry.status === "corrupt"
                                     ? "ai.chatUnavailable"
@@ -170,11 +168,11 @@ export function ChatList({
                               </span>
                             )}
                           </ChatTitle>
-                          <span className="shrink-0 text-[11px] text-muted-foreground">
+                          <span className="shrink-0 text-[11px] text-fg-muted">
                             {stamp(entry, i18n.language)}
                           </span>
                         </button>
-                        <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-r-lg bg-accent pl-1 opacity-0 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100">
+                        <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-r-lg bg-surface-hover pl-1 opacity-0 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100">
                           {entry.status === "ready" && (
                             <button
                               type="button"
@@ -184,7 +182,7 @@ export function ChatList({
                                 setEditing(entry.id)
                                 setTitle(entry.title ?? "")
                               }}
-                              className="flex size-7 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+                              className="flex size-7 items-center justify-center rounded text-fg-muted hover:text-fg"
                             >
                               <Pencil className="size-3.5" />
                             </button>
@@ -194,7 +192,7 @@ export function ChatList({
                             title={t("ai.deleteChat")}
                             aria-label={t("ai.deleteChat")}
                             onClick={() => void remove(entry.id)}
-                            className="flex size-7 items-center justify-center rounded text-muted-foreground hover:text-destructive"
+                            className="flex size-7 items-center justify-center rounded text-fg-muted hover:text-danger"
                           >
                             <Trash2 className="size-3.5" />
                           </button>

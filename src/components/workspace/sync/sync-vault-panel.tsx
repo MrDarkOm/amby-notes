@@ -298,7 +298,7 @@ export function SyncVaultPanel({
       <section data-testid="sync-vault" className="sync-vault-card space-y-3">
         <p
           data-testid="sync-backup-before-enable"
-          className="rounded-lg border border-border bg-card/40 px-3 py-2 text-[12px] leading-5 text-muted-foreground"
+          className="rounded-lg border border-line bg-surface-raised/40 px-3 py-2 text-[12px] leading-5 text-fg-muted"
         >
           {t("sync.vault.backupBeforeEnable")}
         </p>
@@ -339,8 +339,8 @@ export function SyncVaultPanel({
           </label>
           {spaces !== null && spaces.length === 0 && (
             <div className="space-y-1.5 pl-6">
-              <p className="text-[12px] text-muted-foreground">{t("sync.vault.noSpaces")}</p>
-              <p className="text-[12px] text-muted-foreground">{t("sync.vault.noSpacesHint")}</p>
+              <p className="text-[12px] text-fg-muted">{t("sync.vault.noSpaces")}</p>
+              <p className="text-[12px] text-fg-muted">{t("sync.vault.noSpacesHint")}</p>
               <Button type="button" variant="outline" size="sm" onClick={() => setMode("new")}>
                 {t("sync.vault.noSpacesCreate")}
               </Button>
@@ -357,7 +357,7 @@ export function SyncVaultPanel({
                     onChange={() => setSpaceId(space.spaceId)}
                   />
                   {space.name ?? t("sync.vault.unnamedSpace")}
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-[11px] text-fg-muted">
                     {t("sync.vault.spaceChanges", { count: space.seq })}
                   </span>
                 </label>
@@ -471,15 +471,15 @@ export function SyncVaultPanel({
         />
       )}
       {status.outgoingPaused && (
-        <p className="text-[12px] text-muted-foreground">{t("sync.vault.outgoingPaused")}</p>
+        <p className="text-[12px] text-fg-muted">{t("sync.vault.outgoingPaused")}</p>
       )}
       {status.itemErrors > 0 && (
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-[12px] text-fg-muted">
           {t("sync.vault.itemErrors", { count: status.itemErrors })}
         </p>
       )}
       {status.needsUpdate && (
-        <p role="note" className="text-[12px] text-muted-foreground">
+        <p role="note" className="text-[12px] text-fg-muted">
           {t("sync.vault.needsUpdate")}
         </p>
       )}

@@ -130,7 +130,7 @@ function HistoryContents({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-primary hover:bg-primary/10 hover:text-primary"
+              className="text-accent hover:bg-accent/10 hover:text-accent"
               disabled={history.loading || !history.stats.snapshotCount || history.busy}
               title={t("historyPanel.deleteHistory")}
               aria-label={t("historyPanel.deleteHistory")}
@@ -154,7 +154,7 @@ function HistoryContents({
         <NoticeLine role="alert" text={history.error} className="shrink-0 border-b px-4 py-3" />
       )}
       {history.notice && (
-        <p role="status" className="shrink-0 border-b px-4 py-3 text-xs text-muted-foreground">
+        <p role="status" className="shrink-0 border-b px-4 py-3 text-xs text-fg-muted">
           {history.notice}
         </p>
       )}
@@ -165,7 +165,7 @@ function HistoryContents({
         {currentOnServer && (
           <p
             data-testid="history-current-on-server"
-            className="flex items-center gap-1 px-1 pt-3 text-[11px] text-muted-foreground"
+            className="flex items-center gap-1 px-1 pt-3 text-[11px] text-fg-muted"
           >
             <Cloud className="size-3 shrink-0" aria-hidden />
             {t("historyPanel.currentOnServer")}
@@ -180,7 +180,7 @@ function HistoryContents({
         ) : history.loading && !count ? (
           <p
             role="status"
-            className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground"
+            className="flex items-center justify-center gap-2 py-10 text-xs text-fg-muted"
           >
             <MotionSpinner>
               <Loader2 className="size-4" />
@@ -189,7 +189,7 @@ function HistoryContents({
           </p>
         ) : !count && serverVersions.length === 0 ? (
           <div className="flex flex-col items-center gap-3 px-3 py-10 text-center">
-            <History className="size-8 text-muted-foreground/50" />
+            <History className="size-8 text-fg-muted/50" />
             <p className="text-xs font-medium">
               {t(
                 search
@@ -199,18 +199,18 @@ function HistoryContents({
                     : "historyPanel.openNote",
               )}
             </p>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-[11px] leading-relaxed text-fg-muted">
               {t(search ? "historyPanel.searchHint" : "historyPanel.emptyHint")}
             </p>
           </div>
         ) : (
           groups.map((group) => (
             <section key={group.date.toDateString()}>
-              <h3 className="flex items-center justify-between px-1 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <h3 className="flex items-center justify-between px-1 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
                 <span>{dayLabel(group.date)}</span>
                 <span className="tabular-nums">{group.entries.length}</span>
               </h3>
-              <div className="ml-2 border-l border-border">
+              <div className="ml-2 border-l border-line">
                 {group.entries.map((entry) => (
                   <button
                     key={entry.id}
@@ -219,23 +219,23 @@ function HistoryContents({
                     aria-label={t("historyPanel.viewVersion", {
                       date: `${dateFormat.format(entry.createdAtMs)}, ${timeFormat.format(entry.createdAtMs)}`,
                     })}
-                    className="group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                    className="group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-surface-sunken/60 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
                   >
-                    <span className="absolute left-[-13px] top-[19px] size-2 rounded-full border-2 border-border bg-(--note-surface)" />
+                    <span className="absolute left-[-13px] top-[19px] size-2 rounded-full border-2 border-line bg-editor-bg" />
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
                         <span className="font-medium tabular-nums">
                           {timeFormat.format(entry.createdAtMs)}
                         </span>
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-[10px] text-fg-muted">
                           {formatHistorySize(entry.sizeBytes, locale)}
                         </span>
                       </p>
-                      <p className="mt-1 whitespace-normal text-[11px] leading-4 text-muted-foreground wrap-anywhere">
+                      <p className="mt-1 whitespace-normal text-[11px] leading-4 text-fg-muted wrap-anywhere">
                         {t(historyReasonKey(entry.reason))}
                       </p>
                       {onServerBySnapshot.has(entry.id) && (
-                        <p className="mt-1 flex items-center gap-1 text-[11px] leading-4 text-muted-foreground">
+                        <p className="mt-1 flex items-center gap-1 text-[11px] leading-4 text-fg-muted">
                           <Cloud
                             role="img"
                             aria-label={t("historyPanel.onServer")}
@@ -247,7 +247,7 @@ function HistoryContents({
                         </p>
                       )}
                     </div>
-                    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/50 group-hover:text-foreground" />
+                    <ChevronRight className="size-3.5 shrink-0 text-fg-muted/50 group-hover:text-fg" />
                   </button>
                 ))}
               </div>
@@ -256,11 +256,11 @@ function HistoryContents({
         )}
         {serverVersions.length > 0 && (
           <section aria-label={t("historyPanel.serverHeading")}>
-            <h3 className="flex items-center gap-1 px-1 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="flex items-center gap-1 px-1 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
               <Cloud className="size-3" aria-hidden />
               {t("historyPanel.serverHeading")}
             </h3>
-            <div className="ml-2 border-l border-border">
+            <div className="ml-2 border-l border-line">
               {serverVersions.map((version) => (
                 <button
                   key={`${version.itemId}-${version.version}`}
@@ -269,7 +269,7 @@ function HistoryContents({
                   aria-label={t("historyPanel.viewVersion", {
                     date: `${dateFormat.format(version.committedMs)}, ${timeFormat.format(version.committedMs)}`,
                   })}
-                  className="group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                  className="group relative ml-2 flex w-[calc(100%-0.5rem)] min-w-0 items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-surface-sunken/60 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
@@ -277,11 +277,11 @@ function HistoryContents({
                         {dateFormat.format(version.committedMs)},{" "}
                         {timeFormat.format(version.committedMs)}
                       </span>
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-[10px] text-fg-muted">
                         {formatHistorySize(version.sizeBytes, locale)}
                       </span>
                     </p>
-                    <p className="mt-1 flex items-center gap-1 text-[11px] leading-4 text-muted-foreground">
+                    <p className="mt-1 flex items-center gap-1 text-[11px] leading-4 text-fg-muted">
                       <Cloud
                         role="img"
                         aria-label={t("historyPanel.fromServer")}
@@ -290,14 +290,14 @@ function HistoryContents({
                       <span className="truncate">{markLabel(version)}</span>
                     </p>
                   </div>
-                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/50 group-hover:text-foreground" />
+                  <ChevronRight className="size-3.5 shrink-0 text-fg-muted/50 group-hover:text-fg" />
                 </button>
               ))}
             </div>
           </section>
         )}
         {history.server && !history.server.available && !history.loading && (
-          <p className="px-1 pt-4 text-[11px] text-muted-foreground">
+          <p className="px-1 pt-4 text-[11px] text-fg-muted">
             {t(
               history.server.reason === "syncOff"
                 ? "historyPanel.serverNeedsSync"
@@ -316,7 +316,7 @@ function HistoryContents({
           </Button>
         )}
       </div>
-      <footer className="flex shrink-0 items-center gap-1 border-t bg-muted/20 px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">
+      <footer className="flex shrink-0 items-center gap-1 border-t bg-surface-sunken/20 px-3 py-2 text-[10px] leading-relaxed text-fg-muted">
         <p className="min-w-0 flex-1 wrap-break-word">
           {t("historyPanel.storageVersions", { count: history.stats.snapshotCount })} ·{" "}
           {t("historyPanel.storageNotes", { count: history.stats.noteCount })}
@@ -328,7 +328,7 @@ function HistoryContents({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="size-7 shrink-0 text-primary hover:bg-primary/10 hover:text-primary"
+          className="size-7 shrink-0 text-accent hover:bg-accent/10 hover:text-accent"
           title={t("historyPanel.clearAllHistory")}
           aria-label={t("historyPanel.clearAllHistory")}
           disabled={history.busy || !history.stats.snapshotCount}

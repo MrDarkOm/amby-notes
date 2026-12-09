@@ -54,13 +54,13 @@ export function GraphMoreMenu({
           type="button"
           title={t("graph.more")}
           aria-label={t("graph.more")}
-          className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
+          className="flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg data-[state=open]:bg-surface-hover data-[state=open]:text-fg"
         >
           <MoreVertical className="size-3.5" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60 border-border bg-popover text-foreground">
-        <DropdownMenuLabel className="text-[11px] text-muted-foreground">
+      <DropdownMenuContent align="end" className="w-60 border-line bg-surface-overlay text-fg">
+        <DropdownMenuLabel className="text-[11px] text-fg-muted">
           {t("graph.settings.filters")}
         </DropdownMenuLabel>
         {TOGGLES.map(({ key, label }) => (
@@ -95,10 +95,7 @@ export function GraphMoreMenu({
           <Settings2 className="size-3.5" />
           {t("graph.allSettings")}
         </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={onReset}
-          className="text-[13px] text-destructive focus:text-destructive"
-        >
+        <DropdownMenuItem onSelect={onReset} className="text-[13px] text-danger focus:text-danger">
           <RotateCcw className="size-3.5" />
           {t("graph.settings.reset")}
         </DropdownMenuItem>
@@ -127,18 +124,18 @@ export function GraphResetDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="w-80 border-border bg-popover p-4 text-foreground sm:max-w-sm"
+        className="w-80 border-line bg-surface-overlay p-4 text-fg sm:max-w-sm"
       >
         <DialogTitle className="text-[14px] font-semibold">
           {t("graph.resetConfirm.title")}
         </DialogTitle>
-        <DialogDescription className="text-[13px] leading-snug text-muted-foreground">
+        <DialogDescription className="text-[13px] leading-snug text-fg-muted">
           {t("graph.resetConfirm.body")}
         </DialogDescription>
         <div className="mt-1 flex justify-end gap-2">
           <button
             type="button"
-            className="rounded-md border border-border px-3 py-1.5 text-xs text-foreground hover:bg-accent"
+            className="rounded-md border border-line px-3 py-1.5 text-xs text-fg hover:bg-surface-hover"
             onClick={onCancel}
           >
             {t("common.cancel")}
@@ -146,7 +143,7 @@ export function GraphResetDialog({
           <button
             type="button"
             autoFocus
-            className="rounded-md bg-destructive px-3 py-1.5 text-xs font-medium text-white hover:bg-destructive/90"
+            className="rounded-md bg-danger px-3 py-1.5 text-xs font-medium text-white hover:bg-danger/90"
             onClick={onConfirm}
           >
             {t("graph.resetConfirm.confirm")}

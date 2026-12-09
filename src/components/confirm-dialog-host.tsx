@@ -92,7 +92,7 @@ function ConfirmDialog({ question }: { question: PendingConfirm }) {
           if (opener?.isConnected) opener.focus()
         }}
         className={cn(
-          "border-border bg-popover p-5 text-foreground",
+          "border-line bg-surface-overlay p-5 text-fg",
           checkboxes ? "w-md max-w-[92vw]" : "w-96",
         )}
       >
@@ -103,7 +103,7 @@ function ConfirmDialog({ question }: { question: PendingConfirm }) {
           ) : null}
         </DialogHeader>
         {question.details && question.details.length > 0 ? (
-          <ul className="list-disc space-y-1 pl-5 text-[12px] leading-snug text-muted-foreground">
+          <ul className="list-disc space-y-1 pl-5 text-[12px] leading-snug text-fg-muted">
             {question.details.map((line, index) => (
               <li key={index}>{line}</li>
             ))}
@@ -131,12 +131,12 @@ function ConfirmDialog({ question }: { question: PendingConfirm }) {
                     checked={isChecked}
                     disabled={parentDisabled}
                     onChange={(event) => toggleCheckbox(item.id, event.target.checked)}
-                    className="mt-0.5 size-4 shrink-0 rounded border-border accent-primary"
+                    className="mt-0.5 size-4 shrink-0 rounded border-line accent-accent"
                   />
                   <span className="min-w-0 space-y-0.5">
-                    <span className="block font-medium text-foreground">{item.label}</span>
+                    <span className="block font-medium text-fg">{item.label}</span>
                     {item.hint ? (
-                      <span className="block text-[12px] text-muted-foreground">{item.hint}</span>
+                      <span className="block text-[12px] text-fg-muted">{item.hint}</span>
                     ) : null}
                   </span>
                 </label>
@@ -145,7 +145,7 @@ function ConfirmDialog({ question }: { question: PendingConfirm }) {
           </div>
         ) : null}
         {question.footnote ? (
-          <p className="text-[12px] leading-snug text-muted-foreground">{question.footnote}</p>
+          <p className="text-[12px] leading-snug text-fg-muted">{question.footnote}</p>
         ) : null}
         {required ? (
           <Input
@@ -173,7 +173,7 @@ function ConfirmDialog({ question }: { question: PendingConfirm }) {
                 if (isEnterKey(event) && allowed) choose()
               }}
             />
-            {secret.error ? <p className="text-[12px] text-destructive">{secret.error}</p> : null}
+            {secret.error ? <p className="text-[12px] text-danger">{secret.error}</p> : null}
           </div>
         ) : null}
         <DialogFooter>

@@ -43,7 +43,7 @@ import type { DocumentViewMode, EditorLayer } from "./use-document-view-mode"
 import { NotePagesDossierContext } from "./note-pages-context"
 import type { LayerKind } from "./document-actions"
 
-const MUTED = "size-3.5 text-muted-foreground"
+const MUTED = "size-3.5 text-fg-muted"
 
 export interface DocumentMenuArgs {
   hasDocument: boolean
@@ -381,7 +381,7 @@ export function useDocumentMenuGroups({
             {
               id: `delete-${layer.kind}`,
               label: <span>{layer.deleteLabel}</span>,
-              icon: <LayerIcon className="size-3.5 text-destructive" />,
+              icon: <LayerIcon className="size-3.5 text-danger" />,
               destructive: true,
               onSelect: () => onDeleteLayer?.(layer.kind),
             },
@@ -401,7 +401,7 @@ export function useDocumentMenuGroups({
     {
       id: "favorite",
       label: isFavorite ? t("tree.removeBookmark") : t("tree.addBookmark"),
-      icon: isFavorite ? <Star className="size-3.5 fill-current text-primary" /> : icon(Star),
+      icon: isFavorite ? <Star className="size-3.5 fill-current text-accent" /> : icon(Star),
       disabled: off || !onToggleFavorite,
       onSelect: onToggleFavorite,
     },

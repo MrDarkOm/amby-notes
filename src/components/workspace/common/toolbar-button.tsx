@@ -33,8 +33,8 @@ export function ToolbarButton({
       className={cn(
         "flex size-7 items-center justify-center rounded-lg select-none",
         active
-          ? "bg-primary text-primary-foreground shadow-2xs font-medium"
-          : "text-foreground hover:bg-accent hover:text-accent-foreground",
+          ? "bg-accent text-fg-on-accent shadow-2xs font-medium"
+          : "text-fg hover:bg-surface-hover hover:text-fg",
         disabled && "opacity-40 cursor-not-allowed hover:bg-transparent",
         className,
       )}

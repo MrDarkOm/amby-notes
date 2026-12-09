@@ -41,7 +41,7 @@ export function InlineSuggestPanel({ editor }: { editor: Editor }) {
     <div
       role="listbox"
       data-inline-suggest={state.kind ?? undefined}
-      className="fixed z-85 flex flex-col rounded-lg border border-border bg-popover p-1 text-foreground shadow-lg"
+      className="fixed z-85 flex flex-col rounded-lg border border-line bg-surface-overlay p-1 text-fg shadow-lg"
       style={{ left, top: Math.max(8, top), width: PANEL_WIDTH }}
       // The editor keeps the focus and the selection while the list is used.
       onMouseDown={(event) => event.preventDefault()}
@@ -54,14 +54,14 @@ export function InlineSuggestPanel({ editor }: { editor: Editor }) {
           aria-selected={index === state.index}
           className={cn(
             "flex h-[30px] w-full items-center gap-2 rounded-md px-2 text-left text-[13px]",
-            index === state.index ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
+            index === state.index ? "bg-surface-hover text-fg" : "hover:bg-surface-hover/60",
           )}
           onClick={() => state.select(index)}
         >
-          <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+          <Icon className="size-3.5 shrink-0 text-fg-muted" />
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
           {item.detail ? (
-            <span className="max-w-[45%] shrink-0 truncate text-[11px] text-muted-foreground">
+            <span className="max-w-[45%] shrink-0 truncate text-[11px] text-fg-muted">
               {item.detail}
             </span>
           ) : null}

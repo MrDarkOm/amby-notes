@@ -641,8 +641,8 @@ export function DatabaseWorkspace({
 
   if (catalogStatus === "ready" && !database) {
     return (
-      <section className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-(--note-surface) p-8 text-center text-muted-foreground">
-        <Database className="size-10 stroke-1 text-muted-foreground/60" />
+      <section className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-editor-bg p-8 text-center text-fg-muted">
+        <Database className="size-10 stroke-1 text-fg-muted/60" />
         <p className="text-sm font-medium">{t("databaseWorkspace.notFound")}</p>
       </section>
     )
@@ -661,7 +661,7 @@ export function DatabaseWorkspace({
     <OptionActionsProvider value={optionActions}>
       <section
         ref={sectionRef}
-        className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-(--note-surface) text-foreground"
+        className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-editor-bg text-fg"
       >
         {/* Hidden measuring container to determine unconstrained width of all view tabs */}
         <div
@@ -782,8 +782,8 @@ export function DatabaseWorkspace({
             </div>
           )}
           {searchOpen && (
-            <div className="my-1 flex shrink-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-1 dark:bg-muted/40">
-              <Search className="size-4 text-slate-400 dark:text-muted-foreground" />
+            <div className="my-1 flex shrink-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-1 dark:bg-surface-sunken/40">
+              <Search className="size-4 text-slate-400 dark:text-fg-muted" />
               <Input
                 autoFocus
                 value={searchQuery}
@@ -821,7 +821,7 @@ export function DatabaseWorkspace({
               level="warning"
               variant="calm"
               data-testid="database-notice"
-              className="my-1 flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs text-foreground"
+              className="my-1 flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs text-fg"
             >
               <NoticeLevelIcon level="warning" className="mt-px size-3.5 shrink-0" />
               <span className="min-w-0">{mutationError}</span>
@@ -1067,7 +1067,7 @@ export function DatabaseWorkspace({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="size-7 text-muted-foreground hover:text-foreground"
+                className="size-7 text-fg-muted hover:text-fg"
                 onClick={() => closePeekAnimated()}
                 title={t("common.close")}
               >

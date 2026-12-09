@@ -76,7 +76,7 @@ export function ArchivePreview({
           <DialogDescription className="mt-2 wrap-break-word">
             {entry.originalPath}
           </DialogDescription>
-          <p className="mt-1 text-xs text-muted-foreground">{t("archivePanel.previewReadOnly")}</p>
+          <p className="mt-1 text-xs text-fg-muted">{t("archivePanel.previewReadOnly")}</p>
         </div>
         {path && (
           <div className="flex min-w-0 items-center gap-2">
@@ -88,7 +88,7 @@ export function ArchivePreview({
             >
               <ArrowLeft className="size-4" />
             </Button>
-            <span className="min-w-0 truncate text-xs text-muted-foreground" title={path}>
+            <span className="min-w-0 truncate text-xs text-fg-muted" title={path}>
               {path}
             </span>
           </div>
@@ -122,19 +122,19 @@ export function ArchivePreview({
                     type="button"
                     key={child.path}
                     onClick={() => setPath(child.path)}
-                    className="flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-accent/40"
+                    className="flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-surface-hover/40"
                   >
                     {child.directory ? (
-                      <Folder className="size-4 shrink-0 text-muted-foreground" />
+                      <Folder className="size-4 shrink-0 text-fg-muted" />
                     ) : (
-                      <FileText className="size-4 shrink-0 text-muted-foreground" />
+                      <FileText className="size-4 shrink-0 text-fg-muted" />
                     )}
                     <span className="min-w-0 wrap-break-word">{child.name}</span>
                   </button>
                 ))}
               </div>
             ) : (
-              <p className="py-8 text-center text-sm text-muted-foreground">
+              <p className="py-8 text-center text-sm text-fg-muted">
                 {t("archivePanel.previewFolderEmpty")}
               </p>
             )
@@ -147,18 +147,16 @@ export function ArchivePreview({
                 assets={assets}
               />
             ) : (
-              <p className="p-4 text-sm text-muted-foreground">
-                {t("archivePanel.previewFileEmpty")}
-              </p>
+              <p className="p-4 text-sm text-fg-muted">{t("archivePanel.previewFileEmpty")}</p>
             )
           ) : (
-            <p className="py-8 text-center text-sm text-muted-foreground">
+            <p className="py-8 text-center text-sm text-fg-muted">
               {t("archivePanel.previewUnsupported")}
             </p>
           )}
         </div>
         {preview?.truncated && (
-          <p className="text-xs text-muted-foreground">{t("archivePanel.previewTruncated")}</p>
+          <p className="text-xs text-fg-muted">{t("archivePanel.previewTruncated")}</p>
         )}
         {actionError && <NoticeLine role="alert" text={actionError} />}
         <div className="flex justify-end gap-2">

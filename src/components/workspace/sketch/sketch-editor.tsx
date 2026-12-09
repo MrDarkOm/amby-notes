@@ -799,7 +799,7 @@ export function SketchEditor({
   return (
     <div
       ref={containerRef}
-      className="amby-sketch-editor relative h-full w-full overflow-hidden bg-(--note-surface)"
+      className="amby-sketch-editor relative h-full w-full overflow-hidden bg-editor-bg"
       style={{ width: "100%", height: "100%", position: "relative" }}
       onPointerDown={() => {
         userInteractedRef.current = true
@@ -876,12 +876,12 @@ export function SketchEditor({
                   aria-label={t("sketch.tools")}
                   data-testid="sketch-collapsed-tools-trigger"
                   className={cn(
-                    "flex h-9 items-center gap-1.5 rounded-xl border border-border/80 bg-card/90 px-2.5 text-foreground shadow-md backdrop-blur-md hover:bg-accent hover:text-accent-foreground select-none",
-                    isToolsOpen && "bg-accent text-accent-foreground font-medium",
+                    "flex h-9 items-center gap-1.5 rounded-xl border border-line/80 bg-surface-raised/90 px-2.5 text-fg shadow-md backdrop-blur-md hover:bg-surface-hover hover:text-fg select-none",
+                    isToolsOpen && "bg-surface-hover text-fg font-medium",
                   )}
                 >
                   <ActiveToolIcon className="size-3.5" />
-                  <ChevronUp className="size-3 text-muted-foreground" />
+                  <ChevronUp className="size-3 text-fg-muted" />
                 </button>
               </PopoverTrigger>
               <PopoverContent
@@ -906,7 +906,7 @@ export function SketchEditor({
                     handleAddNoteCard()
                     setIsToolsOpen(false)
                   }}
-                  className="rounded-xl border border-border/80 bg-card/95 p-1 shadow-lg backdrop-blur-md"
+                  className="rounded-xl border border-line/80 bg-surface-raised/95 p-1 shadow-lg backdrop-blur-md"
                 />
               </PopoverContent>
             </Popover>
@@ -918,7 +918,7 @@ export function SketchEditor({
               onSelectShape={handleSelectShape}
               onAddTextCard={handleAddTextCard}
               onAddNoteCard={handleAddNoteCard}
-              className="rounded-xl border border-border/80 bg-card/90 p-1 shadow-md backdrop-blur-md"
+              className="rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md"
             />
           )}
         </div>
@@ -931,7 +931,7 @@ export function SketchEditor({
             type="button"
             title={t("sketch.showLibrary")}
             onClick={handleToggleLibrary}
-            className="flex size-8 items-center justify-center rounded-xl border border-border/80 bg-card/90 text-foreground shadow-md backdrop-blur-md hover:bg-accent hover:text-accent-foreground"
+            className="flex size-8 items-center justify-center rounded-xl border border-line/80 bg-surface-raised/90 text-fg shadow-md backdrop-blur-md hover:bg-surface-hover hover:text-fg"
           >
             <Library className="size-4" />
           </button>
@@ -940,7 +940,7 @@ export function SketchEditor({
 
       {/* Area Controls (Identical to Canvas Toolbar) */}
       <div className="absolute bottom-3 right-3 z-10 flex items-center select-none">
-        <div className="flex items-center gap-0.5 rounded-xl border border-border/80 bg-card/90 p-1 shadow-md backdrop-blur-md">
+        <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-md backdrop-blur-md">
           <ToolbarButton title={t("canvas.zoomOut")} onClick={handleZoomOut}>
             <ZoomOut className="size-3.5" />
           </ToolbarButton>
@@ -948,7 +948,7 @@ export function SketchEditor({
             <ZoomIn className="size-3.5" />
           </ToolbarButton>
 
-          <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+          <div className="mx-0.5 h-3.5 w-px bg-line/80" />
 
           <ToolbarButton title={t("canvas.fitView")} onClick={handleFitView}>
             <Maximize2 className="size-3.5" />
@@ -956,7 +956,7 @@ export function SketchEditor({
 
           {!isLocked && (
             <>
-              <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+              <div className="mx-0.5 h-3.5 w-px bg-line/80" />
               <ToolbarButton
                 title={`${t("canvas.undo")} (${formatShortcut("Mod+Z")})`}
                 disabled={!canUndo}
@@ -974,7 +974,7 @@ export function SketchEditor({
             </>
           )}
 
-          <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+          <div className="mx-0.5 h-3.5 w-px bg-line/80" />
 
           <ToolbarButton
             title={isLocked ? t("docEditor.editMode") : t("docEditor.viewMode")}

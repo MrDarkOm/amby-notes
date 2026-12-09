@@ -33,27 +33,25 @@ export function StarterPicker({ selectedId, onSelect, className }: StarterPicker
             aria-checked={isSelected}
             onClick={() => onSelect(starter.id)}
             className={cn(
-              "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+              "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-focus",
               isSelected
-                ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary"
-                : "border-border bg-card text-muted-foreground hover:bg-accent/40",
+                ? "border-accent bg-accent/5 text-fg ring-1 ring-accent"
+                : "border-line bg-surface-raised text-fg-muted hover:bg-surface-hover/40",
             )}
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-fg-muted">
               <Icon className="size-5" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-foreground">
-                {t(starter.labelKey)}
-              </span>
-              <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+              <span className="block text-sm font-semibold text-fg">{t(starter.labelKey)}</span>
+              <span className="mt-0.5 block text-xs leading-snug text-fg-muted">
                 {t(starter.descriptionKey)}
               </span>
             </span>
             <span
               className={cn(
                 "flex size-5 shrink-0 items-center justify-center rounded-full border",
-                isSelected ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                isSelected ? "border-accent bg-accent text-fg-on-accent" : "border-line",
               )}
             >
               {isSelected && <Check className="size-3" aria-hidden />}

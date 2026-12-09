@@ -270,7 +270,7 @@ export function DocumentBody({
         aria-label={t("docEditor.nestedNotes")}
         className={
           nestedNotesPlacement === "bottom"
-            ? "mt-8 border-t border-border pt-4"
+            ? "mt-8 border-t border-line pt-4"
             : "amby-nested-notes-top"
         }
       >
@@ -295,7 +295,7 @@ export function DocumentBody({
                     onClick={() => onOpenItem?.(note.id)}
                   >
                     <span className="flex shrink-0" aria-hidden="true">
-                      <TreeIcon icon={icon} className="size-3.5 text-muted-foreground" />
+                      <TreeIcon icon={icon} className="size-3.5 text-fg-muted" />
                     </span>
                     <span className="truncate">{stripMdExt(note.name)}</span>
                   </button>
@@ -515,13 +515,13 @@ export function DocumentBody({
           </div>
         ) : activeLayer === "database" ? (
           <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-8">
-            <div className="flex min-h-[360px] w-full max-w-md flex-col items-center justify-center gap-3 rounded border border-dashed border-border bg-background/40 text-center">
-              <div className="flex size-12 items-center justify-center rounded border border-border bg-card text-foreground">
+            <div className="flex min-h-[360px] w-full max-w-md flex-col items-center justify-center gap-3 rounded border border-dashed border-line bg-surface/40 text-center">
+              <div className="flex size-12 items-center justify-center rounded border border-line bg-surface-raised text-fg">
                 <ActiveLayerIcon className="size-5" />
               </div>
               <div>
-                <p className="text-sm font-medium text-foreground">{t(activeLayerMeta.labelKey)}</p>
-                <p role="status" className="mt-1 max-w-sm text-xs text-muted-foreground">
+                <p className="text-sm font-medium text-fg">{t(activeLayerMeta.labelKey)}</p>
+                <p role="status" className="mt-1 max-w-sm text-xs text-fg-muted">
                   {t("docEditor.loadingDatabaseLayer")}
                 </p>
               </div>
@@ -545,7 +545,7 @@ export function DocumentBody({
                 fallback={
                   <div className="flex h-full w-full items-center justify-center">
                     <MotionSpinner>
-                      <Loader2 className="size-6 text-muted-foreground" />
+                      <Loader2 className="size-6 text-fg-muted" />
                     </MotionSpinner>
                   </div>
                 }
@@ -591,7 +591,7 @@ export function DocumentBody({
                 fallback={
                   <div className="flex h-full w-full items-center justify-center">
                     <MotionSpinner>
-                      <Loader2 className="size-6 text-muted-foreground" />
+                      <Loader2 className="size-6 text-fg-muted" />
                     </MotionSpinner>
                   </div>
                 }

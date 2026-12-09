@@ -141,91 +141,91 @@ export function TabsMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className="w-56 border-border bg-popover text-foreground">
+      <DropdownMenuContent align={align} className="w-56 border-line bg-surface-overlay text-fg">
         <DropdownMenuItem
           disabled={!activeFileId}
-          className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
           onSelect={() => activeFileId && onToggleFavorite?.(activeFileId)}
         >
           {activeFileId && favorites?.has(activeFileId) ? (
             <>
-              <Star className="size-3.5 fill-current text-primary" />
+              <Star className="size-3.5 fill-current text-accent" />
               {t("tabs.removeBookmark")}
             </>
           ) : (
             <>
-              <Star className="size-3.5 text-muted-foreground" />
+              <Star className="size-3.5 text-fg-muted" />
               {t("tabs.addBookmark")}
             </>
           )}
         </DropdownMenuItem>
         {(onSplitRight || onSplitDown) && (
           <>
-            <DropdownMenuSeparator className="bg-accent" />
+            <DropdownMenuSeparator className="bg-surface-hover" />
             {onSplitRight && (
               <DropdownMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
                 onSelect={onSplitRight}
               >
-                <Columns2 className="size-3.5 text-muted-foreground" />
+                <Columns2 className="size-3.5 text-fg-muted" />
                 {t("tabs.splitRight")}
               </DropdownMenuItem>
             )}
             {onSplitDown && (
               <DropdownMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
                 onSelect={onSplitDown}
               >
-                <Rows2 className="size-3.5 text-muted-foreground" />
+                <Rows2 className="size-3.5 text-fg-muted" />
                 {t("tabs.splitDown")}
               </DropdownMenuItem>
             )}
             {onUnsplitAll && (
               <DropdownMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
                 onSelect={onUnsplitAll}
               >
-                <X className="size-3.5 text-muted-foreground" />
+                <X className="size-3.5 text-fg-muted" />
                 {t("tabs.unsplitAll")}
               </DropdownMenuItem>
             )}
           </>
         )}
-        <DropdownMenuSeparator className="bg-accent" />
+        <DropdownMenuSeparator className="bg-surface-hover" />
         {onCloseOtherTabs && tabs.length > 1 && (
           <DropdownMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
             onSelect={onCloseOtherTabs}
           >
-            <X className="size-3.5 text-muted-foreground" />
+            <X className="size-3.5 text-fg-muted" />
             {t("tabs.closeOthers")}
           </DropdownMenuItem>
         )}
         {onClosePane && (
           <DropdownMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
             onSelect={onClosePane}
           >
-            <X className="size-3.5 text-muted-foreground" />
+            <X className="size-3.5 text-fg-muted" />
             {t("tabs.closePane")}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
-          className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
           onSelect={onCloseAllTabs}
         >
-          <X className="size-3.5 text-muted-foreground" />
+          <X className="size-3.5 text-fg-muted" />
           {t("tabs.closeAll")}
         </DropdownMenuItem>
         {tabs.length > 0 && (
           <>
-            <DropdownMenuSeparator className="bg-accent" />
+            <DropdownMenuSeparator className="bg-surface-hover" />
             {tabs.map((tab) => (
               <DropdownMenuItem
                 key={tab.key}
                 className={cn(
-                  "flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white",
-                  activeTabKey === tab.key && "bg-accent text-foreground",
+                  "flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white",
+                  activeTabKey === tab.key && "bg-surface-hover text-fg",
                 )}
                 onSelect={() => onTabChange(tab.key)}
               >
@@ -315,7 +315,7 @@ const WINDOW_CONTROLS_WITH_TOGGLE_WIDTH = 192
 // Shared style for header toolbar icon buttons (sidebar toggles, dropdown,
 // plus) — keeps a uniform 32×32 hit area, rounding and hover highlight.
 export const HEADER_ICON_BTN =
-  "flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+  "flex size-8 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"
 
 export interface TabItemProps {
   tab: HeaderTab
@@ -463,8 +463,8 @@ export function TabItem({
       className={cn(
         "amby-tab-item group relative flex w-48 shrink min-w-10 cursor-pointer items-center justify-between self-center rounded-lg border px-2.5 text-sm select-none",
         isSelected
-          ? "h-10 self-end text-foreground border-0"
-          : "h-8 text-muted-foreground border-transparent hover:bg-accent/40 hover:text-foreground",
+          ? "h-10 self-end text-fg border-0"
+          : "h-8 text-fg-muted border-transparent hover:bg-surface-hover/40 hover:text-fg",
       )}
     >
       {isSelected && (
@@ -475,21 +475,21 @@ export function TabItem({
           style={{ originY: 1 }}
           className={cn(
             "amby-active-tab-surface absolute inset-0 border",
-            isPaneFocused ? "border-border/80" : "border-border/50",
+            isPaneFocused ? "border-line/80" : "border-line/50",
           )}
         />
       )}
       {showDivider && !isHovered && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-[-2.5px] inset-y-0 my-auto h-3.5 w-px bg-border/60 rounded-full"
+          className="pointer-events-none absolute right-[-2.5px] inset-y-0 my-auto h-3.5 w-px bg-line/60 rounded-full"
         />
       )}
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <div className="relative z-10 flex min-w-0 flex-1 items-center justify-between gap-1">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden pr-1">
-              {isUnsaved && <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground" />}
+              {isUnsaved && <span className="size-1.5 shrink-0 rounded-full bg-fg-muted" />}
               {hasTabIcon(tab) && (
                 <span
                   className="flex size-4 shrink-0 items-center justify-center"
@@ -509,7 +509,7 @@ export function TabItem({
                 e.stopPropagation()
                 onTabClose(tab.key)
               }}
-              className="relative z-10 flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="relative z-10 flex size-5 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"
               whileTap={{ scale: 0.9 }}
               animate={{
                 opacity: isSelected ? 1 : isHovered ? 1 : 0,
@@ -524,39 +524,39 @@ export function TabItem({
             </motion.button>
           </div>
         </ContextMenuTrigger>
-        <ContextMenuContent className="w-52 border-border bg-popover text-foreground">
+        <ContextMenuContent className="w-52 border-line bg-surface-overlay text-fg">
           {onSplitRight && (
             <ContextMenuItem onSelect={() => onSplitRight(tab.key)}>
-              <Columns2 className="size-3.5 text-muted-foreground" />
+              <Columns2 className="size-3.5 text-fg-muted" />
               {t("tabs.splitRight")}
             </ContextMenuItem>
           )}
           {onSplitDown && (
             <ContextMenuItem onSelect={() => onSplitDown(tab.key)}>
-              <Rows2 className="size-3.5 text-muted-foreground" />
+              <Rows2 className="size-3.5 text-fg-muted" />
               {t("tabs.splitDown")}
             </ContextMenuItem>
           )}
           {(onSplitRight || onSplitDown) && <ContextMenuSeparator />}
           <ContextMenuItem onSelect={() => onTabClose(tab.key)}>
-            <X className="size-3.5 text-muted-foreground" />
+            <X className="size-3.5 text-fg-muted" />
             {t("tabs.closeTab")}
           </ContextMenuItem>
           {onCloseOtherTabs && totalTabsInPane > 1 && (
             <ContextMenuItem onSelect={() => onCloseOtherTabs(tab.key)}>
-              <X className="size-3.5 text-muted-foreground" />
+              <X className="size-3.5 text-fg-muted" />
               {t("tabs.closeOthers")}
             </ContextMenuItem>
           )}
           {onClosePane && (
             <ContextMenuItem onSelect={onClosePane}>
-              <X className="size-3.5 text-muted-foreground" />
+              <X className="size-3.5 text-fg-muted" />
               {t("tabs.closePane")}
             </ContextMenuItem>
           )}
           {onCloseAllTabs && (
             <ContextMenuItem onSelect={onCloseAllTabs}>
-              <X className="size-3.5 text-muted-foreground" />
+              <X className="size-3.5 text-fg-muted" />
               {t("tabs.closeAll")}
             </ContextMenuItem>
           )}
@@ -726,7 +726,7 @@ export function HeaderTabs({
     return (
       <ContextMenu>
         <ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger>
-        <ContextMenuContent className="w-56 border-border bg-popover text-foreground">
+        <ContextMenuContent className="w-56 border-line bg-surface-overlay text-fg">
           <ContextMenuCheckboxItem
             checked={sidebarOpen}
             indicatorPosition="right"
@@ -761,7 +761,7 @@ export function HeaderTabs({
       {isLeftSidebarOpen ? (
         <PanelLeftClose className="size-4" />
       ) : (
-        <PanelLeftOpen className="size-4 text-foreground" />
+        <PanelLeftOpen className="size-4 text-fg" />
       )}
     </motion.button>,
     "left",
@@ -784,7 +784,7 @@ export function HeaderTabs({
       {isRightSidebarOpen ? (
         <PanelRightClose className="size-4" />
       ) : (
-        <PanelRightOpen className="size-4 text-foreground" />
+        <PanelRightOpen className="size-4 text-fg" />
       )}
     </motion.button>,
     "right",
@@ -832,7 +832,7 @@ export function HeaderTabs({
     <header
       className={cn(
         "relative z-30 flex h-11 select-none items-stretch",
-        hideCenterStrip ? "pointer-events-none bg-transparent" : "bg-background",
+        hideCenterStrip ? "pointer-events-none bg-transparent" : "bg-surface",
       )}
       onDoubleClick={(event) => {
         if ((event.target as HTMLElement).closest("button, a, input, select, [role='button']"))
@@ -850,13 +850,13 @@ export function HeaderTabs({
       {controlsSide === "left" ? (
         <div
           data-window-controls-spacer="left"
-          className="pointer-events-auto w-[80px] shrink-0 bg-background"
+          className="pointer-events-auto w-[80px] shrink-0 bg-surface"
           onMouseDown={handleDragStart}
         />
       ) : (
         <div
           data-sidebar-toggle-slot="left"
-          className="pointer-events-auto flex shrink-0 items-center justify-center bg-background"
+          className="pointer-events-auto flex shrink-0 items-center justify-center bg-surface"
           style={{ width: ACTIVITY_BAR_WIDTH }}
           onMouseDown={handleDragStart}
         >
@@ -866,7 +866,7 @@ export function HeaderTabs({
 
       {/* Workspace switcher (left panel header column, only when panel open) */}
       <motion.div
-        className="pointer-events-auto flex shrink-0 items-center overflow-hidden bg-background"
+        className="pointer-events-auto flex shrink-0 items-center overflow-hidden bg-surface"
         style={{ width: leftHeaderWidth }}
         onMouseDown={handleDragStart}
       >
@@ -894,12 +894,12 @@ export function HeaderTabs({
                 <SquarePen className="size-4" />
               </motion.button>
             </ContextMenuTrigger>
-            <ContextMenuContent className="w-56 border-border bg-popover text-foreground">
+            <ContextMenuContent className="w-56 border-line bg-surface-overlay text-fg">
               <ContextMenuItem
                 className="flex items-center gap-2 text-[13px]"
                 onSelect={() => usePanelSectionsStore.getState().requestCreate("note")}
               >
-                <FileText className="size-3.5 text-muted-foreground" />
+                <FileText className="size-3.5 text-fg-muted" />
                 {t("newItem.note")}
               </ContextMenuItem>
               {templatesEnabled && (
@@ -907,7 +907,7 @@ export function HeaderTabs({
                   className="flex items-center gap-2 text-[13px]"
                   onSelect={() => usePanelSectionsStore.getState().requestCreate("template")}
                 >
-                  <Files className="size-3.5 text-muted-foreground" />
+                  <Files className="size-3.5 text-fg-muted" />
                   {t("newItem.template")}
                 </ContextMenuItem>
               )}
@@ -916,7 +916,7 @@ export function HeaderTabs({
                   className="flex items-center gap-2 text-[13px]"
                   onSelect={() => usePanelSectionsStore.getState().requestCreate("daily")}
                 >
-                  <Calendar className="size-3.5 text-muted-foreground" />
+                  <Calendar className="size-3.5 text-fg-muted" />
                   {t("newItem.daily")}
                 </ContextMenuItem>
               )}
@@ -925,7 +925,7 @@ export function HeaderTabs({
                 className="flex items-center gap-2 text-[13px]"
                 onSelect={() => usePanelSectionsStore.getState().requestCreate("folder")}
               >
-                <FolderPlus className="size-3.5 text-muted-foreground" />
+                <FolderPlus className="size-3.5 text-fg-muted" />
                 {t("newItem.folder")}
               </ContextMenuItem>
               {canCreateCanvas && (
@@ -933,7 +933,7 @@ export function HeaderTabs({
                   className="flex items-center gap-2 text-[13px]"
                   onSelect={() => usePanelSectionsStore.getState().requestCreate("canvas")}
                 >
-                  <LayoutGrid className="size-3.5 text-muted-foreground" />
+                  <LayoutGrid className="size-3.5 text-fg-muted" />
                   {t("newItem.canvas")}
                 </ContextMenuItem>
               )}
@@ -942,7 +942,7 @@ export function HeaderTabs({
                   className="flex items-center gap-2 text-[13px]"
                   onSelect={() => usePanelSectionsStore.getState().requestCreate("sketch")}
                 >
-                  <PenLine className="size-3.5 text-muted-foreground" />
+                  <PenLine className="size-3.5 text-fg-muted" />
                   {t("newItem.sketch")}
                 </ContextMenuItem>
               )}
@@ -951,7 +951,7 @@ export function HeaderTabs({
                   className="flex items-center gap-2 text-[13px]"
                   onSelect={() => usePanelSectionsStore.getState().requestCreate("database")}
                 >
-                  <Database className="size-3.5 text-muted-foreground" />
+                  <Database className="size-3.5 text-fg-muted" />
                   {t("newItem.database")}
                 </ContextMenuItem>
               )}
@@ -973,21 +973,21 @@ export function HeaderTabs({
               <motion.button
                 type="button"
                 title={t("vaultPicker.vaults")}
-                className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left outline-hidden hover:bg-accent"
+                className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left outline-hidden hover:bg-surface-hover"
                 onMouseDown={(e) => e.stopPropagation()}
                 whileTap={{ scale: 0.98 }}
                 transition={motionTransitions.fast}
               >
-                <FolderOpen className="size-3.5 shrink-0 text-muted-foreground" />
+                <FolderOpen className="size-3.5 shrink-0 text-fg-muted" />
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block whitespace-nowrap text-[8px] font-medium uppercase tracking-widest text-muted-foreground">
+                  <span className="block whitespace-nowrap text-[8px] font-medium uppercase tracking-widest text-fg-muted">
                     {t("vaultPicker.workspaceLabel")}
                   </span>
-                  <span className="block truncate text-sm font-medium text-foreground">
+                  <span className="block truncate text-sm font-medium text-fg">
                     {vaultName ?? t("workspace.name")}
                   </span>
                 </span>
-                <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                <ChevronDown className="size-3.5 shrink-0 text-fg-muted" />
               </motion.button>
             </WorkspacePicker>
           )}
@@ -1070,7 +1070,7 @@ export function HeaderTabs({
       {/* Match the exact body panel width so tabs end on the panel divider. */}
       <motion.div
         style={{ width: rightColumnWidth }}
-        className="pointer-events-auto shrink-0 bg-background"
+        className="pointer-events-auto shrink-0 bg-surface"
         onMouseDown={handleDragStart}
       />
 
@@ -1078,7 +1078,7 @@ export function HeaderTabs({
       {controlsSide !== "right" && rightPanelEnabled && (
         <div
           data-sidebar-toggle-slot="right"
-          className="pointer-events-auto flex shrink-0 items-center justify-center bg-background"
+          className="pointer-events-auto flex shrink-0 items-center justify-center bg-surface"
           style={{ width: ACTIVITY_BAR_WIDTH }}
           onMouseDown={handleDragStart}
         >
@@ -1092,7 +1092,7 @@ export function HeaderTabs({
         <div
           data-window-controls="right"
           className={cn(
-            "amby-window-controls pointer-events-auto absolute right-0 top-0 z-20 flex h-11 items-center justify-end bg-background",
+            "amby-window-controls pointer-events-auto absolute right-0 top-0 z-20 flex h-11 items-center justify-end bg-surface",
             rightPanelEnabled ? "w-48" : "w-36",
           )}
         >

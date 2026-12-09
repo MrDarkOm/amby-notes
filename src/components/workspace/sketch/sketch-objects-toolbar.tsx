@@ -89,8 +89,8 @@ export function SketchToolbarButton({
       className={cn(
         "flex size-7 items-center justify-center rounded-lg select-none",
         active
-          ? "bg-accent text-accent-foreground font-medium"
-          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+          ? "bg-surface-hover text-fg font-medium"
+          : "text-fg-muted hover:bg-surface-hover hover:text-fg",
         disabled && "opacity-40 cursor-not-allowed hover:bg-transparent",
         className,
       )}
@@ -215,7 +215,7 @@ export function SketchToolbar({
         <Hand className="size-3.5" />
       </SketchToolbarButton>
 
-      <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+      <div className="mx-0.5 h-3.5 w-px bg-line/80" />
 
       {/* 3. Object (Shapes dropdown / flyout, click to open) */}
       <div ref={shapeContainerRef} className="relative">
@@ -226,8 +226,8 @@ export function SketchToolbar({
           data-testid="sketch-object-button"
           onClick={handleToggleShapeFlyout}
           className={cn(
-            "flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-            isShapeActive && "bg-accent text-accent-foreground font-medium",
+            "flex size-7 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg",
+            isShapeActive && "bg-surface-hover text-fg font-medium",
           )}
         >
           <ActiveShapeIcon className="size-3.5" />
@@ -235,7 +235,7 @@ export function SketchToolbar({
 
         {/* Click Flyout for Shapes */}
         {isShapeFlyoutOpen && (
-          <div className="absolute bottom-[calc(100%+0.5rem)] left-1/2 -translate-x-1/2 z-50 flex items-center gap-0.5 rounded-xl border border-border/80 bg-card/95 p-1 shadow-md backdrop-blur-md">
+          <div className="absolute bottom-[calc(100%+0.5rem)] left-1/2 -translate-x-1/2 z-50 flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1 shadow-md backdrop-blur-md">
             {SHAPES_LIST.map((shape) => {
               const ShapeIcon = SHAPE_CONFIG[shape].icon
               const isSelected = activeShape === shape
@@ -248,8 +248,8 @@ export function SketchToolbar({
                   data-testid={`sketch-shape-${shape}`}
                   onClick={() => handleShapeClick(shape)}
                   className={cn(
-                    "flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                    isSelected && isShapeActive && "bg-accent text-accent-foreground font-medium",
+                    "flex size-7 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg",
+                    isSelected && isShapeActive && "bg-surface-hover text-fg font-medium",
                   )}
                 >
                   <ShapeIcon className="size-3.5" />
@@ -269,7 +269,7 @@ export function SketchToolbar({
         <StickyNote className="size-3.5" />
       </SketchToolbarButton>
 
-      <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+      <div className="mx-0.5 h-3.5 w-px bg-line/80" />
 
       {/* 5. Arrow Tool */}
       <SketchToolbarButton
@@ -311,7 +311,7 @@ export function SketchToolbar({
         <Type className="size-3.5" />
       </SketchToolbarButton>
 
-      <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+      <div className="mx-0.5 h-3.5 w-px bg-line/80" />
 
       {/* 9. Insert Tool (Flyout for Note, Image, Web embed) */}
       <div ref={insertContainerRef} className="relative">
@@ -322,8 +322,8 @@ export function SketchToolbar({
           data-testid="sketch-insert-button"
           onClick={handleToggleInsertFlyout}
           className={cn(
-            "flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-            isInsertActive && "bg-accent text-accent-foreground font-medium",
+            "flex size-7 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg",
+            isInsertActive && "bg-surface-hover text-fg font-medium",
           )}
         >
           <InsertIcon className="size-3.5" />
@@ -331,13 +331,13 @@ export function SketchToolbar({
 
         {/* Click Flyout for Insert with labels */}
         {isInsertFlyoutOpen && (
-          <div className="absolute bottom-[calc(100%+0.5rem)] left-1/2 -translate-x-1/2 z-50 flex flex-col gap-0.5 min-w-44 rounded-xl border border-border/80 bg-card/95 p-1 shadow-md backdrop-blur-md">
+          <div className="absolute bottom-[calc(100%+0.5rem)] left-1/2 -translate-x-1/2 z-50 flex flex-col gap-0.5 min-w-44 rounded-xl border border-line/80 bg-surface-raised/95 p-1 shadow-md backdrop-blur-md">
             {/* Note Card */}
             <button
               type="button"
               data-testid="sketch-insert-note-card"
               onClick={handleInsertNoteCard}
-              className="flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-left text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-left text-fg-muted hover:bg-surface-hover hover:text-fg"
             >
               <FileText className="size-3.5 shrink-0" />
               <span>{t("sketch.noteCard")}</span>
@@ -349,8 +349,8 @@ export function SketchToolbar({
               data-testid="sketch-insert-image"
               onClick={() => handleToolClick("image")}
               className={cn(
-                "flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-left text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                activeTool === "image" && "bg-accent text-accent-foreground font-medium",
+                "flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-left text-fg-muted hover:bg-surface-hover hover:text-fg",
+                activeTool === "image" && "bg-surface-hover text-fg font-medium",
               )}
             >
               <ImageIcon className="size-3.5 shrink-0" />
@@ -363,8 +363,8 @@ export function SketchToolbar({
               data-testid="sketch-insert-web-embed"
               onClick={() => handleToolClick("embeddable")}
               className={cn(
-                "flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-left text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                activeTool === "embeddable" && "bg-accent text-accent-foreground font-medium",
+                "flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-left text-fg-muted hover:bg-surface-hover hover:text-fg",
+                activeTool === "embeddable" && "bg-surface-hover text-fg font-medium",
               )}
             >
               <Globe className="size-3.5 shrink-0" />
@@ -394,7 +394,7 @@ export function SketchToolbar({
         <Sparkles className="size-3.5" />
       </SketchToolbarButton>
 
-      <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+      <div className="mx-0.5 h-3.5 w-px bg-line/80" />
 
       {/* 12. Eraser Tool */}
       <SketchToolbarButton

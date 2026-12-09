@@ -73,8 +73,8 @@ export function SketchNoteEmbeddable({ notePath, vault, onOpenNote }: SketchNote
   return (
     <div
       className={cn(
-        "group relative flex h-full w-full flex-col overflow-hidden text-foreground select-none p-4",
-        !previewState.exists && "text-destructive",
+        "group relative flex h-full w-full flex-col overflow-hidden text-fg select-none p-4",
+        !previewState.exists && "text-danger",
       )}
       onDoubleClick={handleOpen}
       title={notePath}
@@ -85,9 +85,9 @@ export function SketchNoteEmbeddable({ notePath, vault, onOpenNote }: SketchNote
           {iconOverride ? (
             <TreeIcon icon={iconOverride} className="size-4 shrink-0" />
           ) : (
-            <FileText className="size-4 shrink-0 text-primary" />
+            <FileText className="size-4 shrink-0 text-accent" />
           )}
-          <h2 className="truncate text-base font-bold leading-tight tracking-tight text-foreground">
+          <h2 className="truncate text-base font-bold leading-tight tracking-tight text-fg">
             {title || t("canvas.noteNotSelected")}
           </h2>
         </div>
@@ -96,24 +96,22 @@ export function SketchNoteEmbeddable({ notePath, vault, onOpenNote }: SketchNote
       {/* Content Preview (Scrollable, full markdown, no truncation) */}
       <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin nowheel min-h-0">
         {!previewState.exists ? (
-          <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center text-xs text-destructive py-4">
+          <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center text-xs text-danger py-4">
             <FileX className="size-5" />
             <span className="font-semibold">{t("canvas.fileNotFound")}</span>
-            <span className="truncate max-w-[90%] text-[10px] text-muted-foreground">
-              {notePath}
-            </span>
+            <span className="truncate max-w-[90%] text-[10px] text-fg-muted">{notePath}</span>
           </div>
         ) : previewState.loading ? (
-          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+          <div className="flex h-full items-center justify-center text-xs text-fg-muted">
             {t("canvas.loadingNote")}
           </div>
         ) : previewState.html ? (
           <div
-            className="canvas-md text-xs leading-relaxed text-foreground/90 space-y-1.5"
+            className="canvas-md text-xs leading-relaxed text-fg/90 space-y-1.5"
             dangerouslySetInnerHTML={{ __html: previewState.html }}
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+          <div className="flex h-full items-center justify-center text-xs text-fg-muted">
             {notePath ? t("canvas.doubleClickOpen") : t("canvas.noteNotSelected")}
           </div>
         )}

@@ -152,12 +152,12 @@ export function EmptyTab({
       key={id}
       type="button"
       onClick={run}
-      className="flex w-full items-center gap-3 rounded-full border border-border/70 bg-card px-4 py-3 text-left text-sm text-foreground hover:border-primary/40 hover:bg-accent/40"
+      className="flex w-full items-center gap-3 rounded-full border border-line/70 bg-surface-raised px-4 py-3 text-left text-sm text-fg hover:border-accent/40 hover:bg-surface-hover/40"
     >
       <Icon className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {shortcut && (
-        <kbd className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 font-sans text-xs text-muted-foreground">
+        <kbd className="shrink-0 rounded-full bg-surface-hover px-2.5 py-0.5 font-sans text-xs text-fg-muted">
           {keycaps(shortcut)}
         </kbd>
       )}
@@ -185,7 +185,7 @@ export function EmptyTab({
       <div className="flex w-full max-w-xs flex-col gap-2.5">{actions.map(renderAction)}</div>
       {creativeActions.length > 0 && (
         <div className="mt-7 flex w-full max-w-xs flex-col gap-2.5">
-          <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-fg-muted">
             {t("docEditor.empty.creative")}
           </p>
           {creativeActions.map(renderAction)}
@@ -193,7 +193,7 @@ export function EmptyTab({
       )}
       {pluginSections.map((section) => (
         <div key={section.id} className="mt-7 flex w-full max-w-xs flex-col gap-2.5">
-          <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-fg-muted">
             {section.title}
           </p>
           {section.actions.map(renderAction)}

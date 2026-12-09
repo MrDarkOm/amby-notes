@@ -72,22 +72,20 @@ export function ChartView({
 
   return (
     <div className="min-h-0 min-w-0 flex-1 overflow-auto p-6">
-      <div className="mx-auto max-w-4xl rounded-xl border border-border/70 bg-card/40 p-5">
+      <div className="mx-auto max-w-4xl rounded-xl border border-line/70 bg-surface-raised/40 p-5">
         <div className="mb-5 flex items-center gap-2">
-          <BarChart3 className="size-5 text-primary" />
+          <BarChart3 className="size-5 text-accent" />
           <div>
             <h2 className="text-sm font-medium">{t("databaseChart.title")}</h2>
-            <p className="text-xs text-muted-foreground">{t("databaseChart.description")}</p>
+            <p className="text-xs text-fg-muted">{t("databaseChart.description")}</p>
           </div>
         </div>
         {loading && (
-          <p className="py-10 text-center text-xs text-muted-foreground">
-            {t("databaseChart.loading")}
-          </p>
+          <p className="py-10 text-center text-xs text-fg-muted">{t("databaseChart.loading")}</p>
         )}
         {!loading && error && (
           <div
-            className="flex items-center justify-center gap-2 py-10 text-xs text-destructive"
+            className="flex items-center justify-center gap-2 py-10 text-xs text-danger"
             role="alert"
           >
             <span>{error}</span>
@@ -97,9 +95,7 @@ export function ChartView({
           </div>
         )}
         {!loading && !error && result && result.groups.length === 0 && (
-          <p className="py-10 text-center text-xs text-muted-foreground">
-            {t("databaseChart.empty")}
-          </p>
+          <p className="py-10 text-center text-xs text-fg-muted">{t("databaseChart.empty")}</p>
         )}
         {!loading && !error && result && result.groups.length > 0 && (
           <div className="space-y-3">
@@ -111,19 +107,17 @@ export function ChartView({
                 <span className="truncate" title={group.label}>
                   {group.label}
                 </span>
-                <div className="h-6 overflow-hidden rounded bg-muted">
+                <div className="h-6 overflow-hidden rounded bg-surface-sunken">
                   <div
-                    className="h-full rounded bg-primary"
+                    className="h-full rounded bg-accent"
                     style={{ width: `${Math.max((group.count / maxCount) * 100, 2)}%` }}
                   />
                 </div>
-                <span className="w-10 text-right font-mono text-muted-foreground">
-                  {group.count}
-                </span>
+                <span className="w-10 text-right font-mono text-fg-muted">{group.count}</span>
               </div>
             ))}
             {result.totalCount > result.groups.reduce((sum, group) => sum + group.count, 0) && (
-              <p className="pt-2 text-right text-xs text-muted-foreground">
+              <p className="pt-2 text-right text-xs text-fg-muted">
                 {t("databaseChart.total", { count: result.totalCount })}
               </p>
             )}

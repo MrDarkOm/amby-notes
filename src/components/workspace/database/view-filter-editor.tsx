@@ -16,7 +16,7 @@ import {
 import { fieldKey, TITLE_KEY, type ViewCondition } from "./view-config"
 
 const CONTROL =
-  "h-8 min-w-0 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
+  "h-8 min-w-0 rounded-md border border-line bg-surface px-2 text-xs text-fg outline-hidden focus-visible:ring-1 focus-visible:ring-focus disabled:opacity-60"
 
 interface Row {
   id: number
@@ -127,7 +127,7 @@ export function ViewFilterEditor({
   if (complex) {
     return (
       <div className="space-y-3 p-1">
-        <p className="text-xs text-muted-foreground">{t("databaseFilter.complexNotice")}</p>
+        <p className="text-xs text-fg-muted">{t("databaseFilter.complexNotice")}</p>
         <Button variant="outline" size="sm" disabled={disabled} onClick={onResetComplex}>
           {t("databaseFilter.complexClear")}
         </Button>
@@ -138,7 +138,7 @@ export function ViewFilterEditor({
   return (
     <div className="space-y-2">
       {rows.length === 0 && (
-        <p className="px-1 py-2 text-xs text-muted-foreground">{t("databaseFilter.empty")}</p>
+        <p className="px-1 py-2 text-xs text-fg-muted">{t("databaseFilter.empty")}</p>
       )}
       {rows.map((row, index) => {
         const key = fieldKey(row.condition.field) ?? TITLE_KEY
@@ -153,7 +153,7 @@ export function ViewFilterEditor({
             ),
           )
         return (
-          <div key={row.id} className="space-y-1 rounded-md border border-border/60 p-1.5">
+          <div key={row.id} className="space-y-1 rounded-md border border-line/60 p-1.5">
             <div className="flex items-center gap-1.5">
               <AmbySelect
                 size="sm"
@@ -197,9 +197,7 @@ export function ViewFilterEditor({
               />
             )}
             {!complete && (
-              <p className="px-0.5 text-[11px] text-muted-foreground">
-                {t("databaseFilter.incomplete")}
-              </p>
+              <p className="px-0.5 text-[11px] text-fg-muted">{t("databaseFilter.incomplete")}</p>
             )}
             <span className="sr-only">{index + 1}</span>
           </div>
@@ -225,7 +223,7 @@ export function ViewFilterEditor({
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 px-2 text-xs text-muted-foreground"
+            className="h-8 px-2 text-xs text-fg-muted"
             disabled={disabled}
             onClick={() => commit([])}
           >

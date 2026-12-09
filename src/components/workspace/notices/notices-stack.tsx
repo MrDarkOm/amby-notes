@@ -163,7 +163,7 @@ function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext
       data-testid="notices-entry"
       data-entry-id={entry.id}
       data-kind={entry.kind}
-      className="flex items-start gap-2 rounded-lg px-3 py-2.5 text-foreground"
+      className="flex items-start gap-2 rounded-lg px-3 py-2.5 text-fg"
     >
       <NoticeLevelIcon level={entry.level} className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1">
@@ -177,7 +177,7 @@ function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext
         ) : (
           <>
             <p className="text-[13px] font-medium">{title}</p>
-            <p className="text-[12px] text-muted-foreground">{line}</p>
+            <p className="text-[12px] text-fg-muted">{line}</p>
             <div className="flex flex-wrap gap-2 pt-1">
               {primary}
               {entry.kind === "note-card" &&
@@ -297,18 +297,18 @@ function JournalRow({ entry }: { entry: JournalEntry }) {
     >
       <NoticeLevelIcon level={entry.level} className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] text-foreground">
+        <p className="text-[12px] text-fg">
           {journalWords(entry, t)}
-          {entry.count > 1 && <span className="ml-1 text-muted-foreground">×{entry.count}</span>}
+          {entry.count > 1 && <span className="ml-1 text-fg-muted">×{entry.count}</span>}
         </p>
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-[11px] text-fg-muted">
           <time dateTime={new Date(entry.at).toISOString()}>
             {formatWhen(entry.at, i18n.language)}
           </time>
           {entry.target && (
             <button
               type="button"
-              className="underline-offset-2 hover:text-foreground hover:underline"
+              className="underline-offset-2 hover:text-fg hover:underline"
               onClick={() => requestOpenNote({ path: entry.target as string })}
             >
               {t("notices.centre.open")}
@@ -321,7 +321,7 @@ function JournalRow({ entry }: { entry: JournalEntry }) {
             <button
               type="button"
               disabled={busy}
-              className="underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+              className="underline-offset-2 hover:text-fg hover:underline disabled:opacity-50"
               onClick={() => void restore()}
             >
               {t("notices.journal.restore")}
@@ -331,7 +331,7 @@ function JournalRow({ entry }: { entry: JournalEntry }) {
             <button
               type="button"
               disabled={busy}
-              className="underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+              className="underline-offset-2 hover:text-fg hover:underline disabled:opacity-50"
               onClick={() => void undo()}
             >
               {t("notices.journal.restore")}
@@ -352,7 +352,7 @@ const JOURNAL_PREVIEW = 3
 
 function Heading({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="px-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+    <h3 className="px-1 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
       {children}
     </h3>
   )
@@ -436,7 +436,7 @@ function StackBody({ port }: { port: SyncPort }) {
       aria-label={t("notices.centre.title")}
       tabIndex={-1}
       style={anchor}
-      className="fixed z-50 flex w-[min(22rem,calc(100vw-5rem))] flex-col gap-3 overflow-y-auto rounded-xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg outline-hidden"
+      className="fixed z-50 flex w-[min(22rem,calc(100vw-5rem))] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface-overlay p-2.5 text-fg shadow-lg outline-hidden"
     >
       {centre.decision.length > 0 && (
         <section data-testid="notices-section-decision" className="space-y-2">
@@ -483,7 +483,7 @@ function StackBody({ port }: { port: SyncPort }) {
         </section>
       )}
       {nothing && (
-        <p data-testid="notices-empty" className="px-1 py-1 text-[12px] text-muted-foreground">
+        <p data-testid="notices-empty" className="px-1 py-1 text-[12px] text-fg-muted">
           {t("notices.centre.journalEmpty")}
         </p>
       )}

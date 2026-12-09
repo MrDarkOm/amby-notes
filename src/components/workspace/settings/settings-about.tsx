@@ -28,10 +28,7 @@ export function AboutSettings({ children }: { children?: React.ReactNode }) {
     <>
       <SettingsGroup title={t("settings.about.app")} icon={Info}>
         <Row label={t("settings.updates.currentVersion")}>
-          <span
-            data-testid="about-version"
-            className="text-[13px] tabular-nums text-muted-foreground"
-          >
+          <span data-testid="about-version" className="text-[13px] tabular-nums text-fg-muted">
             {version}
           </span>
         </Row>

@@ -99,7 +99,7 @@ export function TemplatesModuleSettings() {
     }
   }, [])
   return (
-    <div className="divide-y divide-border rounded-lg border border-border">
+    <div className="divide-y divide-line rounded-lg border border-line">
       <Row label={t("noteModules.templatesFolder")} hint={t("noteModules.templatesFolderHint")}>
         <FolderField
           id="templates-folder"
@@ -152,7 +152,7 @@ export function DailyModuleSettings() {
   ]
 
   return (
-    <div className="divide-y divide-border rounded-lg border border-border">
+    <div className="divide-y divide-line rounded-lg border border-line">
       <Row label={t("noteModules.dailyFolder")} hint={t("noteModules.dailyFolderHint")}>
         <FolderField
           id="daily-folder"

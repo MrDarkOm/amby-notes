@@ -18,10 +18,10 @@ export function Row({
       className="settings-row flex items-center justify-between gap-4 px-4"
     >
       <div className="min-w-0">
-        <div id={labelId} className="text-[13px] text-foreground">
+        <div id={labelId} className="text-[13px] text-fg">
           {label}
         </div>
-        {hint && <div className="mt-0.5 text-[11px] text-muted-foreground">{hint}</div>}
+        {hint && <div className="mt-0.5 text-[11px] text-fg-muted">{hint}</div>}
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -31,13 +31,13 @@ export function Row({
 // `data-[size=default]:h-8` beats the trigger's own 36px default, so settings selects match
 // AmbySelect (32px, 14px chevron); a long value truncates instead of pushing the chevron out.
 export const selectTrigger =
-  "h-8 data-[size=default]:h-8 w-44 bg-card border-border text-[13px] text-foreground [&>svg]:size-3.5 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
+  "h-8 data-[size=default]:h-8 w-44 bg-surface-raised border-line text-[13px] text-fg [&>svg]:size-3.5 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
 
 export function SettingsIntro({ title, description }: { title: string; description: string }) {
   return (
     <div>
-      <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-      <p className="mt-1 max-w-2xl text-[12px] leading-5 text-muted-foreground">{description}</p>
+      <h2 className="text-lg font-semibold text-fg">{title}</h2>
+      <p className="mt-1 max-w-2xl text-[12px] leading-5 text-fg-muted">{description}</p>
     </div>
   )
 }
@@ -53,11 +53,11 @@ export function SettingsGroup({
 }) {
   return (
     <section>
-      <h3 className="mb-2 flex items-center gap-2 text-[12px] font-medium text-muted-foreground">
+      <h3 className="mb-2 flex items-center gap-2 text-[12px] font-medium text-fg-muted">
         <Icon className="size-4" />
         {title}
       </h3>
-      <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card/30">
+      <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface-raised/30">
         {children}
       </div>
     </section>

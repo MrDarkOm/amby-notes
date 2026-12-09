@@ -549,7 +549,7 @@ export function InfoPanelBody({
           {!properties.frontmatter.parseError && (
             <button
               type="button"
-              className="flex items-center gap-2 px-1.5 py-1 text-left text-xs text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-2 px-1.5 py-1 text-left text-xs text-fg-muted hover:text-fg disabled:cursor-not-allowed disabled:opacity-50"
               title={t("infoPanel.addProperty")}
               onClick={() => openInsertDatabasePropertyEditor(undefined)}
             >
@@ -558,8 +558,8 @@ export function InfoPanelBody({
             </button>
           )}
           {noteDatabaseContext && hiddenNoteDatabaseProperties.length > 0 && (
-            <details className="group/hidden border-t border-border/50 pt-2">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+            <details className="group/hidden border-t border-line/50 pt-2">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-1 text-[11px] font-medium text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
                 <span>
                   {t("infoPanel.hiddenProperties")} ({hiddenNoteDatabaseProperties.length})
                 </span>
@@ -574,7 +574,7 @@ export function InfoPanelBody({
                   return (
                     <div
                       key={property.propertyId}
-                      className="flex min-h-7 items-center gap-2 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent/50"
+                      className="flex min-h-7 items-center gap-2 rounded-md px-1.5 py-0.5 text-xs text-fg-muted hover:bg-surface-hover/50"
                     >
                       <IconValue
                         value={iconValue && iconValue !== "◆" ? iconValue : undefined}
@@ -587,7 +587,7 @@ export function InfoPanelBody({
                         onClick={() => showProperty(property.propertyId)}
                         title={t("infoPanel.showProperty")}
                         aria-label={t("infoPanel.showProperty")}
-                        className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                        className="flex size-6 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-surface-hover hover:text-fg"
                       >
                         <Eye className="size-3.5" />
                       </button>

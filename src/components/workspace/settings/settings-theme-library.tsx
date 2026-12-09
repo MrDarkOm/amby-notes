@@ -59,7 +59,7 @@ function themeModeForFamily(
 }
 
 const themeActionClass =
-  "inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[11px] text-foreground hover:bg-card"
+  "inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-[11px] text-fg hover:bg-surface-raised"
 
 export function ThemeLibrary({
   selectedThemeId,
@@ -222,7 +222,7 @@ export function ThemeLibrary({
                 title={t("settings.appearance.removeTheme")}
                 aria-label={t("settings.appearance.removeTheme")}
                 onClick={() => removeTheme(selectedCustomTheme)}
-                className="hover:text-destructive"
+                className="hover:text-danger"
               >
                 <Trash2 className="size-3.5" />
               </Button>
@@ -252,9 +252,7 @@ export function ThemeLibrary({
       )}
 
       <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-3">
-        <span className="text-[13px] text-foreground">
-          {t("settings.appearance.importedThemes")}
-        </span>
+        <span className="text-[13px] text-fg">{t("settings.appearance.importedThemes")}</span>
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={themeActionClass} onClick={() => void importTheme()}>
             <Upload className="size-3.5" />
@@ -287,7 +285,7 @@ export function ThemeLibrary({
           </Button>
         </NoticeShell>
       )}
-      {error && <p className="px-4 py-2 text-[11px] text-destructive">{error}</p>}
+      {error && <p className="px-4 py-2 text-[11px] text-danger">{error}</p>}
     </>
   )
 }

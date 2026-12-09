@@ -38,7 +38,7 @@ export function PropertyDragIcon({
       whileHover="active"
     >
       <motion.span
-        className="flex items-center justify-center text-muted-foreground"
+        className="flex items-center justify-center text-fg-muted"
         variants={{ rest: { opacity: 1 }, active: { opacity: 0 } }}
         transition={motionTransitions.fast}
       >
@@ -49,7 +49,7 @@ export function PropertyDragIcon({
         disabled={disabled}
         title={label}
         aria-label={label}
-        className="absolute inset-0 flex touch-none cursor-grab items-center justify-center rounded text-muted-foreground hover:bg-accent active:cursor-grabbing disabled:cursor-default"
+        className="absolute inset-0 flex touch-none cursor-grab items-center justify-center rounded text-fg-muted hover:bg-surface-hover active:cursor-grabbing disabled:cursor-default"
         variants={{ rest: { opacity: 0 }, active: { opacity: 1 } }}
         whileFocus={{ opacity: 1 }}
         transition={motionTransitions.fast}
@@ -141,10 +141,10 @@ export function DatabasePropertyRow({
       data-sortable-property-id={property.propertyId}
       className={cn(
         "relative grid min-h-8 grid-cols-[minmax(7rem,42%)_minmax(0,1fr)] items-start gap-1",
-        dragging && "z-10 rounded-md bg-background/95 shadow-xs",
+        dragging && "z-10 rounded-md bg-surface/95 shadow-xs",
       )}
     >
-      <div className="group/property flex min-h-8 min-w-0 items-center gap-1 rounded-md px-1 py-0.5 hover:bg-accent/60 has-focus-visible:bg-accent/60">
+      <div className="group/property flex min-h-8 min-w-0 items-center gap-1 rounded-md px-1 py-0.5 hover:bg-surface-hover/60 has-focus-visible:bg-surface-hover/60">
         <PropertyDragIcon
           icon={
             <IconValue
@@ -180,7 +180,7 @@ export function DatabasePropertyRow({
             <button
               type="button"
               disabled={disabled}
-              className="min-h-7 min-w-0 flex-1 rounded px-1 py-1 text-left text-xs leading-4 whitespace-normal wrap-break-word text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
+              className="min-h-7 min-w-0 flex-1 rounded px-1 py-1 text-left text-xs leading-4 whitespace-normal wrap-break-word text-fg-muted outline-hidden hover:text-fg focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default"
               title={property.name}
             >
               {property.name}
@@ -268,8 +268,8 @@ export function DatabaseSchemaRow({
       role="listitem"
       data-sortable-property-id={property.propertyId}
       className={cn(
-        "group/property relative flex min-h-8 items-center gap-1 rounded-md px-1 py-0.5 hover:bg-accent/60 has-focus-visible:bg-accent/60",
-        dragging && "z-10 bg-background/95 shadow-xs",
+        "group/property relative flex min-h-8 items-center gap-1 rounded-md px-1 py-0.5 hover:bg-surface-hover/60 has-focus-visible:bg-surface-hover/60",
+        dragging && "z-10 bg-surface/95 shadow-xs",
       )}
     >
       <PropertyDragIcon
@@ -307,13 +307,13 @@ export function DatabaseSchemaRow({
           <button
             type="button"
             disabled={disabled}
-            className="flex min-h-7 min-w-0 flex-1 items-center justify-between gap-2 rounded px-1 py-1 text-left outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
+            className="flex min-h-7 min-w-0 flex-1 items-center justify-between gap-2 rounded px-1 py-1 text-left outline-hidden focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default"
             title={property.name}
           >
-            <span className="min-w-0 truncate text-xs font-medium text-foreground/90 group-hover/property:text-foreground">
+            <span className="min-w-0 truncate text-xs font-medium text-fg/90 group-hover/property:text-fg">
               {property.name}
             </span>
-            <span className="shrink-0 rounded bg-muted/70 px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground">
+            <span className="shrink-0 rounded bg-surface-sunken/70 px-1.5 py-0.5 text-[11px] leading-none text-fg-muted">
               {t(`databaseWorkspace.propertyTypes.${property.propertyType}`, {
                 defaultValue: property.propertyType,
               })}
@@ -359,7 +359,7 @@ export function PropertyValueTextarea({
       disabled={disabled}
       rows={1}
       title={initialValue}
-      className="min-h-7 w-full min-w-0 resize-none overflow-hidden rounded-md bg-transparent px-1 py-1.5 text-xs leading-4 whitespace-pre-wrap wrap-break-word text-foreground outline-hidden focus:bg-accent/40 disabled:opacity-60"
+      className="min-h-7 w-full min-w-0 resize-none overflow-hidden rounded-md bg-transparent px-1 py-1.5 text-xs leading-4 whitespace-pre-wrap wrap-break-word text-fg outline-hidden focus:bg-surface-hover/40 disabled:opacity-60"
       placeholder="—"
       onChange={(event) => {
         onChange(event.target.value)
@@ -431,10 +431,10 @@ export function PropertyRow({
       data-sortable-property-id={property.id}
       className={cn(
         "relative grid min-h-8 grid-cols-[minmax(7rem,42%)_minmax(0,1fr)] items-start gap-1",
-        dragging && "z-10 rounded-md bg-background/95 shadow-xs",
+        dragging && "z-10 rounded-md bg-surface/95 shadow-xs",
       )}
     >
-      <div className="group/property flex min-h-8 min-w-0 items-center gap-1 rounded-md px-1 py-0.5 hover:bg-accent/60 has-focus-visible:bg-accent/60">
+      <div className="group/property flex min-h-8 min-w-0 items-center gap-1 rounded-md px-1 py-0.5 hover:bg-surface-hover/60 has-focus-visible:bg-surface-hover/60">
         <PropertyDragIcon
           icon={
             <IconValue
@@ -455,7 +455,7 @@ export function PropertyRow({
         <button
           type="button"
           disabled={disabled}
-          className="min-h-7 min-w-0 flex-1 rounded px-1 py-1 text-left text-xs leading-4 whitespace-normal wrap-break-word text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
+          className="min-h-7 min-w-0 flex-1 rounded px-1 py-1 text-left text-xs leading-4 whitespace-normal wrap-break-word text-fg-muted outline-hidden hover:text-fg focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default"
           title={property.name}
           onClick={onEdit}
         >
@@ -473,8 +473,8 @@ export function PropertyRow({
             className={cn(
               "flex size-4 shrink-0 items-center justify-center rounded border",
               checked
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-background hover:border-primary/60",
+                ? "border-accent bg-accent text-fg-on-accent"
+                : "border-line bg-surface hover:border-accent/60",
             )}
             onClick={() => {
               const next = checked ? "false" : "true"
@@ -523,7 +523,7 @@ export function PropertyRow({
             value={value}
             disabled={disabled}
             className={cn(
-              "h-7 w-full min-w-0 rounded-md bg-transparent px-1 text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:bg-accent/40",
+              "h-7 w-full min-w-0 rounded-md bg-transparent px-1 text-xs text-fg outline-hidden placeholder:text-fg-muted focus:bg-surface-hover/40",
               property.propertyType === "number" && "amby-property-number font-mono tabular-nums",
             )}
             placeholder="—"

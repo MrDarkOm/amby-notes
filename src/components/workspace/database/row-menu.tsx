@@ -53,7 +53,7 @@ export interface RowMenuModel {
 type Page = "main" | "open" | "move" | "properties" | "icon"
 
 const ITEM =
-  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-hidden hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50"
+  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-hidden hover:bg-surface-hover focus-visible:bg-surface-hover disabled:pointer-events-none disabled:opacity-50"
 
 interface RowGrabProps {
   row: DatabaseRow
@@ -117,9 +117,9 @@ export function RowGrab({
             data-no-drag=""
             style={{ touchAction: "none" }}
             className={cn(
-              "flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground/70 outline-hidden hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring",
+              "flex size-5 shrink-0 items-center justify-center rounded text-fg-muted/70 outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-focus",
               reorderEnabled ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
-              open && "bg-accent text-foreground",
+              open && "bg-surface-hover text-fg",
               faded && !open && "opacity-0",
               className,
             )}
@@ -268,7 +268,7 @@ function RowMenuPages({
         <button type="button" className={ITEM} onClick={() => void run(menu.onOpen)}>
           <OpenModeIcon mode={menu.openMode} />
           <span className="flex-1 truncate">{modeLabel}</span>
-          <span className="text-[11px] text-muted-foreground">{t("databaseRowMenu.asInView")}</span>
+          <span className="text-[11px] text-fg-muted">{t("databaseRowMenu.asInView")}</span>
         </button>
         {/* A new-tab view already opens in a new tab: the first item says it. */}
         {menu.onOpenInNewTab && menu.openMode !== "newTab" && (
@@ -279,7 +279,7 @@ function RowMenuPages({
         )}
         {menu.onOpenInNewWindow && (
           <button type="button" className={ITEM} onClick={() => void run(menu.onOpenInNewWindow)}>
-            <AppWindow className="size-3.5 text-muted-foreground" />
+            <AppWindow className="size-3.5 text-fg-muted" />
             {t("databaseRowMenu.openNewWindow")}
           </button>
         )}
@@ -307,7 +307,7 @@ function RowMenuPages({
           <Star
             className={cn(
               "size-3.5",
-              menu.isFavorite ? "fill-current text-primary" : "text-muted-foreground",
+              menu.isFavorite ? "fill-current text-accent" : "text-fg-muted",
             )}
           />
           {menu.isFavorite ? t("databaseRowMenu.removeFavorite") : t("databaseRowMenu.addFavorite")}
@@ -315,20 +315,20 @@ function RowMenuPages({
       )}
       {menu.renderProperties && (
         <button type="button" className={ITEM} onClick={() => setPage("properties")}>
-          <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+          <SlidersHorizontal className="size-3.5 text-fg-muted" />
           <span className="flex-1">{t("databaseRowMenu.properties")}</span>
-          <ChevronRight className="size-3.5 text-muted-foreground" />
+          <ChevronRight className="size-3.5 text-fg-muted" />
         </button>
       )}
       <button type="button" className={ITEM} onClick={() => setPage("open")}>
         <OpenModeIcon mode={menu.openMode} />
         <span className="flex-1">{t("databaseRowMenu.open")}</span>
-        <ChevronRight className="size-3.5 text-muted-foreground" />
+        <ChevronRight className="size-3.5 text-fg-muted" />
       </button>
       <Separator />
       {menu.onCopyLink && (
         <button type="button" className={ITEM} onClick={() => void run(menu.onCopyLink)}>
-          <Link2 className="size-3.5 text-muted-foreground" />
+          <Link2 className="size-3.5 text-fg-muted" />
           {t("databaseRowMenu.copyLink")}
         </button>
       )}
@@ -339,21 +339,21 @@ function RowMenuPages({
           disabled={busy}
           onClick={() => void run(menu.onDuplicate)}
         >
-          <Copy className="size-3.5 text-muted-foreground" />
+          <Copy className="size-3.5 text-fg-muted" />
           {t("databaseRowMenu.duplicate")}
         </button>
       )}
       {menu.onMoveTo && (
         <button type="button" className={ITEM} onClick={() => setPage("move")}>
-          <FolderInput className="size-3.5 text-muted-foreground" />
+          <FolderInput className="size-3.5 text-fg-muted" />
           <span className="flex-1">{t("databaseRowMenu.moveTo")}</span>
-          <ChevronRight className="size-3.5 text-muted-foreground" />
+          <ChevronRight className="size-3.5 text-fg-muted" />
         </button>
       )}
       {menu.onDelete && (
         <button
           type="button"
-          className={cn(ITEM, "text-destructive hover:text-destructive")}
+          className={cn(ITEM, "text-danger hover:text-danger")}
           onClick={() => void run(menu.onDelete)}
         >
           <Trash2 className="size-3.5" />
@@ -365,7 +365,7 @@ function RowMenuPages({
 }
 
 function Separator() {
-  return <div role="separator" className="-mx-1.5 my-1 h-px bg-border" />
+  return <div role="separator" className="-mx-1.5 my-1 h-px bg-line" />
 }
 
 function PageShell({
@@ -387,12 +387,12 @@ function PageShell({
           type="button"
           aria-label={t("databaseRowMenu.back")}
           title={t("databaseRowMenu.back")}
-          className="flex size-6 items-center justify-center rounded-md text-muted-foreground outline-hidden hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex size-6 items-center justify-center rounded-md text-fg-muted outline-hidden hover:bg-surface-hover hover:text-fg focus-visible:ring-1 focus-visible:ring-focus"
           onClick={onBack}
         >
           <ChevronLeft className="size-4" />
         </button>
-        <span className="text-xs font-medium text-muted-foreground">{title}</span>
+        <span className="text-xs font-medium text-fg-muted">{title}</span>
       </div>
       {children}
     </div>
@@ -442,7 +442,7 @@ function RowHeader({
           type="button"
           aria-label={t("databaseCard.changeIcon")}
           title={t("databaseCard.changeIcon")}
-          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-muted/40 outline-hidden hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-line bg-surface-sunken/40 outline-hidden hover:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus"
           onClick={onPickIcon}
         >
           <PageIcon noteId={row.noteId} />
@@ -455,7 +455,7 @@ function RowHeader({
           aria-describedby={hintText ? "row-menu-rename-hint" : undefined}
           aria-label={t("databaseRowMenu.name")}
           placeholder={t("databaseRowMenu.name")}
-          className="h-8 min-w-0 flex-1 rounded-md border border-border bg-muted/40 px-2.5 text-[13px] font-medium outline-hidden hover:bg-muted/70 focus:border-ring focus:bg-background disabled:opacity-70"
+          className="h-8 min-w-0 flex-1 rounded-md border border-line bg-surface-sunken/40 px-2.5 text-[13px] font-medium outline-hidden hover:bg-surface-sunken/70 focus:border-focus focus:bg-surface disabled:opacity-70"
           onChange={(event) => setName(event.target.value)}
           onBlur={commit}
           onKeyDown={(event) => {
@@ -520,19 +520,19 @@ function MovePage({
   return (
     <PageShell title={t("databaseRowMenu.moveTo")} onBack={onBack}>
       <div className="relative px-0.5 pb-1">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
         <input
           autoFocus
           value={query}
           placeholder={t("databaseRowMenu.searchDatabases")}
           aria-label={t("databaseRowMenu.searchDatabases")}
-          className="amby-inset-icon-input h-8 w-full rounded-md border border-border bg-transparent pl-8 pr-2 text-[13px] outline-hidden focus:border-ring"
+          className="amby-inset-icon-input h-8 w-full rounded-md border border-line bg-transparent pl-8 pr-2 text-[13px] outline-hidden focus:border-focus"
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>
       <div className="max-h-64 overflow-y-auto">
         {targets.length === 0 ? (
-          <p className="px-2 py-3 text-center text-xs text-muted-foreground">
+          <p className="px-2 py-3 text-center text-xs text-fg-muted">
             {t("databaseRowMenu.noDatabases")}
           </p>
         ) : (

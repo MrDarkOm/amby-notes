@@ -25,9 +25,7 @@ export function PageBreadcrumbs({
   onExpandChange,
 }: PageBreadcrumbsProps) {
   if (crumbs.length === 0) {
-    return fallbackTitle ? (
-      <span className="truncate text-muted-foreground">{fallbackTitle}</span>
-    ) : null
+    return fallbackTitle ? <span className="truncate text-fg-muted">{fallbackTitle}</span> : null
   }
   const folded = !expanded && crumbs.length > FOLD_OVER
   const visible: (PageCrumb | "ellipsis")[] = folded
@@ -41,7 +39,7 @@ export function PageBreadcrumbs({
           return (
             <React.Fragment key="__ellipsis__">
               <span
-                className="shrink-0 px-1 text-muted-foreground"
+                className="shrink-0 px-1 text-fg-muted"
                 title={crumbs
                   .slice(1, -2)
                   .map((item) => item.label)
@@ -51,7 +49,7 @@ export function PageBreadcrumbs({
               >
                 …
               </span>
-              <span className="shrink-0 text-muted-foreground">›</span>
+              <span className="shrink-0 text-fg-muted">›</span>
             </React.Fragment>
           )
         }
@@ -62,7 +60,7 @@ export function PageBreadcrumbs({
               <button
                 type="button"
                 data-breadcrumb-segment
-                className="max-w-[200px] truncate rounded px-1 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="max-w-[200px] truncate rounded px-1 py-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg"
                 onClick={open}
                 title={crumb.label}
               >
@@ -74,14 +72,14 @@ export function PageBreadcrumbs({
             ) : (
               <span
                 data-breadcrumb-segment
-                className={`max-w-[260px] truncate px-1 ${isLast ? "inline-flex items-center gap-1 text-foreground" : "text-muted-foreground"}`}
+                className={`max-w-[260px] truncate px-1 ${isLast ? "inline-flex items-center gap-1 text-fg" : "text-fg-muted"}`}
                 title={crumb.label}
               >
                 {crumb.icon}
                 {crumb.label}
               </span>
             )}
-            {!isLast && <span className="shrink-0 text-muted-foreground">›</span>}
+            {!isLast && <span className="shrink-0 text-fg-muted">›</span>}
           </React.Fragment>
         )
       })}

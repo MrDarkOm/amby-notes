@@ -29,7 +29,7 @@ function measureTooltip(content: string): { width: number; height: number } {
     ruler.style.lineHeight = "1.25rem"
     ruler.style.whiteSpace = "pre-line"
     ruler.style.wordBreak = "break-word"
-    ruler.className = "border border-border font-sans"
+    ruler.className = "border border-line font-sans"
     document.body.appendChild(ruler)
   }
   ruler.textContent = content
@@ -320,7 +320,7 @@ export function TooltipProvider() {
         <motion.div
           key={`${tooltip.content}:${tooltip.left}:${tooltip.top}`}
           role="tooltip"
-          className="pointer-events-none fixed z-100 max-w-[320px] wrap-break-word whitespace-pre-line rounded-lg border border-border bg-popover px-3 py-1.5 text-[13px] font-medium text-foreground shadow-xl"
+          className="pointer-events-none fixed z-100 max-w-[320px] wrap-break-word whitespace-pre-line rounded-lg border border-line bg-surface-overlay px-3 py-1.5 text-[13px] font-medium text-fg shadow-xl"
           initial={{
             opacity: 0,
             y: tooltip.side === "bottom" ? -4 : tooltip.side === "top" ? 4 : 0,
@@ -341,7 +341,7 @@ export function TooltipProvider() {
         >
           <span
             className={cn(
-              "absolute size-2 rotate-45 border-border bg-popover",
+              "absolute size-2 rotate-45 border-line bg-surface-overlay",
               tooltip.side === "right" && "border-b border-l -translate-y-1/2",
               tooltip.side === "left" && "border-r border-t -translate-y-1/2",
               tooltip.side === "bottom" && "border-l border-t -translate-x-1/2",
@@ -351,7 +351,7 @@ export function TooltipProvider() {
           />
           {tooltip.content.split("\n")[0]}
           {tooltip.content.includes("\n") && (
-            <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
+            <span className="mt-0.5 block text-[11px] font-normal text-fg-muted">
               {tooltip.content.slice(tooltip.content.indexOf("\n") + 1)}
             </span>
           )}

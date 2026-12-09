@@ -7,11 +7,11 @@ import type { PasswordCheck, SyncPort } from "@/lib/sync/sync-port"
 import { usePasswordVerdict } from "./use-password-verdict"
 
 const STRENGTH_BAR = [
-  "w-1/5 bg-destructive",
-  "w-2/5 bg-destructive",
-  "w-3/5 bg-destructive",
-  "w-4/5 bg-primary",
-  "w-full bg-primary",
+  "w-1/5 bg-danger",
+  "w-2/5 bg-danger",
+  "w-3/5 bg-danger",
+  "w-4/5 bg-accent",
+  "w-full bg-accent",
 ]
 
 /**
@@ -32,14 +32,12 @@ export function PasswordStrength({ check }: { check: PasswordCheck }) {
           : t("sync.password.great")
   return (
     <div role="status" data-testid="password-strength" className="min-h-7 space-y-1">
-      <div className="h-1 overflow-hidden rounded-full bg-muted">
+      <div className="h-1 overflow-hidden rounded-full bg-surface-sunken">
         <div
           className={cn("h-full rounded-full", STRENGTH_BAR[check.tooShort ? 0 : check.score])}
         />
       </div>
-      <p className={cn("text-[12px]", check.ok ? "text-muted-foreground" : "text-destructive")}>
-        {label}
-      </p>
+      <p className={cn("text-[12px]", check.ok ? "text-fg-muted" : "text-danger")}>{label}</p>
     </div>
   )
 }
@@ -103,7 +101,7 @@ export function NewPasswordFields({
           onChange={(event) => onRepeatChange(event.target.value)}
         />
         {repeat !== "" && !same && (
-          <p className="text-[12px] text-destructive">{t("sync.wizard.passwordsDiffer")}</p>
+          <p className="text-[12px] text-danger">{t("sync.wizard.passwordsDiffer")}</p>
         )}
       </div>
     </>

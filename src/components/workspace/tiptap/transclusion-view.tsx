@@ -72,9 +72,9 @@ function TransclusionNote({ node, editor }: NodeViewProps) {
       data-type="transclusion"
       data-target={target}
       contentEditable={false}
-      className="transclusion-embed my-2 overflow-hidden rounded border border-border bg-card/40 select-none"
+      className="transclusion-embed my-2 overflow-hidden rounded border border-line bg-surface-raised/40 select-none"
     >
-      <div className="flex items-center gap-1.5 border-b border-border px-3 py-1.5 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-1.5 border-b border-line px-3 py-1.5 text-[11px] text-fg-muted">
         <svg viewBox="0 0 16 16" fill="none" className="size-3 shrink-0" aria-hidden>
           <rect
             x="1"
@@ -99,13 +99,13 @@ function TransclusionNote({ node, editor }: NodeViewProps) {
         <span className="truncate font-medium">{target}</span>
       </div>
 
-      <div className="px-3 py-2 text-[13px] leading-relaxed text-foreground">
+      <div className="px-3 py-2 text-[13px] leading-relaxed text-fg">
         {state === "idle" || state === "loading" ? (
-          <span className="italic text-muted-foreground">{t("dbBlock.loading")}</span>
+          <span className="italic text-fg-muted">{t("dbBlock.loading")}</span>
         ) : state === "error" ? (
-          <span className="italic text-muted-foreground">
+          <span className="italic text-fg-muted">
             {t("transclusion.notFound")}{" "}
-            <code className="rounded bg-muted px-1 py-0.5 text-[11px]">{target}</code>
+            <code className="rounded bg-surface-sunken px-1 py-0.5 text-[11px]">{target}</code>
           </span>
         ) : (
           <div
@@ -114,8 +114,8 @@ function TransclusionNote({ node, editor }: NodeViewProps) {
               [&_h2]:text-sm  [&_h2]:font-semibold [&_h2]:mt-2 [&_h2]:mb-1
               [&_h3]:text-sm  [&_h3]:font-medium  [&_h3]:mt-1 [&_h3]:mb-0.5
               [&_p]:my-1 [&_ul]:my-1 [&_ol]:my-1
-              [&_blockquote]:border-l-2 [&_blockquote]:border-muted [&_blockquote]:pl-2 [&_blockquote]:my-1
-              [&_pre]:bg-muted [&_pre]:rounded [&_pre]:p-1 [&_pre]:my-1 [&_pre]:text-[11px] [&_pre]:overflow-auto"
+              [&_blockquote]:border-l-2 [&_blockquote]:border-surface-sunken [&_blockquote]:pl-2 [&_blockquote]:my-1
+              [&_pre]:bg-surface-sunken [&_pre]:rounded [&_pre]:p-1 [&_pre]:my-1 [&_pre]:text-[11px] [&_pre]:overflow-auto"
             // `html` is branded by markdownToSafeReadonlyHtml, whose renderer
             // disables raw HTML and escapes it as inert text.
             dangerouslySetInnerHTML={{ __html: html! }}

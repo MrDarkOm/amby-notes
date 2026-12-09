@@ -49,7 +49,7 @@ export function WorkspaceLayout({
   if (isFocusMode) {
     return (
       <div
-        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background"
+        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface"
         onMouseMove={onFocusPointerMove}
       >
         {focusContent}

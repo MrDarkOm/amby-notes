@@ -158,13 +158,11 @@ export function McpClientsSettings({
       aria-describedby={isolationHintId}
       className="settings-row px-4 py-3"
     >
-      <div id={headingId} className="text-[13px] text-foreground">
+      <div id={headingId} className="text-[13px] text-fg">
         {t("settings.mcpClients.title")}
       </div>
       {!isolated && (
-        <div className="mt-0.5 text-[11px] text-muted-foreground">
-          {t("settings.mcpClients.hint")}
-        </div>
+        <div className="mt-0.5 text-[11px] text-fg-muted">{t("settings.mcpClients.hint")}</div>
       )}
       <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
         {clients.map((item) => {
@@ -187,7 +185,7 @@ export function McpClientsSettings({
               aria-label={name}
               data-testid={`mcp-client-tile-${item.client}`}
               className={cn(
-                "flex flex-col items-center rounded-lg border border-border/70 px-2.5 pt-3 pb-2.5 text-center",
+                "flex flex-col items-center rounded-lg border border-line/70 px-2.5 pt-3 pb-2.5 text-center",
                 !isolated && !item.found && !item.connected && "opacity-60",
               )}
             >
@@ -196,21 +194,21 @@ export function McpClientsSettings({
                 kind="cloud"
                 className="size-6"
               />
-              <div className="mt-2 text-[13px] font-medium text-foreground">{name}</div>
+              <div className="mt-2 text-[13px] font-medium text-fg">{name}</div>
               {!isolated && (
                 <div
                   data-testid={`mcp-client-${item.client}`}
                   title={item.connected && item.vault ? item.vault : undefined}
-                  className="mt-0.5 text-[11px] leading-snug text-muted-foreground"
+                  className="mt-0.5 text-[11px] leading-snug text-fg-muted"
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       aria-hidden
                       className={cn(
                         "size-1.5 shrink-0 rounded-full",
-                        state.tone === "on" && "bg-(--notice-success-fg)",
-                        state.tone === "other" && "bg-(--notice-warning-fg)",
-                        (state.tone === "off" || state.tone === "none") && "bg-muted-foreground/40",
+                        state.tone === "on" && "bg-success-fg",
+                        state.tone === "other" && "bg-warning-fg",
+                        (state.tone === "off" || state.tone === "none") && "bg-fg-muted/40",
                       )}
                     />
                     {state.text}
@@ -247,7 +245,7 @@ export function McpClientsSettings({
                     {t(action)}
                   </Button>
                 )}
-                <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                <label className="flex items-center gap-2 text-[11px] text-fg-muted">
                   <Switch
                     checked={write}
                     disabled={isolated || !item.found || busy !== null}

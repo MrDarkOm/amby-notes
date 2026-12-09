@@ -9,9 +9,9 @@ export function StatusBadge({ chip, className }: { chip: DisplayChip; className?
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 truncate rounded-md px-2 text-xs font-medium text-foreground",
-        chip.color ? undefined : "bg-muted",
-        chip.state === "missing" && "italic text-muted-foreground",
+        "inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 truncate rounded-md px-2 text-xs font-medium text-fg",
+        chip.color ? undefined : "bg-surface-sunken",
+        chip.state === "missing" && "italic text-fg-muted",
         className,
       )}
       style={
@@ -38,7 +38,7 @@ function ValueChip({ chip }: { chip: DisplayChip }) {
   const pending = chip.state === "pending"
   return (
     <span
-      className={cn("max-w-full truncate text-xs text-foreground/80", pending && "italic")}
+      className={cn("max-w-full truncate text-xs text-fg/80", pending && "italic")}
       aria-busy={pending || undefined}
     >
       {chip.label ?? t("databaseValue.loading")}

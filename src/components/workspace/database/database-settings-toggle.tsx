@@ -66,8 +66,8 @@ export function DatabaseSettingsToggle({
               variant="ghost"
               size="icon-sm"
               className={cn(
-                "relative text-muted-foreground hover:text-foreground",
-                settingsOpen && "bg-accent text-foreground",
+                "relative text-fg-muted hover:text-fg",
+                settingsOpen && "bg-surface-hover text-fg",
               )}
               aria-label={t("databaseWorkspace.settings")}
               aria-pressed={settingsOpen}
@@ -76,7 +76,7 @@ export function DatabaseSettingsToggle({
             >
               <SlidersHorizontal className="size-4" />
               {(filterCount > 0 || viewSettings.sorts.length > 0) && (
-                <span className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" />
+                <span className="absolute right-1 top-1 size-1.5 rounded-full bg-accent" />
               )}
             </Button>
           </div>

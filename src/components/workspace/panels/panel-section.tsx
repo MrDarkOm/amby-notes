@@ -15,7 +15,7 @@ import { usePanelSectionFrame } from "./panel-section-frame"
 
 /** As tall as a row of the tree (`tree-row.tsx`), so a heading is pressed and lit like a row. */
 export const panelSectionHeadingClassName =
-  "amby-density-inline-padding-left flex min-h-[30px] w-full items-center gap-1 py-1 pr-2 text-left text-[12px] font-medium text-muted-foreground"
+  "amby-density-inline-padding-left flex min-h-[30px] w-full items-center gap-1 py-1 pr-2 text-left text-[12px] font-medium text-fg-muted"
 
 /**
  * The heading of a section of a panel list (bookmarks, files, the workshop). Its text stands
@@ -44,7 +44,7 @@ export function PanelSectionHeading({
       onClick={onToggle}
       onPointerDown={frame?.onDragStart}
       style={treeRowInsetStyle()}
-      className={`${panelSectionHeadingClassName} group rounded hover:bg-accent/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring`}
+      className={`${panelSectionHeadingClassName} group rounded hover:bg-surface-hover/60 hover:text-fg focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus`}
     >
       <span className="truncate">{title}</span>
       <ChevronRight
@@ -69,7 +69,7 @@ export function PanelSectionHeading({
     <div data-panel-section={frame?.id} className="group/section relative min-w-0">
       {label}
       {actions && (
-        <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center rounded bg-(--panel-bg) opacity-0 focus-within:pointer-events-auto focus-within:opacity-100 group-hover/section:pointer-events-auto group-hover/section:opacity-100">
+        <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center rounded bg-panel-bg opacity-0 focus-within:pointer-events-auto focus-within:opacity-100 group-hover/section:pointer-events-auto group-hover/section:opacity-100">
           {actions}
         </div>
       )}
@@ -79,9 +79,9 @@ export function PanelSectionHeading({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{heading}</ContextMenuTrigger>
-      <ContextMenuContent className="w-56 border-border bg-popover text-foreground">
+      <ContextMenuContent className="w-56 border-line bg-surface-overlay text-fg">
         <ContextMenuItem className="text-[13px]" onSelect={frame.onOpenSettings}>
-          <Settings2 className="size-3.5 text-muted-foreground" />
+          <Settings2 className="size-3.5 text-fg-muted" />
           {t("filesPanel.settings")}
         </ContextMenuItem>
       </ContextMenuContent>

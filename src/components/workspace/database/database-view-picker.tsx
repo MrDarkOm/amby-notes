@@ -100,11 +100,11 @@ export function DatabaseViewPicker({
 
   return (
     <div className={cn("flex min-h-0 flex-col", className)} data-testid="database-view-picker">
-      <div className="flex items-center gap-2 border-b border-border/80 bg-muted/20 px-3 py-2">
+      <div className="flex items-center gap-2 border-b border-line/80 bg-surface-sunken/20 px-3 py-2">
         {expanded ? (
           <button
             type="button"
-            className="rounded p-0.5 text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+            className="rounded p-0.5 text-fg-muted hover:bg-surface-hover/50 hover:text-fg"
             aria-label={t("databasePicker.back")}
             title={t("databasePicker.back")}
             onClick={() => setExpandedId(null)}
@@ -112,7 +112,7 @@ export function DatabaseViewPicker({
             <ArrowLeft className="size-4" />
           </button>
         ) : (
-          <Search className="size-4 shrink-0 text-muted-foreground" />
+          <Search className="size-4 shrink-0 text-fg-muted" />
         )}
         {expanded ? (
           <span className="min-w-0 flex-1 truncate text-xs font-medium">{expanded.title}</span>
@@ -127,7 +127,7 @@ export function DatabaseViewPicker({
             onMouseDown={(event) => event.stopPropagation()}
             placeholder={t("databasePicker.search")}
             aria-label={t("databasePicker.search")}
-            className="w-full bg-transparent text-xs outline-hidden placeholder:text-muted-foreground sm:text-sm"
+            className="w-full bg-transparent text-xs outline-hidden placeholder:text-fg-muted sm:text-sm"
           />
         )}
       </div>
@@ -140,18 +140,16 @@ export function DatabaseViewPicker({
         className="max-h-[260px] min-h-[96px] flex-1 overflow-y-auto py-1 outline-hidden"
       >
         {unavailable ? (
-          <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+          <p className="px-3 py-6 text-center text-xs text-fg-muted">
             {t("databasePicker.unavailable")}
           </p>
         ) : loading ? (
-          <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-            {t("common.loading")}
-          </p>
+          <p className="px-3 py-6 text-center text-xs text-fg-muted">{t("common.loading")}</p>
         ) : catalogStatus === "error" ? (
-          <p role="alert" className="px-3 py-6 text-center text-xs text-destructive">
+          <p role="alert" className="px-3 py-6 text-center text-xs text-danger">
             {t("databasePicker.error")}
             {catalogError && (
-              <span className="mt-1 block text-[11px] text-muted-foreground">{catalogError}</span>
+              <span className="mt-1 block text-[11px] text-fg-muted">{catalogError}</span>
             )}
           </p>
         ) : expanded ? (
@@ -168,7 +166,7 @@ export function DatabaseViewPicker({
             return (
               <React.Fragment key={option.kind === "view" ? option.view.viewId : option.layout}>
                 {first && (
-                  <p className="px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <p className="px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide text-fg-muted">
                     {option.kind === "view"
                       ? t("databasePicker.savedViews")
                       : t("databasePicker.showAs")}
@@ -177,7 +175,7 @@ export function DatabaseViewPicker({
                 <PickerRow
                   active={active === index}
                   selected={selected}
-                  icon={<Icon className="size-4 shrink-0 text-muted-foreground" />}
+                  icon={<Icon className="size-4 shrink-0 text-fg-muted" />}
                   label={
                     option.kind === "view" ? option.view.title : t(`databaseLayouts.${layout}`)
                   }
@@ -189,7 +187,7 @@ export function DatabaseViewPicker({
             )
           })
         ) : filtered.length === 0 ? (
-          <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+          <p className="px-3 py-6 text-center text-xs text-fg-muted">
             {databases.length === 0 ? t("databasePicker.noDatabases") : t("databasePicker.noMatch")}
           </p>
         ) : (
@@ -202,7 +200,7 @@ export function DatabaseViewPicker({
               icon={
                 <IconValue
                   value={database.icon ?? undefined}
-                  fallback={<Database className="size-4 text-muted-foreground" />}
+                  fallback={<Database className="size-4 text-fg-muted" />}
                   className="size-4 shrink-0"
                 />
               }
@@ -248,7 +246,7 @@ function PickerRow({
       aria-disabled={disabled || undefined}
       className={cn(
         "mx-1 flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs",
-        active && "bg-accent/60",
+        active && "bg-surface-hover/60",
         disabled && "cursor-not-allowed opacity-50",
       )}
       onMouseEnter={onHover}
@@ -257,8 +255,8 @@ function PickerRow({
     >
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className="shrink-0 text-[11px] text-muted-foreground">{hint}</span>
-      {selected && <Check className="size-3.5 shrink-0 text-muted-foreground" />}
+      <span className="shrink-0 text-[11px] text-fg-muted">{hint}</span>
+      {selected && <Check className="size-3.5 shrink-0 text-fg-muted" />}
     </div>
   )
 }

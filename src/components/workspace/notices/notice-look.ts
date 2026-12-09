@@ -21,38 +21,38 @@ export const NOTICE_LOOK: Record<
 > = {
   danger: {
     Icon: OctagonAlert,
-    icon: "text-(--notice-danger-fg)",
-    frame: "bg-(--notice-danger-bg) border-(--notice-danger-border)",
-    dot: "bg-(--notice-danger-fg)",
-    stripe: "border-l-(--notice-danger-fg)",
+    icon: "text-danger-fg",
+    frame: "bg-danger-soft border-danger-line",
+    dot: "bg-danger-fg",
+    stripe: "border-l-danger-fg",
   },
   decision: {
     Icon: TriangleAlert,
-    icon: "text-(--notice-decision-fg)",
-    frame: "bg-(--notice-decision-bg) border-(--notice-decision-border)",
-    dot: "bg-(--notice-decision-fg)",
-    stripe: "border-l-(--notice-decision-fg)",
+    icon: "text-decision-fg",
+    frame: "bg-decision-soft border-decision-line",
+    dot: "bg-decision-fg",
+    stripe: "border-l-decision-fg",
   },
   warning: {
     Icon: CircleAlert,
-    icon: "text-(--notice-warning-fg)",
-    frame: "bg-(--notice-warning-bg) border-(--notice-warning-border)",
-    dot: "bg-(--notice-warning-fg)",
-    stripe: "border-l-(--notice-warning-fg)",
+    icon: "text-warning-fg",
+    frame: "bg-warning-soft border-warning-line",
+    dot: "bg-warning-fg",
+    stripe: "border-l-warning-fg",
   },
   info: {
     Icon: Info,
-    icon: "text-(--notice-info-fg)",
-    frame: "bg-(--notice-info-bg) border-(--notice-info-border)",
-    dot: "bg-(--notice-info-fg)",
-    stripe: "border-l-(--notice-info-fg)",
+    icon: "text-info-fg",
+    frame: "bg-info-soft border-info-line",
+    dot: "bg-info-fg",
+    stripe: "border-l-info-fg",
   },
   success: {
     Icon: CircleCheck,
-    icon: "text-(--notice-success-fg)",
-    frame: "bg-(--notice-success-bg) border-(--notice-success-border)",
-    dot: "bg-(--notice-success-fg)",
-    stripe: "border-l-(--notice-success-fg)",
+    icon: "text-success-fg",
+    frame: "bg-success-soft border-success-line",
+    dot: "bg-success-fg",
+    stripe: "border-l-success-fg",
   },
 }
 
@@ -75,7 +75,7 @@ export function noticeFrameClass(level: NoticeLevel): string {
  * the icon. The one place that says it, for the cards of the stack, the toasts and the lines of the journal.
  */
 export function noticeCalmClass(level: NoticeLevel): string {
-  return `border border-border/70 bg-card border-l-[3px] ${NOTICE_LOOK[level].stripe}`
+  return `border border-line/70 bg-surface-raised border-l-[3px] ${NOTICE_LOOK[level].stripe}`
 }
 
 /**

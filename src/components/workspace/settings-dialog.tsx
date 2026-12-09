@@ -287,7 +287,7 @@ function SettingsWindowFrame({
 }) {
   if (standalone) {
     return (
-      <div className="flex h-screen w-screen min-w-0 flex-col overflow-hidden bg-background">
+      <div className="flex h-screen w-screen min-w-0 flex-col overflow-hidden bg-surface">
         {children}
       </div>
     )
@@ -310,7 +310,7 @@ function SettingsWindowFrame({
           event.preventDefault()
           settingsButton.focus()
         }}
-        className="flex max-w-none flex-col gap-0 overflow-hidden rounded-xl border-border bg-background p-0 shadow-2xl sm:max-w-none"
+        className="flex max-w-none flex-col gap-0 overflow-hidden rounded-xl border-line bg-surface p-0 shadow-2xl sm:max-w-none"
         style={{
           width: maximized ? "calc(100vw - 16px)" : "min(1024px, calc(100vw - 32px))",
           height: maximized ? "calc(100vh - 16px)" : "min(720px, calc(100vh - 32px))",
@@ -579,22 +579,22 @@ export function SettingsDialog({
       <Tabs
         value={activeSection}
         onValueChange={(value) => setActiveSection(value as SettingsSectionId)}
-        className="min-h-0 flex-1 flex-row gap-0 bg-background"
+        className="min-h-0 flex-1 flex-row gap-0 bg-surface"
       >
         <TabsList className="h-auto w-14 shrink-0 flex-col items-stretch justify-start gap-1 rounded-none bg-transparent p-2 sm:w-60 sm:p-3">
           <div className="relative mb-2 hidden w-full sm:block">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
             <Input
               ref={searchInputRef}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("settings.search.placeholder")}
               aria-label={t("settings.search.placeholder")}
-              className="amby-inset-icon-input h-8 min-w-0 bg-background pl-8 text-xs dark:bg-background"
+              className="amby-inset-icon-input h-8 min-w-0 bg-surface pl-8 text-xs dark:bg-surface"
             />
           </div>
           {saveError && (
-            <p role="alert" className="mb-2 hidden px-2 text-[11px] text-destructive sm:block">
+            <p role="alert" className="mb-2 hidden px-2 text-[11px] text-danger sm:block">
               {saveError}
             </p>
           )}
@@ -603,7 +603,7 @@ export function SettingsDialog({
               key={id}
               value={id}
               title={t(labelKey)}
-              className="h-10 w-full flex-none justify-center rounded-lg px-0 text-left sm:justify-start sm:px-3 data-[state=active]:bg-card data-[state=active]:shadow-xs"
+              className="h-10 w-full flex-none justify-center rounded-lg px-0 text-left sm:justify-start sm:px-3 data-[state=active]:bg-surface-raised data-[state=active]:shadow-xs"
             >
               <Icon className="size-4 shrink-0" />
               <span className="hidden truncate sm:inline">{t(labelKey)}</span>
@@ -613,7 +613,7 @@ export function SettingsDialog({
 
         <div
           className={cn(
-            "settings-section-panel m-3 ml-0 min-w-0 flex-1 rounded-xl border border-border bg-(--panel-bg) shadow-xs",
+            "settings-section-panel m-3 ml-0 min-w-0 flex-1 rounded-xl border border-line bg-panel-bg shadow-xs",
             (activeSection === "modules" || activeSection === "plugins") && !query.trim()
               ? "flex flex-col overflow-hidden p-0"
               : "overflow-y-auto px-4 py-5 sm:px-7",
@@ -711,9 +711,7 @@ export function SettingsDialog({
                           style={{ background: ACCENT_HEX[a] }}
                           className={cn(
                             "flex size-6 items-center justify-center rounded-full ring-2 ring-offset-2 ring-offset-background",
-                            prefs.accent === a
-                              ? "ring-foreground/80"
-                              : "ring-transparent hover:ring-foreground/30",
+                            prefs.accent === a ? "ring-fg/80" : "ring-transparent hover:ring-fg/30",
                           )}
                           initial={false}
                           animate={{ scale: prefs.accent === a ? 1.08 : 1 }}
@@ -918,7 +916,7 @@ export function SettingsDialog({
                         if (Number.isFinite(n))
                           setPrefs({ editor: { ...prefs.editor, autosaveMs: n } })
                       }}
-                      className="h-8 w-24 rounded-md border border-border bg-card px-2 text-right text-[13px] text-foreground outline-hidden focus:border-border"
+                      className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-[13px] text-fg outline-hidden focus:border-line"
                     />
                   </Row>
 
@@ -1152,7 +1150,7 @@ function SettingsWindowHeader({
   return (
     <header
       data-tauri-drag-region={native ? "" : undefined}
-      className="group relative flex h-11 shrink-0 select-none items-center bg-background"
+      className="group relative flex h-11 shrink-0 select-none items-center bg-surface"
       onDoubleClick={(event) => {
         if ((event.target as HTMLElement).closest("button, input, [role='button']")) return
         onToggleMaximize()
@@ -1199,7 +1197,7 @@ function SettingsWindowHeader({
             onClick={onMinimize}
             onDoubleClick={(event) => event.stopPropagation()}
             aria-label={t("settings.window.minimize")}
-            className="flex h-11 w-12 items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            className="flex h-11 w-12 items-center justify-center text-fg-muted hover:bg-surface-hover hover:text-fg"
           >
             <Minus className="size-3.5" />
           </button>
@@ -1208,12 +1206,12 @@ function SettingsWindowHeader({
             onClick={onToggleMaximize}
             onDoubleClick={(event) => event.stopPropagation()}
             aria-label={maximized ? t("settings.window.restore") : t("settings.window.maximize")}
-            className="flex h-11 w-12 items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            className="flex h-11 w-12 items-center justify-center text-fg-muted hover:bg-surface-hover hover:text-fg"
           >
             {maximized ? (
               <span className="relative size-3">
                 <span className="absolute left-0 top-1 size-2 border border-current" />
-                <span className="absolute right-0 top-0 size-2 border border-current bg-background" />
+                <span className="absolute right-0 top-0 size-2 border border-current bg-surface" />
               </span>
             ) : (
               <span className="size-2.5 border border-current" />
@@ -1224,7 +1222,7 @@ function SettingsWindowHeader({
             onClick={onClose}
             onDoubleClick={(event) => event.stopPropagation()}
             aria-label={t("settings.window.close")}
-            className="flex h-11 w-12 items-center justify-center text-muted-foreground hover:bg-red-600 hover:text-white"
+            className="flex h-11 w-12 items-center justify-center text-fg-muted hover:bg-red-600 hover:text-white"
           >
             <X className="size-4" />
           </button>
@@ -1234,12 +1232,12 @@ function SettingsWindowHeader({
       {native || standalone ? (
         <h1
           data-tauri-drag-region=""
-          className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[13px] font-medium text-foreground"
+          className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[13px] font-medium text-fg"
         >
           {t("settings.window.title")}
         </h1>
       ) : (
-        <DialogTitle className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[13px] font-medium text-foreground">
+        <DialogTitle className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[13px] font-medium text-fg">
           {t("settings.window.title")}
         </DialogTitle>
       )}

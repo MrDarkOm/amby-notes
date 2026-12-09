@@ -482,7 +482,7 @@ describe("SidebarTree rename trigger", () => {
     const star = menuItem?.querySelector(".lucide-star")
 
     expect(star).not.toBeNull()
-    expect(star?.classList.contains("text-primary")).toBe(true)
+    expect(star?.classList.contains("text-accent")).toBe(true)
     expect(star?.classList.contains("fill-current")).toBe(true)
     expect(menuItem?.querySelector(".lucide-bookmark")).toBeNull()
   })
@@ -675,15 +675,15 @@ describe("SidebarTree rename trigger", () => {
       expect(rows).toHaveLength(3)
       expect(rows[0].dataset.treeBranch).toBe("0")
       expect(rows[0].style.getPropertyValue("--tree-branch-color")).toContain(
-        "var(--tree-gradient-start)",
+        "var(--color-tree-gradient-start)",
       )
       expect(rows[1].dataset.treeBranch).toBe("0")
       expect(rows[1].style.getPropertyValue("--tree-branch-color")).toContain(
-        "var(--tree-gradient-start)",
+        "var(--color-tree-gradient-start)",
       )
       expect(rows[2].dataset.treeBranch).toBe("1")
       expect(rows[2].style.getPropertyValue("--tree-branch-color")).toContain(
-        "var(--tree-gradient-end)",
+        "var(--color-tree-gradient-end)",
       )
     } finally {
       useSettingsStore.setState({ prefs: DEFAULT_PREFS })

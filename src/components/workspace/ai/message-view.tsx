@@ -68,7 +68,7 @@ export function AiMarkdown({
 /** The question: a thin plate on the right, not a speech bubble. */
 export function UserMessage({ text }: { text: string }) {
   return (
-    <div className="max-w-[88%] select-text self-end whitespace-pre-wrap wrap-break-word rounded-xl bg-muted px-3 py-1.5 text-[13px] leading-relaxed text-foreground">
+    <div className="max-w-[88%] select-text self-end whitespace-pre-wrap wrap-break-word rounded-xl bg-surface-sunken px-3 py-1.5 text-[13px] leading-relaxed text-fg">
       {text}
     </div>
   )
@@ -175,17 +175,15 @@ export function StepLine({
   const label = items.find((item) => item.id === step.query)?.name ?? stepLabel(step.query)
   const key = STEP_KEYS[step.tool] ?? "toolOther"
   return (
-    <details className="group/step text-xs text-muted-foreground">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 py-0.5 hover:text-foreground [&::-webkit-details-marker]:hidden">
+    <details className="group/step text-xs text-fg-muted">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 py-0.5 hover:text-fg [&::-webkit-details-marker]:hidden">
         <StepIcon tool={step.tool} />
         <span className="min-w-0 truncate">
           {step.error
             ? t(STEP_ERROR_KEYS[step.error] ?? "ai.toolFailed", { query: label })
             : t(`ai.${key}`, { query: label, count: step.noteIds.length, tool: step.tool })}
         </span>
-        {running && (
-          <MotionPulse className="ml-1 size-1.5 shrink-0 rounded-full bg-muted-foreground" />
-        )}
+        {running && <MotionPulse className="ml-1 size-1.5 shrink-0 rounded-full bg-fg-muted" />}
       </summary>
       <div className="flex flex-wrap gap-1 pb-1 pl-5 pt-0.5">
         {step.noteIds.map((id) => {
@@ -196,7 +194,7 @@ export function StepLine({
               type="button"
               disabled={!item}
               onClick={() => onSelect(id)}
-              className="rounded-full border border-border px-2 py-0.5 text-[11px] hover:bg-accent disabled:opacity-50"
+              className="rounded-full border border-line px-2 py-0.5 text-[11px] hover:bg-surface-hover disabled:opacity-50"
             >
               {item?.name ?? id}
             </button>
@@ -234,9 +232,9 @@ export function AssistantAnswer({
 }) {
   const { t } = useTranslation()
   const action =
-    "rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
+    "rounded p-1 text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-40"
   return (
-    <div className="select-text wrap-break-word text-[14px] leading-[1.65] text-foreground">
+    <div className="select-text wrap-break-word text-[14px] leading-[1.65] text-fg">
       {message.steps.length > 0 && (
         <div className="mb-2 flex flex-col">
           {message.steps.map((step, index) => (
@@ -253,9 +251,9 @@ export function AssistantAnswer({
               type="button"
               disabled={!items.some((item) => item.id === source.id && item.type === "file")}
               onClick={() => onSelect(source.id)}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-xs hover:bg-accent disabled:opacity-50"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs hover:bg-surface-hover disabled:opacity-50"
             >
-              <span className="text-primary">{index + 1}</span>
+              <span className="text-accent">{index + 1}</span>
               <span className="truncate">{source.title}</span>
             </button>
           ))}
@@ -316,15 +314,15 @@ export function LiveAnswer({
 }) {
   const { t } = useTranslation()
   return (
-    <div className={cn("select-text wrap-break-word text-[14px] leading-[1.65] text-foreground")}>
+    <div className={cn("select-text wrap-break-word text-[14px] leading-[1.65] text-fg")}>
       {(steps.length > 0 || status) && (
         <div className="mb-2 flex flex-col">
           {steps.map((step, index) => (
             <StepLine key={index} step={step} items={items} onSelect={onSelect} />
           ))}
           {status && (
-            <p className="flex items-center gap-1.5 py-0.5 text-xs text-muted-foreground">
-              <MotionPulse className="size-1.5 rounded-full bg-muted-foreground" />
+            <p className="flex items-center gap-1.5 py-0.5 text-xs text-fg-muted">
+              <MotionPulse className="size-1.5 rounded-full bg-fg-muted" />
               {t("ai.toolOther", { tool: status })}
             </p>
           )}
@@ -333,8 +331,8 @@ export function LiveAnswer({
       {streaming ? (
         <AiMarkdown content={streaming} items={items} vault={vault} onSelect={onSelect} />
       ) : (
-        <span className="inline-flex items-center gap-2 text-muted-foreground">
-          <MotionPulse className="size-1.5 rounded-full bg-muted-foreground" />
+        <span className="inline-flex items-center gap-2 text-fg-muted">
+          <MotionPulse className="size-1.5 rounded-full bg-fg-muted" />
           {t("ai.thinking")}
         </span>
       )}

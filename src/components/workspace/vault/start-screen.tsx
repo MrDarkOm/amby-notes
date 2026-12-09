@@ -17,12 +17,12 @@ export function StartScreen({
 }: Omit<VaultManagerProps, "currentPath"> & { loading?: boolean }) {
   const { t } = useTranslation()
   return (
-    <div className="flex h-screen flex-col bg-background">
+    <div className="flex h-screen flex-col bg-surface">
       <EmptyStateHeader />
       <div className="amby-startup-content">
         <main className="amby-startup-panel">
           {loading ? (
-            <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div role="status" className="flex items-center gap-2 text-sm text-fg-muted">
               <MotionSpinner>
                 <Loader2 className="size-4" aria-hidden />
               </MotionSpinner>

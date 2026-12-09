@@ -557,7 +557,7 @@ export function FilesPanel(props: PanelRenderProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-7 text-muted-foreground hover:bg-accent hover:text-white"
+                className="size-7 text-fg-muted hover:bg-surface-hover hover:text-white"
                 // The button names where it goes: the bookmarks, or back to the files.
                 title={
                   panelView === "favorites"
@@ -589,7 +589,7 @@ export function FilesPanel(props: PanelRenderProps) {
                   key={view.id}
                   variant="ghost"
                   size="icon"
-                  className="size-7 text-muted-foreground hover:bg-accent hover:text-white"
+                  className="size-7 text-fg-muted hover:bg-surface-hover hover:text-white"
                   title={label}
                   aria-label={label}
                   onClick={() => toggleView(view.id)}
@@ -601,8 +601,8 @@ export function FilesPanel(props: PanelRenderProps) {
             <Button
               variant="ghost"
               size="icon"
-              className={`size-7 hover:bg-accent hover:text-white ${
-                settingsOpen ? "bg-accent text-primary" : "text-muted-foreground"
+              className={`size-7 hover:bg-surface-hover hover:text-white ${
+                settingsOpen ? "bg-surface-hover text-accent" : "text-fg-muted"
               }`}
               title={t("filesPanel.settings")}
               aria-label={t("filesPanel.settings")}
@@ -642,7 +642,7 @@ export function FilesPanel(props: PanelRenderProps) {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="relative size-7 text-muted-foreground hover:bg-accent hover:text-white"
+                      className="relative size-7 text-fg-muted hover:bg-surface-hover hover:text-white"
                       title={t("filesPanel.viewOptions")}
                       aria-label={t("filesPanel.viewOptions")}
                     >
@@ -650,35 +650,35 @@ export function FilesPanel(props: PanelRenderProps) {
                       {(activeKinds.size > 0 || sortKey !== "name" || sortDirection !== "asc") && (
                         <span
                           aria-hidden="true"
-                          className="absolute right-1 top-1 size-1.5 rounded-full bg-primary"
+                          className="absolute right-1 top-1 size-1.5 rounded-full bg-accent"
                         />
                       )}
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="end"
-                    className="w-64 border-border bg-popover text-foreground"
+                    className="w-64 border-line bg-surface-overlay text-fg"
                   >
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger className="gap-2 text-[13px]">
-                        <ArrowDownUp className="size-3.5 text-muted-foreground" />
+                        <ArrowDownUp className="size-3.5 text-fg-muted" />
                         {t("filesPanel.sortOrder")}
                       </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="w-72 border-border bg-popover text-foreground">
+                      <DropdownMenuSubContent className="w-72 border-line bg-surface-overlay text-fg">
                         {TREE_SORT_OPTIONS.map(
                           ({ key, direction, labelKey, icon: Icon }, index) => (
                             <React.Fragment key={`${key}:${direction}`}>
                               {index > 0 && index % 2 === 0 && (
-                                <DropdownMenuSeparator className="bg-accent" />
+                                <DropdownMenuSeparator className="bg-surface-hover" />
                               )}
                               <DropdownMenuItem
-                                className="relative flex items-start gap-2 pr-9 text-[13px] whitespace-normal wrap-break-word focus:bg-accent focus:text-white"
+                                className="relative flex items-start gap-2 pr-9 text-[13px] whitespace-normal wrap-break-word focus:bg-surface-hover focus:text-white"
                                 onSelect={() => setSortSelection({ key, direction })}
                               >
-                                <Icon className="size-3.5 text-muted-foreground" />
+                                <Icon className="size-3.5 text-fg-muted" />
                                 <span className="flex-1">{t(labelKey)}</span>
                                 {sortKey === key && sortDirection === direction && (
-                                  <Check className="absolute right-2 size-3.5 text-primary" />
+                                  <Check className="absolute right-2 size-3.5 text-accent" />
                                 )}
                               </DropdownMenuItem>
                             </React.Fragment>
@@ -688,20 +688,20 @@ export function FilesPanel(props: PanelRenderProps) {
                     </DropdownMenuSub>
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger className="gap-2 text-[13px]">
-                        <ListFilter className="size-3.5 text-muted-foreground" />
+                        <ListFilter className="size-3.5 text-fg-muted" />
                         <span className="flex-1">{t("filesPanel.filter")}</span>
                         {activeKinds.size > 0 && (
-                          <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+                          <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
                         )}
                       </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="w-56 border-border bg-popover text-foreground">
+                      <DropdownMenuSubContent className="w-56 border-line bg-surface-overlay text-fg">
                         {availableKinds.map((kind) => {
                           const { key, icon: Icon } = TYPE_FILTER_LABELS[kind]
                           const checked = activeKinds.has(kind)
                           return (
                             <DropdownMenuItem
                               key={kind}
-                              className="relative flex items-center gap-2 pr-8 text-[13px] focus:bg-accent focus:text-white"
+                              className="relative flex items-center gap-2 pr-8 text-[13px] focus:bg-surface-hover focus:text-white"
                               // Several kinds can be chosen in a row, so the menu stays open.
                               onSelect={(event) => {
                                 event.preventDefault()
@@ -712,19 +712,19 @@ export function FilesPanel(props: PanelRenderProps) {
                                 )
                               }}
                             >
-                              <Icon className="size-3.5 text-muted-foreground" />
+                              <Icon className="size-3.5 text-fg-muted" />
                               <span className="flex-1">{t(key)}</span>
                               {checked && (
-                                <Check className="absolute right-2 size-3.5 text-primary" />
+                                <Check className="absolute right-2 size-3.5 text-accent" />
                               )}
                             </DropdownMenuItem>
                           )
                         })}
                         {activeKinds.size > 0 && (
                           <>
-                            <DropdownMenuSeparator className="bg-accent" />
+                            <DropdownMenuSeparator className="bg-surface-hover" />
                             <DropdownMenuItem
-                              className="text-[13px] focus:bg-accent focus:text-white"
+                              className="text-[13px] focus:bg-surface-hover focus:text-white"
                               onSelect={() => setTypeFilter([])}
                             >
                               {t("filesPanel.filterReset")}
@@ -733,7 +733,7 @@ export function FilesPanel(props: PanelRenderProps) {
                         )}
                       </DropdownMenuSubContent>
                     </DropdownMenuSub>
-                    <DropdownMenuSeparator className="bg-accent" />
+                    <DropdownMenuSeparator className="bg-surface-hover" />
                     <DropdownMenuCheckboxItem
                       className="text-[13px]"
                       checked={autoReveal}
@@ -744,9 +744,9 @@ export function FilesPanel(props: PanelRenderProps) {
                     </DropdownMenuCheckboxItem>
                     <DropdownMenuItem className="gap-2 text-[13px]" onSelect={handleToggleFolders}>
                       {allOpen ? (
-                        <ChevronsDownUp className="size-3.5 text-muted-foreground" />
+                        <ChevronsDownUp className="size-3.5 text-fg-muted" />
                       ) : (
-                        <ChevronsUpDown className="size-3.5 text-muted-foreground" />
+                        <ChevronsUpDown className="size-3.5 text-fg-muted" />
                       )}
                       {allOpen ? t("filesPanel.collapseAll") : t("filesPanel.expandAll")}
                     </DropdownMenuItem>
@@ -760,14 +760,12 @@ export function FilesPanel(props: PanelRenderProps) {
           <div className="flex min-h-0 flex-1 flex-col">
             {favoriteRoots.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
-                <Star className="size-8 text-muted-foreground" />
-                <p className="text-[12px] text-muted-foreground">
+                <Star className="size-8 text-fg-muted" />
+                <p className="text-[12px] text-fg-muted">
                   {query.trim() ? t("favoritesPanel.noResults") : t("favoritesPanel.empty")}
                 </p>
                 {!query.trim() && (
-                  <p className="text-[11px] text-muted-foreground">
-                    {t("favoritesPanel.emptyHint")}
-                  </p>
+                  <p className="text-[11px] text-fg-muted">{t("favoritesPanel.emptyHint")}</p>
                 )}
               </div>
             ) : (
@@ -830,7 +828,7 @@ export function FilesPanel(props: PanelRenderProps) {
                         >
                           <div className={filesExpanded ? undefined : "hidden"}>
                             {visibleTreeItems.length === 0 ? (
-                              <p className="px-4 py-3 text-[12px] text-muted-foreground">
+                              <p className="px-4 py-3 text-[12px] text-fg-muted">
                                 {query.trim() ? t("filesPanel.noResults") : t("filesPanel.empty")}
                               </p>
                             ) : (
@@ -877,66 +875,66 @@ export function FilesPanel(props: PanelRenderProps) {
                           </div>
                         </div>
                       </ContextMenuTrigger>
-                      <ContextMenuContent className="w-72 border-border bg-popover text-foreground">
+                      <ContextMenuContent className="w-72 border-line bg-surface-overlay text-fg">
                         <ContextMenuItem
-                          className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
                           onSelect={() => {
                             if (!vault) onOpenVault()
                             else window.setTimeout(() => void onNewFile?.(null), 80)
                           }}
                         >
-                          <FileText className="size-3.5 text-muted-foreground" />
+                          <FileText className="size-3.5 text-fg-muted" />
                           {t("filesPanel.newNote")}
                         </ContextMenuItem>
                         {templatesEnabled && (
                           <ContextMenuItem
-                            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
                             onSelect={() => {
                               if (!vault) onOpenVault()
                               else window.setTimeout(() => showTemplateDialog(null), 80)
                             }}
                           >
-                            <Files className="size-3.5 text-muted-foreground" />
+                            <Files className="size-3.5 text-fg-muted" />
                             {t("filesPanel.newFromTemplate")}
                           </ContextMenuItem>
                         )}
                         <ContextMenuItem
-                          className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
                           onSelect={() => {
                             if (!vault) onOpenVault()
                             else onNewFolder?.(null)
                           }}
                         >
-                          <FolderPlus className="size-3.5 text-muted-foreground" />
+                          <FolderPlus className="size-3.5 text-fg-muted" />
                           {t("filesPanel.newFolder")}
                         </ContextMenuItem>
                         {canvasEnabled && (
                           <ContextMenuItem
-                            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
                             onSelect={() => {
                               if (!vault) onOpenVault()
                               else onNewCanvas?.(null)
                             }}
                           >
-                            <LayoutGrid className="size-3.5 text-muted-foreground" />
+                            <LayoutGrid className="size-3.5 text-fg-muted" />
                             {t("filesPanel.newCanvas")}
                           </ContextMenuItem>
                         )}
                         {sketchEnabled && (
                           <ContextMenuItem
-                            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                            className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white"
                             onSelect={() => {
                               if (!vault) onOpenVault()
                               else onNewSketch?.(null)
                             }}
                           >
-                            <PenLine className="size-3.5 text-muted-foreground" />
+                            <PenLine className="size-3.5 text-fg-muted" />
                             {t("filesPanel.newSketch")}
                           </ContextMenuItem>
                         )}
                         <ContextMenuItem
                           disabled={!canCreateDatabase}
-                          className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white disabled:opacity-50"
+                          className="flex items-center gap-2 text-[13px] focus:bg-surface-hover focus:text-white disabled:opacity-50"
                           onSelect={() => handleNewDatabaseClick()}
                         >
                           <Database className="size-3.5" />
@@ -945,10 +943,10 @@ export function FilesPanel(props: PanelRenderProps) {
                         <ContextMenuSeparator />
                         <ContextMenuSub>
                           <ContextMenuSubTrigger className="gap-2 text-[13px]">
-                            <ArrowDownUp className="size-3.5 text-muted-foreground" />
+                            <ArrowDownUp className="size-3.5 text-fg-muted" />
                             {t("filesPanel.sortOrder")}
                           </ContextMenuSubTrigger>
-                          <ContextMenuSubContent className="w-80 border-border bg-popover text-foreground">
+                          <ContextMenuSubContent className="w-80 border-line bg-surface-overlay text-fg">
                             <ContextMenuRadioGroup
                               value={`${sortKey}:${sortDirection}`}
                               onValueChange={(value) => {
@@ -970,7 +968,7 @@ export function FilesPanel(props: PanelRenderProps) {
                                       value={`${key}:${direction}`}
                                       className="items-start text-[13px] whitespace-normal wrap-break-word"
                                     >
-                                      <Icon className="size-3.5 text-muted-foreground" />
+                                      <Icon className="size-3.5 text-fg-muted" />
                                       {t(labelKey)}
                                     </ContextMenuRadioItem>
                                   </React.Fragment>
@@ -981,10 +979,10 @@ export function FilesPanel(props: PanelRenderProps) {
                         </ContextMenuSub>
                         <ContextMenuSub>
                           <ContextMenuSubTrigger className="gap-2 text-[13px]">
-                            <ListFilter className="size-3.5 text-muted-foreground" />
+                            <ListFilter className="size-3.5 text-fg-muted" />
                             {t("filesPanel.filter")}
                           </ContextMenuSubTrigger>
-                          <ContextMenuSubContent className="w-56 border-border bg-popover text-foreground">
+                          <ContextMenuSubContent className="w-56 border-line bg-surface-overlay text-fg">
                             {availableKinds.map((kind) => {
                               const { key, icon: Icon } = TYPE_FILTER_LABELS[kind]
                               return (
@@ -1002,7 +1000,7 @@ export function FilesPanel(props: PanelRenderProps) {
                                     )
                                   }}
                                 >
-                                  <Icon className="size-3.5 text-muted-foreground" />
+                                  <Icon className="size-3.5 text-fg-muted" />
                                   {t(key)}
                                 </ContextMenuCheckboxItem>
                               )
@@ -1026,7 +1024,7 @@ export function FilesPanel(props: PanelRenderProps) {
                           className="text-[13px]"
                           onCheckedChange={handleToggleAutoReveal}
                         >
-                          <LocateFixed className="size-3.5 text-muted-foreground" />
+                          <LocateFixed className="size-3.5 text-fg-muted" />
                           {t("filesPanel.autoReveal")}
                         </ContextMenuCheckboxItem>
                         <ContextMenuSeparator />
@@ -1035,7 +1033,7 @@ export function FilesPanel(props: PanelRenderProps) {
                           className="text-[13px]"
                           onSelect={() => setTreeExpanded(treeItems, true)}
                         >
-                          <ChevronsUpDown className="size-3.5 text-muted-foreground" />
+                          <ChevronsUpDown className="size-3.5 text-fg-muted" />
                           {t("filesPanel.expandAll")}
                         </ContextMenuItem>
                         <ContextMenuItem
@@ -1043,7 +1041,7 @@ export function FilesPanel(props: PanelRenderProps) {
                           className="text-[13px]"
                           onSelect={() => setTreeExpanded(treeItems, false)}
                         >
-                          <ChevronsDownUp className="size-3.5 text-muted-foreground" />
+                          <ChevronsDownUp className="size-3.5 text-fg-muted" />
                           {t("filesPanel.collapseAll")}
                         </ContextMenuItem>
                         {vault && onOpenInExplorer && (
@@ -1053,7 +1051,7 @@ export function FilesPanel(props: PanelRenderProps) {
                               className="text-[13px]"
                               onSelect={() => onOpenInExplorer(vault)}
                             >
-                              <FolderOpen className="size-3.5 text-muted-foreground" />
+                              <FolderOpen className="size-3.5 text-fg-muted" />
                               {t("tree.showInExplorer", { place: fileManagerPlace() })}
                             </ContextMenuItem>
                           </>
@@ -1074,7 +1072,7 @@ export function FilesPanel(props: PanelRenderProps) {
           <TreeScrollbar scrollRef={sectionsAreaRef} />
           <TreeMessage />
           {sectionDrag && (
-            <div className="absolute inset-0 z-20 bg-(--panel-bg)">
+            <div className="absolute inset-0 z-20 bg-panel-bg">
               <StackRows
                 order={shownSections}
                 rowHeight={sectionDrag.rowHeight}
@@ -1084,7 +1082,7 @@ export function FilesPanel(props: PanelRenderProps) {
                   <div
                     style={treeRowInsetStyle()}
                     className={`${panelSectionHeadingClassName} h-full rounded ${
-                      dragged ? "cursor-grabbing bg-accent text-foreground shadow-xs" : ""
+                      dragged ? "cursor-grabbing bg-surface-hover text-fg shadow-xs" : ""
                     }`}
                   >
                     <span className="truncate">{sectionTitles[id]}</span>
@@ -1101,7 +1099,7 @@ export function FilesPanel(props: PanelRenderProps) {
           {createButtonShown && (
             <Button
               data-help-target="create"
-              className="w-full gap-2 border border-foreground/10 bg-foreground/10 font-medium text-foreground shadow-xs hover:bg-foreground/15 hover:shadow-md active:shadow-xs focus-visible:ring-1 focus-visible:ring-foreground/20"
+              className="w-full gap-2 border border-fg/10 bg-fg/10 font-medium text-fg shadow-xs hover:bg-fg/15 hover:shadow-md active:shadow-xs focus-visible:ring-1 focus-visible:ring-fg/20"
               whileTap={{ y: 1, scale: 0.99 }}
               onClick={handleNewButtonClick}
             >
@@ -1133,7 +1131,7 @@ export function FilesPanel(props: PanelRenderProps) {
       />
 
       <Dialog open={databaseDialogOpen} onOpenChange={setDatabaseDialogOpen}>
-        <DialogContent className="max-w-sm border-border bg-background text-foreground">
+        <DialogContent className="max-w-sm border-line bg-surface text-fg">
           <DialogHeader>
             <DialogTitle>{t("newItem.databaseTitle")}</DialogTitle>
             <DialogDescription>
@@ -1167,7 +1165,7 @@ export function FilesPanel(props: PanelRenderProps) {
                 aria-invalid={databaseNameError}
               />
               {databaseNameError && (
-                <p className="text-xs text-destructive">{t("newItem.databaseNameRequired")}</p>
+                <p className="text-xs text-danger">{t("newItem.databaseNameRequired")}</p>
               )}
               {databaseCreateFailed && (
                 <NoticeLine role="alert" text={t("newItem.databaseCreateFailed")} />

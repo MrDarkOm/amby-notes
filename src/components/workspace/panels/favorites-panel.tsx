@@ -53,13 +53,13 @@ export function FavoritesPanel({
       )}
       {favItems.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
-          <Bookmark className="size-8 text-muted-foreground" />
-          <p className="text-[12px] text-muted-foreground">{t("favoritesPanel.empty")}</p>
-          <p className="text-[11px] text-muted-foreground">{t("favoritesPanel.emptyHint")}</p>
+          <Bookmark className="size-8 text-fg-muted" />
+          <p className="text-[12px] text-fg-muted">{t("favoritesPanel.empty")}</p>
+          <p className="text-[11px] text-fg-muted">{t("favoritesPanel.emptyHint")}</p>
         </div>
       ) : visibleItems.length === 0 ? (
         <div className="flex flex-1 items-center justify-center px-4 text-center">
-          <p className="text-[12px] text-muted-foreground">{t("favoritesPanel.noResults")}</p>
+          <p className="text-[12px] text-fg-muted">{t("favoritesPanel.noResults")}</p>
         </div>
       ) : (
         <ScrollArea className="flex-1">
@@ -67,7 +67,7 @@ export function FavoritesPanel({
             {visibleItems.map((item) => (
               <motion.div
                 key={item.id}
-                className="group flex cursor-pointer items-start gap-2 rounded px-2 py-1.5 hover:bg-accent"
+                className="group flex cursor-pointer items-start gap-2 rounded px-2 py-1.5 hover:bg-surface-hover"
                 initial="rest"
                 whileHover="hover"
                 onClick={() => onSelect(item.id)}
@@ -81,8 +81,8 @@ export function FavoritesPanel({
                   onOpenInNewTab(item.id)
                 }}
               >
-                <TreeItemIcon item={item} className="mt-0.5 text-muted-foreground" />
-                <span className="min-w-0 flex-1 whitespace-normal text-[13px] leading-4 text-foreground wrap-anywhere">
+                <TreeItemIcon item={item} className="mt-0.5 text-fg-muted" />
+                <span className="min-w-0 flex-1 whitespace-normal text-[13px] leading-4 text-fg wrap-anywhere">
                   {item.name}
                 </span>
                 <motion.button

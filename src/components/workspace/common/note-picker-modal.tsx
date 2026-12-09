@@ -68,7 +68,7 @@ export function NotePickerModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md gap-0 p-0 overflow-hidden border-border bg-popover text-foreground">
+      <DialogContent className="max-w-md gap-0 p-0 overflow-hidden border-line bg-surface-overlay text-fg">
         <DialogHeader className="sr-only">
           <DialogTitle>{t(titleKey)}</DialogTitle>
         </DialogHeader>
@@ -93,15 +93,11 @@ export function NotePickerModal({
                       }}
                       className="flex items-center gap-2.5 px-3 py-2 cursor-pointer"
                     >
-                      <FileText className="size-4 shrink-0 text-muted-foreground" />
+                      <FileText className="size-4 shrink-0 text-fg-muted" />
                       <div className="flex flex-col min-w-0 flex-1">
-                        <span className="text-xs font-medium truncate text-foreground">
-                          {displayName}
-                        </span>
+                        <span className="text-xs font-medium truncate text-fg">{displayName}</span>
                         {relPath !== displayName && (
-                          <span className="text-[10px] text-muted-foreground truncate">
-                            {relPath}
-                          </span>
+                          <span className="text-[10px] text-fg-muted truncate">{relPath}</span>
                         )}
                       </div>
                     </CommandItem>

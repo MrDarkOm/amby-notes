@@ -189,7 +189,7 @@ describe("how the centre is built into the dock", () => {
     await screen.findByTestId("notices-dock-count")
     const centre = await openCentre()
     const classes = centre.getAttribute("class") ?? ""
-    expect(classes).toContain("bg-popover")
+    expect(classes).toContain("bg-surface-overlay")
     expect(classes).toMatch(/\bborder\b/)
     expect(classes).toMatch(/\bshadow-/)
     expect(classes).toMatch(/\brounded-/)

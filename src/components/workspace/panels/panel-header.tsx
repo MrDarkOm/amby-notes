@@ -49,7 +49,7 @@ export function PanelHeader({
           {count !== undefined && (
             <span
               data-testid={countTestId}
-              className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-normal tabular-nums text-muted-foreground"
+              className="shrink-0 rounded-full bg-surface-hover px-2 py-0.5 text-[10px] font-normal tabular-nums text-fg-muted"
             >
               {count}
             </span>
@@ -81,7 +81,7 @@ export function PanelSearch({
   return (
     <div className="flex shrink-0 items-center gap-2 px-4 pb-3">
       <div className="relative min-w-0 flex-1">
-        <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
+        <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-fg-muted" />
         <Input
           value={value}
           onChange={(event) => onChange(event.target.value)}

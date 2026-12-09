@@ -126,14 +126,12 @@ export function GalleryLanesView({
   return (
     <div className="min-h-0 min-w-0 flex-1 overflow-auto p-5">
       {board.status === "loading" && (
-        <p className="py-4 text-center text-xs text-muted-foreground">
-          {t("databaseTable.loading")}
-        </p>
+        <p className="py-4 text-center text-xs text-fg-muted">{t("databaseTable.loading")}</p>
       )}
       {board.error && (
         <div
           role="alert"
-          className="flex items-center justify-center gap-2 py-4 text-xs text-destructive"
+          className="flex items-center justify-center gap-2 py-4 text-xs text-danger"
         >
           <span>{board.error}</span>
           <Button variant="ghost" size="sm" onClick={board.reload}>
@@ -159,14 +157,14 @@ export function GalleryLanesView({
               className="mb-3 flex items-center gap-2 text-left"
             >
               {isFolded ? (
-                <ChevronRight className="size-3.5 text-muted-foreground" />
+                <ChevronRight className="size-3.5 text-fg-muted" />
               ) : (
-                <ChevronDown className="size-3.5 text-muted-foreground" />
+                <ChevronDown className="size-3.5 text-fg-muted" />
               )}
               <span
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium",
-                  !lane.color && "bg-accent text-foreground",
+                  !lane.color && "bg-surface-hover text-fg",
                 )}
                 style={
                   lane.color
@@ -185,9 +183,7 @@ export function GalleryLanesView({
                 )}
                 {label(lane.key, lane.label)}
               </span>
-              <span className="text-xs text-muted-foreground">
-                {lane.count ?? lane.rows.length}
-              </span>
+              <span className="text-xs text-fg-muted">{lane.count ?? lane.rows.length}</span>
             </button>
             {!isFolded && (
               <>
@@ -213,7 +209,7 @@ export function GalleryLanesView({
                       onClick={() => {
                         void Promise.resolve(onCreateCard(lane.key)).finally(() => board.reload())
                       }}
-                      className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-hidden hover:bg-accent/30 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                      className="flex min-h-22 items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-surface-raised text-sm text-fg-muted outline-hidden hover:bg-surface-hover/30 hover:text-fg focus-visible:ring-1 focus-visible:ring-focus"
                     >
                       <Plus className="size-4" />
                       {t("databaseWorkspace.newPage")}

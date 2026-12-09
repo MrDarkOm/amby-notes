@@ -1,11 +1,11 @@
 /* Snapshot readers use the note's Read typography without an editing canvas. */
 .amby-snapshot-pane {
-  background: var(--editor-bg);
+  background: var(--color-editor-bg);
 }
 .amby-snapshot-read {
   min-height: 100%;
   border-radius: 0;
-  background: var(--editor-bg);
+  background: var(--color-editor-bg);
   padding: 1rem;
 }
 .amby-snapshot-read .ProseMirror {

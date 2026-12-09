@@ -6,28 +6,28 @@
 }
 
 .compare-hunk {
-  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
-  background: color-mix(in srgb, var(--primary) 5%, transparent);
+  border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
 }
 
 .compare-hunk-side {
-  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 }
 
 .amby-activity-button[data-sync-state] {
-  --amby-sync-color: hsl(var(--muted-foreground));
+  --amby-sync-color: var(--color-fg-muted);
 }
 .amby-activity-button[data-sync-state="synced"] {
-  --amby-sync-color: var(--editor-text-green);
+  --amby-sync-color: var(--color-marker-green);
 }
 .amby-activity-button[data-sync-state="running"] {
-  --amby-sync-color: hsl(var(--primary));
+  --amby-sync-color: var(--color-accent);
 }
 .amby-activity-button[data-sync-state="pending"] {
-  --amby-sync-color: var(--editor-text-orange);
+  --amby-sync-color: var(--color-marker-orange);
 }
 .amby-activity-button[data-sync-state="problem"] {
-  --amby-sync-color: hsl(var(--destructive));
+  --amby-sync-color: var(--color-danger);
 }
 .amby-sync-arrows {
   position: relative;
@@ -53,9 +53,9 @@
 /* The menu of an inactive sync button: one line of the reason, then the actions. */
 .sync-inactive-menu {
   width: 18rem;
-  border-color: hsl(var(--border));
-  background: hsl(var(--popover));
-  color: hsl(var(--foreground));
+  border-color: var(--color-line);
+  background: var(--color-surface-overlay);
+  color: var(--color-fg);
 }
 .sync-inactive-title {
   display: flex;
@@ -66,12 +66,12 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 .sync-inactive-title svg {
   width: 14px;
   height: 14px;
-  color: hsl(var(--destructive));
+  color: var(--color-danger);
 }
 .sync-inactive-reason {
   padding: 2px 8px 8px;
@@ -83,7 +83,7 @@
   padding: 0 8px 8px;
   font-size: 12px;
   line-height: 1.4;
-  color: hsl(var(--destructive));
+  color: var(--color-danger);
 }
 .sync-inactive-item {
   display: flex;
@@ -97,7 +97,7 @@
 .sync-inactive-item svg {
   width: 14px;
   height: 14px;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 
 /* Synchronization settings: current vault first, account tools second. */
@@ -125,13 +125,17 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 .sync-vault-zone {
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--color-line);
   border-radius: 14px;
   padding: 22px;
-  background: linear-gradient(135deg, hsl(var(--muted) / 0.45), hsl(var(--background)) 70%);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-surface-sunken) 45%, transparent),
+    var(--color-surface) 70%
+  );
 }
 .sync-vault-heading {
   display: flex;
@@ -148,19 +152,19 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: hsl(var(--muted));
-  color: hsl(var(--muted-foreground));
+  background: var(--color-surface-sunken);
+  color: var(--color-fg-muted);
 }
 .sync-vault-symbol svg {
   width: 23px;
   height: 23px;
 }
 .sync-vault-card[data-sync-state="synced"] .sync-vault-symbol {
-  color: var(--editor-text-green);
-  background: color-mix(in srgb, var(--editor-text-green) 9%, transparent);
+  color: var(--color-marker-green);
+  background: color-mix(in srgb, var(--color-marker-green) 9%, transparent);
 }
 .sync-vault-card[data-sync-state="problem"] .sync-vault-symbol {
-  color: hsl(var(--destructive));
+  color: var(--color-danger);
 }
 .sync-vault-name {
   font-size: 18px;
@@ -186,18 +190,18 @@
   flex-shrink: 0;
 }
 .sync-vault-card[data-sync-state="synced"] .sync-status-line {
-  color: var(--editor-text-green);
+  color: var(--color-marker-green);
 }
 .sync-vault-card[data-sync-state="problem"] .sync-status-line {
-  color: hsl(var(--destructive));
+  color: var(--color-danger);
 }
 .sync-status-time {
   margin-top: 5px;
   font-size: 11px;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 .sync-vault-footer {
-  border-top: 1px solid hsl(var(--border));
+  border-top: 1px solid var(--color-line);
   padding-top: 12px;
   margin-top: 16px;
 }
@@ -214,15 +218,15 @@
     align-items: center;
     gap: 7px;
     font-size: 11px;
-    color: hsl(var(--muted-foreground));
+    color: var(--color-fg-muted);
     cursor: pointer;
   }
   .sync-footer-toggle:hover,
   .sync-footer-toggle[aria-expanded="true"] {
-    color: hsl(var(--foreground));
+    color: var(--color-fg);
   }
   .sync-footer-toggle:focus-visible {
-    outline: 2px solid hsl(var(--ring));
+    outline: 2px solid var(--color-focus);
     outline-offset: 5px;
     border-radius: 3px;
   }
@@ -235,7 +239,7 @@
   display: grid;
   gap: 9px;
   line-height: 1.7;
-  color: hsl(var(--foreground));
+  color: var(--color-fg);
 }
 /* The backup manager inside the footer takes the footer's spacing, as the list of local files does. */
 .sync-footer-content > .backup-panel {
@@ -248,7 +252,7 @@
 .sync-footer-content code {
   border-radius: 6px;
   padding: 8px 10px;
-  background: hsl(var(--muted));
+  background: var(--color-surface-sunken);
   font-size: 10px;
 }
 .sync-vault-card > section,
@@ -268,7 +272,7 @@
 }
 .sync-account-server {
   font-size: 11px;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
   margin-top: 2px;
   overflow-wrap: anywhere;
 }
@@ -276,11 +280,11 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
   font-size: 10px;
 }
 .sync-section {
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--color-line);
   border-radius: 12px;
   padding: 14px 16px;
   min-width: 0;
@@ -288,7 +292,7 @@
 .sync-section-title {
   font-size: 12px;
   font-weight: 600;
-  color: hsl(var(--foreground));
+  color: var(--color-fg);
 }
 .sync-storage-plan {
   padding: 10px 0 14px;
@@ -303,7 +307,7 @@
   align-items: center;
   gap: 9px;
   padding: 12px 0;
-  border-top: 1px solid hsl(var(--border));
+  border-top: 1px solid var(--color-line);
 }
 .sync-storage-row:last-child,
 .sync-device-row:last-child {
@@ -311,12 +315,12 @@
 }
 .sync-storage-icon {
   flex-shrink: 0;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 .sync-device-current {
   border-radius: 5px;
-  background: hsl(var(--muted));
-  color: hsl(var(--muted-foreground));
+  background: var(--color-surface-sunken);
+  color: var(--color-fg-muted);
   padding: 3px 6px;
   font-size: 10px;
 }
@@ -330,7 +334,7 @@
   gap: 9px;
   margin-left: auto;
   flex-shrink: 0;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
   font-size: 11px;
   cursor: pointer;
 }
@@ -347,9 +351,9 @@
 /* Account identity stays compact; plan and vaults remain visible beside devices. */
 .sync-account-column > .sync-account-strip {
   padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--color-line);
   border-radius: 10px;
-  background: hsl(var(--card) / 0.35);
+  background: color-mix(in srgb, var(--color-surface-raised) 35%, transparent);
   align-items: flex-start;
   flex-wrap: nowrap;
   gap: 10px;
@@ -364,7 +368,7 @@
   font-weight: 500;
 }
 .sync-storage-row[data-current="true"] .sync-storage-icon {
-  color: hsl(var(--primary));
+  color: var(--color-accent);
 }
 
 .sync-vault-card {

@@ -83,7 +83,7 @@ const PILL =
 // The open tab's background is a shared pill that slides between tabs (`layoutId`); the text colour follows
 // `aria-selected`, because the context menu wrapper sets its own `data-state`.
 const TAB =
-  "relative isolate focus-visible:border-transparent focus-visible:outline-0 focus-visible:ring-0 text-muted-foreground hover:text-foreground aria-selected:text-foreground dark:text-muted-foreground dark:aria-selected:text-foreground dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+  "relative isolate focus-visible:border-transparent focus-visible:outline-0 focus-visible:ring-0 text-fg-muted hover:text-fg aria-selected:text-fg dark:text-fg-muted dark:aria-selected:text-fg dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent data-[state=active]:bg-transparent data-[state=active]:shadow-none"
 
 /** Whether the full row of tabs fits; otherwise they fold into the open page's menu. */
 function useTabsFit(
@@ -126,7 +126,7 @@ function PageNameField({
   }
   // An invisible copy of the text sizes the field, so it is as wide as the name it holds.
   return (
-    <span className={cn(PILL, "inline-grid items-center bg-muted text-foreground")}>
+    <span className={cn(PILL, "inline-grid items-center bg-surface-sunken text-fg")}>
       <span aria-hidden="true" className="invisible col-start-1 row-start-1 whitespace-pre">
         {value || " "}
       </span>
@@ -543,7 +543,7 @@ export function NotePageControls({
                                   <motion.span
                                     layoutId={`${panelId}-pill`}
                                     aria-hidden="true"
-                                    className="absolute inset-0 -z-10 rounded-full bg-muted"
+                                    className="absolute inset-0 -z-10 rounded-full bg-surface-sunken"
                                     transition={motionTransitions.reorder}
                                   />
                                 ) : null}
@@ -617,14 +617,11 @@ export function NotePageControls({
                       aria-label={`${t("docEditor.notePages.label")}: ${title(pages[active], active)}`}
                       className={cn(
                         PILL,
-                        "inline-flex min-w-0 items-center bg-muted text-foreground hover:bg-muted/80",
+                        "inline-flex min-w-0 items-center bg-surface-sunken text-fg hover:bg-surface-sunken/80",
                       )}
                     >
                       <span className="truncate">{title(pages[active], active)}</span>
-                      <ChevronDown
-                        className="size-3.5 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
+                      <ChevronDown className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
@@ -655,7 +652,7 @@ export function NotePageControls({
                                 <GripVertical aria-hidden="true" className="size-3.5" />
                               )}
                               <span className="flex-1 truncate">{title(page, index)}</span>
-                              {index === active && <Check className="size-4 text-primary" />}
+                              {index === active && <Check className="size-4 text-accent" />}
                             </DropdownMenuItem>
                           </motion.div>
                         )
@@ -716,7 +713,7 @@ export function NotePageControls({
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="size-9 shrink-0 rounded-full text-muted-foreground"
+                      className="size-9 shrink-0 rounded-full text-fg-muted"
                       aria-label={t("docEditor.notePages.addMenu")}
                       title={t("docEditor.notePages.addMenu")}
                     >

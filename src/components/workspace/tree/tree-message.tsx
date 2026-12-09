@@ -18,7 +18,7 @@ export function TreeMessage() {
       level={message.level}
       variant="calm"
       data-testid="tree-message"
-      className="absolute inset-x-1.5 bottom-1.5 z-10 flex items-start gap-2 rounded-lg px-2.5 py-2 text-foreground shadow-md"
+      className="absolute inset-x-1.5 bottom-1.5 z-10 flex items-start gap-2 rounded-lg px-2.5 py-2 text-fg shadow-md"
     >
       <NoticeLevelIcon level={message.level} className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 flex-1 text-[12px]">
@@ -26,12 +26,12 @@ export function TreeMessage() {
           {t(message.titleKey, message.params ?? {})}
         </p>
         {message.lineKey && (
-          <p className="text-muted-foreground">{t(message.lineKey, message.params ?? {})}</p>
+          <p className="text-fg-muted">{t(message.lineKey, message.params ?? {})}</p>
         )}
         {message.action && (
           <button
             type="button"
-            className="mt-1 rounded border border-border px-2 py-0.5 text-[12px] hover:bg-accent"
+            className="mt-1 rounded border border-line px-2 py-0.5 text-[12px] hover:bg-surface-hover"
             onClick={() => {
               const { run } = message.action!
               dismiss()
@@ -46,7 +46,7 @@ export function TreeMessage() {
         type="button"
         aria-label={t("common.close")}
         onClick={dismiss}
-        className="text-muted-foreground hover:text-foreground -mr-1 rounded p-0.5"
+        className="text-fg-muted hover:text-fg -mr-1 rounded p-0.5"
       >
         <X className="size-3.5" />
       </button>

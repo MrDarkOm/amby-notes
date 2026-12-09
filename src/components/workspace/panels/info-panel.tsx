@@ -48,7 +48,7 @@ function MetadataSection({
 
   return (
     <details className="group/metadata shrink-0 px-4 pb-4">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-2 text-[10px] font-medium uppercase tracking-wider text-fg-muted [&::-webkit-details-marker]:hidden">
         {t("infoPanel.metadata")}
         <ChevronDown className="size-3.5 rotate-180 group-open/metadata:rotate-0" />
       </summary>
@@ -59,21 +59,19 @@ function MetadataSection({
           [t("infoPanel.modified"), modified || "—"],
         ].map(([label, value]) => (
           <div key={label} className="flex items-start justify-between gap-3 px-1 py-2">
-            <span className="text-muted-foreground">{label}</span>
-            <span className="min-w-0 max-w-[65%] wrap-break-word text-right text-foreground">
-              {value}
-            </span>
+            <span className="text-fg-muted">{label}</span>
+            <span className="min-w-0 max-w-[65%] wrap-break-word text-right text-fg">{value}</span>
           </div>
         ))}
         <div className="flex items-start gap-2 px-1 py-2">
-          <span className="text-muted-foreground">{t("infoPanel.id")}</span>
-          <code className="min-w-0 flex-1 break-all text-right font-mono text-[10px] leading-relaxed text-foreground">
+          <span className="text-fg-muted">{t("infoPanel.id")}</span>
+          <code className="min-w-0 flex-1 break-all text-right font-mono text-[10px] leading-relaxed text-fg">
             {id}
           </code>
           <button
             type="button"
             onClick={() => void copyId()}
-            className="flex size-4 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex size-4 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"
             title={t(copied ? "infoPanel.copied" : "infoPanel.copyId")}
           >
             {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
@@ -532,7 +530,7 @@ export function InfoPanel({
   }
   if (!properties) {
     return (
-      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+      <div className="flex h-full items-center justify-center text-xs text-fg-muted">
         {t("infoPanel.noDocument")}
       </div>
     )

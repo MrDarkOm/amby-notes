@@ -186,7 +186,7 @@ export function DocumentTitle({
             ) : (
               <motion.button
                 type="button"
-                className="amby-page-emoji-add flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-hidden"
+                className="amby-page-emoji-add flex size-9 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg focus:outline-hidden"
                 whileTap={{ scale: 0.96 }}
                 transition={motionTransitions.default}
                 title={t("docEditor.changeIcon")}
@@ -252,7 +252,7 @@ export function DocumentTitle({
         }}
         onBlur={() => void commitTitleRename()}
         onKeyDown={handleTitleKeyDown}
-        className="min-h-8 min-w-0 flex-1 cursor-text resize-none overflow-hidden whitespace-pre-wrap wrap-break-word border-0 bg-transparent p-0 text-2xl font-semibold leading-tight tracking-tight text-foreground outline-hidden sm:text-3xl sm:leading-9"
+        className="min-h-8 min-w-0 flex-1 cursor-text resize-none overflow-hidden whitespace-pre-wrap wrap-break-word border-0 bg-transparent p-0 text-2xl font-semibold leading-tight tracking-tight text-fg outline-hidden sm:text-3xl sm:leading-9"
       />
       {hintText && (
         <RenameHint

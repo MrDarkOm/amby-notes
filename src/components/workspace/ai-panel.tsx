@@ -697,7 +697,7 @@ export function AiPanel({
               title={t("ai.chatList")}
               aria-label={t("ai.chatList")}
               onClick={openChatList}
-              className="size-8 shrink-0 text-muted-foreground hover:bg-accent hover:text-white"
+              className="size-8 shrink-0 text-fg-muted hover:bg-surface-hover hover:text-white"
             >
               <MessagesSquare className="size-4" />
             </Button>
@@ -708,7 +708,7 @@ export function AiPanel({
         <ChatList query={chatSearchQuery} onOpen={() => setScreen("chat")} />
       ) : readOnly ? (
         <ScrollArea className="min-h-0 flex-1 p-3">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-fg-muted">
             {t(readOnly.status === "corrupt" ? "ai.chatUnavailable" : "ai.chatReadOnly")}
           </p>
           {readOnly.raw && (
@@ -798,7 +798,7 @@ export function AiPanel({
               {(error || storageError) && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs leading-relaxed text-destructive"
+                  className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-xs leading-relaxed text-danger"
                 >
                   {error || t("ai.chatSaveFailed")}
                 </div>
@@ -879,7 +879,7 @@ export function AiPanel({
               type="button"
               disabled={consentBusy}
               onClick={() => void decideConsent(false)}
-              className="rounded border border-border px-3 py-1.5 text-sm"
+              className="rounded border border-line px-3 py-1.5 text-sm"
             >
               {consent && isCliAgentModel(consent.model)
                 ? t(`ai.${isClaudeCodeModel(consent.model) ? "claude" : "codex"}ConsentDeny`)
@@ -889,7 +889,7 @@ export function AiPanel({
               type="button"
               disabled={consentBusy}
               onClick={() => void decideConsent(true)}
-              className="rounded bg-primary px-3 py-1.5 text-sm text-primary-foreground"
+              className="rounded bg-accent px-3 py-1.5 text-sm text-fg-on-accent"
             >
               {t("ai.consentAllow")}
             </button>

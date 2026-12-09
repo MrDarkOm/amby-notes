@@ -130,7 +130,7 @@ export function RelationPickerPopover({
       trigger={trigger || children}
       align={align}
       popoverClassName={cn(
-        "w-80 p-0 shadow-lg border border-border bg-popover text-popover-foreground rounded-lg overflow-hidden flex flex-col max-h-[380px]",
+        "w-80 p-0 shadow-lg border border-line bg-surface-overlay text-fg rounded-lg overflow-hidden flex flex-col max-h-[380px]",
         className,
       )}
       inlineClassName="p-0"
@@ -142,12 +142,12 @@ export function RelationPickerPopover({
       }}
     >
       {/* Search header */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-border/80 bg-muted/20">
-        <Search className="size-4 shrink-0 text-muted-foreground" />
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-line/80 bg-surface-sunken/20">
+        <Search className="size-4 shrink-0 text-fg-muted" />
         <input
           ref={inputRef}
           type="text"
-          className="w-full bg-transparent text-xs sm:text-sm outline-hidden placeholder:text-muted-foreground text-foreground"
+          className="w-full bg-transparent text-xs sm:text-sm outline-hidden placeholder:text-fg-muted text-fg"
           placeholder={t("databaseWorkspace.relationSearchPlaceholder")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -160,13 +160,13 @@ export function RelationPickerPopover({
         />
         {(candidates.status === "loading" || candidates.status === "loadingMore") && (
           <MotionSpinner className="shrink-0">
-            <Loader2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <Loader2 className="size-3.5 text-fg-muted" aria-hidden="true" />
           </MotionSpinner>
         )}
         {query && (
           <button
             type="button"
-            className="p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-accent/50"
+            className="p-0.5 rounded text-fg-muted hover:text-fg hover:bg-surface-hover/50"
             onClick={() => setQuery("")}
           >
             <X className="size-3.5" />
@@ -175,14 +175,14 @@ export function RelationPickerPopover({
       </div>
 
       {/* Target database badge & Clear all header */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/60 bg-muted/10 text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-line/60 bg-surface-sunken/10 text-[11px] text-fg-muted">
         <div className="flex items-center gap-1.5 truncate max-w-[180px]">
-          <Database className="size-3 shrink-0 text-muted-foreground" />
+          <Database className="size-3 shrink-0 text-fg-muted" />
           <span className="truncate font-medium">
             {targetDatabaseTitle || t("databaseWorkspace.relationTarget")}
           </span>
           {isSingleLimit && (
-            <span className="rounded bg-muted px-1 py-0.2 text-[10px] text-muted-foreground shrink-0">
+            <span className="rounded bg-surface-sunken px-1 py-0.2 text-[10px] text-fg-muted shrink-0">
               1
             </span>
           )}
@@ -190,7 +190,7 @@ export function RelationPickerPopover({
         {selectedNoteIds.length > 0 && (
           <button
             type="button"
-            className="text-[11px] text-muted-foreground hover:text-foreground hover:underline shrink-0"
+            className="text-[11px] text-fg-muted hover:text-fg hover:underline shrink-0"
             onClick={handleClearAll}
           >
             {t("databaseWorkspace.relationClearAll")}
@@ -200,8 +200,8 @@ export function RelationPickerPopover({
 
       {/* Selected pages: named by the backend, independent of the search results */}
       {selectedNoteIds.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1 border-b border-border/60 px-3 py-1.5">
-          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1 border-b border-line/60 px-3 py-1.5">
+          <span className="text-[10px] uppercase tracking-wide text-fg-muted">
             {t("databaseWorkspace.relationSelected")}
           </span>
           {selectedNoteIds.map((noteId) => (
@@ -234,23 +234,23 @@ export function RelationPickerPopover({
         {candidates.status === "error" ? (
           <div
             role="alert"
-            className="flex flex-col items-center gap-2 px-3 py-6 text-center text-xs text-destructive"
+            className="flex flex-col items-center gap-2 px-3 py-6 text-center text-xs text-danger"
           >
             <span>{t("databaseWorkspace.relationSearchError")}</span>
-            <span className="text-[11px] text-muted-foreground">{candidates.error}</span>
+            <span className="text-[11px] text-fg-muted">{candidates.error}</span>
             <Button variant="ghost" size="sm" onClick={candidates.retry}>
               {t("databaseWorkspace.relationRetry")}
             </Button>
           </div>
         ) : candidates.status === "loading" && candidates.items.length === 0 ? (
-          <div className="flex items-center justify-center py-8 text-xs text-muted-foreground gap-2">
+          <div className="flex items-center justify-center py-8 text-xs text-fg-muted gap-2">
             <MotionSpinner>
-              <Loader2 className="size-4 text-muted-foreground" />
+              <Loader2 className="size-4 text-fg-muted" />
             </MotionSpinner>
             <span>{t("common.loading")}</span>
           </div>
         ) : candidates.items.length === 0 && candidates.status !== "idle" ? (
-          <div className="py-8 text-center text-xs text-muted-foreground">
+          <div className="py-8 text-center text-xs text-fg-muted">
             {trimmedQuery
               ? t("databaseWorkspace.relationNoResults")
               : t("databaseWorkspace.relationNoPages")}
@@ -269,8 +269,8 @@ export function RelationPickerPopover({
                   aria-selected={isSelected}
                   tabIndex={0}
                   className={cn(
-                    "group flex items-center justify-between gap-2 px-3 py-1.5 text-xs sm:text-sm cursor-pointer hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-hidden select-none",
-                    isSelected && "bg-accent/30 font-medium text-foreground",
+                    "group flex items-center justify-between gap-2 px-3 py-1.5 text-xs sm:text-sm cursor-pointer hover:bg-surface-hover/50 focus-visible:bg-surface-hover/50 focus-visible:outline-hidden select-none",
+                    isSelected && "bg-surface-hover/30 font-medium text-fg",
                   )}
                   onClick={() => handleToggleNote(item.noteId)}
                   onKeyDown={(event) => {
@@ -285,23 +285,21 @@ export function RelationPickerPopover({
                       className={cn(
                         "size-4 rounded flex items-center justify-center border shrink-0",
                         isSelected
-                          ? "bg-primary border-primary text-primary-foreground"
-                          : "border-muted-foreground/40 group-hover:border-muted-foreground",
+                          ? "bg-accent border-accent text-fg-on-accent"
+                          : "border-fg-muted/40 group-hover:border-fg-muted",
                       )}
                     >
                       {isSelected && <Check className="size-3 stroke-[2.5]" />}
                     </div>
                     <IconValue
                       value={iconOverrides[item.noteId] ?? undefined}
-                      fallback={<FileText className="size-3.5 text-muted-foreground shrink-0" />}
+                      fallback={<FileText className="size-3.5 text-fg-muted shrink-0" />}
                       className="size-3.5 shrink-0"
                     />
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate">{item.title || t("editor.untitled")}</span>
                       {location && (
-                        <span className="truncate text-[10px] text-muted-foreground">
-                          {location}
-                        </span>
+                        <span className="truncate text-[10px] text-fg-muted">{location}</span>
                       )}
                     </span>
                   </div>
@@ -309,7 +307,7 @@ export function RelationPickerPopover({
                   {onOpenNote && (
                     <button
                       type="button"
-                      className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded hover:bg-background text-muted-foreground hover:text-foreground shrink-0"
+                      className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded hover:bg-surface text-fg-muted hover:text-fg shrink-0"
                       title={t("databaseWorkspace.relationOpenPage")}
                       aria-label={t("databaseWorkspace.relationOpenPage")}
                       onClick={(e) => {
@@ -324,7 +322,7 @@ export function RelationPickerPopover({
               )
             })}
             {candidates.status === "loadingMore" && (
-              <div className="flex items-center justify-center py-2 text-xs text-muted-foreground">
+              <div className="flex items-center justify-center py-2 text-xs text-fg-muted">
                 <MotionSpinner>
                   <Loader2 className="size-3.5" />
                 </MotionSpinner>
@@ -333,7 +331,7 @@ export function RelationPickerPopover({
             {candidates.hasMore && candidates.status === "ready" && (
               <button
                 type="button"
-                className="w-full py-2 text-center text-xs text-muted-foreground hover:text-foreground hover:underline"
+                className="w-full py-2 text-center text-xs text-fg-muted hover:text-fg hover:underline"
                 onClick={candidates.loadMore}
               >
                 {t("databaseWorkspace.relationLoadMore")}
@@ -345,12 +343,12 @@ export function RelationPickerPopover({
 
       {/* Create new page action */}
       {canCreate && onCreatePage && (
-        <div className="border-t border-border/80 p-1 bg-muted/20">
+        <div className="border-t border-line/80 p-1 bg-surface-sunken/20">
           <Button
             variant="ghost"
             size="sm"
             disabled={creating}
-            className="w-full justify-start h-8 px-2.5 text-xs text-primary hover:text-primary hover:bg-accent/60 gap-2 font-normal"
+            className="w-full justify-start h-8 px-2.5 text-xs text-accent hover:text-accent hover:bg-surface-hover/60 gap-2 font-normal"
             onClick={handleCreate}
           >
             {creating ? (
