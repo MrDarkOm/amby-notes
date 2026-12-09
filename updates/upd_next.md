@@ -28,3 +28,4 @@
 - Shared the menu appearance and added keyboard navigation to wiki-link actions, AI attachments, and AI approval mode. Centered database peek uses the shared dialog backdrop.
 - Expanded the plugin UI kit with themed icon buttons, menus, statuses, layouts, loading states, and form controls. The design audit now guards menu ownership and tracks styled raw buttons and arbitrary font sizes per file.
 - Added shared compact typography steps and adopted shared controls across sync, startup, vault selection, onboarding, notices, and history.
+- Applied the shared controls and compact typography to workspace chrome, search, pickers, dialogs, and panels while preserving their keyboard and drag interactions.

@@ -1,12 +1,12 @@
 "use client"
 
+import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
 import type { TFunction } from "i18next"
-import { Loader2, RotateCcw } from "lucide-react"
+import { RotateCcw } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { logger, errorType } from "@/lib/logger"
-import { MotionSpinner } from "@/lib/motion"
 import type { DeletedFileView } from "@/lib/bindings"
 import {
   resolveSyncPort,
@@ -127,9 +127,7 @@ export function ArchiveServerSection({
         <p className="px-2 py-1 text-xs text-fg-muted">{t("archivePanel.serverOffline")}</p>
       ) : !list ? (
         <p className="flex justify-center py-10 text-fg-muted">
-          <MotionSpinner>
-            <Loader2 className="size-4" />
-          </MotionSpinner>
+          <Spinner />
         </p>
       ) : all.length === 0 ? (
         <p className="py-10 text-center text-xs text-fg-muted">{t("archivePanel.serverEmpty")}</p>
@@ -161,10 +159,10 @@ export function ArchiveServerSection({
                     <span className="block truncate text-xs leading-4" title={file.path}>
                       {title}
                     </span>
-                    <span className="block truncate text-[10px] leading-4 text-fg-muted">
+                    <span className="block truncate text-3xs leading-4 text-fg-muted">
                       {parent || t("archivePanel.vaultRoot")}
                     </span>
-                    <span className="block text-[10px] leading-4 text-fg-muted">
+                    <span className="block text-3xs leading-4 text-fg-muted">
                       {ago(file.deletedMs)}
                       {until ? ` · ${t("archivePanel.serverKeptUntil", { until })}` : ""}
                     </span>
@@ -174,7 +172,7 @@ export function ArchiveServerSection({
             })}
           </div>
           {list?.truncated && (
-            <p className="px-2 py-1 text-[10px] text-fg-muted">
+            <p className="px-2 py-1 text-3xs text-fg-muted">
               {t("archivePanel.serverTruncated", { count: LIST_LIMIT })}
             </p>
           )}
@@ -186,13 +184,7 @@ export function ArchiveServerSection({
                 disabled={busy || ticked.size === 0}
                 onClick={() => void restore()}
               >
-                {busy ? (
-                  <MotionSpinner>
-                    <Loader2 />
-                  </MotionSpinner>
-                ) : (
-                  <RotateCcw />
-                )}
+                {busy ? <Spinner className="text-inherit" /> : <RotateCcw />}
                 {t("archivePanel.serverRestore")}
               </Button>
             </div>

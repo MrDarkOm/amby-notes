@@ -1,5 +1,6 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { animate, type AnimationPlaybackControls } from "motion/react"
@@ -1059,8 +1060,8 @@ export function GraphTabView({
       <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-transparent">
         <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center">
           <Network className="size-12 text-fg-muted" />
-          <p className="text-[14px] text-fg-muted">{t("graph.noLinks")}</p>
-          <p className="text-[12px] text-fg-muted">{t("graph.noLinksHint")}</p>
+          <p className="text-sm leading-[inherit] text-fg-muted">{t("graph.noLinks")}</p>
+          <p className="text-xs/[inherit] text-fg-muted">{t("graph.noLinksHint")}</p>
         </div>
         {header}
       </div>
@@ -1178,7 +1179,7 @@ export function GraphTabView({
       </svg>
 
       {simNodes.length === 0 ? (
-        <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[13px] text-fg-muted">
+        <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-ui text-fg-muted">
           {t("graph.nothingMatches")}
         </p>
       ) : null}
@@ -1240,19 +1241,13 @@ function TopButton({
   children: React.ReactNode
 }) {
   return (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
+    <IconButton
+      label={title}
       aria-pressed={active || undefined}
       onClick={onClick}
-      className={
-        active
-          ? "flex size-7 items-center justify-center rounded-md bg-surface-hover text-fg"
-          : "flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"
-      }
+      className={active ? "bg-surface-hover text-fg" : undefined}
     >
       {children}
-    </button>
+    </IconButton>
   )
 }

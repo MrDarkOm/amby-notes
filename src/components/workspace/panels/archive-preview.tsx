@@ -1,9 +1,9 @@
+import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
-import { ArrowLeft, FileText, Folder, Loader2, RotateCcw } from "lucide-react"
+import { ArrowLeft, FileText, Folder, RotateCcw } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { MotionSpinner } from "@/lib/motion"
 import { readArchivePreview, type ArchiveEntry, type TrashPreview } from "@/lib/storage"
 import { SnapshotModeToggle, SnapshotPreview, type SnapshotMode } from "../common/snapshot-preview"
 import { useVaultStore } from "../use-vault-store"
@@ -110,19 +110,19 @@ export function ArchivePreview({
               role="status"
               aria-label={t("archivePanel.previewLoading")}
             >
-              <MotionSpinner>
-                <Loader2 className="size-5" />
-              </MotionSpinner>
+              <Spinner className="[&_svg]:size-5" />
             </div>
           ) : preview.directory ? (
             preview.children.length ? (
               <div className="space-y-1">
                 {preview.children.map((child) => (
-                  <button
+                  <Button
+                    variant="row"
+                    size={null}
                     type="button"
                     key={child.path}
                     onClick={() => setPath(child.path)}
-                    className="flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-surface-hover/40"
+                    className="justify-start px-3 py-2 whitespace-normal hover:bg-surface-hover/40"
                   >
                     {child.directory ? (
                       <Folder className="size-4 shrink-0 text-fg-muted" />
@@ -130,7 +130,7 @@ export function ArchivePreview({
                       <FileText className="size-4 shrink-0 text-fg-muted" />
                     )}
                     <span className="min-w-0 wrap-break-word">{child.name}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
             ) : (

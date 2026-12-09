@@ -1,5 +1,7 @@
 "use client"
 
+import { Kbd } from "@/components/ui/primitives"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { motion } from "motion/react"
@@ -139,10 +141,12 @@ export function HelpModal({ open, onOpenChange, initialContext = "workspace" }: 
             <div className="amby-help-group-actions">
               {group.targets.map((target) => (
                 <div key={target.id}>
-                  <button
+                  <Button
+                    variant={null}
+                    size={null}
                     type="button"
                     data-help-tip={target.id}
-                    className="amby-help-tip"
+                    className="amby-help-tip text-sm/[inherit] font-normal whitespace-normal focus-visible:ring-0"
                     aria-pressed={activeId === target.id}
                     onPointerEnter={(event) => {
                       if (event.pointerType !== "touch") setActiveId(target.id)
@@ -152,15 +156,19 @@ export function HelpModal({ open, onOpenChange, initialContext = "workspace" }: 
                     aria-describedby={`${detailId}-${target.id}`}
                   >
                     <span>{t(`help.guide.tips.${target.id}.title`)}</span>
-                    <ArrowUpRight size={12} aria-hidden="true" />
-                  </button>
+                    <ArrowUpRight className="size-3" aria-hidden="true" />
+                  </Button>
                   <div
                     id={`${detailId}-${target.id}`}
                     className="amby-help-inline-detail"
                     data-active={activeId === target.id}
                   >
                     <p>{targetDescription(target.id)}</p>
-                    {target.shortcut && <kbd>{formatShortcut(bindings[target.shortcut])}</kbd>}
+                    {target.shortcut && (
+                      <Kbd className="leading-[inherit]">
+                        {formatShortcut(bindings[target.shortcut])}
+                      </Kbd>
+                    )}
                   </div>
                 </div>
               ))}
@@ -318,7 +326,11 @@ export function HelpModal({ open, onOpenChange, initialContext = "workspace" }: 
                   <p>
                     {active ? targetDescription(active.id) : t("help.guide.exploreDescription")}
                   </p>
-                  {active?.shortcut && <kbd>{formatShortcut(bindings[active.shortcut])}</kbd>}
+                  {active?.shortcut && (
+                    <Kbd className="leading-[inherit]">
+                      {formatShortcut(bindings[active.shortcut])}
+                    </Kbd>
+                  )}
                 </div>
               </div>
               <footer className="amby-help-footer">
@@ -327,7 +339,7 @@ export function HelpModal({ open, onOpenChange, initialContext = "workspace" }: 
                   {t("help.guide.customShortcuts")}
                 </span>
                 <DialogPrimitive.Close className="amby-help-dismiss">
-                  <kbd>{t("help.guide.escapeKey")}</kbd>
+                  <Kbd className="leading-[inherit]">{t("help.guide.escapeKey")}</Kbd>
                   {t("help.guide.close")}
                 </DialogPrimitive.Close>
               </footer>

@@ -1,5 +1,6 @@
 "use client"
 
+import { IconButton, MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { LogicalPosition } from "@tauri-apps/api/dpi"
@@ -8,7 +9,6 @@ import { userColorStyle } from "@/themes/user-color-style"
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
-import { motion } from "motion/react"
 import { Input } from "@/components/ui/input"
 import {
   Blocks,
@@ -595,7 +595,7 @@ export function SettingsDialog({
             />
           </div>
           {saveError && (
-            <p role="alert" className="mb-2 hidden px-2 text-[11px] text-danger sm:block">
+            <p role="alert" className="mb-2 hidden px-2 text-2xs text-danger sm:block">
               {saveError}
             </p>
           )}
@@ -703,15 +703,16 @@ export function SettingsDialog({
                   <Row label={t("settings.appearance.accent")}>
                     <div className="flex items-center gap-1.5">
                       {ACCENTS.map((a) => (
-                        <motion.button
+                        <MotionIconButton
+                          variant={null}
+                          size="icon-xs"
                           key={a}
-                          type="button"
-                          title={a}
+                          label={t(`welcome.appearance.accents.${a}`)}
                           aria-pressed={prefs.accent === a}
                           onClick={() => setPrefs({ accent: a })}
                           style={userColorStyle({ background: ACCENT_HEX[a] })}
                           className={cn(
-                            "flex size-6 items-center justify-center rounded-full ring-2 ring-offset-2 ring-offset-surface",
+                            "rounded-full ring-2 ring-offset-2 ring-offset-surface focus-visible:ring-2 focus-visible:ring-focus",
                             prefs.accent === a ? "ring-fg/80" : "ring-transparent hover:ring-fg/30",
                           )}
                           initial={false}
@@ -720,7 +721,7 @@ export function SettingsDialog({
                           transition={motionTransitions.default}
                         >
                           {prefs.accent === a && <Check className="size-3.5 text-fg-on-accent" />}
-                        </motion.button>
+                        </MotionIconButton>
                       ))}
                     </div>
                   </Row>
@@ -917,7 +918,7 @@ export function SettingsDialog({
                         if (Number.isFinite(n))
                           setPrefs({ editor: { ...prefs.editor, autosaveMs: n } })
                       }}
-                      className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-[13px] text-fg outline-hidden focus:border-line"
+                      className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-ui text-fg outline-hidden focus:border-line"
                     />
                   </Row>
 
@@ -1162,52 +1163,55 @@ function SettingsWindowHeader({
           <div className="w-20 shrink-0" />
         ) : (
           <div className="absolute left-4 top-1/2 z-10 flex -translate-y-1/2 items-center gap-2">
-            <button
-              type="button"
+            <IconButton
+              variant={null}
+              size="icon-xs"
+              label={t("settings.window.close")}
               onClick={onClose}
               onDoubleClick={(event) => event.stopPropagation()}
-              aria-label={t("settings.window.close")}
-              className="settings-traffic-light settings-traffic-light--close flex size-3 items-center justify-center rounded-full"
+              className="settings-traffic-light settings-traffic-light--close size-3 rounded-full"
             >
               <X className="settings-traffic-light-icon size-2 opacity-0 group-hover:opacity-100" />
-            </button>
-            <button
-              type="button"
+            </IconButton>
+            <IconButton
+              variant={null}
+              size="icon-xs"
+              label={t("settings.window.minimize")}
               onClick={onMinimize}
               onDoubleClick={(event) => event.stopPropagation()}
-              aria-label={t("settings.window.minimize")}
-              className="settings-traffic-light settings-traffic-light--minimize flex size-3 items-center justify-center rounded-full"
+              className="settings-traffic-light settings-traffic-light--minimize size-3 rounded-full"
             >
               <Minus className="settings-traffic-light-icon size-2 opacity-0 group-hover:opacity-100" />
-            </button>
-            <button
-              type="button"
+            </IconButton>
+            <IconButton
+              variant={null}
+              size="icon-xs"
+              label={maximized ? t("settings.window.restore") : t("settings.window.maximize")}
               onClick={onToggleMaximize}
               onDoubleClick={(event) => event.stopPropagation()}
-              aria-label={maximized ? t("settings.window.restore") : t("settings.window.maximize")}
-              className="settings-traffic-light settings-traffic-light--maximize flex size-3 items-center justify-center rounded-full"
+              className="settings-traffic-light settings-traffic-light--maximize size-3 rounded-full"
             >
               <span className="settings-traffic-light-glyph size-1.5 rounded-[1px] border opacity-0 group-hover:opacity-100" />
-            </button>
+            </IconButton>
           </div>
         )
       ) : (
         <div className="absolute right-0 top-0 z-10 flex h-11 items-center">
-          <button
-            type="button"
+          <IconButton
+            size="icon-lg"
+            label={t("settings.window.minimize")}
             onClick={onMinimize}
             onDoubleClick={(event) => event.stopPropagation()}
-            aria-label={t("settings.window.minimize")}
-            className="flex h-11 w-12 items-center justify-center text-fg-muted hover:bg-surface-hover hover:text-fg"
+            className="h-11 w-12 rounded-none"
           >
             <Minus className="size-3.5" />
-          </button>
-          <button
-            type="button"
+          </IconButton>
+          <IconButton
+            size="icon-lg"
+            label={maximized ? t("settings.window.restore") : t("settings.window.maximize")}
             onClick={onToggleMaximize}
             onDoubleClick={(event) => event.stopPropagation()}
-            aria-label={maximized ? t("settings.window.restore") : t("settings.window.maximize")}
-            className="flex h-11 w-12 items-center justify-center text-fg-muted hover:bg-surface-hover hover:text-fg"
+            className="h-11 w-12 rounded-none"
           >
             {maximized ? (
               <span className="relative size-3">
@@ -1217,28 +1221,28 @@ function SettingsWindowHeader({
             ) : (
               <span className="size-2.5 border border-current" />
             )}
-          </button>
-          <button
-            type="button"
+          </IconButton>
+          <IconButton
+            size="icon-lg"
+            label={t("settings.window.close")}
             onClick={onClose}
             onDoubleClick={(event) => event.stopPropagation()}
-            aria-label={t("settings.window.close")}
-            className="flex h-11 w-12 items-center justify-center text-fg-muted hover:bg-danger hover:text-fg-on-danger"
+            className="h-11 w-12 rounded-none hover:bg-danger hover:text-fg-on-danger active:bg-danger/90"
           >
             <X className="size-4" />
-          </button>
+          </IconButton>
         </div>
       )}
 
       {native || standalone ? (
         <h1
           data-tauri-drag-region=""
-          className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[13px] font-medium text-fg"
+          className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-ui font-medium text-fg"
         >
           {t("settings.window.title")}
         </h1>
       ) : (
-        <DialogTitle className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[13px] font-medium text-fg">
+        <DialogTitle className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-ui font-medium text-fg">
           {t("settings.window.title")}
         </DialogTitle>
       )}

@@ -1,5 +1,8 @@
 "use client"
 
+import { Card } from "@/components/ui/primitives"
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { AmbySelect } from "@/components/ui/amby-select"
 import * as React from "react"
 import { Check, ChevronDown, ChevronRight, Cloud, HardDrive, KeyRound, Plus, X } from "lucide-react"
@@ -84,7 +87,9 @@ export function ModelsManager({
       <div className="flex flex-col gap-2 p-3">
         {storageError && <NoticeLine role="alert" text={storageError} />}
         {ai.models.length === 0 && (
-          <p className="px-1 py-4 text-center text-[12px] text-fg-muted">{t("models.empty")}</p>
+          <p className="px-1 py-4 text-center text-xs/[inherit] text-fg-muted">
+            {t("models.empty")}
+          </p>
         )}
         <div role="radiogroup" aria-label={t("ai.activeModel")} className="flex flex-col gap-2">
           {ai.models.map((m) => {
@@ -100,16 +105,16 @@ export function ModelsManager({
                 )}
               >
                 <div className="flex items-center gap-1 pl-2 pr-1">
-                  <button
-                    type="button"
+                  <IconButton
+                    variant="ghost"
+                    size="icon-xs"
+                    label={t(active ? "models.active" : "models.makeActive")}
                     role="radio"
                     aria-checked={active}
-                    title={t(active ? "models.active" : "models.makeActive")}
-                    aria-label={t(active ? "models.active" : "models.makeActive")}
                     onClick={() => {
                       if (!active) onChange({ ...ai, activeModelId: m.id })
                     }}
-                    className="flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-surface-hover"
+                    className="rounded-full"
                   >
                     <span
                       className={cn(
@@ -119,12 +124,14 @@ export function ModelsManager({
                     >
                       {active && <span className="size-1.5 rounded-full bg-fg-on-accent" />}
                     </span>
-                  </button>
+                  </IconButton>
                   <button
                     type="button"
                     aria-expanded={open}
                     onClick={() => setOpenId(open ? null : m.id)}
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-2.5 text-left hover:bg-surface-hover/50"
+                    className={
+                      /* The full model row toggles details for its provider icon, name, and status. */ "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-2.5 text-left hover:bg-surface-hover/50"
+                    }
                   >
                     <ProviderIcon
                       providerId={m.provider}
@@ -133,7 +140,7 @@ export function ModelsManager({
                       className="size-[18px] text-fg/80"
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-fg">
+                      <span className="block truncate text-ui font-medium text-fg">
                         {m.label || t("models.namePlaceholder")}
                       </span>
                       <span className="block truncate text-xs text-fg-muted">
@@ -172,14 +179,16 @@ export function ModelsManager({
             )
           })}
         </div>
-        <button
+        <Button
+          variant="outline"
+          size={null}
           type="button"
           onClick={addModel}
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-line px-2 py-2.5 text-[13px] text-fg-muted hover:bg-surface-hover hover:text-fg"
+          className="gap-1.5 rounded-xl border-dashed border-line bg-transparent px-2 py-2.5 text-ui font-normal text-fg-muted shadow-none dark:border-line dark:bg-transparent dark:hover:bg-surface-hover"
         >
           <Plus className="size-3.5" />
           {t("models.add")}
-        </button>
+        </Button>
       </div>
     </ScrollArea>
   )
@@ -197,7 +206,7 @@ function ModelEditor({
   const { t } = useTranslation()
   const provider = findProvider(model.provider)
   const field =
-    "h-8 w-full min-w-0 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-fg outline-hidden placeholder:text-fg-muted focus:border-focus"
+    "h-8 w-full min-w-0 rounded-lg border border-line bg-surface px-2.5 text-ui text-fg outline-hidden placeholder:text-fg-muted focus:border-focus"
   const label = "text-xs text-fg-muted"
   const set = (patch: Partial<AiModel>) => onChange({ ...model, ...patch })
 
@@ -303,10 +312,7 @@ function ModelEditor({
   const clouds = AI_PROVIDERS.filter((p) => p.kind === "cloud" && p.id !== "claude-code")
 
   const connection = codex ? (
-    <div
-      data-codex-connection
-      className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-2.5"
-    >
+    <Card data-codex-connection className="flex flex-col gap-2 bg-surface p-2.5 shadow-none">
       {codexHint && (
         <div className="flex items-start gap-2">
           <span
@@ -323,34 +329,40 @@ function ModelEditor({
       {codexBusy === "signIn" && (
         <div className="flex items-center gap-2 text-xs text-fg-muted">
           <span className="min-w-0 flex-1">{t("models.codexWaiting")}</span>
-          <button
+          <Button
+            variant="outline"
+            size={null}
             type="button"
-            className="shrink-0 rounded-md border border-line px-2 py-1 text-xs text-fg hover:bg-surface-hover"
+            className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover px-2 py-1 text-xs font-normal text-fg"
             onClick={() => void aiCodexLoginCancel()}
           >
             {t("models.codexCancel")}
-          </button>
+          </Button>
         </div>
       )}
       {!codexBusy && codexHint === "signedOut" && (
-        <button
+        <Button
+          variant="outline"
+          size={null}
           type="button"
-          className="self-start rounded-md border border-line px-2.5 py-1 text-xs text-fg hover:bg-surface-hover"
+          className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover self-start px-2.5 py-1 text-xs font-normal text-fg"
           onClick={() => void codexAction("signIn")}
         >
           {t("models.codexSignIn")}
-        </button>
+        </Button>
       )}
       {!codexBusy && codexHint === "ready" && (
-        <button
+        <Button
+          variant="outline"
+          size={null}
           type="button"
-          className="self-start rounded-md border border-line px-2.5 py-1 text-xs text-fg hover:bg-surface-hover"
+          className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover self-start px-2.5 py-1 text-xs font-normal text-fg"
           onClick={() => void codexAction("signOut")}
         >
           {t("models.codexSignOut")}
-        </button>
+        </Button>
       )}
-    </div>
+    </Card>
   ) : (
     <>
       <div className="flex flex-col gap-1">
@@ -371,7 +383,7 @@ function ModelEditor({
           <div className="flex items-center justify-between">
             <label className={label}>{t("models.apiKey")}</label>
             {credInfo?.exists && (
-              <span className="flex items-center gap-1 text-[11px] text-success-fg">
+              <span className="flex items-center gap-1 text-2xs text-success-fg">
                 <KeyRound className="size-3" />
                 {t("models.keyStoredInKeychain")}
               </span>
@@ -395,25 +407,27 @@ function ModelEditor({
               placeholder={credInfo?.masked || t("models.keyPlaceholder")}
             />
             {inputKey ? (
-              <button
-                type="button"
-                title={t("models.keySaved")}
+              <IconButton
+                variant={null}
+                size="icon-xs"
+                label={t("models.keySaved")}
                 disabled={savingKey}
                 onClick={() => void handleSaveKey(inputKey)}
-                className="shrink-0 rounded-md bg-accent/15 p-1.5 text-accent hover:bg-accent/25"
+                className="size-6.5 bg-accent/15 text-accent hover:bg-accent/25"
               >
                 <Check className="size-3.5" />
-              </button>
+              </IconButton>
             ) : credInfo?.exists ? (
-              <button
-                type="button"
-                title={t("models.clearKey")}
+              <IconButton
+                size="icon-xs"
+                label={t("models.clearKey")}
+                legacyTitle
                 disabled={savingKey}
                 onClick={() => void handleClearKey()}
-                className="shrink-0 rounded-md p-1.5 text-fg-muted hover:bg-surface-hover hover:text-danger"
+                className="size-6.5 hover:text-danger"
               >
                 <X className="size-3.5" />
-              </button>
+              </IconButton>
             ) : null}
           </div>
         </div>
@@ -432,7 +446,7 @@ function ModelEditor({
         </div>
       )}
 
-      <label className="flex items-center justify-between gap-3 text-[13px] text-fg">
+      <label className="flex items-center justify-between gap-3 text-ui text-fg">
         <span>{t("models.supportsTools")}</span>
         <Switch
           aria-label={t("models.supportsTools")}
@@ -492,13 +506,15 @@ function ModelEditor({
         </p>
       )}
 
-      <button
+      <Button
+        variant="toolbar"
+        size={null}
         type="button"
         onClick={onDelete}
-        className="self-start rounded-md px-1.5 py-1 text-xs text-fg-muted hover:bg-surface-hover hover:text-danger"
+        className="self-start px-1.5 py-1 text-xs font-normal hover:text-danger"
       >
         {t("models.delete")}
-      </button>
+      </Button>
     </div>
   )
 }

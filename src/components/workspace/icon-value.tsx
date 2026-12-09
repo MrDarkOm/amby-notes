@@ -47,7 +47,7 @@ export function IconValue({
       <span
         aria-hidden="true"
         className={cn(
-          "inline-flex items-center justify-center leading-none select-none text-[13px]",
+          "inline-flex items-center justify-center leading-none select-none text-ui",
           className,
         )}
       >

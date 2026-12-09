@@ -1,7 +1,8 @@
 "use client"
 
+import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
-import { ArrowDownUp, Check, ChevronRight, Hash, Loader2 } from "lucide-react"
+import { ArrowDownUp, Check, ChevronRight, Hash } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import {
@@ -10,7 +11,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { MotionSpinner } from "@/lib/motion"
 import { compareNames } from "@/lib/sort-names"
 import type { TreeItem } from "./sidebar-tree"
 import { extractObsidianTags } from "./markdown-tags"
@@ -41,7 +41,7 @@ function readTagSort(): TagSort {
 }
 
 const rowClassName =
-  "amby-density-inline-padding-left amby-tree-row flex w-full items-center gap-1.5 rounded py-1 pr-[23px] text-left text-[13px] hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
+  "amby-density-inline-padding-left amby-tree-row flex w-full items-center gap-1.5 rounded py-1 pr-[23px] text-left text-ui hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
 
 interface SidebarTagsProps {
   items: TreeItem[]
@@ -192,7 +192,9 @@ export function SidebarTags({
           type="button"
           aria-expanded={isOpen}
           onClick={() => toggleTag(node.tag)}
-          className={rowClassName}
+          className={
+            /* The indented tag row is the hit area for its icon, expander, and count. */ rowClassName
+          }
           style={treeRowInsetStyle(level)}
           title={`#${node.tag}`}
         >
@@ -203,7 +205,7 @@ export function SidebarTags({
             </span>
           </span>
           <span className="min-w-0 flex-1 truncate text-fg">{node.label}</span>
-          <span className="shrink-0 text-[11px] text-fg-muted">{node.files.length}</span>
+          <span className="shrink-0 text-2xs text-fg-muted">{node.files.length}</span>
         </button>
         {isOpen && (
           <>
@@ -222,7 +224,9 @@ export function SidebarTags({
                   event.stopPropagation()
                   onOpenInNewTab(item.id)
                 }}
-                className={rowClassName}
+                className={
+                  /* The indented note row keeps its title and path in one middle-click hit area. */ rowClassName
+                }
                 style={treeRowInsetStyle(level + 1)}
                 title={path ? `${path} › ${item.name}` : item.name}
               >
@@ -261,7 +265,7 @@ export function SidebarTags({
                 {(["name", "count"] as const).map((key) => (
                   <DropdownMenuItem
                     key={key}
-                    className="relative pr-8 text-[13px] focus:bg-surface-hover focus:text-fg"
+                    className="relative pr-8 text-ui focus:bg-surface-hover focus:text-fg"
                     onSelect={() => chooseSort(key)}
                   >
                     {t(key === "name" ? "tagsPanel.sortName" : "tagsPanel.sortCount")}
@@ -283,25 +287,23 @@ export function SidebarTags({
       )}
       {loading ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2">
-          <MotionSpinner>
-            <Loader2 className="size-5 text-fg-muted" />
-          </MotionSpinner>
-          <p className="text-[12px] text-fg-muted">{t("tagsPanel.scanning")}</p>
+          <Spinner className="[&_svg]:size-5" />
+          <p className="text-xs/[inherit] text-fg-muted">{t("tagsPanel.scanning")}</p>
         </div>
       ) : !readFile ? (
         <div className="flex flex-1 items-center justify-center">
-          <p className="text-[12px] text-fg-muted">{t("tagsPanel.noAccess")}</p>
+          <p className="text-xs/[inherit] text-fg-muted">{t("tagsPanel.noAccess")}</p>
         </div>
       ) : tags.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
           <Hash className="size-8 text-fg-muted" />
-          <p className="text-[12px] text-fg-muted">{t("tagsPanel.empty")}</p>
-          <p className="text-[11px] text-fg-muted">{t("tagsPanel.emptyHint")}</p>
+          <p className="text-xs/[inherit] text-fg-muted">{t("tagsPanel.empty")}</p>
+          <p className="text-2xs text-fg-muted">{t("tagsPanel.emptyHint")}</p>
         </div>
       ) : visibleRoots.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
-          <p className="text-[12px] text-fg-muted">{t("tagsPanel.noResults")}</p>
-          <p className="text-[11px] text-fg-muted">{t("tagsPanel.noResultsHint")}</p>
+          <p className="text-xs/[inherit] text-fg-muted">{t("tagsPanel.noResults")}</p>
+          <p className="text-2xs text-fg-muted">{t("tagsPanel.noResultsHint")}</p>
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto pb-4">

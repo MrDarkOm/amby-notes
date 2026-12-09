@@ -66,7 +66,9 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
           event.stopPropagation()
           onOpenInNewTab(clickableNode.id)
         }}
-        className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-surface-hover disabled:cursor-default disabled:hover:bg-transparent"
+        className={
+          /* The link card is the hit area for both the title and context, with middle-click support. */ "flex w-full items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-surface-hover disabled:cursor-default disabled:hover:bg-transparent"
+        }
       >
         <LinkIcon
           className={cn(
@@ -77,7 +79,7 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
         <div className="min-w-0 flex-1">
           <p
             className={cn(
-              "text-[12px] leading-4 wrap-anywhere",
+              "text-xs leading-4 wrap-anywhere",
               edge.unresolved ? "text-fg-muted" : "text-fg",
             )}
           >
@@ -85,7 +87,7 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
               ? `${source?.label ?? edge.source} → ${target?.label ?? edge.label}`
               : (clickableNode?.label ?? edge.label)}
           </p>
-          <p className="text-[10px] leading-4 text-fg-muted wrap-anywhere">
+          <p className="text-3xs leading-4 text-fg-muted wrap-anywhere">
             {edge.unresolved
               ? t("linksPanel.unresolved")
               : direction === "in"
@@ -113,7 +115,7 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
         />
       ))
     ) : (
-      <p className="px-2 py-1 text-[11px] text-fg-muted">{t("graph.noLinks")}</p>
+      <p className="px-2 py-1 text-2xs text-fg-muted">{t("graph.noLinks")}</p>
     )
   }
 
@@ -141,7 +143,7 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
             value="outgoing"
             title={t("linksPanel.outgoing")}
             aria-label={t("linksPanel.outgoing")}
-            className="min-w-0 px-2 text-[11px] leading-none"
+            className="min-w-0 px-2 text-2xs leading-none"
           >
             <span className="truncate">{t("linksPanel.outgoing")}</span>
           </TabsTrigger>
@@ -149,7 +151,7 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
             value="incoming"
             title={t("linksPanel.backlinks")}
             aria-label={t("linksPanel.backlinks")}
-            className="min-w-0 px-2 text-[11px] leading-none"
+            className="min-w-0 px-2 text-2xs leading-none"
           >
             <span className="truncate">{t("linksPanel.backlinks")}</span>
           </TabsTrigger>
@@ -201,21 +203,25 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
                       key={`${edge.source}-${edge.target}-${index}`}
                       className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 hover:bg-surface-sunken/50"
                     >
-                      <button
-                        className="min-w-0 flex-1 truncate rounded text-left text-sm hover:text-accent focus-visible:outline-solid focus-visible:outline-1"
+                      <Button
+                        variant={null}
+                        size={null}
+                        className="block min-w-0 flex-1 truncate rounded text-left font-normal hover:text-accent focus-visible:outline-solid focus-visible:outline-1 disabled:pointer-events-auto disabled:opacity-100"
                         disabled={!source || source.unresolved}
                         onClick={() => source && select(source.id)}
                       >
                         {source?.label ?? edge.source}
-                      </button>
+                      </Button>
                       <ArrowRight className="size-4 shrink-0 text-fg-muted" />
-                      <button
-                        className="min-w-0 flex-1 truncate rounded text-left text-sm hover:text-accent focus-visible:outline-solid focus-visible:outline-1 disabled:text-fg-muted"
+                      <Button
+                        variant={null}
+                        size={null}
+                        className="block min-w-0 flex-1 truncate rounded text-left font-normal hover:text-accent focus-visible:outline-solid focus-visible:outline-1 disabled:pointer-events-auto disabled:opacity-100 disabled:text-fg-muted"
                         disabled={!target || target.unresolved}
                         onClick={() => target && select(target.id)}
                       >
                         {target?.label ?? edge.label}
-                      </button>
+                      </Button>
                       {edge.unresolved && (
                         <span className="shrink-0 text-xs text-fg-muted">
                           {t("linksPanel.unresolved")}

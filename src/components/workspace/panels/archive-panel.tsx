@@ -1,10 +1,10 @@
 "use client"
 
+import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
-import { Archive, Eye, Loader2, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react"
+import { Archive, Eye, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
-import { MotionSpinner } from "@/lib/motion"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -206,9 +206,7 @@ function ArchiveContents({ vault }: { vault: string }) {
           <ArchiveServerSection list={server.list} query={normalizedQuery} reload={server.reload} />
         ) : loading ? (
           <p className="flex justify-center py-10 text-fg-muted">
-            <MotionSpinner>
-              <Loader2 className="size-4" />
-            </MotionSpinner>
+            <Spinner />
           </p>
         ) : entries.length === 0 ? (
           !error && (
@@ -222,7 +220,7 @@ function ArchiveContents({ vault }: { vault: string }) {
         ) : (
           groups.map((group) => (
             <section key={group.key} className="mb-3" aria-label={t(`archivePanel.${group.key}`)}>
-              <h3 className="px-2 pb-1 pt-2 text-[10px] font-medium text-fg-muted">
+              <h3 className="px-2 pb-1 pt-2 text-3xs font-medium text-fg-muted">
                 {t(`archivePanel.${group.key}`)}
               </h3>
               <div className="space-y-0.5">
@@ -256,7 +254,9 @@ function ArchiveContents({ vault }: { vault: string }) {
                       )}
                       <button
                         type="button"
-                        className="min-w-0 flex-1 text-left"
+                        className={
+                          /* The archive title and metadata share the preview hit area beside the restore action. */ "min-w-0 flex-1 text-left"
+                        }
                         onClick={() => showPreview(entry)}
                         disabled={busy !== null}
                         aria-label={t("archivePanel.previewEntry", { name: title })}
@@ -264,7 +264,7 @@ function ArchiveContents({ vault }: { vault: string }) {
                         <p className="truncate text-xs leading-4" title={entry.name}>
                           {title}
                         </p>
-                        <div className="flex min-w-0 items-center gap-2 text-[10px] leading-4 text-fg-muted">
+                        <div className="flex min-w-0 items-center gap-2 text-3xs leading-4 text-fg-muted">
                           <span className="min-w-0 flex-1 truncate" title={entry.originalPath}>
                             {parent || t("archivePanel.vaultRoot")}
                           </span>
@@ -287,9 +287,7 @@ function ArchiveContents({ vault }: { vault: string }) {
                         onClick={() => void runAction(entry, "restore")}
                       >
                         {busy === entry.id ? (
-                          <MotionSpinner>
-                            <Loader2 className="size-3.5" />
-                          </MotionSpinner>
+                          <Spinner className="[&_svg]:size-3.5 text-inherit" />
                         ) : (
                           <RotateCcw className="size-3.5" />
                         )}

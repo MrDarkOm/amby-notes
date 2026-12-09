@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import type * as React from "react"
 import { ChevronRight, Settings2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -15,7 +16,7 @@ import { usePanelSectionFrame } from "./panel-section-frame"
 
 /** As tall as a row of the tree (`tree-row.tsx`), so a heading is pressed and lit like a row. */
 export const panelSectionHeadingClassName =
-  "amby-density-inline-padding-left flex min-h-[30px] w-full items-center gap-1 py-1 pr-2 text-left text-[12px] font-medium text-fg-muted"
+  "amby-density-inline-padding-left flex min-h-[30px] w-full items-center justify-start gap-1 py-1 pr-2 text-left text-xs/[inherit] font-medium text-fg-muted"
 
 /**
  * The heading of a section of a panel list (bookmarks, files, the workshop). Its text stands
@@ -38,7 +39,9 @@ export function PanelSectionHeading({
   const { t } = useTranslation()
   const frame = usePanelSectionFrame()
   const label = onToggle ? (
-    <button
+    <Button
+      variant={null}
+      size={null}
       type="button"
       aria-expanded={open}
       onClick={onToggle}
@@ -52,7 +55,7 @@ export function PanelSectionHeading({
           open ? "rotate-90" : ""
         }`}
       />
-    </button>
+    </Button>
   ) : (
     <div
       style={treeRowInsetStyle()}
@@ -80,7 +83,7 @@ export function PanelSectionHeading({
     <ContextMenu>
       <ContextMenuTrigger asChild>{heading}</ContextMenuTrigger>
       <ContextMenuContent className="w-56 border-line bg-surface-overlay text-fg">
-        <ContextMenuItem className="text-[13px]" onSelect={frame.onOpenSettings}>
+        <ContextMenuItem className="text-ui" onSelect={frame.onOpenSettings}>
           <Settings2 className="size-3.5 text-fg-muted" />
           {t("filesPanel.settings")}
         </ContextMenuItem>

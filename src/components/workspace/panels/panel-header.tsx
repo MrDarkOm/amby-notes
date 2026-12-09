@@ -49,7 +49,7 @@ export function PanelHeader({
           {count !== undefined && (
             <span
               data-testid={countTestId}
-              className="shrink-0 rounded-full bg-surface-hover px-2 py-0.5 text-[10px] font-normal tabular-nums text-fg-muted"
+              className="shrink-0 rounded-full bg-surface-hover px-2 py-0.5 text-3xs font-normal tabular-nums text-fg-muted"
             >
               {count}
             </span>

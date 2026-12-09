@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import { Button } from "./button"
-import { IconButton } from "./icon-button"
+import { IconButton, MotionIconButton } from "./icon-button"
 import {
   Badge,
   Card,
@@ -38,8 +38,32 @@ it("uses the icon button label for both the accessible name and tooltip", () => 
   )
   const button = screen.getByRole("button", { name: "Search" })
   expect(button.getAttribute("data-amby-tooltip")).toBe("Search")
+  expect(button.hasAttribute("title")).toBe(false)
   expect(button.getAttribute("data-amby-tooltip-shortcut")).toBe("⌘ K")
   expect(button.classList.contains("size-6")).toBe(true)
+})
+
+it("supports animated icon buttons without forwarding animation props to the DOM", () => {
+  const click = vi.fn()
+  const ref = vi.fn()
+  render(
+    <MotionIconButton
+      label="New tab"
+      legacyTitle
+      ref={ref}
+      whileTap={{ scale: 0.92 }}
+      onClick={click}
+    >
+      <svg />
+    </MotionIconButton>,
+  )
+  const button = screen.getByRole("button", { name: "New tab" })
+  expect(ref).toHaveBeenCalledWith(button)
+  expect(button.getAttribute("data-amby-tooltip")).toBe("New tab")
+  expect(button.getAttribute("title")).toBe("New tab")
+  expect(button.hasAttribute("whileTap")).toBe(false)
+  fireEvent.click(button)
+  expect(click).toHaveBeenCalledOnce()
 })
 
 it("renders semantic labels, keys, panels, and rows", () => {
