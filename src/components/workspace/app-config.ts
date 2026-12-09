@@ -399,6 +399,7 @@ export interface WindowPreferences {
 export interface AppPreferences {
   theme: ThemePref
   accent: AccentId
+  glassEffects: boolean
   /** Kept in step with `fontSize` for older builds; `fontSize` is what applies. */
   fontScale: FontScale
   /** Interface font size in percent (see `FONT_SIZE`). */
@@ -431,9 +432,27 @@ export interface AppPreferences {
   shortcuts: ShortcutBindings
 }
 
+interface GlassEnvironment {
+  native: boolean
+  platform: string
+  userAgent: string
+}
+
+/** Glass is on by default only where the window can really blur what is behind it. */
+export function defaultGlassEffects(
+  env: GlassEnvironment = {
+    native: typeof window !== "undefined" && "__TAURI_INTERNALS__" in window,
+    platform: typeof navigator === "undefined" ? "" : navigator.platform,
+    userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent,
+  },
+): boolean {
+  return env.native && (/Mac/u.test(env.platform) || /Windows/u.test(env.userAgent))
+}
+
 export const DEFAULT_PREFS: AppPreferences = {
   theme: "dark",
   accent: "rose",
+  glassEffects: defaultGlassEffects(),
   fontScale: "md",
   fontSize: FONT_SIZE.default,
   fontFamily: "system",
@@ -535,6 +554,7 @@ export function normalizeAppPreferences(
     // Migrate pre-prefs `defaultTheme` if no explicit theme was stored yet.
     theme: isThemeId(migratedTheme) ? migratedTheme : "dark",
     accent: oneOf<AccentId>(d.accent, ACCENTS, DEFAULT_PREFS.accent),
+    glassEffects: typeof d.glassEffects === "boolean" ? d.glassEffects : defaultGlassEffects(),
     fontScale,
     // Settings saved before the percent slider keep the size their three-step value stood for.
     fontSize: boundedNumber(

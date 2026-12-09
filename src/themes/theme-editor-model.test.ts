@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { PluginTokenDeclaration } from "@/lib/modules/types"
-import { THEMABLE_TOKENS } from "./tokens"
+import { THEMABLE_TOKENS, THEME_EDITOR_COLOR_TOKENS } from "./tokens"
 import {
   buildEditorCategories,
   buildSavedTheme,
@@ -32,12 +32,18 @@ function flat(categories: ReturnType<typeof buildEditorCategories>, id?: string)
 }
 
 describe("editor categories", () => {
-  it("lists every themable registry token exactly once and nothing else", () => {
+  it("lists only primary colour controls alongside the other themable tokens", () => {
     const names = flat(buildEditorCategories(none))
       .filter((token) => !token.pluginId)
       .map((token) => token.name)
-    expect(names.slice().sort()).toEqual(THEMABLE_TOKENS.map((token) => token.name).sort())
+    const editable = THEMABLE_TOKENS.filter(
+      (token) => token.category !== "color" || THEME_EDITOR_COLOR_TOKENS.has(token.name),
+    )
+    expect(names.slice().sort()).toEqual(editable.map((token) => token.name).sort())
     expect(new Set(names).size).toBe(names.length)
+    expect(names).not.toContain("--color-menu-fg")
+    expect(names).not.toContain("--color-panel-bg")
+    expect(names).not.toContain("--color-editor-heading-h2")
   })
 
   it("orders the categories and groups the colours by tier", () => {
@@ -50,9 +56,10 @@ describe("editor categories", () => {
       "plugins",
     ])
     const colours = categories[0].groups.map((group) => group.id)
-    expect(colours).toEqual(["surfaces", "text", "lines", "accent", "status", "component"])
+    expect(colours).toEqual(["surfaces", "text", "lines", "accent", "status"])
     const group = (id: string) => categories[0].groups.find((item) => item.id === id)!.tokens
     expect(group("surfaces").map((token) => token.name)).toContain("--color-surface-raised")
+    expect(group("surfaces").map((token) => token.name)).toContain("--color-editor-bg")
     expect(group("accent").map((token) => token.name)).toContain("--color-accent")
     expect(group("status").map((token) => token.name)).toContain("--color-danger")
     expect(group("lines").map((token) => token.name)).toContain("--color-line")

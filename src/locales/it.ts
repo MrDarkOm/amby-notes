@@ -601,6 +601,7 @@ export const it = {
       themeImportFailed:
         "Impossibile leggere il file del tema. Controlla il formato .amby-theme.json.",
       themeAuthor: "Di {{author}}",
+      glassEffects: "Effetti vetro",
       themeEditor: {
         rowLabel: "Editor dei temi",
         rowHint:
@@ -3385,7 +3386,6 @@ export const it = {
   },
   vaultPicker: {
     actions: "Azioni dell'area di lavoro",
-    loading: "Apertura del vault…",
     workspaceLabel: "Area di lavoro",
     vaults: "Vault",
     noVaults: "Nessun vault salvato",

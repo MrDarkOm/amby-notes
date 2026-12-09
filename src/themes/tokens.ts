@@ -1694,3 +1694,25 @@ export const TOKEN_BY_NAME: ReadonlyMap<string, TokenSpec> = new Map(
 )
 
 export const THEMABLE_TOKENS: readonly TokenSpec[] = TOKEN_REGISTRY.filter((spec) => spec.themable)
+
+/** Primary colour controls for authoring. Format-2 themes can retain existing detailed overrides. */
+export const THEME_EDITOR_COLOR_TOKENS: ReadonlySet<string> = new Set([
+  "--color-surface-sunken",
+  "--color-surface",
+  "--color-editor-bg",
+  "--color-surface-raised",
+  "--color-surface-overlay",
+  "--color-fg",
+  "--color-fg-muted",
+  "--color-fg-subtle",
+  "--color-line",
+  "--color-line-strong",
+  "--color-accent",
+  "--color-accent-fg",
+  "--color-fg-on-accent",
+  "--color-danger",
+  "--color-decision",
+  "--color-warning",
+  "--color-info",
+  "--color-success",
+])

@@ -551,6 +551,7 @@ export const zhCN = {
       themeImportSkipped: "已跳过部分主题设置（{{total}} 项）。{{tokens}}",
       themeImportFailed: "无法读取主题文件。请检查 .amby-theme.json 的格式。",
       themeAuthor: "作者：{{author}}",
+      glassEffects: "玻璃效果",
       themeEditor: {
         rowLabel: "主题编辑器",
         rowHint: "创建主题，或修改颜色、字体、圆角和插件样式。内置主题会被复制，不会被改动。",
@@ -3173,7 +3174,6 @@ export const zhCN = {
   },
   vaultPicker: {
     actions: "工作区操作",
-    loading: "正在打开你的库…",
     workspaceLabel: "工作区",
     vaults: "库",
     noVaults: "没有已保存的库",

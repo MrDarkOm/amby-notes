@@ -7,7 +7,7 @@ describe("runtime theme application", () => {
   it("applies built-in themes using v2 token names and full colours directly", () => {
     const catppuccin = BUILTIN_THEMES.find((t) => t.id === "catppuccin")!
     const resolved = resolveAppliedThemeTokens(catppuccin, { ...DEFAULT_PREFS })
-    expect(resolved["--color-surface"]).toMatch(/^hsl\(/u)
+    expect(resolved["--color-surface"]).toBe("#1e1e2e")
     expect(resolved["--color-editor-bg"]).toBe("#181825")
   })
 

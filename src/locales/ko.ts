@@ -583,6 +583,7 @@ export const ko = {
       themeImportSkipped: "일부 테마 설정을 건너뛰었습니다({{total}}개). {{tokens}}",
       themeImportFailed: "테마 파일을 읽을 수 없습니다. .amby-theme.json 형식을 확인하세요.",
       themeAuthor: "제작: {{author}}",
+      glassEffects: "유리 효과",
       themeEditor: {
         rowLabel: "테마 편집기",
         rowHint:
@@ -3295,7 +3296,6 @@ export const ko = {
   },
   vaultPicker: {
     actions: "작업 공간 작업",
-    loading: "보관함을 여는 중…",
     workspaceLabel: "작업 공간",
     vaults: "보관함",
     noVaults: "저장된 보관함이 없습니다",

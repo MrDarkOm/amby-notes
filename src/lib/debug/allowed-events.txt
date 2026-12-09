@@ -421,6 +421,7 @@ window_close.listen_failed
 window_state.compact_failed
 window_state.expand_failed
 window_state.flush_failed
+window_state.glass_failed
 window_state.read_size_failed
 window_state.resize_listen_failed
 window_state.restore_failed

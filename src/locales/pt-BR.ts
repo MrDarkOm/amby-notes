@@ -602,6 +602,7 @@ export const ptBR = {
       themeImportFailed:
         "Não foi possível ler o arquivo do tema. Verifique o formato .amby-theme.json.",
       themeAuthor: "Por {{author}}",
+      glassEffects: "Efeitos de vidro",
       themeEditor: {
         rowLabel: "Editor de temas",
         rowHint:
@@ -3374,7 +3375,6 @@ export const ptBR = {
   },
   vaultPicker: {
     actions: "Ações do espaço de trabalho",
-    loading: "Abrindo seu cofre…",
     workspaceLabel: "Espaço de trabalho",
     vaults: "Cofres",
     noVaults: "Nenhum cofre salvo",

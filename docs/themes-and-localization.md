@@ -91,10 +91,12 @@ Settings → Appearance → Theme library has **Edit** (a user theme), **Duplica
 (a built-in theme, which is never modified) and **New theme** (a copy of the current theme).
 They open the theme editor, a large dialog ([theme-editor-dialog.tsx](../src/components/workspace/settings/theme-editor/theme-editor-dialog.tsx)).
 
-- Categories are generated from the token registry, themable tokens only: Colors (surfaces, text,
-  lines, accent, status, components), Type (font families), Shape (radii), Elevation (shadows) and
-  Plugins. Plugins lists the tokens of installed plugins. Stored overrides of plugins that are not
-  installed are shown read-only and saved unchanged. A search box filters by name or description.
+- Colors shows 18 primary controls for surfaces, text, lines, accent and status. Derived roles
+  and component defaults follow those values. Existing detailed overrides remain supported in
+  portable themes and are preserved when editing. The other categories are Type (font families),
+  Shape (radii), Elevation (shadows) and Plugins. Plugins lists tokens of installed plugins.
+  Stored overrides of absent plugins are shown read-only and saved unchanged. Search filters by
+  name or description.
 - A theme has one `mode` and one token set, so the editor edits that set. The mode can be switched
   between light and dark; a theme that should exist in both modes is two themes.
 - Each row accepts a typed value, validated by the same grammar as import. An invalid value is

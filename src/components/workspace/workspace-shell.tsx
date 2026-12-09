@@ -50,6 +50,7 @@ function DebugIndicator() {
 export function WorkspaceShell({ children, className }: WorkspaceShellProps) {
   return (
     <div
+      data-workspace-shell=""
       className={cn(
         "relative flex h-screen w-screen select-none flex-col overflow-hidden bg-surface text-fg",
         className,

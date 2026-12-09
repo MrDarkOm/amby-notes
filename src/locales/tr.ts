@@ -592,6 +592,7 @@ export const tr = {
       themeImportSkipped: "Bazı tema ayarları atlandı ({{total}}). {{tokens}}",
       themeImportFailed: "Tema dosyası okunamadı. .amby-theme.json biçimini kontrol edin.",
       themeAuthor: "Yazar: {{author}}",
+      glassEffects: "Cam efektleri",
       themeEditor: {
         rowLabel: "Tema düzenleyici",
         rowHint:
@@ -3320,7 +3321,6 @@ export const tr = {
   },
   vaultPicker: {
     actions: "Çalışma alanı işlemleri",
-    loading: "Kasanız açılıyor…",
     workspaceLabel: "Çalışma alanı",
     vaults: "Kasalar",
     noVaults: "Kayıtlı kasa yok",

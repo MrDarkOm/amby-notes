@@ -13,6 +13,7 @@ const pluginThemeCss = resolve(themesDir, "../../packages/plugin-api/theme.css")
 function collectDefinedTokens() {
   const lightDefs = new Set<string>()
   const darkDefs = new Set<string>()
+  const sharedColorRoles = new Set<string>()
   const allGlobalDefs = new Set<string>()
   const baseLayerTokenDecls: string[] = []
 
@@ -50,6 +51,7 @@ function collectDefinedTokens() {
             lightDefs.add(prop)
             allGlobalDefs.add(prop)
             if (file.label === "src/themes/tokens/component-color.css") darkDefs.add(prop)
+            if (node.value.includes("var(--color-")) sharedColorRoles.add(prop)
           }
           continue
         }
@@ -73,11 +75,12 @@ function collectDefinedTokens() {
     walk(root)
   }
 
-  return { lightDefs, darkDefs, allGlobalDefs, baseLayerTokenDecls }
+  return { lightDefs, darkDefs, allGlobalDefs, baseLayerTokenDecls, sharedColorRoles }
 }
 
 describe("design token registry <-> CSS parity", () => {
-  const { lightDefs, darkDefs, allGlobalDefs, baseLayerTokenDecls } = collectDefinedTokens()
+  const { lightDefs, darkDefs, allGlobalDefs, baseLayerTokenDecls, sharedColorRoles } =
+    collectDefinedTokens()
 
   it("has zero dead @layer base token duplicates remaining in tokens/", () => {
     expect(baseLayerTokenDecls).toEqual([])
@@ -89,26 +92,12 @@ describe("design token registry <-> CSS parity", () => {
   })
 
   it("defines a dark-mode value for every theme-sensitive colour token", () => {
-    // Tokens whose values are pure var() references or identical across light/dark may inherit light.
-    const inheritsLight = new Set([
-      "--color-fg-inverse",
-      "--color-fg-on-danger",
-      "--color-backdrop",
-      "--color-selection",
-      "--color-accent-soft",
-      "--color-accent-hover",
-      "--color-code-fg",
-      "--color-editor-blockquote-line",
-      "--color-editor-link",
-      "--color-editor-underline",
-      "--color-editor-caret",
-      "--color-tag-fg",
-      "--color-wikilink-fg",
-      "--color-editor-handle-hover-fg",
-      "--color-editor-drop-line",
-    ])
     const missingDark = TOKEN_REGISTRY.filter(
-      (t) => t.category === "color" && !inheritsLight.has(t.name) && !darkDefs.has(t.name),
+      (t) =>
+        t.category === "color" &&
+        t.name !== "--color-backdrop" &&
+        !sharedColorRoles.has(t.name) &&
+        !darkDefs.has(t.name),
     ).map((t) => t.name)
     expect(missingDark).toEqual([])
   })

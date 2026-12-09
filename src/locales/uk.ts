@@ -592,6 +592,7 @@ export const uk = {
       themeImportSkipped: "Деякі налаштування теми пропущено ({{total}}). {{tokens}}",
       themeImportFailed: "Не вдалося прочитати файл теми. Перевірте формат .amby-theme.json.",
       themeAuthor: "Автор: {{author}}",
+      glassEffects: "Ефект скла",
       themeEditor: {
         rowLabel: "Редактор тем",
         rowHint:
@@ -3358,7 +3359,6 @@ export const uk = {
   },
   vaultPicker: {
     actions: "Дії робочого простору",
-    loading: "Відкриваємо ваше сховище…",
     workspaceLabel: "Робочий простір",
     vaults: "Сховища",
     noVaults: "Збережених сховищ немає",

@@ -4,6 +4,19 @@
   background: var(--color-surface);
 }
 
+/* The window material shows through one tint coat on the outer frame. */
+html[data-native-glass="true"] body,
+html[data-native-glass="true"] [data-workspace-shell] .amby-window-controls,
+html[data-native-glass="true"]
+  [data-workspace-shell]
+  [data-activity-bar]:not(.amby-sidebar-overlay-surface *) {
+  background-color: transparent;
+}
+
+html[data-native-glass="true"] [data-workspace-shell] {
+  background-color: color-mix(in oklch, var(--color-surface) 72%, transparent);
+}
+
 .amby-window-control {
   display: flex;
   height: 2.75rem;
@@ -238,8 +251,7 @@ html.dark .amby-activity-button[data-active="true"]:hover {
   border-radius: 0.9rem;
 }
 
-.amby-block-panel,
-.amby-panel-host {
+.amby-block-panel {
   background: var(--color-surface-overlay);
 }
 

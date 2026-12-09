@@ -30,6 +30,7 @@ import {
 } from "./app-config"
 import { moduleHost } from "@/lib/modules"
 import { compactWindow, isWindowCompact } from "./windows/compact-window"
+import { useWindowGlass } from "./windows/use-window-glass"
 
 interface SettingsStore {
   prefs: AppPreferences
@@ -161,6 +162,7 @@ export function useApplyPreferences(): boolean {
   const { setTheme, systemTheme } = useTheme()
   const theme = themeById(prefs.theme, themes)
   const palette = resolveThemePalette(theme, systemTheme)
+  useWindowGlass(prefs.glassEffects, hydrated)
 
   React.useEffect(() => {
     void useSettingsStore.getState().hydrate()
@@ -190,6 +192,7 @@ export function useApplyPreferences(): boolean {
     let cancelled = false
     const root = document.documentElement
     root.dataset.accent = prefs.accent
+    root.dataset.glassEffects = String(prefs.glassEffects)
     root.dataset.density = prefs.density
     root.dataset.rainbowTree = String(prefs.rainbowTree)
     root.dataset.treeGuides = String(prefs.treeGuides)

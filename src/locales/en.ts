@@ -587,6 +587,7 @@ export const en = {
       themeImportSkipped: "Some theme overrides were skipped ({{total}}). {{tokens}}",
       themeImportFailed: "Could not read the theme file. Check the .amby-theme.json format.",
       themeAuthor: "By {{author}}",
+      glassEffects: "Glass effects",
       themeEditor: {
         rowLabel: "Theme editor",
         rowHint:
@@ -3294,7 +3295,6 @@ export const en = {
   },
   vaultPicker: {
     actions: "Workspace actions",
-    loading: "Opening your vault…",
     workspaceLabel: "Workspace",
     vaults: "Vaults",
     noVaults: "No saved vaults",

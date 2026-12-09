@@ -1,5 +1,7 @@
 # Amby — Next version
 
+- Consolidated the standard colours into OKLCH surface and accent roles. Dark panels share one background below the editor, with lighter surfaces reserved for cards and floating controls. The theme editor offers 18 primary colours and preserves existing detailed theme overrides.
+- Removed the temporary panel and loading message while Amby reopens a vault on startup.
 - The CLI accepts absolute paths to visible files and folders inside the selected vault.
 - **Plugin Store Community section:** Browse, install, and update third-party plugins from the community registry in Settings → Plugins with the same confirmation and global third-party switch as manual installs.
 - Developers can load multiple plugin checkouts directly from source in Amby development builds.
@@ -40,3 +42,4 @@
 - Added a theme editor in Settings → Appearance: edit a theme's colors, fonts, corners and plugin styles with a live preview, or duplicate a built-in theme to change it.
 - Added a development-only design reference page that shows every token and shared component under each built-in theme.
 - Localized the theme editor’s callout, graph, database, and diagnostics colour labels in all supported languages.
+- Added a Glass effects switch in Settings, Appearance: translucent menus and dialogs everywhere, and a native frosted window frame on macOS and Windows. Every built-in theme now draws the left panel, editor and right panel in one colour inside a frame that is darker in light themes and lighter in dark themes.

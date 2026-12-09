@@ -700,6 +700,13 @@ export function SettingsDialog({
                   </Row>
                 </SettingsGroup>
                 <SettingsGroup title={t("settings.groups.colorsEffects")} icon={SwatchBook}>
+                  <Row label={t("settings.appearance.glassEffects")}>
+                    <Switch
+                      aria-label={t("settings.appearance.glassEffects")}
+                      checked={prefs.glassEffects}
+                      onCheckedChange={(glassEffects) => setPrefs({ glassEffects })}
+                    />
+                  </Row>
                   <Row label={t("settings.appearance.accent")}>
                     <div className="flex items-center gap-1.5">
                       {ACCENTS.map((a) => (

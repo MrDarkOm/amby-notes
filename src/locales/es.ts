@@ -608,6 +608,7 @@ export const es = {
       themeImportSkipped: "Se omitieron algunos ajustes del tema ({{total}}). {{tokens}}",
       themeImportFailed: "No se pudo leer el archivo del tema. Revisa el formato .amby-theme.json.",
       themeAuthor: "De {{author}}",
+      glassEffects: "Efectos de cristal",
       themeEditor: {
         rowLabel: "Editor de temas",
         rowHint:
@@ -3390,7 +3391,6 @@ export const es = {
   },
   vaultPicker: {
     actions: "Acciones del espacio de trabajo",
-    loading: "Abriendo tu bóveda…",
     workspaceLabel: "Espacio de trabajo",
     vaults: "Bóvedas",
     noVaults: "No hay bóvedas guardadas",

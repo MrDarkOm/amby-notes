@@ -591,6 +591,7 @@ export const ru = {
       themeImportSkipped: "Часть настроек темы пропущена ({{total}}). {{tokens}}",
       themeImportFailed: "Не удалось прочитать файл темы. Проверьте формат .amby-theme.json.",
       themeAuthor: "Автор: {{author}}",
+      glassEffects: "Эффект стекла",
       themeEditor: {
         rowLabel: "Редактор тем",
         rowHint:
@@ -3331,7 +3332,6 @@ export const ru = {
   },
   vaultPicker: {
     actions: "Действия с Workspace",
-    loading: "Открываем хранилище…",
     workspaceLabel: "Рабочая область",
     vaults: "Хранилища",
     noVaults: "Нет сохранённых хранилищ",

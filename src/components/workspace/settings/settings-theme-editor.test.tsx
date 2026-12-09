@@ -17,7 +17,7 @@ const forest = {
   id: "forest",
   name: "Forest",
   mode: "dark",
-  tokens: { "--color-accent": "#112233", "--radius-md": "6px" },
+  tokens: { "--color-accent": "#112233", "--color-menu-fg": "#ddeecc", "--radius-md": "6px" },
   plugins: { "gone.plugin": { "--color-plugin-gone-plugin-x": "#222222" } },
 } as ThemeDefinition
 
@@ -91,10 +91,10 @@ describe("theme editor: live preview", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit" }))
     expect(field("Raised surface")).toBeTruthy()
     fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), {
-      target: { value: "accent hover" },
+      target: { value: "sunken surface" },
     })
     expect(screen.queryByRole("textbox", { name: "Value of Raised surface" })).toBeNull()
-    expect(field("Accent on hover")).toBeTruthy()
+    expect(field("Sunken surface")).toBeTruthy()
   })
 
   it("lists the categories generated from the registry", async () => {
@@ -112,6 +112,7 @@ describe("theme editor: saving", () => {
     await open("forest")
     const rawBefore = JSON.parse(localStorage.getItem(SETTINGS_KEY)!)
     fireEvent.click(screen.getByRole("button", { name: "Edit" }))
+    expect(screen.queryByRole("textbox", { name: "Value of Menu: text" })).toBeNull()
     fireEvent.change(field("Accent"), { target: { value: "#abcdef" } })
     fireEvent.click(screen.getByRole("button", { name: "Save theme" }))
 
@@ -123,6 +124,7 @@ describe("theme editor: saving", () => {
     const saved = (await loadSettings()).themeLibrary!.themes
     expect(saved).toHaveLength(1)
     expect(saved[0].plugins).toEqual(forest.plugins)
+    expect(saved[0].tokens["--color-menu-fg"]).toBe("#ddeecc")
     expect(saved[0].tokens["--radius-md"]).toBe("6px")
     const rawAfter = JSON.parse(localStorage.getItem(SETTINGS_KEY)!)
     expect(rawAfter.themes).toEqual(rawBefore.themes)
