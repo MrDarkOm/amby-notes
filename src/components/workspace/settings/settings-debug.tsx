@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Bug, FolderOpen, Terminal } from "lucide-react"
+import { Bug, FolderOpen, Palette, Terminal } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -141,6 +141,20 @@ export function DebugSettings() {
           >
             <Terminal className="size-3.5" />
             {t("settings.debug.openDevTools")}
+          </Button>
+        </Row>
+      )}
+
+      {import.meta.env.DEV && (
+        <Row
+          label={t("settings.debug.designReference")}
+          hint={t("settings.debug.designReferenceHint")}
+        >
+          <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <a href="?ambyView=design-reference" target="_blank" rel="noreferrer">
+              <Palette className="size-3.5" />
+              {t("settings.debug.openDesignReference")}
+            </a>
           </Button>
         </Row>
       )}
