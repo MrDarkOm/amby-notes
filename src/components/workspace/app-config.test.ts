@@ -941,9 +941,27 @@ describe("installed theme migration", () => {
     expect(await settingsRepository.readGlobalRaw(SETTINGS_FILE)).toContain(`"themes": ${themes}`)
   })
 
+  const bundledV1 = Object.values(
+    import.meta.glob<{ id: string }>("@/themes/fixtures/v1/*.json", {
+      eager: true,
+      import: "default",
+    }),
+  )
+  it.each(bundledV1)("migrates $id fully without posting a notice", async (theme) => {
+    await settingsRepository.saveGlobalJSON(SETTINGS_FILE, { themes: [theme] })
+    const { themeLibrary } = await loadSettings()
+    expect(themeLibrary?.migration).toMatchObject({
+      converted: 1,
+      partial: 0,
+      failed: 0,
+      ...(theme.id === "gruvbox" && { mergedOrDropped: 3 }),
+    })
+    expect(useAppNoticesStore.getState().notices).toEqual([])
+  })
+
   it("records partial and failed conversions and never re-runs after an older build edits themes", async () => {
     const themes = [
-      { ...legacyTheme, tokens: { ...legacyTheme.tokens, "--made-up": "orange" } },
+      { ...legacyTheme, tokens: { ...legacyTheme.tokens, "--foreground": "invalid" } },
       { ...legacyTheme, id: "failed", tokens: { "--made-up": "orange" } },
     ]
     await settingsRepository.saveGlobalJSON(SETTINGS_FILE, { themes })

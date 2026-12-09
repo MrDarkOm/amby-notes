@@ -4,7 +4,7 @@ import { convertThemeV1 } from "./convert-theme-v1"
 describe("format 1 theme conversion", () => {
   const legacy = { format: "amby-theme", version: 1, id: "forest", name: "Forest", mode: "dark" }
 
-  it("keeps the canonical token regardless of input order and reports losses", () => {
+  it("keeps the canonical token regardless of input order and separates map decisions from losses", () => {
     expect(
       convertThemeV1({
         ...legacy,
@@ -25,7 +25,45 @@ describe("format 1 theme conversion", () => {
           "--color-editor-bg": "var(--color-surface-overlay)",
         },
       },
-      skippedTokens: ["--card-foreground", "--workspace-bg", "--unknown"],
+      byDesign: ["--card-foreground", "--workspace-bg"],
+      skippedTokens: ["--unknown"],
+    })
+  })
+
+  it("compares competing aliases with the final canonical value", () => {
+    expect(
+      convertThemeV1({
+        ...legacy,
+        tokens: {
+          "--card-foreground": "20 10% 90%",
+          "--popover-foreground": "30 10% 90%",
+          "--foreground": "30 10% 90%",
+        },
+      }),
+    ).toMatchObject({
+      byDesign: ["--card-foreground"],
+      skippedTokens: [],
+    })
+  })
+
+  it("keeps a theme whose only override is an approved drop", () => {
+    expect(convertThemeV1({ ...legacy, tokens: { "--workspace-bg": "#000" } })).toMatchObject({
+      theme: { id: "forest", tokens: {} },
+      byDesign: ["--workspace-bg"],
+      skippedTokens: [],
+    })
+  })
+
+  it("reports invalid overrides even when a valid canonical value exists", () => {
+    expect(
+      convertThemeV1({
+        ...legacy,
+        tokens: { "--foreground": "30 10% 90%", "--card-foreground": "invalid" },
+      }),
+    ).toMatchObject({
+      theme: { tokens: { "--color-fg": "hsl(30 10% 90%)" } },
+      byDesign: [],
+      skippedTokens: ["--card-foreground"],
     })
   })
 
@@ -45,7 +83,7 @@ it.each(Object.values(releasedPalettes).map(({ default: raw }) => [raw.id, raw] 
   (_id, raw) => {
     const { theme, skippedTokens } = convertThemeV1(raw)
     expect(theme).toMatchObject({ version: 2, id: raw.id, mode: raw.mode })
-    expect(skippedTokens.every((name) => Object.keys(raw.tokens).includes(name))).toBe(true)
+    expect(skippedTokens).toEqual([])
     if (raw.tokens["--background"])
       expect(theme?.tokens["--color-surface"]).toBe(`hsl(${raw.tokens["--background"]})`)
     if (raw.tokens["--note-surface-shadow"])

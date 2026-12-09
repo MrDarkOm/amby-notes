@@ -22,20 +22,35 @@ function translateValue(raw: string, entry: V1TokenMapEntry): string {
   return value
 }
 
-/** Convert the released format in memory and report the original names of lost overrides. */
-export function convertThemeV1(raw: unknown): ThemeValidation {
-  const invalid = { theme: null, skippedTokens: [] }
+interface ThemeV1Conversion extends ThemeValidation {
+  byDesign: string[]
+}
+
+interface Override {
+  token: string
+  value: string
+  canonical: boolean
+}
+
+/** Convert the released format and distinguish map decisions from unusable overrides. */
+export function convertThemeV1(raw: unknown): ThemeV1Conversion {
+  const invalid = { theme: null, skippedTokens: [], byDesign: [] }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return invalid
   const input = raw as Record<string, unknown>
   if (input.format !== "amby-theme" || input.version !== 1) return invalid
   if (!input.tokens || typeof input.tokens !== "object" || Array.isArray(input.tokens))
     return invalid
 
-  const values = new Map<string, { token: string; value: string; canonical: boolean }>()
+  const overrides = new Map<string, Override[]>()
   const skipped = new Set<string>()
+  const planned = new Set<string>()
   const entries = Object.entries(input.tokens)
   for (const [token, rawValue] of entries) {
     const entry = mapping(token)
+    if (entry?.action === "drop") {
+      planned.add(token)
+      continue
+    }
     const target = entry?.newName
     const spec = target ? TOKEN_BY_NAME.get(target) : undefined
     if (
@@ -53,26 +68,39 @@ export function convertThemeV1(raw: unknown): ThemeValidation {
       skipped.add(token)
       continue
     }
-    // A rename or keep entry is canonical. When there's no canonical entry, use map order.
-    const canonical = entry.action !== "merge"
-    const previous = values.get(target)
-    const preferCurrent =
-      !previous ||
-      (canonical && !previous.canonical) ||
-      (canonical === previous.canonical && tokenOrder.get(token)! < tokenOrder.get(previous.token)!)
-    if (previous && previous.value !== value) skipped.add(preferCurrent ? previous.token : token)
-    if (preferCurrent) values.set(target, { token, value, canonical })
+    const candidate = { token, value, canonical: entry.action !== "merge" }
+    const candidates = overrides.get(target)
+    if (candidates) candidates.push(candidate)
+    else overrides.set(target, [candidate])
   }
 
-  const skippedTokens = entries.map(([token]) => token).filter((token) => skipped.has(token))
-  if (values.size === 0 && entries.length > 0) return { theme: null, skippedTokens }
+  const values = new Map<string, string>()
+  for (const [target, candidates] of overrides) {
+    // When the canonical override is missing, use map order among the aliases.
+    const [winner, ...others] = candidates.sort(
+      (left, right) =>
+        Number(right.canonical) - Number(left.canonical) ||
+        tokenOrder.get(left.token)! - tokenOrder.get(right.token)!,
+    )
+    values.set(target, winner.value)
+    for (const other of others) {
+      if (other.value === winner.value) continue
+      if (winner.canonical && !other.canonical) planned.add(other.token)
+      else skipped.add(other.token)
+    }
+  }
+
+  const names = entries.map(([token]) => token)
+  const skippedTokens = names.filter((token) => skipped.has(token))
+  const byDesign = names.filter((token) => planned.has(token))
+  if (values.size === 0 && skippedTokens.length > 0) return { theme: null, skippedTokens, byDesign }
   const { theme } = validateThemeDefinition({
     ...input,
     version: 2,
     plugins: undefined,
-    tokens: Object.fromEntries([...values].map(([key, { value }]) => [key, value])),
+    tokens: Object.fromEntries(values),
   })
-  return { theme, skippedTokens }
+  return { theme, skippedTokens, byDesign }
 }
 
 const tokenOrder = new Map(Object.keys(V1_TOKEN_MAP).map((token, index) => [token, index]))

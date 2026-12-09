@@ -96,10 +96,10 @@ eligible to retry on the next launch.
 The outcome in `themeLibrary.migration` records the source version, time,
 backup name, and counts for fully converted, partly converted, and failed
 themes. Failed entries are listed by ID when available and remain in the
-backup. Several overrides may map to the same token. If their values differ,
-the canonical old token wins and the other override is counted as a partial
-conversion. A partial or failed conversion appears once as a warning in the
-notification center.
+backup. The migration records approved drops and differing overrides superseded
+by a canonical value in `mergedOrDropped`. A usable theme with a skipped
+override is counted as partial. Only partial and failed conversions appear
+in the notification center.
 
 Amby 0.1.9 continues to use the original `themes` value. The conversion retains
 installed IDs so existing selections still work in both builds. A

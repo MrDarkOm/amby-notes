@@ -9,6 +9,8 @@ interface ThemeMigrationOutcome {
   at: string
   converted: number
   partial: number
+  /** Absent in completed migration records that predate this count. */
+  mergedOrDropped?: number
   failed: number
   failedIds: (string | null)[]
   backup: string
@@ -46,11 +48,13 @@ function preflight(raw: unknown) {
   const failedIds: (string | null)[] = []
   let converted = 0
   let partial = 0
+  let mergedOrDropped = 0
   if (raw !== undefined && !Array.isArray(raw)) {
-    return { themes, converted, partial, failed: 1, failedIds: [originalId(raw)] }
+    return { themes, converted, partial, mergedOrDropped, failed: 1, failedIds: [originalId(raw)] }
   }
   for (const entry of raw ?? []) {
     const result = convertThemeV1(entry)
+    mergedOrDropped += result.byDesign.length
     if (!result.theme) {
       failedIds.push(originalId(entry))
       continue
@@ -59,7 +63,7 @@ function preflight(raw: unknown) {
     if (result.skippedTokens.length > 0) partial++
     else converted++
   }
-  return { themes, converted, partial, failed: failedIds.length, failedIds }
+  return { themes, converted, partial, mergedOrDropped, failed: failedIds.length, failedIds }
 }
 
 /** Called inside the settings write queue. A compare failure requires a new read and preflight. */

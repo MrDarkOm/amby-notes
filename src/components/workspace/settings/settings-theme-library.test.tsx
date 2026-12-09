@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ThemeProvider } from "@/components/theme-provider"
 import i18n from "@/lib/i18n"
 import * as storage from "@/lib/storage"
+import gruvboxV1 from "@/themes/fixtures/v1/gruvbox.json"
 import { themeById } from "@/lib/themes"
 import { DEFAULT_PREFS, loadSettings, saveSettingsPatch } from "../app-config"
 import { useApplyPreferences, useSettingsStore } from "../use-settings-store"
@@ -156,6 +157,16 @@ describe("portable theme import and export", () => {
     expect(JSON.parse(text)).toEqual(expected)
     expect((await loadSettings()).themeLibrary?.themes).toEqual([expected])
   })
+  it("imports a v1 palette silently when its overrides follow the migration map", async () => {
+    vi.spyOn(storage, "importTextFile").mockResolvedValue(JSON.stringify(gruvboxV1))
+    await useSettingsStore.getState().hydrate()
+    render(<Picker />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Import theme" }))
+    await screen.findByRole("button", { name: "Export" })
+    expect(screen.queryByTestId("notice-line")).toBeNull()
+  })
+
   it("keeps the previous selection and library when saving an import fails", async () => {
     await useSettingsStore.getState().hydrate()
     const previous = useSettingsStore.getState().prefs.theme
