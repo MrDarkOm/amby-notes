@@ -1,0 +1,25 @@
+import type { IconButtonProps } from "@amby/plugin-api"
+import { cn } from "@/lib/utils"
+import { buttonVariants } from "./button-styles"
+
+export function IconButton({
+  className,
+  label,
+  shortcut,
+  size = "icon-compact",
+  variant = "toolbar",
+  type = "button",
+  ...props
+}: IconButtonProps) {
+  return (
+    <button
+      {...props}
+      type={type}
+      data-slot="icon-button"
+      className={cn(buttonVariants({ variant, size, className }))}
+      aria-label={label}
+      data-amby-tooltip={label}
+      data-amby-tooltip-shortcut={shortcut}
+    />
+  )
+}

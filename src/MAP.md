@@ -9,7 +9,7 @@ choose [workspace](components/workspace/MAP.md) instead.
 | [App.tsx](App.tsx)                                                  | App startup, update gate, welcome wizard gate, workspace mounting |
 | [startup-error-boundary.tsx](components/startup-error-boundary.tsx) | Startup failure UI                                                |
 | [theme-provider.tsx](components/theme-provider.tsx)                 | Theme context                                                     |
-| [components/ui/](components/ui/)                                    | Reusable Radix-style controls, not workspace state                |
+| [Shared UI kit](components/ui/MAP.md)                               | Reusable Radix-style controls, not workspace state                |
 | [workspace map](components/workspace/MAP.md)                        | Documents, navigation, panels, state                              |
 | [services map](lib/MAP.md)                                          | Storage, modules, AI, updater, diagnostics                        |
 | [appearance map](themes/MAP.md)                                     | CSS, themes, icons, localization                                  |

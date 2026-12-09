@@ -7,6 +7,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import { motion } from "motion/react"
 
+import { dialogOverlayClassName } from "./dialog-styles"
 import { cn } from "@/lib/utils"
 import i18n from "@/lib/i18n"
 import { motionTransitions } from "@/lib/motion-config"
@@ -175,7 +176,7 @@ function DialogOverlay({
   return (
     <MotionDialogOverlay
       data-slot="dialog-overlay"
-      className={cn("fixed inset-0 z-50 bg-backdrop", className)}
+      className={cn(dialogOverlayClassName, className)}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={motionTransitions.enter}

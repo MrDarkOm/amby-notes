@@ -94,6 +94,16 @@ import type {
 } from "./storage"
 import type {
   AmbySelectProps,
+  BadgeProps,
+  CheckboxProps,
+  DialogLayerProps,
+  EmptyStateProps,
+  IconButtonProps,
+  MenuItemProps,
+  MenuLabelProps,
+  MenuSurfaceProps,
+  SeparatorProps,
+  SpinnerProps,
   ButtonProps,
   ContextMenuCheckboxItemProps,
   ContextMenuProps,
@@ -579,6 +589,24 @@ function hostComponent<Props extends object>(name: string): React.ComponentType<
 }
 
 export const Button = hostComponent<ButtonProps>("Button")
+export const IconButton = hostComponent<IconButtonProps>("IconButton")
+export const MenuSurface = hostComponent<MenuSurfaceProps>("MenuSurface")
+export const MenuItem = hostComponent<MenuItemProps>("MenuItem")
+export const MenuLabel = hostComponent<MenuLabelProps>("MenuLabel")
+export const MenuSeparator = hostComponent<React.ComponentProps<"div">>("MenuSeparator")
+export const Badge = hostComponent<BadgeProps>("Badge")
+export const Chip = hostComponent<React.ComponentProps<"button">>("Chip")
+export const Kbd = hostComponent<React.ComponentProps<"kbd">>("Kbd")
+export const Panel = hostComponent<React.ComponentProps<"div">>("Panel")
+export const Card = hostComponent<React.ComponentProps<"div">>("Card")
+export const ListRow = hostComponent<React.ComponentProps<"div">>("ListRow")
+export const EmptyState = hostComponent<EmptyStateProps>("EmptyState")
+export const Spinner = hostComponent<SpinnerProps>("Spinner")
+export const Skeleton = hostComponent<React.ComponentProps<"div">>("Skeleton")
+export const Separator = hostComponent<SeparatorProps>("Separator")
+export const Textarea = hostComponent<React.ComponentProps<"textarea">>("Textarea")
+export const Checkbox = hostComponent<CheckboxProps>("Checkbox")
+export const DialogLayer = hostComponent<DialogLayerProps>("DialogLayer")
 export const Input = hostComponent<InputProps>("Input")
 export const Switch = hostComponent<SwitchProps>("Switch")
 export const Fold = hostComponent<FoldProps>("Fold")

@@ -2,6 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { IconButton } from "./icon-button"
 import { TooltipProvider } from "./tooltip-provider"
 
 afterEach(() => {
@@ -95,6 +96,23 @@ describe("TooltipProvider", () => {
     expect(second.textContent).toBe("Обновлено: вчера")
     expect(second.className).toContain("text-[11px]")
     expect(tooltip.textContent).toContain("Обновить")
+  })
+
+  it("shows the icon button shortcut using a key element", () => {
+    vi.useFakeTimers()
+    render(
+      <>
+        <IconButton label="Search" shortcut="⌘ K">
+          <svg />
+        </IconButton>
+        <TooltipProvider />
+      </>,
+    )
+    fireEvent.pointerOver(screen.getByRole("button", { name: "Search" }))
+    act(() => vi.advanceTimersByTime(1000))
+    const tooltip = screen.getByRole("tooltip")
+    expect(tooltip.textContent).toContain("Search")
+    expect(tooltip.querySelector("kbd")?.textContent).toBe("⌘ K")
   })
 
   it("dismisses a tooltip when its trigger starts an interaction", async () => {
