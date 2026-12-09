@@ -54,6 +54,7 @@ export const it = {
       interface: "Interfaccia",
       editing: "Modifica",
       colorsEffects: "Colori ed effetti",
+      glass: "Vetro",
       typography: "Tipografia",
       updates: "Aggiornamenti",
       commandLine: "Riga di comando",
@@ -601,6 +602,10 @@ export const it = {
       themeImportFailed:
         "Impossibile leggere il file del tema. Controlla il formato .amby-theme.json.",
       themeAuthor: "Di {{author}}",
+      glassEffects: "Effetti vetro",
+      glassHint: "Le superfici traslucide lasciano intravedere lo sfondo della finestra.",
+      glassStyle: "Stile del vetro",
+      glassStyles: { liquid: "Vetro liquido", frosted: "Satinato", clear: "Trasparente" },
       themeEditor: {
         rowLabel: "Editor dei temi",
         rowHint:
@@ -3385,7 +3390,6 @@ export const it = {
   },
   vaultPicker: {
     actions: "Azioni dell'area di lavoro",
-    loading: "Apertura del vault…",
     workspaceLabel: "Area di lavoro",
     vaults: "Vault",
     noVaults: "Nessun vault salvato",

@@ -52,6 +52,7 @@ export const tr = {
       interface: "Arayüz",
       editing: "Düzenleme",
       colorsEffects: "Renkler ve efektler",
+      glass: "Cam",
       typography: "Tipografi",
       updates: "Güncellemeler",
       commandLine: "Komut satırı",
@@ -592,6 +593,10 @@ export const tr = {
       themeImportSkipped: "Bazı tema ayarları atlandı ({{total}}). {{tokens}}",
       themeImportFailed: "Tema dosyası okunamadı. .amby-theme.json biçimini kontrol edin.",
       themeAuthor: "Yazar: {{author}}",
+      glassEffects: "Cam efektleri",
+      glassHint: "Yarı saydam yüzeyler pencere arka planını gösterir.",
+      glassStyle: "Cam stili",
+      glassStyles: { liquid: "Sıvı cam", frosted: "Buzlu", clear: "Saydam" },
       themeEditor: {
         rowLabel: "Tema düzenleyici",
         rowHint:
@@ -3320,7 +3325,6 @@ export const tr = {
   },
   vaultPicker: {
     actions: "Çalışma alanı işlemleri",
-    loading: "Kasanız açılıyor…",
     workspaceLabel: "Çalışma alanı",
     vaults: "Kasalar",
     noVaults: "Kayıtlı kasa yok",

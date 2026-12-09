@@ -1,3 +1,53 @@
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  /* Every floating layer paints `--color-surface-overlay` (utility, menu token or rail token), so
+     the glass is applied to the token below <body>: the opaque colour is captured on the root and
+     mixed down for everything inside the body, portalled layers included. */
+  :root[data-glass-effects="true"] {
+    --glass-overlay-base: var(--color-surface-overlay);
+  }
+
+  :root[data-glass-effects="true"] body {
+    --color-surface-overlay: color-mix(
+      in oklch,
+      var(--glass-overlay-base) var(--glass-overlay-mix),
+      transparent
+    );
+    --color-menu-bg: var(--color-surface-overlay);
+    --color-sidebar-overlay-rail-bg: var(--color-surface-overlay);
+  }
+
+  :root[data-glass-effects="true"]
+    :is(
+      [data-slot="dialog-content"],
+      [data-slot="popover-content"],
+      [data-slot="menu-surface"],
+      [data-slot="dropdown-menu-content"],
+      [data-slot="dropdown-menu-sub-content"],
+      [data-slot="context-menu-content"],
+      [data-slot="context-menu-sub-content"],
+      [data-slot="select-content"],
+      [class*="bg-surface-overlay"]:not([data-slot="command"], .size-2),
+      .amby-block-panel,
+      .amby-sidebar-overlay-surface
+    ) {
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    box-shadow:
+      inset 0 1px 0 var(--glass-edge),
+      inset 0 0 0 1px var(--glass-ring),
+      var(--shadow-3);
+  }
+
+  /* A palette inside a dialog or popover rides on that layer's glass instead of adding a second one. */
+  :root[data-glass-effects="true"] [data-slot="command"] {
+    background-color: transparent;
+  }
+
+  :root[data-glass-effects="true"] .amby-sidebar-overlay-surface [data-activity-bar] {
+    background-color: transparent;
+  }
+}
+
 /* The pointer lift mirrors a native image drag without starting an OS file drag. */
 .amby-image-drag-preview {
   position: fixed;

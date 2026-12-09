@@ -23,9 +23,9 @@ describe("design reference", () => {
   })
 
   it("renders the page under the chosen theme", () => {
-    const { container } = render(<DesignReference />)
-    expect(container.firstElementChild?.className).toContain("dark")
+    render(<DesignReference />)
+    expect(document.documentElement.classList.contains("dark")).toBe(true)
     fireEvent.click(screen.getByRole("button", { name: "light" }))
-    expect(container.firstElementChild?.className).toContain("light")
+    expect(document.documentElement.classList.contains("light")).toBe(true)
   })
 })

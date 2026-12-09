@@ -52,6 +52,7 @@ export const pl = {
       interface: "Interfejs",
       editing: "Edycja",
       colorsEffects: "Kolory i efekty",
+      glass: "Szkło",
       typography: "Typografia",
       updates: "Aktualizacje",
       commandLine: "Wiersz poleceń",
@@ -596,6 +597,10 @@ export const pl = {
       themeImportSkipped: "Pominięto niektóre ustawienia motywu ({{total}}). {{tokens}}",
       themeImportFailed: "Nie udało się odczytać pliku motywu. Sprawdź format .amby-theme.json.",
       themeAuthor: "Autor: {{author}}",
+      glassEffects: "Efekty szkła",
+      glassHint: "Półprzezroczyste powierzchnie przepuszczają tło okna.",
+      glassStyle: "Styl szkła",
+      glassStyles: { liquid: "Płynne szkło", frosted: "Matowe", clear: "Przezroczyste" },
       themeEditor: {
         rowLabel: "Edytor motywów",
         rowHint:
@@ -3369,7 +3374,6 @@ export const pl = {
   },
   vaultPicker: {
     actions: "Działania obszaru roboczego",
-    loading: "Otwieranie sejfu…",
     workspaceLabel: "Obszar roboczy",
     vaults: "Sejfy",
     noVaults: "Brak zapisanych sejfów",

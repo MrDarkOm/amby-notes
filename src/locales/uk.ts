@@ -52,6 +52,7 @@ export const uk = {
       interface: "Інтерфейс",
       editing: "Редагування",
       colorsEffects: "Кольори та ефекти",
+      glass: "Скло",
       typography: "Типографіка",
       updates: "Оновлення",
       commandLine: "Командний рядок",
@@ -592,6 +593,10 @@ export const uk = {
       themeImportSkipped: "Деякі налаштування теми пропущено ({{total}}). {{tokens}}",
       themeImportFailed: "Не вдалося прочитати файл теми. Перевірте формат .amby-theme.json.",
       themeAuthor: "Автор: {{author}}",
+      glassEffects: "Ефект скла",
+      glassHint: "Напівпрозорі поверхні пропускають тло вікна.",
+      glassStyle: "Вигляд скла",
+      glassStyles: { liquid: "Рідке скло", frosted: "Матове", clear: "Прозоре" },
       themeEditor: {
         rowLabel: "Редактор тем",
         rowHint:
@@ -3358,7 +3363,6 @@ export const uk = {
   },
   vaultPicker: {
     actions: "Дії робочого простору",
-    loading: "Відкриваємо ваше сховище…",
     workspaceLabel: "Робочий простір",
     vaults: "Сховища",
     noVaults: "Збережених сховищ немає",

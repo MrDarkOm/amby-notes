@@ -30,20 +30,7 @@ function valueOf(block: string, token: string): string | null {
   return found ? found[1].trim() : null
 }
 
-function channel(hex: string): number[] {
-  const full = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join("") : hex.slice(1)
-  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255)
-}
-function luminance(hex: string): number {
-  const [r, g, b] = channel(hex).map((v) =>
-    v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
-  )
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return (hi + 0.05) / (lo + 0.05)
-}
+const BASES = LEVELS.map((level) => `--color-${level}`)
 
 describe.each([
   ["the light theme", lightCss, "@theme"],
@@ -51,21 +38,26 @@ describe.each([
 ])("notice tokens in %s", (_name, source, selector) => {
   const block = declarationsOf(source, selector)
 
-  it.each(V2_TOKENS)("defines %s", (token) => {
-    expect(valueOf(block, token)).not.toBeNull()
+  it.each(BASES)("defines the base colour %s", (token) => {
+    expect(valueOf(block, token)).toMatch(/^oklch\(/u)
   })
 
-  it.each(LEVELS)("keeps the text of %s readable on its background", (level) => {
-    const bg = valueOf(block, `--color-${level}-soft`)
-    const fg = valueOf(block, `--color-${level}-fg`)
-    expect(bg).toMatch(/^#[0-9a-f]{6}$/iu)
-    expect(fg).toMatch(/^#[0-9a-f]{6}$/iu)
-    expect(contrast(bg!, fg!)).toBeGreaterThanOrEqual(4.5)
+  it("gives every level its own base colour", () => {
+    const bases = BASES.map((token) => valueOf(block, token))
+    expect(new Set(bases).size).toBe(LEVELS.length)
   })
+})
 
-  it("gives every level its own colour", () => {
-    const fgs = LEVELS.map((level) => valueOf(block, `--color-${level}-fg`))
-    expect(new Set(fgs).size).toBe(LEVELS.length)
+describe("notice tokens derived from the base colours", () => {
+  // The soft, text and line colours are mixed from the base once for both themes, so a theme that
+  // changes a base colour changes the whole level (palette contrast is checked by design:audit).
+  const block = declarationsOf(lightCss, "@theme")
+
+  it.each(V2_TOKENS)("computes %s from its level", (token) => {
+    const level = LEVELS.find((name) => token.startsWith(`--color-${name}-`))!
+    expect(valueOf(block, token)).toMatch(
+      new RegExp(`^color-mix\\(in okl(?:ch|ab), var\\(--color-${level}\\)`, "u"),
+    )
   })
 })
 

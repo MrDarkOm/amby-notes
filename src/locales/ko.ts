@@ -53,6 +53,7 @@ export const ko = {
       interface: "인터페이스",
       editing: "편집",
       colorsEffects: "색상 및 효과",
+      glass: "유리",
       typography: "타이포그래피",
       updates: "업데이트",
       commandLine: "명령줄",
@@ -583,6 +584,10 @@ export const ko = {
       themeImportSkipped: "일부 테마 설정을 건너뛰었습니다({{total}}개). {{tokens}}",
       themeImportFailed: "테마 파일을 읽을 수 없습니다. .amby-theme.json 형식을 확인하세요.",
       themeAuthor: "제작: {{author}}",
+      glassEffects: "유리 효과",
+      glassHint: "반투명 표면으로 창 배경이 비쳐 보입니다.",
+      glassStyle: "유리 스타일",
+      glassStyles: { liquid: "리퀴드 글라스", frosted: "불투명 유리", clear: "투명" },
       themeEditor: {
         rowLabel: "테마 편집기",
         rowHint:
@@ -3295,7 +3300,6 @@ export const ko = {
   },
   vaultPicker: {
     actions: "작업 공간 작업",
-    loading: "보관함을 여는 중…",
     workspaceLabel: "작업 공간",
     vaults: "보관함",
     noVaults: "저장된 보관함이 없습니다",

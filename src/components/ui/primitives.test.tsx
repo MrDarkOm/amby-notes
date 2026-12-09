@@ -22,7 +22,7 @@ afterEach(cleanup)
 it.each([
   ["ghost", "hover:bg-surface-hover"],
   ["toolbar", "text-fg-muted"],
-  ["danger", "text-danger"],
+  ["danger", "text-danger-fg"],
   ["link", "hover:underline"],
   ["row", "justify-start"],
 ] as const)("styles the %s button variant", (variant, className) => {

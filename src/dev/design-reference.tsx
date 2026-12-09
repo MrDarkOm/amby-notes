@@ -5,15 +5,13 @@
  * not part of the production bundle. It is a checking tool, not a product screen, so its text is English.
  */
 import * as React from "react"
-import { applyThemeTokensToElement } from "@/components/workspace/theme-application"
-import { DEFAULT_PREFS } from "@/components/workspace/app-config"
 import { Button } from "@/components/ui/button"
 import { isTauri } from "@/lib/storage"
 import { BUILTIN_THEMES, type BuiltinTheme } from "@/lib/themes"
 import { TOKEN_REGISTRY, type TokenSpec } from "@/themes/tokens"
 import { userColorStyle } from "@/themes/user-color-style"
 import { ComponentShowcase } from "./design-reference-components"
-import { useThemeValues } from "./use-theme-values"
+import { applyReferenceTheme, preserveReferenceTheme, useThemeValues } from "./use-theme-values"
 import { DESIGN_REFERENCE_RETURN_KEY } from "./design-reference-return"
 
 const CONCRETE_THEMES = BUILTIN_THEMES.filter((theme) => theme.mode !== "system")
@@ -143,24 +141,17 @@ export default function DesignReference() {
   const [themeId, setThemeId] = React.useState(CONCRETE_THEMES[0].id)
   const theme = CONCRETE_THEMES.find((item) => item.id === themeId) ?? CONCRETE_THEMES[0]
   const values = useThemeValues(CONCRETE_THEMES)
-  const pageRef = React.useRef<HTMLDivElement>(null)
 
-  // The reference owns the page: nothing of the app's own theme may leak into the probes.
-  React.useLayoutEffect(() => {
-    document.documentElement.classList.remove("dark", "light")
-    document.documentElement.removeAttribute("style")
-  }, [])
+  React.useLayoutEffect(() => preserveReferenceTheme(document.documentElement), [])
 
   React.useLayoutEffect(() => {
-    const page = pageRef.current
-    if (page) applyThemeTokensToElement(page.style, theme, { accent: DEFAULT_PREFS.accent })
+    applyReferenceTheme(document.documentElement, theme)
   }, [theme])
 
   return (
     <div
-      ref={pageRef}
       // The app shell turns off page scrolling, so the reference scrolls inside its own viewport.
-      className={`${theme.mode === "dark" ? "dark" : "light"} h-dvh overflow-y-auto bg-surface text-fg`}
+      className="h-dvh overflow-y-auto bg-surface text-fg"
     >
       <header
         // In the desktop window the header sits under the native title bar: clear the window

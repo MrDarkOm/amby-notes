@@ -8,13 +8,50 @@ User-data inline style helper: [user-color-style.ts](../src/themes/user-color-st
 
 ## 1. Architecture and Token Tiers
 
+The standard palette uses OKLCH for its light and dark base colours. In dark mode the
+surface lightness increases from sunken inputs through the workspace and docked panels,
+editor, raised cards and floating overlays. Status fills keep their own hue. Their text,
+soft fills and lines derive from each fill at runtime. Accent text and text on an accent
+fill have independent contrast roles.
+
+Every theme follows the island rule: `--color-panel-bg` equals `--color-editor-bg`, so the left
+panel, the editor and the right panel are one colour. In light themes the outer frame
+(`--color-surface`) is darker than the panels; in dark themes it is lighter. `--color-surface-overlay`
+(menus, dialogs, slash menu) is the lightest layer in both modes.
+
+Glass (Settings, Appearance, Glass) is a switch, `glassEffects` (`data-glass-effects` on the root), and a
+style, `glassStyle` (`data-glass-style`: `liquid` default, `frosted`, `clear`). Every per-style number is a
+custom property in [tokens/glass.css](../src/themes/tokens/glass.css); one rule set reads them, so a style
+is never a copy of a rule.
+
+| Variable              | liquid                  | frosted                 | clear                  |
+| --------------------- | ----------------------- | ----------------------- | ---------------------- |
+| `--glass-frame-mix`   | 0%                      | 12%                     | 0%                     |
+| `--glass-panel-mix`   | 45%                     | 60%                     | 30%                    |
+| `--glass-overlay-mix` | 78% light / 75% dark    | 80% / 78%               | 65%                    |
+| `--glass-filter`      | blur 12px, saturate 1.8 | blur 30px, saturate 1.1 | blur 8px, saturate 1.1 |
+| `--glass-edge`        | white 70% / 22%         | white 40% / 10%         | white 30% / 10%        |
+| `--glass-ring`        | white 30% / 7%          | none                    | none                   |
+| macOS material        | HudWindow               | HudWindow               | HudWindow              |
+| Windows 11 material   | Acrylic                 | Mica                    | Acrylic                |
+
+Level 2 (CSS) turns `--color-surface-overlay` (and the menu and sidebar-rail tokens that follow it)
+translucent below `<body>`, so every floating layer (dialogs, popovers, menus, selects, tooltips, toasts,
+the find bar, the overlay sidebar) is glass without per-component rules; `backdrop-filter`, the top-edge
+highlight and the inner ring come from `--glass-filter`, `--glass-edge` and `--glass-ring`. The editor is
+never blurred. Level 1 (native window material, `data-native-glass`) is applied by `use-window-glass.ts`
+to the main and the standalone settings window on macOS and Windows 11 only: the body paints
+`--glass-frame-mix` of the frame colour, and inside `#root` the panel, raised and sunken colours are mixed
+down to `--glass-panel-mix`. Linux keeps an opaque window and CSS glass only. The default is on in the
+native macOS and Windows app and off elsewhere.
+
 Tailwind CSS 4 turns every `@theme` custom property into both a CSS custom property and its utility classes (`--color-surface-raised` → `bg-surface-raised`, `text-surface-raised`, `border-surface-raised`). Amby uses Tailwind's namespaces directly as the design-token names so one vocabulary serves CSS, JSX utilities, portable themes, and plugins.
 
 Core rules (plan §3):
 
 - **Plain `@theme`, never `@theme inline`.** Utilities compile to `var(--color-…)` so dark mode (`.dark`), accent selection (`[data-accent=…]`), and portable themes (inline properties on `<html>`) repaint at runtime without rebuilding CSS.
 - **Namespace resets enforce the scale at build time.** Before declaring Amby's tokens, `@theme` resets `--color-*: initial;`, `--font-*: initial;`, `--text-*: initial;`, `--radius-*: initial;`, `--shadow-*: initial;`, `--ease-*: initial;`, and `--animate-*: initial;`. Default Tailwind palette utilities (`bg-red-500`, `text-white`, `bg-slate-200`) then generate no CSS and fail the unknown-utility guard (§8).
-- **Three tiers, each referencing only the tier below:**
+- **Three tiers and runtime layout variables:**
   1. **Primitives (`--palette-*`).** Raw light and dark neutral, accent, and status scales in `src/themes/tokens/palette.css`. The palette namespace has no utility classes. Fixed black and white also serve as neutral endpoints for tints, bevels, and platform chrome. Their `@theme static` block lets Tailwind resolve them when compiling fallbacks for older WebViews.
   2. **Semantic tokens (in `@theme`).** Role-named tokens in `tokens/color.css`, `tokens/type.css`, `tokens/space.css`, `tokens/elevation.css`, and `tokens/motion.css`. Portable themes repaint the whole app primarily through this tier.
   3. **Component tokens (in `@theme` or `:root`/`.dark`).** Scoped visual refinements (`--color-editor-*`, `--color-code-*`, `--color-pre-*`, `--color-table-*`, `--color-tag-*`, `--color-wikilink-*`, `--color-menu-*`, `--color-panel-*`, `--color-scrollbar-*`). Use semantic defaults where a component follows the theme. Component palettes can carry independent defaults where the original appearance depends on a specific colour.
@@ -302,7 +339,13 @@ Implemented in Stage 3B (extending `src/lib/theme-boundary.test.ts` and adding a
 
 ### Component defaults and motion
 
-[Component colours](../src/themes/tokens/component-color.css) give light and dark the same original values for callout tints, editor menus, database selection, graph node kinds, diagnostics, the help scrim, the sky icon contrast override and activity-bar drop targets. The host `@theme static` block gives Tailwind the defaults needed to preserve opacity in its older-WebView fallbacks. Portable themes can override these colours through the registry. The macOS settings traffic lights and Windows close hover keep their platform colours. The Markdown marker table uses the existing marker and highlight tokens, and light icon contrast reuses the marker values where they match.
+The [shared stylesheet](../packages/plugin-api/theme.css) keeps public component colour names as aliases
+or mixes of semantic roles so existing utilities and portable overrides still resolve. The note,
+docked panels and floating menus consume the editor, workspace and overlay surfaces respectively.
+The [host component colours](../src/themes/tokens/component-color.css) retain existing Markdown,
+callout, icon and platform colours, with dynamic roles for diagnostics and interaction states.
+The host `@theme static` block supplies Tailwind's translucent fallback generator for fixed colours.
+The editor offers 18 primary colour controls. Existing component overrides still load and round-trip.
 
 [Component elevation](../src/themes/tokens/elevation.css) holds the database frozen edge and peek, activity rail bevel and drop target, wiki-link bevel and image-resizer shadows. The pressed activity button has a dark-mode override. Tints over transparency use `color-mix(in oklab, var(--token) N%, transparent)`. Existing mixes between opaque colours keep their sRGB interpolation.
 

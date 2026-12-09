@@ -383,6 +383,7 @@ export function WorkspaceNormalLayout({
                 ? ({ "--amby-edge-join": leftEdgeJoin } as MotionStyle)
                 : undefined
             }
+            data-glass-frame=""
             className={cn(
               "amby-workspace-stage relative z-10 flex flex-1 gap-0 overflow-hidden bg-surface",
               !leftDockPinned && "pl-2",

@@ -108,7 +108,7 @@ export function WelcomeWizard() {
   const familyDef = BUILTIN_THEME_FAMILIES.find((item) => item.id === family)
 
   return (
-    <div className="flex h-screen flex-col bg-surface">
+    <div data-glass-frame="" className="flex h-screen flex-col bg-surface">
       <EmptyStateHeader />
       <div className="amby-startup-content">
         <main aria-labelledby="welcome-step-title" className="amby-startup-panel gap-4">

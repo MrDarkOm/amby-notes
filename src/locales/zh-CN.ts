@@ -49,6 +49,7 @@ export const zhCN = {
       interface: "界面",
       editing: "编辑",
       colorsEffects: "颜色与效果",
+      glass: "玻璃",
       typography: "字体排印",
       updates: "更新",
       commandLine: "命令行",
@@ -551,6 +552,10 @@ export const zhCN = {
       themeImportSkipped: "已跳过部分主题设置（{{total}} 项）。{{tokens}}",
       themeImportFailed: "无法读取主题文件。请检查 .amby-theme.json 的格式。",
       themeAuthor: "作者：{{author}}",
+      glassEffects: "玻璃效果",
+      glassHint: "半透明表面让窗口背景透出来。",
+      glassStyle: "玻璃样式",
+      glassStyles: { liquid: "液态玻璃", frosted: "磨砂", clear: "透明" },
       themeEditor: {
         rowLabel: "主题编辑器",
         rowHint: "创建主题，或修改颜色、字体、圆角和插件样式。内置主题会被复制，不会被改动。",
@@ -3173,7 +3178,6 @@ export const zhCN = {
   },
   vaultPicker: {
     actions: "工作区操作",
-    loading: "正在打开你的库…",
     workspaceLabel: "工作区",
     vaults: "库",
     noVaults: "没有已保存的库",

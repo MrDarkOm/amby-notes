@@ -6,20 +6,11 @@
 import type { PluginTokenDeclaration } from "../lib/modules/types.ts"
 import type { ThemeDefinitionV2 } from "./theme-definition.ts"
 import { validateThemeValue } from "./theme-values.ts"
-import { THEMABLE_TOKENS, type TokenSpec } from "./tokens.ts"
+import { THEMABLE_TOKENS, THEME_EDITOR_COLOR_TOKENS, type TokenSpec } from "./tokens.ts"
 
 export type EditorCategoryId = "color" | "type" | "shape" | "elevation" | "plugins"
 export type EditorGroupId =
-  | "surfaces"
-  | "text"
-  | "lines"
-  | "accent"
-  | "status"
-  | "component"
-  | "fonts"
-  | "radii"
-  | "shadows"
-  | "plugin"
+  "surfaces" | "text" | "lines" | "accent" | "status" | "fonts" | "radii" | "shadows" | "plugin"
 
 export type EditorTokenKind = "color" | "length" | "shadow" | "font-family"
 
@@ -44,10 +35,9 @@ export interface EditorCategory {
   groups: EditorGroup[]
 }
 
-const COLOR_GROUPS: EditorGroupId[] = ["surfaces", "text", "lines", "accent", "status", "component"]
+const COLOR_GROUPS: EditorGroupId[] = ["surfaces", "text", "lines", "accent", "status"]
 
 function colorGroup(spec: TokenSpec): EditorGroupId {
-  if (spec.tier === "component") return "component"
   const name = spec.name
   if (
     /^--color-(?:danger|decision|warning|info|success)/u.test(name) ||
@@ -70,7 +60,7 @@ function editorKind(spec: TokenSpec): EditorTokenKind | null {
     : null
 }
 
-/** Build the editor's categories from the registry (themable tokens only) and the active plugins. */
+/** Build the editor categories from primary host controls and declared plugin tokens. */
 export function buildEditorCategories(
   pluginTokens: ReadonlyMap<string, Readonly<Record<string, PluginTokenDeclaration>>>,
 ): EditorCategory[] {
@@ -83,6 +73,7 @@ export function buildEditorCategories(
     if (!kind) continue
     const base = { name: spec.name, kind, description: spec.description }
     if (kind === "color") {
+      if (!THEME_EDITOR_COLOR_TOKENS.has(spec.name)) continue
       const groupId = colorGroup(spec)
       colors.get(groupId)!.push({ ...base, groupId })
     } else if (kind === "font-family") fonts.push({ ...base, groupId: "fonts" })

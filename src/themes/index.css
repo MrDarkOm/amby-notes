@@ -12,6 +12,7 @@
 @import "./tokens/space.css";
 @import "./tokens/elevation.css";
 @import "./tokens/motion.css";
+@import "./tokens/glass.css";
 
 /* Base */
 @import "./base/reset.css";

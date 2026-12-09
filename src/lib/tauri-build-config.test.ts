@@ -9,14 +9,15 @@ import { DEFAULT_PREFS } from "@/components/workspace/app-config"
 import { COMPACT_WINDOW_SIZE } from "@/components/workspace/windows/compact-window"
 
 describe("platform main window configuration", () => {
-  it.each([windowsConfig, linuxConfig])(
-    "preserves the main window when replacing the window list",
-    (config) => {
-      const [{ dataDirectory: _dataDirectory, ...baseWindow }] = mainConfig.app.windows
-      expect(config.app.windows).toEqual([baseWindow])
-      expect(config.app.windows[0]).not.toHaveProperty("dataDirectory")
-    },
-  )
+  it.each([
+    [windowsConfig, { transparent: true }],
+    [linuxConfig, {}],
+  ])("preserves the main window when replacing the window list", (config, platformOnly) => {
+    const [{ dataDirectory: _dataDirectory, ...baseWindow }] = mainConfig.app.windows
+    // Only Windows needs a transparent window, so the glass effect can show the Mica material.
+    expect(config.app.windows).toEqual([{ ...baseWindow, ...platformOnly }])
+    expect(config.app.windows[0]).not.toHaveProperty("dataDirectory")
+  })
 
   it.each([
     ["base", mainConfig],

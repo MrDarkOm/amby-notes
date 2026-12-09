@@ -541,7 +541,7 @@ export function DocumentEditor({
   )
   if (!document) {
     return (
-      <div className="flex h-full flex-1 flex-col bg-surface">
+      <div data-glass-frame="" className="flex h-full flex-1 flex-col bg-surface">
         {/* A tab with no file needs no back/forward or menu; focus mode keeps it for its tabs. */}
         {isFocusMode ? headerElement : null}
         <EmptyTab

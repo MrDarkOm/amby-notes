@@ -19,6 +19,7 @@ import {
   WORKSPACES_SCHEMA_VERSION,
   SETTINGS_SAVE_ERROR_EVENT,
   normalizeAppPreferences,
+  defaultGlassEffects,
   systemLanguage,
   DEFAULT_PREFS,
 } from "./app-config"
@@ -1066,5 +1067,32 @@ describe("installed theme migration", () => {
     await saveSettingsPatch({ prefs: DEFAULT_PREFS })
     expect((await loadSettings()).themeLibrary).toEqual({ version: 2, themes: [] })
     expect([...store.keys()].some((name) => name.includes(".corrupt-"))).toBe(false)
+  })
+})
+
+describe("glass effects preference", () => {
+  it("defaults on for the native macOS and Windows app and off elsewhere", () => {
+    const mac = { native: true, platform: "MacIntel", userAgent: "" }
+    const windows = { native: true, platform: "Win32", userAgent: "Windows NT 10.0" }
+    const linux = { native: true, platform: "Linux x86_64", userAgent: "X11; Linux" }
+    expect(defaultGlassEffects(mac)).toBe(true)
+    expect(defaultGlassEffects(windows)).toBe(true)
+    expect(defaultGlassEffects(linux)).toBe(false)
+    expect(defaultGlassEffects({ ...mac, native: false })).toBe(false)
+  })
+
+  it("keeps a stored choice and falls back to the platform default for old files", () => {
+    expect(normalizeAppPreferences({ glassEffects: false }).glassEffects).toBe(false)
+    expect(normalizeAppPreferences({ glassEffects: true }).glassEffects).toBe(true)
+    expect(normalizeAppPreferences({}).glassEffects).toBe(defaultGlassEffects())
+  })
+
+  it("keeps a known glass style and falls back to liquid for missing or unknown values", () => {
+    expect(DEFAULT_PREFS.glassStyle).toBe("liquid")
+    expect(normalizeAppPreferences({ glassStyle: "frosted" }).glassStyle).toBe("frosted")
+    expect(normalizeAppPreferences({ glassStyle: "clear" }).glassStyle).toBe("clear")
+    expect(normalizeAppPreferences({}).glassStyle).toBe("liquid")
+    expect(normalizeAppPreferences({ glassStyle: "neon" }).glassStyle).toBe("liquid")
+    expect(normalizeAppPreferences({ glassStyle: 3 }).glassStyle).toBe("liquid")
   })
 })
