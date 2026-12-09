@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "id": "amby.creative",
+  "name": "Creative Studio",
+  "version": "0.1.10",
+  "publisher": "Amby",
+  "kind": "official",
+  "apiVersion": 1,
+  "minAppVersion": "0.1.10-beta.2",
+  "entry": "index.js",
+  "style": "styles.css",
+  "permissions": [
+    "ui-action",
+    "ui-panel",
+    "read-databases",
+    "write-databases",
+    "vault.read",
+    "vault.write"
+  ],
+  "contributions": {
+    "commands": ["creative"],
+    "panels": ["creativeTree"],
+    "settings": true
+  },
+  "data": {
+    "namespace": ".amby/modules/amby.creative",
+    "uninstallPolicy": "preserve"
+  },
+  "checksums": {
+    "index.js": "630c424763941a42a50d0da96e952ac7962a0fd26c2236066d914f67909d8f6b",
+    "styles.css": "cbdfa5eee0916270df3ff864aff26a1bcebee7eb21deacf569145ae35fd70c8d"
+  },
+  "signature": {
+    "keyId": "amby-official-2026-11",
+    "sig": "ed25519:a92b7c98c70201a5242f3d1c26dca2e62d4c77099f42b06e2009b0f6ce9876838a328dec3a16fe71d747794ded1767e7d69208479c0b6c7daa3c43c85677860f"
+  }
+}

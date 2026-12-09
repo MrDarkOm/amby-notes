@@ -2126,6 +2126,7 @@ export type ModuleManifest = {
 	maxAppVersion: string | null,
 	entry: string,
 	style?: string | null,
+	tokens?: { [key in string]: PluginTokenDeclaration },
 	permissions: string[],
 	checksums: { [key in string]: string },
 	signature: ModuleSignature,
@@ -2442,6 +2443,15 @@ export type PluginRepoManifest = {
 	description: string,
 	authorUrl?: string | null,
 };
+
+export type PluginTokenDeclaration = {
+	dark: string,
+	description?: string,
+	kind: PluginTokenKind,
+	light: string,
+};
+
+export type PluginTokenKind = "color" | "length" | "shadow" | "font-family";
 
 /**  The recovery code of a prepared account and the groups the person has to type back. */
 export type PreparedAccountView = {

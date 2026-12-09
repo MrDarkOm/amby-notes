@@ -8,6 +8,9 @@ use std::path::{Path, PathBuf};
 use crate::app_data;
 use crate::frontmatter;
 
+mod plugin_tokens;
+use plugin_tokens::{deserialize_tokens, validate_plugin_tokens, PluginTokenDeclarations};
+
 // Serialize lifecycle operations so two windows cannot lose version history.
 static PACKAGE_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 use crate::paths;
@@ -120,6 +123,13 @@ pub struct ModuleManifest {
     pub entry: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_tokens",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[specta(type = PluginTokenDeclarations)]
+    pub tokens: Option<PluginTokenDeclarations>,
     pub permissions: Vec<String>,
     pub checksums: BTreeMap<String, String>,
     pub signature: ModuleSignature,
@@ -543,6 +553,7 @@ fn validate_manifest_fields(manifest: &ModuleManifest) -> Result<(), String> {
             return Err("Manifest style cannot be manifest.json".to_string());
         }
     }
+    validate_plugin_tokens(manifest.tokens.as_ref())?;
     if manifest.checksums.is_empty() {
         return Err("Manifest must contain file checksums".to_string());
     }
@@ -681,6 +692,8 @@ pub fn canonical_manifest_bytes(manifest: &ModuleManifest) -> Result<Vec<u8>, St
         publisher: &'a str,
         #[serde(skip_serializing_if = "Option::is_none")]
         style: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        tokens: Option<&'a PluginTokenDeclarations>,
         version: &'a str,
     }
 
@@ -697,6 +710,7 @@ pub fn canonical_manifest_bytes(manifest: &ModuleManifest) -> Result<Vec<u8>, St
         permissions: &manifest.permissions,
         publisher: &manifest.publisher,
         style: manifest.style.as_deref(),
+        tokens: manifest.tokens.as_ref(),
         version: &manifest.version,
     };
 
@@ -2045,6 +2059,8 @@ struct CommunityManifestJson {
     max_app_version: Option<String>,
     #[serde(default, rename = "apiVersion")]
     api_version: Option<u32>,
+    #[serde(default, deserialize_with = "deserialize_tokens")]
+    tokens: Option<PluginTokenDeclarations>,
     author: String,
     description: String,
     #[serde(default, rename = "authorUrl")]
@@ -2210,6 +2226,9 @@ fn build_community_package_from_obsidian_files(
         app_version,
     )?;
 
+    validate_plugin_tokens(raw_manifest.tokens.as_ref())
+        .map_err(|error| PluginPackageError::new("INVALID_PACKAGE", error))?;
+
     let mut files = BTreeMap::new();
     let mut checksums = BTreeMap::new();
     checksums.insert("main.js".to_string(), compute_sha256(main_js.as_bytes()));
@@ -2235,6 +2254,7 @@ fn build_community_package_from_obsidian_files(
         max_app_version: raw_manifest.max_app_version,
         entry: "main.js".to_string(),
         style: style_field,
+        tokens: raw_manifest.tokens,
         permissions: Vec::new(),
         checksums,
         signature: ModuleSignature {
@@ -2288,6 +2308,8 @@ struct LooseAmbyPkgManifest {
     entry: String,
     #[serde(default)]
     style: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_tokens")]
+    tokens: Option<PluginTokenDeclarations>,
     #[serde(default)]
     permissions: Vec<String>,
     #[serde(default)]
@@ -2346,6 +2368,7 @@ fn parse_amby_pkg_for_community_or_official(
                 max_app_version: parsed.manifest.max_app_version.clone(),
                 entry: parsed.manifest.entry.clone(),
                 style: parsed.manifest.style.clone(),
+                tokens: parsed.manifest.tokens.clone(),
                 permissions: parsed.manifest.permissions.clone(),
                 checksums: parsed.manifest.checksums.clone(),
                 signature: ModuleSignature {
@@ -2501,6 +2524,9 @@ fn normalize_community_manifest(
         }
     }
 
+    validate_plugin_tokens(raw.tokens.as_ref())
+        .map_err(|error| PluginPackageError::new("INVALID_PACKAGE", error))?;
+
     Ok(ModuleManifest {
         format_version: 1,
         id: raw.id,
@@ -2513,6 +2539,7 @@ fn normalize_community_manifest(
         max_app_version: raw.max_app_version,
         entry: raw.entry,
         style: raw.style,
+        tokens: raw.tokens,
         permissions: Vec::new(),
         checksums: BTreeMap::new(),
         signature: ModuleSignature {
@@ -3120,6 +3147,7 @@ mod tests {
             max_app_version: None,
             entry: "lib/index.js".into(),
             style: None,
+            tokens: None,
             permissions: vec![],
             checksums: files
                 .iter()
@@ -3825,6 +3853,7 @@ mod tests {
                     max_app_version: max_ver.map(str::to_string),
                     entry: "index.js".into(),
                     style: style.map(|_| "style.css".to_string()),
+                    tokens: None,
                     permissions: vec!["vault.read".into(), "vault.write".into()],
                     checksums,
                     signature: ModuleSignature {
@@ -4009,6 +4038,7 @@ mod tests {
                 max_app_version: Some(app_version.clone()),
                 entry: "index.js".into(),
                 style: None,
+                tokens: None,
                 permissions: vec!["vault.read".into()],
                 checksums,
                 signature: ModuleSignature {
@@ -4271,6 +4301,7 @@ mod tests {
                 max_app_version: max_ver.map(str::to_string),
                 entry: "index.js".into(),
                 style: None,
+                tokens: None,
                 permissions: vec!["vault.read".into()],
                 checksums,
                 signature: ModuleSignature {
@@ -4347,6 +4378,50 @@ mod tests {
         assert!(
             validate_manifest_compatibility_for_app(&root.0, &pre_manifest, "0.1.10-beta.0")
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn pre_stage_five_workshop_signature_still_verifies() {
+        let manifest: ModuleManifest = serde_json::from_str(include_str!(
+            "../../tests/fixtures/legacy-signed-workshop-manifest.json"
+        ))
+        .unwrap();
+        assert!(verify_manifest_signature_with(
+            &manifest,
+            OFFICIAL_ED25519_KEY_ID,
+            OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+        )
+        .unwrap());
+        assert!(
+            !String::from_utf8(canonical_manifest_bytes(&manifest).unwrap())
+                .unwrap()
+                .contains("\"tokens\"")
+        );
+    }
+
+    #[test]
+    fn plugin_tokens_are_validated_and_signed() {
+        let signer = TestSigner::new();
+        let mut manifest = signer.official_manifest("test-key");
+        let tokens = serde_json::from_str(r##"{
+            "radius": {"kind":"length","light":"var(--radius-md)","dark":"25%"},
+            "card": {"kind":"color","light":"var(--color-surface-raised)","dark":"#023","description":"Card"},
+            "elevation": {"kind":"shadow","light":"var(--shadow-md)","dark":"inset 0 1px 2px rgb(0 0 0 / 40%)"},
+            "type": {"kind":"font-family","light":"var(--font-sans)","dark":"\"Iowan Old Style\", serif"}
+        }"##).unwrap();
+        manifest.tokens = Some(tokens);
+        validate_manifest_fields(&manifest).unwrap();
+        let bytes = canonical_manifest_bytes(&manifest).unwrap();
+        let serialized = String::from_utf8(bytes.clone()).unwrap();
+        assert!(serialized.contains(r##""tokens":{"card":{"dark":"#023","description":"Card","kind":"color","light":"var(--color-surface-raised)"}"##));
+        manifest.signature.sig = signer.sign(&bytes);
+        assert!(verify_manifest_signature_with(&manifest, "test-key", &signer.public_hex).unwrap());
+        let card = manifest.tokens.as_mut().unwrap().get_mut("card").unwrap();
+        card.dark = "red; background: url(https://example.test)".into();
+        assert!(validate_manifest_fields(&manifest).is_err());
+        assert!(
+            !verify_manifest_signature_with(&manifest, "test-key", &signer.public_hex).unwrap()
         );
     }
 
@@ -4487,9 +4562,20 @@ mod tests {
                 "apiVersion": 1,
                 "author": "Community Dev",
                 "description": "Demo plugin",
-                "authorUrl": "https://example.com"
+                "authorUrl": "https://example.com",
+                "tokens": {{"card-bg": {{"kind":"color","light":"red","dark":"var(--color-surface-raised)"}}}}
             }}"#
         );
+        let github = build_community_package_from_obsidian_files(
+            &manifest_json.replace("\"light\":\"red\"", "\"light\":\"1px\""),
+            "export default {};".into(),
+            None,
+            "github:owner/hello".into(),
+            app_ver,
+            Some("1.0.0"),
+        )
+        .unwrap_err();
+        assert_eq!(github.code, "INVALID_PACKAGE");
         let zip_bytes = build_zip(&[
             ZipEntrySpec::deflated("hello-plugin/manifest.json", manifest_json.as_bytes()),
             ZipEntrySpec::deflated(
@@ -4538,6 +4624,7 @@ mod tests {
         let bundle = read_community_module_at(&root.0, "example.hello", true).unwrap();
         assert_eq!(bundle.trust, "community");
         assert_eq!(bundle.source.as_deref(), Some("zip"));
+        assert_eq!(bundle.manifest.tokens.unwrap()["card-bg"].light, "red");
         assert!(bundle.entry_source.contains("example.hello"));
         assert_eq!(
             bundle.style_source.as_deref(),
@@ -4581,6 +4668,10 @@ mod tests {
             max_app_version: None,
             entry: "index.js".into(),
             style: None,
+            tokens: serde_json::from_str(
+                r#"{"card":{"kind":"color","light":"red","dark":"blue"}}"#,
+            )
+            .unwrap(),
             permissions: vec!["vault.read".into()],
             checksums,
             signature: ModuleSignature {
@@ -4645,6 +4736,18 @@ mod tests {
         .unwrap();
         assert_eq!(parsed_comm.trust, "community");
         assert_eq!(parsed_comm.source, "amby-pkg");
+        assert_eq!(parsed_comm.manifest.tokens.unwrap()["card"].dark, "blue");
+        let mut bad_pkg: serde_json::Value = serde_json::from_slice(&comm_pkg).unwrap();
+        bad_pkg["manifest"]["tokens"]["card"]["dark"] = serde_json::json!("3px");
+        let invalid = parse_local_plugin_package_bytes(
+            "my-plugin.amby-pkg",
+            &serde_json::to_vec(&bad_pkg).unwrap(),
+            app_ver,
+            OFFICIAL_ED25519_KEY_ID,
+            OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+        )
+        .unwrap_err();
+        assert_eq!(invalid.code, "INVALID_PACKAGE");
     }
 
     #[test]
