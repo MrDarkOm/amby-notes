@@ -24,3 +24,5 @@
 - Portable themes now use format 2 with registry-validated colours, radii, font stacks, shadows, and plugin overrides. Installed themes migrate once with a settings backup. Amby 0.1.9 can still read the original theme library, and format-1 files still import.
 - Theme migration and import warn about unusable overrides while recording planned token merges and removals in the installed-theme migration outcome.
 - Plugins can declare light and dark design tokens that portable themes override while the plugin is active. Plugin Tailwind utilities are scoped to contributed views and their portals.
+- Shared the menu appearance and added keyboard navigation to wiki-link actions, AI attachments, and AI approval mode. Centered database peek uses the shared dialog backdrop.
+- Expanded the plugin UI kit with themed icon buttons, menus, statuses, layouts, loading states, and form controls. The design audit now guards menu ownership and tracks styled raw buttons and arbitrary font sizes per file.

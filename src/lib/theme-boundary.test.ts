@@ -5,6 +5,8 @@ import { Scanner } from "@tailwindcss/oxide"
 import postcss from "postcss"
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
+import { designRegressions, runAudit } from "../../scripts/design-audit.mjs"
+import designAuditBaseline from "../../scripts/design-audit-baseline.json"
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..")
 const colorLiteral = /(?:#[0-9a-f]{3,8}\b|rgba?\s*\(|hsla?\s*\()/iu
@@ -125,9 +127,6 @@ const ALLOWED_THEME_CSS_COLOR_DECLS = new Set([
   "src/themes/areas/editor-menus.css :: background: rgba(239, 68, 68, 0.12)",
   "src/themes/areas/editor-menus.css :: color: #ef4444",
   "src/themes/areas/editor-menus.css :: color: #fafafa",
-  "src/themes/areas/editor-wikilinks.css :: color: #f87171",
-  "src/themes/areas/editor-wikilinks.css :: background: rgba(239, 68, 68, 0.12)",
-  "src/themes/areas/editor-wikilinks.css :: color: #ef4444",
   "src/themes/areas/help.css :: fill: hsl(224 24% 8% / 0.48)",
   "src/themes/areas/help.css :: box-shadow: 0 6px 24px hsl(224 24% 8% / 0.1)",
   "src/themes/areas/help.css :: box-shadow: 0 24px 80px hsl(224 24% 8% / 0.24)",
@@ -200,6 +199,10 @@ function collectInlineStyleColorViolations(
 
 /** Static palette values, raw inline colours, and unbacked utility names belong out of components. */
 describe("theme boundary", () => {
+  it("keeps menu roles in the shared kit and ratchets styled buttons and arbitrary font sizes by file", () => {
+    expect(designRegressions(runAudit().files, designAuditBaseline.files)).toEqual([])
+  })
+
   it("keeps static color literals out of components", () => {
     const failures: string[] = []
     for (const [file, source] of Object.entries(componentSources)) {

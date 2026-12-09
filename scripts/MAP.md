@@ -35,8 +35,9 @@ comments and records both original Git blobs and optimized output hashes. No Pyt
 | CI gates and release automation                                                                                    | [.github/workflows/](../.github/workflows/)                                                                                                                                                                                                           |
 
 The design audit reports counts per TSX file and for the app stylesheet. Use
-`npm run --silent design:audit -- --json` for JSON or add
-`--baseline scripts/design-audit-baseline.json` after the npm argument separator to write the reference.
+`npm run --silent design:audit -- --json` for JSON or use
+`--check` to enforce the per-file ratchets and shared menu-role boundary. Add
+`--baseline scripts/design-audit-baseline.json` after the npm argument separator to lower the reference when counts drop.
 Omitted per-file metrics are zero. The audit counts static utility text and inline style
 properties visible in TSX, and literal colors in CSS declarations.
 

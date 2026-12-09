@@ -1,5 +1,5 @@
 import console from "node:console"
-import { readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import process from "node:process"
 import { resolve } from "node:path"
 import { fileURLToPath, URL } from "node:url"
@@ -14,7 +14,7 @@ const paletteUtility =
 const arbitraryColorUtility =
   /(?:^|:)!?[\w-]+-\[(?:#[\da-f]{3,8}|(?:rgb|hsl)a?\(.+\))\](?:\/(?:[\w.%]+|\[[^\]]+\]))?$/i
 const arbitraryFontUtility =
-  /(?:^|:)!?text-\[(?:\d*\.)?\d+(?:px|rem)\](?:\/(?:[\w.%]+|\[[^\]]+\]))?$/
+  /(?:^|:)!?text-\[(?:\d*\.)?\d+(?:px|rem)\](?:\/(?:[\w.%]+|\[[^\]]+\]))?!?$/
 const zIndexUtility = /(?:^|:)!?(-?z-(?:[\w-]+|\[[^\]]+\]))$/
 const arbitraryZIndexUtility = /^-?z-\[[+-]?\d+\]$/
 const styleColors = new Set([
@@ -35,6 +35,7 @@ function emptyTsxCounts() {
     arbitraryZIndices: 0,
     zIndexValues: [],
     rawButtons: 0,
+    styledRawButtonsOutsideUi: 0,
     sharedButtons: 0,
     menuRolesOutsideUi: 0,
   }
@@ -52,6 +53,37 @@ function countStyleColors(node) {
   }
   if (ts.isParenthesizedExpression(node)) return countStyleColors(node.expression)
   return 0
+}
+
+function jsxAttributeValue(attribute) {
+  return attribute.initializer && ts.isJsxExpression(attribute.initializer)
+    ? attribute.initializer.expression
+    : attribute.initializer
+}
+
+function canBeMenuRole(value) {
+  if (!value) return false
+  if (ts.isStringLiteralLike(value)) return value.text === "menu"
+  if (ts.isConditionalExpression(value)) {
+    return canBeMenuRole(value.whenTrue) || canBeMenuRole(value.whenFalse)
+  }
+  if (
+    ts.isParenthesizedExpression(value) ||
+    ts.isAsExpression(value) ||
+    ts.isSatisfiesExpression(value)
+  ) {
+    return canBeMenuRole(value.expression)
+  }
+  if (ts.isBinaryExpression(value)) {
+    switch (value.operatorToken.kind) {
+      case ts.SyntaxKind.AmpersandAmpersandToken:
+        return canBeMenuRole(value.right)
+      case ts.SyntaxKind.BarBarToken:
+      case ts.SyntaxKind.QuestionQuestionToken:
+        return canBeMenuRole(value.left) || canBeMenuRole(value.right)
+    }
+  }
+  return false
 }
 
 export function auditTsx(source, path = "source.tsx") {
@@ -82,18 +114,33 @@ export function auditTsx(source, path = "source.tsx") {
 
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       if (ts.isIdentifier(node.tagName)) {
-        counts.rawButtons += Number(node.tagName.text === "button")
+        if (node.tagName.text === "button") {
+          counts.rawButtons++
+          if (
+            outsideUi &&
+            node.attributes.properties.some((attribute) => {
+              if (
+                !ts.isJsxAttribute(attribute) ||
+                !ts.isIdentifier(attribute.name) ||
+                attribute.name.text !== "className"
+              ) {
+                return false
+              }
+              const value = jsxAttributeValue(attribute)
+              return value && (!ts.isStringLiteralLike(value) || value.text.trim())
+            })
+          )
+            counts.styledRawButtonsOutsideUi++
+        }
         counts.sharedButtons += Number(node.tagName.text === "Button")
       }
     }
 
     if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && node.initializer) {
-      const value = ts.isJsxExpression(node.initializer)
-        ? node.initializer.expression
-        : node.initializer
+      const value = jsxAttributeValue(node)
       if (value && node.name.text === "style") counts.inlineStyleColors += countStyleColors(value)
-      if (value && outsideUi && node.name.text === "role" && ts.isStringLiteralLike(value)) {
-        counts.menuRolesOutsideUi += Number(value.text === "menu")
+      if (outsideUi && node.name.text === "role" && canBeMenuRole(value)) {
+        counts.menuRolesOutsideUi++
       }
     }
 
@@ -120,7 +167,7 @@ export function auditCss(source) {
   return counts
 }
 
-function runAudit() {
+export function runAudit() {
   const files = {}
   const totals = { ...emptyTsxCounts(), ...auditCss("") }
   const zIndexValues = new Set()
@@ -161,13 +208,42 @@ function runAudit() {
   return { files, totals }
 }
 
+export function designRegressions(files, baseline) {
+  const failures = []
+  for (const [file, counts] of Object.entries(files)) {
+    const limits = {
+      menuRolesOutsideUi: 0,
+      styledRawButtonsOutsideUi: baseline[file]?.styledRawButtonsOutsideUi ?? 0,
+      arbitraryFontSizes: baseline[file]?.arbitraryFontSizes ?? 0,
+    }
+    for (const [metric, limit] of Object.entries(limits)) {
+      if (counts[metric] > limit) failures.push(`${file}: ${metric} ${counts[metric]} > ${limit}`)
+    }
+  }
+  return failures
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({
-    options: { json: { type: "boolean" }, baseline: { type: "string" } },
+    options: {
+      json: { type: "boolean" },
+      baseline: { type: "string" },
+      check: { type: "boolean" },
+    },
   })
   const { files, totals } = runAudit()
   const json = JSON.stringify({ files, totals }, null, 2) + "\n"
-  if (values.baseline) writeFileSync(values.baseline, json)
+  const checkedBaseline = new URL("scripts/design-audit-baseline.json", root)
+  const baselinePath = values.baseline ?? checkedBaseline
+  if (values.check || (values.baseline && existsSync(baselinePath))) {
+    const baseline = JSON.parse(readFileSync(baselinePath, "utf8"))
+    const failures = designRegressions(files, baseline.files)
+    if (failures.length) {
+      console.error(failures.join("\n"))
+      process.exitCode = 1
+    }
+  }
+  if (values.baseline && !process.exitCode) writeFileSync(values.baseline, json)
 
   if (values.json) {
     process.stdout.write(json)
