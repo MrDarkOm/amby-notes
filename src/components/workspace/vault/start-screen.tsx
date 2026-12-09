@@ -1,7 +1,6 @@
 "use client"
 
-import { Loader2 } from "lucide-react"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 import { useTranslation } from "react-i18next"
 import { EmptyStateHeader } from "./empty-state-header"
 import { VaultManager, type VaultManagerProps } from "./vault-manager"
@@ -23,9 +22,7 @@ export function StartScreen({
         <main className="amby-startup-panel">
           {loading ? (
             <div role="status" className="flex items-center gap-2 text-sm text-fg-muted">
-              <MotionSpinner>
-                <Loader2 className="size-4" aria-hidden />
-              </MotionSpinner>
+              <Spinner />
               {t("vaultPicker.loading")}
             </div>
           ) : (

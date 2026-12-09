@@ -37,9 +37,9 @@ export function Card({ testId, level, title, lines = [], error, actions }: CardP
     >
       <NoticeLevelIcon level={level} className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-[13px] font-medium">{title}</p>
+        <p className="text-ui font-medium">{title}</p>
         {lines.map((line) => (
-          <p key={line} className="break-all text-[11px] text-fg-muted">
+          <p key={line} className="break-all text-2xs text-fg-muted">
             {line}
           </p>
         ))}

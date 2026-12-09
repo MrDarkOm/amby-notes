@@ -351,7 +351,7 @@ function HunkRow({
   return (
     <div data-testid="compare-hunk" className="compare-hunk rounded-md border p-2">
       {hunk.kind === "properties" && (
-        <p className="mb-1 text-[11px] font-medium text-fg-muted">
+        <p className="mb-1 text-2xs font-medium text-fg-muted">
           {t("sync.notices.propertiesDifference")}
         </p>
       )}

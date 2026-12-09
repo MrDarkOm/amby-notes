@@ -63,7 +63,7 @@ export function GroupConflictChooser({
   if (whole) return <>{fallback}</>
   if (!read) {
     return (
-      <p className="text-[11px] text-fg-muted">{t("sync.vault.conflicts.appData.group.loading")}</p>
+      <p className="text-2xs text-fg-muted">{t("sync.vault.conflicts.appData.group.loading")}</p>
     )
   }
 
@@ -94,7 +94,7 @@ export function GroupConflictChooser({
       : t("sync.vault.conflicts.appData.group.intro")
   return (
     <div className="space-y-3">
-      <p className="text-[12px] leading-snug">{intro}</p>
+      <p className="text-xs leading-snug">{intro}</p>
       <ul data-testid="sync-group-notes" className="space-y-3">
         {notes.map((note) => {
           const title = note.noteTitle
@@ -105,7 +105,7 @@ export function GroupConflictChooser({
               <div role="radiogroup" aria-label={title} className="space-y-1.5">
                 {(notes.length > 1 || note.noteTitle) && (
                   <p
-                    className="truncate text-[12px] font-medium"
+                    className="truncate text-xs/[inherit] font-medium"
                     title={note.notePath ?? undefined}
                   >
                     {title}
@@ -130,7 +130,7 @@ export function GroupConflictChooser({
         })}
       </ul>
       {read.group.autoMerged > 0 && (
-        <p className="text-[11px] text-fg-muted">
+        <p className="text-2xs text-fg-muted">
           {t("sync.vault.conflicts.appData.group.merged", { count: read.group.autoMerged })}
         </p>
       )}
@@ -138,7 +138,7 @@ export function GroupConflictChooser({
         <NoticeLine role="alert" text={t("sync.vault.conflicts.appData.group.changed")} />
       )}
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] leading-snug text-fg-muted">
+        <p className="text-2xs leading-snug text-fg-muted">
           {t("sync.vault.conflicts.appData.group.keep")}
         </p>
         <Button
@@ -198,6 +198,7 @@ function SideCard({
   }
   const nothing = !removed && note.changes.length === 0 && !note.orderDiffers
   return (
+    // The full comparison card is the radio hit area for its summary and property details.
     <button
       type="button"
       role="radio"
@@ -221,13 +222,13 @@ function SideCard({
         >
           {checked && <span className="size-1.5 rounded-full bg-accent" />}
         </span>
-        <span id={labelId} className="text-[12px] font-medium">
+        <span id={labelId} className="text-xs/[inherit] font-medium">
           {t(
             `sync.vault.conflicts.appData.group.${swapped ? (side === "current" ? "other" : "current") : side}`,
           )}
         </span>
       </span>
-      <span className="flex flex-col gap-1 text-[12px] text-fg-muted">
+      <span className="flex flex-col gap-1 text-xs/[inherit] text-fg-muted">
         {removed ? (
           <span>{t("sync.vault.conflicts.appData.group.removed")}</span>
         ) : (

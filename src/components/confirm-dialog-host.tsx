@@ -103,7 +103,7 @@ function ConfirmDialog({ question }: { question: PendingConfirm }) {
           ) : null}
         </DialogHeader>
         {question.details && question.details.length > 0 ? (
-          <ul className="list-disc space-y-1 pl-5 text-[12px] leading-snug text-fg-muted">
+          <ul className="list-disc space-y-1 pl-5 text-xs leading-snug text-fg-muted">
             {question.details.map((line, index) => (
               <li key={index}>{line}</li>
             ))}
@@ -120,7 +120,7 @@ function ConfirmDialog({ question }: { question: PendingConfirm }) {
                   key={item.id}
                   htmlFor={inputId}
                   className={cn(
-                    "flex items-start gap-2.5 text-[13px] leading-snug",
+                    "flex items-start gap-2.5 text-ui leading-snug",
                     item.parentId && "pl-6",
                     parentDisabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
                   )}
@@ -136,7 +136,7 @@ function ConfirmDialog({ question }: { question: PendingConfirm }) {
                   <span className="min-w-0 space-y-0.5">
                     <span className="block font-medium text-fg">{item.label}</span>
                     {item.hint ? (
-                      <span className="block text-[12px] text-fg-muted">{item.hint}</span>
+                      <span className="block text-xs/[inherit] text-fg-muted">{item.hint}</span>
                     ) : null}
                   </span>
                 </label>
@@ -145,7 +145,7 @@ function ConfirmDialog({ question }: { question: PendingConfirm }) {
           </div>
         ) : null}
         {question.footnote ? (
-          <p className="text-[12px] leading-snug text-fg-muted">{question.footnote}</p>
+          <p className="text-xs leading-snug text-fg-muted">{question.footnote}</p>
         ) : null}
         {required ? (
           <Input
@@ -173,7 +173,7 @@ function ConfirmDialog({ question }: { question: PendingConfirm }) {
                 if (isEnterKey(event) && allowed) choose()
               }}
             />
-            {secret.error ? <p className="text-[12px] text-danger">{secret.error}</p> : null}
+            {secret.error ? <p className="text-xs/[inherit] text-danger">{secret.error}</p> : null}
           </div>
         ) : null}
         <DialogFooter>

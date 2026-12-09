@@ -7,7 +7,6 @@ import {
   FileText,
   FolderOpen,
   History,
-  Loader2,
   Search,
   RotateCcw,
   ShieldCheck,
@@ -17,7 +16,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 import type { SnapshotEntry, TreeItem } from "@/lib/storage"
 import type {
   NoteServerVersions,
@@ -176,6 +175,7 @@ function HistoryPreviewContents({
       const expanded = expandedFolders.has(item.id)
       return (
         <React.Fragment key={item.id}>
+          {/* The indented file-tree row is the hit area for the expander, icon, and name. */}
           <button
             type="button"
             className="amby-density-inline-padding-left flex w-full items-center gap-1 rounded px-2 py-1.5 text-left text-xs hover:bg-surface-sunken"
@@ -271,16 +271,14 @@ function HistoryPreviewContents({
       </div>
       <div className="space-y-1">
         {currentOnServer && (
-          <p
-            data-testid="history-current-on-server"
-            className="px-2 py-1 text-[11px] text-fg-muted"
-          >
+          <p data-testid="history-current-on-server" className="px-2 py-1 text-2xs text-fg-muted">
             {t("historyPanel.currentOnServer")}
           </p>
         )}
         {rows.map((row) =>
           row.source === "local" ? (
             <div key={row.snapshot.id} data-testid="history-row" data-source="local">
+              {/* The version row is the hit area for the timestamp and server provenance. */}
               <button
                 type="button"
                 disabled={history.busy}
@@ -292,7 +290,7 @@ function HistoryPreviewContents({
               >
                 <span className="block tabular-nums">{formatWhen(row.at)}</span>
                 {onServerBySnapshot.has(row.snapshot.id) && (
-                  <span className="flex items-center gap-1 text-[11px] font-normal text-fg-muted">
+                  <span className="flex items-center gap-1 text-2xs font-normal text-fg-muted">
                     <Cloud
                       role="img"
                       aria-label={t("historyPanel.onServer")}
@@ -311,6 +309,7 @@ function HistoryPreviewContents({
               data-testid="history-row"
               data-source="server"
             >
+              {/* The server row is the hit area for the timestamp, device, and previous path. */}
               <button
                 type="button"
                 disabled={history.busy}
@@ -330,11 +329,11 @@ function HistoryPreviewContents({
                   />
                   {formatWhen(row.at)}
                 </span>
-                <span className="block truncate text-[11px] font-normal text-fg-muted">
+                <span className="block truncate text-2xs font-normal text-fg-muted">
                   {serverDeviceLabel(row.version)}
                 </span>
                 {!sameNote(path, row.version.path) && (
-                  <span className="block truncate text-[11px] font-normal text-fg-muted">
+                  <span className="block truncate text-2xs font-normal text-fg-muted">
                     {t("historyPanel.serverWasNamed", { path: row.version.path })}
                   </span>
                 )}
@@ -343,7 +342,7 @@ function HistoryPreviewContents({
           ),
         )}
         {history.server && !history.server.available && (
-          <p className="px-2 py-1 text-[11px] text-fg-muted">
+          <p className="px-2 py-1 text-2xs text-fg-muted">
             {t(
               history.server.reason === "syncOff"
                 ? "historyPanel.serverNeedsSync"
@@ -401,9 +400,7 @@ function HistoryPreviewContents({
             role="status"
             className="flex flex-1 items-center justify-center gap-2 text-sm text-fg-muted"
           >
-            <MotionSpinner>
-              <Loader2 className="size-4" />
-            </MotionSpinner>
+            <Spinner />
             {t("historyPanel.loadingVersion")}
           </div>
         ) : diff && history.preview ? (
@@ -517,13 +514,7 @@ function HistoryPreviewContents({
                   : entry && void history.restore(entry)
               }
             >
-              {history.busy ? (
-                <MotionSpinner>
-                  <Loader2 />
-                </MotionSpinner>
-              ) : (
-                <RotateCcw />
-              )}
+              {history.busy ? <Spinner className="text-inherit" /> : <RotateCcw />}
               {t(history.busy ? "historyPanel.restoring" : "historyPanel.restoreVersion")}
             </Button>
             {restoreResult && (

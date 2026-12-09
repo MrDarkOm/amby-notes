@@ -24,7 +24,7 @@ export function SubscriptionOffer({ disabled = false }: { disabled?: boolean }) 
         {t("sync.account.buySubscription")}
       </Button>
       {open && (
-        <p data-testid="subscription-stub" className="text-[12px] text-fg-muted">
+        <p data-testid="subscription-stub" className="text-xs/[inherit] text-fg-muted">
           {t("sync.account.buyStub")}
         </p>
       )}

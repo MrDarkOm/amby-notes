@@ -6,3 +6,24 @@
   --app-font-scale: 1;
   --editor-font-size: 1.02rem;
 }
+
+/* Match the app font-scale preference without scaling rem-based layout. */
+html[data-font-scale] :where(.text-3xs) {
+  font-size: calc(var(--text-3xs) * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where(.text-2xs) {
+  font-size: calc(var(--text-2xs) * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where(.text-ui) {
+  font-size: calc(var(--text-ui) * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where(.text-md) {
+  font-size: calc(var(--text-md) * var(--app-font-scale, 1));
+}
+
+html[data-font-scale] :where(.text-xs\/\[inherit\]) {
+  font-size: calc(var(--text-xs) * var(--app-font-scale, 1));
+}

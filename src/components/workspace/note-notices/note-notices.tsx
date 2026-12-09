@@ -547,16 +547,18 @@ function NoteNoticesOf({
           style={frameStyle}
           className="note-notices-panel pointer-events-auto flex w-[min(24rem,calc(100vw-3rem))] max-w-[calc(100vw-3rem)] shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-surface-overlay text-fg shadow-lg"
         >
-          <button
+          <Button
+            variant="row"
+            size={null}
             {...toggle}
-            className="flex h-9 w-full items-center gap-2 px-3 text-left text-[12px] font-medium select-none hover:bg-surface-hover/40"
+            className="h-9 rounded-none px-3 text-xs/[inherit] font-medium select-none hover:bg-surface-hover/40"
           >
             <NoticeLevelIcon level={topLevel} className="size-4 shrink-0" />
             <span className="min-w-0 flex-1 truncate">
               {t("noteNotices.panelTitle", { count: notices.length })}
             </span>
             <Chevron className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-          </button>
+          </Button>
           <motion.div
             data-testid="note-notices-stack"
             className="flex max-h-[min(55vh,24rem)] flex-col gap-2 overflow-y-auto border-t border-line/60 p-2"
@@ -573,19 +575,21 @@ function NoteNoticesOf({
           style={frameStyle}
           className="note-notices-pill pointer-events-auto w-fit max-w-[min(20rem,calc(100vw-3rem))] shrink-0 overflow-hidden rounded-full border border-line bg-surface-overlay text-fg shadow-md"
         >
-          <button
+          <Button
+            variant="row"
+            size={null}
             {...toggle}
-            className="flex h-7 w-full items-center gap-1.5 pr-2 pl-2.5 text-left text-[12px] select-none hover:bg-surface-hover/40"
+            className="h-7 gap-1.5 rounded-none pr-2 pl-2.5 text-xs/[inherit] select-none hover:bg-surface-hover/40"
           >
             <NoticeLevelIcon level={topLevel} className="size-3.5 shrink-0" />
             <span className="min-w-0 truncate font-medium">{top.card.props.title}</span>
             {more > 0 && (
-              <span className="shrink-0 text-[11px] text-fg-muted">
+              <span className="shrink-0 text-2xs text-fg-muted">
                 {t("noteNotices.stripMore", { count: more })}
               </span>
             )}
             <Chevron className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       )}
     </div>

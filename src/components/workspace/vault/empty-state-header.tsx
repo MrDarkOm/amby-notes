@@ -1,5 +1,6 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { getCurrentWindow } from "@tauri-apps/api/window"
@@ -70,24 +71,30 @@ export function EmptyStateHeader() {
       {/* Windows: window controls */}
       {!isMac && (
         <div className="flex shrink-0 items-center">
-          <button
+          <IconButton
+            size="icon-lg"
             onClick={() => isTauri() && getCurrentWindow().minimize()}
-            className="flex h-10 w-12 items-center justify-center text-fg-muted hover:bg-surface-hover hover:text-fg"
+            label={t("settings.window.minimize")}
+            className="w-12 rounded-none"
           >
             <Minus className="size-4" />
-          </button>
-          <button
+          </IconButton>
+          <IconButton
+            size="icon-lg"
             onClick={() => isTauri() && getCurrentWindow().toggleMaximize()}
-            className="flex h-10 w-12 items-center justify-center text-fg-muted hover:bg-surface-hover hover:text-fg"
+            label={isMaximized ? t("settings.window.restore") : t("settings.window.maximize")}
+            className="w-12 rounded-none"
           >
             {isMaximized ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
-          </button>
-          <button
+          </IconButton>
+          <IconButton
+            size="icon-lg"
             onClick={() => isTauri() && getCurrentWindow().close()}
-            className="flex h-10 w-12 items-center justify-center text-fg-muted hover:bg-danger hover:text-fg-on-danger"
+            label={t("common.close")}
+            className="w-12 rounded-none hover:bg-danger hover:text-fg-on-danger active:bg-danger/90"
           >
             <X className="size-4" />
-          </button>
+          </IconButton>
         </div>
       )}
     </header>
