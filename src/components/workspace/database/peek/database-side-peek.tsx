@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { Check, ChevronDown, ChevronsRight, ChevronUp, RefreshCw, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
+import { DialogLayer } from "@/components/ui/dialog-layer"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +13,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { MotionSpinner } from "@/lib/motion"
-import { useDialogFocus } from "@/lib/use-dialog-focus"
 import type {
   DatabaseRow,
   DatabaseYamlConflict,
@@ -194,19 +194,9 @@ export function DatabaseSidePeek({
 }: DatabaseSidePeekProps) {
   const { t } = useTranslation()
   const panelRef = React.useRef<HTMLElement>(null)
-  useDialogFocus(panelRef, variant === "center")
   const [manualValues, setManualValues] = React.useState<Record<string, string>>({})
   const [sideWidth, setSideWidth] = React.useState<number | null>(() => readSavedSidePeekWidth())
   const [resizing, setResizing] = React.useState(false)
-
-  React.useEffect(() => {
-    if (variant !== "center") return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) onClose()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [onClose, variant])
 
   const handleResizeStart = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
@@ -259,10 +249,7 @@ export function DatabaseSidePeek({
   const panel = (
     <motion.aside
       ref={panelRef}
-      tabIndex={variant === "center" ? -1 : undefined}
-      role={variant === "center" ? "dialog" : undefined}
       data-closing={closing ? "true" : undefined}
-      aria-modal={variant === "center" || undefined}
       aria-label={row.title}
       initial={variant === "center" ? { opacity: 0, y: 14, scale: 0.97 } : { x: "100%" }}
       animate={
@@ -468,17 +455,13 @@ export function DatabaseSidePeek({
   )
   if (variant !== "center") return panel
   return (
-    <motion.div
-      data-closing={closing ? "true" : undefined}
-      initial={{ opacity: 0 }}
-      animate={closing ? { opacity: 0 } : { opacity: 1 }}
-      transition={{ duration: closing ? 0.15 : 0.17, ease: closing ? "easeIn" : "easeOut" }}
-      className="amby-peek-backdrop fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
+    <DialogLayer
+      label={row.title}
+      closing={closing}
+      onDismiss={onClose}
+      className="amby-peek-backdrop flex items-center justify-center p-4"
     >
       {panel}
-    </motion.div>
+    </DialogLayer>
   )
 }

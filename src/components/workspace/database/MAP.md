@@ -70,12 +70,11 @@ Last chosen view: [last-view-memory.ts](last-view-memory.ts). Rows and databases
 registers. Rollup (relation → field → function) offers only combinations the backend
 registry allows; computed cells show zero, "no data" and a failed calculation differently.
 
-Cards of Gallery, Board and List are `CardSurface` elements (`div role=button`): a click or
-Enter on the card opens the record, while keys and clicks inside a property control stay in the
-control. Pass `cardEdit` to make card properties editable with the same `DatabaseCell`s as the
-table; Select/Status/Multi-select use `OptionCell`. How a record opens (`sidePeek`,
-`centerPeek`, `fullPage`, `newTab`) is the view's `openMode`; the peek shows the record's properties
-below its title inside the docked right-edge drawer.
+Gallery, Board and List use `CardSurface` (`div role=button`). Click or Enter opens a record.
+Nested controls keep their own clicks and keys. With `cardEdit`, cards use the table's
+`DatabaseCell` editors and `OptionCell` for option values. The view's `openMode` selects
+`sidePeek`, `centerPeek`, `fullPage` or `newTab`. Peeks show properties below the title.
+Centered peek uses [DialogLayer](../../ui/dialog-layer.tsx) to support external editor portals.
 
 A database row identifies a note; peek must share document/save ownership with
 the workspace. Keep query and mutation state in the controller/store. Do not

@@ -25,3 +25,5 @@
 - Theme migration and import warn about unusable overrides while recording planned token merges and removals in the installed-theme migration outcome.
 - Plugins can declare light and dark design tokens that portable themes override while the plugin is active. Plugin Tailwind utilities are scoped to contributed views and their portals.
 - `docs:check` no longer reports the generated `dist/` folder as a stale path in a clean checkout, which failed CI.
+- Shared the menu appearance and added keyboard navigation to wiki-link actions, AI attachments, and AI approval mode. Centered database peek uses the shared dialog backdrop.
+- Expanded the plugin UI kit with themed icon buttons, menus, statuses, layouts, loading states, and form controls. The design audit now guards menu ownership and tracks styled raw buttons and arbitrary font sizes per file.

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react"
 import { useSettingsStore } from "@/components/workspace/use-settings-store"
 import { motionTransitions } from "@/lib/motion-config"
 
+import { Kbd } from "./primitives"
 import { cn } from "@/lib/utils"
 
 type TooltipSide = "left" | "right" | "top" | "bottom"
@@ -41,6 +42,7 @@ function measureTooltip(content: string): { width: number; height: number } {
 
 interface TooltipState {
   content: string
+  shortcut?: string
   left: number
   top: number
   side: TooltipSide
@@ -117,7 +119,10 @@ export function TooltipProvider() {
 
         activeTargetRef.current = target
         const rect = target.getBoundingClientRect()
-        const { width: tipW, height: tipH } = measureTooltip(content)
+        const shortcut = target.dataset.ambyTooltipShortcut
+        const { width: tipW, height: tipH } = measureTooltip(
+          shortcut ? `${content}  ${shortcut}` : content,
+        )
 
         const explicitSide = (target.dataset.tooltipSide ??
           target.closest<HTMLElement>("[data-tooltip-side]")?.dataset.tooltipSide) as
@@ -183,6 +188,7 @@ export function TooltipProvider() {
 
         setTooltip({
           content,
+          shortcut,
           left,
           top,
           side,
@@ -350,6 +356,7 @@ export function TooltipProvider() {
             style={tooltip.arrowStyle}
           />
           {tooltip.content.split("\n")[0]}
+          {tooltip.shortcut && <Kbd className="ml-2">{tooltip.shortcut}</Kbd>}
           {tooltip.content.includes("\n") && (
             <span className="mt-0.5 block text-[11px] font-normal text-fg-muted">
               {tooltip.content.slice(tooltip.content.indexOf("\n") + 1)}

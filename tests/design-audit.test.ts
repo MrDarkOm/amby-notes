@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { auditCss, auditTsx } from "../scripts/design-audit.mjs"
+import { auditCss, auditTsx, designRegressions } from "../scripts/design-audit.mjs"
 
 describe("design audit matchers", () => {
   it("counts static utility tokens and JSX without counting comments or lookalikes", () => {
@@ -23,10 +23,34 @@ describe("design audit matchers", () => {
       arbitraryZIndices: 1,
       zIndexValues: ["-z-[2]", "z-20", "z-[var(--layer)]", "z-auto"],
       rawButtons: 1,
+      styledRawButtonsOutsideUi: 0,
       sharedButtons: 1,
       menuRolesOutsideUi: 1,
     })
     expect(auditTsx(source, "src/components/ui/menu.tsx").menuRolesOutsideUi).toBe(0)
+  })
+
+  it("rejects new styled raw buttons, arbitrary sizes and every external menu role per file", () => {
+    const path = "src/components/example.tsx"
+    const removed = "src/components/removed.tsx"
+    const counts = auditTsx(
+      `
+      <><button className={classes} /><button className="" /><button />
+        <div role={condition ? "menu" : "group"} className="text-[13px]" />
+      </>`,
+      path,
+    )
+    expect(counts.styledRawButtonsOutsideUi).toBe(1)
+    expect(designRegressions({ [path]: counts }, { [removed]: counts })).toEqual([
+      `${path}: menuRolesOutsideUi 1 > 0`,
+      `${path}: styledRawButtonsOutsideUi 1 > 0`,
+      `${path}: arbitraryFontSizes 1 > 0`,
+    ])
+    expect(designRegressions({ [path]: { arbitraryFontSizes: 1 } }, { [path]: counts })).toEqual([])
+    expect(
+      auditTsx('<button className="x" />', "src/components/ui/button.tsx")
+        .styledRawButtonsOutsideUi,
+    ).toBe(0)
   })
 
   it("counts CSS color literals by declaration kind and counts shadow declarations once", () => {

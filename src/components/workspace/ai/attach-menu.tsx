@@ -15,6 +15,8 @@ import {
   Search,
   X,
 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { MenuItem, MenuSurface } from "@/components/ui/menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { Chat, TreeItem } from "@/lib/storage"
 import { cn } from "@/lib/utils"
@@ -105,7 +107,11 @@ export function AttachMenu({
   const searchRef = React.useRef<HTMLInputElement>(null)
 
   React.useEffect(() => {
-    if (disabled && open) setOpen(false)
+    if (disabled && open) {
+      setOpen(false)
+      setView("menu")
+      setQuery("")
+    }
   }, [disabled, open])
 
   React.useEffect(() => {
@@ -284,18 +290,20 @@ export function AttachMenu({
   return (
     <Popover open={open && !disabled} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <button
+        <Button
+          variant={null}
+          size={null}
           ref={triggerRef}
           type="button"
           disabled={disabled}
           title={t("ai.attach.label")}
           aria-label={t("ai.attach.label")}
-          aria-haspopup="menu"
+          aria-haspopup={view === "menu" ? "menu" : "dialog"}
           aria-expanded={open && !disabled}
           className={triggerClassName}
         >
           <Paperclip className="size-4" />
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent
         side="top"
@@ -303,32 +311,34 @@ export function AttachMenu({
         sideOffset={6}
         alignOffset={box?.alignOffset ?? 0}
         style={box ? { width: box.width } : undefined}
-        className={cn("max-w-none rounded-xl p-1.5 shadow-md", !box && "w-72")}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        className={cn(
+          "max-w-none rounded-xl",
+          view === "menu" ? "border-0 bg-transparent p-0 shadow-none" : "p-1.5 shadow-md",
+          !box && "w-72",
+        )}
       >
         {view === "menu" ? (
-          <div role="menu" aria-label={t("ai.attach.label")} className="flex flex-col">
-            <button
-              type="button"
-              role="menuitem"
+          <MenuSurface
+            aria-label={t("ai.attach.label")}
+            className="flex flex-col rounded-xl p-1.5"
+            restoreFocus={false}
+          >
+            <MenuItem
               onClick={() => {
                 handleOpenChange(false)
                 onPickFile()
               }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-surface-hover"
+              className="rounded-lg px-2.5 text-xs"
             >
-              <FileUp className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+              <FileUp className="size-3.5" aria-hidden="true" />
               <span className="truncate">{t("ai.attach.file")}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={openTree}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-surface-hover"
-            >
-              <FileText className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+            </MenuItem>
+            <MenuItem onClick={openTree} className="rounded-lg px-2.5 text-xs">
+              <FileText className="size-3.5" aria-hidden="true" />
               <span className="truncate">{t("ai.attach.note")}</span>
-            </button>
-          </div>
+            </MenuItem>
+          </MenuSurface>
         ) : (
           <div className="flex flex-col gap-1">
             <div

@@ -17,6 +17,22 @@ import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
 import { AmbySelect } from "@/components/ui/amby-select"
+import { IconButton } from "@/components/ui/icon-button"
+import { MenuItem, MenuLabel, MenuSeparator, MenuSurface } from "@/components/ui/menu"
+import {
+  Badge,
+  Card,
+  Chip,
+  EmptyState,
+  Kbd,
+  ListRow,
+  Panel,
+  Separator,
+  Skeleton,
+  Spinner,
+} from "@/components/ui/primitives"
+import { Checkbox, Textarea } from "@/components/ui/form-controls"
+import { DialogLayer } from "@/components/ui/dialog-layer"
 import { Button } from "@/components/ui/button"
 import {
   ContextMenu,
@@ -231,6 +247,24 @@ export {
   ProseMirrorDecoration,
   ProseMirrorDecorationSet,
   // UI kit
+  IconButton,
+  MenuSurface,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+  Badge,
+  Chip,
+  Kbd,
+  Panel,
+  Card,
+  ListRow,
+  EmptyState,
+  Spinner,
+  Skeleton,
+  Separator,
+  Textarea,
+  Checkbox,
+  DialogLayer,
   Button,
   Input,
   Switch,

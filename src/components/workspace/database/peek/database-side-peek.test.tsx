@@ -40,6 +40,7 @@ describe("DatabaseSidePeek", () => {
     )
     const dialog = screen.getByRole("dialog")
     expect(dialog.getAttribute("aria-modal")).toBe("true")
+    expect(dialog.parentElement?.getAttribute("data-slot")).toBe("dialog-overlay")
     fireEvent.keyDown(window, { key: "Escape" })
     expect(onClose).toHaveBeenCalledTimes(1)
     // A click inside the window does not close it; one on the backdrop does.
