@@ -1,10 +1,12 @@
 # Design system on Tailwind 4.3: tokens by category, shared components, themes and plugins
 
-Status as of 2026-12-09: **stages 0–6 done and merged into `dev`** (visual baseline and audit; Tailwind 4.3.5;
+Status as of 2026-12-09: **all stages (0–7) done and merged into `dev`** (visual baseline and audit; Tailwind 4.3.5;
 `app.css` split into `src/themes/index.css` and category folders; role-based colour tokens per
 [design-tokens.md](../design-tokens.md); theme format 2 with the one-time migration; plugin tokens, PluginRoot and scoped plugin
 utilities). Stage 6 (2026-12-09): shared UI kit and menu parts, screens migrated (styled raw buttons 379 → 41,
-arbitrary font sizes 513 → 7), `shadow-1…4` and named z layers. Next: colour literals in area CSS, then stage 7. Owner's request: replace the single `app.css` with styles split by
+arbitrary font sizes 513 → 7), `shadow-1…4` and named z layers. Stage 7 (2026-12-09): theme editor in Settings → Appearance and the
+development design reference; colour and duration literals moved onto tokens with a hard guard. Open: native
+pass on Windows and Linux. Owner's request: replace the single `app.css` with styles split by
 category (all colours in one place, and so on), build a deliberate design system, and give user themes and
 plugins an API to add or change their own values. Move to Tailwind 4.3 first and build the system on it.
 
