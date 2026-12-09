@@ -760,23 +760,23 @@ button {
 
 .search input[type="search"] {
   height: 40px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--color-line);
   border-radius: 10px;
   background: transparent;
   box-shadow: none;
-  color: hsl(var(--foreground));
+  color: var(--color-fg);
   font-family: var(--app-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 14px;
   padding: 0 32px 0 40px;
 }
 
 .search input[type="search"]::placeholder {
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
   opacity: 1;
 }
 
 .search input[type="search"]:focus {
-  border-color: hsl(var(--primary));
+  border-color: var(--color-accent);
   box-shadow: none;
   background: transparent;
 }
@@ -786,7 +786,7 @@ button {
   left: 13px;
   width: 20px;
   height: 20px;
-  color: hsl(var(--muted-foreground));
+  color: var(--color-fg-muted);
 }
 
 .search .loupe svg {
@@ -847,17 +847,17 @@ button {
   width: 40px !important;
   height: 40px !important;
   margin-left: 8px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--color-line);
   border-radius: 10px;
   background: transparent;
 }
 
 .search + .flex:hover {
-  background: hsl(var(--accent));
+  background: var(--color-surface-hover);
 }
 
 .search + .flex:focus-within {
-  border-color: hsl(var(--primary));
+  border-color: var(--color-accent);
 }
 
 .search + .flex .skin-tone-button {
