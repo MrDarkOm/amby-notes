@@ -18,6 +18,7 @@
 @import "./base/reset.css";
 @import "./base/typography.css";
 @import "./base/scrollbars.css";
+@import "./base/interaction.css";
 
 /* Components & areas (import order preserves the original cascade) */
 @import "./components/primitives.css";
