@@ -1,4 +1,4 @@
-@layer theme, base, components, plugins, utilities;
+@layer theme, base, components, utilities, plugins;
 
 @import "tailwindcss" source(none);
 @import "../../packages/plugin-api/theme.css";
@@ -47,3 +47,10 @@
 
 @source "../../index.html";
 @source "..";
+
+@layer components {
+  [data-amby-plugin-root],
+  [data-amby-plugin-portal] {
+    display: contents;
+  }
+}

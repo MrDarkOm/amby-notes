@@ -314,3 +314,18 @@ _(Total: 111 occurrences. Removing the legacy `hover:text-white`/`focus:text-whi
 | `src/components/workspace/welcome/welcome-wizard.tsx:220`                  | `background: ACCENT_HEX[accent]`                                                    | **Theme accent swatch (1)** → allowlisted `userSwatchStyle(...)`                                                                            |
 
 _(Summary: 2 UI-chrome inline styles eliminated completely; 29 user-data/swatch inline colours routed through an allowlisted helper under `src/themes/` so the inline-colour guard enforces zero unallowlisted inline colours.)_
+
+## Plugin tokens
+
+Plugins declare optional `tokens` in their package manifest. Each declaration contains a
+kind (`color`, `length`, `shadow`, or `font-family`), light and dark defaults, and an optional
+description. Values use the portable theme grammar and can reference registered host values
+of the same kind. The runtime CSS name combines the corresponding Tailwind namespace
+(`color`, `radius`, `shadow`, or `font`), `plugin`, the normalized package ID, and the token name.
+For example, `card-bg` for `amby.creative` maps to `--color-plugin-amby-creative-card-bg`.
+
+`ModuleHost` injects the defaults in the `theme` layer for the lifetime of the activation.
+Format-2 theme overrides for declared tokens take precedence as inline properties on
+`<html>`. The theme retains the overrides when the plugin is absent or disabled.
+The [plugin API guide](../packages/plugin-api/README.md#3-plugin-styles-stylescss) describes
+how to register these variable names in a reference `@theme` block for scoped utilities.

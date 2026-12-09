@@ -1,3 +1,4 @@
+import { PluginRoot } from "@/lib/modules/host/plugin-root"
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
 import { Download, ExternalLink, RefreshCw, Store } from "lucide-react"
@@ -1280,8 +1281,10 @@ export function PluginsTab({
                   </div>
                 </div>
               ) : selectedEnabled ? (
-                SelectedSettings ? (
-                  <SelectedSettings />
+                SelectedSettings && selectedCanonicalId ? (
+                  <PluginRoot pluginId={selectedCanonicalId}>
+                    <SelectedSettings />
+                  </PluginRoot>
                 ) : selectedCommunity ? (
                   <ModuleMessage
                     title={t("settings.plugins.communityEnabledTitle")}

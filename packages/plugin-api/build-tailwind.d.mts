@@ -4,5 +4,6 @@ export type TailwindContent = TailwindContentEntry[] | { files: TailwindContentE
 
 export function buildTailwindUtilities(options: {
   pluginId: string
+  themeCss?: string
   content: TailwindContent
 }): Promise<string>

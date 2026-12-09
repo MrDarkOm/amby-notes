@@ -6,5 +6,13 @@
   "apiVersion": 1,
   "author": "Community Example",
   "description": "Minimal community plugin example demonstrating commands, settings, localization, and scoped CSS.",
-  "authorUrl": "https://github.com/MrDarkOm/amby-notes"
+  "authorUrl": "https://github.com/MrDarkOm/amby-notes",
+  "tokens": {
+    "card-bg": {
+      "kind": "color",
+      "light": "var(--color-surface-raised)",
+      "dark": "var(--color-surface-overlay)",
+      "description": "Settings card background"
+    }
+  }
 }

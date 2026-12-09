@@ -1,3 +1,4 @@
+import { validateThemeValue } from "@/themes/theme-values"
 import { DEFAULT_PREFS, type AppPreferences } from "./app-config"
 import { TOKEN_BY_NAME, THEMABLE_TOKENS } from "@/themes/tokens"
 
@@ -41,4 +42,30 @@ export function applyThemeTokensToElement(
     style.setProperty(token, value)
   }
   return resolved
+}
+
+const appliedPluginOverrides = new WeakMap<StylePropertyTarget, Set<string>>()
+
+export function applyPluginThemeOverrides(
+  style: StylePropertyTarget,
+  palette: { plugins?: Record<string, Record<string, string>> },
+  activeTokens: ReadonlyMap<string, Readonly<Record<string, { kind: string }>>>,
+): void {
+  for (const token of appliedPluginOverrides.get(style) ?? []) style.removeProperty(token)
+
+  const applied = new Set<string>()
+  for (const [id, tokens] of activeTokens) {
+    const overrides = palette.plugins?.[id]
+    if (!overrides) continue
+    for (const [name, spec] of Object.entries(tokens)) {
+      const rawValue = overrides[name]
+      const value =
+        validateThemeValue(spec.kind, name, rawValue, true) ??
+        validateThemeValue(spec.kind, name, rawValue)
+      if (value === undefined) continue
+      style.setProperty(name, value)
+      applied.add(name)
+    }
+  }
+  appliedPluginOverrides.set(style, applied)
 }

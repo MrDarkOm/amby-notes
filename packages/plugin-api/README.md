@@ -131,7 +131,7 @@ Amby generates Tailwind utilities from the checkout's `src/` and includes its op
 share the app's runtime.
 
 Open a vault, turn on **Third-party plugins** in **Settings → Plugins**, then enable your plugin.
-Restart the dev server to change the checkout list or entry paths.
+Restart the dev server to change the checkout list, entry paths, or manifest declarations.
 
 ### 1. Manifest (`manifest.json`)
 
@@ -149,7 +149,7 @@ Restart the dev server to change the checkout list or entry paths.
 ```
 
 - **Required fields:** `id`, `name`, `version` (strict SemVer, e.g. `1.0.0`), `minAppVersion` (strict SemVer), `apiVersion` (must be `1`), `author`, `description`.
-- **Optional fields:** `maxAppVersion` (strict SemVer), `authorUrl` (`http://` or `https://`).
+- **Optional fields:** `maxAppVersion` (strict SemVer), `authorUrl` (`http://` or `https://`), and the `tokens` map described below.
 - **Reserved IDs:** built-in module IDs and the `amby.` prefix are reserved and refused for third-party plugins.
 - **API compatibility:** Obsidian plugins are not compatible with Amby; manifests missing `apiVersion` are refused with a clear message.
 
@@ -168,7 +168,55 @@ Restart the dev server to change the checkout list or entry paths.
 
 An optional UTF-8 `styles.css` file is supported in both official and community plugins. The host injects it as `<style data-amby-module-style="<plugin-id>">` when the plugin activates and removes it on deactivation or uninstall.
 
-Build your utilities locally so the CSS includes every class used by your plugin. The build helper uses Tailwind 4 (`@tailwindcss/postcss`) and PostCSS from your build environment. Point it at your own sources (glob paths or `{ raw: "…" }` entries) and append your custom stylesheet.
+#### Plugin tokens
+
+Declare up to 64 tokens in `manifest.json`. Use lowercase kebab-case names of at most 40 characters. Each declaration requires `kind`, `light`, and `dark`. An
+optional `description` explains the token to theme authors.
+
+```json
+{
+  "tokens": {
+    "card-bg": {
+      "kind": "color",
+      "light": "var(--color-surface-raised)",
+      "dark": "var(--color-surface-overlay)",
+      "description": "Settings card background"
+    }
+  }
+}
+```
+
+| Kind          | CSS name for `example.hello-world` and `card-bg` |
+| ------------- | ------------------------------------------------ |
+| `color`       | `--color-plugin-example-hello-world-card-bg`     |
+| `length`      | `--radius-plugin-example-hello-world-card-bg`    |
+| `shadow`      | `--shadow-plugin-example-hello-world-card-bg`    |
+| `font-family` | `--font-plugin-example-hello-world-card-bg`      |
+
+The CSS name uses the lowercase package ID with dots and other non-alphanumeric punctuation
+converted to hyphens. Values follow the portable theme grammar for their kind and can reference a
+registered host token of the same kind using `var(--…)`. Official signatures cover declared
+tokens. Amby injects defaults in the `theme` layer on activation, using `:root` and `.dark`, and
+removes them on deactivation, disposal, or uninstall. Turning off third-party plugins removes
+their defaults as well.
+
+A format-2 theme can set
+`"plugins": { "example.hello-world": { "--color-plugin-example-hello-world-card-bg": "#13241b" } }`.
+Amby applies matching declared overrides inline on `<html>` while the plugin is active. The values
+stay in the theme when the plugin is disabled, uninstalled, or absent.
+
+#### Build scoped utilities
+
+Use `themeCss` to register your tokens in a plain `@theme` block. Tailwind uses the values as
+fallbacks and reads the live CSS properties at runtime. The built-in developer-mode CLI and source
+checkouts read this block from an optional `src/theme.css`.
+
+```css
+/* src/theme.css */
+@theme {
+  --color-plugin-example-hello-world-card-bg: transparent;
+}
+```
 
 ```js
 import { readFile, writeFile } from "node:fs/promises"
@@ -177,29 +225,51 @@ import { buildTailwindUtilities } from "@amby/plugin-api/build-tailwind"
 const utilities = await buildTailwindUtilities({
   pluginId: "example.hello-world",
   content: ["./src/**/*.{ts,tsx}"],
+  themeCss: await readFile("src/theme.css", "utf8"),
 })
 const styles = await readFile("src/styles.css", "utf8")
 await writeFile("dist/styles.css", utilities + styles)
 ```
 
-With a custom Tailwind 4 build, import Tailwind's theme by reference, import `@amby/plugin-api/theme.css`, and emit utilities into a per-plugin sublayer under the host's `plugins` layer using `@source` directives:
+Now `bg-plugin-example-hello-world-card-bg` reads the declared color, including theme overrides.
+The helper imports the shared Amby scale with `theme(reference)`, uses Tailwind 4 without
+Preflight, strips `!important`, and scopes generated selectors with
+`:where([data-amby-plugin="example.hello-world"], [data-amby-plugin="example.hello-world"] *)`.
+The host layer order is `@layer theme, base, components, utilities, plugins;`.
+Rules in `plugins.example-hello-world` take precedence over host utilities on
+matching elements inside the plugin scope. Scope custom CSS to the plugin ID as well. Amby
+serves custom styles as supplied, and unlayered rules still take precedence over layered utilities.
+
+For a custom Tailwind build, start with these imports and reproduce the helper's selector scoping
+and `!important` stripping before shipping the generated utilities.
 
 ```css
 @import "tailwindcss/theme.css" theme(reference);
-@import "@amby/plugin-api/theme.css";
+@import "@amby/plugin-api/theme.css" theme(reference);
 @import "tailwindcss/utilities.css" layer(plugins.example-hello-world) source(none);
 @source "./src/**/*.{ts,tsx}";
 ```
 
-The host declares `@layer theme, base, components, plugins, utilities;` so unscoped plugin utilities in `@layer plugins.<layer-id>` (the plugin ID with dots replaced by dashes) beat host `base` and `components` styles without overriding host responsive utilities on host elements. Host `utilities` and unlayered host or custom rules take precedence over layered plugin utilities, including when a host declaration and a plugin-only responsive variant set the same property; use non-overlapping variants (such as `max-sm:` + `sm:`) or plugin-scoped custom rules outside the utility layer for those combinations. Avoid `!important` utilities (the build helper strips `!important`). Amby serves the provided stylesheet as-is.
+Use the shared role-based utilities such as `bg-surface-raised`, `text-fg-muted`, `border-line` and
+`ring-focus`. The Amby reference theme resets the default Tailwind palette and several scales.
+Keep remote resources out of plugin CSS.
 
-**Scoping guidance**
+#### PluginRoot and portals
 
-- Prefix every custom class and data attribute with your plugin ID (for example `.my-plugin-card`, `[data-my-plugin-panel]`).
-- Use Amby v2 design tokens — either via Tailwind utilities (`bg-surface`, `bg-surface-raised`, `bg-surface-overlay`, `bg-surface-sunken`, `hover:bg-surface-hover`, `text-fg`, `text-fg-muted`, `border-line`, `bg-accent`, `text-fg-on-accent`, `ring-focus`, `bg-warning-soft`, `text-warning-fg`, `border-warning-line`) or CSS custom properties (`var(--color-surface)`, `var(--color-surface-raised)`, `var(--color-fg)`, `var(--color-fg-muted)`, `var(--color-line)`, `var(--color-accent)`, `var(--color-{danger,decision,warning,info,success}-{soft,fg,line})`) — so your UI matches light, dark, and portable themes. All `--color-*` tokens hold full CSS colours (do not wrap them in `hsl(...)`).
-- `@amby/plugin-api/theme.css` resets Tailwind's default colour palette (`--color-*: initial;`) and default font/radius/shadow scales: default palette utilities such as `bg-red-500`, `text-white`, or `bg-slate-200` generate no CSS. Use semantic Amby tokens instead.
-- Avoid broad element or global chrome selectors (`*`, `body`, `html`, `button`, `.ProseMirror`, header/dock/dialog layout overrides) and avoid `!important` on host containers.
-- Do not reference remote URLs (`url(https://...)`, `@import`): the packaged CSP blocks remote origins.
+Amby wraps registered React surfaces and settings in a `PluginRoot`. The wrapper uses
+`display: contents` so it participates in selector matching without introducing a flex or grid
+item. Host dialog, dropdown, context menu, popover and select primitives inherit the plugin scope
+through React context and render into a shared, lazy portal container on `document.body`.
+To create your own portal, call `usePluginPortalContainer()` inside the scope and render when
+the hook returns a target.
+
+Use `<PluginRoot pluginId={manifest.id}>…</PluginRoot>` manually for a separately mounted React
+tree. Host chrome icons, menu labels, and raw editor decorations inserted directly into host
+markup should use host styling or their own namespaced CSS.
+
+**Beta migration.** Rebuild your stylesheet once with the current helper. Replace any global
+utility selectors in custom builds with the scoped form and use ordinary base and responsive
+utilities where you previously split them to avoid host-layer conflicts.
 
 ### 4. Packaging & Distribution
 

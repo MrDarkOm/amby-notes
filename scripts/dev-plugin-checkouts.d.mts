@@ -1,7 +1,10 @@
+import type { PluginTokenDeclaration } from "../src/lib/modules/types"
+
 export interface DevPluginCheckout {
   id: string
   dir: string
   entry: string
+  tokens?: Record<string, PluginTokenDeclaration>
   name?: string
   version?: string
   author?: string

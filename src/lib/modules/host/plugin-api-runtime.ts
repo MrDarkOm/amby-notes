@@ -364,3 +364,6 @@ export function listenEvent<T = unknown>(
 export function emitEvent(event: string, payload?: unknown): Promise<void> {
   return tauriEmit(event, payload)
 }
+
+export { PluginRoot } from "./plugin-root"
+export { usePluginPortalContainer } from "./plugin-portals"

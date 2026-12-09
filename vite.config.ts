@@ -66,7 +66,9 @@ function devPlugins(checkouts: DevPluginCheckout[]): Plugin {
       if (
         sources.some(
           (dir) =>
-            file === dir + "/styles.css" || (file.startsWith(dir + "/") && /\.tsx?$/.test(file)),
+            file === dir + "/styles.css" ||
+            file === dir + "/theme.css" ||
+            (file.startsWith(dir + "/") && /\.tsx?$/.test(file)),
         )
       ) {
         const sourceMap = this.environment.moduleGraph.getModuleById(DEV_PLUGINS_ID)
@@ -96,18 +98,21 @@ function devPlugins(checkouts: DevPluginCheckout[]): Plugin {
     async load(id) {
       if (id !== DEV_PLUGINS_ID) return null
       const entries = await Promise.all(
-        checkouts.map(async ({ id: pluginId, dir, entry, name, version, author }) => {
+        checkouts.map(async ({ id: pluginId, dir, entry, name, version, author, tokens }) => {
           const sourceDir = normalizePath(path.join(dir, "src"))
           const stylePath = path.join(sourceDir, "styles.css")
+          const themePath = path.join(sourceDir, "theme.css")
           try {
+            const themeCss = existsSync(themePath) ? await readFile(themePath, "utf8") : undefined
             const [utilities, styles] = await Promise.all([
               buildTailwindUtilities({
                 pluginId,
+                themeCss,
                 content: [sourceDir + "/**/*.{ts,tsx}", "!" + sourceDir + "/**/*.test.{ts,tsx}"],
               }),
               existsSync(stylePath) ? readFile(stylePath, "utf8") : "",
             ])
-            return `[${JSON.stringify(pluginId)}, { load: () => import(${JSON.stringify(normalizePath(entry))}), style: ${JSON.stringify(utilities + styles)}, metadata: ${JSON.stringify({ id: pluginId, name, version, author })} }]`
+            return `[${JSON.stringify(pluginId)}, { load: () => import(${JSON.stringify(normalizePath(entry))}), style: ${JSON.stringify(utilities + styles)}, tokens: ${JSON.stringify(tokens)}, metadata: ${JSON.stringify({ id: pluginId, name, version, author })} }]`
           } catch (error) {
             this.warn(`[amby-dev-plugins] Skipping "${pluginId}": ${(error as Error).message}`)
             return null

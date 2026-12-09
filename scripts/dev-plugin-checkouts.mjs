@@ -2,6 +2,7 @@ import { warn as defaultWarn } from "node:console"
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs"
 import path from "node:path"
 import { isValidPackageModuleId } from "../src/lib/modules/package-manager/validator.ts"
+import { validatePluginTokens } from "../src/themes/plugin-tokens.ts"
 import { toCanonicalModuleId } from "../src/lib/modules/types.ts"
 
 /** @typedef {import("./dev-plugin-checkouts.mjs").DevPluginCheckout} DevPluginCheckout */
@@ -64,11 +65,15 @@ export function resolveDevPluginCheckouts(root, env, warn = defaultWarn) {
       if (!entry.startsWith(dir + path.sep) || !statSync(entry).isFile()) {
         throw new Error("amby.devEntry must point to a file inside the checkout")
       }
-      const { name, version, author } = manifest
+      const { name, version, author, tokens } = manifest
+      if (tokens !== undefined && !validatePluginTokens(id, tokens)) {
+        throw new Error("invalid manifest.json tokens")
+      }
       checkouts.set(id, {
         id,
         dir,
         entry,
+        ...(tokens !== undefined && { tokens }),
         ...(typeof name === "string" && { name }),
         ...(typeof version === "string" && { version }),
         ...(typeof author === "string" && { author }),
