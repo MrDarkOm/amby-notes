@@ -8,5 +8,6 @@
     "src/lib/modules/**": ["exports", "types"],
     "src/lib/storage/project-types.ts": ["types"]
   },
+  "ignoreDependencies": ["@tailwindcss/node", "@tailwindcss/oxide"],
   "ignoreBinaries": ["swift", "pbpaste", "screencapture", "pkill"]
 }
