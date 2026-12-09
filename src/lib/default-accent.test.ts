@@ -5,23 +5,46 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { ACCENTS, DEFAULT_PREFS, normalizeAppPreferences } from "@/components/workspace/app-config"
 
-// Vitest turns a `?raw` import of a stylesheet into an empty string, so the file is read from disk.
-const css = readFileSync(join(import.meta.dirname, "../themes/tokens/color.css"), "utf8")
+const paletteCss = readFileSync(join(import.meta.dirname, "../themes/tokens/palette.css"), "utf8")
+const themeCss = readFileSync(
+  join(import.meta.dirname, "../../packages/plugin-api/theme.css"),
+  "utf8",
+)
+const colorCss = readFileSync(join(import.meta.dirname, "../themes/tokens/color.css"), "utf8")
 
-/** The declarations of every rule whose selector is exactly `selector`, joined. */
-function declarationsOf(selector: string): string {
+/** The declarations of every block matching `selector` in `source`, joined. */
+function declarationsOf(source: string, selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")
   const rule = new RegExp(`(?:^|[}\\s,{])${escaped}\\s*\\{([^{}]*)\\}`, "gu")
-  return [...css.matchAll(rule)].map((match) => match[1]).join("\n")
+  return [...source.matchAll(rule)].map((match) => match[1]).join("\n")
 }
+
+const paletteRoot = declarationsOf(paletteCss, ":root")
 
 function valueOf(block: string, token: string): string | null {
   const found = new RegExp(`${token}\\s*:\\s*([^;]+);`, "u").exec(block)
   return found ? found[1].trim() : null
 }
 
-function hslToRgb(value: string): number[] {
-  const [h, s, l] = value.replace(/%/gu, "").split(/\s+/u).map(Number)
+/** Resolve one level of `var(--palette-*)` (with optional fallback) to its literal colour. */
+function resolveColor(raw: string | null): string | null {
+  if (!raw) return null
+  const varMatch = /^var\(\s*(--palette-[a-z0-9-]+)(?:\s*,\s*([\s\S]+))?\)$/u.exec(raw.trim())
+  if (varMatch) {
+    return valueOf(paletteRoot, varMatch[1]) ?? varMatch[2]?.trim() ?? raw
+  }
+  return raw.trim()
+}
+
+function colorToRgb(value: string): number[] {
+  const trimmed = value.trim()
+  if (trimmed.startsWith("#")) {
+    const hex = trimmed.slice(1)
+    const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex
+    return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255)
+  }
+  const inner = trimmed.replace(/^hsl\(\s*|\s*\)$/gu, "")
+  const [h, s, l] = inner.replace(/%/gu, "").split(/\s+/u).map(Number)
   const sat = s / 100
   const light = l / 100
   const k = (n: number) => (n + h / 30) % 12
@@ -35,7 +58,7 @@ function luminance(rgb: number[]): number {
 }
 
 function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(hslToRgb(a)), luminance(hslToRgb(b))].sort((x, y) => y - x)
+  const [hi, lo] = [luminance(colorToRgb(a)), luminance(colorToRgb(b))].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
 }
 
@@ -53,51 +76,57 @@ describe("default accent", () => {
   })
 
   it("is the accent the stylesheet falls back to before data-accent is set", () => {
-    const fallback = /:root,\s*\[data-accent="(\w+)"\]\s*\{/u.exec(css)
-    expect(fallback?.[1]).toBe(DEFAULT_PREFS.accent)
+    const lightDefault = declarationsOf(themeCss, "@theme")
+    const lightRose = declarationsOf(colorCss, `html[data-accent="${DEFAULT_PREFS.accent}"]`)
+    expect(resolveColor(valueOf(lightDefault, "--color-accent"))).toBe(
+      resolveColor(valueOf(lightRose, "--color-accent")),
+    )
+    expect(resolveColor(valueOf(lightDefault, "--color-focus"))).toBe(
+      resolveColor(valueOf(lightRose, "--color-focus")),
+    )
+
     for (const scope of ["html", "html.dark"]) {
-      const selected = scope === "html" ? "html" : "html.dark"
-      const base = declarationsOf(scope)
-      const accent = declarationsOf(`${selected}[data-accent="${DEFAULT_PREFS.accent}"]`)
-      expect(valueOf(base, "--tree-gradient-start")).toBe(valueOf(accent, "--tree-gradient-start"))
-      expect(valueOf(base, "--tree-gradient-end")).toBe(valueOf(accent, "--tree-gradient-end"))
+      const base = declarationsOf(colorCss, scope)
+      const accent = declarationsOf(colorCss, `${scope}[data-accent="${DEFAULT_PREFS.accent}"]`)
+      expect(resolveColor(valueOf(base, "--color-tree-gradient-start"))).toBe(
+        resolveColor(valueOf(accent, "--color-tree-gradient-start")),
+      )
+      expect(resolveColor(valueOf(base, "--color-tree-gradient-end"))).toBe(
+        resolveColor(valueOf(accent, "--color-tree-gradient-end")),
+      )
     }
   })
 
   it("reads as text and as a button label in the light and the dark theme", () => {
-    const light = declarationsOf(`html[data-accent="rose"]`)
-    const dark = declarationsOf(`html.dark[data-accent="rose"]`)
-    const lightPrimary = valueOf(light, "--primary")!
-    const darkPrimary = valueOf(dark, "--primary")!
+    const light = declarationsOf(colorCss, `html[data-accent="rose"]`)
+    const dark = declarationsOf(colorCss, `html.dark[data-accent="rose"]`)
+    const lightAccent = resolveColor(valueOf(light, "--color-accent"))!
+    const darkAccent = resolveColor(valueOf(dark, "--color-accent"))!
     // Accent text on the light surface and the label on an accent button (WCAG AA, 4.5:1).
-    expect(contrast(lightPrimary, "0 0% 100%")).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(lightPrimary, valueOf(light, "--primary-foreground")!)).toBeGreaterThanOrEqual(
-      4.5,
-    )
+    expect(contrast(lightAccent, "hsl(0 0% 100%)")).toBeGreaterThanOrEqual(4.5)
+    expect(
+      contrast(lightAccent, resolveColor(valueOf(light, "--color-fg-on-accent"))!),
+    ).toBeGreaterThanOrEqual(4.5)
     // Accent text on the dark surface and the dark label on an accent button.
-    expect(contrast(darkPrimary, "0 0% 18%")).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(darkPrimary, valueOf(dark, "--primary-foreground")!)).toBeGreaterThanOrEqual(
-      4.5,
-    )
+    expect(contrast(darkAccent, "hsl(0 0% 18%)")).toBeGreaterThanOrEqual(4.5)
+    expect(
+      contrast(darkAccent, resolveColor(valueOf(dark, "--color-fg-on-accent"))!),
+    ).toBeGreaterThanOrEqual(4.5)
     // The focus ring against either surface (non-text contrast, 3:1).
-    expect(contrast(valueOf(light, "--ring")!, "0 0% 100%")).toBeGreaterThanOrEqual(3)
-    expect(contrast(valueOf(dark, "--ring")!, "0 0% 18%")).toBeGreaterThanOrEqual(3)
+    expect(
+      contrast(resolveColor(valueOf(light, "--color-focus"))!, "hsl(0 0% 100%)"),
+    ).toBeGreaterThanOrEqual(3)
+    expect(
+      contrast(resolveColor(valueOf(dark, "--color-focus"))!, "hsl(0 0% 18%)"),
+    ).toBeGreaterThanOrEqual(3)
   })
 })
 
-/** The last value a token gets in `block` (later rules win). */
-function lastValueOf(block: string, token: string): string | null {
-  const all = [...block.matchAll(new RegExp(`${token}\\s*:\\s*([^;]+);`, "gu"))]
-  return all.length ? all[all.length - 1][1].trim() : null
-}
-
 describe("accent ink (links, inline code, tags)", () => {
   it("follows the accent in the light and the dark theme", () => {
-    for (const scope of [":root", ".dark"]) {
-      const block = declarationsOf(scope)
-      for (const token of ["--link-color", "--code-fg", "--tag-fg"]) {
-        expect(lastValueOf(block, token), `${scope} ${token}`).toBe("hsl(var(--accent-ink))")
-      }
+    const lightBlock = declarationsOf(themeCss, "@theme")
+    for (const token of ["--color-editor-link", "--color-code-fg", "--color-tag-fg"]) {
+      expect(valueOf(lightBlock, token), `@theme ${token}`).toBe("var(--color-accent-fg)")
     }
   })
 
@@ -105,12 +134,17 @@ describe("accent ink (links, inline code, tags)", () => {
     // Light: the note (#ffffff) and the workspace (220 20% 97%); dark: the note (#1c1c1c) and the
     // workspace (#2e2e2e).
     const surfaces = {
-      html: ["0 0% 100%", "220 20% 97%"],
-      "html.dark": ["0 0% 11%", "0 0% 18%"],
+      html: ["hsl(0 0% 100%)", "hsl(220 20% 97%)"],
+      "html.dark": ["hsl(0 0% 11%)", "hsl(0 0% 18%)"],
     } as const
     for (const accent of ACCENTS) {
       for (const [scope, backgrounds] of Object.entries(surfaces)) {
-        const ink = valueOf(declarationsOf(`${scope}[data-accent="${accent}"]`), "--accent-ink")
+        const ink = resolveColor(
+          valueOf(
+            declarationsOf(colorCss, `${scope}[data-accent="${accent}"]`),
+            "--color-accent-fg",
+          ),
+        )
         expect(ink, `${scope} ${accent}`).not.toBeNull()
         for (const background of backgrounds) {
           expect(

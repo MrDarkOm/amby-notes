@@ -73,7 +73,7 @@ export async function buildTailwindUtilities({ pluginId, content }) {
 
   const input = [
     '@import "tailwindcss/theme.css" theme(reference);',
-    '@import "./theme.css";',
+    '@import "./theme.css" theme(reference);',
     `@import "tailwindcss/utilities.css" layer(plugins.${layerId}) source(none);`,
     ...sources,
   ].join("\n")

@@ -39,7 +39,7 @@ describe("the icon of a level", () => {
   it.each(LEVELS)("%s takes its colour from the token of the level", (level) => {
     const { container } = render(<NoticeLevelIcon level={level} className="size-4" />)
     const svg = container.querySelector("svg")!
-    expect(svg.getAttribute("class")).toContain(`--notice-${level}-fg`)
+    expect(svg.getAttribute("class")).toContain(`text-${level}-fg`)
     expect(svg.getAttribute("class")).toContain("size-4")
     expect(svg.getAttribute("class")).not.toMatch(/amber/)
   })
@@ -56,8 +56,8 @@ describe("the frame of a level", () => {
     expect(shell.getAttribute("data-level")).toBe(level)
     expect(shell.getAttribute("role")).toBe(role)
     const classes = shell.getAttribute("class") ?? ""
-    expect(classes).toContain(`--notice-${level}-bg`)
-    expect(classes).toContain(`--notice-${level}-border`)
+    expect(classes).toContain(`bg-${level}-soft`)
+    expect(classes).toContain(`border-${level}-line`)
     expect(classes).toContain("extra")
     expect(classes).not.toMatch(/amber/)
     expect(shell.textContent).toBe("text")
@@ -90,11 +90,11 @@ describe("the calm look of a card (docs/notices.md, section 11)", () => {
       const card = screen.getByTestId("card")
       const classes = card.getAttribute("class") ?? ""
       // No fill and no coloured frame: the background and the border are the neutral ones.
-      expect(classes).not.toMatch(/--notice-[a-z]+-bg/)
-      expect(classes).not.toMatch(/--notice-[a-z]+-border/)
+      expect(classes).not.toMatch(/\bbg-(?:danger|decision|warning|info|success)-soft\b/u)
+      expect(classes).not.toMatch(/\bborder-(?:danger|decision|warning|info|success)-line\b/u)
       expect(classes).toContain("bg-surface-raised")
       // The stripe on the left is the colour of the level.
-      expect(classes).toContain(`border-l-(--notice-${level}-fg)`)
+      expect(classes).toContain(`border-l-${level}-fg`)
       expect(card.getAttribute("data-level")).toBe(level)
     },
   )
@@ -115,6 +115,6 @@ describe("the calm look of a card (docs/notices.md, section 11)", () => {
         text
       </NoticeShell>,
     )
-    expect(screen.getByTestId("card").getAttribute("class")).toContain("--notice-decision-bg")
+    expect(screen.getByTestId("card").getAttribute("class")).toContain("bg-decision-soft")
   })
 })

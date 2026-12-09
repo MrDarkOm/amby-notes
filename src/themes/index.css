@@ -4,10 +4,12 @@
 @import "../../packages/plugin-api/theme.css";
 
 /* Tokens */
+@import "./tokens/palette.css";
 @import "./tokens/color.css";
 @import "./tokens/type.css";
 @import "./tokens/space.css";
 @import "./tokens/elevation.css";
+@import "./tokens/motion.css";
 
 /* Base */
 @import "./base/reset.css";

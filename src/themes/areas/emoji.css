@@ -13,10 +13,10 @@ em-emoji-picker {
 }
 
 /* The picker Amby renders (picker-runtime.ts) follows the app accent, text colour and
-   font instead of emoji-mart's blue and its Apple-only font stack. */
+   font instead of emoji-mart's blue and its Apple-only font stack.
+   --color-accent inherits directly from :root / html[data-accent] without re-declaration. */
 amby-emoji-picker {
   --color-foreground: var(--color-fg);
-  --color-accent: hsl(var(--primary));
   --font-family: var(
     --app-font-family,
     Inter,
