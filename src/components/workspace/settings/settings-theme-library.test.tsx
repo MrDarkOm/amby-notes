@@ -79,7 +79,8 @@ describe("built-in theme system modes", () => {
     )
 
     const root = document.documentElement
-    const background = (id: string) => themeById(id, []).tokens["--color-surface"] ?? ""
+    const background = (id: string) =>
+      (themeById(id, []).tokens as Record<string, string | undefined>)["--color-surface"] ?? ""
     await waitFor(() => {
       expect(root.dataset.ambyTheme).toBe(theme)
       expect(root.classList.contains("light")).toBe(true)
