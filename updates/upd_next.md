@@ -39,3 +39,4 @@
 - Moved application CSS colours and component shadows to tokens and made the design audit reject new colour and duration literals.
 - Added a theme editor in Settings → Appearance: edit a theme's colors, fonts, corners and plugin styles with a live preview, or duplicate a built-in theme to change it.
 - Added a development-only design reference page that shows every token and shared component under each built-in theme.
+- Localized the theme editor’s callout, graph, database, and diagnostics colour labels in all supported languages.
