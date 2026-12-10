@@ -383,9 +383,9 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
     const store = within(await screen.findByRole("region", { name: "Browse" }))
     expect(await store.findByText("Kanban Board")).toBeTruthy()
-    fireEvent.click(store.getByRole("button", { name: "Official" }))
+    fireEvent.click(store.getByRole("switch", { name: "Official only" }))
     expect(store.queryByText("Kanban Board")).toBeNull()
-    fireEvent.click(store.getByRole("button", { name: "All" }))
+    fireEvent.click(store.getByRole("switch", { name: "Official only" }))
     fireEvent.change(store.getByRole("searchbox", { name: "Search plugins" }), {
       target: { value: "kanban" },
     })

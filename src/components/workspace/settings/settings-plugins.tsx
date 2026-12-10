@@ -818,21 +818,23 @@ export function PluginsTab({
   if (storeOpen) {
     return (
       <section aria-label={t("settings.plugins.store")} className="flex min-h-0 flex-1 flex-col">
-        <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-line px-2">
-          <Button
-            type="button"
-            variant="toolbar"
-            size="icon-sm"
-            disabled={busy}
-            aria-label={t("settings.plugins.storeBack")}
-            data-amby-tooltip={t("settings.plugins.storeBack")}
-            onClick={() => setStoreOpen(false)}
-          >
-            <ArrowLeft className="size-4" />
-          </Button>
-          <h2 className="text-sm font-medium text-fg">{t("settings.plugins.store")}</h2>
-        </header>
         <PluginStoreBrowser
+          header={
+            <header className="mb-2 flex h-8 shrink-0 items-center gap-1.5">
+              <Button
+                type="button"
+                variant="toolbar"
+                size="icon-sm"
+                disabled={busy}
+                aria-label={t("settings.plugins.storeBack")}
+                data-amby-tooltip={t("settings.plugins.storeBack")}
+                onClick={() => setStoreOpen(false)}
+              >
+                <ArrowLeft className="size-4" />
+              </Button>
+              <h2 className="text-sm font-medium text-fg">{t("settings.plugins.store")}</h2>
+            </header>
+          }
           items={storeItems}
           communityEmpty={storeCommunityPlugins.length === 0}
           submitUrl={PLUGIN_REGISTRY_README_URL}

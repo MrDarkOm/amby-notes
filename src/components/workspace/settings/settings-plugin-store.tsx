@@ -1,5 +1,5 @@
 import { Check, Download, ExternalLink, RefreshCw, Search, Settings2, Store } from "lucide-react"
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
@@ -45,7 +45,9 @@ export function PluginStoreBrowser({
   communityEmpty,
   submitUrl,
   onOpenInstalled,
+  header,
 }: {
+  header?: ReactNode
   items: StoreItem[]
   communityEmpty: boolean
   submitUrl: string
@@ -75,6 +77,7 @@ export function PluginStoreBrowser({
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)]">
       <aside className="flex min-h-0 flex-col border-r border-line p-2">
+        {header}
         <div className="space-y-2 border-b border-line px-1 pb-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
@@ -87,31 +90,21 @@ export function PluginStoreBrowser({
               placeholder={t("settings.plugins.search")}
             />
           </div>
-          <div
-            role="group"
-            aria-label={t("settings.plugins.filterLabel")}
-            className="grid h-8 grid-cols-2 items-center rounded-md bg-fg/5 p-0.5"
-          >
-            {([false, true] as const).map((official) => (
-              <Button
-                key={String(official)}
-                type="button"
-                variant={null}
-                size={null}
-                aria-pressed={officialOnly === official}
-                className={cn(
-                  "h-full rounded-[5px] px-2.5 text-xs text-fg-muted hover:text-fg",
-                  officialOnly === official && "bg-fg/10 text-fg",
-                )}
-                onClick={() => setOfficialOnly(official)}
-              >
-                {t(official ? "settings.plugins.officialOnly" : "settings.plugins.filterAll")}
-              </Button>
-            ))}
-          </div>
+          <label className="flex items-center justify-between gap-2 text-xs text-fg">
+            {t("settings.plugins.officialOnly")}
+            <Switch
+              checked={officialOnly}
+              onCheckedChange={setOfficialOnly}
+              aria-label={t("settings.plugins.officialOnly")}
+            />
+          </label>
           <label className="flex items-center justify-between gap-2 text-xs text-fg">
             {t("settings.plugins.installedOnly")}
-            <Switch checked={installedOnly} onCheckedChange={setInstalledOnly} />
+            <Switch
+              checked={installedOnly}
+              onCheckedChange={setInstalledOnly}
+              aria-label={t("settings.plugins.installedOnly")}
+            />
           </label>
           <p className="text-2xs text-fg-muted" role="status">
             {t("settings.plugins.storeCount", { count: visible.length })}
