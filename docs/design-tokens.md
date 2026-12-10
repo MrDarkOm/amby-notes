@@ -349,7 +349,7 @@ The editor offers 18 primary colour controls. Existing component overrides still
 
 [Component elevation](../src/themes/tokens/elevation.css) holds the database frozen edge and peek, activity rail bevel and drop target, wiki-link bevel and image-resizer shadows. The pressed activity button has a dark-mode override. Tints over transparency use `color-mix(in oklab, var(--token) N%, transparent)`. Existing mixes between opaque colours keep their sRGB interpolation.
 
-[Motion](../src/themes/tokens/motion.css) defines `--duration-fast` (120 ms), `--duration-normal` (180 ms), and `--duration-slow` (260 ms). All three resolve to zero under reduced motion. The shared `--ease-standard` and `--ease-emphasized` use the same cubic Bézier. The current CSS has no animation or transition declarations to remap. Motion orchestration lives in React and is covered by the [motion boundary test](../src/lib/motion-boundary.test.ts).
+[Motion](../src/themes/tokens/motion.css) defines `--duration-fast` (120 ms), `--duration-normal` (180 ms), and `--duration-slow` (260 ms). All three resolve to zero under reduced motion. The shared `--ease-standard` and `--ease-emphasized` use the same cubic Bézier. The only CSS transition is the hover and press colour feedback in [interaction.css](../src/themes/base/interaction.css): colour properties only, on these tokens. Motion orchestration lives in React and is covered by the [motion boundary test](../src/lib/motion-boundary.test.ts).
 
 ## Appendix A: Palette Leaks & Inline Style Colours (Resolved in Stage 3B)
 
