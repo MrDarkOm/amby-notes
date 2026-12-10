@@ -1,12 +1,13 @@
 import { PluginRoot } from "@/lib/modules/host/plugin-root"
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
-import { Download, ExternalLink, Info, RefreshCw, Store, Trash2 } from "lucide-react"
+import { Download, ExternalLink, Info, RefreshCw, Store, Trash2, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/primitives"
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -849,12 +850,25 @@ export function PluginsTab({
                   <span className="truncate">{t("settings.plugins.store")}</span>
                 </Button>
               </DialogTrigger>
-              <DialogContent className="flex h-[min(85vh,46rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(64rem,calc(100%-2rem))]">
-                <DialogHeader className="border-b border-line px-5 py-4">
-                  <DialogTitle>{t("settings.plugins.store")}</DialogTitle>
+              <DialogContent
+                showCloseButton={false}
+                className="flex h-[min(85vh,46rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(64rem,calc(100%-2rem))]"
+              >
+                <DialogHeader className="flex h-11 shrink-0 flex-row items-center justify-between gap-2 space-y-0 border-b border-line py-0 pr-2 pl-4">
+                  <DialogTitle className="text-sm">{t("settings.plugins.store")}</DialogTitle>
                   <DialogDescription className="sr-only">
                     {t("settings.plugins.storeDescription")}
                   </DialogDescription>
+                  <DialogClose asChild>
+                    <Button
+                      type="button"
+                      variant="toolbar"
+                      size="icon-sm"
+                      aria-label={t("common.close")}
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  </DialogClose>
                 </DialogHeader>
                 <PluginStoreBrowser
                   items={storeItems}
