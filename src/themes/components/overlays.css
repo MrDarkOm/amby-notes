@@ -4,6 +4,7 @@
      mixed down for everything inside the body, portalled layers included. */
   :root[data-glass-effects="true"] {
     --glass-overlay-base: var(--color-surface-overlay);
+    --glass-overlay-surface-base: var(--color-surface);
   }
 
   :root[data-glass-effects="true"] body {
@@ -36,6 +37,24 @@
       inset 0 1px 0 var(--glass-edge),
       inset 0 0 0 1px var(--glass-ring),
       var(--shadow-3);
+  }
+
+  /* Fields and buttons inside a glass layer are tonal steps of that glass, not solid patches. */
+  :root[data-glass-effects="true"]
+    :is(
+      [data-slot="dialog-content"],
+      [data-slot="popover-content"],
+      [data-slot="menu-surface"],
+      [data-slot="dropdown-menu-content"],
+      [data-slot="select-content"],
+      .amby-block-panel,
+      .amby-sidebar-overlay-surface
+    ) {
+    --color-surface: color-mix(
+      in oklch,
+      var(--glass-overlay-surface-base) var(--glass-overlay-mix),
+      transparent
+    );
   }
 
   /* A palette inside a dialog or popover rides on that layer's glass instead of adding a second one. */

@@ -33,6 +33,7 @@ html[data-native-glass="true"] {
   --glass-panel-base: var(--color-editor-bg);
   --glass-raised-base: var(--color-surface-raised);
   --glass-sunken-base: var(--color-surface-sunken);
+  --glass-surface-base: var(--color-surface);
 }
 
 html[data-native-glass="true"] #root {
@@ -52,6 +53,13 @@ html[data-native-glass="true"] #root {
   --color-surface-sunken: color-mix(
     in oklch,
     var(--glass-sunken-base) var(--glass-panel-mix),
+    transparent
+  );
+  /* Fields and buttons filled with the surface colour (search fields, outline buttons) follow the
+     glass too, instead of standing out as solid patches. Frame parts are cleared above. */
+  --color-surface: color-mix(
+    in oklch,
+    var(--glass-surface-base) var(--glass-panel-mix),
     transparent
   );
 }
