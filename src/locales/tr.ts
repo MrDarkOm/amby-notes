@@ -410,6 +410,7 @@ export const tr = {
       detailsVersionInstalled: "v{{version}} (yüklü: v{{installed}})",
       detailsAuthor: "Yazar",
       detailsRepository: "Depo",
+      detailsSize: "Boyut",
       detailsUpdated: "Son güncelleme",
       readmeLoading: "Açıklama yükleniyor…",
       readmeFailed: "Açıklama GitHub'dan yüklenemedi.",

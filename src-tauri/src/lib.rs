@@ -419,6 +419,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::modules::fetch_plugin_manifest,
             commands::modules::fetch_plugin_versions,
             commands::modules::fetch_plugin_store_details,
+            commands::modules::fetch_plugin_readme_image,
             commands::modules::verify_module_signature,
             commands::debug::open_log_folder,
             commands::debug::toggle_devtools,

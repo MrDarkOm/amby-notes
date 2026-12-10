@@ -405,6 +405,7 @@ export const en = {
       detailsVersionInstalled: "v{{version}} (installed: v{{installed}})",
       detailsAuthor: "Author",
       detailsRepository: "Repository",
+      detailsSize: "Size",
       detailsUpdated: "Last update",
       readmeLoading: "Loading the description…",
       readmeFailed: "Could not load the description from GitHub.",

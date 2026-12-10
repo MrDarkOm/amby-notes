@@ -415,6 +415,7 @@ export const it = {
       detailsVersionInstalled: "v{{version}} (installata: v{{installed}})",
       detailsAuthor: "Autore",
       detailsRepository: "Repository",
+      detailsSize: "Dimensione",
       detailsUpdated: "Ultimo aggiornamento",
       readmeLoading: "Caricamento della descrizione…",
       readmeFailed: "Impossibile caricare la descrizione da GitHub.",

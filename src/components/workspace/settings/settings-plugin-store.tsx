@@ -1,14 +1,15 @@
 import { Check, Download, ExternalLink, RefreshCw, Search, Settings2, Store } from "lucide-react"
-import { useEffect, useMemo, useState, type MouseEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/primitives"
 import { Switch } from "@/components/ui/switch"
-import { renderPluginReadme } from "@/lib/modules/package-manager/readme-html"
+import { prepareGithubReadme } from "@/lib/modules/package-manager/readme-html"
 import {
   loadPluginStoreDetails,
+  loadReadmeImage,
   type PluginStoreDetails,
 } from "@/lib/modules/package-manager/store-details"
 import { openWebAddress } from "@/lib/storage"
@@ -218,18 +219,55 @@ function PluginStoreDetailsPane({
 
   const readmeHtml = useMemo(
     () =>
-      state.status === "ready" && state.details.readme
-        ? renderPluginReadme(state.details.readme, item.repo)
+      state.status === "ready" && state.details.readmeHtml
+        ? prepareGithubReadme(state.details.readmeHtml, item.repo)
         : null,
     [state, item.repo],
   )
   const updatedAt = state.status === "ready" ? state.details.updatedAt : null
+  const packageSize = state.status === "ready" ? state.details.packageSize : null
+  const readmeRef = useRef<HTMLDivElement>(null)
+
+  // Images arrive as data: URLs from the desktop backend; the alt text stays until then.
+  useEffect(() => {
+    const root = readmeRef.current
+    if (!root || !readmeHtml) return
+    let current = true
+    for (const image of Array.from(
+      root.querySelectorAll<HTMLImageElement>("img[data-readme-src]"),
+    )) {
+      const address = image.dataset.readmeSrc
+      if (!address) continue
+      loadReadmeImage(address).then(
+        (dataUrl) => {
+          if (current) image.src = dataUrl
+        },
+        () => {
+          if (current) image.dataset.readmeFailed = ""
+        },
+      )
+    }
+    return () => {
+      current = false
+    }
+  }, [readmeHtml])
   const version = item.availableVersion ?? item.installedVersion
 
   const openReadmeLink = (event: MouseEvent<HTMLDivElement>) => {
-    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[data-readme-link]")
+    const target = event.target as HTMLElement
+    const link = target.closest<HTMLAnchorElement>("a[data-readme-link]")
+    const anchor = target.closest<HTMLElement>("[data-readme-anchor]")
+    if (!link && !anchor) return
     event.preventDefault()
-    if (link) void openWebAddress(link.href)
+    if (link) {
+      void openWebAddress(link.href)
+      return
+    }
+    const id = anchor?.dataset.readmeAnchor ?? ""
+    const heading = Array.from(readmeRef.current?.querySelectorAll<HTMLElement>("[id]") ?? []).find(
+      (element) => element.id === id || element.id === `user-content-${id}`,
+    )
+    heading?.scrollIntoView({ block: "start" })
   }
 
   return (
@@ -293,6 +331,12 @@ function PluginStoreDetailsPane({
             <ExternalLink className="size-3 shrink-0" />
           </Button>
         </dd>
+        {packageSize !== null && (
+          <>
+            <dt className="text-fg-muted">{t("settings.plugins.detailsSize")}</dt>
+            <dd className="text-fg">{formatBytes(packageSize, i18n.language)}</dd>
+          </>
+        )}
         {updatedAt && (
           <>
             <dt className="text-fg-muted">{t("settings.plugins.detailsUpdated")}</dt>
@@ -342,9 +386,10 @@ function PluginStoreDetailsPane({
           </p>
         ) : readmeHtml ? (
           <div
+            ref={readmeRef}
             className="amby-plugin-readme"
             onClick={openReadmeLink}
-            // Rendered by renderPluginReadme: raw HTML escaped, images dropped, links checked.
+            // GitHub's sanitized rendering, cleaned again by prepareGithubReadme.
             dangerouslySetInnerHTML={{ __html: readmeHtml }}
           />
         ) : (
@@ -371,4 +416,20 @@ function formatRelative(iso: string, language: string): string {
     if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit)
   }
   return format.format(0, "minute")
+}
+
+function formatBytes(bytes: number, language: string): string {
+  const units = ["byte", "kilobyte", "megabyte"] as const
+  let value = bytes
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit += 1
+  }
+  return new Intl.NumberFormat(language, {
+    style: "unit",
+    unit: units[unit],
+    unitDisplay: "short",
+    maximumFractionDigits: unit === 0 ? 0 : 1,
+  }).format(value)
 }

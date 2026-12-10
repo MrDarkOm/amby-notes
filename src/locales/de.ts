@@ -421,6 +421,7 @@ export const de = {
       detailsVersionInstalled: "v{{version}} (installiert: v{{installed}})",
       detailsAuthor: "Autor",
       detailsRepository: "Repository",
+      detailsSize: "Größe",
       detailsUpdated: "Letztes Update",
       readmeLoading: "Beschreibung wird geladen…",
       readmeFailed: "Die Beschreibung konnte nicht von GitHub geladen werden.",

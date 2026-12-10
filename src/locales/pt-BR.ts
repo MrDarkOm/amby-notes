@@ -417,6 +417,7 @@ export const ptBR = {
       detailsVersionInstalled: "v{{version}} (instalada: v{{installed}})",
       detailsAuthor: "Autor",
       detailsRepository: "Repositório",
+      detailsSize: "Tamanho",
       detailsUpdated: "Última atualização",
       readmeLoading: "Carregando a descrição…",
       readmeFailed: "Não foi possível carregar a descrição do GitHub.",

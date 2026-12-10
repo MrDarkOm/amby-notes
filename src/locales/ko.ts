@@ -404,6 +404,7 @@ export const ko = {
       detailsVersionInstalled: "v{{version}} (설치됨: v{{installed}})",
       detailsAuthor: "작성자",
       detailsRepository: "저장소",
+      detailsSize: "크기",
       detailsUpdated: "마지막 업데이트",
       readmeLoading: "설명을 불러오는 중…",
       readmeFailed: "GitHub에서 설명을 불러오지 못했습니다.",

@@ -412,6 +412,7 @@ export const ja = {
       detailsVersionInstalled: "v{{version}}（インストール済み: v{{installed}}）",
       detailsAuthor: "作者",
       detailsRepository: "リポジトリ",
+      detailsSize: "サイズ",
       detailsUpdated: "最終更新",
       readmeLoading: "説明を読み込んでいます…",
       readmeFailed: "GitHub から説明を読み込めませんでした。",

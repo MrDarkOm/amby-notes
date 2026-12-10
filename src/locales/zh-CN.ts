@@ -391,6 +391,7 @@ export const zhCN = {
       detailsVersionInstalled: "v{{version}}（已安装：v{{installed}}）",
       detailsAuthor: "作者",
       detailsRepository: "仓库",
+      detailsSize: "大小",
       detailsUpdated: "最近更新",
       readmeLoading: "正在加载说明…",
       readmeFailed: "无法从 GitHub 加载说明。",

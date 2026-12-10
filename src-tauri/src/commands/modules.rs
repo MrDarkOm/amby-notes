@@ -174,6 +174,12 @@ pub async fn fetch_plugin_store_details(repo: String) -> Result<PluginStoreDetai
 
 #[tauri::command]
 #[specta::specta]
+pub async fn fetch_plugin_readme_image(url: String) -> Result<String, String> {
+    package_manager::fetch_plugin_readme_image(url).await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn fetch_plugin_versions(repo: String) -> Result<BTreeMap<String, String>, String> {
     package_manager::fetch_plugin_versions(repo).await
 }

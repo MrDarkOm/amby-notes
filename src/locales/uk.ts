@@ -410,6 +410,7 @@ export const uk = {
       detailsVersionInstalled: "v{{version}} (встановлена: v{{installed}})",
       detailsAuthor: "Автор",
       detailsRepository: "Репозиторій",
+      detailsSize: "Розмір",
       detailsUpdated: "Останнє оновлення",
       readmeLoading: "Завантажуємо опис…",
       readmeFailed: "Не вдалося завантажити опис із GitHub.",

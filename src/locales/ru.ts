@@ -407,6 +407,7 @@ export const ru = {
       detailsVersionInstalled: "v{{version}} (установлена: v{{installed}})",
       detailsAuthor: "Автор",
       detailsRepository: "Репозиторий",
+      detailsSize: "Размер",
       detailsUpdated: "Последнее обновление",
       readmeLoading: "Загружаем описание…",
       readmeFailed: "Не удалось загрузить описание с GitHub.",

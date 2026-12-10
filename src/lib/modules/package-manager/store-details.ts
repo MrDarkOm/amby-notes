@@ -4,18 +4,25 @@ import { isTauri } from "@/lib/storage"
 
 /** README and last release date shown in the plugin store's details pane. */
 export interface PluginStoreDetails {
-  readme: string | null
+  /** The README as GitHub renders it; prepare it with prepareGithubReadme before showing. */
+  readmeHtml: string | null
   updatedAt: string | null
+  /** Download size of the latest release, in bytes. */
+  packageSize: number | null
 }
 
 type Fetcher = (repo: string) => Promise<PluginStoreDetails>
 
-const EMPTY: PluginStoreDetails = { readme: null, updatedAt: null }
+const EMPTY: PluginStoreDetails = { readmeHtml: null, updatedAt: null, packageSize: null }
 
 async function fetchFromDesktop(repo: string): Promise<PluginStoreDetails> {
   const res = await commands.fetchPluginStoreDetails(repo)
   if (res.status !== "ok") throw new Error(res.error)
-  return { readme: res.data.readme, updatedAt: res.data.updatedAt }
+  return {
+    readmeHtml: res.data.readmeHtml,
+    updatedAt: res.data.updatedAt,
+    packageSize: res.data.packageSize,
+  }
 }
 
 /**
@@ -39,3 +46,19 @@ export function createStoreDetailsLoader(fetcher: Fetcher | null) {
 }
 
 export const loadPluginStoreDetails = createStoreDetailsLoader(isTauri() ? fetchFromDesktop : null)
+
+const readmeImages = new Map<string, Promise<string>>()
+
+/** Loads a README image through the desktop backend as a `data:` URL (cached per session). */
+export function loadReadmeImage(url: string): Promise<string> {
+  if (!isTauri()) return Promise.reject(new Error("unsupported"))
+  const cached = readmeImages.get(url)
+  if (cached) return cached
+  const pending = commands.fetchPluginReadmeImage(url).then((res) => {
+    if (res.status !== "ok") throw new Error(res.error)
+    return res.data
+  })
+  pending.catch(() => readmeImages.delete(url))
+  readmeImages.set(url, pending)
+  return pending
+}
