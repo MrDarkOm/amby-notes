@@ -287,7 +287,7 @@ describe("Plugins settings in packaged desktop builds", () => {
     expect(await screen.findByText("1 update available")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
     const store = within(await screen.findByRole("dialog", { name: "Browse" }))
-    expect(store.getByText(/Amby · v0\.1\.10/)).toBeTruthy()
+    expect(store.getByText("v0.1.10 (installed: v0.1.9)")).toBeTruthy()
 
     const updateBtn = await store.findByRole("button", { name: "Update" })
     expect(updateBtn).toHaveProperty("disabled", false)

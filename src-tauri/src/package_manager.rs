@@ -1005,6 +1005,77 @@ fn plugin_versions_url(repo: &str) -> Result<reqwest::Url, String> {
     .map_err(|e| format!("Invalid plugin versions URL: {e}"))
 }
 
+/// README size cap for the plugin store's details pane.
+const MAX_PLUGIN_README_BYTES: usize = 256 * 1024;
+
+/// What the plugin store shows next to a registry entry. Both parts are best-effort.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginStoreDetails {
+    /// README.md from the repository's default branch, as Markdown source.
+    pub readme: Option<String>,
+    /// `published_at` of the latest GitHub release (RFC 3339).
+    pub updated_at: Option<String>,
+}
+
+fn plugin_readme_url(repo: &str) -> Result<reqwest::Url, String> {
+    let (owner, name) = validate_github_repo(repo)?;
+    reqwest::Url::parse(&format!(
+        "https://raw.githubusercontent.com/{owner}/{name}/HEAD/README.md"
+    ))
+    .map_err(|e| format!("Invalid plugin README URL: {e}"))
+}
+
+fn plugin_latest_release_url(repo: &str) -> Result<reqwest::Url, String> {
+    let (owner, name) = validate_github_repo(repo)?;
+    reqwest::Url::parse(&format!(
+        "https://api.github.com/repos/{owner}/{name}/releases/latest"
+    ))
+    .map_err(|e| format!("Invalid plugin release URL: {e}"))
+}
+
+fn decode_plugin_readme(bytes: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    Some(text.strip_prefix('\u{feff}').unwrap_or(text).to_string())
+}
+
+fn parse_release_published_at(bytes: &[u8]) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let date = value.get("published_at")?.as_str()?;
+    let looks_like_date = date.len() <= 40
+        && date.as_bytes().first().is_some_and(u8::is_ascii_digit)
+        && date
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | ':' | '.' | '+'));
+    looks_like_date.then(|| date.to_string())
+}
+
+/// Fetches the README and the latest release date for the store. Fails only when both are
+/// unreachable, so the store can still show what it has.
+pub async fn fetch_plugin_store_details(repo: String) -> Result<PluginStoreDetails, String> {
+    let readme_url = plugin_readme_url(&repo)?;
+    let release_url = plugin_latest_release_url(&repo)?;
+    let (readme, release) = tokio::join!(
+        fetch_allowed_json_bytes_with(readme_url, MAX_PLUGIN_README_BYTES, true),
+        fetch_allowed_json_bytes_with(release_url, MAX_PLUGIN_META_BYTES, true),
+    );
+    if readme.is_err() && release.is_err() {
+        return Err("PluginDetailsUnavailable".to_string());
+    }
+    Ok(PluginStoreDetails {
+        readme: readme
+            .ok()
+            .flatten()
+            .as_deref()
+            .and_then(decode_plugin_readme),
+        updated_at: release
+            .ok()
+            .flatten()
+            .as_deref()
+            .and_then(parse_release_published_at),
+    })
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ValidatedReleaseUrl {
     url: reqwest::Url,
@@ -3149,6 +3220,45 @@ fn read_community_module_at(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn store_details_urls_are_built_only_for_valid_github_repos() {
+        assert_eq!(
+            plugin_readme_url("alice/amby-kanban").unwrap().as_str(),
+            "https://raw.githubusercontent.com/alice/amby-kanban/HEAD/README.md"
+        );
+        assert_eq!(
+            plugin_latest_release_url("alice/amby-kanban")
+                .unwrap()
+                .as_str(),
+            "https://api.github.com/repos/alice/amby-kanban/releases/latest"
+        );
+        assert!(plugin_readme_url("alice/../x").is_err());
+        assert!(plugin_latest_release_url("https://evil.example/x").is_err());
+    }
+
+    #[test]
+    fn store_details_parse_readme_and_release_date_defensively() {
+        assert_eq!(
+            decode_plugin_readme(b"\xEF\xBB\xBF# Title\n").as_deref(),
+            Some("# Title\n")
+        );
+        assert_eq!(decode_plugin_readme(&[0xff, 0xfe, 0x00]), None);
+        assert_eq!(
+            parse_release_published_at(br#"{"published_at":"2026-12-08T10:00:00Z"}"#).as_deref(),
+            Some("2026-12-08T10:00:00Z")
+        );
+        assert_eq!(
+            parse_release_published_at(br#"{"published_at":null}"#),
+            None
+        );
+        assert_eq!(
+            parse_release_published_at(br#"{"published_at":"<script>"}"#),
+            None
+        );
+        assert_eq!(parse_release_published_at(b"not json"), None);
+    }
+
     use super::*;
 
     struct Fixture(PathBuf);

@@ -445,6 +445,7 @@ export const commands = {
 	fetchCommunityPluginRegistry: (options?: InvokeOptions) => typedError<PluginRegistryEntry[], string>(__TAURI_INVOKE("fetch_community_plugin_registry", undefined, options)),
 	fetchPluginManifest: (repo: string, options?: InvokeOptions) => typedError<PluginRepoManifest, string>(__TAURI_INVOKE("fetch_plugin_manifest", { repo }, options)),
 	fetchPluginVersions: (repo: string, options?: InvokeOptions) => typedError<{ [key in string]: string }, string>(__TAURI_INVOKE("fetch_plugin_versions", { repo }, options)),
+	fetchPluginStoreDetails: (repo: string, options?: InvokeOptions) => typedError<PluginStoreDetails, string>(__TAURI_INVOKE("fetch_plugin_store_details", { repo }, options)),
 	verifyModuleSignature: (publicKeyHex: string, messageHex: string, signatureStr: string, options?: InvokeOptions) => typedError<boolean, string>(__TAURI_INVOKE("verify_module_signature", { publicKeyHex, messageHex, signatureStr }, options)),
 	openLogFolder: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("open_log_folder", undefined, options)),
 	toggleDevtools: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("toggle_devtools", undefined, options)),
@@ -2442,6 +2443,14 @@ export type PluginRepoManifest = {
 	author: string,
 	description: string,
 	authorUrl?: string | null,
+};
+
+/**  What the plugin store shows next to a registry entry. Both parts are best-effort. */
+export type PluginStoreDetails = {
+	/**  README.md from the repository's default branch, as Markdown source. */
+	readme: string | null,
+	/**  `published_at` of the latest GitHub release (RFC 3339). */
+	updatedAt: string | null,
 };
 
 export type PluginTokenDeclaration = {

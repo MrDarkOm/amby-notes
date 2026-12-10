@@ -1,0 +1,374 @@
+import { Check, Download, ExternalLink, RefreshCw, Search, Settings2, Store } from "lucide-react"
+import { useEffect, useMemo, useState, type MouseEvent } from "react"
+import { useTranslation } from "react-i18next"
+
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/primitives"
+import { Switch } from "@/components/ui/switch"
+import { renderPluginReadme } from "@/lib/modules/package-manager/readme-html"
+import {
+  loadPluginStoreDetails,
+  type PluginStoreDetails,
+} from "@/lib/modules/package-manager/store-details"
+import { openWebAddress } from "@/lib/storage"
+import { cn } from "@/lib/utils"
+
+import { ModuleSettingsIcon } from "./module-settings-layout"
+
+export type StoreItemAction =
+  "install" | "update" | "installed" | "download" | "incompatible" | "installing" | "updating"
+
+/** One plugin as the store shows it; the parent owns install/update state and actions. */
+export interface StoreItem {
+  id: string
+  name: string
+  description: string
+  author: string
+  repo: string
+  community: boolean
+  iconId: string | null
+  installed: boolean
+  installedVersion?: string
+  availableVersion?: string
+  action: StoreItemAction
+  actionDisabled: boolean
+  onAction: () => void
+}
+
+type DetailsState =
+  { status: "loading" } | { status: "ready"; details: PluginStoreDetails } | { status: "failed" }
+
+export function PluginStoreBrowser({
+  items,
+  communityEmpty,
+  submitUrl,
+  onOpenInstalled,
+}: {
+  items: StoreItem[]
+  communityEmpty: boolean
+  submitUrl: string
+  onOpenInstalled: (id: string) => void
+}) {
+  const { t } = useTranslation()
+  const [search, setSearch] = useState("")
+  const [officialOnly, setOfficialOnly] = useState(false)
+  const [installedOnly, setInstalledOnly] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+
+  const query = search.trim().toLocaleLowerCase()
+  const visible = useMemo(
+    () =>
+      items.filter(
+        (item) =>
+          (!officialOnly || !item.community) &&
+          (!installedOnly || item.installed) &&
+          [item.name, item.description, item.author, item.repo].some((value) =>
+            value?.toLocaleLowerCase().includes(query),
+          ),
+      ),
+    [items, officialOnly, installedOnly, query],
+  )
+  const selected = visible.find((item) => item.id === selectedId) ?? visible[0] ?? null
+
+  return (
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(15rem,20rem)_minmax(0,1fr)]">
+      <aside className="flex min-h-0 flex-col border-r border-line">
+        <div className="space-y-2.5 border-b border-line p-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
+            <Input
+              type="search"
+              className="amby-inset-icon-input h-8 pl-8 text-xs md:text-xs"
+              value={search}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+              aria-label={t("settings.plugins.search")}
+              placeholder={t("settings.plugins.search")}
+            />
+          </div>
+          <div
+            role="group"
+            aria-label={t("settings.plugins.filterLabel")}
+            className="grid h-8 grid-cols-2 items-center rounded-md bg-surface-sunken p-0.5"
+          >
+            {([false, true] as const).map((official) => (
+              <Button
+                key={String(official)}
+                type="button"
+                variant={null}
+                size={null}
+                aria-pressed={officialOnly === official}
+                className={cn(
+                  "h-full rounded-[5px] px-2.5 text-xs text-fg-muted hover:text-fg",
+                  officialOnly === official && "bg-surface-raised text-fg shadow-1",
+                )}
+                onClick={() => setOfficialOnly(official)}
+              >
+                {t(official ? "settings.plugins.officialOnly" : "settings.plugins.filterAll")}
+              </Button>
+            ))}
+          </div>
+          <label className="flex items-center justify-between gap-2 text-xs text-fg">
+            {t("settings.plugins.installedOnly")}
+            <Switch checked={installedOnly} onCheckedChange={setInstalledOnly} />
+          </label>
+          <p className="text-2xs text-fg-muted" role="status">
+            {t("settings.plugins.storeCount", { count: visible.length })}
+          </p>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-2">
+          {visible.length > 0 ? (
+            <ul className="space-y-1.5">
+              {visible.map((item) => (
+                <li key={item.id}>
+                  <Button
+                    type="button"
+                    variant={null}
+                    size={null}
+                    aria-current={item.id === selected?.id ? "true" : undefined}
+                    className={cn(
+                      "block h-auto w-full whitespace-normal rounded-lg border border-line/70 px-3 py-2.5 text-left font-normal hover:bg-surface-hover",
+                      item.id === selected?.id && "border-line bg-surface-raised shadow-1",
+                    )}
+                    onClick={() => setSelectedId(item.id)}
+                  >
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-ui font-medium text-fg">{item.name}</span>
+                      {item.installed && (
+                        <Badge tone="accent" className="rounded px-1.5 text-3xs">
+                          {t("settings.plugins.installedBadge")}
+                        </Badge>
+                      )}
+                    </span>
+                    <span className="mt-0.5 block text-2xs text-fg-muted">
+                      {item.author}
+                      {item.community ? "" : ` · ${t("settings.plugins.officialBadge")}`}
+                    </span>
+                    {item.description && (
+                      <span className="mt-1 line-clamp-2 block text-xs text-fg-muted">
+                        {item.description}
+                      </span>
+                    )}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-2 py-6 text-center text-xs text-fg-muted">
+              {t("settings.plugins.noSearchResults")}
+            </p>
+          )}
+          {communityEmpty && !query && !officialOnly && !installedOnly && (
+            <p className="flex flex-wrap items-center gap-x-1.5 px-2 pt-3 text-2xs text-fg-muted">
+              <span>{t("settings.plugins.storeCommunityEmptyTitle")}</span>
+              <span aria-hidden="true">·</span>
+              <Button
+                variant="link"
+                size={null}
+                type="button"
+                className="h-auto gap-1 text-2xs font-normal"
+                onClick={() => void openWebAddress(submitUrl)}
+              >
+                {t("settings.plugins.storeCommunitySubmitLink")}
+                <ExternalLink className="size-3" />
+              </Button>
+            </p>
+          )}
+        </div>
+      </aside>
+      <section className="min-h-0 overflow-y-auto">
+        {selected ? (
+          <PluginStoreDetailsPane
+            key={selected.id}
+            item={selected}
+            onOpenInstalled={onOpenInstalled}
+          />
+        ) : (
+          <p className="p-8 text-center text-xs text-fg-muted">
+            {t("settings.plugins.storeSelectPlugin")}
+          </p>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function PluginStoreDetailsPane({
+  item,
+  onOpenInstalled,
+}: {
+  item: StoreItem
+  onOpenInstalled: (id: string) => void
+}) {
+  const { t, i18n } = useTranslation()
+  const [state, setState] = useState<DetailsState>({ status: "loading" })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let current = true
+    setState({ status: "loading" })
+    loadPluginStoreDetails(item.repo).then(
+      (details) => current && setState({ status: "ready", details }),
+      () => current && setState({ status: "failed" }),
+    )
+    return () => {
+      current = false
+    }
+  }, [item.repo, attempt])
+
+  const readmeHtml = useMemo(
+    () =>
+      state.status === "ready" && state.details.readme
+        ? renderPluginReadme(state.details.readme, item.repo)
+        : null,
+    [state, item.repo],
+  )
+  const updatedAt = state.status === "ready" ? state.details.updatedAt : null
+  const version = item.availableVersion ?? item.installedVersion
+
+  const openReadmeLink = (event: MouseEvent<HTMLDivElement>) => {
+    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[data-readme-link]")
+    event.preventDefault()
+    if (link) void openWebAddress(link.href)
+  }
+
+  return (
+    <div className="space-y-5 px-6 py-5">
+      <div className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-fg-muted">
+          {item.iconId ? (
+            <ModuleSettingsIcon id={item.iconId} className="size-5" />
+          ) : (
+            <Store className="size-5" />
+          )}
+        </span>
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-semibold text-fg">{item.name}</h3>
+            <Badge className="rounded px-1.5 text-3xs">
+              {t(
+                item.community
+                  ? "settings.plugins.thirdPartyBadge"
+                  : "settings.plugins.officialBadge",
+              )}
+            </Badge>
+            {item.installed && (
+              <Badge tone="accent" className="rounded px-1.5 text-3xs">
+                {t("settings.plugins.installedBadge")}
+              </Badge>
+            )}
+          </div>
+          {item.description && <p className="text-xs text-fg-muted">{item.description}</p>}
+        </div>
+      </div>
+
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs">
+        {version && (
+          <>
+            <dt className="text-fg-muted">{t("settings.plugins.detailsVersion")}</dt>
+            <dd className="text-fg">
+              {item.installedVersion &&
+              item.availableVersion &&
+              item.installedVersion !== item.availableVersion
+                ? t("settings.plugins.detailsVersionInstalled", {
+                    version: item.availableVersion,
+                    installed: item.installedVersion,
+                  })
+                : `v${version}`}
+            </dd>
+          </>
+        )}
+        <dt className="text-fg-muted">{t("settings.plugins.detailsAuthor")}</dt>
+        <dd className="text-fg">{item.author}</dd>
+        <dt className="text-fg-muted">{t("settings.plugins.detailsRepository")}</dt>
+        <dd className="min-w-0">
+          <Button
+            variant="link"
+            size={null}
+            type="button"
+            className="h-auto max-w-full gap-1 text-xs font-normal"
+            onClick={() => void openWebAddress(`https://github.com/${item.repo}`)}
+          >
+            <span className="truncate">{item.repo}</span>
+            <ExternalLink className="size-3 shrink-0" />
+          </Button>
+        </dd>
+        {updatedAt && (
+          <>
+            <dt className="text-fg-muted">{t("settings.plugins.detailsUpdated")}</dt>
+            <dd className="text-fg">
+              <span title={new Date(updatedAt).toLocaleString(i18n.language)}>
+                {formatRelative(updatedAt, i18n.language)}
+              </span>
+            </dd>
+          </>
+        )}
+      </dl>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant={item.action === "update" ? "default" : item.installed ? "outline" : "default"}
+          size="sm"
+          disabled={item.actionDisabled}
+          onClick={item.onAction}
+        >
+          {item.action === "install" || item.action === "download" ? (
+            <Download className="size-3.5" />
+          ) : item.action === "installed" ? (
+            <Check className="size-3.5" />
+          ) : null}
+          {t(`settings.plugins.${item.action}`)}
+        </Button>
+        {item.installed && (
+          <Button variant="outline" size="sm" onClick={() => onOpenInstalled(item.id)}>
+            <Settings2 className="size-3.5" />
+            {t("settings.plugins.openPluginSettings")}
+          </Button>
+        )}
+      </div>
+
+      <div className="border-t border-line pt-4">
+        {state.status === "loading" ? (
+          <p className="text-xs text-fg-muted" role="status">
+            {t("settings.plugins.readmeLoading")}
+          </p>
+        ) : state.status === "failed" ? (
+          <p className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+            {t("settings.plugins.readmeFailed")}
+            <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+              <RefreshCw className="size-3.5" />
+              {t("settings.plugins.readmeRetry")}
+            </Button>
+          </p>
+        ) : readmeHtml ? (
+          <div
+            className="amby-plugin-readme"
+            onClick={openReadmeLink}
+            // Rendered by renderPluginReadme: raw HTML escaped, images dropped, links checked.
+            dangerouslySetInnerHTML={{ __html: readmeHtml }}
+          />
+        ) : (
+          <p className="text-xs text-fg-muted">{t("settings.plugins.readmeMissing")}</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function formatRelative(iso: string, language: string): string {
+  const then = new Date(iso).getTime()
+  if (Number.isNaN(then)) return iso
+  const seconds = Math.round((then - Date.now()) / 1000)
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["year", 31_536_000],
+    ["month", 2_592_000],
+    ["day", 86_400],
+    ["hour", 3_600],
+    ["minute", 60],
+  ]
+  const format = new Intl.RelativeTimeFormat(language, { numeric: "auto" })
+  for (const [unit, size] of units) {
+    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit)
+  }
+  return format.format(0, "minute")
+}

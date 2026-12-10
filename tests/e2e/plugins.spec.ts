@@ -48,9 +48,9 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   ).toBeVisible()
 
   await storeButton.click()
-  await expect(store.getByText(workshop)).toBeVisible()
+  await expect(store.getByRole("heading", { name: workshop })).toBeVisible()
   await expect(
-    store.locator("li").getByText(settings.plugins.officialBadge, { exact: true }),
+    store.getByText(settings.plugins.officialBadge, { exact: true }).first(),
   ).toBeVisible()
   await store.getByRole("button", { name: settings.plugins.officialOnly, exact: true }).click()
   await expect(

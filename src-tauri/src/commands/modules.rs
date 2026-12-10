@@ -168,6 +168,12 @@ pub async fn fetch_plugin_manifest(repo: String) -> Result<PluginRepoManifest, S
 
 #[tauri::command]
 #[specta::specta]
+pub async fn fetch_plugin_store_details(repo: String) -> Result<PluginStoreDetails, String> {
+    package_manager::fetch_plugin_store_details(repo).await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn fetch_plugin_versions(repo: String) -> Result<BTreeMap<String, String>, String> {
     package_manager::fetch_plugin_versions(repo).await
 }

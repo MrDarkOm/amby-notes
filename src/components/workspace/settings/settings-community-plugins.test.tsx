@@ -383,17 +383,17 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
     const store = within(await screen.findByRole("dialog", { name: "Browse" }))
     expect(await store.findByText("Kanban Board")).toBeTruthy()
-    expect(store.getByText("Third-party")).toBeTruthy()
-    expect(store.getByText(/Alice · v1\.1\.0/)).toBeTruthy()
-    expect(store.getAllByText("Official", { exact: true }).length).toBeGreaterThan(1)
     fireEvent.click(store.getByRole("button", { name: "Official" }))
     expect(store.queryByText("Kanban Board")).toBeNull()
     fireEvent.click(store.getByRole("button", { name: "All" }))
     fireEvent.change(store.getByRole("searchbox", { name: "Search plugins" }), {
       target: { value: "kanban" },
     })
-    expect(store.getByText("Kanban Board")).toBeTruthy()
-    expect(within(store.getByRole("list")).queryByText("Official", { exact: true })).toBeNull()
+    expect(store.getByText("Plugins shown: 1")).toBeTruthy()
+    // The only match is selected and its details show trust, author and version
+    expect(store.getByText("Third-party")).toBeTruthy()
+    expect(store.getByText("v1.1.0")).toBeTruthy()
+    expect(store.getAllByText("Alice").length).toBeGreaterThan(0)
 
     // Repo link opens GitHub repo URL
     fireEvent.click(store.getByRole("button", { name: "alice/amby-kanban" }))
@@ -503,6 +503,7 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
     const store = within(await screen.findByRole("dialog", { name: "Browse" }))
+    fireEvent.click(await store.findByRole("button", { name: /Kanban/ }))
     const updateBtn = await store.findByRole("button", { name: "Update" })
     fireEvent.click(updateBtn)
 

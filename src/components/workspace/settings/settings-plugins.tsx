@@ -1,10 +1,10 @@
 import { PluginRoot } from "@/lib/modules/host/plugin-root"
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
-import { Check, Download, ExternalLink, Info, RefreshCw, Search, Store, Trash2 } from "lucide-react"
+import { Download, ExternalLink, Info, RefreshCw, Store, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Badge, EmptyState } from "@/components/ui/primitives"
+import { Badge } from "@/components/ui/primitives"
 import {
   Dialog,
   DialogContent,
@@ -14,7 +14,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
-import { Input } from "@/components/ui/input"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { getCurrentAppVersion } from "@/lib/app-updater"
 import type { CommunityInstallResult } from "@/lib/bindings"
@@ -67,13 +66,9 @@ import { loadWorkspaceConfig } from "../app-config"
 import { MODULE_REGISTRY, findModule, type ModuleDef } from "../modules"
 import { NoticeLine } from "../notices/notice-line"
 import { useSettingsStore } from "../use-settings-store"
-import {
-  ModuleSettingsIcon,
-  ModuleMessage,
-  ModuleSettingsLayout,
-  ModuleSettingsList,
-} from "./module-settings-layout"
+import { ModuleMessage, ModuleSettingsLayout, ModuleSettingsList } from "./module-settings-layout"
 import { AddCommunityPluginDialog } from "./settings-community-plugin-dialog"
+import { PluginStoreBrowser, type StoreItem, type StoreItemAction } from "./settings-plugin-store"
 import { installPluginPackage } from "@/lib/modules/package-manager/install-plugin-package"
 
 const PLUGINS = MODULE_REGISTRY.filter((module) => module.plugin)
@@ -152,8 +147,6 @@ export function PluginsTab({
   const [registeredIds, setRegisteredIds] = useState<Set<string>>(new Set())
   const [storePlugins, setStorePlugins] = useState<ResolvedStorePlugin[]>(INITIAL_STORE_PLUGINS)
   const [storeCommunityPlugins, setStoreCommunityPlugins] = useState<ResolvedStorePlugin[]>([])
-  const [officialOnly, setOfficialOnly] = useState(false)
-  const [search, setSearch] = useState("")
   const [busy, setBusy] = useState(false)
   const [installingId, setInstallingId] = useState<string | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
@@ -774,21 +767,52 @@ export function PluginsTab({
       ? selectedCommunity.source.slice("github:".length)
       : null
 
-  const query = search.trim().toLocaleLowerCase()
-  const browseEntries = [
+  const storeItems: StoreItem[] = [
     ...storePlugins.map((resolved) => ({ resolved, community: false })),
-    ...(officialOnly
-      ? []
-      : storeCommunityPlugins.map((resolved) => ({ resolved, community: true }))),
-  ].flatMap(({ resolved, community }) => {
+    ...storeCommunityPlugins.map((resolved) => ({ resolved, community: true })),
+  ].map(({ resolved, community }) => {
     const { entry } = resolved
     const localPlugin = community ? null : findModule(entry.id)
-    const name = localPlugin ? t(localPlugin.labelKey) : entry.name
-    const description = localPlugin ? t(localPlugin.descriptionKey) : entry.description
-    const matches = [name, description, entry.author, entry.repo].some((value) =>
-      value?.toLocaleLowerCase().includes(query),
-    )
-    return matches ? [{ resolved, community, localPlugin, name, description }] : []
+    const id = toCanonicalModuleId(entry.id)
+    const isInstalled = Boolean(installed?.has(id))
+    const installedVersion = isInstalled ? installedVersions[id] : undefined
+    const version = resolved.compatibleVersion?.version
+    const target = getStorePluginUpdate(resolved, installedVersion, community)
+    const incompatible = !resolved.offline && !version && !isInstalled
+    const current = isInstalled && !target
+    const action: StoreItemAction =
+      updatingId === id
+        ? "updating"
+        : installingId === id
+          ? "installing"
+          : target
+            ? "update"
+            : current
+              ? "installed"
+              : needsDownload.has(id)
+                ? "download"
+                : incompatible
+                  ? "incompatible"
+                  : "install"
+    return {
+      id,
+      name: localPlugin ? t(localPlugin.labelKey) : entry.name,
+      description: localPlugin ? t(localPlugin.descriptionKey) : entry.description,
+      author: entry.author,
+      repo: entry.repo,
+      community,
+      iconId: localPlugin?.id ?? null,
+      installed: isInstalled,
+      installedVersion,
+      availableVersion: version,
+      action,
+      actionDisabled: busy || current || incompatible || (community && !version),
+      onAction: () => {
+        if (target) void update(target, setStoreError)
+        else if (community) void installCommunityFromStore(resolved)
+        else void install(id, setStoreError, resolved)
+      },
+    }
   })
   const checkMessage = checkResult
     ? checkResult.updates.length > 0
@@ -811,9 +835,6 @@ export function PluginsTab({
                 setStoreError("")
                 if (open) {
                   void refreshStore()
-                } else {
-                  setOfficialOnly(false)
-                  setSearch("")
                 }
               }}
             >
@@ -828,171 +849,25 @@ export function PluginsTab({
                   <span className="truncate">{t("settings.plugins.store")}</span>
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-lg gap-3">
-                <DialogHeader>
+              <DialogContent className="flex h-[min(85vh,46rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(64rem,calc(100%-2rem))]">
+                <DialogHeader className="border-b border-line px-5 py-4">
                   <DialogTitle>{t("settings.plugins.store")}</DialogTitle>
                   <DialogDescription className="sr-only">
                     {t("settings.plugins.storeDescription")}
                   </DialogDescription>
                 </DialogHeader>
-                <div className="flex items-center gap-2">
-                  <div className="relative min-w-0 flex-1">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
-                    <Input
-                      type="search"
-                      className="amby-inset-icon-input h-8 pl-8 text-xs md:text-xs"
-                      value={search}
-                      onChange={(event) => setSearch(event.currentTarget.value)}
-                      aria-label={t("settings.plugins.search")}
-                      placeholder={t("settings.plugins.search")}
-                    />
-                  </div>
-                  <div
-                    role="group"
-                    aria-label={t("settings.plugins.filterLabel")}
-                    className="flex h-8 shrink-0 items-center rounded-md bg-surface-sunken p-0.5"
-                  >
-                    {([false, true] as const).map((official) => (
-                      <Button
-                        key={String(official)}
-                        type="button"
-                        variant={null}
-                        size={null}
-                        aria-pressed={officialOnly === official}
-                        className={cn(
-                          "h-full rounded-[5px] px-2.5 text-xs text-fg-muted outline-none hover:text-fg focus-visible:ring-1 focus-visible:ring-fg/30",
-                          officialOnly === official && "bg-surface-raised text-fg shadow-1",
-                        )}
-                        onClick={() => setOfficialOnly(official)}
-                      >
-                        {t(
-                          official ? "settings.plugins.officialOnly" : "settings.plugins.filterAll",
-                        )}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-                {browseEntries.length > 0 ? (
-                  <ul className="max-h-96 divide-y divide-line overflow-y-auto rounded-lg border border-line">
-                    {browseEntries.map(
-                      ({ resolved, community, localPlugin, name, description }) => {
-                        const { entry } = resolved
-                        const id = toCanonicalModuleId(entry.id)
-                        const isInstalled = Boolean(installed?.has(id))
-                        const installedVersion = isInstalled ? installedVersions[id] : undefined
-                        const version = resolved.compatibleVersion?.version
-                        const target = getStorePluginUpdate(resolved, installedVersion, community)
-                        const incompatible = !resolved.offline && !version && !isInstalled
-                        const displayVersion = version ?? installedVersion
-                        const current = isInstalled && !target
-                        const label =
-                          updatingId === id
-                            ? "updating"
-                            : installingId === id
-                              ? "installing"
-                              : target
-                                ? "update"
-                                : current
-                                  ? "installed"
-                                  : needsDownload.has(id)
-                                    ? "download"
-                                    : incompatible
-                                      ? "incompatible"
-                                      : "install"
-
-                        return (
-                          <li key={id} className="flex items-start gap-3 px-3 py-3">
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-sunken text-fg-muted">
-                              {localPlugin ? (
-                                <ModuleSettingsIcon id={localPlugin.id} className="size-4" />
-                              ) : (
-                                <Store className="size-4" />
-                              )}
-                            </span>
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="text-ui font-medium text-fg">{name}</p>
-                                <Badge className="rounded px-1.5 text-3xs">
-                                  {t(
-                                    community
-                                      ? "settings.plugins.thirdPartyBadge"
-                                      : "settings.plugins.officialBadge",
-                                  )}
-                                </Badge>
-                              </div>
-                              <p className="text-2xs text-fg-muted">
-                                {displayVersion
-                                  ? t("settings.plugins.storeMetadata", {
-                                      author: entry.author,
-                                      version: displayVersion,
-                                    })
-                                  : entry.author}
-                              </p>
-                              {description && (
-                                <p className="line-clamp-2 pt-0.5 text-xs text-fg-muted">
-                                  {description}
-                                </p>
-                              )}
-                              {community && (
-                                <Button
-                                  variant="link"
-                                  size={null}
-                                  type="button"
-                                  className="min-w-0 max-w-full shrink gap-1 text-2xs font-normal"
-                                  onClick={() =>
-                                    void openWebAddress(`https://github.com/${entry.repo}`)
-                                  }
-                                >
-                                  <span className="truncate">{entry.repo}</span>
-                                  <ExternalLink className="size-3 shrink-0" />
-                                </Button>
-                              )}
-                            </div>
-                            <Button
-                              variant={
-                                target ? "default" : current || incompatible ? "ghost" : "outline"
-                              }
-                              size="sm"
-                              className="shrink-0"
-                              disabled={busy || current || incompatible || (community && !version)}
-                              onClick={() => {
-                                if (target) void update(target, setStoreError)
-                                else if (community) void installCommunityFromStore(resolved)
-                                else void install(id, setStoreError, resolved)
-                              }}
-                            >
-                              {label === "install" || label === "download" ? (
-                                <Download className="size-3.5" />
-                              ) : current ? (
-                                <Check className="size-3.5" />
-                              ) : null}
-                              {t(`settings.plugins.${label}`)}
-                            </Button>
-                          </li>
-                        )
-                      },
-                    )}
-                  </ul>
-                ) : (
-                  <EmptyState title={t("settings.plugins.noSearchResults")} />
+                <PluginStoreBrowser
+                  items={storeItems}
+                  communityEmpty={storeCommunityPlugins.length === 0}
+                  submitUrl={PLUGIN_REGISTRY_README_URL}
+                  onOpenInstalled={(id) => {
+                    setStoreOpen(false)
+                    onSelectedChange(id)
+                  }}
+                />
+                {storeError && (
+                  <NoticeLine text={storeError} className="border-t border-line px-5 py-2" />
                 )}
-                {!query && !officialOnly && storeCommunityPlugins.length === 0 && (
-                  <p className="flex flex-wrap items-center gap-x-1.5 px-1 text-xs text-fg-muted">
-                    <span>{t("settings.plugins.storeCommunityEmptyTitle")}</span>
-                    <span aria-hidden="true">·</span>
-                    <Button
-                      variant="link"
-                      size={null}
-                      type="button"
-                      className="h-auto gap-1 text-xs font-normal"
-                      onClick={() => void openWebAddress(PLUGIN_REGISTRY_README_URL)}
-                    >
-                      {t("settings.plugins.storeCommunitySubmitLink")}
-                      <ExternalLink className="size-3" />
-                    </Button>
-                  </p>
-                )}
-                {storeError && <NoticeLine text={storeError} />}
               </DialogContent>
             </Dialog>
 
