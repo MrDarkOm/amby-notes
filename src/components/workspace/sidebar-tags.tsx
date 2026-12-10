@@ -250,12 +250,12 @@ export function SidebarTags({
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon"
-                  className="size-7 text-fg-muted hover:bg-surface-hover hover:text-fg"
+                  size="icon-sm"
+
                   title={t("tagsPanel.sortOrder")}
                   aria-label={t("tagsPanel.sortOrder")}
                 >
-                  <ArrowDownUp className="size-3.5" />
+                  <ArrowDownUp className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent

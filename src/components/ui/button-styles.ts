@@ -12,8 +12,7 @@ export const buttonVariants = cva(
           "border bg-surface shadow-1 hover:bg-surface-hover hover:text-fg active:bg-fg/10 dark:bg-line-strong/30 dark:border-line-strong dark:hover:bg-line-strong/50",
         secondary:
           "bg-surface-sunken text-fg hover:bg-surface-sunken/80 active:bg-surface-sunken/60",
-        ghost:
-          "hover:bg-surface-hover hover:text-fg active:bg-fg/10 dark:hover:bg-surface-hover/50",
+        ghost: "hover:bg-surface-hover hover:text-fg active:bg-fg/10",
         toolbar: "text-fg-muted hover:bg-surface-hover hover:text-fg active:bg-fg/10",
         danger:
           "text-danger-fg hover:bg-danger/10 active:bg-danger/20 focus-visible:ring-danger/50",

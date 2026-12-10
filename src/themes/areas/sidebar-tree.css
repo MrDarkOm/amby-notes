@@ -156,3 +156,11 @@ html[data-tree-guides="true"]
   border-radius: 6px;
   background: color-mix(in srgb, var(--color-accent) 8%, transparent);
 }
+
+/* Tree and favourites rows and section headings keep a small inset from the panel edges, so the
+   hover and selection fills read as rounded pills rather than full-bleed bars. */
+.amby-tree-row,
+.amby-panel-section-heading {
+  width: calc(100% - 0.75rem);
+  margin-inline: 0.375rem;
+}

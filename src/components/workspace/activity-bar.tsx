@@ -22,7 +22,7 @@ import {
   Zap,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { MotionSpinner } from "@/lib/motion"
 
 import { cn } from "@/lib/utils"
@@ -104,6 +104,11 @@ interface ActivityBarProps {
 }
 
 type ActivityZone = "view" | "action"
+
+/** Lets the tab fade out when it goes; under reduced motion it is removed at once. */
+function TabPresence({ animated, children }: { animated: boolean; children: React.ReactNode }) {
+  return animated ? <AnimatePresence initial={false}>{children}</AnimatePresence> : <>{children}</>
+}
 
 function findDef(defId: string): ButtonDef | undefined {
   return findButtonDef(defId)
@@ -408,10 +413,13 @@ export function ActivityBar({
           if (def.id !== "presets" && !syncInactive) onActivate(def.id)
         }}
         className={cn(
-          "amby-activity-button relative flex size-8 items-center justify-center rounded-md border text-fg-muted",
+          "amby-activity-button relative flex size-(--amby-dock-button-size) items-center justify-center rounded-md border text-fg-muted",
+          "border-transparent",
           isActive
-            ? "border-line/70 bg-editor-bg text-fg font-medium"
-            : "border-transparent hover:border-line/40 hover:bg-editor-bg hover:text-fg hover:shadow-1",
+            ? def.kind === "view"
+              ? "text-fg font-medium"
+              : "bg-surface-hover text-fg font-medium"
+            : "hover:bg-surface-hover hover:text-fg",
         )}
         whileTap={{ scale: 0.88, y: 1 }}
         transition={motionTransitions.fast}
@@ -459,8 +467,26 @@ export function ActivityBar({
       </MotionIconButton>
     )
 
+    // The open section is a tab of its panel. One element per rail, shared between the buttons by
+    // `layoutId`, so it slides when the section changes. A dragged button leaves it behind.
+    const showTab = def.kind === "view" && isActive && !isDragging
     return (
       <div key={def.id} className="relative flex">
+        <TabPresence animated={!reducedMotion}>
+          {showTab && (
+            <motion.div
+              key="tab"
+              layoutId={`dock-tab-${side}`}
+              data-dock-tab={side}
+              aria-hidden="true"
+              className="amby-dock-tab"
+              initial={reducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={reducedMotion ? { duration: 0 } : motionTransitions.slow}
+            />
+          )}
+        </TabPresence>
         <ContextMenu>
           {def.id === "presets" ? (
             <DropdownMenu>
@@ -556,7 +582,7 @@ export function ActivityBar({
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <motion.div
-          className="relative shrink-0"
+          className="relative z-10 shrink-0"
           initial={false}
           animate={{ width: isExpanded ? dockWidth : 4 }}
           transition={motionTransitions.panel}
@@ -588,9 +614,16 @@ export function ActivityBar({
               <ContextMenuTrigger asChild>
                 <div
                   data-activity-zone="view"
-                  className="flex min-h-min flex-[2_1_0%] flex-col items-center gap-1.5 py-2"
+                  className="flex min-h-min flex-[2_1_0%] flex-col items-center"
                 >
-                  {viewButtons.map((button) => renderButton(button, "view"))}
+                  <div
+                    data-activity-zone-items=""
+                    data-dock-strip={viewButtons.length > 0 ? side : undefined}
+                    data-dock-strip-joined={isPanelOpen || undefined}
+                    className="amby-dock-strip flex flex-col items-center gap-1.5 py-2"
+                  >
+                    {viewButtons.map((button) => renderButton(button, "view"))}
+                  </div>
                 </div>
               </ContextMenuTrigger>
               {zoneMenu()}

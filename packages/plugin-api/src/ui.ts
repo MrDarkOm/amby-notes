@@ -302,6 +302,20 @@ export interface PanelSectionHeadingProps {
   actions?: React.ReactNode
 }
 
+/** The title row of a side panel, the same chrome the files, history and databases panels use. */
+export interface PanelHeaderProps {
+  title: string
+  actions?: React.ReactNode
+}
+
+/** The compact search field under a panel header. */
+export interface PanelSearchProps {
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  ariaLabel?: string
+}
+
 export interface SettingsRowProps {
   label: string
   hint?: React.ReactNode

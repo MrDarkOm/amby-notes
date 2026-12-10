@@ -177,38 +177,116 @@ header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab
   opacity: 0.4;
 }
 
-.amby-activity-button:hover:not([data-active="true"]) {
-  background: color-mix(in srgb, var(--color-surface-sunken) 92%, var(--palette-black));
+/* While a rail's panel is open, the section buttons sit on one strip in the panel colour that
+   joins the panel: the strip's top is flush with the panel's top, its outer corners take the
+   panel radius, the panel's own corner on that side turns square, and a concave corner under the
+   strip runs into the panel's straight edge, so strip and panel read as one shape. */
+.amby-dock-strip {
+  --amby-dock-strip-radius: 0.9rem;
+  --amby-dock-strip-notch: 0.6rem;
+  position: relative;
+  align-self: stretch;
+  /* The first section button lines up with the panel's header row. */
+  padding-top: 0.8125rem;
 }
 
-.amby-activity-button[data-active="true"] {
-  color: color-mix(in srgb, var(--color-fg-muted) 88%, var(--palette-black));
-  background: color-mix(in srgb, var(--color-surface-sunken) 92%, var(--palette-black));
-  box-shadow: var(--shadow-activity-button-pressed);
+html[data-density="compact"] .amby-dock-strip {
+  padding-top: 0.5rem;
+}
+
+.amby-dock-strip[data-dock-strip-joined] {
+  background: var(--color-panel-bg);
+}
+
+/* Joined, the buttons stay where they are with the panel closed (centred in the rail); only the
+   strip reaches out to the panel and keeps a narrower margin from the window edge. */
+.amby-dock-strip[data-dock-strip-joined] {
+  --amby-dock-strip-edge: calc(var(--amby-dock-strip-inset) / 2);
+  align-items: flex-start;
+}
+
+.amby-dock-strip[data-dock-strip="left"][data-dock-strip-joined] {
+  margin-right: -1px;
+  margin-left: var(--amby-dock-strip-edge);
+  padding-left: calc(
+    (var(--amby-dock-width) - var(--amby-dock-button-size)) / 2 - var(--amby-dock-strip-edge)
+  );
+  border-radius: var(--amby-dock-strip-radius) 0 0 var(--amby-dock-strip-radius);
+}
+
+.amby-dock-strip[data-dock-strip="right"][data-dock-strip-joined] {
+  align-items: flex-end;
+  margin-left: -1px;
+  margin-right: var(--amby-dock-strip-edge);
+  padding-right: calc(
+    (var(--amby-dock-width) - var(--amby-dock-button-size)) / 2 - var(--amby-dock-strip-edge)
+  );
+  border-radius: 0 var(--amby-dock-strip-radius) var(--amby-dock-strip-radius) 0;
+}
+
+.amby-dock-strip[data-dock-strip-joined]::after {
+  position: absolute;
+  top: 100%;
+  width: var(--amby-dock-strip-notch);
+  height: var(--amby-dock-strip-notch);
+  content: "";
+}
+
+.amby-dock-strip[data-dock-strip="left"]::after {
+  right: 0;
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent calc(var(--amby-dock-strip-notch) - 0.5px),
+    var(--color-panel-bg) var(--amby-dock-strip-notch)
+  );
+}
+
+.amby-dock-strip[data-dock-strip="right"]::after {
+  left: 0;
+  background: radial-gradient(
+    circle at 100% 100%,
+    transparent calc(var(--amby-dock-strip-notch) - 0.5px),
+    var(--color-panel-bg) var(--amby-dock-strip-notch)
+  );
+}
+
+html:has([data-dock-strip="left"][data-dock-strip-joined])
+  .amby-panel-shell[data-panel-side="left"]
+  > .amby-panel-host {
+  border-top-left-radius: 0;
+}
+
+html:has([data-dock-strip="right"][data-dock-strip-joined])
+  .amby-panel-shell[data-panel-side="right"]
+  > .amby-panel-host {
+  border-top-right-radius: 0;
+}
+
+/* With the panel closed there is no strip fill; the buttons sit centred in the rail. */
+.amby-dock-strip[data-dock-strip]:not([data-dock-strip-joined]) {
+  margin-inline: calc(var(--amby-dock-strip-inset) / 2);
+  border-radius: var(--amby-dock-strip-radius);
+}
+
+:root {
+  --amby-dock-strip-inset: 0.5rem;
+}
+
+html[data-density="compact"] {
+  --amby-dock-strip-inset: 0px;
+}
+
+/* The open section inside the strip: one soft plate per rail that slides between buttons. */
+.amby-dock-tab {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  pointer-events: none;
 }
 
 .amby-activity-button[data-active="true"]:hover {
-  color: color-mix(in srgb, var(--color-fg-muted) 88%, var(--palette-black));
-  background: color-mix(in srgb, var(--color-surface-sunken) 96%, var(--palette-white));
-}
-
-/* In dark themes the rail sits on a lighter workspace. Make the selected
-   button read as a pressed surface instead of letting it blend into the rail. */
-html.dark .amby-activity-button:hover:not([data-active="true"]) {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--color-editor-bg) 80%, var(--palette-black));
-}
-
-html.dark .amby-activity-button[data-active="true"] {
-  border-color: transparent;
-  color: color-mix(in srgb, var(--color-fg) 58%, var(--color-fg-muted));
-  background: color-mix(in srgb, var(--color-editor-bg) 80%, var(--palette-black));
-}
-
-html.dark .amby-activity-button[data-active="true"]:hover {
-  border-color: transparent;
-  color: color-mix(in srgb, var(--color-fg) 64%, var(--color-fg-muted));
-  background: color-mix(in srgb, var(--color-editor-bg) 94%, var(--palette-white));
+  color: var(--color-fg);
 }
 
 .amby-activity-button[data-drop-target="true"] {
@@ -273,17 +351,15 @@ html.dark .amby-activity-button[data-active="true"]:hover {
     0 4px 12px color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
-.amby-activity-button:hover:not([data-active="true"]) {
-  color: var(--color-fg);
-}
-
 .amby-panel-shell {
   box-shadow: none;
 }
 
 .amby-panel-host {
   background: var(--color-panel-bg);
-  border-color: var(--color-panel-line);
+  /* Islands separate by colour alone: no outline, so an open-section tab joins
+     the panel without a seam. */
+  border-color: transparent;
   box-shadow: var(--shadow-panel);
   /* Match the clipping radius to the surface so a shadow never reads as a
      square corner against the workspace background. */

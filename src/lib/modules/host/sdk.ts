@@ -97,6 +97,10 @@ export interface TreeDecorationProvider {
 
 // ── Panel contributions (files-panel views, create modal, empty tab) ───────────
 
+/**
+ * @deprecated The file panel no longer shows contributed views or a header toggle for them.
+ * Still accepted so existing plugins load; contribute a dock panel instead.
+ */
 export interface FilesPanelViewContribution {
   /** View identifier stored in `panel-sections-store.view`. */
   id: string

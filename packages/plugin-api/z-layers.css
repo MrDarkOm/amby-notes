@@ -23,3 +23,9 @@
 @utility z-drag {
   z-index: var(--z-drag);
 }
+
+/* Bare `rounded`: the reset of Tailwind's radius scale also removed its default key, which left
+   every `rounded` class square. It keeps Tailwind's original 0.25rem. */
+@utility rounded {
+  border-radius: var(--radius-xs);
+}

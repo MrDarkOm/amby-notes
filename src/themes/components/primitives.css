@@ -23,6 +23,30 @@
   max-width: calc(100vw - 16px);
 }
 
+/* Room for the search icon. Unlayered on purpose: a plugin's utilities sit in the `plugins` layer,
+   above the host's `utilities`, so inside a plugin its `px-3` would beat the field's `pl-8` and
+   put the text under the icon. */
+.amby-panel-search-input {
+  padding-left: 2rem;
+}
+
+/* Same for the background: `bg-transparent` of a plugin must not hide the field's dark tint. */
+.amby-panel-search-input {
+  background-color: transparent;
+}
+
+.dark .amby-panel-search-input {
+  background-color: color-mix(in oklab, var(--color-line-strong) 30%, transparent);
+}
+
+/* Same for the size: the field's `md:text-sm` must not lose to a plugin's `text-xs`. */
+@media (min-width: 48rem) {
+  .amby-panel-search-input {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+}
+
 /* Property numbers use a quiet text field rather than native browser steppers. */
 .amby-property-number {
   appearance: textfield;

@@ -207,8 +207,8 @@ existed:
   folder reveal targets (`getRevealTarget`/`clearRevealTarget`). Default without plugin: plain folders
   and notes.
 - **Panel contributions (`api.panels`)**: dock panels (`register` with optional `legacyIds`,
-  `isDockVisible`, `subscribeVisibility`), files-panel header buttons and alternate views
-  (`registerFilesView` with search sync), global "New item" dialog sections (`registerCreateSection`),
+  `isDockVisible`, `subscribeVisibility`), `registerFilesView` (deprecated: the file panel no longer
+  shows contributed views or a header button for them; use a dock panel), global "New item" dialog sections (`registerCreateSection`),
   and empty-tab action sections (`registerEmptyTabSection`). Default without plugin: no extra buttons,
   views, or create sections.
 - **Tab kinds & navigation (`api.tabKinds.register`)**: virtual or custom tab kinds with renderer

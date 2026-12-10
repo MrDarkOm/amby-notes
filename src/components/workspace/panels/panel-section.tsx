@@ -16,7 +16,7 @@ import { usePanelSectionFrame } from "./panel-section-frame"
 
 /** As tall as a row of the tree (`tree-row.tsx`), so a heading is pressed and lit like a row. */
 export const panelSectionHeadingClassName =
-  "amby-density-inline-padding-left flex min-h-[30px] w-full items-center justify-start gap-1 py-1 pr-2 text-left text-xs/[inherit] font-medium text-fg-muted"
+  "amby-panel-section-heading amby-density-inline-padding-left flex min-h-[30px] w-full items-center justify-start gap-1 py-1 pr-2 text-left text-xs/[inherit] font-medium text-fg-muted"
 
 /**
  * The heading of a section of a panel list (bookmarks, files, the workshop). Its text stands

@@ -96,6 +96,7 @@ import {
   bottomBarMenuItem,
   contentWidthMenuItem,
 } from "@/components/workspace/page-chrome/page-menu-items"
+import { PanelHeader, PanelSearch } from "@/components/workspace/panels/panel-header"
 import { PanelSectionHeading } from "@/components/workspace/panels/panel-section"
 import { usePanelSectionsStore } from "@/components/workspace/panels/panel-sections-store"
 import { Row as SettingsRow } from "@/components/workspace/settings/settings-common"
@@ -300,6 +301,8 @@ export {
   // Workspace chrome, settings, icons, database UI
   PageHeaderBar,
   PageFloatingBar,
+  PanelHeader,
+  PanelSearch,
   PanelSectionHeading,
   SettingsRow,
   IconValue,

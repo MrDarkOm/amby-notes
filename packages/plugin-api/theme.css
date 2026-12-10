@@ -45,6 +45,8 @@
   --text-3xl--line-height: calc(2.25 / 1.875);
 
   /* ── Radius (Stage 3 preserves current scale; --radius lives in tokens/space.css) */
+  /* Bare `rounded` (Tailwind's default key is cleared above); see the utility in z-layers.css. */
+  --radius-xs: 0.25rem;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
