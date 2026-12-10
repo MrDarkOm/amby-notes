@@ -413,6 +413,7 @@ export const de = {
       officialOnly: "Offizielle",
       filterAll: "Alle",
       filterLabel: "Welche Plugins anzeigen",
+      storeBack: "Zurück zu den Plugins",
       installedOnly: "Nur installierte",
       installedBadge: "Installiert",
       storeCount: "Angezeigte Plugins: {{count}}",

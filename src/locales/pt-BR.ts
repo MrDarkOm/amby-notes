@@ -409,6 +409,7 @@ export const ptBR = {
       officialOnly: "Oficiais",
       filterAll: "Todos",
       filterLabel: "Quais plugins mostrar",
+      storeBack: "Voltar aos plugins",
       installedOnly: "Apenas instalados",
       installedBadge: "Instalado",
       storeCount: "Plugins exibidos: {{count}}",

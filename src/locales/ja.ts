@@ -404,6 +404,7 @@ export const ja = {
       officialOnly: "公式",
       filterAll: "すべて",
       filterLabel: "表示するプラグイン",
+      storeBack: "プラグインに戻る",
       installedOnly: "インストール済みのみ",
       installedBadge: "インストール済み",
       storeCount: "表示中のプラグイン: {{count}}",

@@ -315,7 +315,7 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     await screen.findByText("No plugins installed.")
 
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
-    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
+    const store = within(await screen.findByRole("region", { name: "Browse" }))
     expect(await store.findByText("No community plugins yet")).toBeTruthy()
     fireEvent.click(store.getByRole("button", { name: "How to submit a plugin" }))
     expect(mocks.openWebAddress).toHaveBeenCalledWith(PLUGIN_REGISTRY_README_URL)
@@ -381,7 +381,7 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     await screen.findByText("No plugins installed.")
 
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
-    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
+    const store = within(await screen.findByRole("region", { name: "Browse" }))
     expect(await store.findByText("Kanban Board")).toBeTruthy()
     fireEvent.click(store.getByRole("button", { name: "Official" }))
     expect(store.queryByText("Kanban Board")).toBeNull()
@@ -502,7 +502,7 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     await screen.findByText("Third-party plugins are not allowed")
 
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
-    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
+    const store = within(await screen.findByRole("region", { name: "Browse" }))
     fireEvent.click(await store.findByRole("button", { name: /Kanban/ }))
     const updateBtn = await store.findByRole("button", { name: "Update" })
     fireEvent.click(updateBtn)

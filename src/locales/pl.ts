@@ -406,6 +406,7 @@ export const pl = {
       officialOnly: "Oficjalne",
       filterAll: "Wszystkie",
       filterLabel: "Które wtyczki pokazać",
+      storeBack: "Wróć do wtyczek",
       installedOnly: "Tylko zainstalowane",
       installedBadge: "Zainstalowana",
       storeCount: "Pokazane wtyczki: {{count}}",

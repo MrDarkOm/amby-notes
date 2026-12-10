@@ -383,6 +383,7 @@ export const zhCN = {
       officialOnly: "官方",
       filterAll: "全部",
       filterLabel: "显示哪些插件",
+      storeBack: "返回插件",
       installedOnly: "仅显示已安装",
       installedBadge: "已安装",
       storeCount: "显示的插件：{{count}}",

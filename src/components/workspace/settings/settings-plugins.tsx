@@ -1,19 +1,10 @@
 import { PluginRoot } from "@/lib/modules/host/plugin-root"
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
-import { Download, ExternalLink, Info, RefreshCw, Store, Trash2, X } from "lucide-react"
+import { ArrowLeft, Download, ExternalLink, Info, RefreshCw, Store, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/primitives"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { getCurrentAppVersion } from "@/lib/app-updater"
@@ -823,67 +814,57 @@ export function PluginsTab({
         : t("settings.plugins.upToDate")
     : null
 
+  // Browse replaces the plugin list in the same panel; Back returns to it.
+  if (storeOpen) {
+    return (
+      <section aria-label={t("settings.plugins.store")} className="flex min-h-0 flex-1 flex-col">
+        <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-line px-2">
+          <Button
+            type="button"
+            variant="toolbar"
+            size="icon-sm"
+            disabled={busy}
+            aria-label={t("settings.plugins.storeBack")}
+            data-amby-tooltip={t("settings.plugins.storeBack")}
+            onClick={() => setStoreOpen(false)}
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+          <h2 className="text-sm font-medium text-fg">{t("settings.plugins.store")}</h2>
+        </header>
+        <PluginStoreBrowser
+          items={storeItems}
+          communityEmpty={storeCommunityPlugins.length === 0}
+          submitUrl={PLUGIN_REGISTRY_README_URL}
+          onOpenInstalled={(id) => {
+            setStoreOpen(false)
+            onSelectedChange(id)
+          }}
+        />
+        {storeError && <NoticeLine text={storeError} className="border-t border-line px-4 py-2" />}
+      </section>
+    )
+  }
+
   return (
     <ModuleSettingsLayout
       controls={
         <div className="space-y-2 px-1 pb-3">
           <div className="flex items-center gap-1.5">
-            <Dialog
-              open={storeOpen}
-              onOpenChange={(open) => {
-                if (busy || (open && checking)) return
-                setStoreOpen(open)
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-w-0 flex-1 justify-start"
+              disabled={busy || checking || !installed}
+              onClick={() => {
                 setStoreError("")
-                if (open) {
-                  void refreshStore()
-                }
+                setStoreOpen(true)
+                void refreshStore()
               }}
             >
-              <DialogTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="min-w-0 flex-1 justify-start"
-                  disabled={busy || checking || !installed}
-                >
-                  <Store className="size-4" />
-                  <span className="truncate">{t("settings.plugins.store")}</span>
-                </Button>
-              </DialogTrigger>
-              <DialogContent
-                showCloseButton={false}
-                className="amby-glass-sheet flex h-[min(85vh,46rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(64rem,calc(100%-2rem))]"
-              >
-                <DialogHeader className="flex h-11 shrink-0 flex-row items-center justify-between gap-2 space-y-0 border-b border-line py-0 pr-2 pl-4">
-                  <DialogTitle className="text-sm">{t("settings.plugins.store")}</DialogTitle>
-                  <DialogDescription className="sr-only">
-                    {t("settings.plugins.storeDescription")}
-                  </DialogDescription>
-                  <DialogClose asChild>
-                    <Button
-                      type="button"
-                      variant="toolbar"
-                      size="icon-sm"
-                      aria-label={t("common.close")}
-                    >
-                      <X className="size-4" />
-                    </Button>
-                  </DialogClose>
-                </DialogHeader>
-                <PluginStoreBrowser
-                  items={storeItems}
-                  communityEmpty={storeCommunityPlugins.length === 0}
-                  submitUrl={PLUGIN_REGISTRY_README_URL}
-                  onOpenInstalled={(id) => {
-                    setStoreOpen(false)
-                    onSelectedChange(id)
-                  }}
-                />
-                {storeError && (
-                  <NoticeLine text={storeError} className="border-t border-line px-5 py-2" />
-                )}
-              </DialogContent>
-            </Dialog>
+              <Store className="size-4" />
+              <span className="truncate">{t("settings.plugins.store")}</span>
+            </Button>
 
             <AddCommunityPluginDialog
               disabled={busy || checking || !installed}

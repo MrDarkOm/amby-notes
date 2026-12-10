@@ -407,6 +407,7 @@ export const it = {
       officialOnly: "Ufficiali",
       filterAll: "Tutti",
       filterLabel: "Quali plugin mostrare",
+      storeBack: "Torna ai plugin",
       installedOnly: "Solo installati",
       installedBadge: "Installato",
       storeCount: "Plugin mostrati: {{count}}",

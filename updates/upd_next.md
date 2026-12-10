@@ -12,3 +12,4 @@
 - The plugin store shows each plugin's README exactly as GitHub renders it, with images, tables and code, and the download size of the latest release. Images load through Amby from GitHub only.
 - The plugin store follows the app theme and glass: no dark patches behind filters, cards, badges, icons and code.
 - With glass on, the plugin store uses a denser, softer glass so its background stays even over the settings window.
+- Browse opens inside Settings → Plugins in place of the plugin list, with a Back button, instead of a separate window.

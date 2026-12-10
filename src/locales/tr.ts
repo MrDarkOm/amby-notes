@@ -402,6 +402,7 @@ export const tr = {
       officialOnly: "Resmî",
       filterAll: "Tümü",
       filterLabel: "Gösterilecek eklentiler",
+      storeBack: "Eklentilere dön",
       installedOnly: "Yalnızca yüklü",
       installedBadge: "Yüklü",
       storeCount: "Gösterilen eklenti: {{count}}",

@@ -402,6 +402,7 @@ export const uk = {
       officialOnly: "Офіційні",
       filterAll: "Усі",
       filterLabel: "Які плагіни показувати",
+      storeBack: "Назад до плагінів",
       installedOnly: "Лише встановлені",
       installedBadge: "Встановлено",
       storeCount: "Показано плагінів: {{count}}",

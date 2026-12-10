@@ -396,6 +396,7 @@ export const ko = {
       officialOnly: "공식",
       filterAll: "전체",
       filterLabel: "표시할 플러그인",
+      storeBack: "플러그인으로 돌아가기",
       installedOnly: "설치된 항목만",
       installedBadge: "설치됨",
       storeCount: "표시된 플러그인: {{count}}",

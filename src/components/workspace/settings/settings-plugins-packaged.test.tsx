@@ -115,7 +115,7 @@ describe("Plugins settings in packaged desktop builds", () => {
     await screen.findByText("No plugins installed.")
 
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
-    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
+    const store = within(await screen.findByRole("region", { name: "Browse" }))
     fireEvent.click(store.getByRole("button", { name: "Install" }))
 
     expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
@@ -140,7 +140,7 @@ describe("Plugins settings in packaged desktop builds", () => {
     await screen.findByText("No plugins installed.")
 
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
-    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
+    const store = within(await screen.findByRole("region", { name: "Browse" }))
     fireEvent.click(store.getByRole("button", { name: "Install" }))
 
     expect(
@@ -286,7 +286,7 @@ describe("Plugins settings in packaged desktop builds", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }))
     expect(await screen.findByText("1 update available")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
-    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
+    const store = within(await screen.findByRole("region", { name: "Browse" }))
     expect(store.getByText("v0.1.10 (installed: v0.1.9)")).toBeTruthy()
 
     const updateBtn = await store.findByRole("button", { name: "Update" })
@@ -353,7 +353,7 @@ describe("Plugins settings in packaged desktop builds", () => {
     await screen.findByRole("switch", { name: "Creative Studio" })
 
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
-    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
+    const store = within(await screen.findByRole("region", { name: "Browse" }))
     fireEvent.click(await store.findByRole("button", { name: "Update" }))
 
     expect(await store.findByText(installFailureText("PUBLISH_FAILED"))).toBeTruthy()
@@ -380,7 +380,7 @@ describe("Plugins settings in packaged desktop builds", () => {
     await screen.findByRole("switch", { name: "Creative Studio" })
 
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
-    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
+    const store = within(await screen.findByRole("region", { name: "Browse" }))
     expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
     expect(useAppNoticesStore.getState().notices).toEqual([])
   })

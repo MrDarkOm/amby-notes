@@ -29,7 +29,7 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
 
   const plugins = page.getByRole("tab", { name: settings.tabs.plugins, exact: true })
   const storeButton = page.getByRole("button", { name: settings.plugins.store, exact: true })
-  const store = page.getByRole("dialog", { name: settings.plugins.store, exact: true })
+  const store = page.getByRole("region", { name: settings.plugins.store, exact: true })
   const toggle = page.getByRole("switch", { name: workshop, exact: true })
   const closeSettings = page.getByRole("button", { name: settings.window.close, exact: true })
   await dock(page, "settings").click()
@@ -63,7 +63,7 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
 
   await store.getByRole("button", { name: settings.plugins.install, exact: true }).click()
   await expect(store.getByRole("button", { name: settings.plugins.installed })).toBeDisabled()
-  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: settings.plugins.storeBack }).click()
   await expect(toggle).toBeChecked()
   await closeSettings.click()
 
@@ -105,7 +105,7 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   await storeButton.click()
   await store.getByRole("button", { name: settings.plugins.install, exact: true }).click()
   await expect(store.getByRole("button", { name: settings.plugins.installed })).toBeDisabled()
-  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: settings.plugins.storeBack }).click()
   await expect(toggle).toBeChecked()
   expect(await storedMarkdown(page, "Draft")).toBe(markdown)
 })

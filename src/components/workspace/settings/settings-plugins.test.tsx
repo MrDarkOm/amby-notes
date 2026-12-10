@@ -136,7 +136,7 @@ describe("Plugins settings", () => {
     await screen.findByText("No plugins installed.")
     expect(screen.queryByRole("switch", { name: "Creative Studio" })).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
-    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
+    const store = within(await screen.findByRole("region", { name: "Browse" }))
     expect(store.getAllByText("Creative Studio").length).toBeGreaterThan(0)
     expect(store.getAllByText(/Amby/).length).toBeGreaterThan(0)
     fireEvent.click(store.getByRole("button", { name: "Install" }))

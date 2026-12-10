@@ -399,6 +399,7 @@ export const ru = {
       officialOnly: "Официальные",
       filterAll: "Все",
       filterLabel: "Какие плагины показывать",
+      storeBack: "Назад к плагинам",
       installedOnly: "Только установленные",
       installedBadge: "Установлен",
       storeCount: "Показано плагинов: {{count}}",

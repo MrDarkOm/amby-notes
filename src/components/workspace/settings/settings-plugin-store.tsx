@@ -73,9 +73,9 @@ export function PluginStoreBrowser({
   const selected = visible.find((item) => item.id === selectedId) ?? visible[0] ?? null
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(15rem,20rem)_minmax(0,1fr)]">
-      <aside className="flex min-h-0 flex-col border-r border-line">
-        <div className="space-y-2.5 border-b border-line p-3">
+    <div className="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)]">
+      <aside className="flex min-h-0 flex-col border-r border-line p-2">
+        <div className="space-y-2 border-b border-line px-1 pb-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
             <Input
@@ -117,7 +117,7 @@ export function PluginStoreBrowser({
             {t("settings.plugins.storeCount", { count: visible.length })}
           </p>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        <div className="min-h-0 flex-1 overflow-y-auto pt-2">
           {visible.length > 0 ? (
             <ul className="space-y-1.5">
               {visible.map((item) => (
