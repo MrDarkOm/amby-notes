@@ -110,6 +110,8 @@ editor.live_admission_failed
 editor.note_page_link_copy_failed
 editor.toggle_lock
 editor.view_mode
+emoji.picker_load_failed
+emoji.picker_warmup_failed
 external_conflict.keep_local_failed
 external_conflict.save_copy_failed
 external_open.dialog_failed
