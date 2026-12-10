@@ -385,15 +385,15 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     expect(await store.findByText("Kanban Board")).toBeTruthy()
     expect(store.getByText("Third-party")).toBeTruthy()
     expect(store.getByText(/Alice · v1\.1\.0/)).toBeTruthy()
-    expect(store.getByText("Official", { exact: true })).toBeTruthy()
-    fireEvent.click(store.getByRole("checkbox", { name: "Official only" }))
+    expect(store.getAllByText("Official", { exact: true }).length).toBeGreaterThan(1)
+    fireEvent.click(store.getByRole("button", { name: "Official" }))
     expect(store.queryByText("Kanban Board")).toBeNull()
-    fireEvent.click(store.getByRole("checkbox", { name: "Official only" }))
+    fireEvent.click(store.getByRole("button", { name: "All" }))
     fireEvent.change(store.getByRole("searchbox", { name: "Search plugins" }), {
       target: { value: "kanban" },
     })
     expect(store.getByText("Kanban Board")).toBeTruthy()
-    expect(store.queryByText("Official", { exact: true })).toBeNull()
+    expect(within(store.getByRole("list")).queryByText("Official", { exact: true })).toBeNull()
 
     // Repo link opens GitHub repo URL
     fireEvent.click(store.getByRole("button", { name: "alice/amby-kanban" }))

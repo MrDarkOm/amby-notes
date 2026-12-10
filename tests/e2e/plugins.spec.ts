@@ -49,8 +49,13 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
 
   await storeButton.click()
   await expect(store.getByText(workshop)).toBeVisible()
-  await expect(store.getByText(settings.plugins.officialBadge, { exact: true })).toBeVisible()
-  await store.getByRole("checkbox", { name: settings.plugins.officialOnly }).check()
+  await expect(
+    store.locator("li").getByText(settings.plugins.officialBadge, { exact: true }),
+  ).toBeVisible()
+  await store.getByRole("button", { name: settings.plugins.officialOnly, exact: true }).click()
+  await expect(
+    store.getByRole("button", { name: settings.plugins.officialOnly, exact: true }),
+  ).toHaveAttribute("aria-pressed", "true")
   const search = store.getByRole("searchbox", { name: settings.plugins.search })
   await search.fill("missing-plugin")
   await expect(store.getByText(settings.plugins.noSearchResults)).toBeVisible()

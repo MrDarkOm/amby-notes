@@ -7,3 +7,4 @@
 - Settings → Plugins brings official and community plugins into one searchable Browse view, with update checks, versioned updates and optional automatic updates.
 - Settings → Plugins: Safe mode replaces the Third-party plugins switch and turns off every plugin without removing it; third-party plugins ask for consent once, when installed or first switched on. The sidebar is tidier: Browse, add and check-for-updates in one row, the switches at the bottom.
 - The sync module that became part of the app no longer shows up as a third-party plugin named amby.sync.
+- Settings → Plugins → Browse is cleaner: a search field with an icon, an All / Official filter, one list with plugin icons and short descriptions, and a one-line note when there are no community plugins yet.
