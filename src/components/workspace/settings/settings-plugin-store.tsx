@@ -24,6 +24,7 @@ import {
   type PluginStoreDetails,
 } from "@/lib/modules/package-manager/store-details"
 import { openWebAddress } from "@/lib/storage"
+import { errorType, logger } from "@/lib/logger"
 import { cn } from "@/lib/utils"
 
 import { ModuleSettingsIcon } from "./module-settings-layout"
@@ -414,7 +415,11 @@ function PluginStoreDetailsPane({
             void navigator.clipboard
               .writeText(`https://github.com/${item.repo}`)
               .then(() => setCopied(true))
-              .catch(() => undefined)
+              // The label simply stays "Share link": there is nothing to recover, and the
+              // address is also shown in the Repository row.
+              .catch((failure: unknown) =>
+                logger.debug("modules.plugin_link_copy_failed", { errorType: errorType(failure) }),
+              )
           }
         >
           {copied ? <Check className="size-3.5" /> : <Link2 className="size-3.5" />}

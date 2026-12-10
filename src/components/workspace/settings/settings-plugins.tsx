@@ -11,10 +11,9 @@ import {
   Store,
   Trash2,
 } from "lucide-react"
-import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/primitives"
+import { Badge, Spinner } from "@/components/ui/primitives"
 import { Switch } from "@/components/ui/switch"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { getCurrentAppVersion } from "@/lib/app-updater"
@@ -927,7 +926,7 @@ export function PluginsTab({
               data-amby-tooltip={t("settings.plugins.checkUpdates")}
               onClick={() => void checkForUpdates()}
             >
-              <RefreshCw className={cn("size-4", checking && "animate-spin")} />
+              {checking ? <Spinner className="text-current" /> : <RefreshCw className="size-4" />}
             </Button>
           </div>
           {(checkMessage || checkResult?.incomplete) && (
