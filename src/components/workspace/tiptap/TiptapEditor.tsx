@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import { NodeSelection } from "@tiptap/pm/state"
 import * as React from "react"
 import { createPortal } from "react-dom"
@@ -317,7 +318,7 @@ export function TiptapEditor({
 
   const headingHints = React.useContext(HeadingHintsContext)
   const editor = useEditor({
-    // The base rules are in themes/prosemirror-base.css: the same on every system.
+    // The base rules are in themes/base/prosemirror-base.css: the same on every system.
     injectCSS: false,
     editable,
     extensions,
@@ -945,18 +946,20 @@ export function TiptapEditor({
         editable &&
         inlineUnlink &&
         createPortal(
-          <button
+          <Button
+            variant="outline"
+            size={null}
             type="button"
-            className="fixed z-[85] flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-foreground shadow-lg hover:bg-accent"
+            className="fixed z-popover -translate-x-1/2 gap-1.5 rounded-md border-line bg-surface-overlay px-2.5 py-1.5 text-xs font-medium text-fg shadow-3 h-auto min-w-0 shrink text-left whitespace-normal dark:border-line dark:bg-surface-overlay dark:hover:bg-surface-hover"
             style={{ left: inlineUnlink.left, top: inlineUnlink.top }}
             onPointerEnter={keepInlineUnlinkOpen}
             onPointerLeave={closeInlineUnlinkSoon}
             onMouseDown={(event) => event.preventDefault()}
             onClick={unlinkInlineToken}
           >
-            <Link2Off className="size-3.5 text-muted-foreground" />
+            <Link2Off className="size-3.5 text-fg-muted" />
             {i18n.t("editor.unlink")}
-          </button>,
+          </Button>,
           document.body,
         )}
       {editor && editable && !isReadOnly && (

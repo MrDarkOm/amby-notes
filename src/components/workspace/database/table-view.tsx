@@ -1,18 +1,10 @@
+import { Spinner } from "@/components/ui/primitives"
+import { IconButton, MotionIconButton } from "@/components/ui/icon-button"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import * as React from "react"
 import { motion } from "motion/react"
-import { MotionSpinner } from "@/lib/motion"
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
-import {
-  AlertTriangle,
-  Eye,
-  EyeOff,
-  Loader2,
-  MoreHorizontal,
-  Plus,
-  RotateCcw,
-  Type,
-} from "lucide-react"
+import { AlertTriangle, Eye, EyeOff, MoreHorizontal, Plus, RotateCcw, Type } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -637,7 +629,7 @@ export function TableView({
         aria-rowcount={tableRows.length}
         aria-colcount={visibleProperties.length + 3}
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-x-auto overflow-y-auto rounded-xl outline-none amby-table-scroll"
+        className="min-h-0 flex-1 overflow-x-auto overflow-y-auto rounded-xl outline-hidden amby-table-scroll"
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
       >
@@ -645,13 +637,13 @@ export function TableView({
           <div
             ref={headerRef}
             role="row"
-            className="sticky top-0 z-10 grid border-b border-border bg-[var(--note-surface)] text-xs font-medium text-muted-foreground"
+            className="sticky top-0 z-10 grid border-b border-line bg-editor-bg text-xs font-medium text-fg-muted"
             style={{ gridTemplateColumns, ...tableWidthStyle }}
           >
             <div
               role="columnheader"
               className={cn(
-                "relative flex h-full min-w-0 items-center justify-start bg-[var(--note-surface)] p-0 text-left",
+                "relative flex h-full min-w-0 items-center justify-start bg-editor-bg p-0 text-left",
                 hasFrozenColumns && "sticky left-0 z-20",
                 frozenColumnKey === "title" && "database-frozen-edge",
               )}
@@ -689,7 +681,7 @@ export function TableView({
                 />
               ) : (
                 <div className="flex h-full min-w-0 w-full flex-1 cursor-default items-center gap-2 px-2 py-1.5">
-                  <Type className="size-3.5 shrink-0 text-muted-foreground" />
+                  <Type className="size-3.5 shrink-0 text-fg-muted" />
                   <span className="truncate">{titleColumnName ?? t("databaseTable.title")}</span>
                 </div>
               )}
@@ -711,7 +703,7 @@ export function TableView({
                   }
                 }}
               >
-                <span className="h-full w-px bg-slate-200 group-hover/resizer:w-0.5 group-hover/resizer:bg-primary dark:bg-border" />
+                <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
               </span>
             </div>
             {visibleProperties.map((property, propertyIndex) => {
@@ -721,7 +713,7 @@ export function TableView({
                   key={property.propertyId}
                   role="columnheader"
                   className={cn(
-                    "relative flex h-full min-w-0 items-center bg-[var(--note-surface)] p-0",
+                    "relative flex h-full min-w-0 items-center bg-editor-bg p-0",
                     frozen && "sticky z-20",
                     frozenColumnKey === property.propertyId && "database-frozen-edge",
                   )}
@@ -837,34 +829,27 @@ export function TableView({
                       }
                     }}
                   >
-                    <span className="h-full w-px bg-slate-200 group-hover/resizer:w-0.5 group-hover/resizer:bg-primary dark:bg-border" />
+                    <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
                   </span>
                 </div>
               )
             })}
             <div role="columnheader" className="flex items-center justify-center gap-0.5 px-1">
-              <button
-                type="button"
-                className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                title={t("databaseWorkspace.addProperty")}
-                aria-label={t("databaseWorkspace.addProperty")}
+              <IconButton
+                size="icon-xs"
+                label={t("databaseWorkspace.addProperty")}
                 onClick={() => onAddProperty?.()}
               >
                 <Plus className="size-3.5" />
-              </button>
+              </IconButton>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                    title={t("databaseWorkspace.propertyVisibility")}
-                    aria-label={t("databaseWorkspace.propertyVisibility")}
-                  >
+                  <IconButton size="icon-xs" label={t("databaseWorkspace.propertyVisibility")}>
                     <MoreHorizontal className="size-3.5" />
-                  </button>
+                  </IconButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56 max-h-80 overflow-y-auto">
-                  <div className="flex items-center justify-between px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                  <div className="flex items-center justify-between px-2 py-1.5 text-xs font-medium text-fg-muted">
                     <span>{t("databaseWorkspace.propertyVisibility")}</span>
                     <span>
                       {visibleProperties.length}/{properties.length}
@@ -913,14 +898,14 @@ export function TableView({
                         className="flex items-center gap-2"
                       >
                         {isVisible ? (
-                          <Eye className="size-4 text-primary shrink-0" />
+                          <Eye className="size-4 text-accent shrink-0" />
                         ) : (
-                          <EyeOff className="size-4 text-muted-foreground shrink-0" />
+                          <EyeOff className="size-4 text-fg-muted shrink-0" />
                         )}
                         <span
                           className={cn(
                             "flex-1 truncate",
-                            !isVisible && "text-muted-foreground line-through opacity-75",
+                            !isVisible && "text-fg-muted line-through opacity-75",
                           )}
                         >
                           {property.name}
@@ -972,7 +957,7 @@ export function TableView({
                     aria-selected={selectedNoteId === row.noteId}
                     data-reorder-id={row.noteId}
                     className={cn(
-                      "group/row grid border-b border-slate-200 text-sm dark:border-border/60",
+                      "group/row grid border-b border-line/70 text-sm",
                       selection.selected.has(row.noteId) && "database-row-selected",
                       lifted && "database-row-lifted",
                     )}
@@ -984,9 +969,9 @@ export function TableView({
                       initial="rest"
                       whileHover="hover"
                       className={cn(
-                        "group relative flex items-center justify-start truncate border-r border-border/60 px-2 text-left font-medium",
+                        "group relative flex items-center justify-start truncate border-r border-line/60 px-2 text-left font-medium",
                         hasFrozenColumns &&
-                          "sticky left-0 z-10 bg-[var(--database-row-bg,var(--note-surface))]",
+                          "sticky left-0 z-10 bg-(--database-row-bg,var(--color-editor-bg))",
                         frozenColumnKey === "title" && "database-frozen-edge",
                       )}
                     >
@@ -1013,16 +998,15 @@ export function TableView({
                                 ? t("databaseRowMenu.openNewTab")
                                 : t("databaseTable.openSidePeek")
                         return (
-                          <motion.button
-                            type="button"
+                          <MotionIconButton
+                            size="icon-xs"
+                            label={openButtonLabel}
                             className={cn(
-                              "absolute right-1 top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-[var(--note-surface)] text-muted-foreground opacity-0 shadow-sm group-hover:opacity-100 focus-visible:opacity-100 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                              isRowOpenInPeek && "!opacity-100 bg-accent/80 text-foreground",
+                              "absolute right-1 top-1/2 z-10 -translate-y-1/2 bg-editor-bg opacity-0 shadow-1 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-focus",
+                              isRowOpenInPeek && "opacity-100! bg-surface-hover/80 text-fg",
                             )}
                             // Shown at once on hover, never faded: a fading button over the
                             // title is a layer, and Windows thins the title's text while it fades.
-                            title={openButtonLabel}
-                            aria-label={openButtonLabel}
                             aria-pressed={isRowOpenInPeek || undefined}
                             onClick={(event) => {
                               event.stopPropagation()
@@ -1031,7 +1015,7 @@ export function TableView({
                             }}
                           >
                             <OpenModeIcon mode={openMode} className="size-3.5 text-current" />
-                          </motion.button>
+                          </MotionIconButton>
                         )
                       })()}
                     </motion.div>
@@ -1065,8 +1049,8 @@ export function TableView({
                           data-row-id={row.noteId}
                           data-property-id={property.propertyId}
                           className={cn(
-                            "h-full min-w-0 border-r border-border/60",
-                            frozen && "sticky z-10 bg-[var(--database-row-bg,var(--note-surface))]",
+                            "h-full min-w-0 border-r border-line/60",
+                            frozen && "sticky z-10 bg-(--database-row-bg,var(--color-editor-bg))",
                             frozenColumnKey === property.propertyId && "database-frozen-edge",
                           )}
                           style={
@@ -1111,28 +1095,30 @@ export function TableView({
           {contextMenu.element}
           {onCreateRow && (
             <div className="flex items-center px-2 py-1.5" style={tableWidthStyle}>
-              <button
+              <Button
+                variant="toolbar"
+                size={null}
                 type="button"
-                className="sticky left-2 z-10 inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-slate-100 hover:text-foreground dark:hover:bg-accent/50"
+                className="sticky left-2 z-10 h-auto min-h-8 min-w-0 max-w-full shrink gap-1.5 px-2 py-1 text-left text-xs whitespace-normal hover:bg-surface-hover/60"
                 onClick={onCreateRow}
               >
                 <Plus className="size-3.5" />
-                <span>{newPageLabel ?? t("databaseWorkspace.newPage")}</span>
-              </button>
+                <span className="min-w-0 wrap-anywhere">
+                  {newPageLabel ?? t("databaseWorkspace.newPage")}
+                </span>
+              </Button>
             </div>
           )}
           {loading && (
-            <div className="sticky left-0 flex items-center justify-center gap-2 py-3 text-xs text-muted-foreground">
-              <MotionSpinner>
-                <Loader2 className="size-4" />
-              </MotionSpinner>
+            <div className="sticky left-0 flex items-center justify-center gap-2 py-3 text-xs text-fg-muted">
+              <Spinner />
               {t("databaseTable.loading")}
             </div>
           )}
           {error && (
             <div
               role="alert"
-              className="sticky left-0 flex items-center justify-center gap-2 border-t border-border px-4 py-3 text-xs text-destructive"
+              className="sticky left-0 flex items-center justify-center gap-2 border-t border-line px-4 py-3 text-xs text-danger"
             >
               <AlertTriangle className="size-4" />
               <span>{error}</span>

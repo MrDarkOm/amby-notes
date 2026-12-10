@@ -2,6 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { IconButton } from "./icon-button"
 import { TooltipProvider } from "./tooltip-provider"
 
 afterEach(() => {
@@ -97,7 +98,24 @@ describe("TooltipProvider", () => {
     expect(tooltip.textContent).toContain("Обновить")
   })
 
-  it("dismisses a tooltip when its trigger starts an interaction", () => {
+  it("shows the icon button shortcut using a key element", () => {
+    vi.useFakeTimers()
+    render(
+      <>
+        <IconButton label="Search" shortcut="⌘ K">
+          <svg />
+        </IconButton>
+        <TooltipProvider />
+      </>,
+    )
+    fireEvent.pointerOver(screen.getByRole("button", { name: "Search" }))
+    act(() => vi.advanceTimersByTime(1000))
+    const tooltip = screen.getByRole("tooltip")
+    expect(tooltip.textContent).toContain("Search")
+    expect(tooltip.querySelector("kbd")?.textContent).toBe("⌘ K")
+  })
+
+  it("dismisses a tooltip when its trigger starts an interaction", async () => {
     vi.useFakeTimers()
     const { container } = render(
       <>
@@ -111,12 +129,12 @@ describe("TooltipProvider", () => {
     act(() => vi.advanceTimersByTime(1000))
     expect(screen.getByRole("tooltip").textContent).toBe("Настройки")
 
+    vi.useRealTimers()
     fireEvent.pointerDown(trigger)
-    act(() => vi.advanceTimersByTime(300))
-    expect(screen.getByRole("tooltip").style.opacity).toBe("0")
+    await vi.waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull())
   })
 
-  it("dismisses a tooltip when the window loses focus", () => {
+  it("dismisses a tooltip when the window loses focus", async () => {
     vi.useFakeTimers()
     const { container } = render(
       <>
@@ -130,9 +148,9 @@ describe("TooltipProvider", () => {
     act(() => vi.advanceTimersByTime(1000))
     expect(screen.getByRole("tooltip").textContent).toBe("Поиск")
 
+    vi.useRealTimers()
     fireEvent(window, new Event("blur"))
-    act(() => vi.advanceTimersByTime(300))
-    expect(screen.getByRole("tooltip").style.opacity).toBe("0")
+    await vi.waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull())
   })
 
   it("does not reopen a tooltip when a click focuses the trigger, but allows keyboard focus", () => {

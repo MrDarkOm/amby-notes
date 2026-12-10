@@ -67,7 +67,7 @@ export function PanelSettingsView({
         }
       }}
     >
-      <p className="px-2 pt-1 pb-1.5 text-[11px] font-medium text-muted-foreground">
+      <p className="px-2 pt-1 pb-1.5 text-2xs font-medium text-fg-muted">
         {t("filesPanel.sections")}
       </p>
       <div ref={listRef} className="relative" style={{ height: listed.length * ROW_HEIGHT }}>
@@ -79,17 +79,19 @@ export function PanelSettingsView({
             const shown = !hidden.includes(id)
             return (
               <div
-                className={`flex h-full items-center gap-1.5 rounded-md pr-2 pl-0.5 text-[13px] ${
-                  dragged ? "bg-accent shadow-sm" : "hover:bg-accent/50"
+                className={`flex h-full items-center gap-1.5 rounded-md pr-2 pl-0.5 text-ui ${
+                  dragged ? "bg-surface-hover shadow-1" : "hover:bg-surface-hover/50"
                 }`}
               >
                 <button
                   type="button"
                   aria-label={t("filesPanel.sectionMove", { name: titles[id] })}
                   title={t("filesPanel.sectionMoveHint")}
-                  className={`flex h-6 w-5 shrink-0 touch-none items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
-                    dragged ? "cursor-grabbing" : "cursor-grab"
-                  }`}
+                  className={
+                    /* This grip handles pointer and keyboard reordering of the section. */ `flex h-6 w-5 shrink-0 touch-none items-center justify-center rounded text-fg-muted hover:text-fg focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus ${
+                      dragged ? "cursor-grabbing" : "cursor-grab"
+                    }`
+                  }
                   onPointerDown={(event) => {
                     const row = event.currentTarget.closest<HTMLElement>("[data-stack-row]")
                     if (!row || !listRef.current) return
@@ -99,7 +101,7 @@ export function PanelSettingsView({
                 >
                   <GripVertical className="size-3.5" />
                 </button>
-                <span className={`min-w-0 flex-1 truncate ${shown ? "" : "text-muted-foreground"}`}>
+                <span className={`min-w-0 flex-1 truncate ${shown ? "" : "text-fg-muted"}`}>
                   {titles[id]}
                 </span>
                 <Switch
@@ -114,8 +116,8 @@ export function PanelSettingsView({
           }}
         />
       </div>
-      <div className="my-2 h-px bg-border" />
-      <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] hover:bg-accent/50">
+      <div className="my-2 h-px bg-line" />
+      <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-ui hover:bg-surface-hover/50">
         <span className="min-w-0 flex-1 truncate">{t("filesPanel.createButtonShown")}</span>
         <Switch checked={createButton} onCheckedChange={setCreateButton} />
       </label>
@@ -123,7 +125,7 @@ export function PanelSettingsView({
         <Button
           variant="ghost"
           size="sm"
-          className="mt-2 justify-start text-[13px] text-muted-foreground"
+          className="mt-2 justify-start text-ui text-fg-muted"
           onClick={resetOrder}
         >
           {t("filesPanel.resetSectionOrder")}

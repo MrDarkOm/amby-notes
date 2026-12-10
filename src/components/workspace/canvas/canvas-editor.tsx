@@ -384,13 +384,13 @@ function CanvasEditorInner({
     <div
       ref={wrapRef}
       tabIndex={0}
-      className={`relative h-full w-full outline-none ${
+      className={`relative h-full w-full outline-hidden ${
         effectiveMode === "hand" ? (isSpaceDown ? "cursor-grab" : "cursor-grab") : "cursor-default"
       }`}
     >
       <CanvasCtx.Provider value={ctx}>
-        <ReactFlow
-          nodes={doc.nodes as Node[]}
+        <ReactFlow<CanvasFlowNode, Edge>
+          nodes={doc.nodes}
           edges={doc.edges}
           onNodesChange={doc.onNodesChange}
           onEdgesChange={doc.onEdgesChange}
@@ -403,7 +403,7 @@ function CanvasEditorInner({
           onSelectionDragStop={doc.onSelectionDragStop}
           nodeTypes={NODE_TYPES}
           edgeTypes={EDGE_TYPES}
-          colorMode={themeMode}
+          forceColorMode={themeMode}
           fitView
           panOnDrag={effectiveMode === "hand" ? true : [1, 2]}
           selectionOnDrag={effectiveMode === "select"}
@@ -422,7 +422,7 @@ function CanvasEditorInner({
           onPaneContextMenu={(e) => openMenu(e as React.MouseEvent, "pane")}
           onNodeContextMenu={(e, n) => openMenu(e, "node", n.id)}
           onEdgeContextMenu={(e, ed) => openMenu(e, "edge", ed.id)}
-          className="bg-[var(--note-surface)]"
+          className="bg-editor-bg"
         >
           {bgVariant !== "none" ? (
             <Background

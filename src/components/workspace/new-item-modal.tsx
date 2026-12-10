@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import {
   Calendar,
   ChevronDown,
@@ -38,11 +39,11 @@ interface NewItemModalProps {
 }
 
 const SURFACE =
-  "rounded-lg border border-border bg-card/60 hover:border-primary/40 hover:bg-accent/50"
+  "rounded-lg border border-line bg-panel-bg hover:border-accent/40 hover:bg-surface-hover"
 
-const ROW = `flex items-start gap-3 p-3 text-left ${SURFACE}`
+const ROW = `flex shrink justify-start items-start gap-3 p-3 text-left ${SURFACE}`
 
-const TILE = `flex min-w-0 flex-col items-center justify-center gap-1.5 px-2 py-3 text-center text-muted-foreground hover:text-foreground ${SURFACE}`
+const TILE = `flex min-w-0 flex-col items-center justify-center gap-1.5 px-2 py-3 text-center whitespace-normal text-fg-muted hover:text-fg ${SURFACE}`
 
 export function NewItemModal({
   open,
@@ -101,34 +102,40 @@ export function NewItemModal({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-md border-border bg-background text-foreground">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-md border-line bg-surface text-fg">
         <DialogHeader>
           <DialogTitle>{t("newItem.title")}</DialogTitle>
         </DialogHeader>
         <div className="flex max-h-[75vh] flex-col gap-3 overflow-y-auto">
           <div className="flex gap-2">
-            <button type="button" onClick={() => run(onCreateNote)} className={`${ROW} flex-1`}>
-              <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <Button
+              variant={null}
+              size={null}
+              type="button"
+              onClick={() => run(onCreateNote)}
+              className={`${ROW} flex-1`}
+            >
+              <FileText className="mt-0.5 size-4 shrink-0 text-fg-muted" />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate text-sm font-medium">{t("newItem.note")}</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {t("newItem.noteDesc")}
-                </span>
+                <span className="truncate text-xs text-fg-muted">{t("newItem.noteDesc")}</span>
               </span>
-            </button>
+            </Button>
             {noteKinds.map(({ id, icon: Icon, label, short, run: action }) => (
-              <button
+              <Button
+                variant="toolbar"
+                size={null}
                 key={id}
                 type="button"
                 title={label}
                 aria-label={label}
                 data-new-item={id}
                 onClick={() => run(action)}
-                className={`flex w-16 shrink-0 flex-col items-center justify-center gap-1 px-1 text-muted-foreground hover:text-foreground ${SURFACE}`}
+                className={`flex w-16 shrink-0 flex-col items-center justify-center gap-1 px-1 ${SURFACE}`}
               >
                 <Icon className="size-4" />
-                <span className="max-w-full truncate text-[11px] leading-none">{short}</span>
-              </button>
+                <span className="max-w-full truncate text-2xs leading-none">{short}</span>
+              </Button>
             ))}
           </div>
 
@@ -138,7 +145,9 @@ export function NewItemModal({
               style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
             >
               {items.map(({ id, icon: Icon, desc, run: action }) => (
-                <button
+                <Button
+                  variant={null}
+                  size={null}
                   key={id}
                   type="button"
                   data-new-item={id}
@@ -147,10 +156,10 @@ export function NewItemModal({
                   className={TILE}
                 >
                   <Icon className="size-4 shrink-0" />
-                  <span className="max-w-full truncate text-xs font-medium text-foreground">
+                  <span className="max-w-full truncate text-xs font-medium text-fg">
                     {t(`newItem.${id}`)}
                   </span>
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -175,8 +184,8 @@ export function NewItemModal({
             const SectionIcon = section.icon
 
             return (
-              <div key={section.id} className="flex flex-col gap-2 border-t border-border/70 pt-3">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <div key={section.id} className="flex flex-col gap-2 border-t border-line/70 pt-3">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
                   <SectionIcon className="size-3.5 shrink-0" />
                   <span>{t(section.titleKey)}</span>
                 </div>
@@ -185,7 +194,9 @@ export function NewItemModal({
                   style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
                 >
                   {directOptions.map(({ id, dataId, icon: Icon, title, hint, onSelect }) => (
-                    <button
+                    <Button
+                      variant={null}
+                      size={null}
                       key={id}
                       type="button"
                       aria-label={title}
@@ -195,10 +206,10 @@ export function NewItemModal({
                       className={TILE}
                     >
                       <Icon className="size-4 shrink-0" />
-                      <span className="line-clamp-2 max-w-full text-xs font-medium leading-tight text-foreground">
+                      <span className="line-clamp-2 max-w-full text-xs font-medium leading-tight text-fg">
                         {title}
                       </span>
-                    </button>
+                    </Button>
                   ))}
                   {groupedEntries.map(({ groupKey, meta, items: groupItems }) => {
                     const GroupIcon = meta.icon
@@ -206,31 +217,33 @@ export function NewItemModal({
                     return (
                       <DropdownMenu key={groupKey}>
                         <DropdownMenuTrigger asChild>
-                          <button
+                          <Button
+                            variant={null}
+                            size={null}
                             type="button"
                             data-new-item={meta.dataId ?? `${section.id}:${groupKey}`}
                             title={groupLabel}
                             className={TILE}
                           >
                             <GroupIcon className="size-4 shrink-0" />
-                            <span className="flex max-w-full items-center gap-0.5 text-xs font-medium leading-tight text-foreground">
+                            <span className="flex max-w-full items-center gap-0.5 text-xs font-medium leading-tight text-fg">
                               <span className="line-clamp-2">{groupLabel}</span>
-                              <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
+                              <ChevronDown className="size-3 shrink-0 text-fg-muted" />
                             </span>
-                          </button>
+                          </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
                           align="end"
-                          className="w-56 border-border bg-popover text-foreground"
+                          className="w-56 border-line bg-surface-overlay text-fg"
                         >
                           {groupItems.map(({ id, icon: Icon, title, hint, onSelect }) => (
                             <DropdownMenuItem
                               key={id}
                               title={hint}
-                              className="flex items-center gap-2 text-[13px]"
+                              className="flex items-center gap-2 text-ui"
                               onSelect={() => run(onSelect)}
                             >
-                              <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                              <Icon className="size-3.5 shrink-0 text-fg-muted" />
                               <span className="truncate">{title}</span>
                             </DropdownMenuItem>
                           ))}

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import type * as React from "react"
 import { formatRedoShortcut, formatShortcut } from "../keyboard-shortcuts"
 import { useTranslation } from "react-i18next"
@@ -49,29 +50,34 @@ export function DocumentAreaControls({
 
   const settingsContent = (
     <div className="flex flex-col gap-3">
-      <span className="text-xs font-semibold text-foreground">{t("common.settings")}</span>
+      <span className="text-xs font-semibold text-fg">{t("common.settings")}</span>
 
       {onContentWidthChange ? (
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
-            <Maximize2 className="size-3 text-muted-foreground" />
+          <span className="text-2xs font-medium text-fg-muted flex items-center gap-1.5">
+            <Maximize2 className="size-3 text-fg-muted" />
             {t("settings.editor.contentWidth")}
           </span>
-          <div className="grid grid-cols-3 gap-1 rounded-lg border border-border/70 bg-muted/40 p-0.5">
+          <div className="grid grid-cols-3 gap-1 rounded-lg border border-line/70 bg-surface-sunken/40 p-0.5">
             {(["normal", "wide", "full"] as const).map((width) => (
-              <button
+              <Button
+                variant={null}
+                size={null}
                 key={width}
                 type="button"
                 onClick={() => onContentWidthChange(width)}
                 className={cn(
-                  "rounded-md py-1 text-center text-xs font-medium",
-                  contentWidth === width
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                  cn(
+                    "rounded-md py-1 text-center text-xs font-medium",
+                    contentWidth === width
+                      ? "bg-accent text-fg-on-accent font-semibold shadow-1"
+                      : "text-fg-muted hover:bg-surface-hover/50 hover:text-fg",
+                  ),
+                  "h-auto min-w-0 shrink text-left whitespace-normal px-1",
                 )}
               >
                 {width === "full" ? "100%" : t(`settings.editor.${width}`)}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -79,21 +85,26 @@ export function DocumentAreaControls({
 
       {onNestedNotesPlacementChange && nestedNotes.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
-            <Files className="size-3 text-muted-foreground" />
+          <span className="text-2xs font-medium text-fg-muted flex items-center gap-1.5">
+            <Files className="size-3 text-fg-muted" />
             {t("docEditor.nestedNotesDisplay")}
           </span>
-          <div className="grid grid-cols-3 gap-1 rounded-lg border border-border/70 bg-muted/40 p-0.5">
+          <div className="grid grid-cols-3 gap-1 rounded-lg border border-line/70 bg-surface-sunken/40 p-0.5">
             {(["top", "bottom", "hidden"] as const).map((placement) => (
-              <button
+              <Button
+                variant={null}
+                size={null}
                 key={placement}
                 type="button"
                 onClick={() => onNestedNotesPlacementChange(placement)}
                 className={cn(
-                  "rounded-md py-1 text-center text-xs font-medium",
-                  nestedNotesPlacement === placement
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                  cn(
+                    "rounded-md py-1 text-center text-xs font-medium",
+                    nestedNotesPlacement === placement
+                      ? "bg-accent text-fg-on-accent font-semibold shadow-1"
+                      : "text-fg-muted hover:bg-surface-hover/50 hover:text-fg",
+                  ),
+                  "h-auto min-w-0 shrink text-left whitespace-normal px-1",
                 )}
               >
                 {placement === "top"
@@ -101,14 +112,16 @@ export function DocumentAreaControls({
                   : placement === "bottom"
                     ? t("docEditor.nestedNotes_bottom")
                     : t("docEditor.nestedNotes_hidden")}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
       ) : null}
 
-      <div className="border-t border-border/60 pt-2">
-        <button
+      <div className="border-t border-line/60 pt-2">
+        <Button
+          variant="row"
+          size={null}
           type="button"
           onClick={() => {
             const currentEditor = useSettingsStore.getState().prefs.editor
@@ -116,11 +129,11 @@ export function DocumentAreaControls({
               editor: { ...currentEditor, showAreaControls: false },
             })
           }}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+          className="gap-2 rounded-lg px-2 py-1.5 text-xs text-fg-muted hover:bg-surface-hover/60 hover:text-fg h-auto min-w-0 shrink text-left whitespace-normal font-normal"
         >
           <PanelBottomClose className="size-3.5 shrink-0" />
           <span>{t("docEditor.hideBottomBar")}</span>
-        </button>
+        </Button>
       </div>
     </div>
   )

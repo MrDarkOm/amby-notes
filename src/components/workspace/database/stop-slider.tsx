@@ -54,7 +54,7 @@ export function StopSlider<T extends string>({
       title={label(value)}
       aria-disabled={disabled || undefined}
       className={cn(
-        "relative h-6 w-28 shrink-0 touch-none rounded-full px-2 outline-none focus-visible:ring-1 focus-visible:ring-ring",
+        "relative h-6 w-28 shrink-0 touch-none rounded-full px-2 outline-hidden focus-visible:ring-1 focus-visible:ring-focus",
         disabled ? "pointer-events-none opacity-50" : "cursor-pointer",
         className,
       )}
@@ -89,9 +89,9 @@ export function StopSlider<T extends string>({
       }}
     >
       <div ref={trackRef} className="relative h-full">
-        <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-border" />
+        <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-line" />
         <span
-          className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-primary"
+          className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-accent"
           style={{ width: `${last > 0 ? (index / last) * 100 : 0}%` }}
         />
         {stops.map((stop, position) => (
@@ -101,10 +101,10 @@ export function StopSlider<T extends string>({
             className={cn(
               "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full",
               position === index
-                ? "size-3.5 bg-primary shadow-sm ring-4 ring-primary/20"
+                ? "size-3.5 bg-accent shadow-1 ring-4 ring-accent/20"
                 : position < index
-                  ? "size-2 bg-primary"
-                  : "size-2 bg-border",
+                  ? "size-2 bg-accent"
+                  : "size-2 bg-line",
             )}
             style={{ left: `${last > 0 ? (position / last) * 100 : 0}%` }}
           />

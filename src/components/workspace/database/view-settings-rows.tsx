@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { Check, ChevronRight } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
@@ -25,20 +26,22 @@ export function Row({
   danger?: boolean
 }) {
   return (
-    <button
+    <Button
+      variant="row"
+      size={null}
       type="button"
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-        danger && "text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10",
+        "h-8 gap-2.5 rounded-lg px-2.5 text-ui focus-visible:bg-surface-hover focus-visible:ring-focus",
+        danger && "text-danger hover:bg-danger/10 focus-visible:bg-danger/10",
       )}
     >
       {icon !== undefined && (
         <span
           className={cn(
-            "flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4",
-            danger && "text-destructive",
+            "flex size-4 shrink-0 items-center justify-center text-fg-muted [&_svg]:size-4",
+            danger && "text-danger",
           )}
         >
           {icon}
@@ -46,11 +49,11 @@ export function Row({
       )}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {value !== undefined && (
-        <span className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{value}</span>
+        <span className="max-w-[45%] shrink-0 truncate text-xs text-fg-muted">{value}</span>
       )}
       {trailing}
-      {chevron && <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />}
-    </button>
+      {chevron && <ChevronRight className="size-4 shrink-0 text-fg-muted/70" />}
+    </Button>
   )
 }
 
@@ -58,7 +61,7 @@ export function Row({
 export function Section({ divider, children }: { divider?: boolean; children: React.ReactNode }) {
   return (
     <section
-      className={cn("space-y-0.5 pb-1.5", divider && "mt-0.5 border-t border-border/60 pt-1.5")}
+      className={cn("space-y-0.5 pb-1.5", divider && "mt-0.5 border-t border-line/60 pt-1.5")}
     >
       {children}
     </section>
@@ -82,30 +85,32 @@ export function ChoiceRow({
   onClick: () => void
 }) {
   return (
-    <button
+    <Button
+      variant="row"
+      size={null}
       type="button"
       role="radio"
       aria-checked={selected}
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-        selected && "bg-primary/10",
+        "h-auto min-w-0 shrink gap-2.5 rounded-lg px-2.5 py-2 text-left whitespace-normal focus-visible:ring-focus",
+        selected && "bg-accent/10",
       )}
     >
       {icon !== undefined && (
-        <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4">
+        <span className="flex size-4 shrink-0 items-center justify-center text-fg-muted [&_svg]:size-4">
           {icon}
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px]">{label}</span>
+        <span className="block truncate text-ui">{label}</span>
         {description && (
-          <span className="block text-xs leading-snug text-muted-foreground">{description}</span>
+          <span className="block text-xs leading-snug text-fg-muted">{description}</span>
         )}
       </span>
-      {selected && <Check className="size-4 shrink-0 text-primary" />}
-    </button>
+      {selected && <Check className="size-4 shrink-0 text-accent" />}
+    </Button>
   )
 }
 
@@ -122,8 +127,8 @@ export function SwitchRow({
   onChange: (checked: boolean) => void
 }) {
   return (
-    <div className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 hover:bg-accent">
-      <span className="min-w-0 flex-1 truncate text-[13px]">{label}</span>
+    <div className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 hover:bg-surface-hover">
+      <span className="min-w-0 flex-1 truncate text-ui">{label}</span>
       <Switch checked={checked} disabled={disabled} aria-label={label} onCheckedChange={onChange} />
     </div>
   )

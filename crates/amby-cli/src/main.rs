@@ -21,6 +21,7 @@ mod terminal_field;
 mod terminal_markdown;
 mod terminal_table;
 mod terminal_viewer;
+mod vault_path;
 mod workshop;
 
 use std::env;
@@ -41,6 +42,29 @@ use serde_json::{json, Value};
 
 use args::{Command, Options};
 use terminal_field::{stderr_field, stdout_field};
+
+// Keep these in sync with the task-board labels in src/locales/ru.ts.
+const RUSSIAN_TASK_BOARD_LABELS: [(&str, &str); 19] = [
+    ("property:status", "Статус"),
+    ("status:todo", "К выполнению"),
+    ("status:inProgress", "В работе"),
+    ("status:review", "На проверке"),
+    ("status:done", "Готово"),
+    ("property:assignee", "Исполнитель"),
+    ("assignee:agent", "Агент"),
+    ("assignee:owner", "Владелец"),
+    ("property:labels", "Метки"),
+    ("property:dependsOn", "Зависит от"),
+    ("property:blocks", "Блокирует"),
+    ("property:session", "Сессия"),
+    ("view:board", "Доска"),
+    ("view:table", "Таблица"),
+    ("template:task", "Задача"),
+    ("heading:description", "Описание"),
+    ("heading:criteria", "Критерии приёмки"),
+    ("heading:notes", "Заметки"),
+    ("item:criterion", "Что должно быть готово"),
+];
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -526,15 +550,15 @@ fn vault_list(options: &Options) -> Output {
     Output::new(json!({ "vaults": paths, "selected": selected }), text)
 }
 
-fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
+fn run(mut command: Command, options: &mut Options, ru: bool) -> Result<Output, Error> {
     use Command::*;
     if let View(reference) = &command {
         if reference == "-" {
             return read_stdin_note();
         }
         let path = Path::new(reference);
-        if path.is_absolute() {
-            return read_absolute_note(path, options);
+        if path.is_absolute() && options.vault.is_none() {
+            return read_absolute_note(path);
         }
     }
     let root = match command {
@@ -575,6 +599,10 @@ fn run(command: Command, options: &Options, ru: bool) -> Result<Output, Error> {
         Help(_) | Mcp => return Err("usage".into()),
         _ => selected_root(options)?,
     };
+    vault_path::translate(&root, &mut command)?;
+    if let Some(folder) = &mut options.folder {
+        vault_path::translate_path(&root, folder, "")?;
+    }
     if let Db(command) = command {
         return db::run(&root, command, options, ru);
     }
@@ -876,7 +904,7 @@ fn run_section_edit(
     Ok(Output::new(json!(result), text))
 }
 
-fn read_absolute_note(path: &Path, options: &Options) -> Result<Output, Error> {
+fn read_absolute_note(path: &Path) -> Result<Output, Error> {
     use amby_core::vault::scan::is_markdown;
 
     if !is_markdown(path) {
@@ -890,16 +918,6 @@ fn read_absolute_note(path: &Path, options: &Options) -> Result<Output, Error> {
     if !canonical.is_file() || !is_markdown(&canonical) {
         return Err("notFound".into());
     }
-    if options.vault.is_some() {
-        let root = selected_root(options)?;
-        let reference = canonical
-            .strip_prefix(&root)
-            .map(normalize_rel_path)
-            .map_err(|_| "accessDenied")?;
-        visible_note(&root, &reference)?;
-        return run_read(Command::View(reference), &ReadVault::open(&root)?, options);
-    }
-
     let content = fs::read_to_string(canonical).map_err(|_| "unavailable")?;
     let note = amby_core::frontmatter::parse_markdown(&content);
     let title = note.display_title.as_deref().unwrap_or_else(|| {
@@ -1556,7 +1574,7 @@ fn write_json(out: &mut impl Write, value: Value) -> io::Result<()> {
 }
 
 fn main() -> ExitCode {
-    let (options, command) = args::parse(env::args_os().skip(1));
+    let (mut options, command) = args::parse(env::args_os().skip(1));
     let ru = language::resolve(options.lang.as_deref()).is_russian();
     let parse_message = command.as_ref().err().and_then(|error| error.message(ru));
     let help_terminal = (matches!(&command, Ok(Command::Help(_)))
@@ -1602,7 +1620,7 @@ fn main() -> ExitCode {
             }
             Ok(Output::new(data, text))
         }
-        Ok(command) => run(command, &options, ru),
+        Ok(command) => run(command, &mut options, ru),
         Err(parse_error) => {
             let mut error = Error::from(parse_error.code());
             error.detail = parse_error.details();

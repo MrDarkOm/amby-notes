@@ -1,5 +1,8 @@
 "use client"
 
+import { Badge } from "@/components/ui/primitives"
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { fileManagerPlace } from "../show-in-file-manager"
 import { useTranslation } from "react-i18next"
@@ -48,7 +51,7 @@ export interface VaultManagerProps {
   onRevealVault: (id: string) => Promise<void>
 }
 
-const MENU_ITEM = "flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+const MENU_ITEM = "flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
 
 /** Known vaults with their actions, the vault chooser and the language switch. */
 export function VaultManager({
@@ -93,11 +96,11 @@ export function VaultManager({
   return (
     <div className="flex w-full flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <p className="text-[11px] font-medium uppercase tracking-wider text-foreground">
+        <p className="text-2xs font-medium uppercase tracking-wider text-fg">
           {t("startScreen.recent")}
         </p>
         {vaults.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border px-3 py-3 text-[12px] text-foreground">
+          <p className="rounded-lg border border-dashed border-line px-3 py-3 text-xs/[inherit] text-fg">
             {t("startScreen.noRecent")}
           </p>
         ) : (
@@ -108,12 +111,12 @@ export function VaultManager({
                 <li
                   key={vault.id}
                   className={cn(
-                    "group flex flex-wrap items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent",
-                    isCurrent && "bg-accent/60",
+                    "group flex flex-wrap items-center gap-2 rounded-md px-2 py-1.5 hover:bg-surface-hover",
+                    isCurrent && "bg-surface-hover/60",
                   )}
                 >
                   <div className="flex size-4 shrink-0 items-center justify-center">
-                    {isCurrent && <Check className="size-3 text-foreground" />}
+                    {isCurrent && <Check className="size-3 text-fg" />}
                   </div>
                   {renamingId === vault.id ? (
                     <input
@@ -126,41 +129,40 @@ export function VaultManager({
                         if (e.key === "Escape") setRenamingId(null)
                         e.stopPropagation()
                       }}
-                      className="min-w-0 flex-1 rounded bg-accent px-1.5 py-0.5 text-[13px] text-foreground outline-none ring-1 ring-ring"
+                      className="min-w-0 flex-1 rounded bg-surface-hover px-1.5 py-0.5 text-ui text-fg outline-hidden ring-1 ring-focus"
                     />
                   ) : (
+                    // The vault name, status, and path form a single row hit area.
                     <button
                       type="button"
                       title={vault.path}
                       onClick={() => onSelect(vault.path)}
-                      className="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:bg-accent/70"
+                      className="min-w-0 flex-1 rounded-md text-left outline-hidden focus-visible:bg-surface-hover/70"
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate text-[13px] text-foreground">{vault.name}</span>
+                        <span className="truncate text-ui text-fg">{vault.name}</span>
                         {vault.detached && (
-                          <span className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] text-foreground">
+                          <Badge className="shrink-0 rounded border border-line bg-transparent px-1.5 text-3xs font-normal text-fg">
                             {t("vaultPicker.detached")}
-                          </span>
+                          </Badge>
                         )}
                       </span>
-                      <span className="block truncate text-[10px] text-foreground">
-                        {vault.path}
-                      </span>
+                      <span className="block truncate text-3xs text-fg">{vault.path}</span>
                     </button>
                   )}
                   <DropdownMenu modal={false}>
                     <DropdownMenuTrigger asChild>
-                      <button
+                      <IconButton
+                        size="icon-xs"
                         type="button"
-                        title={t("vaultPicker.actions")}
-                        aria-label={t("vaultPicker.actions")}
-                        className="flex size-6 shrink-0 items-center justify-center rounded outline-none hover:bg-background/60 focus-visible:ring-1 focus-visible:ring-ring"
+                        label={t("vaultPicker.actions")}
+                        className="rounded hover:bg-surface/60 focus-visible:ring-focus"
                       >
-                        <MoreHorizontal className="size-3.5 text-muted-foreground" />
-                      </button>
+                        <MoreHorizontal className="size-3.5" />
+                      </IconButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
-                      className="w-48 border-border bg-popover text-foreground"
+                      className="w-48 border-line bg-surface-overlay text-fg"
                       align="end"
                       onCloseAutoFocus={(e) => e.preventDefault()}
                     >
@@ -171,25 +173,25 @@ export function VaultManager({
                           setRenamingId(vault.id)
                         }}
                       >
-                        <PenLine className="size-3.5 text-muted-foreground" />
+                        <PenLine className="size-3.5 text-fg-muted" />
                         {t("vaultPicker.rename")}
                       </DropdownMenuItem>
                       <DropdownMenuItem className={MENU_ITEM} onSelect={() => onMove(vault.id)}>
-                        <FolderTree className="size-3.5 text-muted-foreground" />
+                        <FolderTree className="size-3.5 text-fg-muted" />
                         {t("vaultPicker.move")}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className={MENU_ITEM}
                         onSelect={() => void revealVault(vault.id)}
                       >
-                        <FolderOpen className="size-3.5 text-muted-foreground" />
+                        <FolderOpen className="size-3.5 text-fg-muted" />
                         {t("vaultPicker.showInExplorer", { place: fileManagerPlace() })}
                       </DropdownMenuItem>
                       {!vault.detached && (
                         <>
-                          <DropdownMenuSeparator className="bg-accent" />
+                          <DropdownMenuSeparator className="bg-surface-hover" />
                           <DropdownMenuItem
-                            className="flex items-center gap-2 text-[13px] text-destructive focus:bg-destructive/10 focus:text-destructive"
+                            className="flex items-center gap-2 text-ui text-danger focus:bg-danger/10 focus:text-danger"
                             onSelect={() => onDelete(vault.id)}
                           >
                             <Unlink className="size-3.5" />
@@ -209,21 +211,23 @@ export function VaultManager({
         )}
       </div>
 
-      <button
+      <Button
+        variant="outline"
+        size={null}
         type="button"
         onClick={onOpenVault}
-        className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+        className="h-auto min-w-0 shrink rounded-lg border-line bg-surface-raised px-4 py-2 text-left font-normal whitespace-normal text-fg shadow-none focus-visible:ring-focus dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover"
       >
         <FolderOpen className="size-4" />
         {t("vaultPicker.choose")}
-      </button>
+      </Button>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-foreground">
+        <span className="text-xs/[inherit] font-medium text-fg">
           {t("settings.appearance.language")}
         </span>
         <Select value={language} onValueChange={(v) => setPrefs({ language: v as Language })}>
-          <SelectTrigger className="h-9 w-full border-border bg-card text-[13px] text-foreground">
+          <SelectTrigger className="h-9 w-full border-line bg-surface-raised text-ui text-fg">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -255,7 +259,7 @@ export function VaultManagerDialog({
   const { t } = useTranslation()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-4 border-border bg-background p-5 sm:max-w-md">
+      <DialogContent className="gap-4 border-line bg-surface p-5 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-base">{t("vaultPicker.manage")}</DialogTitle>
           <DialogDescription className="sr-only">{t("vaultPicker.manage")}</DialogDescription>

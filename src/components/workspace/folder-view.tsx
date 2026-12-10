@@ -1,5 +1,7 @@
 "use client"
 
+import { MotionIconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Database, Folder, FolderPlus, LayoutGrid, PenTool, Plus, Search } from "lucide-react"
@@ -90,23 +92,23 @@ export function FolderView({
     // The same panel as a note, so the selected tab joins its surface.
     <div
       className={cn(
-        "amby-workspace-surface relative mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]",
+        "amby-workspace-surface relative mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg",
         !isFocusMode && "mb-2",
       )}
-      style={{ boxShadow: "var(--note-surface-shadow)" }}
+      style={{ boxShadow: "var(--shadow-editor-surface)" }}
     >
       <div className="flex min-h-0 flex-1 overflow-auto">
         <div className="mx-auto flex w-full max-w-5xl flex-col px-8 py-10 md:px-12">
           <header className="mb-8 flex flex-wrap items-start justify-between gap-5">
             <div className="min-w-0">
               <div ref={iconTriggerRef} className="relative mb-3 w-fit">
-                <motion.button
-                  type="button"
-                  className="flex size-12 items-center justify-center rounded-2xl bg-accent text-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                <MotionIconButton
+                  variant={null}
+                  size="icon-lg"
+                  label={t("docEditor.changeIcon")}
+                  className="size-12 rounded-2xl bg-surface-hover text-fg focus-visible:ring-focus"
                   whileTap={{ scale: 0.96 }}
                   transition={motionTransitions.default}
-                  title={t("docEditor.changeIcon")}
-                  aria-label={t("docEditor.changeIcon")}
                   onClick={() => setIconPickerOpen((open) => !open)}
                 >
                   {folder.icon &&
@@ -121,14 +123,11 @@ export function FolderView({
                   ].includes(folder.icon) ? (
                     <IconValue value={folder.icon} className="size-7" />
                   ) : (
-                    <Folder
-                      className="size-7 text-amber-600 dark:text-amber-500"
-                      strokeWidth={1.8}
-                    />
+                    <Folder className="size-7 text-warning-fg" strokeWidth={1.8} />
                   )}
-                </motion.button>
+                </MotionIconButton>
                 {iconPickerOpen && (
-                  <div className="absolute left-0 top-full z-50 mt-1">
+                  <div className="absolute left-0 top-full z-dropdown mt-1">
                     <EmojiPickerPanel
                       triggerRef={iconTriggerRef}
                       onSelect={(icon) => {
@@ -145,50 +144,56 @@ export function FolderView({
                   </div>
                 )}
               </div>
-              <h1 className="truncate text-3xl font-semibold tracking-tight text-foreground">
+              <h1 className="truncate text-3xl font-semibold tracking-tight text-fg">
                 {folder.name}
               </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-2 text-sm text-fg-muted">
                 {t("folderView.summary", { notes: counts.notes, folders: counts.folders })}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {onConvertToNote && !bundleFolder && (
-                <button
+                <Button
+                  variant="outline"
+                  size={null}
                   type="button"
-                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground hover:bg-accent"
+                  className="border-line bg-surface-raised shadow-none dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover h-auto min-h-9 min-w-0 shrink rounded-lg px-3 py-1 text-left font-normal whitespace-normal"
                   onClick={() => onConvertToNote(folder.id)}
                 >
                   <CompositeNoteIcon className="size-4" />
                   {t("folderView.convertToSupernote")}
-                </button>
+                </Button>
               )}
-              <button
+              <Button
+                variant="outline"
+                size={null}
                 type="button"
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground hover:bg-accent"
+                className="border-line bg-surface-raised shadow-none dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover h-auto min-h-9 min-w-0 shrink rounded-lg px-3 py-1 text-left font-normal whitespace-normal"
                 onClick={() => onNewFolder(destination)}
               >
                 <FolderPlus className="size-4" />
                 {t("folderView.newFolder")}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="default"
+                size={null}
                 type="button"
-                className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm text-primary-foreground hover:opacity-90"
+                className="h-auto min-h-9 min-w-0 shrink rounded-lg px-3 py-1 text-left font-normal whitespace-normal"
                 onClick={() => onNewNote(destination)}
               >
                 <Plus className="size-4" />
                 {t("folderView.newNote")}
-              </button>
+              </Button>
             </div>
           </header>
 
           <div className="relative mb-5">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("folderView.search")}
-              className="amby-inset-icon-input h-10 w-full rounded-xl border border-border bg-card pl-10 pr-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring/40"
+              className="amby-inset-icon-input h-10 w-full rounded-xl border border-line bg-surface-raised pl-10 pr-4 text-sm text-fg outline-hidden placeholder:text-fg-muted focus:ring-1 focus:ring-focus/40"
             />
           </div>
 
@@ -210,23 +215,25 @@ export function FolderView({
                       event.stopPropagation()
                       onOpenInNewTab(item.id)
                     }}
-                    className="group flex min-h-24 items-start gap-3 rounded-xl border border-border bg-card p-4 text-left hover:border-ring/40 hover:bg-accent/50"
+                    className={
+                      /* The full folder-view card opens the item and supports middle-click. */ "group flex min-h-24 items-start gap-3 rounded-xl border border-line bg-surface-raised p-4 text-left hover:border-focus/40 hover:bg-surface-hover/50"
+                    }
                     whileTap={{ scale: 0.99 }}
                     transition={motionTransitions.default}
                   >
                     <span
                       className={cn(
-                        "flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-muted-foreground group-hover:text-foreground",
-                        item.type === "folder" && "text-amber-600 dark:text-amber-500",
+                        "flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-hover text-fg-muted group-hover:text-fg",
+                        item.type === "folder" && "text-warning-fg",
                       )}
                     >
                       {itemIcon(item)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-foreground">
+                      <span className="block truncate text-sm font-medium text-fg">
                         {item.name.replace(/\.md$/iu, "")}
                       </span>
-                      <span className="mt-1 block text-xs text-muted-foreground">
+                      <span className="mt-1 block text-xs text-fg-muted">
                         {nested
                           ? t("folderView.itemSummary", {
                               notes: nested.notes,
@@ -240,12 +247,12 @@ export function FolderView({
               })}
             </div>
           ) : (
-            <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/40 px-6 text-center">
-              <Folder className="mb-3 size-8 text-muted-foreground" />
-              <p className="text-sm font-medium text-foreground">
+            <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface-raised/40 px-6 text-center">
+              <Folder className="mb-3 size-8 text-fg-muted" />
+              <p className="text-sm font-medium text-fg">
                 {query ? t("folderView.noResults") : t("folderView.empty")}
               </p>
-              <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-1 max-w-sm text-xs leading-relaxed text-fg-muted">
                 {query ? t("folderView.noResultsHint") : t("folderView.emptyHint")}
               </p>
             </div>

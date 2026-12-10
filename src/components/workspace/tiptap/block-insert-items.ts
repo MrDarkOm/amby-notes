@@ -3,6 +3,7 @@ import { insertImageBlock } from "./image-placement"
 import {
   AtSign,
   Bookmark,
+  CalendarDays,
   CheckSquare,
   Code2,
   Heading1,
@@ -301,6 +302,20 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     availableIn: PLUS_SLASH,
     insertAfter: (e, pos) => insertMathBlock(e.state, pos, e.view.dispatch),
     inline: (e) => insertMathBlock(e.state, e.state.selection.from, e.view.dispatch),
+  },
+  {
+    id: "date",
+    icon: CalendarDays,
+    category: "text",
+    availableIn: SLASH_ONLY,
+    insertAfter: () => undefined,
+    inline: (e) => {
+      const today = new Date()
+      const year = String(today.getFullYear()).padStart(4, "0")
+      const month = String(today.getMonth() + 1).padStart(2, "0")
+      const day = String(today.getDate()).padStart(2, "0")
+      insertInlineText(e, `${year}-${month}-${day}`)
+    },
   },
   {
     id: "footnote",

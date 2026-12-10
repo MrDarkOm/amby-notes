@@ -110,6 +110,8 @@ editor.live_admission_failed
 editor.note_page_link_copy_failed
 editor.toggle_lock
 editor.view_mode
+emoji.picker_load_failed
+emoji.picker_warmup_failed
 external_conflict.keep_local_failed
 external_conflict.save_copy_failed
 external_open.dialog_failed
@@ -184,6 +186,8 @@ module_host.official_plugin_load_failed
 module_host.safe_mode_plugin_skipped
 modules.catalog_cache_read_failed
 modules.catalog_cache_write_failed
+modules.development_plugin_connect_failed
+modules.development_plugins_sync_failed
 modules.install_failed
 modules.plugin_change_failed
 modules.plugin_download_notice_failed
@@ -419,6 +423,7 @@ window_close.listen_failed
 window_state.compact_failed
 window_state.expand_failed
 window_state.flush_failed
+window_state.glass_failed
 window_state.read_size_failed
 window_state.resize_listen_failed
 window_state.restore_failed

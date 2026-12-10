@@ -1,0 +1,30 @@
+{
+  "format": "amby-theme",
+  "version": 2,
+  "id": "catppuccin-light",
+  "name": "Catppuccin",
+  "mode": "light",
+  "tokens": {
+    "--color-surface": "#e6e9ef",
+    "--color-editor-bg": "#eff1f5",
+    "--color-surface-sunken": "#dce0e8",
+    "--color-surface-raised": "#f5f7fa",
+    "--color-surface-overlay": "#ffffff",
+    "--color-line": "#ccd0da",
+    "--color-line-subtle": "#dce0e8",
+    "--color-fg": "#4c4f69",
+    "--color-fg-muted": "#6c6f85",
+    "--color-fg-subtle": "#8c8fa1",
+    "--color-panel-bg": "var(--color-editor-bg)",
+    "--color-line-strong": "#c4bad8",
+    "--color-accent": "#8134df",
+    "--color-accent-fg": "#7430c7",
+    "--color-fg-on-accent": "#ffffff",
+    "--color-danger": "#c91e44",
+    "--color-decision": "#b45416",
+    "--color-warning": "#ad7800",
+    "--color-info": "#1e66d6",
+    "--color-success": "#378321",
+    "--shadow-editor-surface": "0 1px 2px rgba(76, 79, 105, 0.08), 0 8px 24px rgba(76, 79, 105, 0.06)"
+  }
+}

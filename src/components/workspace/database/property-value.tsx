@@ -1,5 +1,7 @@
+import { Badge } from "@/components/ui/primitives"
 import { useTranslation } from "react-i18next"
 import { cn } from "@/lib/utils"
+import { userColorStyle } from "@/themes/user-color-style"
 import type { DisplayChip, DisplayProperty } from "./value-format"
 
 /** Option label tinted with the option's own color; neutral without one. */
@@ -7,16 +9,18 @@ export function StatusBadge({ chip, className }: { chip: DisplayChip; className?
   const { t } = useTranslation()
   const label = chip.label ?? t("databaseValue.unknownOption")
   return (
-    <span
+    <Badge
       className={cn(
-        "inline-flex h-[22px] max-w-full shrink-0 items-center gap-1.5 truncate rounded-md px-2 text-xs font-medium text-foreground",
-        chip.color ? undefined : "bg-muted",
-        chip.state === "missing" && "italic text-muted-foreground",
+        "h-[22px] max-w-full shrink-0 gap-1.5 truncate rounded-md py-0 text-fg",
+        chip.color ? undefined : "bg-surface-sunken",
+        chip.state === "missing" && "italic text-fg-muted",
         className,
       )}
       style={
         chip.color
-          ? { backgroundColor: `color-mix(in srgb, ${chip.color} 22%, transparent)` }
+          ? userColorStyle({
+              backgroundColor: `color-mix(in srgb, ${chip.color} 22%, transparent)`,
+            })
           : undefined
       }
     >
@@ -24,11 +28,11 @@ export function StatusBadge({ chip, className }: { chip: DisplayChip; className?
         <span
           aria-hidden="true"
           className="size-1.5 shrink-0 rounded-full"
-          style={{ backgroundColor: chip.color }}
+          style={userColorStyle({ backgroundColor: chip.color })}
         />
       )}
       <span className="truncate">{label}</span>
-    </span>
+    </Badge>
   )
 }
 
@@ -38,7 +42,7 @@ function ValueChip({ chip }: { chip: DisplayChip }) {
   const pending = chip.state === "pending"
   return (
     <span
-      className={cn("max-w-full truncate text-xs text-foreground/80", pending && "italic")}
+      className={cn("max-w-full truncate text-xs text-fg/80", pending && "italic")}
       aria-busy={pending || undefined}
     >
       {chip.label ?? t("databaseValue.loading")}

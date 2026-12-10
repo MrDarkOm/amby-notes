@@ -1,16 +1,9 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import {
-  Check,
-  EyeOff,
-  FileText,
-  Loader2,
-  PanelBottom,
-  PanelTop,
-  SquareArrowOutUpRight,
-} from "lucide-react"
+import { Check, EyeOff, FileText, PanelBottom, PanelTop, SquareArrowOutUpRight } from "lucide-react"
 
 import {
   ContextMenu,
@@ -47,7 +40,7 @@ import { useSettingsStore } from "../use-settings-store"
 import { useHeldDraftGate } from "../held-drafts-store"
 import { canvasLayerPath, sketchLayerPath } from "../workspace-tree-utils"
 import { EDITOR_CONTENT_WIDTH } from "@/lib/themes"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 import type { ContentWidth } from "../app-config"
 import { CANONICAL_EMPTY_CANVAS } from "@/lib/canvas-format"
 import { defaultSketchJson } from "@/lib/sketch-format"
@@ -270,7 +263,7 @@ export function DocumentBody({
         aria-label={t("docEditor.nestedNotes")}
         className={
           nestedNotesPlacement === "bottom"
-            ? "mt-8 border-t border-border pt-4"
+            ? "mt-8 border-t border-line pt-4"
             : "amby-nested-notes-top"
         }
       >
@@ -289,16 +282,18 @@ export function DocumentBody({
             return (
               <ContextMenu key={note.id}>
                 <ContextMenuTrigger asChild>
-                  <button
+                  <Button
+                    variant={null}
+                    size={null}
                     type="button"
-                    className="amby-nested-note-button inline-flex max-w-full items-center gap-1.5"
+                    className="amby-nested-note-button max-w-full gap-1.5 justify-start text-xs font-normal"
                     onClick={() => onOpenItem?.(note.id)}
                   >
                     <span className="flex shrink-0" aria-hidden="true">
-                      <TreeIcon icon={icon} className="size-3.5 text-muted-foreground" />
+                      <TreeIcon icon={icon} className="size-3.5 text-fg-muted" />
                     </span>
                     <span className="truncate">{stripMdExt(note.name)}</span>
-                  </button>
+                  </Button>
                 </ContextMenuTrigger>
                 <ContextMenuContent className="w-56">
                   <ContextMenuItem onSelect={() => onOpenItem?.(note.id)}>
@@ -515,13 +510,13 @@ export function DocumentBody({
           </div>
         ) : activeLayer === "database" ? (
           <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-8">
-            <div className="flex min-h-[360px] w-full max-w-md flex-col items-center justify-center gap-3 rounded border border-dashed border-border bg-background/40 text-center">
-              <div className="flex size-12 items-center justify-center rounded border border-border bg-card text-foreground">
+            <div className="flex min-h-[360px] w-full max-w-md flex-col items-center justify-center gap-3 rounded border border-dashed border-line bg-surface/40 text-center">
+              <div className="flex size-12 items-center justify-center rounded border border-line bg-surface-raised text-fg">
                 <ActiveLayerIcon className="size-5" />
               </div>
               <div>
-                <p className="text-sm font-medium text-foreground">{t(activeLayerMeta.labelKey)}</p>
-                <p role="status" className="mt-1 max-w-sm text-xs text-muted-foreground">
+                <p className="text-sm font-medium text-fg">{t(activeLayerMeta.labelKey)}</p>
+                <p role="status" className="mt-1 max-w-sm text-xs text-fg-muted">
                   {t("docEditor.loadingDatabaseLayer")}
                 </p>
               </div>
@@ -544,9 +539,7 @@ export function DocumentBody({
               <React.Suspense
                 fallback={
                   <div className="flex h-full w-full items-center justify-center">
-                    <MotionSpinner>
-                      <Loader2 className="size-6 text-muted-foreground" />
-                    </MotionSpinner>
+                    <Spinner className="[&_svg]:size-6" />
                   </div>
                 }
               >
@@ -590,9 +583,7 @@ export function DocumentBody({
               <React.Suspense
                 fallback={
                   <div className="flex h-full w-full items-center justify-center">
-                    <MotionSpinner>
-                      <Loader2 className="size-6 text-muted-foreground" />
-                    </MotionSpinner>
+                    <Spinner className="[&_svg]:size-6" />
                   </div>
                 }
               >

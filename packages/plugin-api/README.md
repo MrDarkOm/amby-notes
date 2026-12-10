@@ -8,7 +8,7 @@ Plugins may import only `@amby/plugin-api` (plus `@amby/plugin-api/testing` in t
 
 - `@amby/plugin-api` — runtime surface and full TypeScript types.
 - `@amby/plugin-api/testing` — test utilities for plugin unit and component tests.
-- `@amby/plugin-api/tailwind-preset` and `@amby/plugin-api/build-tailwind` — build-time Tailwind 3 preset and utility compiler.
+- `@amby/plugin-api/theme.css` and `@amby/plugin-api/build-tailwind` — shared Tailwind 4 theme tokens and build-time utility compiler.
 
 ## Exports (`@amby/plugin-api`)
 
@@ -53,16 +53,22 @@ Plugins may import only `@amby/plugin-api` (plus `@amby/plugin-api/testing` in t
 
 ### UI Kit & Workspace Chrome
 
-| Export                                                                                                                                                                                                                  | Contract                                                                             |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `Button`, `Input`, `Switch`, `Fold`, `AmbySelect`                                                                                                                                                                       | Core themed form and interactive primitives.                                         |
-| `Dialog`, `DialogContent`, `DialogHeader`, `DialogFooter`, `DialogTitle`, `DialogDescription`                                                                                                                           | Accessible modal dialog primitives with host focus-return handling.                  |
-| `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuSub`, `DropdownMenuSubTrigger`, `DropdownMenuSubContent`                   | Themed dropdown menu primitives.                                                     |
-| `ContextMenu`, `ContextMenuTrigger`, `ContextMenuContent`, `ContextMenuItem`, `ContextMenuCheckboxItem`, `ContextMenuLabel`, `ContextMenuSeparator`, `ContextMenuSub`, `ContextMenuSubTrigger`, `ContextMenuSubContent` | Themed context menu primitives.                                                      |
-| `PageHeaderBar`, `PageFloatingBar`, `contentWidthMenuItem`, `bottomBarMenuItem`                                                                                                                                         | Standard Amby tab page header, focus-mode chrome, and bottom floating bar.           |
-| `PanelSectionHeading`, `SettingsRow`, `MotionSpinner`                                                                                                                                                                   | Sidebar section heading, settings row, and loading spinner matching native surfaces. |
-| `IconValue`, `IconPickerButton`, `makeIconValue`                                                                                                                                                                        | Encoded icon/emoji renderer, picker, and encoder (`amby-icon:<name>:<color>`).       |
-| `DatabaseCell`, `PropertyValue`, `GalleryCover`                                                                                                                                                                         | Host database property editor, value chips, and lazy cover image renderer.           |
+| Export                                                                                                                                                                                                                  | Contract                                                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`, `IconButton`                                                                                                                                                                                                  | Text and square icon actions. Button includes toolbar, danger, link and row variants. IconButton requires a localized label and accepts an optional shortcut displayed with Kbd. |
+| `Input`, `Textarea`, `Checkbox`, `Switch`, `Fold`, `AmbySelect`                                                                                                                                                         | Themed controls with native text entry and checkbox semantics.                                                                                                                   |
+| `MenuSurface`, `MenuItem`, `MenuLabel`, `MenuSeparator`                                                                                                                                                                 | Inline or anchored actions with shared menu styling and keyboard navigation. Provide `onEscape` or let the containing popover handle dismissal.                                  |
+| `Badge`, `Chip`, `Kbd`                                                                                                                                                                                                  | Status labels, interactive pills, and keyboard shortcut hints.                                                                                                                   |
+| `Panel`, `Card`, `ListRow`                                                                                                                                                                                              | Themed surfaces and row layout.                                                                                                                                                  |
+| `EmptyState`, `Spinner`, `Skeleton`, `Separator`                                                                                                                                                                        | Empty states with optional hints and actions, loading indicators and placeholders, and dividers.                                                                                 |
+| `Dialog`, `DialogContent`, `DialogHeader`, `DialogFooter`, `DialogTitle`, `DialogDescription`                                                                                                                           | Accessible modal dialog primitives with host focus-return handling.                                                                                                              |
+| `DialogLayer`                                                                                                                                                                                                           | In-place modal layer for editors whose popups need external portal targets. Supply one panel element and a localized label.                                                      |
+| `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuSub`, `DropdownMenuSubTrigger`, `DropdownMenuSubContent`                   | Themed dropdown menu primitives.                                                                                                                                                 |
+| `ContextMenu`, `ContextMenuTrigger`, `ContextMenuContent`, `ContextMenuItem`, `ContextMenuCheckboxItem`, `ContextMenuLabel`, `ContextMenuSeparator`, `ContextMenuSub`, `ContextMenuSubTrigger`, `ContextMenuSubContent` | Themed context menu primitives.                                                                                                                                                  |
+| `PageHeaderBar`, `PageFloatingBar`, `contentWidthMenuItem`, `bottomBarMenuItem`                                                                                                                                         | Standard Amby tab page header, focus-mode chrome, and bottom floating bar.                                                                                                       |
+| `PanelHeader`, `PanelSearch`, `PanelSectionHeading`, `SettingsRow`, `MotionSpinner`                                                                                                                                     | Sidebar section heading, settings row, and loading spinner matching native surfaces.                                                                                             |
+| `IconValue`, `IconPickerButton`, `makeIconValue`                                                                                                                                                                        | Encoded icon/emoji renderer, picker, and encoder (`amby-icon:<name>:<color>`).                                                                                                   |
+| `DatabaseCell`, `PropertyValue`, `GalleryCover`                                                                                                                                                                         | Host database property editor, value chips, and lazy cover image renderer.                                                                                                       |
 
 ### Workspace Stores, Config, Editor Contexts & Helpers
 
@@ -91,6 +97,48 @@ Amby follows the Obsidian distribution and trust model for third-party plugins: 
 
 See the minimal working starter under [`example/`](example/) (`node packages/plugin-api/example/build.mjs`).
 
+### Develop with developer mode
+
+Use the regular Amby desktop app and Node.js 20.19+ or 22.12+ (LTS). In your plugin project,
+install the SDK with `npm install --save-dev @amby/plugin-api` and install the React peer
+dependencies. Add a `manifest.json` with the fields below and export your `ModuleDefinition`
+as the default export of `src/index.tsx` (or `src/index.ts`, `src/index.jsx`, `src/index.js`).
+You can put custom styles in `src/styles.css`.
+
+```sh
+npx amby-plugin build --watch
+```
+
+The CLI emits a single ESM `dist/index.js`, `dist/manifest.json` with `kind: "community"`, and
+`dist/styles.css` with Tailwind utilities and your styles. The bundle shares React and the plugin
+API with the host. Run `npx amby-plugin build` for a one-off build.
+
+In **Settings → Plugins**, turn on **Developer mode**, choose **Load plugin folder…**, select
+`dist/`, and confirm the third-party security prompt. Turn on **Third-party plugins** to run
+the plugin. The app reloads the connected plugin after successful builds. Use **Reload** to retry
+manually and **Disconnect** to forget the folder and restore any installed copy.
+If you change the plugin ID, disconnect the folder and connect it again.
+
+### Run your plugin from source
+
+From the Amby repository, set `AMBY_DEV_PLUGINS` to your checkout directories and start
+`npm run dev` or `npm run tauri dev`. Use absolute paths or paths relative to the Amby repository.
+Separate multiple paths with the platform path delimiter (`:` on macOS and Linux, `;` on Windows).
+
+```sh
+AMBY_DEV_PLUGINS="../my-plugin:../another-plugin" npm run dev
+```
+
+Amby reads the ID from the checkout's `manifest.json`. Export a matching `ModuleDefinition` as
+the default or a named export from `src/main.tsx`. To use another entry, add
+`"amby": { "devEntry": "src/entry.ts" }` to the checkout's `package.json`.
+Amby generates Tailwind utilities from the checkout's `src/` and includes its optional
+`src/styles.css`. Bare dependencies resolve against the host first, so React and the plugin API
+share the app's runtime.
+
+Open a vault, turn on **Third-party plugins** in **Settings → Plugins**, then enable your plugin.
+Restart the dev server to change the checkout list, entry paths, or manifest declarations.
+
 ### 1. Manifest (`manifest.json`)
 
 ```json
@@ -107,7 +155,7 @@ See the minimal working starter under [`example/`](example/) (`node packages/plu
 ```
 
 - **Required fields:** `id`, `name`, `version` (strict SemVer, e.g. `1.0.0`), `minAppVersion` (strict SemVer), `apiVersion` (must be `1`), `author`, `description`.
-- **Optional fields:** `maxAppVersion` (strict SemVer), `authorUrl` (`http://` or `https://`).
+- **Optional fields:** `maxAppVersion` (strict SemVer), `authorUrl` (`http://` or `https://`), and the `tokens` map described below.
 - **Reserved IDs:** built-in module IDs and the `amby.` prefix are reserved and refused for third-party plugins.
 - **API compatibility:** Obsidian plugins are not compatible with Amby; manifests missing `apiVersion` are refused with a clear message.
 
@@ -126,7 +174,59 @@ See the minimal working starter under [`example/`](example/) (`node packages/plu
 
 An optional UTF-8 `styles.css` file is supported in both official and community plugins. The host injects it as `<style data-amby-module-style="<plugin-id>">` when the plugin activates and removes it on deactivation or uninstall.
 
-Build your utilities locally so the CSS includes every class used by your plugin. The build helper uses Tailwind 3, PostCSS, and Autoprefixer from your build environment. Point it at your own sources and append your custom stylesheet.
+#### Plugin tokens
+
+Declare up to 64 tokens in `manifest.json`. Use lowercase kebab-case names of at most 40 characters. Each declaration requires `kind`, `light`, and `dark`. An
+optional `description` explains the token to theme authors.
+
+```json
+{
+  "tokens": {
+    "card-bg": {
+      "kind": "color",
+      "light": "var(--color-surface-raised)",
+      "dark": "var(--color-surface-overlay)",
+      "description": "Settings card background"
+    }
+  }
+}
+```
+
+| Kind          | CSS name for `example.hello-world` and `card-bg` |
+| ------------- | ------------------------------------------------ |
+| `color`       | `--color-plugin-example-hello-world-card-bg`     |
+| `length`      | `--radius-plugin-example-hello-world-card-bg`    |
+| `shadow`      | `--shadow-plugin-example-hello-world-card-bg`    |
+| `font-family` | `--font-plugin-example-hello-world-card-bg`      |
+
+The CSS name uses the lowercase package ID with dots and other non-alphanumeric punctuation
+converted to hyphens. Values follow the portable theme grammar for their kind and can reference a
+registered host token of the same kind using `var(--…)`. Official signatures cover declared
+tokens. Amby injects defaults in the `theme` layer on activation, using `:root` and `.dark`, and
+removes them on deactivation, disposal, or uninstall. Turning off third-party plugins removes
+their defaults as well.
+
+A format-2 theme can set
+`"plugins": { "example.hello-world": { "--color-plugin-example-hello-world-card-bg": "#13241b" } }`.
+Amby applies matching declared overrides inline on `<html>` while the plugin is active. The values
+stay in the theme when the plugin is disabled, uninstalled, or absent.
+
+Theme authors do not need to edit JSON: the theme editor in Settings → Appearance lists every
+declared token of an installed plugin (using its `description` as the label) next to the host's own
+tokens, with a live preview. Overrides of plugins that are not installed are kept unchanged.
+
+#### Build scoped utilities
+
+Use `themeCss` to register your tokens in a plain `@theme` block. Tailwind uses the values as
+fallbacks and reads the live CSS properties at runtime. The built-in developer-mode CLI and source
+checkouts read this block from an optional `src/theme.css`.
+
+```css
+/* src/theme.css */
+@theme {
+  --color-plugin-example-hello-world-card-bg: transparent;
+}
+```
 
 ```js
 import { readFile, writeFile } from "node:fs/promises"
@@ -135,22 +235,108 @@ import { buildTailwindUtilities } from "@amby/plugin-api/build-tailwind"
 const utilities = await buildTailwindUtilities({
   pluginId: "example.hello-world",
   content: ["./src/**/*.{ts,tsx}"],
+  themeCss: await readFile("src/theme.css", "utf8"),
 })
 const styles = await readFile("src/styles.css", "utf8")
 await writeFile("dist/styles.css", utilities + styles)
 ```
 
-With a custom build, use `presets: [preset]` with the default export of `@amby/plugin-api/tailwind-preset`. Set `corePlugins: { preflight: false }` and compile an input containing `@tailwind utilities;`. Wrap the resulting CSS in a per-plugin cascade layer such as `@layer plugin.hello-world { … }` (the plugin ID with dots replaced by dashes) after Tailwind runs. Keep plugin-scoped custom rules outside the utility layer and avoid important utilities. Normal declarations in the unlayered host and custom styles take precedence over layered utilities, including when a host declaration and a plugin-only responsive variant set the same property. Use non-overlapping variants or plugin-specific custom rules for those combinations. Amby serves the provided stylesheet as-is.
+Now `bg-plugin-example-hello-world-card-bg` reads the declared color, including theme overrides.
+The helper imports the shared Amby scale with `theme(reference)`, uses Tailwind 4 without
+Preflight, strips `!important`, and scopes generated selectors with
+`:where([data-amby-plugin="example.hello-world"], [data-amby-plugin="example.hello-world"] *)`.
+The host layer order is `@layer theme, base, components, utilities, plugins;`.
+Rules in `plugins.example-hello-world` take precedence over host utilities on
+matching elements inside the plugin scope. Scope custom CSS to the plugin ID as well. Amby
+serves custom styles as supplied, and unlayered rules still take precedence over layered utilities.
 
-**Scoping guidance**
+For a custom Tailwind build, start with these imports and reproduce the helper's selector scoping
+and `!important` stripping before shipping the generated utilities.
 
-- Prefix every custom class and data attribute with your plugin ID (for example `.my-plugin-card`, `[data-my-plugin-panel]`).
-- Use Amby theme tokens (`hsl(var(--background))`, `hsl(var(--card))`, `hsl(var(--foreground))`, `hsl(var(--muted-foreground))`, `hsl(var(--border))`, `hsl(var(--primary))`, `--notice-*`) so your UI matches light, dark, and portable themes.
-- Avoid broad element or global chrome selectors (`*`, `body`, `html`, `button`, `.ProseMirror`, header/dock/dialog layout overrides) and avoid `!important` on host containers.
-- Do not reference remote URLs (`url(https://...)`, `@import`): the packaged CSP blocks remote origins.
+```css
+@import "tailwindcss/theme.css" theme(reference);
+@import "@amby/plugin-api/theme.css" theme(reference);
+@import "tailwindcss/utilities.css" layer(plugins.example-hello-world) source(none);
+@source "./src/**/*.{ts,tsx}";
+```
+
+Use the shared role-based utilities such as `bg-surface-raised`, `text-fg-muted`, `border-line` and
+`ring-focus`. The Amby reference theme resets the default Tailwind palette and several scales.
+Keep remote resources out of plugin CSS.
+
+#### Shared typography tokens
+
+| Utility    | Token        | Default     |
+| ---------- | ------------ | ----------- |
+| `text-3xs` | `--text-3xs` | `0.625rem`  |
+| `text-2xs` | `--text-2xs` | `0.6875rem` |
+| `text-ui`  | `--text-ui`  | `0.8125rem` |
+| `text-md`  | `--text-md`  | `0.9375rem` |
+
+These utilities set only font size. The existing `text-xs` (`0.75rem`) and `text-sm`
+(`0.875rem`) include a default line-height.
+
+#### Shared elevation tokens
+
+| Utility      | Token               | Use                               |
+| ------------ | ------------------- | --------------------------------- |
+| `shadow-1`   | `--shadow-1`        | Hairline lift for controls        |
+| `shadow-2`   | `--shadow-2`        | Menus, cards, compact toolbars    |
+| `shadow-3`   | `--shadow-3`        | Popovers and floating panels      |
+| `shadow-4`   | `--shadow-4`        | Dialogs and large overlays        |
+| `z-base`     | `--z-base` (0)      | Root of your own surface          |
+| `z-sticky`   | `--z-sticky` (40)   | Docked chrome above content       |
+| `z-dialog`   | `--z-dialog` (50)   | Dialogs                           |
+| `z-popover`  | `--z-popover` (60)  | Floating popovers and toolbars    |
+| `z-dropdown` | `--z-dropdown` (70) | Menus and selects                 |
+| `z-toast`    | `--z-toast` (80)    | Toasts and full-screen viewers    |
+| `z-tooltip`  | `--z-tooltip` (90)  | Tooltips                          |
+| `z-drag`     | `--z-drag` (100)    | Drag previews and drop indicators |
+
+The default Tailwind `shadow-{xs,sm,md,lg,xl,2xl}` utilities do not exist. Use the named layers for
+anything that floats above the app; keep `z-0` to `z-30` for ordering inside one positioned parent.
+
+#### Host component colours
+
+The host also registers component colours. Plugins can reference them with `var(--…)` in
+CSS and in colour defaults in the manifest. The app supplies these properties at runtime.
+The shared Tailwind reference stylesheet supplies utilities for the shared scales above.
+
+| Host token                                                | Use                                               |
+| --------------------------------------------------------- | ------------------------------------------------- |
+| `--color-database-selection`                              | Selected database rows and checkboxes             |
+| `--color-graph-node-tag`, `--color-graph-node-attachment` | Tag and attachment node fills                     |
+| `--color-editor-callout-tint-*`                           | Base hues for editor callout backgrounds          |
+| `--color-editor-menu-*`                                   | Destructive and on-accent editor menu foregrounds |
+
+#### PluginRoot and portals
+
+Amby wraps registered React surfaces and settings in a `PluginRoot`. The wrapper uses
+`display: contents` so it participates in selector matching without introducing a flex or grid
+item. Host dialog, dropdown, context menu, popover and select primitives inherit the plugin scope
+through React context and render into a shared, lazy portal container on `document.body`.
+To create your own portal, call `usePluginPortalContainer()` inside the scope and render when
+the hook returns a target.
+
+Use `<PluginRoot pluginId={manifest.id}>…</PluginRoot>` manually for a separately mounted React
+tree. Host chrome icons, menu labels, and raw editor decorations inserted directly into host
+markup should use host styling or their own namespaced CSS.
+
+**Beta migration.** Rebuild your stylesheet once with the current helper. Replace any global
+utility selectors in custom builds with the scoped form and use ordinary base and responsive
+utilities where you previously split them to avoid host-layer conflicts.
 
 ### 4. Packaging & Distribution
 
 - **ZIP file:** place `manifest.json`, `main.js`, and optional `styles.css` either at the archive root or inside a single top-level directory. No extra files, nested folders, symlinks, or path traversal are permitted.
 - **GitHub Releases:** commit `manifest.json` (and optionally `versions.json` mapping `"<pluginVersion>": "<minAppVersion>"` for older Amby versions) to your default branch, create a GitHub Release tagged with the exact SemVer version (no `v` prefix), and attach `manifest.json`, `main.js`, and optional `styles.css` as release assets. Users install via `owner/name` or `https://github.com/owner/name` and receive in-app **Update** notifications when a newer compatible release is published.
 - **`.amby-pkg`:** also accepted by **Add your own plugin** (signature not required for community IDs; a validly officially signed allow-listed package is treated as official).
+
+### 5. Publish to the Community List
+
+To appear in the **Community** tab of Amby's Plugin Store:
+
+1. Include `"kind": "community"` and `"apiVersion": 1` in your `manifest.json` (built-in IDs and the `amby.` prefix are reserved).
+2. Commit `manifest.json` and `versions.json` (`"<pluginVersion>": "<minAppVersion>"`) to your repository's default branch.
+3. Publish a GitHub Release tagged with the exact SemVer version (no `v` prefix) containing your release assets (`manifest.json`, `main.js`, optional `styles.css`, and `<id>-<version>.amby-pkg` if shipping a package archive).
+4. Open a pull request to [`MrDarkOm/AmbyNotes-Plugins`](https://github.com/MrDarkOm/AmbyNotes-Plugins) adding an entry (`id`, `name`, `author`, `description`, `repo`) to `community-plugins.json`.

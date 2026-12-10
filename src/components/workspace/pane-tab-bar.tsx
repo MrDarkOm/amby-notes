@@ -1,5 +1,6 @@
 "use client"
 
+import { MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { AnimatePresence, motion } from "motion/react"
@@ -8,7 +9,7 @@ import { cn } from "@/lib/utils"
 import { motionTransitions } from "@/lib/motion-config"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { isTauri } from "@/lib/storage"
-import { HEADER_ICON_BTN, TabItem, TabList, TabsMenu, type HeaderTab } from "./header-tabs"
+import { TabItem, TabList, TabsMenu, type HeaderTab } from "./header-tabs"
 import type { ActivePaneHoverTarget, ActiveTabDragState } from "./pane-dnd"
 import type { LayoutLeafItem, LayoutSplitDivider, PaneEdgeFlags } from "./split-tree"
 
@@ -163,36 +164,36 @@ export function PaneTabBar({
         </AnimatePresence>
       </TabList>
 
-      <motion.button
-        type="button"
-        title={t("tabs.newTab")}
+      <MotionIconButton
+        size="icon-sm"
+        label={t("tabs.newTab")}
         data-spotlight-origin={isPaneFocused ? "new-tab" : undefined}
         onClick={(e) => {
           e.stopPropagation()
           onFocusPane()
           onOpenPlusModal()
         }}
-        className={HEADER_ICON_BTN}
+
         whileTap={{ scale: 0.92 }}
         transition={motionTransitions.fast}
       >
         <Plus className="size-4" />
-      </motion.button>
+      </MotionIconButton>
 
       <div className="h-full flex-1 cursor-default" onMouseDown={handleEmptySpaceMouseDown} />
 
       <div className="flex shrink-0 items-center gap-0.5">
         <TabsMenu
           trigger={
-            <motion.button
-              type="button"
-              title={t("tabs.tabMenu")}
-              className={HEADER_ICON_BTN}
+            <MotionIconButton
+              size="icon-sm"
+              label={t("tabs.tabMenu")}
+
               whileTap={{ scale: 0.92 }}
               transition={motionTransitions.fast}
             >
               <ChevronDown className="size-4" />
-            </motion.button>
+            </MotionIconButton>
           }
           tabs={tabs}
           activeTabKey={activeTabKey}
@@ -390,16 +391,16 @@ export function PaneDropOverlay({
           animate={{ opacity: 1, ...previewRect }}
           transition={motionTransitions.fast}
           style={previewRect}
-          className="pointer-events-none absolute z-40 p-1.5"
+          className="pointer-events-none absolute z-sticky p-1.5"
         >
-          <div className="h-full w-full rounded-xl border-2 border-primary/60 bg-primary/15 backdrop-blur-[1px]" />
+          <div className="h-full w-full rounded-xl border-2 border-accent/60 bg-accent/15 backdrop-blur-[1px]" />
         </motion.div>
       )}
       {slotLine && (
         <div
           aria-hidden="true"
           style={slotLine}
-          className="pointer-events-none fixed z-[100] w-0.5 rounded-full bg-primary"
+          className="pointer-events-none fixed z-drag w-0.5 rounded-full bg-accent"
         />
       )}
       {tabDrag?.active && (
@@ -408,7 +409,7 @@ export function PaneDropOverlay({
             left: tabDrag.ghostX + 12,
             top: tabDrag.ghostY + 12,
           }}
-          className="pointer-events-none fixed z-[100] flex max-w-52 items-center gap-1.5 rounded-lg border border-border bg-popover/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-xl backdrop-blur-sm"
+          className="pointer-events-none fixed z-drag flex max-w-52 items-center gap-1.5 rounded-lg border border-line bg-surface-overlay/95 px-3 py-1.5 text-xs font-medium text-fg shadow-4 backdrop-blur-xs"
         >
           <span className="truncate">{tabDrag.title}</span>
         </div>

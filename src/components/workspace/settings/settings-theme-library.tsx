@@ -2,8 +2,10 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Download, ExternalLink, Trash2, Upload } from "lucide-react"
+import { useTheme } from "next-themes"
+import { Copy, Download, ExternalLink, Pencil, Plus, Trash2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import {
   Select,
   SelectContent,
@@ -19,15 +21,18 @@ import {
   BUILTIN_THEME_FAMILIES,
   BUILTIN_THEMES,
   builtinThemeFamilyForId,
-  parseThemeDefinition,
+  resolveThemePalette,
   themeById,
   withUniqueThemeId,
   type BuiltinTheme,
   type ThemeDefinition,
   type ThemeModePreference,
 } from "@/lib/themes"
+import { parseThemeImport } from "@/themes/convert-theme-v1"
+import { NoticeLine } from "../notices/notice-line"
 import { NoticeLevelIcon, NoticeShell } from "../notices/notice-level"
 import { Row, selectTrigger } from "./settings-common"
+import { ThemeEditorDialog, type ThemeEditorLaunch } from "./theme-editor/theme-editor-dialog"
 
 function builtinThemeName(theme: BuiltinTheme, t: (key: string) => string): string {
   const key: Record<BuiltinTheme["id"], string> = {
@@ -59,7 +64,7 @@ function themeModeForFamily(
 }
 
 const themeActionClass =
-  "inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[11px] text-foreground hover:bg-card"
+  "inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-2xs text-fg hover:bg-surface-raised"
 
 export function ThemeLibrary({
   selectedThemeId,
@@ -70,10 +75,12 @@ export function ThemeLibrary({
   selectedThemeId: string
   themes: ThemeDefinition[]
   onSelect: (id: string) => void
-  onThemesChange: (themes: ThemeDefinition[]) => void
+  onThemesChange: (themes: ThemeDefinition[]) => void | Promise<void>
 }) {
   const { t } = useTranslation()
-  const [error, setError] = React.useState<string | null>(null)
+  const { systemTheme } = useTheme()
+  const [editor, setEditor] = React.useState<ThemeEditorLaunch | null>(null)
+  const [importNotice, setImportNotice] = React.useState<string | null>(null)
   // The theme that was just removed, so it can be put back (docs/notices.md, section 9: a reversible action is
   // not asked about, it can be taken back).
   const [removed, setRemoved] = React.useState<{
@@ -108,22 +115,83 @@ export function ThemeLibrary({
     if (nextId) onSelect(nextId)
   }
 
+  async function saveThemes(next: ThemeDefinition[]): Promise<boolean> {
+    try {
+      await onThemesChange(next)
+      return true
+    } catch {
+      // The global settings save handler already reports the write failure.
+      return false
+    }
+  }
+
   async function importTheme() {
-    setError(null)
+    setImportNotice(null)
+    let result
     try {
       const text = await importTextFile()
       if (!text) return
-      const parsed = parseThemeDefinition(JSON.parse(text))
-      if (!parsed) {
-        setError(t("settings.appearance.themeImportFailed"))
-        return
-      }
-      const theme = withUniqueThemeId(parsed, themes)
-      onThemesChange([...themes, theme])
-      onSelect(theme.id)
+      result = parseThemeImport(JSON.parse(text.replace(/^\uFEFF/, "")))
     } catch {
-      setError(t("settings.appearance.themeImportFailed"))
+      setImportNotice(t("settings.appearance.themeImportFailed"))
+      return
     }
+    if (!result.theme) {
+      setImportNotice(t("settings.appearance.themeImportFailed"))
+      return
+    }
+    const theme = withUniqueThemeId(result.theme, themes)
+    if (!(await saveThemes([...themes, theme]))) return
+    onSelect(theme.id)
+    if (result.skippedTokens.length > 0) {
+      const names = result.skippedTokens
+        .slice(0, 5)
+        .map((token) => token.slice(0, 100))
+        .join(", ")
+      setImportNotice(
+        t("settings.appearance.themeImportSkipped", {
+          total: result.skippedTokens.length,
+          tokens: names,
+        }),
+      )
+    }
+  }
+
+  function openEditor(kind: "edit" | "copy") {
+    const palette = resolveThemePalette(selected, systemTheme)
+    const mode = palette.mode === "light" ? "light" : "dark"
+    const plugins = "plugins" in palette ? palette.plugins : undefined
+    if (kind === "edit" && selectedCustomTheme) {
+      setEditor({
+        original: selectedCustomTheme,
+        name: selectedCustomTheme.name,
+        mode,
+        tokens: { ...selectedCustomTheme.tokens } as Record<string, string>,
+        plugins,
+        baseTokens: {},
+      })
+      return
+    }
+    const name = "builtin" in selected ? builtinThemeName(selected, t) : selected.name
+    setEditor({
+      name: t("settings.appearance.themeEditor.copyName", { name }),
+      mode,
+      tokens: { ...palette.tokens } as Record<string, string>,
+      plugins,
+      // A copy of a built-in theme resets to the built-in value; a copy of a user theme to the defaults.
+      baseTokens: "builtin" in selected ? ({ ...palette.tokens } as Record<string, string>) : {},
+    })
+  }
+
+  async function saveEditedTheme(theme: ThemeDefinition): Promise<boolean> {
+    const exists = themes.some((item) => item.id === theme.id)
+    const saved = exists ? theme : withUniqueThemeId(theme, themes)
+    const next = exists
+      ? themes.map((item) => (item.id === theme.id ? theme : item))
+      : [...themes, saved]
+    if (!(await saveThemes(next))) return false
+    onSelect(saved.id)
+    return true
   }
 
   async function exportTheme(theme: ThemeDefinition) {
@@ -134,19 +202,19 @@ export function ThemeLibrary({
     }
   }
 
-  function removeTheme(theme: ThemeDefinition) {
+  async function removeTheme(theme: ThemeDefinition) {
     const index = themes.findIndex((item) => item.id === theme.id)
     const wasSelected = selectedThemeId === theme.id
+    if (!(await saveThemes(themes.filter((item) => item.id !== theme.id)))) return
     setRemoved({ theme, index, wasSelected })
-    onThemesChange(themes.filter((item) => item.id !== theme.id))
     if (wasSelected) onSelect("dark")
   }
 
-  function restoreTheme() {
+  async function restoreTheme() {
     if (!removed) return
     const next = themes.filter((item) => item.id !== removed.theme.id)
     next.splice(Math.min(removed.index, next.length), 0, removed.theme)
-    onThemesChange(next)
+    if (!(await saveThemes(next))) return
     if (removed.wasSelected) onSelect(removed.theme.id)
     setRemoved(null)
   }
@@ -221,13 +289,45 @@ export function ThemeLibrary({
                 size="icon-sm"
                 title={t("settings.appearance.removeTheme")}
                 aria-label={t("settings.appearance.removeTheme")}
-                onClick={() => removeTheme(selectedCustomTheme)}
-                className="hover:text-destructive"
+                onClick={() => void removeTheme(selectedCustomTheme)}
+                className="hover:text-danger"
               >
                 <Trash2 className="size-3.5" />
               </Button>
             </>
           )}
+        </div>
+      </Row>
+
+      <Row
+        label={t("settings.appearance.themeEditor.rowLabel")}
+        hint={t("settings.appearance.themeEditor.rowHint")}
+      >
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant={null}
+            size={null}
+            className={themeActionClass}
+            onClick={() => openEditor(selectedCustomTheme ? "edit" : "copy")}
+          >
+            {selectedCustomTheme ? <Pencil className="size-3.5" /> : <Copy className="size-3.5" />}
+            {t(
+              selectedCustomTheme
+                ? "settings.appearance.themeEditor.edit"
+                : "settings.appearance.themeEditor.duplicate",
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant={null}
+            size={null}
+            className={themeActionClass}
+            onClick={() => openEditor("copy")}
+          >
+            <Plus className="size-3.5" />
+            {t("settings.appearance.themeEditor.newTheme")}
+          </Button>
         </div>
       </Row>
 
@@ -252,14 +352,21 @@ export function ThemeLibrary({
       )}
 
       <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-3">
-        <span className="text-[13px] text-foreground">
-          {t("settings.appearance.importedThemes")}
-        </span>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={themeActionClass} onClick={() => void importTheme()}>
+        <span className="text-ui text-fg">{t("settings.appearance.importedThemes")}</span>
+        <div className="flex min-w-0 flex-wrap justify-end gap-2">
+          <Button
+            variant={null}
+            size={null}
+            type="button"
+            className={cn(
+              themeActionClass,
+              "h-auto min-w-0 shrink text-left font-normal whitespace-normal",
+            )}
+            onClick={() => void importTheme()}
+          >
             <Upload className="size-3.5" />
             {t("settings.appearance.importTheme")}
-          </button>
+          </Button>
           <a
             className={themeActionClass}
             href="https://github.com/search?q=amby-theme.json&type=code"
@@ -276,18 +383,26 @@ export function ThemeLibrary({
           level="info"
           variant="calm"
           data-testid="theme-removed"
-          className="mx-4 my-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-[12px]"
+          className="mx-4 my-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs/[inherit]"
         >
           <NoticeLevelIcon level="info" className="size-3.5 shrink-0" />
           <span className="min-w-0 flex-1">
             {t("settings.appearance.themeRemoved", { name: removed.theme.name })}
           </span>
-          <Button type="button" variant="outline" size="sm" onClick={restoreTheme}>
+          <Button type="button" variant="outline" size="sm" onClick={() => void restoreTheme()}>
             {t("settings.appearance.themeUndo")}
           </Button>
         </NoticeShell>
       )}
-      {error && <p className="px-4 py-2 text-[11px] text-destructive">{error}</p>}
+      {importNotice && <NoticeLine text={importNotice} className="px-4 py-2" />}
+      {editor && (
+        <ThemeEditorDialog
+          launch={editor}
+          themes={themes}
+          onSave={saveEditedTheme}
+          onClose={() => setEditor(null)}
+        />
+      )}
     </>
   )
 }

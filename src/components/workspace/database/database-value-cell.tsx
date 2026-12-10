@@ -123,10 +123,7 @@ export function DatabaseValueCell({
               key={property.propertyId}
               className="grid grid-cols-[minmax(3.5rem,34%)_minmax(0,1fr)] items-start gap-1"
             >
-              <span
-                className="truncate pt-1.5 text-[10px] text-muted-foreground/80"
-                title={property.name}
-              >
+              <span className="truncate pt-1.5 text-3xs text-fg-muted/80" title={property.name}>
                 {property.name}
               </span>
               <DatabaseCell

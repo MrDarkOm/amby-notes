@@ -91,7 +91,7 @@ export function SmoothSlider({
         aria-valuetext={format(shown)}
         aria-disabled={disabled || undefined}
         className={cn(
-          "relative h-6 w-32 shrink-0 touch-none rounded-full px-2 outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "relative h-6 w-32 shrink-0 touch-none rounded-full px-2 outline-hidden focus-visible:ring-1 focus-visible:ring-focus",
           disabled ? "pointer-events-none opacity-50" : "cursor-pointer",
         )}
         onPointerEnter={() => setHover(true)}
@@ -131,31 +131,31 @@ export function SmoothSlider({
         }}
       >
         <div ref={trackRef} className="relative h-full">
-          <span className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-border" />
+          <span className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-line" />
           {snap !== undefined && (
             <span
               aria-hidden="true"
-              className="absolute top-1/2 h-2 w-px -translate-y-1/2 bg-muted-foreground/40"
+              className="absolute top-1/2 h-2 w-px -translate-y-1/2 bg-fg-muted/40"
               style={{ left: `${((snap - min) / (max - min)) * 100}%` }}
             />
           )}
           <motion.span
             aria-hidden="true"
-            className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-primary"
+            className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent"
             initial={false}
             animate={{ width: `${ratio * 100}%` }}
             transition={glide}
           />
           <motion.span
             aria-hidden="true"
-            className="absolute top-1/2 -ml-2 -mt-2 size-4 rounded-full border-2 border-primary bg-background shadow-sm"
+            className="absolute top-1/2 -ml-2 -mt-2 size-4 rounded-full border-2 border-accent bg-surface shadow-1"
             initial={false}
             animate={{
               left: `${ratio * 100}%`,
               scale: dragging ? 1.2 : hover ? 1.1 : 1,
               boxShadow: dragging
-                ? "0 0 0 5px color-mix(in srgb, var(--primary) 20%, transparent)"
-                : "0 0 0 0px color-mix(in srgb, var(--primary) 0%, transparent)",
+                ? "0 0 0 5px color-mix(in srgb, var(--color-accent) 20%, transparent)"
+                : "0 0 0 0px color-mix(in srgb, var(--color-accent) 0%, transparent)",
             }}
             transition={{ ...glide, scale: motionTransition(motionTransitions.default) }}
           />
@@ -163,7 +163,7 @@ export function SmoothSlider({
       </div>
       <span
         className={cn(
-          "w-10 text-right text-[12px] tabular-nums whitespace-nowrap text-muted-foreground",
+          "w-10 text-right text-xs/[inherit] tabular-nums whitespace-nowrap text-fg-muted",
           valueClassName,
         )}
       >

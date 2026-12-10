@@ -73,13 +73,12 @@ describe("the file panel's tree view scrolls as one column", () => {
     expect(container.innerHTML).not.toContain("max-height: 60%")
   })
 
-  it("shows the contributed view alone with the room it fills", () => {
+  it("ignores a stored contributed view and keeps showing the tree", () => {
     act(() => {
       usePanelSectionsStore.setState({ view: "workshop" })
     })
     const { container } = render(<FilesPanel {...props()} />)
-    const workshop = container.querySelectorAll('[data-help-target="workshop"]')
-    expect(workshop).toHaveLength(1)
-    expect((workshop[0] as HTMLElement).className).toContain("flex-1")
+    expect(container.querySelector('[data-help-target="workshop"]')).toBeNull()
+    expect(container.querySelector('[role="tree"]')).not.toBeNull()
   })
 })

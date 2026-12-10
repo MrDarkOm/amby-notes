@@ -697,7 +697,7 @@ export function AiPanel({
               title={t("ai.chatList")}
               aria-label={t("ai.chatList")}
               onClick={openChatList}
-              className="size-8 shrink-0 text-muted-foreground hover:bg-accent hover:text-white"
+              className="size-8 shrink-0 text-fg-muted hover:bg-surface-hover hover:text-fg"
             >
               <MessagesSquare className="size-4" />
             </Button>
@@ -708,7 +708,7 @@ export function AiPanel({
         <ChatList query={chatSearchQuery} onOpen={() => setScreen("chat")} />
       ) : readOnly ? (
         <ScrollArea className="min-h-0 flex-1 p-3">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-fg-muted">
             {t(readOnly.status === "corrupt" ? "ai.chatUnavailable" : "ai.chatReadOnly")}
           </p>
           {readOnly.raw && (
@@ -720,7 +720,7 @@ export function AiPanel({
       ) : (
         <>
           {/* The scroll area sizes its content like a table, so a long line would widen the whole chat past the panel. */}
-          <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
+          <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">
             <div className="flex flex-col gap-4 px-3 py-3">
               {(!chat || chat.messages.length === 0) && !loading && (
                 <EmptyChat
@@ -798,7 +798,7 @@ export function AiPanel({
               {(error || storageError) && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs leading-relaxed text-destructive"
+                  className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-xs leading-relaxed text-danger"
                 >
                   {error || t("ai.chatSaveFailed")}
                 </div>
@@ -875,24 +875,28 @@ export function AiPanel({
                 })}
           </DialogDescription>
           <div className="flex justify-end gap-2">
-            <button
+            <Button
+              variant="outline"
+              size={null}
               type="button"
               disabled={consentBusy}
               onClick={() => void decideConsent(false)}
-              className="rounded border border-border px-3 py-1.5 text-sm"
+              className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover h-auto min-w-0 shrink rounded px-3 py-1.5 text-left font-normal whitespace-normal"
             >
               {consent && isCliAgentModel(consent.model)
                 ? t(`ai.${isClaudeCodeModel(consent.model) ? "claude" : "codex"}ConsentDeny`)
                 : t("ai.consentDeny")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="default"
+              size={null}
               type="button"
               disabled={consentBusy}
               onClick={() => void decideConsent(true)}
-              className="rounded bg-primary px-3 py-1.5 text-sm text-primary-foreground"
+              className="h-auto min-w-0 shrink rounded px-3 py-1.5 text-left font-normal whitespace-normal"
             >
               {t("ai.consentAllow")}
-            </button>
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

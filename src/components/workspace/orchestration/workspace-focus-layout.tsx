@@ -166,10 +166,12 @@ export function WorkspaceFocusLayout({
   const vault = useVaultStore((s) => s.vault) ?? ""
   const activeContributedTab = useTabKind(activeTab?.kind)
   const creativeFailed = useIsModuleFailed("amby.creative")
+  // The full-window focus mode layer hosts the active workspace and its edge panels.
   return (
     <div
       data-help-area="content"
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background"
+      data-glass-frame=""
+      className="fixed inset-0 z-base flex flex-col overflow-hidden bg-surface"
       onMouseMove={(e) => {
         const w = window.innerWidth
         if (e.clientX < 20) setFocusShowLeft(true)
@@ -180,8 +182,8 @@ export function WorkspaceFocusLayout({
         graphEnabled ? (
           <SurfaceSuspense scope="graph">
             <div
-              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
-              style={{ boxShadow: "var(--note-surface-shadow)" }}
+              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg"
+              style={{ boxShadow: "var(--shadow-editor-surface)" }}
             >
               <GraphTabView
                 selectedId={null}
@@ -212,8 +214,8 @@ export function WorkspaceFocusLayout({
       ) : activeContributedTab && activeTab ? (
         <SurfaceSuspense scope={activeTab.kind} resetKey={activeTab.fileId}>
           <div
-            className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
-            style={{ boxShadow: "var(--note-surface-shadow)" }}
+            className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg"
+            style={{ boxShadow: "var(--shadow-editor-surface)" }}
           >
             {renderContributedTab()}
           </div>
@@ -244,7 +246,7 @@ export function WorkspaceFocusLayout({
 
       {/* Left sidebar overlay. */}
       <motion.div
-        className="amby-sidebar-overlay amby-sidebar-overlay--left fixed inset-y-0 left-0 z-40 flex flex-col py-2"
+        className="amby-sidebar-overlay amby-sidebar-overlay--left fixed inset-y-0 left-0 z-sticky flex flex-col py-2"
         data-open={focusShowLeft ? "true" : "false"}
         initial={false}
         animate={{ x: focusShowLeft ? 0 : "-100%", opacity: focusShowLeft ? 1 : 0 }}
@@ -281,7 +283,7 @@ export function WorkspaceFocusLayout({
       {/* Right sidebar overlay */}
       {rightPanelEnabled && (
         <motion.div
-          className="amby-sidebar-overlay amby-sidebar-overlay--right fixed inset-y-0 right-0 z-40 flex py-2"
+          className="amby-sidebar-overlay amby-sidebar-overlay--right fixed inset-y-0 right-0 z-sticky flex py-2"
           data-open={focusShowRight ? "true" : "false"}
           initial={false}
           animate={{ x: focusShowRight ? 0 : "100%", opacity: focusShowRight ? 1 : 0 }}

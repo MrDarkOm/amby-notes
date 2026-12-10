@@ -32,6 +32,13 @@ export type ModulePermission =
   | "read-databases"
   | "write-databases"
 
+export interface PluginTokenDeclaration {
+  kind: "color" | "length" | "shadow" | "font-family"
+  light: string
+  dark: string
+  description?: string
+}
+
 export interface ModuleManifest {
   formatVersion: number
   id: string
@@ -44,6 +51,7 @@ export interface ModuleManifest {
   maxAppVersion?: string
   entry?: string
   style?: string
+  tokens?: Record<string, PluginTokenDeclaration>
   permissions: ModulePermission[]
   dependencies?: Record<string, string>
   contributions?: {
@@ -305,6 +313,7 @@ export interface TreeDecorationProvider {
   clearRevealTarget?: (vault: string | null) => void
 }
 
+/** @deprecated The file panel no longer shows contributed views; contribute a dock panel instead. */
 export interface FilesPanelViewContribution {
   id: string
   titleKey: string

@@ -1,0 +1,419 @@
+/* ── Callout NodeView (live editor) ─────────────────────────────────────────
+   Full-rounded Notion-style container.  Border color varies by callout type.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.amby-callout-node {
+  margin: 1rem 0;
+}
+
+.amby-callout-inner {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-radius: 8px;
+  padding: 12px 12px;
+  border-color: var(--color-editor-callout-line);
+  border-width: 1px;
+  /* default NOTE — teal */
+  background: color-mix(in oklab, var(--color-editor-callout-tint-teal) 7%, transparent);
+}
+
+.amby-callout-node[data-callout-type="WARNING"] .amby-callout-inner {
+  background: color-mix(in oklab, var(--color-editor-callout-tint-orange) 8%, transparent);
+}
+.amby-callout-node[data-callout-type="INFO"] .amby-callout-inner {
+  background: color-mix(in oklab, var(--color-editor-callout-tint-blue) 8%, transparent);
+}
+.amby-callout-node[data-callout-type="TIP"] .amby-callout-inner {
+  background: color-mix(in oklab, var(--color-editor-callout-tint-green) 8%, transparent);
+}
+.amby-callout-node[data-callout-type="DANGER"] .amby-callout-inner {
+  background: color-mix(in oklab, var(--color-editor-callout-tint-red) 8%, transparent);
+}
+
+/* Explicit bg override (set via grip palette) takes precedence over callout-type. */
+.amby-callout-node[data-bg="none"] .amby-callout-inner {
+  background: transparent;
+  border-color: var(--color-editor-callout-line);
+}
+.amby-callout-node[data-bg="teal"] .amby-callout-inner {
+  background: color-mix(in oklab, var(--color-editor-callout-tint-teal) 12%, transparent);
+}
+.amby-callout-node[data-bg="orange"] .amby-callout-inner {
+  background: color-mix(in oklab, var(--color-editor-callout-tint-orange) 12%, transparent);
+}
+.amby-callout-node[data-bg="blue"] .amby-callout-inner {
+  background: color-mix(in oklab, var(--color-editor-callout-tint-blue) 12%, transparent);
+}
+.amby-callout-node[data-bg="green"] .amby-callout-inner {
+  background: color-mix(in oklab, var(--color-editor-callout-tint-green) 12%, transparent);
+}
+.amby-callout-node[data-bg="red"] .amby-callout-inner {
+  background: color-mix(in oklab, var(--color-editor-callout-tint-red) 12%, transparent);
+}
+.amby-callout-node[data-bg="purple"] .amby-callout-inner {
+  background: color-mix(in oklab, var(--color-editor-callout-tint-purple) 14%, transparent);
+}
+.amby-callout-node[data-bg="zinc"] .amby-callout-inner {
+  background: color-mix(in oklab, var(--color-editor-callout-tint-zinc) 18%, transparent);
+}
+
+/* Match the emoji box to the content's line-height so its centre stays on the
+   first text row even when the Callout contains several Markdown blocks. */
+.amby-callout-emoji-slot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 1.7em;
+  margin-top: 0;
+  position: relative;
+}
+
+.amby-callout-picker-anchor {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: var(--z-dropdown);
+}
+
+.amby-callout-emoji-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 1.7em;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  padding: 0;
+}
+
+.amby-callout-emoji-btn:hover {
+  background: var(--color-editor-callout-emoji-hover);
+}
+
+.amby-callout-content {
+  min-width: 0;
+  font-size: 0.96rem;
+  line-height: 1.7;
+}
+
+.amby-callout-content-wrap {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.amby-callout-anim {
+  min-width: 0;
+}
+
+.amby-tiptap .ProseMirror .amby-callout-node p,
+.amby-callout-node .amby-callout-content p {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+.amby-tiptap .ProseMirror .amby-callout-node p + p,
+.amby-callout-node .amby-callout-content p + p {
+  margin-top: 0.4rem !important;
+}
+
+/* ── Callout folding ──────────────────────────────────────────────────────── */
+.amby-callout-fold-slot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 1.7em;
+}
+
+.amby-callout-fold-slot.is-optional {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.amby-callout-node:hover .amby-callout-fold-slot.is-optional {
+  opacity: 0.5;
+  pointer-events: auto;
+}
+
+.amby-callout-node:hover .amby-callout-fold-slot.is-optional:hover {
+  opacity: 1;
+}
+
+.amby-callout-fold-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--color-fg-muted);
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+
+.amby-callout-node[data-foldable="true"] .amby-callout-fold-btn {
+  opacity: 0.85;
+}
+
+.amby-callout-fold-btn:hover {
+  background: var(--color-editor-callout-emoji-hover);
+  color: var(--color-fg);
+  opacity: 1 !important;
+}
+
+.amby-callout-node.is-collapsed .amby-callout-content > :first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.amby-callout-title {
+  font-size: 0.96rem;
+  line-height: 1.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* ── Block handles (Notion-style gutter controls) ────────────────────────────
+   A fixed-position overlay rendered via React portal, sitting to the LEFT of
+   whichever block the cursor is hovering over.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.amby-block-handles {
+  position: fixed;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+}
+
+/* Hover bridge: extend hit-test toward the editor so moving from row to
+   gutter does not flicker through dead space between text and handles. */
+.amby-block-handles::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -12px;
+  width: 12px;
+  pointer-events: auto;
+}
+
+/* In a column the bridge spans only the gap up to the content, never the text itself. */
+.amby-block-handles--column::before {
+  top: -7px;
+  right: auto;
+  bottom: -7px;
+  left: 100%;
+  width: 8px;
+}
+
+.amby-block-handle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--color-editor-handle-fg);
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.amby-block-handle-btn:hover {
+  background: var(--color-editor-handle-hover-bg) !important;
+  color: var(--color-editor-handle-hover-fg) !important;
+}
+
+.amby-block-handle-grip {
+  cursor: grab;
+}
+
+.amby-block-handle-grip:active {
+  cursor: grabbing;
+}
+
+/* Drag-and-drop drop position indicator — a 2px line painted in the gap
+   between blocks (above the first block / below the last when relevant). */
+.amby-block-drop-indicator {
+  position: fixed;
+  height: 2px;
+  background: var(--color-editor-drop-line);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: calc(var(--z-drag) - 1);
+  box-shadow: 0 0 6px var(--shadow-drop-indicator);
+}
+
+.amby-block-drop-indicator--column {
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--color-editor-drop-line) 18%, transparent),
+    0 0 8px var(--shadow-drop-indicator);
+}
+
+.amby-block-drop-indicator--cross-column {
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--color-editor-drop-line) 20%, transparent),
+    0 0 10px var(--shadow-drop-indicator);
+}
+
+/* Editable Markdown columns. The source remains linear Markdown separated by
+   invisible amby:column comments; only Live/Read presentation is horizontal. */
+.amby-tiptap .ProseMirror .amby-column-set {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 18px;
+  margin: 0.75rem 0;
+  /* Columns share the row's height, so a divider spans the tallest column. */
+  align-items: stretch;
+}
+
+.amby-tiptap .ProseMirror .amby-column-set.is-resizing {
+  will-change: grid-template-columns;
+}
+
+.amby-tiptap .ProseMirror .amby-column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 1.35em;
+}
+
+.amby-tiptap .ProseMirror .amby-column-content {
+  flex: 1 1 auto;
+  min-height: 1.35em;
+  /* No left padding: column text lines up with the text outside the columns. No vertical
+     spacing either: the first and last block sit flush with the top and bottom of the row. */
+  padding: 0 9px 0 0;
+  border-radius: 8px;
+}
+
+.amby-tiptap .ProseMirror .amby-column-content > :first-child {
+  margin-top: 0;
+}
+
+.amby-tiptap .ProseMirror .amby-column-content > :last-child {
+  margin-bottom: 0;
+}
+
+/* Reserve the area between divider and content exclusively for the grab. */
+.amby-tiptap .ProseMirror .amby-column + .amby-column > .amby-column-content {
+  margin-left: 28px;
+}
+
+.amby-tiptap .ProseMirror .amby-column.is-resizing-before > .amby-column-content,
+.amby-tiptap .ProseMirror .amby-column.is-resizing-after > .amby-column-content {
+  background: color-mix(in srgb, var(--color-editor-drop-line) 8%, transparent);
+}
+
+.amby-tiptap .ProseMirror .amby-column + .amby-column::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -9px;
+  width: 2px;
+  content: "";
+  transform: translateX(-50%);
+  border-radius: 2px;
+  /* No resting divider; the line appears only while the border is dragged. */
+  background: transparent;
+  pointer-events: none;
+}
+
+/* With the pointer on the divider: a grey strip as tall as the tallest column shows where to grab. */
+.amby-tiptap .ProseMirror .amby-column.is-resize-edge::before {
+  width: 2px;
+  background: color-mix(in srgb, var(--color-fg) 22%, transparent);
+}
+
+/* While the border is being dragged the strip takes the accent colour. */
+.amby-tiptap .ProseMirror .amby-column-set.is-resizing .amby-column::before {
+  width: 2px;
+  background: var(--color-editor-drop-line);
+  box-shadow: 0 0 7px var(--shadow-drop-indicator);
+}
+
+body.amby-resizing-columns,
+body.amby-resizing-columns * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+.amby-column-resize-label {
+  position: fixed;
+  z-index: calc(var(--z-drag) + 1);
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border: 1px solid var(--color-menu-line);
+  border-radius: 6px;
+  color: var(--menu-fg);
+  background: var(--color-menu-bg);
+  box-shadow: var(--shadow-menu);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.amby-column-resize-guide {
+  position: fixed;
+  z-index: var(--z-drag);
+  width: 3px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--color-editor-drop-line);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--color-editor-drop-line) 14%, transparent),
+    0 0 12px var(--shadow-drop-indicator);
+  pointer-events: none;
+}
+
+/* Drag ghost — translation stays on the wrapper while Motion animates the
+   cloned card itself. Keeping those transforms separate prevents pointer
+   updates from interrupting the lift/drop spring. */
+.amby-block-drag-ghost-wrapper {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-drag);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.amby-block-drag-ghost {
+  position: relative;
+  opacity: 0.92;
+  background: var(--color-editor-bg);
+  border: 1px solid color-mix(in srgb, var(--color-line) 72%, transparent);
+  box-shadow: var(--shadow-3);
+  border-radius: 8px;
+  padding: 5px 9px;
+  transform-origin: 24px 50%;
+  will-change: transform, opacity;
+}
+
+/* Dim source block while drag is active. */
+.amby-block-drag-source {
+  opacity: 0.35;
+}

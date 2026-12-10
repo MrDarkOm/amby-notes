@@ -1,0 +1,247 @@
+/*
+ * Shared Tailwind 4 theme contract for Amby Notes and its plugins.
+ * Imported by src/themes/index.css and by @amby/plugin-api/build-tailwind so
+ * host and plugin utilities read the exact same live CSS custom properties.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Reset default Tailwind scales so only Amby tokens emit utilities. */
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --blur-*: initial;
+  --ease-*: initial;
+  --animate-*: initial;
+
+  /* ── Typography ─────────────────────────────────────────────────────────── */
+  --font-sans:
+    Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Noto Color Emoji";
+  --font-mono:
+    "JetBrains Mono", "Fira Code", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
+    "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
+
+  --text-3xs: 0.625rem;
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-ui: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-md: 0.9375rem;
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.5 / 1);
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-xl: 1.25rem;
+  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: calc(2 / 1.5);
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: calc(2.25 / 1.875);
+
+  /* ── Radius (Stage 3 preserves current scale; --radius lives in tokens/space.css) */
+  /* Bare `rounded` (Tailwind's default key is cleared above); see the utility in z-layers.css. */
+  --radius-xs: 0.25rem;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+
+  /* ── Elevation scale: 1 hairline, 2 menus/cards, 3 popovers/panels, 4 dialogs ── */
+  --shadow-1: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-2: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-3: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-4: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-editor-surface: 0 1px 2px rgba(20, 22, 28, 0.07), 0 5px 14px rgba(20, 22, 28, 0.045);
+  --shadow-panel: 0 1px 2px rgba(20, 22, 28, 0.065), 0 4px 12px rgba(20, 22, 28, 0.04);
+  --shadow-menu: var(--shadow-3);
+  --shadow-drop-indicator: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  --shadow-sidebar-overlay-left:
+    0 1px 2px rgba(15, 23, 42, 0.05), 8px 12px 28px -6px rgba(15, 23, 42, 0.14),
+    2px 4px 10px -2px rgba(15, 23, 42, 0.06);
+  --shadow-sidebar-overlay-right:
+    0 1px 2px rgba(15, 23, 42, 0.05), -8px 12px 28px -6px rgba(15, 23, 42, 0.14),
+    -2px 4px 10px -2px rgba(15, 23, 42, 0.06);
+
+  /* ── Blur & motion easing ───────────────────────────────────────────────── */
+  --blur-xs: 4px;
+  --blur-sm: 8px;
+  --blur-md: 12px;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Semantic colours shared with plugin utilities. Dark and accent overrides live in tokens/color.css. */
+  --color-surface-sunken: oklch(94.5% 0.006 250);
+  --color-surface: oklch(97% 0.005 250);
+  --color-editor-bg: oklch(99.5% 0.002 250);
+  --color-surface-raised: oklch(100% 0 0);
+  --color-surface-overlay: oklch(100% 0 0);
+  --color-surface-hover: color-mix(in oklch, var(--color-fg) 7%, transparent);
+
+  --color-fg: oklch(20% 0.015 250);
+  --color-fg-muted: oklch(46% 0.012 250);
+  --color-fg-subtle: oklch(55% 0.01 250);
+  --color-fg-inverse: oklch(99% 0 0);
+
+  --color-line: oklch(89% 0.008 250);
+  --color-line-subtle: color-mix(in oklab, var(--color-surface-sunken) 73%, var(--color-line));
+  --color-line-strong: oklch(82% 0.01 250);
+
+  --color-danger: oklch(55% 0.21 25);
+  --color-decision: oklch(62% 0.19 45);
+  --color-warning: oklch(72% 0.17 75);
+  --color-info: oklch(55% 0.19 255);
+  --color-success: oklch(58% 0.17 155);
+
+  /* Rose is the fallback until the user's selected accent has loaded. */
+  --color-accent: oklch(56% 0.21 12);
+  --color-accent-fg: oklch(48% 0.2 12);
+  --color-fg-on-accent: var(--color-fg-inverse);
+
+  --color-surface-selected: color-mix(in oklch, var(--color-accent) 10%, transparent);
+  --color-accent-hover: color-mix(in oklch, var(--color-accent) 88%, var(--color-fg));
+  --color-accent-soft: color-mix(in oklch, var(--color-accent) 12%, transparent);
+  --color-focus: var(--color-accent-fg);
+  --color-selection: color-mix(in oklch, var(--color-accent) 22%, transparent);
+  --color-backdrop: oklch(10% 0.01 250 / 0.55);
+  --color-fg-on-danger: var(--color-fg-inverse);
+
+  /* Mix toward the foreground to keep status text readable on its soft fill in both modes. */
+  --color-danger-soft: color-mix(in oklch, var(--color-danger) 12%, transparent);
+  --color-danger-fg: color-mix(in oklab, var(--color-danger) 75%, var(--color-fg));
+  --color-danger-line: color-mix(in oklch, var(--color-danger) 40%, transparent);
+  --color-decision-soft: color-mix(in oklch, var(--color-decision) 12%, transparent);
+  --color-decision-fg: color-mix(in oklab, var(--color-decision) 65%, var(--color-fg));
+  --color-decision-line: color-mix(in oklch, var(--color-decision) 40%, transparent);
+  --color-warning-soft: color-mix(in oklch, var(--color-warning) 14%, transparent);
+  --color-warning-fg: color-mix(in oklab, var(--color-warning) 50%, var(--color-fg));
+  --color-warning-line: color-mix(in oklch, var(--color-warning) 45%, transparent);
+  --color-info-soft: color-mix(in oklch, var(--color-info) 12%, transparent);
+  --color-info-fg: color-mix(in oklab, var(--color-info) 75%, var(--color-fg));
+  --color-info-line: color-mix(in oklch, var(--color-info) 40%, transparent);
+  --color-success-soft: color-mix(in oklch, var(--color-success) 12%, transparent);
+  --color-success-fg: color-mix(in oklab, var(--color-success) 65%, var(--color-fg));
+  --color-success-line: color-mix(in oklch, var(--color-success) 40%, transparent);
+
+  /* Compatibility roles stay in the shared contract so plugin utilities keep compiling. */
+  --color-editor-fg: var(--color-fg);
+  --color-editor-heading: var(--color-fg);
+  --color-editor-heading-h2: var(--color-editor-heading);
+  --color-editor-heading-h3: var(--color-editor-heading);
+  --color-editor-heading-h4: var(--color-editor-heading);
+  --color-editor-heading-muted: var(--color-fg-muted);
+  --color-editor-strong: var(--color-editor-heading);
+  --color-editor-em: var(--color-fg-muted);
+  --color-editor-del: var(--color-fg-subtle);
+  --color-editor-placeholder: var(--color-fg-subtle);
+  --color-editor-caret: var(--color-accent);
+  --color-editor-rule: var(--color-line);
+  --color-editor-underline: var(--color-accent);
+  --color-editor-link: var(--color-accent-fg);
+  --color-editor-link-hover: color-mix(in oklab, var(--color-accent-fg) 82%, var(--color-fg));
+  --color-editor-blockquote-bg: var(--color-accent-soft);
+  --color-editor-blockquote-fg: var(--color-fg-muted);
+  --color-editor-blockquote-line: var(--color-accent);
+  --color-editor-broken-stripe-1: var(--color-surface-sunken);
+  --color-editor-broken-stripe-2: var(--color-surface-hover);
+  --color-editor-callout-line: color-mix(in oklch, var(--color-fg) 12%, transparent);
+  --color-editor-callout-emoji-hover: var(--color-surface-hover);
+  --color-editor-handle-fg: var(--color-fg-subtle);
+  --color-editor-handle-hover-bg: var(--color-surface-hover);
+  --color-editor-handle-hover-fg: var(--color-accent);
+  --color-editor-drop-line: var(--color-accent);
+
+  --color-code-bg: var(--color-accent-soft);
+  --color-code-fg: var(--color-accent-fg);
+  --color-code-line: color-mix(in oklch, var(--color-accent) 25%, transparent);
+  --color-pre-bg: var(--color-surface-sunken);
+  --color-pre-fg: var(--color-fg);
+  --color-pre-line: var(--color-line);
+  --color-tag-bg: var(--color-accent-soft);
+  --color-tag-fg: var(--color-accent-fg);
+  --color-wikilink-bg: var(--color-accent-soft);
+  --color-wikilink-fg: var(--color-accent-fg);
+  --color-wikilink-line: color-mix(in oklch, var(--color-accent) 45%, transparent);
+
+  --color-table-header-bg: var(--color-surface-sunken);
+  --color-table-header-fg: var(--color-fg);
+  --color-table-line: var(--color-line-strong);
+  --color-table-cell-line: var(--color-line-subtle);
+  --color-table-row-even: color-mix(in oklch, var(--color-surface-sunken) 45%, transparent);
+
+  --color-panel-bg: var(--color-editor-bg);
+  --color-panel-line: var(--color-line);
+  --color-panel-header-line: var(--color-line-subtle);
+  --color-panel-input-bg: var(--color-surface-sunken);
+  --color-panel-input-line: var(--color-line-strong);
+  --color-panel-input-focus-line: var(--color-focus);
+  --color-panel-fg: var(--color-fg);
+  --color-panel-muted: var(--color-fg-muted);
+  --color-panel-subtle: var(--color-fg-subtle);
+  --color-panel-hover-bg: var(--color-surface-hover);
+  --color-panel-hover-fg: var(--color-fg);
+
+  --color-menu-bg: var(--color-surface-overlay);
+  --color-menu-line: var(--color-line);
+  --color-menu-fg: var(--color-fg);
+  --color-menu-hover-bg: var(--color-surface-hover);
+  --color-menu-hover-fg: var(--color-fg);
+
+  --color-slash-search-bg: var(--color-surface-sunken);
+  --color-slash-search-line: var(--color-line-strong);
+  --color-slash-search-fg: var(--color-fg);
+  --color-slash-search-placeholder: var(--color-fg-subtle);
+  --color-sidebar-overlay-line: var(--color-line-strong);
+  --color-sidebar-overlay-divider: var(--color-line);
+  --color-sidebar-overlay-rail-bg: var(--color-surface-overlay);
+  --color-activity-ghost-bg: var(--color-surface-raised);
+  --color-activity-ghost-line: var(--color-line);
+  --color-scrollbar-thumb: color-mix(in oklch, var(--color-fg) 22%, transparent);
+  --color-scrollbar-thumb-hover: color-mix(in oklch, var(--color-fg) 38%, transparent);
+  --color-tree-gradient-start: var(--color-accent);
+  --color-tree-gradient-end: color-mix(in oklch, var(--color-accent) 65%, oklch(65% 0.18 270));
+
+  /* Data-bound Markdown highlights & markers (non-themable) */
+  --color-highlight-red: #fca5a5;
+  --color-highlight-orange: #fdba74;
+  --color-highlight-yellow: #fde047;
+  --color-highlight-green: #86efac;
+  --color-highlight-cyan: #67e8f9;
+  --color-highlight-blue: #93c5fd;
+  --color-highlight-purple: #d8b4fe;
+  --color-highlight-pink: #f9a8d4;
+  --color-highlight-gray: #cbd5e1;
+
+  --color-marker-red: #dc2626;
+  --color-marker-orange: #c2410c;
+  --color-marker-yellow: #a16207;
+  --color-marker-green: #15803d;
+  --color-marker-cyan: #0e7490;
+  --color-marker-blue: #2563eb;
+  --color-marker-purple: #7e22ce;
+  --color-marker-pink: #be185d;
+  --color-marker-gray: #6b7280;
+  --color-marker-teal: #0f766e;
+  --color-marker-emerald: #047857;
+  --color-marker-amber: #b45309;
+}
+
+/* ── Stacking layers (app-level surfaces). Local ordering inside one positioned
+   parent keeps the small numeric z-0..z-30 utilities; see docs/design-tokens.md.
+   The z-{layer} utilities live in z-layers.css (a theme(reference) import allows only @theme). */
+@theme static {
+  --z-base: 0;
+  --z-sticky: 40;
+  --z-dialog: 50;
+  --z-popover: 60;
+  --z-dropdown: 70;
+  --z-toast: 80;
+  --z-tooltip: 90;
+  --z-drag: 100;
+}

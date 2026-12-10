@@ -1,38 +1,26 @@
 "use client"
 
-import { Loader2 } from "lucide-react"
-import { MotionSpinner } from "@/lib/motion"
-import { useTranslation } from "react-i18next"
 import { EmptyStateHeader } from "./empty-state-header"
 import { VaultManager, type VaultManagerProps } from "./vault-manager"
 
 /**
  * Shown when no vault is open: the vault manager under the draggable window header.
- * While startup is still reopening the last vault it shows a loader instead, so the
- * list of vaults does not flash by and the wait does not look like a lost vault.
+ * Keep the picker hidden until startup decides whether to reopen a vault.
  */
 export function StartScreen({
   loading = false,
   ...props
 }: Omit<VaultManagerProps, "currentPath"> & { loading?: boolean }) {
-  const { t } = useTranslation()
   return (
-    <div className="flex h-screen flex-col bg-background">
+    <div className="flex h-screen flex-col bg-surface">
       <EmptyStateHeader />
-      <div className="amby-startup-content">
-        <main className="amby-startup-panel">
-          {loading ? (
-            <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-              <MotionSpinner>
-                <Loader2 className="size-4" aria-hidden />
-              </MotionSpinner>
-              {t("vaultPicker.loading")}
-            </div>
-          ) : (
+      {!loading && (
+        <div className="amby-startup-content">
+          <main className="amby-startup-panel">
             <VaultManager {...props} />
-          )}
-        </main>
-      </div>
+          </main>
+        </div>
+      )}
     </div>
   )
 }

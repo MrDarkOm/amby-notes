@@ -56,11 +56,7 @@ async function recordCommunityInstall(installed: CommunityInstallResult): Promis
   try {
     const { moduleHost } = await import("../host/module-host")
     moduleHost.quarantine.releaseFromQuarantine(canonicalId)
-    if (moduleHost.isModuleActive(canonicalId)) {
-      const currentVault = moduleHost.getCurrentVault()
-      await moduleHost.disposeModule(canonicalId)
-      await moduleHost.activateModule(canonicalId, currentVault)
-    }
+    await moduleHost.refreshInstalledModule(canonicalId)
   } catch (err) {
     // Reload errors are recorded by ModuleHost itself; the installed files stay published on disk.
     logger.warn("modules.plugin_change_failed", { errorType: errorType(err) })

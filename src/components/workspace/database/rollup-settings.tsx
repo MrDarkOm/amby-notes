@@ -76,7 +76,7 @@ export function RollupSettings({
   }
 
   if (relations.length === 0) {
-    return <p className="px-1 text-xs text-muted-foreground">{t("databaseRollup.noRelation")}</p>
+    return <p className="px-1 text-xs text-fg-muted">{t("databaseRollup.noRelation")}</p>
   }
   const pick = { value: "", label: t("databaseRollup.pick") }
 
@@ -130,12 +130,10 @@ export function RollupSettings({
         />
       </SettingInlineRow>
       {relation && targets.length === 0 && (
-        <p className="px-1 pt-1 text-[11px] text-muted-foreground">
-          {t("databaseRollup.noTargets")}
-        </p>
+        <p className="px-1 pt-1 text-2xs text-fg-muted">{t("databaseRollup.noTargets")}</p>
       )}
       {isDraftComplete(draft) && target && (
-        <p className="px-1 pt-1.5 text-[11px] leading-snug text-muted-foreground">
+        <p className="px-1 pt-1.5 text-2xs leading-snug text-fg-muted">
           {t("databaseRollup.summary", {
             aggregation: t(`databaseRollup.agg.${draft.aggregation}`),
             field: target.name,

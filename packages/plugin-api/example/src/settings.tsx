@@ -9,7 +9,7 @@ export function HelloSettings() {
   const [count, setCount] = useState(0)
 
   return (
-    <div className="example-hello-world-card flex flex-col gap-2">
+    <div className="example-hello-world-card flex flex-col gap-2 bg-plugin-example-hello-world-card-bg">
       <p className="example-hello-world-title">{t("title")}</p>
       <p className="example-hello-world-body">{t("body")}</p>
       <div>

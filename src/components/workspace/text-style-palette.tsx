@@ -1,10 +1,12 @@
 "use client"
 
+import { MotionIconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { Eraser, Highlighter, Type } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useTheme } from "next-themes"
-import { motion } from "motion/react"
 import { motionTransitions } from "@/lib/motion-config"
+import { userColorStyle } from "@/themes/user-color-style"
 import {
   EDITOR_BACKGROUND_COLORS,
   EDITOR_BACKGROUND_COLOR_PREVIEWS,
@@ -24,13 +26,14 @@ function ColorButton({
   onClick: (color: string) => void
 }) {
   return (
-    <motion.button
-      type="button"
-      title={title}
-      className="size-5 rounded border border-border focus:outline-none focus:ring-1 focus:ring-foreground/30"
+    <MotionIconButton
+      variant={null}
+      size="icon-xs"
+      label={title}
+      className="size-5 rounded border border-line focus:outline-hidden focus:ring-1 focus:ring-fg/30"
       whileTap={{ scale: 0.94 }}
       transition={motionTransitions.fast}
-      style={{ backgroundColor: color }}
+      style={userColorStyle({ backgroundColor: color })}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => onClick(value)}
     />
@@ -47,10 +50,12 @@ function ClearButton({
   onClick: () => void
 }) {
   return (
-    <motion.button
+    <Button
+      variant="toolbar"
+      size={null}
       type="button"
       title={title}
-      className="flex h-6 items-center gap-1 rounded border border-border px-1.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+      className="h-6 gap-1 rounded border border-line px-1.5 text-2xs font-normal"
       whileTap={{ scale: 0.96 }}
       transition={motionTransitions.fast}
       onMouseDown={(e) => e.preventDefault()}
@@ -58,7 +63,7 @@ function ClearButton({
     >
       <Eraser className="size-3" />
       {label}
-    </motion.button>
+    </Button>
   )
 }
 
@@ -84,7 +89,7 @@ export function TextStylePalette({
   return (
     <div className="w-[300px] space-y-2 p-1">
       <div className="flex items-center gap-2">
-        <div className="flex size-6 items-center justify-center rounded border border-border bg-card text-foreground">
+        <div className="flex size-6 items-center justify-center rounded border border-line bg-surface-raised text-fg">
           <Type className="size-3.5" />
         </div>
         <div className="grid flex-1 grid-cols-9 gap-1">
@@ -105,7 +110,7 @@ export function TextStylePalette({
         />
       </div>
       <div className="flex items-center gap-2">
-        <div className="flex size-6 items-center justify-center rounded border border-border bg-card text-foreground">
+        <div className="flex size-6 items-center justify-center rounded border border-line bg-surface-raised text-fg">
           <Highlighter className="size-3.5" />
         </div>
         <div className="grid flex-1 grid-cols-9 gap-1">

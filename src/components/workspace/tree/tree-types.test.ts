@@ -145,19 +145,19 @@ describe("flattenVisible", () => {
 describe("treeBranchGradientColor", () => {
   it("uses the active accent for the first folder and the neighbour for the last", () => {
     expect(treeBranchGradientColor(0, 2)).toBe(
-      "color-mix(in oklch, var(--tree-gradient-start) 100%, var(--tree-gradient-end) 0%)",
+      "color-mix(in oklch, var(--color-tree-gradient-start) 100%, var(--color-tree-gradient-end) 0%)",
     )
     expect(treeBranchGradientColor(1, 2)).toBe(
-      "color-mix(in oklch, var(--tree-gradient-start) 0%, var(--tree-gradient-end) 100%)",
+      "color-mix(in oklch, var(--color-tree-gradient-start) 0%, var(--color-tree-gradient-end) 100%)",
     )
   })
 
   it("adds evenly spaced intermediate shades as folders are added", () => {
     expect(treeBranchGradientColor(1, 3)).toBe(
-      "color-mix(in oklch, var(--tree-gradient-start) 50%, var(--tree-gradient-end) 50%)",
+      "color-mix(in oklch, var(--color-tree-gradient-start) 50%, var(--color-tree-gradient-end) 50%)",
     )
     expect(treeBranchGradientColor(1, 4)).toBe(
-      "color-mix(in oklch, var(--tree-gradient-start) 66.66666666666667%, var(--tree-gradient-end) 33.33333333333333%)",
+      "color-mix(in oklch, var(--color-tree-gradient-start) 66.66666666666667%, var(--color-tree-gradient-end) 33.33333333333333%)",
     )
   })
 })

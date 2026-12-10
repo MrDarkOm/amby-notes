@@ -8,7 +8,7 @@ import { inlineMathRule } from "./markdown-math"
 import MarkdownIt, { type MarkdownIt as MarkdownItInstance } from "markdown-it"
 import type { StateCore } from "markdown-it"
 import type { Token } from "markdown-it"
-import { ambyInlineRule, linkWithTitleMarkup } from "./markdown-inline"
+import { ambyInlineRule, linkWithTitleMarkup, markdownHighlight } from "./markdown-inline"
 import {
   detectAmbyBlocks,
   detectCallouts,
@@ -601,6 +601,7 @@ export function createAmbyTokenizer(): MarkdownItInstance {
 }
 
 function ambyMarkdownItPlugin(md: MarkdownItInstance) {
+  markdownHighlight(md)
   md.inline.ruler.before("html_inline", "amby_html", ambyInlineRule)
   md.inline.ruler.at("link", linkWithTitleMarkup)
   // Before escapes and emphasis: nothing between the dollars of a formula is Markdown.

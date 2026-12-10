@@ -54,9 +54,9 @@ export function ChangePasswordForm({ port, username, onClose }: ChangePasswordFo
         void submit()
       }}
     >
-      <p className="text-[12px] text-muted-foreground">{t("sync.changePassword.hint")}</p>
+      <p className="text-xs/[inherit] text-fg-muted">{t("sync.changePassword.hint")}</p>
       <div className="space-y-1.5">
-        <label htmlFor={oldId} className="text-[12px] font-medium">
+        <label htmlFor={oldId} className="text-xs/[inherit] font-medium">
           {t("sync.changePassword.oldPassword")}
         </label>
         <Input

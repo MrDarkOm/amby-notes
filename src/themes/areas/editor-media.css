@@ -1,0 +1,643 @@
+/* ── Image NodeView ──────────────────────────────────────────────────────── */
+
+/* Beside a picture alone on its line nothing is typed or clicked: no cursor, no text pointer. */
+.ProseMirror .amby-image-line {
+  caret-color: transparent;
+  cursor: default;
+}
+
+.amby-tiptap .ProseMirror p.amby-image-line {
+  margin: 0.5rem 0;
+  /* No text stands on this line. An aligned picture is a block inside it, and the editor's
+     cursor helpers after it (a separator, a trailing break) would otherwise make a line of
+     text height under it. */
+  line-height: 0;
+}
+
+/* The editor's cursor helpers after the picture (a separator and a trailing break) take no
+   room of their own: after an aligned picture they would stand on a line under it. */
+.amby-tiptap .ProseMirror p.amby-image-line > img.ProseMirror-separator {
+  position: absolute;
+}
+
+.amby-tiptap .ProseMirror p.amby-image-line > br.ProseMirror-trailingBreak {
+  display: none;
+}
+
+.amby-image-wrap {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  line-height: 0;
+  vertical-align: top;
+}
+
+.amby-image-wrap img {
+  display: block;
+  max-width: 100%;
+  max-height: min(70vh, 720px);
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  background: transparent;
+}
+
+.amby-image-wrap img {
+  cursor: default;
+  /* The picture is not text: macOS Live Text would otherwise read icons in a screenshot as
+     characters and mark them as selected text when the picture is selected. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* A selected picture, alone or inside selected text, is tinted like selected text, with
+   rounded corners. Only while the editor has the focus: a picture left selected in an editor
+   the user has left must not look selected. */
+.ProseMirror-focused .amby-image-wrap.is-selected .amby-image-container::after,
+.amby-image-wrap[data-in-selection] .amby-image-container::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  content: "";
+  pointer-events: none;
+}
+
+/* The picture viewer: a picture over the whole window with a bar of controls below it. It takes
+   its colours from the theme: the window's own background, the menu surface for the bar. */
+.amby-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+}
+
+.amby-lightbox-image {
+  max-width: none;
+  max-height: none;
+  flex: none;
+  border-radius: 6px;
+  box-shadow: var(--shadow-menu);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.amby-lightbox-bar {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  transform: translateX(-50%);
+  border: 1px solid var(--color-menu-line);
+  border-radius: 10px;
+  background: var(--color-menu-bg);
+  box-shadow: var(--shadow-menu);
+  color: var(--color-menu-fg);
+  font-size: 0.8rem;
+}
+
+.amby-lightbox-button,
+.amby-lightbox-percent,
+.amby-lightbox-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: inherit;
+  outline: none;
+}
+
+.amby-lightbox-button {
+  width: 32px;
+  height: 32px;
+}
+
+.amby-lightbox-percent {
+  min-width: 52px;
+  height: 32px;
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-fg-muted);
+}
+
+.amby-lightbox-button:hover,
+.amby-lightbox-percent:hover,
+.amby-lightbox-arrow:hover,
+.amby-lightbox-button:focus-visible,
+.amby-lightbox-percent:focus-visible,
+.amby-lightbox-arrow:focus-visible {
+  background: var(--color-menu-hover-bg);
+}
+
+.amby-lightbox-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--color-menu-line);
+}
+
+.amby-lightbox-counter {
+  padding: 0 8px;
+  color: var(--color-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.amby-lightbox-arrow {
+  position: absolute;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  transform: translateY(-50%);
+  border: 1px solid var(--color-menu-line);
+  border-radius: 999px;
+  background: var(--color-menu-bg);
+  box-shadow: var(--shadow-menu);
+  color: var(--color-menu-fg);
+}
+
+.amby-lightbox-arrow--previous {
+  left: 20px;
+}
+
+.amby-lightbox-arrow--next {
+  right: 20px;
+}
+
+/* The crop window: a bar with the shape menu, the title and the buttons over a dark stage; the
+   frame has corner brackets and a pill on each edge to take hold of. */
+.amby-crop-dialog {
+  background: var(--color-menu-bg);
+  color: var(--color-menu-fg);
+}
+
+.amby-crop-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-menu-line);
+}
+
+.amby-crop-title {
+  min-width: 0;
+  flex: 1;
+  font-size: 1.05rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.amby-crop-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+}
+
+.amby-crop-cancel {
+  color: var(--color-fg-muted);
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.amby-crop-cancel:hover,
+.amby-crop-cancel:focus-visible {
+  color: var(--color-menu-fg);
+}
+
+.amby-crop-shape-button {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--color-surface-sunken);
+  color: var(--color-menu-fg);
+  outline: none;
+}
+
+.amby-crop-shape-button:hover,
+.amby-crop-shape-button:focus-visible {
+  background: var(--color-menu-hover-bg);
+}
+
+.amby-crop-stage {
+  display: flex;
+  max-height: 72vh;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 36px 40px;
+}
+
+.amby-crop-frame {
+  box-shadow: 0 0 0 9999px color-mix(in srgb, var(--color-surface) 72%, transparent);
+  color: var(--color-fg-muted);
+}
+
+.amby-crop-frame.is-circle {
+  border-radius: 50%;
+}
+
+.amby-crop-corner,
+.amby-crop-edge {
+  position: absolute;
+  touch-action: none;
+  /* The handle is drawn in a soft halo of the page colour, so it reads on any picture. */
+  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--color-surface) 70%, transparent));
+}
+
+/* A corner: a short bracket just outside the frame's corner. The box is the grip. */
+.amby-crop-corner {
+  width: 30px;
+  height: 30px;
+}
+
+.amby-crop-corner::before {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 0 solid currentColor;
+  content: "";
+}
+
+.amby-crop-corner--nw {
+  top: -15px;
+  left: -15px;
+  cursor: nwse-resize;
+}
+
+.amby-crop-corner--nw::before {
+  top: 12px;
+  left: 12px;
+  border-top-width: 3px;
+  border-left-width: 3px;
+  border-top-left-radius: 5px;
+}
+
+.amby-crop-corner--ne {
+  top: -15px;
+  right: -15px;
+  cursor: nesw-resize;
+}
+
+.amby-crop-corner--ne::before {
+  top: 12px;
+  right: 12px;
+  border-top-width: 3px;
+  border-right-width: 3px;
+  border-top-right-radius: 5px;
+}
+
+.amby-crop-corner--se {
+  right: -15px;
+  bottom: -15px;
+  cursor: nwse-resize;
+}
+
+.amby-crop-corner--se::before {
+  right: 12px;
+  bottom: 12px;
+  border-right-width: 3px;
+  border-bottom-width: 3px;
+  border-bottom-right-radius: 5px;
+}
+
+.amby-crop-corner--sw {
+  bottom: -15px;
+  left: -15px;
+  cursor: nesw-resize;
+}
+
+.amby-crop-corner--sw::before {
+  bottom: 12px;
+  left: 12px;
+  border-bottom-width: 3px;
+  border-left-width: 3px;
+  border-bottom-left-radius: 5px;
+}
+
+/* An edge: a short bar in the middle of the side, just outside the frame. The whole side
+   between the corners is the grip. */
+.amby-crop-edge {
+  display: flex;
+}
+
+.amby-crop-edge::after {
+  display: block;
+  border-radius: 999px;
+  background: currentColor;
+  content: "";
+}
+
+.amby-crop-edge--n,
+.amby-crop-edge--s {
+  left: 18px;
+  right: 18px;
+  height: 14px;
+  align-items: flex-end;
+  justify-content: center;
+  cursor: ns-resize;
+}
+
+.amby-crop-edge--n {
+  top: -14px;
+}
+
+.amby-crop-edge--s {
+  bottom: -14px;
+  align-items: flex-start;
+}
+
+.amby-crop-edge--n::after,
+.amby-crop-edge--s::after {
+  width: 28px;
+  height: 3px;
+}
+
+.amby-crop-edge--e,
+.amby-crop-edge--w {
+  top: 18px;
+  bottom: 18px;
+  width: 14px;
+  align-items: center;
+  justify-content: flex-start;
+  cursor: ew-resize;
+}
+
+.amby-crop-edge--e {
+  right: -14px;
+}
+
+.amby-crop-edge--w {
+  left: -14px;
+  justify-content: flex-end;
+}
+
+.amby-crop-edge--e::after,
+.amby-crop-edge--w::after {
+  width: 3px;
+  height: 28px;
+}
+
+/* The caption (the image's Markdown title) sits under the picture and never widens it. */
+.amby-image-caption {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  margin-top: 0.3rem;
+  color: var(--color-fg-muted);
+  font-size: 0.85em;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.amby-image-wrap img.is-broken {
+  display: inline-block;
+  min-width: 80px;
+  min-height: 40px;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-editor-broken-stripe-1),
+    var(--color-editor-broken-stripe-1) 6px,
+    var(--color-editor-broken-stripe-2) 6px,
+    var(--color-editor-broken-stripe-2) 12px
+  );
+}
+
+.amby-image-wrap--left {
+  display: block;
+  text-align: left;
+}
+
+.amby-image-wrap--center {
+  display: block;
+  text-align: center;
+}
+
+.amby-image-wrap--right {
+  display: block;
+  text-align: right;
+}
+
+/* ── Attachments (audio, video, PDF) ─────────────────────────────────────── */
+
+.amby-attachment-wrap {
+  display: block;
+  line-height: normal;
+}
+
+.amby-attachment {
+  display: block;
+  max-width: 100%;
+}
+
+.amby-attachment audio {
+  display: block;
+  width: min(100%, 480px);
+}
+
+.amby-attachment video {
+  display: block;
+  max-width: 100%;
+  max-height: min(70vh, 720px);
+  border-radius: 8px;
+}
+
+.amby-attachment--card {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-surface-raised);
+  color: var(--color-fg);
+}
+
+.amby-attachment-icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-fg-muted);
+}
+
+.amby-attachment-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.amby-attachment-open {
+  flex: none;
+  margin-left: 0.5rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.amby-attachment-open:hover {
+  background: var(--color-surface-hover);
+}
+
+.amby-attachment-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.amby-attachment-note {
+  font-size: 0.6875rem;
+  color: var(--color-fg-muted);
+}
+
+/* ── Bookmark cards (a paragraph that is one titled web link) ────────────── */
+
+.ProseMirror p.amby-bookmark {
+  position: relative;
+  max-width: 640px;
+  margin: 0.5rem 0;
+  padding: 0.625rem 6rem 0.625rem 0.875rem;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-surface-raised);
+}
+
+.ProseMirror p.amby-bookmark::after {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-fg-muted);
+}
+
+.ProseMirror p.amby-bookmark::after {
+  content: attr(data-bookmark-hint);
+  margin-top: 0.25rem;
+}
+
+.amby-bookmark-actions {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.625rem;
+  display: flex;
+  gap: 0.375rem;
+}
+
+.amby-bookmark-actions button {
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-fg);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.amby-bookmark-actions button:hover {
+  background: var(--color-surface-hover);
+}
+
+.ProseMirror p.amby-bookmark a {
+  font-weight: 500;
+}
+
+.amby-image-container {
+  position: relative;
+  display: inline-block;
+  /* Not on the text baseline: that leaves room under the picture for the descenders of a line. */
+  vertical-align: top;
+  max-width: 100%;
+  line-height: 0;
+  border-radius: 8px;
+}
+
+.amby-image-resizer {
+  position: absolute;
+  z-index: 10;
+  opacity: 0;
+  user-select: none;
+  cursor: ew-resize;
+}
+
+.amby-image-wrap:hover .amby-image-resizer,
+.ProseMirror-focused .amby-image-wrap.is-selected .amby-image-resizer,
+.amby-image-wrap.is-resizing .amby-image-resizer {
+  opacity: 1;
+}
+
+.amby-image-resizer::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 20px;
+  height: 48px;
+  cursor: ew-resize;
+}
+
+.amby-image-resizer--right {
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 36px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-fg) 35%, transparent);
+  box-shadow: var(--shadow-editor-image-resizer);
+}
+
+.amby-image-resizer--left {
+  top: 50%;
+  left: 6px;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 36px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-fg) 35%, transparent);
+  box-shadow: var(--shadow-editor-image-resizer);
+}
+
+.amby-image-resizer:hover,
+.amby-image-wrap.is-resizing .amby-image-resizer {
+  background: var(--color-accent);
+  box-shadow: var(--shadow-editor-image-resizer-active);
+}
+
+.amby-image-size-badge {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--color-surface-raised) 90%, transparent);
+  color: var(--color-fg);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-2);
+  pointer-events: none;
+  z-index: 20;
+}

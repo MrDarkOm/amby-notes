@@ -26,6 +26,13 @@ export type ModulePermission =
   | "read-databases"
   | "write-databases"
 
+export interface PluginTokenDeclaration {
+  kind: "color" | "length" | "shadow" | "font-family"
+  light: string
+  dark: string
+  description?: string
+}
+
 export interface ModuleManifest {
   formatVersion: number
   id: string
@@ -38,6 +45,7 @@ export interface ModuleManifest {
   maxAppVersion?: string
   entry?: string
   style?: string
+  tokens?: Record<string, PluginTokenDeclaration>
   permissions: ModulePermission[]
   dependencies?: Record<string, string>
   contributions?: {
@@ -172,11 +180,13 @@ export const REVERSE_MODULE_ID_MAP: Record<string, string> = Object.fromEntries(
 )
 
 export function toCanonicalModuleId(id: string): string {
-  return MODULE_ID_MAP[id] ?? id
+  return Object.prototype.hasOwnProperty.call(MODULE_ID_MAP, id) ? MODULE_ID_MAP[id] : id
 }
 
 export function toShortModuleId(id: string): string {
-  return REVERSE_MODULE_ID_MAP[id] ?? id
+  return Object.prototype.hasOwnProperty.call(REVERSE_MODULE_ID_MAP, id)
+    ? REVERSE_MODULE_ID_MAP[id]
+    : id
 }
 
 /** Whether the module is built into the application (always installed, never a package). */

@@ -150,7 +150,7 @@ export function treeItemHasChildren(item: TreeItem): boolean {
 export function treeBranchGradientColor(branchIndex: number, branchCount: number): string {
   const endWeight =
     branchCount <= 1 ? 0 : Math.min(100, Math.max(0, (branchIndex / (branchCount - 1)) * 100))
-  return `color-mix(in oklch, var(--tree-gradient-start) ${100 - endWeight}%, var(--tree-gradient-end) ${endWeight}%)`
+  return `color-mix(in oklch, var(--color-tree-gradient-start) ${100 - endWeight}%, var(--color-tree-gradient-end) ${endWeight}%)`
 }
 
 /** The ids of the items that contain `id`, outermost first; null when it is not in the tree. */

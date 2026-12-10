@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import { confirm } from "@/lib/confirm"
-import { BUILTIN_THEMES } from "@/lib/themes"
+import type { ThemeDefinition } from "@/lib/themes"
 import { DEFAULT_PREFS, systemLanguage } from "../app-config"
 import { useSettingsStore } from "../use-settings-store"
 import { DataTab } from "./settings-data"
@@ -47,7 +47,14 @@ describe("resetting the settings", () => {
 })
 
 describe("removing a theme from the library", () => {
-  const theme = { ...BUILTIN_THEMES[0], id: "my-theme", name: "Закат" } as never
+  const theme: ThemeDefinition = {
+    format: "amby-theme",
+    version: 2,
+    id: "my-theme",
+    name: "Закат",
+    mode: "dark",
+    tokens: {},
+  }
   const mount = () => {
     const onThemesChange = vi.fn()
     const onSelect = vi.fn()
@@ -77,7 +84,9 @@ describe("removing a theme from the library", () => {
     expect(line.getAttribute("data-level")).toBe("info")
     fireEvent.click(screen.getByRole("button", { name: "Вернуть" }))
     expect(onThemesChange).toHaveBeenLastCalledWith([theme])
-    expect(onSelect).toHaveBeenLastCalledWith("my-theme")
-    expect(screen.queryByTestId("theme-removed")).toBeNull()
+    await waitFor(() => {
+      expect(onSelect).toHaveBeenLastCalledWith("my-theme")
+      expect(screen.queryByTestId("theme-removed")).toBeNull()
+    })
   })
 })

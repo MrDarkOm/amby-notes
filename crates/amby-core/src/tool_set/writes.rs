@@ -98,7 +98,7 @@ pub fn domain_write(host: &dyn WriteHost, name: &str, arguments: &Value) -> Resu
         "add_database_option" => &["color", "group", "dryRun"],
         "create_database" => &["kind", "labels", "dryRun"],
         "create_database_view" => &["group", "dryRun"],
-        "create_database_row" => &["values", "template", "duplicate", "dryRun"],
+        "create_database_row" => &["values", "template", "description", "duplicate", "dryRun"],
         "update_workshop" => &["name", "tags"],
         "create_text_page" => &["parentNoteId", "formatId"],
         "create_database_relation" => &["maxItems", "dryRun"],
@@ -200,6 +200,12 @@ pub fn domain_write(host: &dyn WriteHost, name: &str, arguments: &Value) -> Resu
     }
     // A row is made unique by default, as by `amby db new`; `duplicate` allows a repeated title.
     if name == "create_database_row" {
+        if arguments
+            .get("description")
+            .is_some_and(|text| !text.is_string())
+        {
+            return Err("invalidArguments".into());
+        }
         let duplicate = request
             .as_object_mut()
             .and_then(|object| object.remove("duplicate"))

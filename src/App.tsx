@@ -26,6 +26,12 @@ const WelcomeWizard = React.lazy(() =>
 
 const startParams = new URLSearchParams(window.location.search)
 const isSettingsWindow = startParams.get("ambyView") === "settings"
+// The design reference is a development tool. The `import.meta.env.DEV` guard lets the bundler drop the
+// import, so the page is not part of a production build.
+const isDesignReference = import.meta.env.DEV && startParams.get("ambyView") === "design-reference"
+const DesignReference = import.meta.env.DEV
+  ? React.lazy(() => import("./dev/design-reference"))
+  : null
 /** The welcome wizard belongs to the desktop app; the browser build shows it on `?ambyWelcome`. */
 const welcomeAllowed = isTauri() || startParams.has("ambyWelcome")
 
@@ -33,10 +39,10 @@ function StartupPulse() {
   return (
     <main
       aria-busy="true"
-      className="flex h-screen items-center justify-center bg-background text-muted-foreground"
-      style={{ background: "hsl(var(--background, 220 20% 97%))" }}
+      data-glass-frame=""
+      className="flex h-screen items-center justify-center bg-surface text-fg-muted"
     >
-      <MotionPulse className="size-5 rounded-full bg-muted" />
+      <MotionPulse className="size-5 rounded-full bg-surface-sunken" />
     </main>
   )
 }
@@ -85,6 +91,13 @@ function PreferencesGate() {
 }
 
 export default function App() {
+  if (isDesignReference && DesignReference) {
+    return (
+      <React.Suspense fallback={<StartupPulse />}>
+        <DesignReference />
+      </React.Suspense>
+    )
+  }
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={true}>
       <MotionConfig reducedMotion="user" transition={motionTransitions.default}>

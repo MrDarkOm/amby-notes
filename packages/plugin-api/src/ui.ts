@@ -4,13 +4,74 @@ import type { DatabasePropertySummary } from "./storage"
 
 // ── UI kit contracts ───────────────────────────────────────────────────────────
 
-export type ButtonVariant = "default" | "destructive" | "outline" | "secondary" | "ghost" | "link"
-export type ButtonSize = "default" | "sm" | "lg" | "icon" | "icon-sm" | "icon-lg"
+export type ButtonVariant =
+  | "default"
+  | "destructive"
+  | "outline"
+  | "secondary"
+  | "ghost"
+  | "toolbar"
+  | "danger"
+  | "link"
+  | "row"
 
-export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
+export type IconButtonSize = "icon-xs" | "icon-compact" | "icon-sm" | "icon" | "icon-lg"
+
+export type ButtonSize = "default" | "sm" | "lg" | IconButtonSize
+
+export type ButtonProps = React.ComponentProps<"button"> & {
   variant?: ButtonVariant | null
   size?: ButtonSize | null
   asChild?: boolean
+}
+
+export type IconButtonProps = Omit<
+  ButtonProps,
+  "aria-label" | "aria-labelledby" | "asChild" | "size" | "title"
+> & {
+  label: string
+  shortcut?: string
+  size?: IconButtonSize
+}
+
+export type MenuSurfaceProps = React.ComponentProps<"div"> & {
+  onEscape?: () => void
+  restoreFocus?: boolean
+}
+
+export type MenuItemProps = Omit<React.ComponentProps<"button">, "role" | "type" | "tabIndex"> & {
+  role?: "menuitem" | "menuitemradio" | "menuitemcheckbox"
+  variant?: "default" | "destructive"
+  inset?: boolean
+}
+
+export type MenuLabelProps = React.ComponentProps<"div"> & { inset?: boolean }
+
+export type BadgeProps = React.ComponentProps<"span"> & {
+  tone?: "neutral" | "accent" | "danger"
+}
+
+export type EmptyStateProps = Omit<React.ComponentProps<"div">, "title" | "children"> & {
+  title: React.ReactNode
+  hint?: React.ReactNode
+  action?: React.ReactNode
+}
+
+export type SpinnerProps = Omit<React.ComponentProps<"span">, "children"> & { label?: string }
+
+export type SeparatorProps = React.ComponentProps<"div"> & {
+  orientation?: "horizontal" | "vertical"
+  decorative?: boolean
+}
+
+export type CheckboxProps = Omit<React.ComponentProps<"input">, "type">
+
+export type DialogLayerProps = {
+  className?: string
+  label: string
+  closing?: boolean
+  children: React.ReactElement
+  onDismiss: () => void
 }
 
 export type InputProps = React.InputHTMLAttributes<HTMLInputElement>
@@ -239,6 +300,20 @@ export interface PanelSectionHeadingProps {
   open?: boolean
   onToggle?: () => void
   actions?: React.ReactNode
+}
+
+/** The title row of a side panel, the same chrome the files, history and databases panels use. */
+export interface PanelHeaderProps {
+  title: string
+  actions?: React.ReactNode
+}
+
+/** The compact search field under a panel header. */
+export interface PanelSearchProps {
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  ariaLabel?: string
 }
 
 export interface SettingsRowProps {

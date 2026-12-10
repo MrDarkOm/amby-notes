@@ -103,7 +103,7 @@ describe("the answers to a drop of files from the system", () => {
     } as never)
     const message = useTreeMessageStore.getState().message
     expect(message?.level).toBe("warning")
-    const text = i18n.t(message!.titleKey, message!.params)
+    const text = i18n.t(message!.titleKey, message!.params ?? {})
     expect(text).toContain("b.bin")
     expect(text).toContain(".hidden")
   })
@@ -118,7 +118,7 @@ describe("the answers to a drop of files from the system", () => {
     const message = useTreeMessageStore.getState().message
     expect(message?.level).toBe("warning")
     expect(JSON.stringify(message)).not.toContain("EPERM")
-    expect(i18n.t(message!.titleKey, message!.params)).toBe(
+    expect(i18n.t(message!.titleKey, message!.params ?? {})).toBe(
       "Не удалось скопировать файлы в хранилище.",
     )
   })

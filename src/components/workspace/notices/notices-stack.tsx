@@ -1,4 +1,5 @@
 import * as React from "react"
+import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
@@ -42,7 +43,7 @@ function openSyncSettings(): void {
 /** The title, the one line under it and the main button of a record (docs/notices.md, section 10). */
 function entryWords(
   entry: CentreEntry,
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: TFunction,
   language: string,
 ): { title: string; line: string; button: string | null } {
   const name = entry.name ?? ""
@@ -52,7 +53,7 @@ function entryWords(
         ? stopTitle(entry.stop)
         : { key: "notices.centre.stopUnknown", params: { count: 0 } }
       return {
-        title: t(key, params),
+        title: t(key, params ?? {}),
         line: t("notices.centre.stopLine"),
         button: t("notices.centre.openSyncSettings"),
       }
@@ -108,7 +109,7 @@ function entryWords(
       }
     case "app-notice":
       return {
-        title: entry.appNotice ? t(entry.appNotice.titleKey, entry.appNotice.params) : "",
+        title: entry.appNotice ? t(entry.appNotice.titleKey, entry.appNotice.params ?? {}) : "",
         line: entry.appNotice ? t(entry.appNotice.lineKey) : "",
         button: entry.appNotice?.action ? t(entry.appNotice.action.labelKey) : null,
       }
@@ -162,7 +163,7 @@ function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext
       data-testid="notices-entry"
       data-entry-id={entry.id}
       data-kind={entry.kind}
-      className="flex items-start gap-2 rounded-lg px-3 py-2.5 text-foreground"
+      className="flex items-start gap-2 rounded-lg px-3 py-2.5 text-fg"
     >
       <NoticeLevelIcon level={entry.level} className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1">
@@ -175,8 +176,8 @@ function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext
           />
         ) : (
           <>
-            <p className="text-[13px] font-medium">{title}</p>
-            <p className="text-[12px] text-muted-foreground">{line}</p>
+            <p className="text-ui font-medium">{title}</p>
+            <p className="text-xs/[inherit] text-fg-muted">{line}</p>
             <div className="flex flex-wrap gap-2 pt-1">
               {primary}
               {entry.kind === "note-card" &&
@@ -218,10 +219,7 @@ function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext
 }
 
 /** What an entry of the journal says, in the language of the person now. */
-function journalWords(
-  entry: JournalEntry,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
+function journalWords(entry: JournalEntry, t: TFunction): string {
   const name = entry.params.name ?? ""
   switch (entry.kind) {
     case "restored":
@@ -299,51 +297,57 @@ function JournalRow({ entry }: { entry: JournalEntry }) {
     >
       <NoticeLevelIcon level={entry.level} className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] text-foreground">
+        <p className="text-xs/[inherit] text-fg">
           {journalWords(entry, t)}
-          {entry.count > 1 && <span className="ml-1 text-muted-foreground">×{entry.count}</span>}
+          {entry.count > 1 && <span className="ml-1 text-fg-muted">×{entry.count}</span>}
         </p>
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-2xs text-fg-muted">
           <time dateTime={new Date(entry.at).toISOString()}>
             {formatWhen(entry.at, i18n.language)}
           </time>
           {entry.target && (
-            <button
+            <Button
+              variant="link"
+              size={null}
               type="button"
-              className="underline-offset-2 hover:text-foreground hover:underline"
+              className="text-2xs font-normal text-inherit underline-offset-2 hover:text-fg"
               onClick={() => requestOpenNote({ path: entry.target as string })}
             >
               {t("notices.centre.open")}
-            </button>
+            </Button>
           )}
           {entry.kind === "updateFailed" && entry.params.version && (
             <ManualDownloadLink version={entry.params.version} />
           )}
           {canRestore(entry) && (
-            <button
+            <Button
+              variant="link"
+              size={null}
               type="button"
               disabled={busy}
-              className="underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+              className="text-2xs font-normal text-inherit underline-offset-2 hover:text-fg"
               onClick={() => void restore()}
             >
               {t("notices.journal.restore")}
-            </button>
+            </Button>
           )}
           {canUndo(entry) && (
-            <button
+            <Button
+              variant="link"
+              size={null}
               type="button"
               disabled={busy}
-              className="underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+              className="text-2xs font-normal text-inherit underline-offset-2 hover:text-fg"
               onClick={() => void undo()}
             >
               {t("notices.journal.restore")}
-            </button>
+            </Button>
           )}
           {entry.params.restored && <span>{t("notices.journal.restoredDone")}</span>}
         </div>
         {outcome === "saveFirst" && <NoticeLine text={t("notices.journal.restoreSaveFirst")} />}
         {outcome === "failed" && <NoticeLine text={t("notices.journal.restoreFailed")} />}
-        {undoRefusal && <NoticeLine text={t(undoRefusal.key, undoRefusal.params)} />}
+        {undoRefusal && <NoticeLine text={t(undoRefusal.key, undoRefusal.params ?? {})} />}
       </div>
     </li>
   )
@@ -354,9 +358,7 @@ const JOURNAL_PREVIEW = 3
 
 function Heading({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="px-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-      {children}
-    </h3>
+    <h3 className="px-1 text-3xs font-medium uppercase tracking-wider text-fg-muted">{children}</h3>
   )
 }
 
@@ -438,7 +440,7 @@ function StackBody({ port }: { port: SyncPort }) {
       aria-label={t("notices.centre.title")}
       tabIndex={-1}
       style={anchor}
-      className="fixed z-50 flex w-[min(22rem,calc(100vw-5rem))] flex-col gap-3 overflow-y-auto rounded-xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg outline-none"
+      className="fixed z-toast flex w-[min(22rem,calc(100vw-5rem))] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface-overlay p-2.5 text-fg shadow-3 outline-hidden"
     >
       {centre.decision.length > 0 && (
         <section data-testid="notices-section-decision" className="space-y-2">
@@ -485,7 +487,7 @@ function StackBody({ port }: { port: SyncPort }) {
         </section>
       )}
       {nothing && (
-        <p data-testid="notices-empty" className="px-1 py-1 text-[12px] text-muted-foreground">
+        <p data-testid="notices-empty" className="px-1 py-1 text-xs/[inherit] text-fg-muted">
           {t("notices.centre.journalEmpty")}
         </p>
       )}

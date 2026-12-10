@@ -1,0 +1,48 @@
+/* ── emoji-mart custom element — CSS custom properties pierce shadow DOM ─────
+   ────────────────────────────────────────────────────────────────────────── */
+
+em-emoji-picker {
+  --color-background: var(--color-menu-bg);
+  --color-border: var(--color-menu-line);
+  --color-border-over: var(--color-panel-input-focus-line);
+  --border-radius: 0;
+  --font-size: 12px;
+  --shadow: none;
+  width: 100%;
+  height: 380px;
+}
+
+/* The picker Amby renders (picker-runtime.ts) follows the app accent, text colour and
+   font instead of emoji-mart's blue and its Apple-only font stack.
+   --color-accent inherits directly from :root / html[data-accent] without re-declaration. */
+amby-emoji-picker {
+  --color-foreground: var(--color-fg);
+  --font-family: var(
+    --app-font-family,
+    Inter,
+    ui-sans-serif,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif
+  );
+}
+
+.amby-emoji-picker-panel {
+  overflow: hidden;
+  border: 1px solid var(--color-menu-line);
+  border-radius: 10px;
+  background: var(--color-menu-bg);
+  box-shadow: var(--shadow-menu);
+}
+
+/* One retained picker: geometrically laid out for image/row warmup, never interactive. */
+.amby-emoji-picker-parking {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 352px;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+}

@@ -1,5 +1,6 @@
 "use client"
 
+import { MotionIconButton } from "@/components/ui/icon-button"
 import { IS_SITE_DEMO } from "@/lib/site-demo"
 import * as React from "react"
 import {
@@ -21,7 +22,7 @@ import {
   Zap,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { MotionSpinner } from "@/lib/motion"
 
 import { cn } from "@/lib/utils"
@@ -104,6 +105,11 @@ interface ActivityBarProps {
 
 type ActivityZone = "view" | "action"
 
+/** Lets the tab fade out when it goes; under reduced motion it is removed at once. */
+function TabPresence({ animated, children }: { animated: boolean; children: React.ReactNode }) {
+  return animated ? <AnimatePresence initial={false}>{children}</AnimatePresence> : <>{children}</>
+}
+
 function findDef(defId: string): ButtonDef | undefined {
   return findButtonDef(defId)
 }
@@ -157,16 +163,15 @@ export function ActivityBar({
   const actionButtons = zoneButtons("action").filter((button) => !button.hidden)
 
   function presetMenu() {
-    const itemClass =
-      "flex items-center gap-2 text-[13px] focus:bg-accent focus:text-accent-foreground"
+    const itemClass = "flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
     const activePreset = (presets ?? []).find((preset) => preset.id === activePresetId)
     return (
       <DropdownMenuContent
         side={side === "left" ? "right" : "left"}
         align="end"
-        className="w-60 border-border bg-popover text-foreground"
+        className="w-60 border-line bg-surface-overlay text-fg"
       >
-        <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground">
+        <DropdownMenuLabel className="text-2xs uppercase tracking-wider text-fg-muted">
           {t("activityBar.presetSection")}
         </DropdownMenuLabel>
         {(presets ?? []).map((preset) => (
@@ -179,7 +184,7 @@ export function ActivityBar({
             <Check
               className={cn(
                 "size-3.5",
-                preset.id === activePresetId ? "text-primary opacity-100" : "opacity-0",
+                preset.id === activePresetId ? "text-accent opacity-100" : "opacity-0",
               )}
             />
             <span className="min-w-0 flex-1 truncate">{preset.label}</span>
@@ -188,15 +193,15 @@ export function ActivityBar({
                 role="img"
                 aria-label={t("activityBar.presetModified")}
                 title={t("activityBar.presetModified")}
-                className="size-1.5 shrink-0 rounded-full bg-primary"
+                className="size-1.5 shrink-0 rounded-full bg-accent"
               />
             )}
           </DropdownMenuItem>
         ))}
-        <DropdownMenuSeparator className="bg-border" />
+        <DropdownMenuSeparator className="bg-line" />
         {presetModified && canSaveActivePreset && (
           <DropdownMenuItem onSelect={onSaveActivePreset} className={itemClass}>
-            <Save className="size-3.5 text-muted-foreground" />
+            <Save className="size-3.5 text-fg-muted" />
             <span className="min-w-0 flex-1 truncate">
               {t("activityBar.presetSaveChanges", { name: activePreset?.label ?? "" })}
             </span>
@@ -204,40 +209,40 @@ export function ActivityBar({
         )}
         {onSavePresetAs && (
           <DropdownMenuItem onSelect={onSavePresetAs} className={itemClass}>
-            <Plus className="size-3.5 text-muted-foreground" />
+            <Plus className="size-3.5 text-fg-muted" />
             {t("activityBar.presetSaveAs")}
           </DropdownMenuItem>
         )}
         {presetModified && onResetActivePreset && (
           <DropdownMenuItem onSelect={onResetActivePreset} className={itemClass}>
-            <RotateCcw className="size-3.5 text-muted-foreground" />
+            <RotateCcw className="size-3.5 text-fg-muted" />
             {t("activityBar.presetReset")}
           </DropdownMenuItem>
         )}
-        <DropdownMenuSeparator className="bg-border" />
+        <DropdownMenuSeparator className="bg-line" />
         <DropdownMenuItem
           onSelect={() => onOpenSettings({ section: "modules" })}
           className={itemClass}
         >
-          <Settings2 className="size-3.5 text-muted-foreground" />
+          <Settings2 className="size-3.5 text-fg-muted" />
           {t("activityBar.presetManage")}
         </DropdownMenuItem>
         {(onExportPreset || onImportPreset) && (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger className={itemClass}>
-              <ArrowDownUp className="size-3.5 text-muted-foreground" />
+              <ArrowDownUp className="size-3.5 text-fg-muted" />
               {t("activityBar.presetTransfer")}
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="border-border bg-popover text-foreground">
+            <DropdownMenuSubContent className="border-line bg-surface-overlay text-fg">
               {onExportPreset && (
                 <DropdownMenuItem onSelect={onExportPreset} className={itemClass}>
-                  <Download className="size-3.5 text-muted-foreground" />
+                  <Download className="size-3.5 text-fg-muted" />
                   {t("activityBar.exportCurrent")}
                 </DropdownMenuItem>
               )}
               {onImportPreset && (
                 <DropdownMenuItem onSelect={onImportPreset} className={itemClass}>
-                  <Upload className="size-3.5 text-muted-foreground" />
+                  <Upload className="size-3.5 text-fg-muted" />
                   {t("activityBar.importPreset")}
                 </DropdownMenuItem>
               )}
@@ -247,10 +252,10 @@ export function ActivityBar({
         {onSetPanelScope && (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger className={itemClass} title={t("activityBar.layoutHint")}>
-              <LayoutTemplate className="size-3.5 text-muted-foreground" />
+              <LayoutTemplate className="size-3.5 text-fg-muted" />
               {t("activityBar.layoutSection")}
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="border-border bg-popover text-foreground">
+            <DropdownMenuSubContent className="border-line bg-surface-overlay text-fg">
               {(
                 [
                   { id: "global", labelKey: "activityBar.layoutGlobal" },
@@ -265,7 +270,7 @@ export function ActivityBar({
                   <Check
                     className={cn(
                       "size-3.5",
-                      option.id === panelScope ? "text-primary opacity-100" : "opacity-0",
+                      option.id === panelScope ? "text-accent opacity-100" : "opacity-0",
                     )}
                   />
                   {t(option.labelKey)}
@@ -294,9 +299,9 @@ export function ActivityBar({
           checked={!button.hidden}
           onSelect={(event) => event.preventDefault()}
           onCheckedChange={(checked) => onSetButtonHidden(def.id, !checked)}
-          className="gap-2 text-[13px]"
+          className="gap-2 text-ui"
         >
-          <Icon className="size-4 text-muted-foreground" />
+          <Icon className="size-4 text-fg-muted" />
           {t(def.labelKey)}
         </ContextMenuCheckboxItem>,
       ]
@@ -316,11 +321,11 @@ export function ActivityBar({
       const Icon = zone === "view" ? PanelsTopLeft : Zap
       return (
         <ContextMenuSub>
-          <ContextMenuSubTrigger data-dock-zone-buttons={zone} className="gap-2 text-[13px]">
-            <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
+          <ContextMenuSubTrigger data-dock-zone-buttons={zone} className="gap-2 text-ui">
+            <Icon aria-hidden="true" className="size-4 text-fg-muted" />
             {t(zone === "view" ? "activityBar.zoneSections" : "activityBar.zoneActions")}
           </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="min-w-56 border-border bg-popover p-1 text-foreground">
+          <ContextMenuSubContent className="min-w-56 border-line bg-surface-overlay p-1 text-fg">
             {items}
           </ContextMenuSubContent>
         </ContextMenuSub>
@@ -333,9 +338,9 @@ export function ActivityBar({
           indicatorPosition="right"
           checked={pinned}
           onCheckedChange={onPinnedChange}
-          className="gap-2 text-[13px]"
+          className="gap-2 text-ui"
         >
-          <Pin className="size-4 text-muted-foreground" />
+          <Pin className="size-4 text-fg-muted" />
           {t(side === "left" ? "dock.pinLeft" : "dock.pinRight")}
         </ContextMenuCheckboxItem>
         {zoneSubmenu("view")}
@@ -347,7 +352,7 @@ export function ActivityBar({
   /** A zone's own menu (a right click beside the buttons): the dock part of the button menus. */
   function zoneMenu() {
     return (
-      <ContextMenuContent className="min-w-64 w-auto border-border bg-popover p-1 text-foreground">
+      <ContextMenuContent className="min-w-64 w-auto border-line bg-surface-overlay p-1 text-fg">
         {dockMenuItems()}
       </ContextMenuContent>
     )
@@ -376,13 +381,13 @@ export function ActivityBar({
     const settingsTarget = settingsTargetForActivityButton(def.id)
     const settingsLabelKey = settingsLabelKeyForActivityButton(def.id)
     const element = (
-      <motion.button
-        type="button"
+      <MotionIconButton
+        variant={null}
+        size="icon-sm"
+        label={label}
         draggable={false}
         disabled={sync?.busy || (IS_SITE_DEMO && def.id === "settings")}
         aria-busy={sync ? sync.busy || sync.state === "running" : undefined}
-        title={label}
-        aria-label={label}
         data-tooltip-side={side === "left" ? "right" : "left"}
         data-sync-state={sync?.state}
         data-activity-button={def.id}
@@ -408,10 +413,13 @@ export function ActivityBar({
           if (def.id !== "presets" && !syncInactive) onActivate(def.id)
         }}
         className={cn(
-          "amby-activity-button relative flex size-8 items-center justify-center rounded-md border text-muted-foreground",
+          "amby-activity-button relative flex size-(--amby-dock-button-size) items-center justify-center rounded-md border text-fg-muted",
+          "border-transparent",
           isActive
-            ? "border-border/70 bg-[var(--note-surface)] text-foreground shadow-inner font-medium"
-            : "border-transparent hover:border-border/40 hover:bg-[var(--note-surface)] hover:text-foreground hover:shadow-xs",
+            ? def.kind === "view"
+              ? "text-fg font-medium"
+              : "bg-surface-hover text-fg font-medium"
+            : "hover:bg-surface-hover hover:text-fg",
         )}
         whileTap={{ scale: 0.88, y: 1 }}
         transition={motionTransitions.fast}
@@ -438,7 +446,7 @@ export function ActivityBar({
               "size-4",
               sync && "amby-sync-arrows",
               isActive &&
-                "fill-primary text-primary [fill-opacity:0.25] [&_path:not([d$=Z]):not([d$=z])]:fill-none",
+                "fill-accent text-accent [fill-opacity:0.25] [&_path:not([d$=Z]):not([d$=z])]:fill-none",
             )}
           />
         )}
@@ -449,18 +457,36 @@ export function ActivityBar({
             data-level={noticesSummary.level}
             aria-hidden="true"
             className={cn(
-              "absolute -right-1 -top-1 min-w-4 rounded-full border px-1 text-[10px] leading-[14px] font-semibold",
+              "absolute -right-1 -top-1 min-w-4 rounded-full border px-1 text-3xs leading-[14px] font-semibold",
               noticeBadgeClass(noticesSummary.level),
             )}
           >
             {noticesSummary.count}
           </span>
         )}
-      </motion.button>
+      </MotionIconButton>
     )
 
+    // The open section is a tab of its panel. One element per rail, shared between the buttons by
+    // `layoutId`, so it slides when the section changes. A dragged button leaves it behind.
+    const showTab = def.kind === "view" && isActive && !isDragging
     return (
       <div key={def.id} className="relative flex">
+        <TabPresence animated={!reducedMotion}>
+          {showTab && (
+            <motion.div
+              key="tab"
+              layoutId={`dock-tab-${side}`}
+              data-dock-tab={side}
+              aria-hidden="true"
+              className="amby-dock-tab"
+              initial={reducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={reducedMotion ? { duration: 0 } : motionTransitions.slow}
+            />
+          )}
+        </TabPresence>
         <ContextMenu>
           {def.id === "presets" ? (
             <DropdownMenu>
@@ -481,12 +507,12 @@ export function ActivityBar({
           ) : (
             <ContextMenuTrigger asChild>{element}</ContextMenuTrigger>
           )}
-          <ContextMenuContent className="min-w-64 w-auto border-border bg-popover p-1 text-foreground">
+          <ContextMenuContent className="min-w-64 w-auto border-line bg-surface-overlay p-1 text-fg">
             {sync && (
               <>
                 {syncInactive?.action && syncInactive.action !== "settings" && (
                   <ContextMenuItem
-                    className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-accent-foreground"
+                    className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                     disabled={sync.busy || sync.fixBusy}
                     onSelect={() => {
                       const action = syncInactive.action
@@ -494,29 +520,29 @@ export function ActivityBar({
                     }}
                   >
                     {React.createElement(SYNC_ACTION_ICONS[syncInactive.action], {
-                      className: "size-4 text-muted-foreground",
+                      className: "size-4 text-fg-muted",
                     })}
                     {t(`sync.inactive.action.${syncInactive.id}`)}
                   </ContextMenuItem>
                 )}
                 {syncInactive?.action !== "refresh" && (
                   <ContextMenuItem
-                    className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-accent-foreground"
+                    className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                     disabled={sync.busy}
                     onSelect={() => void sync.refresh()}
                   >
-                    <FolderSync className="size-4 text-muted-foreground" />
+                    <FolderSync className="size-4 text-fg-muted" />
                     {t("sync.inactive.refreshFiles")}
                   </ContextMenuItem>
                 )}
               </>
             )}
             <ContextMenuItem
-              className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-accent-foreground"
+              className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
               disabled={IS_SITE_DEMO}
               onSelect={() => onOpenSettings(settingsTarget)}
             >
-              <Settings2 className="size-4 text-muted-foreground" />
+              <Settings2 className="size-4 text-fg-muted" />
               {t(settingsLabelKey)}
             </ContextMenuItem>
             {(onMoveToOtherSide || (onSetButtonHidden && canHideButton(def.id))) && (
@@ -524,23 +550,23 @@ export function ActivityBar({
             )}
             {onMoveToOtherSide && (
               <ContextMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-accent-foreground"
+                className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                 onSelect={() => onMoveToOtherSide(def.id)}
               >
                 {side === "left" ? (
-                  <ArrowRight className="size-4 text-muted-foreground" />
+                  <ArrowRight className="size-4 text-fg-muted" />
                 ) : (
-                  <ArrowLeft className="size-4 text-muted-foreground" />
+                  <ArrowLeft className="size-4 text-fg-muted" />
                 )}
                 {side === "left" ? t("activityBar.moveRight") : t("activityBar.moveLeft")}
               </ContextMenuItem>
             )}
             {onSetButtonHidden && canHideButton(def.id) && (
               <ContextMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-accent-foreground"
+                className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                 onSelect={() => onSetButtonHidden(def.id, true)}
               >
-                <EyeOff className="size-4 text-muted-foreground" />
+                <EyeOff className="size-4 text-fg-muted" />
                 {t("activityBar.hideButton")}
               </ContextMenuItem>
             )}
@@ -556,7 +582,7 @@ export function ActivityBar({
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <motion.div
-          className="relative shrink-0"
+          className="relative z-10 shrink-0"
           initial={false}
           animate={{ width: isExpanded ? dockWidth : 4 }}
           transition={motionTransitions.panel}
@@ -571,8 +597,9 @@ export function ActivityBar({
         >
           <motion.div
             data-activity-bar={side}
+            data-glass-frame=""
             className={cn(
-              "absolute inset-y-0 flex flex-col bg-background",
+              "absolute inset-y-0 flex flex-col bg-surface",
               side === "left" ? "left-0" : "right-0",
             )}
             style={{ width: "var(--amby-dock-width)" }}
@@ -587,9 +614,16 @@ export function ActivityBar({
               <ContextMenuTrigger asChild>
                 <div
                   data-activity-zone="view"
-                  className="flex min-h-min flex-[2_1_0%] flex-col items-center gap-1.5 py-2"
+                  className="flex min-h-min flex-[2_1_0%] flex-col items-center"
                 >
-                  {viewButtons.map((button) => renderButton(button, "view"))}
+                  <div
+                    data-activity-zone-items=""
+                    data-dock-strip={viewButtons.length > 0 ? side : undefined}
+                    data-dock-strip-joined={isPanelOpen || undefined}
+                    className="amby-dock-strip flex flex-col items-center gap-1.5 py-2"
+                  >
+                    {viewButtons.map((button) => renderButton(button, "view"))}
+                  </div>
                 </div>
               </ContextMenuTrigger>
               {zoneMenu()}
@@ -609,7 +643,7 @@ export function ActivityBar({
           </motion.div>
         </motion.div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="min-w-64 w-auto border-border bg-popover p-1 text-foreground">
+      <ContextMenuContent className="min-w-64 w-auto border-line bg-surface-overlay p-1 text-fg">
         {dockMenuItems()}
       </ContextMenuContent>
     </ContextMenu>

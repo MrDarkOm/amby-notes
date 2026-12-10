@@ -174,7 +174,7 @@ export function ListView({
               role="listitem"
               data-reorder-id={row.noteId}
               className={cn(
-                "group/row relative col-span-full grid min-h-10 cursor-pointer grid-cols-subgrid items-center gap-x-3 rounded-lg px-2 py-1 text-left outline-none hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring",
+                "group/row relative col-span-full grid min-h-10 cursor-pointer grid-cols-subgrid items-center gap-x-3 rounded-lg px-2 py-1 text-left outline-hidden hover:bg-surface-hover/50 focus-visible:bg-surface-hover/50 focus-visible:ring-1 focus-visible:ring-focus",
                 index === dragFrom && "database-row-lifted",
               )}
               onOpen={() => onRowSelect?.(row)}
@@ -207,7 +207,7 @@ export function ListView({
                 <PageIcon noteId={row.noteId} className="size-4 self-center" />
                 <span className="truncate text-sm font-medium">{row.title}</span>
                 {row.categoryPath.length > 0 && (
-                  <span className="hidden min-w-0 shrink truncate text-xs text-muted-foreground sm:inline">
+                  <span className="hidden min-w-0 shrink truncate text-xs text-fg-muted sm:inline">
                     {row.categoryPath.join(" / ")}
                   </span>
                 )}
@@ -224,14 +224,16 @@ export function ListView({
           ))}
           {onCreateCard && !loading && (
             <div className="col-span-full flex items-center px-2 py-1.5">
-              <button
+              <Button
+                variant="toolbar"
+                size={null}
                 type="button"
-                className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                className="h-8 gap-1.5 px-2 text-xs hover:bg-surface-hover/50"
                 onClick={onCreateCard}
               >
                 <Plus className="size-3.5" />
                 <span>{t("databaseWorkspace.newPage")}</span>
-              </button>
+              </Button>
             </div>
           )}
           <div className="col-span-full">
@@ -251,16 +253,11 @@ function LayoutStatus({
 }: Pick<ListViewProps, "loading" | "error" | "onRetry">) {
   const { t } = useTranslation()
   if (loading) {
-    return (
-      <p className="py-4 text-center text-xs text-muted-foreground">{t("databaseTable.loading")}</p>
-    )
+    return <p className="py-4 text-center text-xs text-fg-muted">{t("databaseTable.loading")}</p>
   }
   if (!error) return null
   return (
-    <div
-      role="alert"
-      className="flex items-center justify-center gap-2 py-4 text-xs text-destructive"
-    >
+    <div role="alert" className="flex items-center justify-center gap-2 py-4 text-xs text-danger">
       <span>{error}</span>
       <Button variant="ghost" size="sm" onClick={onRetry}>
         {t("databaseTable.retry")}

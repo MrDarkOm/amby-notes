@@ -1,9 +1,51 @@
 import { describe, expect, it, vi } from "vitest"
 import { ModuleHost } from "./module-host"
+import * as devPluginSources from "./dev-plugin-sources"
 import type { PanelId } from "@/components/workspace/panel-registry"
 import type { ModuleDefinition } from "./sdk"
 
 describe("ModuleHost", () => {
+  it("loads a community checkout only while third-party plugins are enabled", async () => {
+    const host = new ModuleHost()
+    const definition: ModuleDefinition = {
+      manifest: {
+        formatVersion: 1,
+        id: "test.checkout",
+        name: "Local plugin",
+        version: "1.0.0",
+        publisher: "Test",
+        kind: "community",
+        minAppVersion: "0.1.5",
+        permissions: [],
+      },
+      activate: vi.fn(),
+      dispose: vi.fn(),
+    }
+    const source = vi.spyOn(devPluginSources, "loadDevPluginSource").mockResolvedValue({
+      definition,
+      styleSource: ".checkout {}",
+    })
+    try {
+      expect(await host.loadInstalledModule("test.checkout")).toBeNull()
+      expect(source).not.toHaveBeenCalled()
+
+      host.setThirdPartyPluginsEnabled(true)
+      await host.syncWithWorkspace(["test.checkout"], "/vault")
+      expect(source).toHaveBeenCalledWith("test.checkout", expect.any(Function))
+      expect(host.getModuleDefinition("test.checkout")).toBe(definition)
+      expect(host.isModuleActive("test.checkout")).toBe(true)
+
+      host.setThirdPartyPluginsEnabled(false)
+      expect(await host.loadInstalledModule("test.checkout")).toBeNull()
+      await host.syncWithWorkspace(["test.checkout"], "/vault")
+      expect(host.isModuleActive("test.checkout")).toBe(false)
+      expect(host.getModuleDefinition("test.checkout")).toBeUndefined()
+      expect(definition.dispose).toHaveBeenCalledOnce()
+    } finally {
+      source.mockRestore()
+    }
+  })
+
   it("manages module lifecycle (activate, deactivate, dispose)", async () => {
     const host = new ModuleHost()
 

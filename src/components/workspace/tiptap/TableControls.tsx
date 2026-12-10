@@ -1,5 +1,7 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
@@ -126,10 +128,9 @@ export function TableControls({ editor }: { editor: Editor }) {
   const append = (what: "row" | "column") => () =>
     apply((state, dispatch) => appendToTable(state, box.tablePos, what, dispatch))
 
-  const button =
-    "flex h-6 items-center gap-1 rounded px-1.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+  const button = "min-h-6 gap-1 rounded text-2xs text-fg-muted hover:bg-surface-hover hover:text-fg"
   const strip =
-    "fixed z-[40] flex items-center justify-center rounded border border-dashed border-border/80 bg-card/80 text-muted-foreground hover:border-primary hover:text-foreground"
+    "fixed z-sticky flex items-center justify-center rounded border border-dashed border-line/80 bg-surface-raised/80 text-fg-muted hover:border-accent hover:text-fg"
   // The buttons take no focus: the cursor stays in its cell.
   const keepFocus = (event: React.MouseEvent) => event.preventDefault()
   const above = box.top - TOOLBAR_HEIGHT - 6
@@ -140,7 +141,7 @@ export function TableControls({ editor }: { editor: Editor }) {
         role="toolbar"
         aria-label={t("tableControls.title")}
         data-table-controls="bar"
-        className="fixed z-[40] flex items-center gap-0.5 rounded-lg border border-border bg-popover px-1 shadow-md"
+        className="fixed z-sticky flex items-center gap-0.5 rounded-lg border border-line bg-surface-overlay px-1 shadow-2"
         style={{
           left: Math.max(8, box.left),
           top: above >= 8 ? above : box.bottom + EDGE + 10,
@@ -148,85 +149,112 @@ export function TableControls({ editor }: { editor: Editor }) {
         }}
         onMouseDown={keepFocus}
       >
-        <button
+        <IconButton
+          variant={null}
+          size="icon-xs"
           type="button"
           className={button}
-          title={t("tableControls.rowAbove")}
+          label={t("tableControls.rowAbove")}
           onClick={edit("rowBefore")}
         >
           <BetweenHorizontalStart className="size-3.5" />
-        </button>
-        <button
+        </IconButton>
+        <IconButton
+          variant={null}
+          size="icon-xs"
           type="button"
           className={button}
-          title={t("tableControls.rowBelow")}
+          label={t("tableControls.rowBelow")}
           onClick={edit("rowAfter")}
         >
           <BetweenHorizontalEnd className="size-3.5" />
-        </button>
-        <button
+        </IconButton>
+        <IconButton
+          variant={null}
+          size="icon-xs"
           type="button"
           className={button}
-          title={t("tableControls.columnLeft")}
+          label={t("tableControls.columnLeft")}
           onClick={edit("columnBefore")}
         >
           <BetweenVerticalStart className="size-3.5" />
-        </button>
-        <button
+        </IconButton>
+        <IconButton
+          variant={null}
+          size="icon-xs"
           type="button"
           className={button}
-          title={t("tableControls.columnRight")}
+          label={t("tableControls.columnRight")}
           onClick={edit("columnAfter")}
         >
           <BetweenVerticalEnd className="size-3.5" />
-        </button>
-        <span className="mx-0.5 h-4 w-px bg-border" />
+        </IconButton>
+        <span className="mx-0.5 h-4 w-px bg-line" />
         {ALIGNMENTS.map(({ to, label, icon: Icon }) => (
-          <button
+          <IconButton
+            variant={null}
+            size="icon-xs"
             key={to}
             type="button"
             data-table-align={to}
             aria-pressed={box.align === to}
-            className={cn(button, box.align === to && "bg-accent text-foreground")}
-            title={t(label)}
+            className={cn(button, box.align === to && "bg-surface-hover text-fg")}
+            label={t(label)}
             onClick={() => apply(alignColumn(to))}
           >
             <Icon className="size-3.5" />
-          </button>
+          </IconButton>
         ))}
-        <span className="mx-0.5 h-4 w-px bg-border" />
-        <button
+        <span className="mx-0.5 h-4 w-px bg-line" />
+        <Button
+          variant={null}
+          size={null}
           type="button"
-          className={button}
+          className={cn(
+            button,
+            "h-auto min-w-0 shrink text-left whitespace-normal px-1.5 font-normal",
+          )}
           title={t("tableControls.deleteRow")}
           onClick={edit("deleteRow")}
         >
           <Trash2 className="size-3" />
           {t("tableControls.row")}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant={null}
+          size={null}
           type="button"
-          className={button}
+          className={cn(
+            button,
+            "h-auto min-w-0 shrink text-left whitespace-normal px-1.5 font-normal",
+          )}
           title={t("tableControls.deleteColumn")}
           onClick={edit("deleteColumn")}
         >
           <Trash2 className="size-3" />
           {t("tableControls.column")}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant={null}
+          size={null}
           type="button"
-          className={button}
+          className={cn(
+            button,
+            "h-auto min-w-0 shrink text-left whitespace-normal px-1.5 font-normal",
+          )}
           title={t("tableControls.deleteTable")}
           onClick={edit("deleteTable")}
         >
           <Trash2 className="size-3" />
           {t("tableControls.table")}
-        </button>
+        </Button>
       </div>
       <button
         type="button"
         data-table-controls="add-row"
-        className={strip}
+        className={
+          /* This strip is the table's column-width hit target for appending a row. */ strip
+        }
         style={{ left: box.left, top: box.bottom + 3, width: box.right - box.left, height: EDGE }}
         title={t("tableControls.addRow")}
         onMouseDown={keepFocus}
@@ -237,7 +265,9 @@ export function TableControls({ editor }: { editor: Editor }) {
       <button
         type="button"
         data-table-controls="add-column"
-        className={strip}
+        className={
+          /* This strip is the table's row-height hit target for appending a column. */ strip
+        }
         style={{ left: box.right + 3, top: box.top, width: EDGE, height: box.bottom - box.top }}
         title={t("tableControls.addColumn")}
         onMouseDown={keepFocus}

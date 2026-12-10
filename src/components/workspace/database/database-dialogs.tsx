@@ -85,7 +85,7 @@ export function DatabaseViewDialog({
           }}
         />
         {(mode === "create" || mode === "edit") && (
-          <div className="space-y-1 text-xs text-muted-foreground">
+          <div className="space-y-1 text-xs text-fg-muted">
             <span>{t("databaseWorkspace.viewLayout")}</span>
             <AmbySelect
               value={viewLayout}
@@ -239,7 +239,7 @@ export function DatabasePropertyDialog({
           aria-label={t("databaseWorkspace.propertyName")}
           onChange={(event) => onPropertyNameChange(event.target.value)}
         />
-        <label className="space-y-1 text-xs text-muted-foreground">
+        <label className="space-y-1 text-xs text-fg-muted">
           <span>{t("databaseWorkspace.propertyType")}</span>
           <AmbySelect
             value={propertyType}
@@ -252,7 +252,7 @@ export function DatabasePropertyDialog({
           />
         </label>
         {propertyType === "formula" && (
-          <label className="space-y-1 text-xs text-muted-foreground">
+          <label className="space-y-1 text-xs text-fg-muted">
             <span>{t("databaseWorkspace.formulaExpression")}</span>
             <Input
               value={formulaExpression}
@@ -273,7 +273,7 @@ export function DatabasePropertyDialog({
         )}
         {propertyType === "relation" && (
           <div className="space-y-3 pt-1">
-            <label className="space-y-1 text-xs text-muted-foreground block">
+            <label className="space-y-1 text-xs text-fg-muted block">
               <span>{t("databaseWorkspace.relationTarget")}</span>
               <AmbySelect
                 value={relationTargetDatabaseId}
@@ -296,67 +296,75 @@ export function DatabasePropertyDialog({
 
             {/* Limit */}
             <div className="space-y-1.5">
-              <span className="text-xs text-muted-foreground block">
+              <span className="text-xs text-fg-muted block">
                 {t("databaseWorkspace.relationLimit")}
               </span>
               <div className="grid grid-cols-2 gap-2">
-                <button
+                <Button
+                  variant={null}
+                  size={null}
                   type="button"
-                  className={`flex items-center justify-center rounded-md border px-3 py-1.5 text-xs ${
+                  className={`h-auto min-w-0 shrink border px-3 py-1.5 text-left text-xs font-normal whitespace-normal ${
                     relationMaxItems === null
-                      ? "border-primary bg-primary/10 text-primary font-semibold"
-                      : "border-input bg-background text-muted-foreground hover:bg-accent/50"
+                      ? "border-accent bg-accent/10 text-accent font-semibold"
+                      : "border-line-strong bg-surface text-fg-muted hover:bg-surface-hover/50"
                   }`}
                   onClick={() => onRelationMaxItemsChange(null)}
                 >
                   {t("databaseWorkspace.relationLimitNoLimit")}
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant={null}
+                  size={null}
                   type="button"
-                  className={`flex items-center justify-center rounded-md border px-3 py-1.5 text-xs ${
+                  className={`h-auto min-w-0 shrink border px-3 py-1.5 text-left text-xs font-normal whitespace-normal ${
                     relationMaxItems === 1
-                      ? "border-primary bg-primary/10 text-primary font-semibold"
-                      : "border-input bg-background text-muted-foreground hover:bg-accent/50"
+                      ? "border-accent bg-accent/10 text-accent font-semibold"
+                      : "border-line-strong bg-surface text-fg-muted hover:bg-surface-hover/50"
                   }`}
                   onClick={() => onRelationMaxItemsChange(1)}
                 >
                   {t("databaseWorkspace.relationLimitSingle")}
-                </button>
+                </Button>
               </div>
             </div>
 
             {/* Two-way relation */}
             {relationTargetDatabaseId === currentDatabaseId ? (
-              <div className="space-y-2 rounded-lg border border-border/80 bg-muted/20 p-2.5">
-                <span className="text-xs font-medium text-foreground block">
+              <div className="space-y-2 rounded-lg border border-line/80 bg-surface-sunken/20 p-2.5">
+                <span className="text-xs font-medium text-fg block">
                   {t("databaseWorkspace.relationSelfDirection")}
                 </span>
                 <div className="grid grid-cols-2 gap-2">
-                  <button
+                  <Button
+                    variant={null}
+                    size={null}
                     type="button"
-                    className={`rounded-md border p-2 text-left text-xs ${
+                    className={`h-auto min-w-0 shrink justify-start border p-2 text-left text-xs font-normal whitespace-normal ${
                       relationSelfDual
-                        ? "border-primary bg-primary/10 text-primary font-semibold"
-                        : "border-input bg-background text-muted-foreground hover:bg-accent/50"
+                        ? "border-accent bg-accent/10 text-accent font-semibold"
+                        : "border-line-strong bg-surface text-fg-muted hover:bg-surface-hover/50"
                     }`}
                     onClick={() => onRelationSelfDualChange(true)}
                   >
                     <div>{t("databaseWorkspace.relationSelfDual")}</div>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant={null}
+                    size={null}
                     type="button"
-                    className={`rounded-md border p-2 text-left text-xs ${
+                    className={`h-auto min-w-0 shrink justify-start border p-2 text-left text-xs font-normal whitespace-normal ${
                       !relationSelfDual
-                        ? "border-primary bg-primary/10 text-primary font-semibold"
-                        : "border-input bg-background text-muted-foreground hover:bg-accent/50"
+                        ? "border-accent bg-accent/10 text-accent font-semibold"
+                        : "border-line-strong bg-surface text-fg-muted hover:bg-surface-hover/50"
                     }`}
                     onClick={() => onRelationSelfDualChange(false)}
                   >
                     <div>{t("databaseWorkspace.relationSelfSingle")}</div>
-                  </button>
+                  </Button>
                 </div>
                 {relationSelfDual && (
-                  <label className="space-y-1 text-xs text-muted-foreground block pt-1">
+                  <label className="space-y-1 text-xs text-fg-muted block pt-1">
                     <span>{t("databaseWorkspace.relationTwoWayTargetName")}</span>
                     <Input
                       value={relationInversePropertyName}
@@ -367,15 +375,15 @@ export function DatabasePropertyDialog({
                 )}
               </div>
             ) : (
-              <div className="space-y-2 rounded-lg border border-border/80 bg-muted/20 p-2.5">
+              <div className="space-y-2 rounded-lg border border-line/80 bg-surface-sunken/20 p-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-foreground">
+                  <span className="text-xs font-medium text-fg">
                     {t("databaseWorkspace.relationTwoWay")}
                   </span>
                   <Switch checked={relationTwoWay} onCheckedChange={onRelationTwoWayChange} />
                 </div>
                 {relationTwoWay && (
-                  <label className="space-y-1 text-xs text-muted-foreground block pt-1">
+                  <label className="space-y-1 text-xs text-fg-muted block pt-1">
                     <span>{t("databaseWorkspace.relationTwoWayTargetName")}</span>
                     <Input
                       value={relationInversePropertyName}

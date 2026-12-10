@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { Check, Pencil, Trash2, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -91,18 +92,16 @@ export function ChatList({
           ariaLabel={t("ai.searchChats")}
         />
       )}
-      <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
+      <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">
         <div className="space-y-3 px-3 pb-3">
           {error && <NoticeLine role="alert" text={t("ai.chatSaveFailed")} />}
-          {filtered.length === 0 && (
-            <p className="text-xs text-muted-foreground">{t("ai.noChats")}</p>
-          )}
+          {filtered.length === 0 && <p className="text-xs text-fg-muted">{t("ai.noChats")}</p>}
           {(["today", "yesterday", "earlier"] as const).map((section) => {
             const rows = filtered.filter((entry) => group(entry) === section)
             if (!rows.length) return null
             return (
               <section key={section}>
-                <h3 className="mb-1 px-1 text-xs font-medium text-muted-foreground">
+                <h3 className="mb-1 px-1 text-xs font-medium text-fg-muted">
                   {t(`ai.${section}`)}
                 </h3>
                 {rows.map((entry) => (
@@ -111,8 +110,8 @@ export function ChatList({
                     data-chat-row
                     aria-current={entry.id === currentId ? "true" : undefined}
                     className={cn(
-                      "group/row relative flex items-center gap-1 rounded-lg px-1 hover:bg-accent",
-                      entry.id === currentId && "bg-accent/60",
+                      "group/row relative flex items-center gap-1 rounded-lg px-1 hover:bg-surface-hover",
+                      entry.id === currentId && "bg-surface-hover/60",
                     )}
                   >
                     {editing === entry.id ? (
@@ -125,30 +124,36 @@ export function ChatList({
                             if (isEnterKey(event)) void rename(entry)
                             if (event.key === "Escape") setEditing(null)
                           }}
-                          className="min-w-0 flex-1 rounded border border-border bg-card px-1 text-sm"
+                          className="min-w-0 flex-1 rounded border border-line bg-surface-raised px-1 text-sm"
                         />
-                        <button
+                        <IconButton
+                          variant={null}
+                          size="icon-xs"
+                          className="size-4"
                           type="button"
-                          title={t("ai.saveName")}
-                          aria-label={t("ai.saveName")}
+                          label={t("ai.saveName")}
                           onClick={() => void rename(entry)}
                         >
                           <Check className="size-4" />
-                        </button>
-                        <button
+                        </IconButton>
+                        <IconButton
+                          variant={null}
+                          size="icon-xs"
+                          className="size-4"
                           type="button"
-                          title={t("ai.cancelRename")}
-                          aria-label={t("ai.cancelRename")}
+                          label={t("ai.cancelRename")}
                           onClick={() => setEditing(null)}
                         >
                           <X className="size-4" />
-                        </button>
+                        </IconButton>
                       </>
                     ) : (
                       <>
                         <button
                           type="button"
-                          className="flex min-w-0 flex-1 items-center gap-2 p-1.5 text-left text-sm"
+                          className={
+                            /* The full chat row is the hit area for its name and status. */ "flex min-w-0 flex-1 items-center gap-2 p-1.5 text-left text-sm"
+                          }
                           onClick={() => {
                             void open(entry.id).then(onOpen)
                           }}
@@ -161,7 +166,7 @@ export function ChatList({
                                   : "ai.unnamedChat",
                               )}
                             {entry.status !== "ready" && (
-                              <span className="ml-1 text-[10px] text-muted-foreground">
+                              <span className="ml-1 text-3xs text-fg-muted">
                                 {t(
                                   entry.status === "corrupt"
                                     ? "ai.chatUnavailable"
@@ -170,34 +175,36 @@ export function ChatList({
                               </span>
                             )}
                           </ChatTitle>
-                          <span className="shrink-0 text-[11px] text-muted-foreground">
+                          <span className="shrink-0 text-2xs text-fg-muted">
                             {stamp(entry, i18n.language)}
                           </span>
                         </button>
-                        <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-r-lg bg-accent pl-1 opacity-0 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100">
+                        <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center gap-0.5 rounded-r-lg bg-surface-hover pl-1 opacity-0 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100">
                           {entry.status === "ready" && (
-                            <button
+                            <IconButton
+                              variant={null}
+                              size="icon-compact"
                               type="button"
-                              title={t("ai.renameChat")}
-                              aria-label={t("ai.renameChat")}
+                              label={t("ai.renameChat")}
                               onClick={() => {
                                 setEditing(entry.id)
                                 setTitle(entry.title ?? "")
                               }}
-                              className="flex size-7 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+                              className="rounded"
                             >
                               <Pencil className="size-3.5" />
-                            </button>
+                            </IconButton>
                           )}
-                          <button
+                          <IconButton
+                            variant={null}
+                            size="icon-compact"
                             type="button"
-                            title={t("ai.deleteChat")}
-                            aria-label={t("ai.deleteChat")}
+                            label={t("ai.deleteChat")}
                             onClick={() => void remove(entry.id)}
-                            className="flex size-7 items-center justify-center rounded text-muted-foreground hover:text-destructive"
+                            className="rounded text-fg-muted hover:text-danger"
                           >
                             <Trash2 className="size-3.5" />
-                          </button>
+                          </IconButton>
                         </div>
                       </>
                     )}

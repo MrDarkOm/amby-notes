@@ -1,0 +1,32 @@
+/* Snapshot readers use the note's Read typography without an editing canvas. */
+.amby-snapshot-pane {
+  background: var(--color-editor-bg);
+}
+.amby-snapshot-read {
+  min-height: 100%;
+  border-radius: 0;
+  background: var(--color-editor-bg);
+  padding: 1rem;
+}
+.amby-snapshot-read .ProseMirror {
+  min-height: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  caret-color: transparent;
+}
+.amby-snapshot-read .ProseMirror > :first-child {
+  margin-top: 0;
+}
+.amby-snapshot-read .ProseMirror > :last-child {
+  margin-bottom: 0;
+}
+.amby-snapshot-image {
+  display: inline-block;
+  max-width: 100%;
+}
+.amby-snapshot-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}

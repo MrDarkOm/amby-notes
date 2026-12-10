@@ -1,3 +1,5 @@
+import { Badge } from "@/components/ui/primitives"
+import { Button } from "@/components/ui/button"
 import type { ComponentType, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -46,11 +48,9 @@ export function ModuleSettingsIcon({ id, className }: { id: string; className?: 
 
 export function ModuleMessage({ title, description }: { title: string; description: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-border px-5 py-8 text-center">
-      <p className="text-[13px] font-medium text-foreground">{title}</p>
-      <p className="mx-auto mt-1 max-w-md text-[11px] leading-5 text-muted-foreground">
-        {description}
-      </p>
+    <div className="rounded-lg border border-dashed border-line px-5 py-8 text-center">
+      <p className="text-ui font-medium text-fg">{title}</p>
+      <p className="mx-auto mt-1 max-w-md text-2xs leading-5 text-fg-muted">{description}</p>
     </div>
   )
 }
@@ -66,12 +66,12 @@ export function ModuleSettingsLayout({
 }) {
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[220px_minmax(0,1fr)]">
-      <aside className="overflow-y-auto border-b border-border p-2 lg:border-b-0 lg:border-r">
+      <aside className="overflow-y-auto border-b border-line p-2 lg:border-b-0 lg:border-r">
         {controls}
         {list}
       </aside>
       <section className="flex min-h-0 min-w-0 flex-col">
-        <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block">
+        <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">
           <div className="px-4 pb-6 pt-4 sm:px-5">{details}</div>
         </ScrollArea>
       </section>
@@ -91,6 +91,7 @@ export function ModuleSettingsList({
   itemLabel,
   itemBadge,
   itemDisabled,
+  itemToggleHidden,
 }: {
   entries: ModuleDef[]
   activeModules: string[]
@@ -107,6 +108,7 @@ export function ModuleSettingsList({
   itemBadge?: (module: ModuleDef) => string | null
   /** Optional per-item switch disable predicate (e.g. when third-party plugins are globally off). */
   itemDisabled?: (module: ModuleDef) => boolean
+  itemToggleHidden?: (module: ModuleDef) => boolean
 }) {
   const { t } = useTranslation()
   const enabled = new Set(activeModules.map(toShortModuleId))
@@ -126,30 +128,23 @@ export function ModuleSettingsList({
             key={module.id}
             className={cn(
               "flex items-center gap-1 rounded-md",
-              selectedId === module.id ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
+              selectedId === module.id ? "bg-surface-hover text-fg" : "hover:bg-surface-hover/50",
             )}
           >
-            <button
+            <Button
+              variant={null}
+              size={null}
               type="button"
               onClick={() => onSelectedChange(module.id)}
-              className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
+              className="min-w-0 flex-1 shrink justify-start px-2 py-2 text-left text-sm/[inherit] font-normal"
             >
-              <ModuleSettingsIcon
-                id={module.id}
-                className="size-4 shrink-0 text-muted-foreground"
-              />
-              <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{label}</span>
-              {badge && (
-                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                  {badge}
-                </span>
-              )}
-            </button>
+              <ModuleSettingsIcon id={module.id} className="size-4 shrink-0 text-fg-muted" />
+              <span className="min-w-0 flex-1 truncate text-ui text-fg">{label}</span>
+              {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
+            </Button>
             {status ? (
-              <span className="mr-2 shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                {status}
-              </span>
-            ) : (
+              <Badge className="mr-2 shrink-0 rounded px-1.5 text-2xs font-normal">{status}</Badge>
+            ) : !itemToggleHidden?.(module) ? (
               <Switch
                 className="mr-2"
                 checked={isEnabled}
@@ -157,7 +152,7 @@ export function ModuleSettingsList({
                 onCheckedChange={(next) => onToggle(module, next)}
                 aria-label={label}
               />
-            )}
+            ) : null}
           </div>
         )
       })}

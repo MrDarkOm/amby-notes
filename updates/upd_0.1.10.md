@@ -1,6 +1,6 @@
-# Amby 0.1.10 — December 7, 2026
+# Amby 0.1.10 — December 10, 2026
 
-Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface languages. It also brings a ready-to-use Task board and expands what people and agents can do from the command line.
+Amby 0.1.10 adds a first-launch wizard, a Plugin Store, 11 interface languages and a refreshed look with a theme editor and glass styles. It also brings a ready-to-use Task board and expands what people and agents can do from the command line.
 
 ## ✨ Highlights
 
@@ -8,9 +8,11 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 - **Install plugins from Settings.** Download the signed Creative Workshop from the Plugin Store, or add community plugins from a ZIP, package file or GitHub. Community installs require a security confirmation, and the global switch starts off.
 - **11 more interface languages.** Choose one in the welcome wizard or in Settings → Appearance.
 - **A friendlier command line.** Get help in English or Russian, use shell completion, and read, edit or restore notes from the terminal.
-- **A ready-to-use Task board.** Start with statuses, assignees, labels, dependencies, board and table views, and a task template. Agents can use names and claim tasks with a guarded change.
+- **A refreshed look.** Calmer colours, rounded panel highlights, a dock tab joined to its panel, a theme editor and optional glass styles in Settings → Appearance.
 
 > **Important for Creative Workshop users.** The Creative Workshop now downloads separately in packaged builds. If you previously enabled the Workshop and need the package, look for “Needs download” and select **Download** in Settings → Plugins. Your Workshop files stay in the vault.
+>
+> **Important for custom themes.** Installed themes move to a new theme format once, and your settings are backed up first. Amby 0.1.9 can still read the original theme library, and theme files from older versions still import.
 >
 > **Important for MCP clients.** Creating a database row now applies the default template and rejects an existing title unless you explicitly allow duplicates.
 
@@ -30,15 +32,21 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 - **Workshop actions.** Presets that need the Workshop, including Writer, offer a download. Workshop pages can also offer Install or Enable when the plugin is unavailable.
 - **Workshop files.** With the plugin inactive, its folders and notes open as ordinary vault content. Its panels, tree icons and editor mentions return when the plugin is enabled.
 - **Community plugins.** “Add your own plugin” accepts Amby ZIP and package files or GitHub repositories. GitHub installs can check for updates, and installed community plugins are marked “Third-party.”
+- **Community section in the store.** Browse, install and update community plugins from the registry in Settings → Plugins, with the same security confirmation and switch as manual installs.
 - **Third-party plugins switch.** Turn the switch off to stop all community plugins while keeping them installed.
 - **Safe mode.** The app skips plugins in safe mode. A plugin that fails to load or activate shows a warning, and Amby remains usable.
 
 ## 🪶 Creative Workshop
 
-- **Choose where the lists live.** The feather button switches between files and the Workshop in the file panel by default. In Workshop settings, you can give the lists their own “Workshop tree” dock button.
-- **Workshop navigation.** The “Workshop” dock button opens the main Workshop page. Links to the Workshop tree open it in your chosen panel. Saved layouts move the old Workshop panel to that location when reopened.
+- **Open the Workshop from the dock.** The Workshop has its own dock button and panel. The file panel no longer swaps its tree for the Workshop, and a saved layout that showed it there opens the file tree.
+- **Workshop panel header.** The panel has the same top as the other side panels: the title, a search field that filters every Workshop list, and the create, open and settings buttons.
 - **Complete Workshop styling.** The plugin ships the styles its views use, so story lists, notes boards and galleries keep their grid layout.
 - **Workshop search.** The lists, story headers and search results use tree rows. In the file panel, the same search covers files and the Workshop.
+
+## ✏️ Editor
+
+- **Insert the date.** Type `/` and choose Date to insert today’s date as `YYYY-MM-DD`.
+- **Highlight text.** Write `==text==`, use the formatting toolbar or press `Mod+Shift+H`. Highlights are saved as `==text==`, as in other Markdown apps.
 
 ## 🌍 Languages
 
@@ -67,10 +75,15 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 
 - **Database rows and views.** `amby db` lists, shows, filters and sorts rows, creates rows, databases and views, sets and links values with guards, deletes rows to the trash and reads long text from a file. Every change supports `--dry-run`.
 - **Database structure.** Add fields, options and relations, or rename databases and fields. Unsupported option names still trigger a message, with instructions when the field has no options yet.
+- **Rows with starting text.** `amby db new --file` and the MCP row tool’s `description` create a row with its Markdown text; a dry run shows the text.
 - **Agent instructions.** Use “Copy instructions for an agent” to get commands tailored to the database.
 - **Short keys.** Give rows a short identifier in a text field named `Key` or `Ключ` and use it in commands. Duplicate keys are reported as ambiguous.
 - **Clearer errors.** Invalid row titles name the unsupported filename characters, and guarded edits explain when a cell has already changed.
 - **Archive paths and titles.** Archive and restore report the real archive path, and relations to archived tasks show their titles.
+
+- **Absolute paths.** Commands accept absolute paths to files and folders inside the selected vault.
+- **Section edits.** Replacing or appending section text keeps one blank line before the next heading and uses the note’s line endings.
+- **Russian task boards.** Task boards created from a Russian command line get Russian labels and templates.
 
 ### Modules and Workshop
 
@@ -96,9 +109,22 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 - **Select and Status.** Sorting by Select or Status follows the order of the options, option names match in any case, and a wrong option is refused with the list of valid ones.
 - **Cell values.** A value a property cannot read is no longer mistaken for an empty cell, and a new row keeps every value it was given.
 - **Pasted numbers.** Number cells accept pasted digit groups such as `1 000` and `1,000.5`.
+- **Formulas.** A formula that names a field shared by several fields with the same name shows an error instead of picking one of them.
+- **Fresh views.** A view refreshes with the current manual row order when changes arrive while it is loading.
+- **Readable filenames.** Long row titles produce filenames without trailing spaces or periods. Numbered duplicates keep their full titles.
 - **Ungrouped boards.** A board without a Status or Select property shows its setup hint above the board.
 
 ## 🗂 Interface
+
+### Look and feel
+
+- **One frame for the workspace.** The left panel, editor and right panel share one colour inside a frame, with lighter surfaces for cards and floating controls.
+- **Dock tabs.** The open dock section is a tab joined to its panel, and the tab slides between sections. The active header tab slides between tabs the same way.
+- **Panel details.** Tree rows and section headings have rounded highlights, panel buttons match in size and colour, hover colours are the same everywhere, and the tab close button is easier to hit.
+- **Shared controls.** Buttons, menus, fields and text sizes match across settings, panels, dialogs, databases, AI chat and the editor. Long button labels wrap in narrow panels and dialogs.
+- **Menus by keyboard.** Wiki-link actions, AI attachments and the AI approval mode can be used with the arrow keys.
+- **Dialog titles.** Titles keep clear of the close button.
+- **Faster start.** Amby loads the emoji picker, embedded database views and sync comparisons when you first use them, so less code loads at startup. Reopening a vault no longer shows a temporary panel and loading message.
 
 ### File panel and tabs
 
@@ -122,6 +148,9 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 ## 🎨 Appearance and settings
 
 - **Accents in notes.** Links, inline code and tags follow your accent choice with readable contrast in light and dark themes. Rose is the default for new settings, and saved accents carry over.
+- **Theme editor.** In Settings → Appearance, edit a theme’s colours, fonts, corners and plugin styles with a live preview, or duplicate a built-in theme to change it.
+- **Glass styles.** Turn on Glass in Settings → Appearance and choose Liquid glass, Frosted or Clear. Menus, dialogs, popovers, tooltips and notices become translucent, and macOS and Windows get a frosted window frame.
+- **Primary colours.** The theme editor offers 18 primary colours and keeps detailed overrides from existing themes.
 - **System theme mode.** Catppuccin and Material Gruvbox can follow the system’s light and dark appearance, including during first launch.
 - **System context menu.** The Debug switch exposes the system menu where Amby has no menu of its own. It starts off and applies to all windows immediately.
 - **Start over.** Settings → About can reset local app settings and integrations, with options for sync sign-out, AI connections and pre-sync backups. Vaults and installed plugins are preserved.
@@ -138,6 +167,8 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 - **Windows display.** Sharper rendering on high-DPI screens, and the settings window comes back in front when Amby is restored.
 - **Plugin Store downloads.** Installing the Creative Workshop from the store works in packaged builds, including the 0.1.10 betas, and a missing release no longer shows as a version mismatch.
 - **Tabs.** The active tab joins the page below it without a visible seam.
+- **Windows Recycle Bin.** Before deleting to the Recycle Bin, Amby checks that the item fits in an enabled Recycle Bin on a local drive, including OneDrive files.
+- **Settings backups.** A backup of a damaged settings file is saved to the vault it was read from, even if you switch vaults meanwhile.
 - **Long menus scroll.** Drop-down lists such as the interface language list scroll inside compact windows, so every option can be reached.
 
 ## 🔒 Security
@@ -149,4 +180,8 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store and 11 interface language
 - **Plugin API.** `@amby/plugin-api` v1 includes testing helpers and a community starter. Plugins can ship scoped CSS, register their own translations, and build Tailwind utilities against the shared Amby theme preset.
 - **Plugin repositories.** The Creative Workshop builds and releases independently in `AmbyNotes-CreativeWorkshop`. `AmbyNotes-Plugins` hosts the registry, and the store selects releases compatible with the app and API.
 - **CLI and MCP contracts.** JSON stays at schema version 1. MCP accepts names for database operations and supports creating Task boards and views. Property writes save history when history is enabled. Text and section edits always save a version.
+- **Design system.** Styles moved to Tailwind CSS 4.3 with semantic design tokens, a token registry and theme format 2. Plugins can declare light and dark tokens that themes override, their Tailwind utilities are scoped to their views, and the plugin UI kit gained `PanelHeader`, `PanelSearch`, menus, statuses and form controls.
+- **Plugin development.** Development builds can load several plugin checkouts from source and reload unpacked plugin folders as they build.
+- **Sync server.** The server accepts any casing of the `Bearer` scheme. The sync protocol documentation covers commit limits and registration.
+- **Dependencies.** Updated `i18next` 27, `react-i18next` 18, `motion` 15, `@xyflow/react` 13, `specta` rc.28 and `tauri-specta` rc.29; the sync test client uses `ureq` 3.
 - **CI and documentation.** Updated GitHub Actions, restored sync dependency auditing, expanded tool parity and tree coverage, and refreshed the English release notes archive.

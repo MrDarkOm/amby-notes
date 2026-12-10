@@ -43,15 +43,15 @@ export function DatabaseKindList({ value, onChange }: DatabaseKindListProps) {
                 move(index, -1)
               }
             }}
-            className={cn(
-              "flex min-w-0 flex-col gap-0.5 rounded-lg border p-3 text-left hover:border-primary/40 hover:bg-accent/30",
-              checked ? "border-primary bg-accent/30" : "border-border",
-            )}
+            className={
+              /* The radio card is the hit area for both the kind and its description. */ cn(
+                "flex min-w-0 flex-col gap-0.5 rounded-lg border p-3 text-left hover:border-accent/40 hover:bg-surface-hover/30",
+                checked ? "border-accent bg-surface-hover/30" : "border-line",
+              )
+            }
           >
             <span className="truncate text-sm font-medium">{t(entry.titleKey)}</span>
-            <span className="truncate text-xs text-muted-foreground">
-              {t(entry.descriptionKey)}
-            </span>
+            <span className="truncate text-xs text-fg-muted">{t(entry.descriptionKey)}</span>
           </button>
         )
       })}

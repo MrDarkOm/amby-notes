@@ -1,9 +1,12 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { Eye, EyeOff } from "lucide-react"
 import { Reorder } from "motion/react"
 import { useTranslation } from "react-i18next"
+import { userColorStyle } from "@/themes/user-color-style"
 import type { DatabasePropertySummary } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 import {
@@ -129,24 +132,24 @@ export function GroupSettingsPage({
       />
 
       {groups.length > 0 && (
-        <section className="mt-1.5 border-t border-border/60 pt-2">
+        <section className="mt-1.5 border-t border-line/60 pt-2">
           <div className="flex items-center justify-between px-2.5 pb-1.5 text-xs">
-            <span className="font-medium text-muted-foreground">
-              {t("databaseWorkspace.groupsList")}
-            </span>
-            <button
+            <span className="font-medium text-fg-muted">{t("databaseWorkspace.groupsList")}</span>
+            <Button
+              variant="link"
+              size={null}
               type="button"
-              className="text-primary hover:underline disabled:opacity-50"
+              className="text-xs/[inherit] font-normal"
               disabled={disabled}
               onClick={() => onHiddenChange(allHidden ? [] : groups.map((lane) => lane.key))}
             >
               {allHidden
                 ? t("databaseWorkspace.showAllProperties")
                 : t("databaseWorkspace.hideAllProperties")}
-            </button>
+            </Button>
           </div>
           {!manual && (
-            <p className="px-2.5 pb-1.5 text-xs leading-snug text-muted-foreground">
+            <p className="px-2.5 pb-1.5 text-xs leading-snug text-fg-muted">
               {t("databaseWorkspace.groupOrderManualHint")}
             </p>
           )}
@@ -160,36 +163,32 @@ export function GroupSettingsPage({
                   disabled={disabled || !manual}
                   onMove={(offset) => move(index, offset)}
                   onDropped={() => onOrderChange(draft.map((entry) => entry.key))}
-                  className="min-h-8 gap-1.5 rounded-lg px-1 hover:bg-accent"
+                  className="min-h-8 gap-1.5 rounded-lg px-1 hover:bg-surface-hover"
                 >
                   <span
                     className={cn(
-                      "min-w-0 flex-1 truncate rounded-md px-2 py-0.5 text-[13px]",
+                      "min-w-0 flex-1 truncate rounded-md px-2 py-0.5 text-ui",
                       isHidden && "opacity-50",
                     )}
                     style={
                       lane.color
-                        ? {
+                        ? userColorStyle({
                             backgroundColor: `color-mix(in srgb, ${lane.color} 22%, transparent)`,
-                          }
+                          })
                         : undefined
                     }
                   >
                     {labelOf(lane)}
                   </span>
-                  <button
-                    type="button"
+                  <IconButton
+                    label={`${isHidden ? t("databaseWorkspace.showGroup") : t("databaseWorkspace.hideGroup")}: ${labelOf(lane)}`}
                     disabled={disabled}
                     aria-pressed={!isHidden}
-                    aria-label={`${isHidden ? t("databaseWorkspace.showGroup") : t("databaseWorkspace.hideGroup")}: ${labelOf(lane)}`}
-                    title={
-                      isHidden ? t("databaseWorkspace.showGroup") : t("databaseWorkspace.hideGroup")
-                    }
-                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                    className="hover:bg-transparent active:bg-transparent focus-visible:ring-focus"
                     onClick={() => toggle(lane.key)}
                   >
                     {isHidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
+                  </IconButton>
                 </ReorderableRow>
               )
             })}

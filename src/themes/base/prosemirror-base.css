@@ -53,6 +53,7 @@ img.ProseMirror-separator {
   position: absolute;
   top: -2px;
   width: 20px;
+  /* Match the upstream Tiptap gap cursor. */
   border-top: 1px solid black;
 }
 

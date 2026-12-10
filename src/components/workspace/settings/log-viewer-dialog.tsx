@@ -89,7 +89,9 @@ function EventRow({ entry, repeat }: { entry: LogEntry; repeat?: number }) {
   return (
     <div className={cn("amby-debug-event", `is-${entry.level}`)}>
       <button
-        className="amby-debug-event-head"
+        className={
+          /* The event row combines the disclosure hit area with its time, level, and source. */ "amby-debug-event-head"
+        }
         type="button"
         onClick={() => setExpanded((value) => !value)}
         aria-expanded={expanded}
@@ -309,7 +311,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                 <Bug className="size-3.5" />
                 {t("settings.debug.logs")}
                 {errorCount > 0 && (
-                  <span className="ml-1 rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">
+                  <span className="ml-1 rounded-full bg-danger/15 px-1.5 py-0.5 text-3xs font-semibold text-danger">
                     {errorCount}
                   </span>
                 )}
@@ -321,7 +323,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                 <FileClock className="size-3.5" />
                 {t("settings.debug.report")}
                 {store.recording && !store.recording.endedAt && (
-                  <span className="ml-1 size-2 rounded-full bg-purple-500" />
+                  <span className="ml-1 size-2 rounded-full bg-accent" />
                 )}
               </span>
               <small>{t("settings.debug.reportPurpose")}</small>
@@ -341,9 +343,9 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
             >
               <div className="flex items-center gap-3">
                 {errorCount > 0 ? (
-                  <CircleAlert className="size-5 shrink-0 text-destructive" />
+                  <CircleAlert className="size-5 shrink-0 text-danger" />
                 ) : (
-                  <CheckCircle2 className="size-5 shrink-0 text-emerald-500" />
+                  <CheckCircle2 className="size-5 shrink-0 text-success-fg" />
                 )}
                 <div>
                   <h3 className="text-sm font-semibold">
@@ -351,7 +353,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                       ? t("settings.debug.dashboardErrors", { count: errorCount })
                       : t("settings.debug.dashboardHealthy")}
                   </h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <p className="mt-0.5 text-xs text-fg-muted">
                     {store.health
                       ? t("settings.debug.overviewWorkspace", {
                           open: store.health.documents.open,
@@ -392,16 +394,16 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
             <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
               <div className="amby-debug-action-card">
                 <div className="flex items-start gap-3">
-                  <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
+                  <div className="shrink-0 rounded-lg bg-accent/10 p-2 text-accent">
                     <Bug className="size-5" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <h4 className="text-sm font-semibold">{t("settings.debug.cardLogsTitle")}</h4>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    <p className="mt-1 text-xs leading-relaxed text-fg-muted">
                       {t("settings.debug.cardLogsDesc")}
                     </p>
                     <div className="mt-3 flex items-center justify-between">
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-fg-muted">
                         {t("settings.debug.filterSummary", {
                           shown: filtered.length,
                           total: store.events.length,
@@ -424,16 +426,16 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
 
               <div className="amby-debug-action-card">
                 <div className="flex items-start gap-3">
-                  <div className="shrink-0 rounded-lg bg-purple-500/10 p-2 text-purple-400">
+                  <div className="shrink-0 rounded-lg bg-accent-soft p-2 text-accent-fg">
                     <FileClock className="size-5" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <h4 className="text-sm font-semibold">{t("settings.debug.cardReportTitle")}</h4>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    <p className="mt-1 text-xs leading-relaxed text-fg-muted">
                       {t("settings.debug.cardReportDesc")}
                     </p>
                     <div className="mt-3 flex items-center justify-between">
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-fg-muted">
                         {store.recording && !store.recording.endedAt
                           ? t("settings.debug.recordingActive")
                           : t("settings.debug.stepRecordHint")}
@@ -442,7 +444,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                         variant="default"
                         size="sm"
                         onClick={startProblemCapture}
-                        className="bg-purple-600 text-white hover:bg-purple-500"
+                        className="bg-accent text-fg-on-accent hover:bg-accent-hover"
                       >
                         {t("settings.debug.cardReportAction")} →
                       </Button>
@@ -453,23 +455,23 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
             </div>
 
             <div className="pt-2">
-              <h4 className="mb-2.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              <h4 className="mb-2.5 text-xs font-semibold tracking-wider text-fg-muted uppercase">
                 {t("settings.debug.technicalStatus")}
               </h4>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <div className="amby-debug-card">
-                  <div className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-foreground">
-                    <HardDrive className="size-3.5 text-muted-foreground" />
+                  <div className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-fg">
+                    <HardDrive className="size-3.5 text-fg-muted" />
                     {t("settings.debug.storageBackendCard")}
                   </div>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">{t("settings.debug.vault")}:</span>
+                      <span className="text-fg-muted">{t("settings.debug.vault")}:</span>
                       <span className="flex items-center gap-1.5 font-medium">
                         <span
                           className={cn(
                             "size-2 rounded-full",
-                            backend?.vaultOpen ? "bg-emerald-500" : "bg-muted-foreground",
+                            backend?.vaultOpen ? "bg-success" : "bg-fg-muted",
                           )}
                         />
                         {backend?.vaultOpen
@@ -478,12 +480,12 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">{t("settings.debug.watcher")}:</span>
+                      <span className="text-fg-muted">{t("settings.debug.watcher")}:</span>
                       <span className="flex items-center gap-1.5 font-medium">
                         <span
                           className={cn(
                             "size-2 rounded-full",
-                            backend?.watcherRunning ? "bg-emerald-500" : "bg-muted-foreground",
+                            backend?.watcherRunning ? "bg-success" : "bg-fg-muted",
                           )}
                         />
                         {backend?.watcherRunning
@@ -492,12 +494,12 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">{t("settings.debug.index")}:</span>
+                      <span className="text-fg-muted">{t("settings.debug.index")}:</span>
                       <span className="flex items-center gap-1.5 font-medium">
                         <span
                           className={cn(
                             "size-2 rounded-full",
-                            backend?.indexReady ? "bg-emerald-500" : "bg-amber-500",
+                            backend?.indexReady ? "bg-success" : "bg-warning",
                           )}
                         />
                         {backend?.indexReady
@@ -506,8 +508,8 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">{t("settings.debug.fileSize")}:</span>
-                      <span className="font-mono text-[11px]">
+                      <span className="text-fg-muted">{t("settings.debug.fileSize")}:</span>
+                      <span className="font-mono text-2xs">
                         {backend ? `${Math.round(backend.fileBytes / 1024)} KB` : "—"}
                       </span>
                     </div>
@@ -515,49 +517,41 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                 </div>
 
                 <div className="amby-debug-card">
-                  <div className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-foreground">
-                    <FileText className="size-3.5 text-muted-foreground" />
+                  <div className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-fg">
+                    <FileText className="size-3.5 text-fg-muted" />
                     {t("settings.debug.docsEditorCard")}
                   </div>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">
-                        {t("settings.debug.openDocuments")}:
-                      </span>
+                      <span className="text-fg-muted">{t("settings.debug.openDocuments")}:</span>
                       <span className="font-medium">{store.health?.documents.open ?? 0}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">
-                        {t("settings.debug.dirtyDocuments")}:
-                      </span>
+                      <span className="text-fg-muted">{t("settings.debug.dirtyDocuments")}:</span>
                       <span
                         className={cn(
                           "font-medium",
                           (store.health?.documents.dirty ?? 0) > 0 &&
-                            "font-semibold text-amber-400",
+                            "font-semibold text-warning-fg",
                         )}
                       >
                         {store.health?.documents.dirty ?? 0}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">
-                        {t("settings.debug.conflicts")}:
-                      </span>
+                      <span className="text-fg-muted">{t("settings.debug.conflicts")}:</span>
                       <span
                         className={cn(
                           "font-medium",
                           (store.health?.documents.conflicts ?? 0) > 0 &&
-                            "font-semibold text-destructive",
+                            "font-semibold text-danger",
                         )}
                       >
                         {store.health?.documents.conflicts ?? 0}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">
-                        {t("settings.debug.editorModes")}:
-                      </span>
+                      <span className="text-fg-muted">{t("settings.debug.editorModes")}:</span>
                       <span className="font-medium">
                         {store.health
                           ? `${store.health.documents.livePreview} Live / ${store.health.documents.source} Src`
@@ -568,15 +562,13 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                 </div>
 
                 <div className="amby-debug-card">
-                  <div className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-foreground">
-                    <Gauge className="size-3.5 text-muted-foreground" />
+                  <div className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-fg">
+                    <Gauge className="size-3.5 text-fg-muted" />
                     {t("settings.debug.autosaveMemoryCard")}
                   </div>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">
-                        {t("settings.debug.autosavePending")}:
-                      </span>
+                      <span className="text-fg-muted">{t("settings.debug.autosavePending")}:</span>
                       <span className="font-medium">
                         {store.health
                           ? store.health.autosave.scheduled + store.health.autosave.inFlight
@@ -584,29 +576,22 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">
-                        {t("settings.debug.autosaveErrors")}:
-                      </span>
+                      <span className="text-fg-muted">{t("settings.debug.autosaveErrors")}:</span>
                       <span
                         className={cn(
                           "font-medium",
-                          (store.health?.autosave.errors ?? 0) > 0 &&
-                            "font-semibold text-destructive",
+                          (store.health?.autosave.errors ?? 0) > 0 && "font-semibold text-danger",
                         )}
                       >
                         {store.health?.autosave.errors ?? 0}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">
-                        {t("settings.debug.eventsInMemory")}:
-                      </span>
-                      <span className="font-mono text-[11px]">{store.events.length}</span>
+                      <span className="text-fg-muted">{t("settings.debug.eventsInMemory")}:</span>
+                      <span className="font-mono text-2xs">{store.events.length}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">
-                        {t("settings.debug.enabledModules")}:
-                      </span>
+                      <span className="text-fg-muted">{t("settings.debug.enabledModules")}:</span>
                       <span className="font-medium">
                         {store.health
                           ? `${store.health.modules.enabled}${store.health.modules.safeMode ? " (Safe)" : ""}`
@@ -832,7 +817,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
                 <Activity className="size-4" />
                 <h3>{t("settings.debug.durationTitle")}</h3>
               </div>
-              <p className="text-xs text-muted-foreground">{t("settings.debug.performanceHint")}</p>
+              <p className="text-xs text-fg-muted">{t("settings.debug.performanceHint")}</p>
               <div className="amby-debug-stats-grid">
                 <Stat label={t("settings.debug.durationCount")} value={stats.count} />
                 <Stat label={t("settings.debug.average")} value={durationValue(stats.average)} />

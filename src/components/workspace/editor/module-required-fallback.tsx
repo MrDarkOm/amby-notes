@@ -59,16 +59,16 @@ export function ModuleRequiredFallback({
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
-      <div className="flex size-14 items-center justify-center rounded-2xl border border-border bg-card shadow-sm">
-        <FileQuestion className="size-7 text-muted-foreground" />
+      <div className="flex size-14 items-center justify-center rounded-2xl border border-line bg-surface-raised shadow-1">
+        <FileQuestion className="size-7 text-fg-muted" />
       </div>
 
-      <h2 className="mt-4 text-base font-semibold text-foreground">{title}</h2>
+      <h2 className="mt-4 text-base font-semibold text-fg">{title}</h2>
 
-      <p className="mt-2 max-w-md text-xs leading-relaxed text-muted-foreground">{description}</p>
+      <p className="mt-2 max-w-md text-xs leading-relaxed text-fg-muted">{description}</p>
 
-      <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
-        <ShieldCheck className="size-3.5 text-emerald-500" />
+      <div className="mt-3 flex items-center gap-1.5 text-2xs text-fg-muted/80">
+        <ShieldCheck className="size-3.5 text-success-fg" />
         <span>{t("moduleRequired.filePreserved")}</span>
       </div>
 
@@ -116,10 +116,8 @@ export function ModuleRequiredFallback({
       )}
 
       {showSource && rawContent !== undefined && (
-        <div className="mt-6 w-full max-w-2xl rounded-lg border border-border bg-muted/40 p-4 text-left">
-          <pre className="max-h-72 overflow-auto font-mono text-[11px] text-foreground">
-            {rawContent}
-          </pre>
+        <div className="mt-6 w-full max-w-2xl rounded-lg border border-line bg-surface-sunken/40 p-4 text-left">
+          <pre className="max-h-72 overflow-auto font-mono text-2xs text-fg">{rawContent}</pre>
         </div>
       )}
     </div>

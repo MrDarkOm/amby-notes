@@ -17,6 +17,22 @@ import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
 import { AmbySelect } from "@/components/ui/amby-select"
+import { IconButton } from "@/components/ui/icon-button"
+import { MenuItem, MenuLabel, MenuSeparator, MenuSurface } from "@/components/ui/menu"
+import {
+  Badge,
+  Card,
+  Chip,
+  EmptyState,
+  Kbd,
+  ListRow,
+  Panel,
+  Separator,
+  Skeleton,
+  Spinner,
+} from "@/components/ui/primitives"
+import { Checkbox, Textarea } from "@/components/ui/form-controls"
+import { DialogLayer } from "@/components/ui/dialog-layer"
 import { Button } from "@/components/ui/button"
 import {
   ContextMenu,
@@ -80,6 +96,7 @@ import {
   bottomBarMenuItem,
   contentWidthMenuItem,
 } from "@/components/workspace/page-chrome/page-menu-items"
+import { PanelHeader, PanelSearch } from "@/components/workspace/panels/panel-header"
 import { PanelSectionHeading } from "@/components/workspace/panels/panel-section"
 import { usePanelSectionsStore } from "@/components/workspace/panels/panel-sections-store"
 import { Row as SettingsRow } from "@/components/workspace/settings/settings-common"
@@ -231,6 +248,24 @@ export {
   ProseMirrorDecoration,
   ProseMirrorDecorationSet,
   // UI kit
+  IconButton,
+  MenuSurface,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+  Badge,
+  Chip,
+  Kbd,
+  Panel,
+  Card,
+  ListRow,
+  EmptyState,
+  Spinner,
+  Skeleton,
+  Separator,
+  Textarea,
+  Checkbox,
+  DialogLayer,
   Button,
   Input,
   Switch,
@@ -266,6 +301,8 @@ export {
   // Workspace chrome, settings, icons, database UI
   PageHeaderBar,
   PageFloatingBar,
+  PanelHeader,
+  PanelSearch,
   PanelSectionHeading,
   SettingsRow,
   IconValue,
@@ -364,3 +401,6 @@ export function listenEvent<T = unknown>(
 export function emitEvent(event: string, payload?: unknown): Promise<void> {
   return tauriEmit(event, payload)
 }
+
+export { PluginRoot } from "./plugin-root"
+export { usePluginPortalContainer } from "./plugin-portals"

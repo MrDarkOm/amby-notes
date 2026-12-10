@@ -15,9 +15,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { PageMenuGroup, PageMenuItem } from "./page-chrome-types"
 
-const ROW = "flex items-center gap-2 text-[13px]"
-const ROW_NORMAL = `${ROW} focus:bg-accent focus:text-white`
-const ROW_DESTRUCTIVE = `${ROW} text-destructive focus:bg-destructive/10 focus:text-destructive`
+const ROW = "flex items-center gap-2 text-ui"
+const ROW_NORMAL = `${ROW} focus:bg-surface-hover focus:text-fg`
+const ROW_DESTRUCTIVE = `${ROW} text-danger focus:bg-danger/10 focus:text-danger`
 
 /** The groups that have rows, so no separator stands at an end or twice in a row. */
 function shownGroups(groups: PageMenuGroup[]): PageMenuGroup[] {
@@ -35,9 +35,9 @@ function ItemBody({ item }: { item: PageMenuItem }) {
         <>
           <span className="flex-1">{item.label}</span>
           {marked && item.checkStyle === "icon" ? (
-            <Check className="size-3.5 text-primary" />
+            <Check className="size-3.5 text-accent" />
           ) : marked ? (
-            <span className="text-primary">✓</span>
+            <span className="text-accent">✓</span>
           ) : null}
         </>
       )}
@@ -51,7 +51,7 @@ function MenuItems({ groups }: { groups: PageMenuGroup[] }) {
     <>
       {shown.map((group, index) => (
         <React.Fragment key={group.map((item) => item.id).join("|") || index}>
-          {index > 0 && <DropdownMenuSeparator className="bg-accent" />}
+          {index > 0 && <DropdownMenuSeparator className="bg-surface-hover" />}
           {group.map((item) =>
             item.submenu ? (
               <DropdownMenuSub key={item.id}>
@@ -63,7 +63,7 @@ function MenuItems({ groups }: { groups: PageMenuGroup[] }) {
                   {item.label}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent
-                  className={`${item.submenuWidth ?? "w-48"} border-border bg-popover text-foreground`}
+                  className={`${item.submenuWidth ?? "w-48"} border-line bg-surface-overlay text-fg`}
                 >
                   <MenuItems groups={item.submenu} />
                 </DropdownMenuSubContent>
@@ -103,12 +103,12 @@ export function PageMenu({ groups, open, onOpenChange }: PageMenuProps) {
           size="icon"
           aria-label={t("docEditor.moreActions")}
           title={t("docEditor.moreActions")}
-          className="size-7 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="size-7 text-fg-muted hover:bg-surface-hover hover:text-fg"
         >
           <MoreVertical className="size-3.5" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64 border-border bg-popover text-foreground">
+      <DropdownMenuContent align="end" className="w-64 border-line bg-surface-overlay text-fg">
         <MenuItems groups={groups} />
       </DropdownMenuContent>
     </DropdownMenu>

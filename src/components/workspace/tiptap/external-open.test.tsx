@@ -9,7 +9,7 @@ import { useAppNoticesStore } from "../notices/use-app-notices-store"
 /** The text of the one notice in the centre, as the person reads it. */
 function noticeText() {
   const [notice] = useAppNoticesStore.getState().notices
-  return notice ? i18n.t(notice.titleKey, notice.params) : ""
+  return notice ? i18n.t(notice.titleKey, notice.params ?? {}) : ""
 }
 
 const calls = vi.hoisted(() => ({

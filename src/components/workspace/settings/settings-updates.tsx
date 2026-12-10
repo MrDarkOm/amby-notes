@@ -1,10 +1,9 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { AmbySelect } from "@/components/ui/amby-select"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 import {
   checkForAppUpdate,
   isAppUpdaterAvailable,
@@ -242,11 +241,7 @@ export function UpdateSettings() {
           disabled={!supported || busy}
           onClick={() => void (update ? install() : checkNow())}
         >
-          {busy && (
-            <MotionSpinner>
-              <Loader2 className="size-3.5" />
-            </MotionSpinner>
-          )}
+          {busy && <Spinner className="text-inherit [&_svg]:size-3.5" />}
           {update
             ? t("settings.updates.install", { version: update.version })
             : t("settings.updates.checkAction")}

@@ -287,7 +287,7 @@ describe("InfoPanel frontmatter properties", () => {
     const priorityTrigger = screen.getByTitle("priority")
     fireEvent.click(priorityTrigger)
 
-    const iconButton = screen.getByTitle("Иконка свойства")
+    const iconButton = screen.getByRole("button", { name: "Иконка свойства" })
     expect(iconButton).not.toBeNull()
 
     fireEvent.click(iconButton)
@@ -462,7 +462,7 @@ describe("InfoPanel frontmatter properties", () => {
       expect(counter?.textContent).toBe("4")
     })
 
-    const statusLabels = screen.getAllByText("status")
+    const statusLabels = await screen.findAllByText("status")
     expect(statusLabels.length).toBe(1)
   })
 
@@ -659,7 +659,7 @@ describe("InfoPanel frontmatter properties", () => {
       />,
     )
 
-    const trigger = screen.getByTitle("Возраст")
+    const trigger = await screen.findByTitle("Возраст")
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false })
     fireEvent.click(trigger)
 

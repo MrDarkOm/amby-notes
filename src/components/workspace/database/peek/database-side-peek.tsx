@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { Check, ChevronDown, ChevronsRight, ChevronUp, RefreshCw, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
+import { DialogLayer } from "@/components/ui/dialog-layer"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +13,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { MotionSpinner } from "@/lib/motion"
-import { useDialogFocus } from "@/lib/use-dialog-focus"
 import type {
   DatabaseRow,
   DatabaseYamlConflict,
@@ -84,7 +84,7 @@ export function PeekHeaderControls({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="size-7 text-muted-foreground hover:text-foreground"
+          className="size-7 text-fg-muted hover:text-fg"
           onClick={onClose}
           title={t("common.close")}
         >
@@ -96,7 +96,7 @@ export function PeekHeaderControls({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="size-7 text-muted-foreground hover:text-foreground"
+            className="size-7 text-fg-muted hover:text-fg"
             title={t("databasePeek.switchOpenMode")}
             aria-label={t("databasePeek.switchOpenMode")}
           >
@@ -112,16 +112,16 @@ export function PeekHeaderControls({
             >
               <OpenModeIcon mode={mode} className="size-3.5" />
               <span className="flex-1 truncate">{t(`databaseWorkspace.openModes.${mode}`)}</span>
-              {activeMode === mode && <Check className="size-3.5 shrink-0 text-primary" />}
+              {activeMode === mode && <Check className="size-3.5 shrink-0 text-accent" />}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <span className="mx-0.5 h-3.5 w-px shrink-0 bg-border/60" aria-hidden="true" />
+      <span className="mx-0.5 h-3.5 w-px shrink-0 bg-line/60" aria-hidden="true" />
       <Button
         variant="ghost"
         size="icon-sm"
-        className="size-7 text-muted-foreground hover:text-foreground"
+        className="size-7 text-fg-muted hover:text-fg"
         disabled={!canPrevious}
         onClick={onPrevious}
         title={t("databasePeek.previous")}
@@ -131,7 +131,7 @@ export function PeekHeaderControls({
       <Button
         variant="ghost"
         size="icon-sm"
-        className="size-7 text-muted-foreground hover:text-foreground"
+        className="size-7 text-fg-muted hover:text-fg"
         disabled={!canNext}
         onClick={onNext}
         title={t("databasePeek.next")}
@@ -194,19 +194,9 @@ export function DatabaseSidePeek({
 }: DatabaseSidePeekProps) {
   const { t } = useTranslation()
   const panelRef = React.useRef<HTMLElement>(null)
-  useDialogFocus(panelRef, variant === "center")
   const [manualValues, setManualValues] = React.useState<Record<string, string>>({})
   const [sideWidth, setSideWidth] = React.useState<number | null>(() => readSavedSidePeekWidth())
   const [resizing, setResizing] = React.useState(false)
-
-  React.useEffect(() => {
-    if (variant !== "center") return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) onClose()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [onClose, variant])
 
   const handleResizeStart = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
@@ -259,10 +249,7 @@ export function DatabaseSidePeek({
   const panel = (
     <motion.aside
       ref={panelRef}
-      tabIndex={variant === "center" ? -1 : undefined}
-      role={variant === "center" ? "dialog" : undefined}
       data-closing={closing ? "true" : undefined}
-      aria-modal={variant === "center" || undefined}
       aria-label={row.title}
       initial={variant === "center" ? { opacity: 0, y: 14, scale: 0.97 } : { x: "100%" }}
       animate={
@@ -292,8 +279,8 @@ export function DatabaseSidePeek({
       }
       className={
         variant === "center"
-          ? "amby-peek-center flex h-[88vh] w-[min(58rem,92vw)] flex-col overflow-hidden rounded-2xl border border-border/75 bg-[var(--note-surface)] shadow-2xl"
-          : "amby-peek-side absolute inset-y-0 right-0 z-40 flex max-w-full flex-col overflow-hidden border-l border-border/75 bg-[var(--note-surface)]"
+          ? "amby-peek-center flex h-[88vh] w-[min(58rem,92vw)] flex-col overflow-hidden rounded-2xl border border-line/75 bg-editor-bg shadow-4"
+          : "amby-peek-side absolute inset-y-0 right-0 z-sticky flex max-w-full flex-col overflow-hidden border-l border-line/75 bg-editor-bg"
       }
     >
       {variant === "side" && (
@@ -306,14 +293,14 @@ export function DatabaseSidePeek({
           <div
             className={
               resizing
-                ? "mx-auto h-full w-0.5 bg-primary/60"
-                : "mx-auto h-full w-0.5 bg-transparent group-hover/peek-resize:bg-primary/45"
+                ? "mx-auto h-full w-0.5 bg-accent/60"
+                : "mx-auto h-full w-0.5 bg-transparent group-hover/peek-resize:bg-accent/45"
             }
           />
         </div>
       )}
       {!hideHeader && (
-        <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border/35 px-2.5">
+        <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line/35 px-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-1">
             <PeekHeaderControls
               variant={variant}
@@ -326,11 +313,11 @@ export function DatabaseSidePeek({
               onOpenFullPage={onOpenFullPage}
             />
             {breadcrumbParts.length > 0 ? (
-              <span className="ml-1.5 min-w-0 truncate text-xs text-muted-foreground/75">
+              <span className="ml-1.5 min-w-0 truncate text-xs text-fg-muted/75">
                 {breadcrumbParts.join(" / ")}
               </span>
             ) : !body ? (
-              <span className="ml-1.5 flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <span className="ml-1.5 flex min-w-0 items-center gap-1.5 text-xs font-medium text-fg-muted">
                 <PageIcon noteId={row.noteId} />
                 <span className="truncate">{row.title}</span>
               </span>
@@ -341,7 +328,7 @@ export function DatabaseSidePeek({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="size-7 text-muted-foreground hover:text-foreground"
+                className="size-7 text-fg-muted hover:text-fg"
                 disabled={yamlSync.busy}
                 onClick={yamlSync.onSync}
                 title={t("databasePeek.syncYaml")}
@@ -360,7 +347,7 @@ export function DatabaseSidePeek({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="size-7 text-muted-foreground hover:text-foreground"
+                className="size-7 text-fg-muted hover:text-fg"
                 onClick={onClose}
                 title={t("common.close")}
               >
@@ -373,7 +360,7 @@ export function DatabaseSidePeek({
       {propertiesSection && (
         <section
           aria-label={t("databasePeek.properties")}
-          className="max-h-[40%] shrink-0 overflow-y-auto border-b border-border/50 px-6 py-3"
+          className="max-h-[40%] shrink-0 overflow-y-auto border-b border-line/50 px-6 py-3"
         >
           {propertiesSection}
         </section>
@@ -388,18 +375,18 @@ export function DatabaseSidePeek({
         {body ? (
           <div className="flex min-h-0 flex-1">{body}</div>
         ) : (
-          <p className="text-sm text-muted-foreground">{t("databasePeek.bodyPlaceholder")}</p>
+          <p className="text-sm text-fg-muted">{t("databasePeek.bodyPlaceholder")}</p>
         )}
         {yamlSync?.error && <NoticeLine role="alert" text={yamlSync.error} className="m-4" />}
         {yamlSync?.result && yamlSync.result.conflicts.length > 0 && (
-          <section className="m-4 max-h-64 space-y-2 overflow-y-auto rounded-md border border-destructive/30 bg-destructive/5 p-3">
+          <section className="m-4 max-h-64 space-y-2 overflow-y-auto rounded-md border border-danger/30 bg-danger/5 p-3">
             <h3 className="text-xs font-semibold">
               {t("databasePeek.yamlConflicts", { count: yamlSync.result.conflicts.length })}
             </h3>
             {yamlSync.result.conflicts.map((conflict) => (
-              <div key={conflict.propertyId} className="space-y-2 text-[11px]">
+              <div key={conflict.propertyId} className="space-y-2 text-2xs">
                 <p className="font-medium">{conflict.yamlKey}</p>
-                <p className="break-all text-muted-foreground">
+                <p className="break-all text-fg-muted">
                   {t("databasePeek.yamlConflictValues", {
                     shard: conflict.shardJson,
                     yaml: conflict.yamlJson,
@@ -426,14 +413,14 @@ export function DatabaseSidePeek({
                 {yamlSync && (
                   <div className="space-y-1">
                     <label
-                      className="block text-muted-foreground"
+                      className="block text-fg-muted"
                       htmlFor={`yaml-manual-${conflict.propertyId}`}
                     >
                       {t("databasePeek.manualValue")}
                     </label>
                     <input
                       id={`yaml-manual-${conflict.propertyId}`}
-                      className="w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-[10px] text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-3xs text-fg outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
                       value={manualValues[conflict.propertyId] ?? ""}
                       onChange={(event) =>
                         setManualValues((values) => ({
@@ -468,17 +455,13 @@ export function DatabaseSidePeek({
   )
   if (variant !== "center") return panel
   return (
-    <motion.div
-      data-closing={closing ? "true" : undefined}
-      initial={{ opacity: 0 }}
-      animate={closing ? { opacity: 0 } : { opacity: 1 }}
-      transition={{ duration: closing ? 0.15 : 0.17, ease: closing ? "easeIn" : "easeOut" }}
-      className="amby-peek-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
+    <DialogLayer
+      label={row.title}
+      closing={closing}
+      onDismiss={onClose}
+      className="amby-peek-backdrop flex items-center justify-center p-4"
     >
       {panel}
-    </motion.div>
+    </DialogLayer>
   )
 }

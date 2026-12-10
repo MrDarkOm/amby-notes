@@ -137,6 +137,20 @@ test("Cmd+K with nothing selected inserts a link with its text", async ({ page }
   await expect.poll(() => storedMarkdown(page, "Empty")).toBe("[site](https://example.invalid/)")
 })
 
+test("the text toolbar applies highlight and Cmd+Shift+H removes it", async ({ page }) => {
+  await openInLive(page, "Input")
+  const editor = liveEditor(page)
+  await editor.getByText("First line").dblclick({ position: { x: 4, y: 8 } })
+  const button = page.getByRole("button", { name: /Выделение маркером/u })
+  await button.click()
+  await expect(editor.locator("mark")).toHaveText("First")
+  await expect.poll(() => storedMarkdown(page, "Input")).toBe(START.replace("First", "==First=="))
+
+  await page.keyboard.press("Meta+Shift+H")
+  await expect(editor.locator("mark")).toHaveCount(0)
+  await expect.poll(() => storedMarkdown(page, "Input")).toBe(START)
+})
+
 test("pasted Markdown text becomes blocks", async ({ page }) => {
   await openEmpty(page)
   await pastePlainText(

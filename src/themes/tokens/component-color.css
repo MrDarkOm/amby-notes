@@ -1,0 +1,35 @@
+/* Host-only component roles. Fixed content, icon and platform colours
+   stay available to Tailwind's translucent fallback generator. */
+
+@theme static {
+  --color-icon-contrast-sky: #0369a1;
+  --color-database-selection: var(--color-accent);
+  --color-editor-highlight-bg: var(--color-highlight-yellow);
+  --color-graph-node-tag: #10b981;
+  --color-graph-node-attachment: #f59e0b;
+  --color-window-close-hover: #c42b1c;
+  --color-activity-bar-drop-target: var(--color-focus);
+  --color-settings-traffic-light-close: #ff5f57;
+  --color-settings-traffic-light-minimize: #febc2e;
+  --color-settings-traffic-light-maximize: #28c840;
+  --color-editor-callout-tint-teal: #14b8a6;
+  --color-editor-callout-tint-orange: #f59e0b;
+  --color-editor-callout-tint-blue: #0ea5e9;
+  --color-editor-callout-tint-green: #22c55e;
+  --color-editor-callout-tint-red: #ef4444;
+  --color-editor-callout-tint-purple: #a855f7;
+  --color-editor-callout-tint-zinc: #71717a;
+  --color-editor-menu-danger-active: var(--color-danger);
+  --color-editor-menu-danger: var(--color-danger-fg);
+  --color-editor-menu-on-accent: var(--color-fg-on-accent);
+  --color-help-map-scrim: hsl(224 24% 8%);
+  --color-debug-healthy: var(--color-success);
+  --color-debug-error: var(--color-danger);
+  --color-debug-warning-stripe: var(--color-warning);
+  --color-debug-info: var(--color-info);
+  --color-debug-error-label: var(--color-danger-fg);
+  --color-debug-warning-label: var(--color-warning-fg);
+  --color-debug-error-alert: var(--color-danger-fg);
+  --color-debug-success-alert: var(--color-success-fg);
+  --color-debug-success: var(--color-success);
+}

@@ -57,13 +57,11 @@ describe("where the button stands", () => {
 describe("the button in the dock", () => {
   it("is always there, with a bell, like the other buttons, and no number while nothing is wrong", () => {
     render(<NoticesDock />)
-    const button = dockButton()!
-    expect(button).not.toBeNull()
+    const button = screen.getByRole("button", { name: "Уведомления" })
     expect(button.getAttribute("data-activity-zone")).toBe("action")
     expect(button.getAttribute("class")).toContain("amby-activity-button")
     expect(button.querySelector("svg.lucide-bell")).not.toBeNull()
     expect(button.getAttribute("aria-label")).toBe("Уведомления")
-    expect(button.getAttribute("title")).toBe("Уведомления")
     expect(count()).toBeNull()
   })
 
@@ -78,7 +76,7 @@ describe("the button in the dock", () => {
     expect(count()!.textContent).toBe("3")
     expect(count()!.getAttribute("data-level")).toBe("decision")
     expect(dockButton()!.getAttribute("aria-label")).toBe("Уведомления: 3")
-    expect(count()!.getAttribute("class")).toContain("--notice-decision-")
+    expect(count()!.getAttribute("class")).toContain("bg-decision-soft")
   })
 
   it("is a warning when only a limit speaks", () => {
@@ -88,7 +86,7 @@ describe("the button in the dock", () => {
     )
     expect(count()!.textContent).toBe("1")
     expect(count()!.getAttribute("data-level")).toBe("warning")
-    expect(count()!.getAttribute("class")).toContain("--notice-warning-")
+    expect(count()!.getAttribute("class")).toContain("bg-warning-soft")
     expect(count()!.getAttribute("class")).not.toMatch(/amber/)
   })
 

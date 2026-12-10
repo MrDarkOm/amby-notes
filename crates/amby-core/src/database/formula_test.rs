@@ -139,19 +139,20 @@ fn st10_formula_dependency_graph_and_cycle_detection() {
 
 #[test]
 fn review2_named_formula_cycle_is_reported() {
-    let mut name_to_id = HashMap::new();
-    name_to_id.insert("A".to_owned(), "prop_a".to_owned());
-    name_to_id.insert("B".to_owned(), "prop_b".to_owned());
-    name_to_id.insert("C".to_owned(), "prop_c".to_owned());
+    let references = HashMap::from([
+        ("A", Some("prop_a")),
+        ("B", Some("prop_b")),
+        ("C", Some("prop_c")),
+    ]);
 
     // Mutual cycle using property names
     let cyclic = [("prop_a", "B + 1"), ("prop_b", "A * 2")];
-    let err = topological_formula_order(&cyclic, Some(&name_to_id)).unwrap_err();
+    let err = topological_formula_order(&cyclic, Some(&references)).unwrap_err();
     assert_eq!(err.code, "cycleDetected");
 
     // Self cycle using property name
     let self_cycle = [("prop_c", "C + 1")];
-    let err = topological_formula_order(&self_cycle, Some(&name_to_id)).unwrap_err();
+    let err = topological_formula_order(&self_cycle, Some(&references)).unwrap_err();
     assert_eq!(err.code, "cycleDetected");
 }
 
@@ -305,7 +306,7 @@ fn review2_formula_chain_survives_column_reordering() {
         ).unwrap();
 
     // Note: 'doubled' appears BEFORE 'total' in properties, but references 'Total' by name
-    let manifest = format::DatabaseManifest {
+    let mut manifest = format::DatabaseManifest {
         database_id: db_id.to_owned(),
         name: "Database".to_owned(),
         icon: None,
@@ -397,6 +398,64 @@ fn review2_formula_chain_survives_column_reordering() {
             |row| row.get(0),
         ).unwrap();
     assert_eq!(doubled_val, "240");
+
+    // R6: Existing manifests can have two properties with the same display name.
+    // Changing their order must not silently change which one the formula reads.
+    let format::PropertyDefinition::Number(tax) = &mut manifest.properties[1] else {
+        unreachable!();
+    };
+    tax.name = "Price".to_owned();
+    tax.yaml_binding = Some(format::YamlBinding {
+        key: "Tax".to_owned(),
+        direction: "twoWay".to_owned(),
+        extra: Default::default(),
+    });
+    let format::PropertyDefinition::Formula(total) = &mut manifest.properties[3] else {
+        unreachable!();
+    };
+    total.config.expression = "Price + 20".to_owned();
+    for _ in 0..2 {
+        let tx = conn.transaction().unwrap();
+        compute_formulas_for_notes(&tx, db_id, &[note_id.to_owned()], &manifest).unwrap();
+        tx.commit().unwrap();
+        let diagnostic: String = conn
+            .query_row(
+                "SELECT details_json FROM db_diagnostics WHERE diagnostic_id = ?1 AND code = 'formulaError'",
+                [format!("computed:formula:{db_id}:{note_id}")],
+                |row| row.get(0),
+            )
+            .expect("an ambiguous formula reference must produce a diagnostic");
+        assert!(diagnostic.contains("ambiguousProperty"));
+        let formula_count: usize = conn
+            .query_row(
+                "SELECT COUNT(*) FROM db_values WHERE database_id = ?1 AND note_id = ?2 AND value_type = 'formula'",
+                params![db_id, note_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(formula_count, 0);
+        manifest.properties.swap(0, 1);
+    }
+
+    // R6: A display name matching a different property's ID must not shadow the ID.
+    let format::PropertyDefinition::Number(tax) = &mut manifest.properties[1] else {
+        unreachable!();
+    };
+    tax.name = "price".to_owned();
+    let format::PropertyDefinition::Formula(total) = &mut manifest.properties[3] else {
+        unreachable!();
+    };
+    total.config.expression = "price + 20".to_owned();
+    let tx = conn.transaction().unwrap();
+    compute_formulas_for_notes(&tx, db_id, &[note_id.to_owned()], &manifest).unwrap();
+    let value: String = tx
+        .query_row(
+            "SELECT decimal_value FROM db_values WHERE database_id = ?1 AND note_id = ?2 AND property_id = 'doubled'",
+            params![db_id, note_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(value, "240");
 }
 
 #[test]

@@ -1,0 +1,105 @@
+/* Where a dragged database row or card would land. */
+.database-row-drop-before {
+  box-shadow: inset 0 2px 0 var(--color-accent) !important;
+}
+
+.database-row-drop-after {
+  box-shadow: inset 0 -2px 0 var(--color-accent) !important;
+}
+
+.database-row-drop-left {
+  box-shadow: inset 3px 0 0 var(--color-accent) !important;
+}
+
+.database-row-drop-right {
+  box-shadow: inset -3px 0 0 var(--color-accent) !important;
+}
+
+/* A row of a table or list lifted by its grip; it follows the pointer and the others make room. */
+.database-row-lifted {
+  position: relative;
+  z-index: 5;
+  background-color: var(--color-editor-bg);
+  box-shadow: var(--shadow-3);
+}
+
+.database-row-drag-ghost {
+  box-shadow: var(--shadow-3);
+}
+
+/* Rows ticked with the checkbox in the gutter. Sticky cells read the same colour, so a frozen
+   column does not cut a hole in the tint. */
+.database-row-selected {
+  --database-row-bg: color-mix(
+    in srgb,
+    var(--color-editor-bg) 90%,
+    var(--color-database-selection) 10%
+  );
+  background-color: var(--database-row-bg);
+}
+
+.database-row-checkbox[aria-checked="true"] {
+  border-color: var(--color-database-selection);
+  background-color: var(--color-database-selection);
+}
+
+/* The last pinned column of a table: a soft edge shows that the columns up to it stay put. */
+.database-frozen-edge {
+  box-shadow: var(--shadow-database-frozen-edge);
+}
+
+/* Database table scrollbar: clear visible track and accessible thumb for horizontal/vertical navigation */
+.amby-table-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.amby-table-scroll::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--color-scrollbar-thumb) 18%, transparent);
+  border-radius: 5px;
+}
+
+.amby-table-scroll::-webkit-scrollbar-track:vertical {
+  margin-top: 8px;
+  margin-bottom: 60px;
+}
+
+.amby-table-scroll::-webkit-scrollbar-thumb {
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 5px;
+  background: var(--color-scrollbar-thumb);
+}
+
+.amby-table-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--color-scrollbar-thumb-hover);
+}
+
+/* The tab strip of a database shortcut scrolls without drawing a bar under the tabs. */
+.amby-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Database side & center peek: GPU-composited containment and shadow; motion lives in motion/react. */
+.amby-peek-side {
+  contain: layout paint style;
+  will-change: transform;
+  box-shadow: var(--shadow-database-peek-side);
+}
+
+.amby-peek-side[data-closing="true"] {
+  pointer-events: none;
+}
+
+.amby-peek-center {
+  contain: layout paint style;
+  will-change: transform, opacity;
+}
+
+.amby-peek-center[data-closing="true"] {
+  pointer-events: none;
+}
+
+.amby-peek-backdrop[data-closing="true"] {
+  pointer-events: none;
+}

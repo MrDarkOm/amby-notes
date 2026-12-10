@@ -1,0 +1,448 @@
+/* Frameless Windows title-bar controls. Keep the control strip on the same
+   surface as the header so no one-pixel rule appears under the buttons. */
+.amby-window-controls {
+  background: var(--color-surface);
+}
+
+/* The window material shows through one tint coat on the outer frame (its share is the style's
+   `--glass-frame-mix`, tokens/glass.css): only the body paints it, and every frame part inside the
+   app root is cleared so the coats do not stack. Frame parts are marked `data-glass-frame` (tab
+   header, activity bars, stage, editor wrapper, start screens, settings frame); a control that merely
+   uses the surface colour, such as a switch thumb, is never matched. Portalled menus and dialogs
+   live outside #root and keep their own fill; the root is cleared too, as index.html paints it
+   before the app stylesheet loads. */
+html[data-native-glass="true"],
+html[data-native-glass="true"] #root .amby-window-controls,
+html[data-native-glass="true"]
+  #root
+  :is([data-glass-frame], [data-activity-bar]):not(
+    .amby-sidebar-overlay-surface,
+    .amby-sidebar-overlay-surface *
+  ) {
+  background-color: transparent;
+}
+
+html[data-native-glass="true"] body {
+  background-color: color-mix(in oklch, var(--color-surface) var(--glass-frame-mix), transparent);
+}
+
+/* Under native glass the three working panels let the window material through
+   as well. The opaque theme colours are captured on the root element and mixed
+   down inside #root only, so portalled menus and dialogs stay solid. */
+html[data-native-glass="true"] {
+  --glass-panel-base: var(--color-editor-bg);
+  --glass-raised-base: var(--color-surface-raised);
+  --glass-sunken-base: var(--color-surface-sunken);
+}
+
+html[data-native-glass="true"] #root {
+  --color-editor-bg: color-mix(
+    in oklch,
+    var(--glass-panel-base) var(--glass-panel-mix),
+    transparent
+  );
+  --color-panel-bg: var(--color-editor-bg);
+  /* Cards, raised groups, inputs and wells drawn on a panel keep the panel's share, so they stay
+     tonal steps of the glass instead of solid patches. */
+  --color-surface-raised: color-mix(
+    in oklch,
+    var(--glass-raised-base) var(--glass-panel-mix),
+    transparent
+  );
+  --color-surface-sunken: color-mix(
+    in oklch,
+    var(--glass-sunken-base) var(--glass-panel-mix),
+    transparent
+  );
+}
+
+.amby-window-control {
+  display: flex;
+  height: 2.75rem;
+  width: 3rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-fg-muted);
+}
+
+.amby-window-control:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-fg);
+}
+
+.amby-window-control:active {
+  background: color-mix(in srgb, var(--color-surface-hover) 80%, transparent);
+}
+
+.amby-window-control--close:hover {
+  background: var(--color-window-close-hover);
+  color: var(--palette-white);
+}
+
+/* ── Activity bar buttons (left/right vertical rails) ────────────────────── */
+
+/* Allow the tab's small bridge and first-tab concave foot to cross the header edge
+   while keeping long tab rows clipped. */
+[data-pane-tab-bar] {
+  overflow: visible;
+  clip-path: inset(0 0 -2px -0.625rem);
+}
+
+[data-pane-tab-bar] > div:first-child {
+  overflow: visible;
+  clip-path: inset(0 0 -2px 0);
+}
+
+[data-pane-tab-bar] {
+  z-index: 2;
+}
+
+/* In split panes the first selected tab shares the pane's top-left border. */
+[data-pane-id]:has(> [data-pane-edge-aligned] > div:first-child > [data-active-tab]:first-child)
+  .amby-workspace-surface {
+  border-top-left-radius: 0;
+}
+
+/* Use the stage's panel progress so pages that mount after tab selection share the same corner. */
+html:not([data-density="compact"])
+  .amby-workspace-stage[data-join-first-tab]
+  .amby-workspace-surface {
+  border-top-left-radius: calc((1 - var(--amby-edge-join, 0)) * 0.75rem);
+}
+
+/* Keyboard focus ring of a document tab (the tab itself is the focus stop). */
+.amby-tab-item {
+  outline: none;
+}
+
+html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-focus);
+}
+
+/* Overlap the card's top border and inset highlight. */
+[data-active-tab] > .amby-active-tab-surface {
+  bottom: -2px;
+}
+
+.amby-active-tab-surface {
+  border-bottom: 0;
+  border-radius: 0.625rem 0.625rem 0 0;
+  background: var(--color-editor-bg);
+}
+
+.amby-active-tab-surface::before,
+.amby-active-tab-surface::after {
+  position: absolute;
+  bottom: 0;
+  width: calc(0.5rem + 1px);
+  height: calc(0.5rem + 1px);
+  content: "";
+  pointer-events: none;
+}
+
+.amby-active-tab-surface::before {
+  left: calc(-0.5rem - 1px);
+  transform-origin: right bottom;
+  background: radial-gradient(
+    circle at 0 0,
+    transparent calc(0.5rem - 0.75px),
+    color-mix(in srgb, var(--color-line) 80%, transparent) 0.5rem,
+    var(--color-editor-bg) calc(0.5rem + 0.75px)
+  );
+}
+
+header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab-surface::before {
+  opacity: calc(1 - var(--amby-edge-join, 1));
+  transform: scaleX(calc(1 - var(--amby-edge-join, 1)));
+}
+
+[data-pane-id]
+  [data-pane-edge-aligned]
+  [data-tab-item-key]:first-child
+  .amby-active-tab-surface::before {
+  opacity: 0;
+}
+
+.amby-active-tab-surface::after {
+  right: calc(-0.5rem - 1px);
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent calc(0.5rem - 0.75px),
+    color-mix(in srgb, var(--color-line) 80%, transparent) 0.5rem,
+    var(--color-editor-bg) calc(0.5rem + 0.75px)
+  );
+}
+
+.amby-activity-button[data-dragging="true"] {
+  opacity: 0.4;
+}
+
+/* While a rail's panel is open, the section buttons sit on one strip in the panel colour that
+   joins the panel: the strip's top is flush with the panel's top, its outer corners take the
+   panel radius, the panel's own corner on that side turns square, and a concave corner under the
+   strip runs into the panel's straight edge, so strip and panel read as one shape. */
+.amby-dock-strip {
+  --amby-dock-strip-radius: 0.9rem;
+  --amby-dock-strip-notch: 0.6rem;
+  position: relative;
+  align-self: stretch;
+  /* The first section button lines up with the panel's header row. */
+  padding-top: 0.8125rem;
+}
+
+html[data-density="compact"] .amby-dock-strip {
+  padding-top: 0.5rem;
+}
+
+.amby-dock-strip[data-dock-strip-joined] {
+  background: var(--color-panel-bg);
+}
+
+/* Joined, the buttons stay where they are with the panel closed (centred in the rail); only the
+   strip reaches out to the panel and keeps a narrower margin from the window edge. */
+.amby-dock-strip[data-dock-strip-joined] {
+  --amby-dock-strip-edge: calc(var(--amby-dock-strip-inset) / 2);
+  align-items: flex-start;
+}
+
+.amby-dock-strip[data-dock-strip="left"][data-dock-strip-joined] {
+  margin-right: -1px;
+  margin-left: var(--amby-dock-strip-edge);
+  padding-left: calc(
+    (var(--amby-dock-width) - var(--amby-dock-button-size)) / 2 - var(--amby-dock-strip-edge)
+  );
+  border-radius: var(--amby-dock-strip-radius) 0 0 var(--amby-dock-strip-radius);
+}
+
+.amby-dock-strip[data-dock-strip="right"][data-dock-strip-joined] {
+  align-items: flex-end;
+  margin-left: -1px;
+  margin-right: var(--amby-dock-strip-edge);
+  padding-right: calc(
+    (var(--amby-dock-width) - var(--amby-dock-button-size)) / 2 - var(--amby-dock-strip-edge)
+  );
+  border-radius: 0 var(--amby-dock-strip-radius) var(--amby-dock-strip-radius) 0;
+}
+
+.amby-dock-strip[data-dock-strip-joined]::after {
+  position: absolute;
+  top: 100%;
+  width: var(--amby-dock-strip-notch);
+  height: var(--amby-dock-strip-notch);
+  content: "";
+}
+
+.amby-dock-strip[data-dock-strip="left"]::after {
+  right: 0;
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent calc(var(--amby-dock-strip-notch) - 0.5px),
+    var(--color-panel-bg) var(--amby-dock-strip-notch)
+  );
+}
+
+.amby-dock-strip[data-dock-strip="right"]::after {
+  left: 0;
+  background: radial-gradient(
+    circle at 100% 100%,
+    transparent calc(var(--amby-dock-strip-notch) - 0.5px),
+    var(--color-panel-bg) var(--amby-dock-strip-notch)
+  );
+}
+
+html:has([data-dock-strip="left"][data-dock-strip-joined])
+  .amby-panel-shell[data-panel-side="left"]
+  > .amby-panel-host {
+  border-top-left-radius: 0;
+}
+
+html:has([data-dock-strip="right"][data-dock-strip-joined])
+  .amby-panel-shell[data-panel-side="right"]
+  > .amby-panel-host {
+  border-top-right-radius: 0;
+}
+
+/* With the panel closed there is no strip fill; the buttons sit centred in the rail. */
+.amby-dock-strip[data-dock-strip]:not([data-dock-strip-joined]) {
+  margin-inline: calc(var(--amby-dock-strip-inset) / 2);
+  border-radius: var(--amby-dock-strip-radius);
+}
+
+:root {
+  --amby-dock-strip-inset: 0.5rem;
+}
+
+html[data-density="compact"] {
+  --amby-dock-strip-inset: 0px;
+}
+
+/* The open section inside the strip: one soft plate per rail that slides between buttons. */
+.amby-dock-tab {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  pointer-events: none;
+}
+
+.amby-activity-button[data-active="true"]:hover {
+  color: var(--color-fg);
+}
+
+.amby-activity-button[data-drop-target="true"] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+[data-activity-bar][data-drop-target="true"] {
+  box-shadow: var(--shadow-activity-bar-drop-target);
+}
+
+[data-activity-zone][data-drop-target="true"] {
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.amby-activity-drop-placeholder {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  background: transparent;
+}
+
+.amby-activity-drop-placeholder::before {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  left: 2px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-accent) 18%, transparent),
+    0 0 10px color-mix(in srgb, var(--color-accent) 42%, transparent);
+  content: "";
+  opacity: 0.92;
+  transform: translateY(-50%);
+}
+
+.amby-activity-drop-placeholder[data-drop-target="true"] {
+  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
+}
+
+.amby-activity-ghost {
+  opacity: 0.7;
+  background: var(--color-activity-ghost-bg);
+  border: 1px solid var(--color-activity-ghost-line);
+  border-radius: 6px;
+  box-shadow: var(--shadow-3);
+  padding: 4px;
+  will-change: transform;
+}
+
+.amby-activity-button.bg-accent.text-white {
+  background: var(--color-accent);
+  color: var(--color-fg-on-accent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-accent) 30%, transparent),
+    0 4px 12px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.amby-panel-shell {
+  box-shadow: none;
+}
+
+.amby-panel-host {
+  background: var(--color-panel-bg);
+  /* Islands separate by colour alone: no outline, so an open-section tab joins
+     the panel without a seam. */
+  border-color: transparent;
+  box-shadow: var(--shadow-panel);
+  /* Match the clipping radius to the surface so a shadow never reads as a
+     square corner against the workspace background. */
+  border-radius: 0.9rem;
+}
+
+.amby-block-panel {
+  background: var(--color-surface-overlay);
+}
+
+.amby-panel-host input,
+.amby-panel-host textarea,
+.amby-panel-host select {
+  color: var(--color-panel-fg);
+}
+
+/* Slide-out sidebar overlays (unpinned docks and focus mode) render as one
+   unified floating sheet: the activity rail and panel share a single rounded
+   outer border and elevation shadow with a hairline divider between them. */
+.amby-sidebar-overlay-surface {
+  background: var(--color-surface-overlay);
+  border-style: solid;
+  border-color: var(--color-sidebar-overlay-line);
+}
+
+.amby-sidebar-overlay--left > .amby-sidebar-overlay-surface {
+  border-width: 1px 1px 1px 0;
+  border-radius: 0 0.9rem 0.9rem 0;
+  box-shadow: var(--shadow-sidebar-overlay-left);
+}
+
+.amby-sidebar-overlay--right > .amby-sidebar-overlay-surface {
+  border-width: 1px 0 1px 1px;
+  border-radius: 0.9rem 0 0 0.9rem;
+  box-shadow: var(--shadow-sidebar-overlay-right);
+}
+
+.amby-sidebar-overlay[data-open="false"] > .amby-sidebar-overlay-surface {
+  pointer-events: none;
+}
+
+.amby-sidebar-overlay-surface .amby-panel-shell {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+
+.amby-sidebar-overlay-surface .amby-panel-host,
+html[data-density="compact"]
+  .amby-sidebar-overlay-surface
+  .amby-panel-shell[data-panel-side]
+  > .amby-panel-host {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none !important;
+}
+
+.amby-sidebar-overlay-surface [data-activity-bar] {
+  background: var(--color-sidebar-overlay-rail-bg);
+}
+
+.amby-sidebar-overlay-surface [data-activity-bar="left"] {
+  border-right: 1px solid var(--color-sidebar-overlay-divider);
+}
+
+.amby-sidebar-overlay-surface [data-activity-bar="right"] {
+  border-left: 1px solid var(--color-sidebar-overlay-divider);
+}
+
+.amby-sidebar-overlay-surface .amby-resize-handle {
+  padding-bottom: 0;
+}
+
+html[data-density="compact"] .amby-sidebar-overlay {
+  padding-bottom: 0;
+}
+
+.amby-sidebar-overlay--compact-left .amby-panel-host {
+  box-shadow: var(--shadow-sidebar-overlay-left);
+}
+
+.amby-sidebar-overlay--compact-right .amby-panel-host {
+  box-shadow: var(--shadow-sidebar-overlay-right);
+}

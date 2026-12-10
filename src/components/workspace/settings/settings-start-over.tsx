@@ -1,12 +1,11 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { confirmWithCheckboxes } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
 import { flushEditingWindowsToDisk } from "@/lib/flush-all-windows"
 import { errorType, logger } from "@/lib/logger"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 import {
   clearKnownAmbyLocalStorageKeys,
   hasLocalStorageRecoveryDrafts,
@@ -176,11 +175,7 @@ export function StartOverSettings({
         aria-busy={busy}
         onClick={() => void handleStartOver()}
       >
-        {busy ? (
-          <MotionSpinner>
-            <Loader2 />
-          </MotionSpinner>
-        ) : null}
+        {busy ? <Spinner className="text-inherit" /> : null}
         {t("settings.about.startOver.action")}
       </Button>
     </Row>

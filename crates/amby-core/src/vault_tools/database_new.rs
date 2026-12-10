@@ -19,7 +19,12 @@ use crate::database::rows::{
     plan_database_row, publish_database_row, CreateDatabaseRowRequest, DatabaseRowTemplate,
     Overrides,
 };
+use crate::frontmatter::split_frontmatter_envelope;
+use crate::note_outline::first_matching_heading;
+use crate::note_section_edit::{self, SectionEdit};
 use crate::self_write::SelfWriteTracker;
+
+include!(concat!(env!("OUT_DIR"), "/task_description_headings.rs"));
 
 /// A new row with its values. `createDatabaseRow` (the MCP tool) stays as it was: an empty row, the
 /// database's default options and no check of the title.
@@ -36,6 +41,9 @@ pub struct NewRow {
     /// A database template by name; the database's default template when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template: Option<String>,
+    /// Markdown for the template's Description section or the entire note body.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// Refuse a title the database already has (trimmed, in any case and script).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unique: bool,
@@ -264,6 +272,39 @@ fn display(properties: &[PropertyDefinition], bytes: &[u8]) -> Map<String, Value
     display
 }
 
+/// Builds the final note for both preview and publication.
+fn planned_note(
+    root: &Path,
+    plan: &Plan,
+    description: Option<&str>,
+) -> Result<crate::database::rows::PlannedRow, &'static str> {
+    let mut row =
+        plan_database_row(root, &plan.request, &plan.initial, None).map_err(domain_error)?;
+    if let Some(description) = description {
+        let source = std::str::from_utf8(&row.bytes).map_err(|_| "invalidEncoding")?;
+        let heading = first_matching_heading(source, |name| {
+            let name = name.to_lowercase();
+            DESCRIPTION_HEADINGS
+                .iter()
+                .any(|label| label.to_lowercase() == name)
+        });
+        let content = if let Some(heading) = heading {
+            note_section_edit::apply(
+                source,
+                &heading,
+                Some(1),
+                &SectionEdit::Replace(description),
+            )?
+        } else {
+            let (envelope, _) = split_frontmatter_envelope(source).ok_or("invalidEncoding")?;
+            let body = description.strip_prefix('\u{feff}').unwrap_or(description);
+            format!("{envelope}{body}")
+        };
+        row.bytes = content.into_bytes();
+    }
+    Ok(row)
+}
+
 /// Creates a row with its values and publishes it once. The caller holds the vault's write lock,
 /// so a title that was free when it was checked is still free when the note is written.
 pub fn create(
@@ -273,8 +314,7 @@ pub fn create(
     new: &NewRow,
 ) -> Result<Published, &'static str> {
     let plan = plan(root, scope, new).map_err(|refusal| refusal.code)?;
-    let planned =
-        plan_database_row(root, &plan.request, &plan.initial, None).map_err(domain_error)?;
+    let planned = planned_note(root, &plan, new.description.as_deref())?;
     // Everything that can fail is done before the write: after it the row exists.
     let output = json!({
         "databaseId": plan.database.database_id, "database": plan.database.name,
@@ -291,14 +331,17 @@ pub fn create(
 /// What [`create`] would do, with the same refusals; nothing is written.
 pub fn preview(root: &Path, scope: &Path, new: &NewRow) -> Result<Value, &'static str> {
     let plan = plan(root, scope, new).map_err(|refusal| refusal.code)?;
-    let planned =
-        plan_database_row(root, &plan.request, &plan.initial, None).map_err(domain_error)?;
+    let planned = planned_note(root, &plan, new.description.as_deref())?;
     allowed(scope, &planned.note_path)?;
-    Ok(json!({
+    let mut preview = json!({
         "databaseId": plan.database.database_id, "database": plan.database.name,
         "title": planned.title, "path": relative(root, &planned.note_path)?,
         "values": display(&plan.properties, &planned.bytes), "dryRun": true
-    }))
+    });
+    if let Some(description) = &new.description {
+        preview["description"] = json!(description);
+    }
+    Ok(preview)
 }
 
 /// What a refused creation leaves to choose from.
@@ -319,7 +362,7 @@ mod tests {
         assert_eq!(serde_json::to_value(&request).unwrap(), plain);
         assert!(request.required_module().is_some());
         let full = json!({"kind":"createDatabaseRowWith","databaseId":"Tasks","title":"A",
-            "values":[{"property":"Status","value":null}],"template":"Bug","unique":true});
+            "values":[{"property":"Status","value":null}],"template":"Bug","unique":true,"description":"Text"});
         let request: Mutation = serde_json::from_value(full.clone()).unwrap();
         assert_eq!(serde_json::to_value(&request).unwrap(), full);
         // Unknown fields are refused, here and on the old kind.

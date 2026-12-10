@@ -1,3 +1,5 @@
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { noticeTextClass } from "../notices/notice-look"
@@ -232,9 +234,11 @@ export function DatabaseCell({
               />
             ))}
             {!wrap && selected.length > MAX_VISIBLE_RELATIONS && (
-              <button
+              <Button
+                variant="toolbar"
+                size={null}
                 type="button"
-                className="rounded bg-muted/60 px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                className="rounded bg-surface-sunken/60 px-1.5 py-0.5 text-2xs font-normal hover:bg-surface-sunken/60"
                 onClick={(event) => {
                   event.stopPropagation()
                   setRelationPickerOpen(true)
@@ -243,31 +247,33 @@ export function DatabaseCell({
                 {t("databaseWorkspace.relationMore", {
                   count: selected.length - MAX_VISIBLE_RELATIONS,
                 })}
-              </button>
+              </Button>
             )}
 
             {!pending && (maxItems !== 1 || selected.length === 0) && (
-              <button
-                type="button"
-                className="inline-flex items-center justify-center size-5 rounded text-muted-foreground hover:text-foreground hover:bg-accent/60 shrink-0"
+              <IconButton
+                size="icon-xs"
+                label={t("databaseWorkspace.relationAdd")}
+                className="size-5 rounded hover:bg-surface-hover/60"
                 onClick={(e) => {
                   e.stopPropagation()
                   setRelationPickerOpen(true)
                 }}
-                title={t("databaseWorkspace.relationAdd")}
               >
                 <Plus className="size-3" />
-              </button>
+              </IconButton>
             )}
 
             {selected.length === 0 && (
-              <button
+              <Button
+                variant="toolbar"
+                size={null}
                 type="button"
-                className="text-xs text-muted-foreground hover:text-foreground italic cursor-pointer"
+                className="text-xs font-normal italic hover:bg-transparent active:bg-transparent"
                 onClick={() => setRelationPickerOpen(true)}
               >
                 —
-              </button>
+              </Button>
             )}
           </div>
         </RelationPickerPopover>
@@ -287,7 +293,7 @@ export function DatabaseCell({
           failed
             ? noticeTextClass("warning")
             : text === null
-              ? "italic text-muted-foreground"
+              ? "italic text-fg-muted"
               : "tabular-nums",
         )}
         title={failed ? computedError : undefined}
@@ -304,7 +310,7 @@ export function DatabaseCell({
   if (!supported) {
     return (
       <div
-        className="flex h-full items-center justify-start truncate px-1 text-left text-sm text-muted-foreground"
+        className="flex h-full items-center justify-start truncate px-1 text-left text-sm text-fg-muted"
         title={property.propertyType}
       >
         —
@@ -328,9 +334,9 @@ export function DatabaseCell({
           title={error ?? undefined}
           rows={compact ? 1 : 2}
           className={cn(
-            "min-w-0 w-full cursor-pointer resize-none bg-transparent text-left outline-none placeholder:text-muted-foreground/45 focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
+            "min-w-0 w-full cursor-pointer resize-none bg-transparent text-left outline-hidden placeholder:text-fg-muted/45 focus:cursor-text focus:bg-surface-hover/30 disabled:cursor-default disabled:opacity-60",
             compact
-              ? "min-h-7 overflow-hidden rounded-md px-1.5 py-1 text-[13px] leading-5 whitespace-pre-wrap break-words hover:bg-accent/40"
+              ? "min-h-7 overflow-hidden rounded-md px-1.5 py-1 text-ui leading-5 whitespace-pre-wrap wrap-break-word hover:bg-surface-hover/40"
               : "h-full px-2 py-2 text-sm leading-5",
             error && noticeTextClass("warning"),
           )}
@@ -367,8 +373,8 @@ export function DatabaseCell({
         placeholder={placeholder}
         title={error ?? undefined}
         className={cn(
-          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left outline-none placeholder:text-muted-foreground/45 focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
-          compact ? "h-7 px-1.5 text-[13px] hover:bg-accent/40" : "h-full min-h-8 px-2 text-sm",
+          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left outline-hidden placeholder:text-fg-muted/45 focus:cursor-text focus:bg-surface-hover/30 disabled:cursor-default disabled:opacity-60",
+          compact ? "h-7 px-1.5 text-ui hover:bg-surface-hover/40" : "h-full min-h-8 px-2 text-sm",
           error && noticeTextClass("warning"),
         )}
         onClick={stopRowSelection}

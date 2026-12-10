@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "project": ["src/**/*.{ts,tsx}"],
+  "project": ["src/**/*.{ts,tsx,css}"],
   "ignoreIssues": {
     "src/lib/storage/index.ts": ["exports"],
     "src/lib/storage/database-types.ts": ["types"],
@@ -8,5 +8,6 @@
     "src/lib/modules/**": ["exports", "types"],
     "src/lib/storage/project-types.ts": ["types"]
   },
+  "ignoreDependencies": ["@tailwindcss/node", "@tailwindcss/oxide"],
   "ignoreBinaries": ["swift", "pbpaste", "screencapture", "pkill"]
 }

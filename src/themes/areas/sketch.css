@@ -1,0 +1,246 @@
+/* ==========================================================================
+   Sketch (Excalidraw) Workspace Styling
+   ========================================================================== */
+
+.amby-sketch-editor .excalidraw,
+.amby-sketch-editor .excalidraw .excalidraw-container,
+.amby-sketch-editor .excalidraw.theme--dark,
+.amby-sketch-editor .excalidraw.theme--dark .excalidraw-container {
+  --color-surface-lowest: var(--color-editor-bg) !important;
+  --color-surface-low: var(--color-editor-bg) !important;
+  background-color: var(--color-editor-bg) !important;
+}
+
+/* Hide native Excalidraw footer (zoom, undo/redo, help button) and help items */
+.amby-sketch-editor .excalidraw .layer-ui__wrapper__footer,
+.amby-sketch-editor .excalidraw .layer-ui__wrapper__footer-left,
+.amby-sketch-editor .excalidraw .layer-ui__wrapper__footer-right,
+.amby-sketch-editor .excalidraw .help-icon,
+.amby-sketch-editor .excalidraw [data-testid="help-button"],
+.amby-sketch-editor .excalidraw [data-testid="help-menu-item"] {
+  display: none !important;
+}
+
+/* Hide native Excalidraw top-right toolbar (library & collab triggers) */
+.amby-sketch-editor .excalidraw .layer-ui__wrapper__top-right {
+  display: none !important;
+}
+
+/* Completely hide Excalidraw native toolbars in all viewports and modes */
+.amby-sketch-editor .excalidraw .shapes-section,
+.amby-sketch-editor .excalidraw .App-toolbar,
+.amby-sketch-editor .excalidraw .App-toolbar-container,
+.amby-sketch-editor .excalidraw .App-toolbar--mobile,
+.amby-sketch-editor .excalidraw .App-mobile-menu {
+  display: none !important;
+}
+
+.amby-sketch-editor .excalidraw .layer-ui__wrapper {
+  z-index: 15 !important;
+}
+
+/* Anchor native canvas actions / hamburger menu trigger at bottom-right */
+.amby-sketch-editor .excalidraw .App-menu_top__left > div:first-child {
+  position: absolute !important;
+  bottom: -0.5rem !important;
+  right: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  pointer-events: none !important;
+  z-index: 25 !important;
+}
+
+.amby-sketch-editor .excalidraw .App-menu_top__left .main-menu-trigger {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  position: absolute !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.amby-sketch-editor .excalidraw .App-menu_top__left .dropdown-menu {
+  pointer-events: auto !important;
+  position: absolute !important;
+  bottom: 3.25rem !important;
+  right: 0 !important;
+  top: auto !important;
+  left: auto !important;
+  margin: 0 !important;
+  z-index: var(--z-dropdown) !important;
+}
+
+.amby-sketch-editor .excalidraw .dropdown-menu .dropdown-menu-container {
+  background-color: var(--color-surface-overlay) !important;
+  color: var(--color-fg) !important;
+  border: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent) !important;
+  border-radius: 0.75rem !important;
+  padding: 0.375rem !important;
+  box-shadow: var(--shadow-3) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  min-width: 14rem !important;
+}
+
+.amby-sketch-editor .excalidraw .dropdown-menu .dropdown-menu-item {
+  border-radius: 0.5rem !important;
+  color: var(--color-fg) !important;
+  padding: 0.375rem 0.5rem !important;
+  font-size: 0.75rem !important;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+}
+
+.amby-sketch-editor .excalidraw .dropdown-menu .dropdown-menu-item svg {
+  width: 1rem !important;
+  height: 1rem !important;
+  display: block !important;
+}
+
+.amby-sketch-editor .excalidraw .dropdown-menu .dropdown-menu-item__text {
+  color: currentColor !important;
+}
+
+.amby-sketch-editor .excalidraw .dropdown-menu .dropdown-menu-item__shortcut {
+  color: var(--color-fg-muted) !important;
+}
+
+.amby-sketch-editor .excalidraw .dropdown-menu .dropdown-menu-item:hover,
+.amby-sketch-editor .excalidraw .dropdown-menu.manual-hover .dropdown-menu-item--hovered {
+  background-color: var(--color-surface-hover) !important;
+  color: var(--color-fg) !important;
+}
+
+.amby-sketch-editor .excalidraw .dropdown-menu .dropdown-menu-item--selected {
+  background-color: var(--color-surface-hover) !important;
+  color: var(--color-fg) !important;
+}
+
+.amby-sketch-editor .excalidraw .dropdown-menu .dropdown-menu-group-title {
+  font-size: 0.6875rem !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  color: var(--color-fg-muted) !important;
+  padding: 0.25rem 0.5rem !important;
+  margin: 0.25rem 0 0.125rem !important;
+}
+
+.amby-sketch-editor .excalidraw .dropdown-menu hr,
+.amby-sketch-editor .excalidraw .dropdown-menu .dropdown-menu-separator {
+  border: none !important;
+  height: 1px !important;
+  background-color: color-mix(in srgb, var(--color-line) 60%, transparent) !important;
+  margin: 0.25rem 0 !important;
+}
+
+/* Excalidraw Library Sidebar - Floating card with insets */
+.amby-sketch-editor .excalidraw .sidebar {
+  top: 0.75rem !important;
+  right: 0.75rem !important;
+  bottom: 3.5rem !important;
+  border-radius: 0.75rem !important;
+  border: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent) !important;
+  background-color: color-mix(in srgb, var(--color-surface-raised) 95%, transparent) !important;
+  color: var(--color-fg) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  box-shadow: var(--shadow-3) !important;
+  z-index: 25 !important;
+  overflow: hidden !important;
+}
+
+.amby-sketch-editor .excalidraw .sidebar--docked {
+  box-shadow: var(--shadow-3) !important;
+}
+
+.amby-sketch-editor .excalidraw .sidebar__header {
+  padding: 0.75rem 1rem !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-line) 60%, transparent) !important;
+}
+
+.amby-sketch-editor .excalidraw .sidebar__header::after {
+  display: none !important;
+}
+
+.amby-sketch-editor .excalidraw .sidebar__dock {
+  display: none !important;
+}
+
+.amby-sketch-editor .excalidraw .sidebar__header__buttons button {
+  border-radius: 0.5rem !important;
+  color: var(--color-fg-muted) !important;
+}
+
+.amby-sketch-editor .excalidraw .sidebar__header__buttons button:hover {
+  background-color: var(--color-surface-hover) !important;
+  color: var(--color-fg) !important;
+}
+
+.amby-sketch-editor .excalidraw .sidebar .sidebar-tabs-root {
+  background: transparent !important;
+}
+
+.amby-sketch-editor .excalidraw .sidebar-trigger {
+  display: none !important;
+}
+
+.amby-sketch-editor .excalidraw .excalidraw-hyperlinkContainer[data-amby-note="true"] {
+  background: var(--color-surface-raised) !important;
+  border: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent) !important;
+  border-radius: var(--radius-lg, 12px) !important;
+  padding: 4px 10px !important;
+  box-shadow: var(--shadow-2) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.amby-sketch-editor
+  .excalidraw
+  .excalidraw-hyperlinkContainer[data-amby-note="true"]
+  .excalidraw-hyperlinkContainer-link {
+  color: var(--color-accent) !important;
+  font-size: 0.8125rem !important;
+  font-weight: 500 !important;
+  max-width: 18rem !important;
+  text-decoration: none !important;
+}
+
+.amby-sketch-editor
+  .excalidraw
+  .excalidraw-hyperlinkContainer[data-amby-note="true"]
+  .excalidraw-hyperlinkContainer-link:hover {
+  text-decoration: underline !important;
+}
+
+.amby-sketch-editor
+  .excalidraw
+  .excalidraw-hyperlinkContainer[data-amby-note="true"]
+  .excalidraw-hyperlinkContainer__buttons
+  > button:not(.amby-sketch-browse-btn) {
+  display: none !important;
+}
+
+.amby-sketch-editor
+  .excalidraw
+  .excalidraw-hyperlinkContainer[data-amby-note="true"]
+  .amby-sketch-browse-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 3px 8px !important;
+  border-radius: var(--radius-md, 8px) !important;
+  font-size: 0.75rem !important;
+  font-weight: 500 !important;
+  background-color: var(--color-surface-hover) !important;
+  color: var(--color-fg) !important;
+  border: none !important;
+  cursor: pointer !important;
+}
+
+.amby-sketch-editor
+  .excalidraw
+  .excalidraw-hyperlinkContainer[data-amby-note="true"]
+  .amby-sketch-browse-btn:hover {
+  background-color: color-mix(in srgb, var(--color-surface-hover) 80%, transparent) !important;
+}

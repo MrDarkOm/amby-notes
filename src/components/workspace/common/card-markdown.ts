@@ -19,13 +19,13 @@ export function renderCardHtml(text: string): string {
   html = html.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, target: string, alias?: string) => {
     const t = target.trim()
     const label = (alias ?? target).trim()
-    return `<span class="canvas-wikilink cursor-pointer text-sky-600 dark:text-sky-400 hover:underline" data-wikilink="${escapeHtml(t)}">${escapeHtml(label)}</span>`
+    return `<span class="canvas-wikilink cursor-pointer text-wikilink-fg hover:underline" data-wikilink="${escapeHtml(t)}">${escapeHtml(label)}</span>`
   })
   // #tag → styled span
   html = html.replace(
     /(^|\s)#([\p{L}\d/_-]+)/gu,
     (_m, pre: string, tag: string) =>
-      `${pre}<span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-accent/60 text-accent-foreground text-xs font-medium my-0.5">#${escapeHtml(tag)}</span>`,
+      `${pre}<span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-surface-hover/60 text-fg text-xs font-medium my-0.5">#${escapeHtml(tag)}</span>`,
   )
   return html
 }

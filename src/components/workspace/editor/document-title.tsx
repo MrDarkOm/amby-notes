@@ -1,9 +1,9 @@
 "use client"
 
+import { MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { SmilePlus } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { motion } from "motion/react"
 
 import { motionTransitions } from "@/lib/motion-config"
 import { IconValue } from "../icon-value"
@@ -165,12 +165,14 @@ export function DocumentTitle({
             }
           >
             {hasPageEmoji ? (
-              <motion.button
+              <MotionIconButton
+                variant={null}
+                size="icon"
                 type="button"
-                className="text-3xl leading-none focus:outline-none"
+                className="text-3xl leading-none focus:outline-hidden size-auto"
                 whileTap={{ scale: 0.96 }}
                 transition={motionTransitions.default}
-                title={t("docEditor.changeIcon")}
+                label={t("docEditor.changeIcon")}
                 onClick={() => {
                   if (emojiPickerOpen) {
                     setEmojiPickerOpen(false)
@@ -182,15 +184,16 @@ export function DocumentTitle({
                 }}
               >
                 <IconValue value={fileIcon} className="size-8 rounded-md text-3xl" />
-              </motion.button>
+              </MotionIconButton>
             ) : (
-              <motion.button
+              <MotionIconButton
+                size="icon"
                 type="button"
-                className="amby-page-emoji-add flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none"
+                className="amby-page-emoji-add rounded-lg focus:outline-hidden"
                 whileTap={{ scale: 0.96 }}
                 transition={motionTransitions.default}
-                title={t("docEditor.changeIcon")}
-                aria-label={t("docEditor.changeIcon")}
+
+                label={t("docEditor.changeIcon")}
                 onClick={() => {
                   if (emojiPickerOpen) {
                     setEmojiPickerOpen(false)
@@ -202,7 +205,7 @@ export function DocumentTitle({
                 }}
               >
                 <SmilePlus className="size-5" />
-              </motion.button>
+              </MotionIconButton>
             )}
           </div>
         </PopoverAnchor>
@@ -252,7 +255,7 @@ export function DocumentTitle({
         }}
         onBlur={() => void commitTitleRename()}
         onKeyDown={handleTitleKeyDown}
-        className="min-h-8 min-w-0 flex-1 cursor-text resize-none overflow-hidden whitespace-pre-wrap break-words border-0 bg-transparent p-0 text-2xl font-semibold leading-tight tracking-tight text-foreground outline-none sm:text-3xl"
+        className="min-h-8 min-w-0 flex-1 cursor-text resize-none overflow-hidden whitespace-pre-wrap wrap-break-word border-0 bg-transparent p-0 text-2xl font-semibold leading-tight tracking-tight text-fg outline-hidden sm:text-3xl sm:leading-9"
       />
       {hintText && (
         <RenameHint

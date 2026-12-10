@@ -73,3 +73,37 @@ export const SOURCE_LINES = lines("Line one", "", "Line three")
 
 /** A link definition keeps a note in Source: the editor would drop it when rebuilding. */
 export const SOURCE_ONLY = lines("See [the site][site].", "", "[site]: https://example.invalid/")
+
+export const VISUAL_BASELINE_NOTES = {
+  "Field notes": lines(
+    "# Field notes",
+    "",
+    "## Morning survey",
+    "",
+    "Read [the handbook](https://example.invalid/handbook), check [[Reference]] and tag #fieldwork.",
+    "",
+    "- Pack the map",
+    "- Check the route",
+    "",
+    "1. Record the weather",
+    "2. Log observations",
+    "",
+    "- [x] Calibrate the sensor",
+    "- [ ] File the readings",
+    "",
+    "> Leave the site as you found it.",
+    "",
+    "| Station | Reading |",
+    "| --- | --- |",
+    "| North | 18 °C |",
+    "",
+    "Run `sample()` before recording:",
+    "",
+    "```js",
+    "const count = 3",
+    "```",
+  ),
+  Reference: lines("# Reference", "", "Calibration instructions."),
+  "Survey log": lines("# Survey log", "", "An overview of the route."),
+  Draft: "",
+}

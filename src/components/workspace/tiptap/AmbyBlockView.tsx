@@ -5,7 +5,7 @@ import { Database, Plus, X } from "lucide-react"
 
 import { loadVaultJSON, saveVaultJSON } from "@/lib/storage"
 import { useVaultStore } from "../use-vault-store"
-import { LinkedDatabase } from "@/components/workspace/database/linked-database"
+import { Skeleton } from "@/components/ui/primitives"
 import {
   parseLinkedBlock,
   serializeLinkedBlock,
@@ -19,6 +19,12 @@ interface DbData {
 }
 
 import i18n from "@/lib/i18n"
+
+const LinkedDatabase = React.lazy(() =>
+  import("@/components/workspace/database/linked-database").then((m) => ({
+    default: m.LinkedDatabase,
+  })),
+)
 
 const DEFAULT_DATA: DbData = {
   columns: [i18n.t("dbBlock.defaultColumn", { n: 1 }), i18n.t("dbBlock.defaultColumn", { n: 2 })],
@@ -70,14 +76,16 @@ export function AmbyBlockView(props: NodeViewProps) {
     // ProseMirror throws on mutations and when the note is switched away.
     return (
       <NodeViewWrapper className="amby-db-block" data-block-type="db" contentEditable={false}>
-        <LinkedDatabase
-          block={linked.block}
-          noteId={getAssetContext(props.editor)?.noteId}
-          editable={editable}
-          onBlockChange={(next) =>
-            props.updateAttributes({ blockId: serializeLinkedBlock(linked, next) })
-          }
-        />
+        <React.Suspense fallback={<Skeleton className="my-2 min-h-24 w-full" />}>
+          <LinkedDatabase
+            block={linked.block}
+            noteId={getAssetContext(props.editor)?.noteId}
+            editable={editable}
+            onBlockChange={(next) =>
+              props.updateAttributes({ blockId: serializeLinkedBlock(linked, next) })
+            }
+          />
+        </React.Suspense>
       </NodeViewWrapper>
     )
   }
@@ -92,7 +100,7 @@ function UnsupportedAmbyBlockView() {
   const { t } = useTranslation()
   return (
     <NodeViewWrapper
-      className="amby-db-block my-2 rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground"
+      className="amby-db-block my-2 rounded-lg border border-dashed border-line px-3 py-3 text-xs text-fg-muted"
       contentEditable={false}
     >
       {t("databaseLinkedView.unsupported")}
@@ -113,7 +121,8 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
       setData(DEFAULT_DATA)
       return
     }
-    loadVaultJSON<Partial<DbData>>(blockPath(blockId), {}).then((d) => {
+    const generation = useVaultStore.getState().backendGeneration
+    loadVaultJSON<Partial<DbData>>(blockPath(blockId), {}, generation).then((d) => {
       if (!cancelled) setData(normalize(d))
     })
     return () => {
@@ -181,30 +190,30 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
 
   return (
     <NodeViewWrapper
-      className="amby-db-block my-2 rounded-lg border border-border bg-card"
+      className="amby-db-block my-2 rounded-lg border border-line bg-surface-raised"
       data-block-type={node.attrs.blockType}
     >
       <div contentEditable={false} onKeyDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
+        <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-2xs uppercase tracking-wider text-fg-muted">
           <Database className="size-3.5" />
           {t("dbBlock.database")}
         </div>
 
         {data === null ? (
-          <div className="px-3 py-4 text-[13px] text-muted-foreground">{t("dbBlock.loading")}</div>
+          <div className="px-3 py-4 text-ui text-fg-muted">{t("dbBlock.loading")}</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-[13px] text-foreground">
+            <table className="w-full border-collapse text-ui text-fg">
               <thead>
                 <tr>
                   {data.columns.map((col, c) => (
-                    <th key={c} className="border-b border-border p-0 text-left font-medium">
+                    <th key={c} className="border-b border-line p-0 text-left font-medium">
                       <div className="group flex items-center">
                         <input
                           value={col}
                           disabled={!editable}
                           onChange={(e) => setColumn(c, e.target.value)}
-                          className="w-full bg-transparent px-2 py-1.5 text-foreground outline-none placeholder:text-muted-foreground"
+                          className="w-full bg-transparent px-2 py-1.5 text-fg outline-hidden placeholder:text-fg-muted"
                           placeholder={t("dbBlock.columnPlaceholder")}
                         />
                         {editable && data.columns.length > 1 && (
@@ -212,7 +221,9 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                             type="button"
                             title={t("dbBlock.deleteColumn")}
                             onClick={() => removeColumn(c)}
-                            className="invisible mr-1 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground group-hover:visible"
+                            className={
+                              /* This inline node-view control edits the block without entering the document selection. */ "invisible mr-1 rounded p-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg group-hover:visible"
+                            }
                           >
                             <X className="size-3" />
                           </button>
@@ -220,13 +231,15 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                       </div>
                     </th>
                   ))}
-                  <th className="w-8 border-b border-border">
+                  <th className="w-8 border-b border-line">
                     {editable && (
                       <button
                         type="button"
                         title={t("dbBlock.addColumn")}
                         onClick={addColumn}
-                        className="flex size-7 items-center justify-center text-muted-foreground hover:text-foreground"
+                        className={
+                          /* This inline node-view control edits the block without entering the document selection. */ "flex size-7 items-center justify-center text-fg-muted hover:text-fg"
+                        }
                       >
                         <Plus className="size-3.5" />
                       </button>
@@ -238,22 +251,24 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
                 {data.rows.map((row, r) => (
                   <tr key={r} className="group/row">
                     {row.map((cell, c) => (
-                      <td key={c} className="border-b border-border p-0 align-top">
+                      <td key={c} className="border-b border-line p-0 align-top">
                         <input
                           value={cell}
                           disabled={!editable}
                           onChange={(e) => setCell(r, c, e.target.value)}
-                          className="w-full bg-transparent px-2 py-1.5 outline-none"
+                          className="w-full bg-transparent px-2 py-1.5 outline-hidden"
                         />
                       </td>
                     ))}
-                    <td className="border-b border-border text-center align-middle">
+                    <td className="border-b border-line text-center align-middle">
                       {editable && (
                         <button
                           type="button"
                           title={t("dbBlock.deleteRow")}
                           onClick={() => removeRow(r)}
-                          className="invisible rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground group-hover/row:visible"
+                          className={
+                            /* This inline node-view control edits the block without entering the document selection. */ "invisible rounded p-0.5 text-fg-muted hover:bg-surface-hover hover:text-fg group-hover/row:visible"
+                          }
                         >
                           <X className="size-3" />
                         </button>
@@ -268,7 +283,9 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
               <button
                 type="button"
                 onClick={addRow}
-                className="flex w-full items-center gap-1.5 px-2 py-1.5 text-[12px] text-muted-foreground hover:bg-card hover:text-foreground"
+                className={
+                  /* This inline node-view control edits the block without entering the document selection. */ "flex w-full items-center gap-1.5 px-2 py-1.5 text-xs/[inherit] text-fg-muted hover:bg-surface-raised hover:text-fg"
+                }
               >
                 <Plus className="size-3.5" />
                 {t("dbBlock.addRow")}

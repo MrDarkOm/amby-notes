@@ -158,7 +158,7 @@ describe("the stack", () => {
     expect(decision.getByText(i18n.t(vaultFailed.titleKey))).toBeTruthy()
     expect(decision.getByText(i18n.t(vaultFailed.lineKey))).toBeTruthy()
     const warning = within(within(centre).getByTestId("notices-section-warning"))
-    expect(warning.getByText(i18n.t(recovery.titleKey, recovery.params))).toBeTruthy()
+    expect(warning.getByText(i18n.t(recovery.titleKey, recovery.params ?? {}))).toBeTruthy()
     fireEvent.click(decision.getByRole("button", { name: "Закрыть" }))
     expect(useAppNoticesStore.getState().notices.map((notice) => notice.id)).toEqual([recovery.id])
   })

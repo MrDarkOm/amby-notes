@@ -20,7 +20,7 @@ import {
   type VaultSyncStatus,
 } from "@/lib/sync/sync-port"
 import { propertyStorageStatus } from "@/lib/properties/property-groups-port"
-import { SyncCompareDialog } from "./sync-compare-dialog"
+import { LazySyncCompareDialog } from "./lazy-sync-compare-dialog"
 import { ConflictList, StopNotice, SyncVaultFooter, UnsyncedList } from "./sync-vault-parts"
 import { clearSyncListenFailed, reportSyncListenFailed } from "./listen-failure"
 import { SubscriptionOffer } from "./subscription-offer"
@@ -212,6 +212,7 @@ export function SyncVaultPanel({
           type="button"
           variant="outline"
           size="sm"
+          className="h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal"
           disabled={busy}
           onClick={() => {
             setError(null)
@@ -279,7 +280,7 @@ export function SyncVaultPanel({
               {t("sync.vault.resume")}
             </Button>
           </div>
-          <p className="text-[13px]">{t("sync.vault.off")}</p>
+          <p className="text-ui">{t("sync.vault.off")}</p>
           {status.errorCode && (
             <NoticeLine
               role="alert"
@@ -298,14 +299,16 @@ export function SyncVaultPanel({
       <section data-testid="sync-vault" className="sync-vault-card space-y-3">
         <p
           data-testid="sync-backup-before-enable"
-          className="rounded-lg border border-border bg-card/40 px-3 py-2 text-[12px] leading-5 text-muted-foreground"
+          className="rounded-lg border border-line bg-surface-raised/40 px-3 py-2 text-xs leading-5 text-fg-muted"
         >
           {t("sync.vault.backupBeforeEnable")}
         </p>
         <SyncVaultFooter items={[]} backups={backupInfo} />
         <fieldset className="space-y-2">
-          <legend className="mb-1 text-[12px] font-medium">{t("sync.vault.spaceLegend")}</legend>
-          <label className="flex items-center gap-2 text-[13px]">
+          <legend className="mb-1 text-xs/[inherit] font-medium">
+            {t("sync.vault.spaceLegend")}
+          </legend>
+          <label className="flex items-center gap-2 text-ui">
             <input
               type="radio"
               name="sync-space-mode"
@@ -316,7 +319,7 @@ export function SyncVaultPanel({
           </label>
           {mode === "new" && (
             <div className="space-y-1 pl-6">
-              <label htmlFor="sync-space-name" className="text-[12px] font-medium">
+              <label htmlFor="sync-space-name" className="text-xs/[inherit] font-medium">
                 {t("sync.vault.nameLabel")}
               </label>
               <Input
@@ -328,7 +331,7 @@ export function SyncVaultPanel({
               />
             </div>
           )}
-          <label className="flex items-center gap-2 text-[13px]">
+          <label className="flex items-center gap-2 text-ui">
             <input
               type="radio"
               name="sync-space-mode"
@@ -339,8 +342,8 @@ export function SyncVaultPanel({
           </label>
           {spaces !== null && spaces.length === 0 && (
             <div className="space-y-1.5 pl-6">
-              <p className="text-[12px] text-muted-foreground">{t("sync.vault.noSpaces")}</p>
-              <p className="text-[12px] text-muted-foreground">{t("sync.vault.noSpacesHint")}</p>
+              <p className="text-xs/[inherit] text-fg-muted">{t("sync.vault.noSpaces")}</p>
+              <p className="text-xs/[inherit] text-fg-muted">{t("sync.vault.noSpacesHint")}</p>
               <Button type="button" variant="outline" size="sm" onClick={() => setMode("new")}>
                 {t("sync.vault.noSpacesCreate")}
               </Button>
@@ -349,7 +352,7 @@ export function SyncVaultPanel({
           {mode === "existing" && spaces !== null && (
             <div className="space-y-1 pl-6">
               {spaces.map((space) => (
-                <label key={space.spaceId} className="flex items-center gap-2 text-[13px]">
+                <label key={space.spaceId} className="flex items-center gap-2 text-ui">
                   <input
                     type="radio"
                     name="sync-space-choice"
@@ -357,7 +360,7 @@ export function SyncVaultPanel({
                     onChange={() => setSpaceId(space.spaceId)}
                   />
                   {space.name ?? t("sync.vault.unnamedSpace")}
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-2xs text-fg-muted">
                     {t("sync.vault.spaceChanges", { count: space.seq })}
                   </span>
                 </label>
@@ -369,6 +372,7 @@ export function SyncVaultPanel({
         <Button
           type="button"
           size="sm"
+          className="h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal"
           disabled={!canEnable}
           aria-busy={busy}
           onClick={() => void enable()}
@@ -447,6 +451,7 @@ export function SyncVaultPanel({
           <Button
             type="button"
             size="sm"
+            className="h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal"
             variant={state === "problem" || state === "pending" ? "default" : "outline"}
             disabled={busy || status.phase === "running"}
             onClick={() => void act(() => port.runNow())}
@@ -471,15 +476,15 @@ export function SyncVaultPanel({
         />
       )}
       {status.outgoingPaused && (
-        <p className="text-[12px] text-muted-foreground">{t("sync.vault.outgoingPaused")}</p>
+        <p className="text-xs/[inherit] text-fg-muted">{t("sync.vault.outgoingPaused")}</p>
       )}
       {status.itemErrors > 0 && (
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-xs/[inherit] text-fg-muted">
           {t("sync.vault.itemErrors", { count: status.itemErrors })}
         </p>
       )}
       {status.needsUpdate && (
-        <p role="note" className="text-[12px] text-muted-foreground">
+        <p role="note" className="text-xs/[inherit] text-fg-muted">
           {t("sync.vault.needsUpdate")}
         </p>
       )}
@@ -493,7 +498,11 @@ export function SyncVaultPanel({
         groups={groupActions}
       />
       {comparing && (
-        <SyncCompareDialog port={port} conflict={comparing} onClose={() => setComparingId(null)} />
+        <LazySyncCompareDialog
+          port={port}
+          conflict={comparing}
+          onClose={() => setComparingId(null)}
+        />
       )}
       <UnsyncedList items={status.unsynced} />
 

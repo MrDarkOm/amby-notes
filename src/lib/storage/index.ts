@@ -11,8 +11,8 @@ import { AssetsRepository } from "./assets-repository"
 import { HistoryRepository } from "./history-repository"
 import { SettingsRepository } from "./settings-repository"
 import { configureDebugRepositoryRuntime } from "./debug-repository"
-import { commands, type Result } from "../bindings"
-import { unwrapCommand } from "./ipc-result"
+import { commands } from "../bindings"
+import { unwrapCommand, type Result } from "./ipc-result"
 import { logger, traceOperation } from "../logger"
 import type { StoragePort, WriteNoteOptions } from "./port"
 import type {
@@ -882,8 +882,11 @@ export const loadGlobalJSON = <T>(file: string, fallback: T): Promise<T> =>
   settingsRepository.loadGlobalJSON<T>(file, fallback)
 export const saveGlobalJSON = (file: string, data: unknown): Promise<void> =>
   settingsRepository.saveGlobalJSON(file, data)
-export const loadVaultJSON = <T>(rel: string, fallback: T): Promise<T> =>
-  settingsRepository.loadVaultJSON<T>(rel, fallback)
+export const loadVaultJSON = <T>(
+  rel: string,
+  fallback: T,
+  expectedGeneration: number | null,
+): Promise<T> => settingsRepository.loadVaultJSON<T>(rel, fallback, expectedGeneration)
 export const saveVaultJSON = (
   rel: string,
   data: unknown,
@@ -939,3 +942,16 @@ export const resolveAiChatRepository = () => createAiChatRepository(isTauri())
 
 /** Consume a native command-line request in the desktop main window. */
 export const takeCliOpen = () => commands.takeCliOpen()
+
+export {
+  DevelopmentPluginError,
+  developmentPluginsSupported,
+  pickDevelopmentPlugin,
+  listDevelopmentPlugins,
+  connectDevelopmentPlugin,
+  reloadDevelopmentPlugin,
+  disconnectDevelopmentPlugin,
+  readDevelopmentPlugin,
+  onDevelopmentPluginsChanged,
+  type DevelopmentPlugin,
+} from "./development-plugin-repository"

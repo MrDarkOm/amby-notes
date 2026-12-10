@@ -12,11 +12,11 @@ import {
   APP_FONT_FAMILY,
   EDITOR_CONTENT_WIDTH,
   EDITOR_FONT_SIZE,
-  THEME_TOKENS,
   resolveThemePalette,
   themeById,
   type ThemeDefinition,
 } from "@/lib/themes"
+import { applyPluginThemeOverrides, applyThemeTokensToElement } from "./theme-application"
 import {
   DEFAULT_EXPERIMENTAL,
   DEFAULT_PREFS,
@@ -30,6 +30,7 @@ import {
 } from "./app-config"
 import { moduleHost } from "@/lib/modules"
 import { compactWindow, isWindowCompact } from "./windows/compact-window"
+import { useWindowGlass } from "./windows/use-window-glass"
 
 interface SettingsStore {
   prefs: AppPreferences
@@ -92,7 +93,12 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       configureLogger(s.prefs.debug)
     }
     moduleHost.setThirdPartyPluginsEnabled(s.prefs.thirdPartyPluginsEnabled)
-    set({ prefs: s.prefs, experimental: s.experimental, themes: s.themes, hydrated: true })
+    set({
+      prefs: s.prefs,
+      experimental: s.experimental,
+      themes: s.themeLibrary?.themes ?? [],
+      hydrated: true,
+    })
   },
   setPrefs: async (patch) => {
     // A store that has not read the file yet holds defaults, and writing those back would reset
@@ -130,9 +136,10 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   },
   setThemes: async (themes) => {
     if (!get().hydrated) await get().hydrate()
-    set({ themes, lastSaveError: null })
+    set({ lastSaveError: null })
     try {
-      await saveSettingsPatch({ themes })
+      await saveSettingsPatch({ installedThemes: themes })
+      set({ themes })
       broadcastPreferences({ themes })
     } catch (err) {
       set({ lastSaveError: asError(err) })
@@ -143,7 +150,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
 
 /**
  * Hydrates the settings store once, then reflects preferences onto the DOM:
- * theme (next-themes), accent (data-accent → CSS vars in themes/app.css), font size
+ * theme (next-themes), accent (data-accent → CSS vars in themes/tokens/color.css), font size
  * (--app-font-scale / --editor-font-size), density (data-density) and i18n language. Must be
  * mounted inside ThemeProvider. Returns whether hydration has completed.
  */
@@ -155,6 +162,7 @@ export function useApplyPreferences(): boolean {
   const { setTheme, systemTheme } = useTheme()
   const theme = themeById(prefs.theme, themes)
   const palette = resolveThemePalette(theme, systemTheme)
+  useWindowGlass(prefs.glassEffects, hydrated, prefs.glassStyle)
 
   React.useEffect(() => {
     void useSettingsStore.getState().hydrate()
@@ -184,6 +192,8 @@ export function useApplyPreferences(): boolean {
     let cancelled = false
     const root = document.documentElement
     root.dataset.accent = prefs.accent
+    root.dataset.glassEffects = String(prefs.glassEffects)
+    root.dataset.glassStyle = prefs.glassStyle
     root.dataset.density = prefs.density
     root.dataset.rainbowTree = String(prefs.rainbowTree)
     root.dataset.treeGuides = String(prefs.treeGuides)
@@ -195,17 +205,16 @@ export function useApplyPreferences(): boolean {
     root.style.setProperty("--content-max-width", EDITOR_CONTENT_WIDTH[prefs.editor.contentWidth])
     setTheme(theme.mode)
     root.dataset.ambyTheme = theme.id
-    // Remove a previously selected theme before applying the next one. Theme
-    // tokens are a strict allow-list, so an imported file cannot affect layout
-    // or load remote content through arbitrary CSS.
-    for (const token of THEME_TOKENS) root.style.removeProperty(token)
-    for (const [token, value] of Object.entries(palette.tokens))
-      root.style.setProperty(token, value)
+    const appliedTokens = applyThemeTokensToElement(root.style, palette, prefs)
     // Keep the early bootstrap in sync so a Vite/Tauri full reload starts in
     // the same light/dark mode instead of exposing an unstyled white canvas.
     try {
       localStorage.setItem("amby:theme-mode", theme.mode)
-      localStorage.setItem("amby:theme-background", palette.tokens["--background"] ?? "")
+      const surface = appliedTokens["--color-surface"] ?? ""
+      const background = surface.startsWith("var(")
+        ? getComputedStyle(root).getPropertyValue("--color-surface").trim()
+        : surface
+      localStorage.setItem("amby:theme-background:v2", background)
       localStorage.setItem("theme", theme.mode)
     } catch {
       // Storage can be unavailable in restricted browser contexts.
@@ -217,6 +226,23 @@ export function useApplyPreferences(): boolean {
       cancelled = true
     }
   }, [hydrated, palette, prefs, setTheme, theme])
+
+  React.useEffect(() => {
+    if (!hydrated) return
+    const style = document.documentElement.style
+    const apply = () =>
+      applyPluginThemeOverrides(
+        style,
+        "plugins" in palette ? palette : {},
+        moduleHost.getActivePluginTokens(),
+      )
+    apply()
+    const unsubscribe = moduleHost.subscribePluginTokens(apply)
+    return () => {
+      unsubscribe()
+      applyPluginThemeOverrides(style, {}, new Map())
+    }
+  }, [hydrated, palette])
 
   return hydrated && applied
 }

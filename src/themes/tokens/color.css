@@ -1,0 +1,114 @@
+/* Three dark islands sit inside the lighter window frame. */
+.dark {
+  --color-surface-sunken: oklch(14.5% 0.008 250);
+  --color-editor-bg: oklch(17.5% 0.008 250);
+  --color-panel-bg: var(--color-editor-bg);
+  --color-surface-raised: oklch(21.5% 0.008 250);
+  --color-surface: oklch(22.5% 0.008 250);
+  --color-surface-hover: color-mix(in oklch, var(--color-fg) 10%, transparent);
+  --color-surface-overlay: oklch(25.5% 0.01 250);
+
+  --color-fg: oklch(93% 0.006 250);
+  --color-fg-muted: oklch(70% 0.008 250);
+  --color-fg-subtle: oklch(62% 0.008 250);
+  --color-fg-inverse: oklch(18% 0.01 250);
+
+  --color-line: oklch(24.5% 0.008 250);
+  --color-line-subtle: var(--color-surface-raised);
+  --color-line-strong: oklch(38% 0.012 250);
+
+  --color-danger: oklch(66% 0.19 25);
+  --color-decision: oklch(72% 0.17 45);
+  --color-warning: oklch(78% 0.15 75);
+  --color-info: oklch(70% 0.16 255);
+  --color-success: oklch(72% 0.15 155);
+
+  --color-accent: oklch(72% 0.17 12);
+  --color-accent-fg: oklch(75% 0.16 12);
+  --color-fg-on-accent: oklch(18% 0.05 12);
+
+  /* Stored Markdown colours retain their existing mappings. */
+  --color-highlight-red: #7f1d1d;
+  --color-highlight-orange: #7c2d12;
+  --color-highlight-yellow: #713f12;
+  --color-highlight-green: #14532d;
+  --color-highlight-cyan: #164e63;
+  --color-highlight-blue: #1e3a8a;
+  --color-highlight-purple: #4c1d95;
+  --color-highlight-pink: #831843;
+  --color-highlight-gray: #3f3f46;
+
+  --color-marker-red: #ef4444;
+  --color-marker-orange: #f97316;
+  --color-marker-yellow: #eab308;
+  --color-marker-green: #22c55e;
+  --color-marker-cyan: #06b6d4;
+  --color-marker-blue: #3b82f6;
+  --color-marker-purple: #a855f7;
+  --color-marker-pink: #f472b6;
+  --color-marker-gray: #e5e7eb;
+  --color-marker-teal: #2dd4bf;
+  --color-marker-emerald: #34d399;
+  --color-marker-amber: #fbbf24;
+}
+
+/* Rose uses the defaults in each mode. Other accents override fill, text and label together. */
+html:not(.dark)[data-accent="violet"] {
+  --color-accent: oklch(54% 0.22 285);
+  --color-accent-fg: oklch(46% 0.21 285);
+  --color-fg-on-accent: var(--color-fg-inverse);
+}
+
+html:not(.dark)[data-accent="sky"] {
+  --color-accent: oklch(68% 0.16 230);
+  --color-accent-fg: oklch(44% 0.15 230);
+  --color-fg-on-accent: oklch(18% 0.05 230);
+}
+
+html:not(.dark)[data-accent="teal"] {
+  --color-accent: oklch(66% 0.15 180);
+  --color-accent-fg: oklch(42% 0.14 180);
+  --color-fg-on-accent: oklch(18% 0.05 180);
+}
+
+html:not(.dark)[data-accent="emerald"] {
+  --color-accent: oklch(66% 0.17 150);
+  --color-accent-fg: oklch(42% 0.16 150);
+  --color-fg-on-accent: oklch(18% 0.05 150);
+}
+
+html:not(.dark)[data-accent="amber"] {
+  --color-accent: oklch(75% 0.17 75);
+  --color-accent-fg: oklch(45% 0.15 70);
+  --color-fg-on-accent: oklch(20% 0.05 70);
+}
+
+html.dark[data-accent="violet"] {
+  --color-accent: oklch(72% 0.17 285);
+  --color-accent-fg: oklch(76% 0.16 285);
+  --color-fg-on-accent: oklch(18% 0.05 285);
+}
+
+html.dark[data-accent="sky"] {
+  --color-accent: oklch(74% 0.14 230);
+  --color-accent-fg: oklch(77% 0.13 230);
+  --color-fg-on-accent: oklch(18% 0.05 230);
+}
+
+html.dark[data-accent="teal"] {
+  --color-accent: oklch(74% 0.14 180);
+  --color-accent-fg: oklch(77% 0.13 180);
+  --color-fg-on-accent: oklch(18% 0.05 180);
+}
+
+html.dark[data-accent="emerald"] {
+  --color-accent: oklch(74% 0.15 150);
+  --color-accent-fg: oklch(77% 0.14 150);
+  --color-fg-on-accent: oklch(18% 0.05 150);
+}
+
+html.dark[data-accent="amber"] {
+  --color-accent: oklch(78% 0.15 75);
+  --color-accent-fg: oklch(80% 0.14 75);
+  --color-fg-on-accent: oklch(20% 0.05 75);
+}

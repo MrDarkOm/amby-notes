@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/icon-button"
 import { useMemo, type ComponentType, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, Database, FileText, LayoutGrid, PenLine } from "lucide-react"
@@ -312,11 +313,13 @@ export function DocumentHeader({
     return isUltraNarrow ? (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button
+          <IconButton
+            variant={null}
+            size="icon-compact"
             type="button"
             data-help-target="layers"
-            title={t("docEditor.layers")}
-            aria-label={t("docEditor.layers")}
+
+            label={t("docEditor.layers")}
             className="amby-layer-switch-button mr-1"
           >
             {activeLayer === "database" ? (
@@ -328,59 +331,59 @@ export function DocumentHeader({
             ) : (
               <FileText className="size-3.5" />
             )}
-          </button>
+          </IconButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48 border-border bg-popover text-foreground">
+        <DropdownMenuContent align="end" className="w-48 border-line bg-surface-overlay text-fg">
           {showNoteButton && (
             <DropdownMenuItem
               className={cn(
                 "flex items-center gap-2",
-                activeLayer === "editor" && "bg-primary/10 text-primary font-medium",
+                activeLayer === "editor" && "bg-accent/10 text-accent font-medium",
               )}
               onSelect={() => onLayerChange?.("editor")}
             >
               <FileText className="mr-2 size-3.5" />
               <span className="flex-1">{t("docEditor.markdownEditor")}</span>
-              {activeLayer === "editor" && <Check className="size-3.5 text-primary" />}
+              {activeLayer === "editor" && <Check className="size-3.5 text-accent" />}
             </DropdownMenuItem>
           )}
           {databasesEnabled && (linkedLayers?.database || activeLayer === "database") && (
             <DropdownMenuItem
               className={cn(
                 "flex items-center gap-2",
-                activeLayer === "database" && "bg-primary/10 text-primary font-medium",
+                activeLayer === "database" && "bg-accent/10 text-accent font-medium",
               )}
               onSelect={() => onLayerChange?.("database")}
             >
               <Database className="mr-2 size-3.5" />
               <span className="flex-1">{t("docEditor.databaseLayer")}</span>
-              {activeLayer === "database" && <Check className="size-3.5 text-primary" />}
+              {activeLayer === "database" && <Check className="size-3.5 text-accent" />}
             </DropdownMenuItem>
           )}
           {canvasEnabled && (linkedLayers?.canvas || activeLayer === "canvas") && (
             <DropdownMenuItem
               className={cn(
                 "flex items-center gap-2",
-                activeLayer === "canvas" && "bg-primary/10 text-primary font-medium",
+                activeLayer === "canvas" && "bg-accent/10 text-accent font-medium",
               )}
               onSelect={() => onLayerChange?.("canvas")}
             >
               <LayoutGrid className="mr-2 size-3.5" />
               <span className="flex-1">{t("docEditor.canvasLayer")}</span>
-              {activeLayer === "canvas" && <Check className="size-3.5 text-primary" />}
+              {activeLayer === "canvas" && <Check className="size-3.5 text-accent" />}
             </DropdownMenuItem>
           )}
           {sketchEnabled && (linkedLayers?.sketch || activeLayer === "sketch") && (
             <DropdownMenuItem
               className={cn(
                 "flex items-center gap-2",
-                activeLayer === "sketch" && "bg-primary/10 text-primary font-medium",
+                activeLayer === "sketch" && "bg-accent/10 text-accent font-medium",
               )}
               onSelect={() => onLayerChange?.("sketch")}
             >
               <PenLine className="mr-2 size-3.5" />
               <span className="flex-1">{t("docEditor.sketchLayer")}</span>
-              {activeLayer === "sketch" && <Check className="size-3.5 text-primary" />}
+              {activeLayer === "sketch" && <Check className="size-3.5 text-accent" />}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>

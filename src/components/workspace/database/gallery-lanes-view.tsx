@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { userColorStyle } from "@/themes/user-color-style"
 import type {
   DatabaseFilterNode,
   DatabasePropertySummary,
@@ -126,14 +127,12 @@ export function GalleryLanesView({
   return (
     <div className="min-h-0 min-w-0 flex-1 overflow-auto p-5">
       {board.status === "loading" && (
-        <p className="py-4 text-center text-xs text-muted-foreground">
-          {t("databaseTable.loading")}
-        </p>
+        <p className="py-4 text-center text-xs text-fg-muted">{t("databaseTable.loading")}</p>
       )}
       {board.error && (
         <div
           role="alert"
-          className="flex items-center justify-center gap-2 py-4 text-xs text-destructive"
+          className="flex items-center justify-center gap-2 py-4 text-xs text-danger"
         >
           <span>{board.error}</span>
           <Button variant="ghost" size="sm" onClick={board.reload}>
@@ -145,7 +144,9 @@ export function GalleryLanesView({
         const isFolded = folded.has(lane.key)
         return (
           <section key={lane.key} className="mb-6" aria-label={label(lane.key, lane.label)}>
-            <button
+            <Button
+              variant={null}
+              size={null}
               type="button"
               aria-expanded={!isFolded}
               onClick={() =>
@@ -156,22 +157,22 @@ export function GalleryLanesView({
                   return next
                 })
               }
-              className="mb-3 flex items-center gap-2 text-left"
+              className="mb-3 h-auto min-w-0 shrink justify-start text-left font-normal whitespace-normal"
             >
               {isFolded ? (
-                <ChevronRight className="size-3.5 text-muted-foreground" />
+                <ChevronRight className="size-3.5 text-fg-muted" />
               ) : (
-                <ChevronDown className="size-3.5 text-muted-foreground" />
+                <ChevronDown className="size-3.5 text-fg-muted" />
               )}
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium",
-                  !lane.color && "bg-accent text-foreground",
+                  "inline-flex min-w-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium",
+                  !lane.color && "bg-surface-hover text-fg",
                 )}
                 style={
                   lane.color
                     ? colorColumns
-                      ? { backgroundColor: `${lane.color}33` }
+                      ? userColorStyle({ backgroundColor: `${lane.color}33` })
                       : undefined
                     : undefined
                 }
@@ -179,16 +180,14 @@ export function GalleryLanesView({
                 {lane.color && (
                   <span
                     aria-hidden="true"
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: lane.color }}
+                    className="size-2 shrink-0 rounded-full"
+                    style={userColorStyle({ backgroundColor: lane.color })}
                   />
                 )}
-                {label(lane.key, lane.label)}
+                <span className="min-w-0 wrap-anywhere">{label(lane.key, lane.label)}</span>
               </span>
-              <span className="text-xs text-muted-foreground">
-                {lane.count ?? lane.rows.length}
-              </span>
-            </button>
+              <span className="text-xs text-fg-muted">{lane.count ?? lane.rows.length}</span>
+            </Button>
             {!isFolded && (
               <>
                 <div className="grid gap-4" style={{ gridTemplateColumns: columns }}>
@@ -208,16 +207,18 @@ export function GalleryLanesView({
                     />
                   ))}
                   {onCreateCard && (
-                    <button
+                    <Button
+                      variant="outline"
+                      size={null}
                       type="button"
                       onClick={() => {
                         void Promise.resolve(onCreateCard(lane.key)).finally(() => board.reload())
                       }}
-                      className="flex min-h-[5.5rem] items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-none hover:bg-accent/30 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-22 rounded-2xl border-dashed border-line bg-surface-raised font-normal text-fg-muted shadow-none hover:bg-surface-hover/30 dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover/30 focus-visible:ring-focus"
                     >
                       <Plus className="size-4" />
                       {t("databaseWorkspace.newPage")}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {lane.hasMore && (

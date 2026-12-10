@@ -1,5 +1,7 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { useTranslation } from "react-i18next"
 import { formatRedoShortcut, formatShortcut } from "../keyboard-shortcuts"
 import { Lock, Maximize2, Redo2, Settings2, Undo2, Unlock } from "lucide-react"
@@ -36,18 +38,18 @@ export function DatabaseFloatingToolbar({
 
   return (
     <div className="pointer-events-none absolute bottom-3 right-3 z-10 select-none max-w-[calc(100%-1.5rem)]">
-      <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-border/80 bg-card/90 p-1 shadow-md backdrop-blur-md">
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
         {/* Statistics: Row count & Property count */}
-        <div className="flex items-center px-1.5 text-[11px] text-muted-foreground select-none">
+        <div className="flex items-center px-1.5 text-2xs text-fg-muted select-none">
           <span>{t("databaseWorkspace.rowsCount", { count: rowCount })}</span>
-          <span className="mx-1.5 text-border/80">·</span>
+          <span className="mx-1.5 text-line/80">·</span>
           <span>{t("databaseWorkspace.propertiesCount", { count: propertyCount })}</span>
         </div>
 
         {/* Undo & Redo (Only shown in edit mode) */}
         {!isDatabaseLocked && (
           <>
-            <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+            <div className="mx-0.5 h-3.5 w-px bg-line/80" />
             <ToolbarButton
               title={t("docEditor.undo", { shortcut: formatShortcut("Mod+Z") })}
               disabled={!canUndo}
@@ -67,7 +69,7 @@ export function DatabaseFloatingToolbar({
           </>
         )}
 
-        <div className="mx-0.5 h-3.5 w-px bg-border/80" />
+        <div className="mx-0.5 h-3.5 w-px bg-line/80" />
 
         {/* Lock Toggle Button */}
         <ToolbarButton
@@ -83,46 +85,45 @@ export function DatabaseFloatingToolbar({
         {onContentWidthChange ? (
           <Popover>
             <PopoverTrigger asChild>
-              <button
-                type="button"
-                title={t("common.settings")}
+              <IconButton
+                label={t("common.settings")}
                 onMouseDown={(e) => e.preventDefault()}
-                className="flex size-7 items-center justify-center rounded-lg text-foreground hover:bg-accent hover:text-accent-foreground select-none"
+                className="select-none rounded-lg text-fg"
               >
                 <Settings2 className="size-3.5" />
-              </button>
+              </IconButton>
             </PopoverTrigger>
             <PopoverContent
               side="top"
               align="end"
               sideOffset={13}
               alignOffset={-5}
-              className="w-64 rounded-xl border border-border/80 bg-popover/95 p-3 text-foreground shadow-lg backdrop-blur-md"
+              className="w-64 rounded-xl border border-line/80 bg-surface-overlay/95 p-3 text-fg shadow-3 backdrop-blur-md"
             >
               <div className="flex flex-col gap-3">
-                <span className="text-xs font-semibold text-foreground">
-                  {t("common.settings")}
-                </span>
+                <span className="text-xs font-semibold text-fg">{t("common.settings")}</span>
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
-                    <Maximize2 className="size-3 text-muted-foreground" />
+                  <span className="text-2xs font-medium text-fg-muted flex items-center gap-1.5">
+                    <Maximize2 className="size-3 text-fg-muted" />
                     {t("settings.editor.contentWidth")}
                   </span>
-                  <div className="grid grid-cols-3 gap-1 rounded-lg border border-border/70 bg-muted/40 p-0.5">
+                  <div className="grid grid-cols-3 gap-1 rounded-lg border border-line/70 bg-surface-sunken/40 p-0.5">
                     {(["normal", "wide", "full"] as const).map((width) => (
-                      <button
+                      <Button
+                        variant={null}
+                        size={null}
                         key={width}
                         type="button"
                         onClick={() => onContentWidthChange(width)}
                         className={cn(
-                          "rounded-md py-1 text-center text-xs font-medium",
+                          "min-w-0 py-1 text-center text-xs whitespace-normal",
                           contentWidth === width
-                            ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                            : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                            ? "bg-accent text-fg-on-accent font-semibold shadow-1"
+                            : "text-fg-muted hover:bg-surface-hover/50 hover:text-fg",
                         )}
                       >
                         {width === "full" ? "100%" : t(`settings.editor.${width}`)}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>

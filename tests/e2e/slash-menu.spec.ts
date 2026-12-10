@@ -67,6 +67,18 @@ test("a block can be picked with the mouse", async ({ page }) => {
   await expect.poll(() => storedMarkdown(page, "Empty")).toBe("- [ ] todo")
 })
 
+test("the slash menu inserts today's date and removes the query", async ({ page }) => {
+  const localMorning = await page.evaluate(() => new Date(2026, 0, 2, 0, 5).getTime())
+  await page.clock.setFixedTime(localMorning)
+  await page.keyboard.type("Today: /сегодня")
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page).first()).toContainText("Дата")
+  await page.keyboard.press("Enter")
+  await expect(panel(page)).toHaveCount(0)
+  await expect(liveEditor(page)).toBeFocused()
+  await expect.poll(() => storedMarkdown(page, "Empty")).toBe("Today: 2026-01-02")
+})
+
 test("the image-from-address item asks for the address in the menu itself", async ({ page }) => {
   await page.keyboard.type("/url")
   await expect(rows(page)).toHaveCount(1)

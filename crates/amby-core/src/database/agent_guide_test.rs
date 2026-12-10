@@ -729,10 +729,17 @@ fn the_session_labels_are_the_ones_the_app_names_the_property_with() {
         .map(str::to_owned)
         .collect();
     assert_eq!(in_app, known);
-    assert_eq!(
-        crate::database::mutations::default_kind_label("property:session"),
-        Some("Session")
-    );
+    use crate::database::mutations::{default_kind_label, kind_label_keys, DatabaseKind};
+    let english = std::fs::read_to_string(locales.join("en.ts")).unwrap();
+    for key in kind_label_keys(DatabaseKind::TaskBoard) {
+        let prefix = format!("\"{key}\": ");
+        let label = english
+            .lines()
+            .find_map(|line| line.trim().strip_prefix(&prefix))
+            .unwrap_or_else(|| panic!("missing English task-board label {key}"));
+        let expected: String = serde_json::from_str(label.trim_end_matches(',')).unwrap();
+        assert_eq!(default_kind_label(key), Some(expected.as_str()), "{key}");
+    }
 }
 
 #[test]
@@ -796,6 +803,8 @@ fn an_english_board_includes_matching_mcp_tools() {
         "`dryRun:true`",
         "`duplicate:true`",
         "`values:[{property, value}]`",
+        "`--file PATH`",
+        "`description`",
         "`template`",
         "`read_database`",
     ] {

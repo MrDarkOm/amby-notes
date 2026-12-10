@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -60,15 +61,15 @@ function DiffView({ diff }: { diff: string }) {
         !line.startsWith("---") && !line.startsWith("+++") && !line.startsWith("\\ No newline"),
     )
   return (
-    <pre className="max-h-48 overflow-auto rounded-md bg-muted/50 p-2 font-mono text-[11px] leading-snug">
+    <pre className="max-h-48 overflow-auto rounded-md bg-surface-sunken/50 p-2 font-mono text-2xs leading-snug">
       {lines.map((line, index) => (
         <div
           key={index}
           className={cn(
-            "whitespace-pre-wrap break-words",
-            line.startsWith("+") && "bg-[color:var(--notice-success-bg)]",
-            line.startsWith("-") && "bg-[color:var(--notice-danger-bg)]",
-            line.startsWith("@@") && "text-muted-foreground",
+            "whitespace-pre-wrap wrap-break-word",
+            line.startsWith("+") && "bg-success-soft",
+            line.startsWith("-") && "bg-danger-soft",
+            line.startsWith("@@") && "text-fg-muted",
           )}
         >
           {line || " "}
@@ -86,7 +87,7 @@ function AffectedList({ card }: { card: PlacedCard }) {
     <>
       <ul
         aria-label={t("ai.proposal.affected")}
-        className="max-h-32 list-none overflow-auto rounded-md bg-muted/30 p-2 font-mono text-[11px] leading-snug"
+        className="max-h-32 list-none overflow-auto rounded-md bg-surface-sunken/30 p-2 font-mono text-2xs leading-snug"
       >
         {card.affected.map((path) => (
           <li key={path} className="break-all">
@@ -94,9 +95,7 @@ function AffectedList({ card }: { card: PlacedCard }) {
           </li>
         ))}
       </ul>
-      {card.affectedTruncated && (
-        <p className="text-muted-foreground">{t("ai.proposal.affectedMore")}</p>
-      )}
+      {card.affectedTruncated && <p className="text-fg-muted">{t("ai.proposal.affectedMore")}</p>}
     </>
   )
 }
@@ -186,18 +185,18 @@ function Card({
                   ? Wrench
                   : FilePen
   const button =
-    "rounded-md border border-border px-2 py-0.5 text-xs hover:bg-accent disabled:opacity-40"
+    "rounded-md border border-line px-2 py-0.5 text-xs hover:bg-surface-hover disabled:opacity-40"
   return (
     <section
       aria-label={t("ai.proposal.title", { path: card.path })}
-      className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5 text-xs"
+      className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface-raised p-2.5 text-xs"
     >
       <div className="flex items-center gap-1.5">
-        <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <Icon className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
         <span title={card.path} className="truncate font-medium">
           {fileName(card.path)}
         </span>
-        <span className="ml-auto shrink-0 text-muted-foreground">
+        <span className="ml-auto shrink-0 text-fg-muted">
           {generic
             ? t(`ai.proposal.tools.${card.tool}`, { defaultValue: card.tool.replace(/_/g, " ") })
             : t(`ai.proposal.kind.${card.kind}`, { defaultValue: card.kind })}
@@ -205,12 +204,12 @@ function Card({
       </div>
       {(card.state === "pending" || card.state === "applied") && <DiffView diff={card.diff} />}
       {card.diffTruncated && (card.state === "pending" || card.state === "applied") && (
-        <p className="text-muted-foreground">{t("ai.proposal.truncated")}</p>
+        <p className="text-fg-muted">{t("ai.proposal.truncated")}</p>
       )}
       {(card.state === "pending" || card.state === "applied") && <AffectedList card={card} />}
       {card.state === "pending" &&
         (card.kind === "delete" || card.tool === "delete_database_row") && (
-          <p role="note" className="text-muted-foreground">
+          <p role="note" className="text-fg-muted">
             {t(
               archiveDeletes && card.kind === "delete"
                 ? "ai.proposal.deleteWarningArchive"
@@ -219,7 +218,7 @@ function Card({
           </p>
         )}
       {card.state === "pending" && unsaved && (
-        <p role="status" className="text-muted-foreground">
+        <p role="status" className="text-fg-muted">
           {t("ai.proposal.waitForSave")}
         </p>
       )}
@@ -227,27 +226,34 @@ function Card({
       <div className="flex items-center gap-1.5">
         {card.state === "pending" && (
           <>
-            <button
+            <Button
+              variant="default"
+              size={null}
               type="button"
               disabled={busy || unsaved}
               onClick={() => void run("apply")}
-              className={cn(button, "bg-primary text-primary-foreground hover:bg-primary/90")}
+              className={cn(
+                cn(button, "bg-accent text-fg-on-accent hover:bg-accent/90"),
+                "h-auto min-w-0 shrink text-left whitespace-normal ",
+              )}
             >
               {t("ai.proposal.apply")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant={null}
+              size={null}
               type="button"
               disabled={busy}
               onClick={() => void run("reject")}
-              className={button}
+              className={cn(button, "h-auto min-w-0 shrink text-left whitespace-normal ")}
             >
               {t("ai.proposal.reject")}
-            </button>
+            </Button>
           </>
         )}
         {card.state === "applied" && (
           <>
-            <span className="text-muted-foreground">
+            <span className="text-fg-muted">
               {t(
                 card.kind === "delete" && !card.canUndo
                   ? "ai.proposal.state.appliedDelete"
@@ -265,19 +271,21 @@ function Card({
               )}
             </span>
             {card.canUndo && (
-              <button
+              <Button
+                variant={null}
+                size={null}
                 type="button"
                 disabled={busy || unsaved}
                 onClick={() => void run("undo")}
-                className={button}
+                className={cn(button, "h-auto min-w-0 shrink text-left whitespace-normal ")}
               >
                 {t("ai.proposal.undo")}
-              </button>
+              </Button>
             )}
           </>
         )}
         {card.state !== "pending" && card.state !== "applied" && (
-          <span className="text-muted-foreground">
+          <span className="text-fg-muted">
             {t(
               card.state === "outdated" && structural
                 ? "ai.proposal.state.outdatedStructural"

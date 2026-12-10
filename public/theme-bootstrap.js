@@ -4,9 +4,14 @@
       globalThis.localStorage.getItem("amby:theme-mode") ||
       globalThis.localStorage.getItem("theme") ||
       "dark"
-    var background = globalThis.localStorage.getItem("amby:theme-background")
-    if (background && /^[0-9.%+\-\s/]+$/.test(background)) {
-      globalThis.document.documentElement.style.setProperty("--background", background)
+    var background = globalThis.localStorage.getItem("amby:theme-background:v2")
+    if (
+      background &&
+      background.length <= 240 &&
+      !/var\s*\(|env\s*\(|attr\s*\(|[;{}\\]/i.test(background) &&
+      globalThis.CSS?.supports("color", background)
+    ) {
+      globalThis.document.documentElement.style.setProperty("--color-surface", background)
     }
     var dark =
       stored === "dark" ||

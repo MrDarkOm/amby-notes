@@ -99,7 +99,7 @@ export function DatabaseToolbarActions({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-muted-foreground hover:text-foreground"
+                className="text-fg-muted hover:text-fg"
                 title={t("databaseWorkspace.search")}
                 aria-label={t("databaseWorkspace.search")}
                 aria-pressed={searchOpen}
@@ -111,8 +111,8 @@ export function DatabaseToolbarActions({
                 variant="ghost"
                 size="icon-sm"
                 className={cn(
-                  "relative text-muted-foreground hover:text-foreground",
-                  settingsOpen && "bg-accent text-foreground",
+                  "relative text-fg-muted hover:text-fg",
+                  settingsOpen && "bg-surface-hover text-fg",
                 )}
                 aria-label={t("databaseWorkspace.settings")}
                 aria-pressed={settingsOpen}
@@ -121,7 +121,7 @@ export function DatabaseToolbarActions({
               >
                 <SlidersHorizontal className="size-4" />
                 {(filterCount > 0 || viewSettings.sorts.length > 0) && (
-                  <span className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" />
+                  <span className="absolute right-1 top-1 size-1.5 rounded-full bg-accent" />
                 )}
               </Button>
             </>
@@ -144,7 +144,7 @@ export function DatabaseToolbarActions({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-muted-foreground hover:text-foreground"
+                className="text-fg-muted hover:text-fg"
                 title={t("databaseWorkspace.search")}
                 aria-label={t("databaseWorkspace.search")}
                 onClick={() => setSearchOpen((open) => !open)}
@@ -155,8 +155,8 @@ export function DatabaseToolbarActions({
                 variant="ghost"
                 size="sm"
                 className={cn(
-                  "size-8 p-0 text-muted-foreground hover:text-foreground",
-                  settingsOpen && "bg-accent text-foreground",
+                  "size-8 p-0 text-fg-muted hover:text-fg",
+                  settingsOpen && "bg-surface-hover text-fg",
                 )}
                 aria-label={t("databaseWorkspace.settings")}
                 aria-pressed={settingsOpen}
@@ -168,7 +168,7 @@ export function DatabaseToolbarActions({
               <div className="ml-2 inline-flex items-stretch">
                 <Button
                   size="sm"
-                  className="h-8 rounded-l-md rounded-r-none bg-primary px-3 text-xs text-primary-foreground shadow-sm hover:bg-primary/90"
+                  className="h-8 rounded-l-md rounded-r-none bg-accent px-3 text-xs text-fg-on-accent shadow-1 hover:bg-accent/90"
                   disabled={isDatabaseLocked || vaultGeneration === null}
                   onClick={() => openRowDialog({ kind: "default" })}
                 >
@@ -179,7 +179,7 @@ export function DatabaseToolbarActions({
                   <DropdownMenuTrigger asChild>
                     <Button
                       size="icon-sm"
-                      className="h-8 w-8 rounded-l-none rounded-r-md border-l border-primary-foreground/25 bg-primary text-primary-foreground shadow-sm hover:bg-primary/90"
+                      className="h-8 w-8 rounded-l-none rounded-r-md border-l border-fg-on-accent/25 bg-accent text-fg-on-accent shadow-1 hover:bg-accent/90"
                       disabled={isDatabaseLocked || vaultGeneration === null}
                       aria-label={t("databaseWorkspace.chooseTemplate")}
                       title={t("databaseWorkspace.chooseTemplate")}
@@ -203,7 +203,7 @@ export function DatabaseToolbarActions({
                           })
                         }
                       >
-                        <FileText className="size-4 shrink-0 text-primary" />
+                        <FileText className="size-4 shrink-0 text-accent" />
                         <span className="truncate">{template.name}</span>
                       </DropdownMenuItem>
                     ))}
@@ -226,7 +226,7 @@ export function DatabaseToolbarActions({
       </PopoverAnchor>
       <PopoverContent
         align="end"
-        className="w-[28rem] max-w-[calc(100vw-2rem)] p-3"
+        className="w-md max-w-[calc(100vw-2rem)] p-3"
         aria-label={queryPanel === "sort" ? t("databaseSort.title") : t("databaseFilter.title")}
       >
         {queryPanel === "filter" && (

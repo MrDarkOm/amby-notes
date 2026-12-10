@@ -1,0 +1,30 @@
+{
+  "format": "amby-theme",
+  "version": 2,
+  "id": "gruvbox-light",
+  "name": "Material Gruvbox",
+  "mode": "light",
+  "tokens": {
+    "--color-surface": "#ebdbb2",
+    "--color-editor-bg": "#f9f5d7",
+    "--color-surface-sunken": "#e2d1a6",
+    "--color-surface-raised": "#fbf1c7",
+    "--color-surface-overlay": "#fdf9e6",
+    "--color-line": "#d5c4a1",
+    "--color-line-subtle": "#e5d5ad",
+    "--color-fg": "#3c3836",
+    "--color-fg-muted": "#665c54",
+    "--color-fg-subtle": "#7c6f64",
+    "--color-panel-bg": "var(--color-editor-bg)",
+    "--color-line-strong": "#c6b59b",
+    "--color-accent": "#b34f15",
+    "--color-accent-fg": "#9b451c",
+    "--color-fg-on-accent": "#ffffff",
+    "--color-danger": "#9d0006",
+    "--color-decision": "#af5220",
+    "--color-warning": "#9d600e",
+    "--color-info": "#076678",
+    "--color-success": "#5d6812",
+    "--shadow-editor-surface": "0 1px 2px rgba(60, 56, 54, 0.08), 0 8px 24px rgba(60, 56, 54, 0.06)"
+  }
+}

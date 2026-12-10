@@ -9,13 +9,13 @@ export interface Rect {
 
 export function getNodeRect(node: CanvasFlowNode): Rect {
   const w =
-    (node.style?.width as number | undefined) ??
     (node.width as number | undefined) ??
+    (node.style?.width as number | undefined) ??
     (node.measured?.width as number | undefined) ??
     240
   const h =
-    (node.style?.height as number | undefined) ??
     (node.height as number | undefined) ??
+    (node.style?.height as number | undefined) ??
     (node.measured?.height as number | undefined) ??
     120
   return {

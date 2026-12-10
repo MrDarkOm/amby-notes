@@ -185,6 +185,160 @@ fn labels_name_a_russian_board_and_cyrillic_names_work_with_the_commands() {
 }
 
 #[test]
+fn cli_task_board_labels_match_the_desktop_dictionary() {
+    use amby_core::database::mutations::{kind_label_keys, DatabaseKind};
+
+    let vault = vault(false);
+    for (language, dictionary) in [
+        ("ru", include_str!("../../../src/locales/ru.ts")),
+        ("en", include_str!("../../../src/locales/en.ts")),
+    ] {
+        vault.ok(&[
+            "--lang",
+            language,
+            "db",
+            "create",
+            ".",
+            language,
+            "--kind",
+            "task-board",
+        ]);
+        let schema = manifest(&vault, language);
+        let row = vault.ok(&["db", "new", language, "Task"]);
+        let body = vault.read(row["path"].as_str().unwrap());
+        let properties = names(&schema);
+        let statuses = option_names(&schema, &properties[0]);
+        let assignees = option_names(&schema, &properties[1]);
+        let actual: Vec<_> = [&properties[0]]
+            .into_iter()
+            .chain(&statuses)
+            .chain([&properties[1]])
+            .chain(&assignees)
+            .chain(&properties[2..])
+            .map(String::as_str)
+            .chain(
+                schema["views"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|view| view["name"].as_str().unwrap()),
+            )
+            .chain(
+                schema["templates"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|template| template["name"].as_str().unwrap()),
+            )
+            .chain(body.lines().filter_map(|line| line.strip_prefix("## ")))
+            .chain(body.lines().filter_map(|line| line.strip_prefix("- [ ] ")))
+            .collect();
+        let keys = kind_label_keys(DatabaseKind::TaskBoard);
+        assert_eq!(actual.len(), keys.len(), "{schema} {body}");
+        for (key, actual) in keys.into_iter().zip(actual) {
+            let prefix = format!("\"{key}\": ");
+            let label = dictionary
+                .lines()
+                .find_map(|line| line.trim().strip_prefix(&prefix))
+                .unwrap();
+            let expected: String = serde_json::from_str(label.trim_end_matches(',')).unwrap();
+            assert_eq!(actual, expected, "{language} {key}");
+        }
+        let status = &properties[0];
+        let todo = &statuses[0];
+        let guide = vault.ok(&["db", "guide", language]);
+        assert!(
+            guide.to_string().contains(&format!("{status}={todo}")),
+            "{guide}"
+        );
+    }
+}
+
+#[test]
+fn db_new_reads_a_relative_description_file_and_previews_it() {
+    let vault = vault(false);
+    board(&vault, "Tasks");
+    let payload = "Add **padding**.\n\n";
+    fs::write(vault.root.join("input.md"), payload).unwrap();
+    let run = |extra: &[&str]| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_amby"))
+            .current_dir(&vault.root)
+            .env("AMBY_APP_DATA_DIR", &vault.home)
+            .arg("--vault")
+            .arg(&vault.root)
+            .args(["db", "new", "Tasks", "Helmet", "--file", "input.md"])
+            .args(extra)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    assert!(run(&["--dry-run"]).contains("Add **padding**."));
+    let preview: Value = serde_json::from_str(&run(&["--dry-run", "--json"])).unwrap();
+    assert_eq!(preview["data"]["description"], payload, "{preview}");
+    assert!(!vault.root.join("Tasks/Helmet.md").exists());
+    run(&[]);
+    let row = vault.read("Tasks/Helmet.md");
+    assert!(
+        row.contains("## Description\n\nAdd **padding**.\n\n## Acceptance criteria"),
+        "{row}"
+    );
+    fs::write(vault.root.join("invalid.md"), [0xff]).unwrap();
+    let invalid = vault.root.join("invalid.md");
+    assert_eq!(
+        vault
+            .error(&[
+                "db",
+                "new",
+                "Tasks",
+                "Invalid",
+                "--file",
+                invalid.to_str().unwrap()
+            ])
+            .1,
+        "invalidEncoding"
+    );
+    assert!(!vault.root.join("Tasks/Invalid.md").exists());
+}
+
+#[test]
+fn mcp_row_description_uses_the_board_language_or_the_whole_body() {
+    let vault = vault(false);
+    vault.ok(&[
+        "--lang",
+        "ru",
+        "db",
+        "create",
+        ".",
+        "Tasks",
+        "--kind",
+        "task-board",
+    ]);
+    vault.ok(&["db", "create", ".", "Plain"]);
+    let payload = "Add **padding**.\n";
+    for (database, body) in [
+        (
+            "Tasks",
+            "## Описание\n\nAdd **padding**.\n\n## Критерии приёмки",
+        ),
+        ("Plain", "---\nAdd **padding**.\n"),
+    ] {
+        let arguments = json!({"databaseId":database,"title":"Helmet","description":payload});
+        let mut dry_run = arguments.clone();
+        dry_run["dryRun"] = json!(true);
+        let preview = vault.tool(WRITE, "create_database_row", dry_run);
+        assert_eq!(preview["description"], payload, "{preview}");
+        let path = format!("{database}/Helmet.md");
+        assert!(!vault.root.join(&path).exists());
+        let created = vault.tool(WRITE, "create_database_row", arguments);
+        assert_eq!(created["path"], path, "{created}");
+        let row = vault.read(&path);
+        assert!(row.contains(body), "{row}");
+        assert!(row.contains("amby-title: \"Helmet\""), "{row}");
+    }
+}
+
+#[test]
 fn bad_kinds_and_labels_are_refused_and_leave_nothing() {
     let vault = vault(false);
     for (arguments, code) in [

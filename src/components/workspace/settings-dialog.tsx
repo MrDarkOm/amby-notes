@@ -1,13 +1,14 @@
 "use client"
 
+import { IconButton, MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { LogicalPosition } from "@tauri-apps/api/dpi"
 import { emitTo, listen } from "@tauri-apps/api/event"
+import { userColorStyle } from "@/themes/user-color-style"
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
-import { motion } from "motion/react"
 import { Input } from "@/components/ui/input"
 import {
   Blocks,
@@ -26,6 +27,7 @@ import {
   Search,
   Sparkles,
   SwatchBook,
+  GlassWater,
   Type,
   UserRound,
   X,
@@ -62,10 +64,12 @@ import {
 import { MODULE_REGISTRY } from "./modules"
 import {
   ACCENTS,
+  GLASS_STYLES,
   SETTINGS_SAVE_ERROR_EVENT,
   type ContentWidth,
   type Density,
   type FontFamily,
+  type GlassStyle,
   type Language,
   type ThemePref,
   type NotePagesPref,
@@ -100,6 +104,9 @@ const TOOLTIP_DELAY_STEP = 100
 const TOOLTIP_OFF = TOOLTIP_DELAY_MAX + TOOLTIP_DELAY_STEP
 
 const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform)
+// macOS and Windows windows are transparent so the native glass material can show through.
+const glassPlatform =
+  isMac || (typeof navigator !== "undefined" && /Windows/u.test(navigator.userAgent))
 const SETTINGS_WINDOW_LABEL = "settings"
 const SETTINGS_MODULE_CHANGE_EVENT = "amby:settings-module-change"
 const SETTINGS_PRESET_CHANGE_EVENT = "amby:settings-preset-change"
@@ -203,6 +210,7 @@ async function openSettingsWindowNow(
       minimizable: true,
       closable: true,
       decorations: isMac,
+      transparent: glassPlatform,
       titleBarStyle: isMac ? "overlay" : undefined,
       hiddenTitle: isMac,
       trafficLightPosition: isMac ? new LogicalPosition(14, 22) : undefined,
@@ -287,7 +295,10 @@ function SettingsWindowFrame({
 }) {
   if (standalone) {
     return (
-      <div className="flex h-screen w-screen min-w-0 flex-col overflow-hidden bg-background">
+      <div
+        data-glass-frame=""
+        className="flex h-screen w-screen min-w-0 flex-col overflow-hidden bg-surface"
+      >
         {children}
       </div>
     )
@@ -310,7 +321,7 @@ function SettingsWindowFrame({
           event.preventDefault()
           settingsButton.focus()
         }}
-        className="flex max-w-none flex-col gap-0 overflow-hidden rounded-xl border-border bg-background p-0 shadow-2xl sm:max-w-none"
+        className="flex max-w-none flex-col gap-0 overflow-hidden rounded-xl border-line bg-surface p-0 shadow-4 sm:max-w-none"
         style={{
           width: maximized ? "calc(100vw - 16px)" : "min(1024px, calc(100vw - 32px))",
           height: maximized ? "calc(100vh - 16px)" : "min(720px, calc(100vh - 32px))",
@@ -579,22 +590,23 @@ export function SettingsDialog({
       <Tabs
         value={activeSection}
         onValueChange={(value) => setActiveSection(value as SettingsSectionId)}
-        className="min-h-0 flex-1 flex-row gap-0 bg-background"
+        data-glass-frame=""
+        className="min-h-0 flex-1 flex-row gap-0 bg-surface"
       >
         <TabsList className="h-auto w-14 shrink-0 flex-col items-stretch justify-start gap-1 rounded-none bg-transparent p-2 sm:w-60 sm:p-3">
           <div className="relative mb-2 hidden w-full sm:block">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
             <Input
               ref={searchInputRef}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("settings.search.placeholder")}
               aria-label={t("settings.search.placeholder")}
-              className="amby-inset-icon-input h-8 min-w-0 bg-background pl-8 text-xs dark:bg-background"
+              className="amby-inset-icon-input h-8 min-w-0 bg-surface pl-8 text-xs dark:bg-surface"
             />
           </div>
           {saveError && (
-            <p role="alert" className="mb-2 hidden px-2 text-[11px] text-destructive sm:block">
+            <p role="alert" className="mb-2 hidden px-2 text-2xs text-danger sm:block">
               {saveError}
             </p>
           )}
@@ -603,7 +615,7 @@ export function SettingsDialog({
               key={id}
               value={id}
               title={t(labelKey)}
-              className="h-10 w-full flex-none justify-center rounded-lg px-0 text-left sm:justify-start sm:px-3 data-[state=active]:bg-card data-[state=active]:shadow-sm"
+              className="h-10 w-full flex-none justify-center rounded-lg px-0 text-left sm:justify-start sm:px-3 data-[state=active]:bg-surface-raised data-[state=active]:shadow-1"
             >
               <Icon className="size-4 shrink-0" />
               <span className="hidden truncate sm:inline">{t(labelKey)}</span>
@@ -613,7 +625,7 @@ export function SettingsDialog({
 
         <div
           className={cn(
-            "settings-section-panel m-3 ml-0 min-w-0 flex-1 rounded-xl border border-border bg-[var(--panel-bg)] shadow-sm",
+            "settings-section-panel m-3 ml-0 min-w-0 flex-1 rounded-xl border border-line bg-panel-bg shadow-1",
             (activeSection === "modules" || activeSection === "plugins") && !query.trim()
               ? "flex flex-col overflow-hidden p-0"
               : "overflow-y-auto px-4 py-5 sm:px-7",
@@ -698,30 +710,62 @@ export function SettingsDialog({
                     </Select>
                   </Row>
                 </SettingsGroup>
+                <SettingsGroup title={t("settings.groups.glass")} icon={GlassWater}>
+                  <Row
+                    label={t("settings.appearance.glassEffects")}
+                    hint={t("settings.appearance.glassHint")}
+                  >
+                    <Switch
+                      aria-label={t("settings.appearance.glassEffects")}
+                      checked={prefs.glassEffects}
+                      onCheckedChange={(glassEffects) => setPrefs({ glassEffects })}
+                    />
+                  </Row>
+                  <Row label={t("settings.appearance.glassStyle")}>
+                    <Select
+                      value={prefs.glassStyle}
+                      disabled={!prefs.glassEffects}
+                      onValueChange={(v) => setPrefs({ glassStyle: v as GlassStyle })}
+                    >
+                      <SelectTrigger
+                        className={selectTrigger}
+                        aria-label={t("settings.appearance.glassStyle")}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {GLASS_STYLES.map((style) => (
+                          <SelectItem key={style} value={style}>
+                            {t(`settings.appearance.glassStyles.${style}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Row>
+                </SettingsGroup>
                 <SettingsGroup title={t("settings.groups.colorsEffects")} icon={SwatchBook}>
                   <Row label={t("settings.appearance.accent")}>
                     <div className="flex items-center gap-1.5">
                       {ACCENTS.map((a) => (
-                        <motion.button
+                        <MotionIconButton
+                          variant={null}
+                          size="icon-xs"
                           key={a}
-                          type="button"
-                          title={a}
+                          label={t(`welcome.appearance.accents.${a}`)}
                           aria-pressed={prefs.accent === a}
                           onClick={() => setPrefs({ accent: a })}
-                          style={{ background: ACCENT_HEX[a] }}
+                          style={userColorStyle({ background: ACCENT_HEX[a] })}
                           className={cn(
-                            "flex size-6 items-center justify-center rounded-full ring-2 ring-offset-2 ring-offset-background",
-                            prefs.accent === a
-                              ? "ring-foreground/80"
-                              : "ring-transparent hover:ring-foreground/30",
+                            "rounded-full ring-2 ring-offset-2 ring-offset-surface focus-visible:ring-2 focus-visible:ring-focus",
+                            prefs.accent === a ? "ring-fg/80" : "ring-transparent hover:ring-fg/30",
                           )}
                           initial={false}
                           animate={{ scale: prefs.accent === a ? 1.08 : 1 }}
                           whileTap={{ scale: 0.94 }}
                           transition={motionTransitions.default}
                         >
-                          {prefs.accent === a && <Check className="size-3.5 text-white" />}
-                        </motion.button>
+                          {prefs.accent === a && <Check className="size-3.5 text-fg-on-accent" />}
+                        </MotionIconButton>
                       ))}
                     </div>
                   </Row>
@@ -918,7 +962,7 @@ export function SettingsDialog({
                         if (Number.isFinite(n))
                           setPrefs({ editor: { ...prefs.editor, autosaveMs: n } })
                       }}
-                      className="h-8 w-24 rounded-md border border-border bg-card px-2 text-right text-[13px] text-foreground outline-none focus:border-border"
+                      className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-ui text-fg outline-hidden focus:border-line"
                     />
                   </Row>
 
@@ -1152,7 +1196,8 @@ function SettingsWindowHeader({
   return (
     <header
       data-tauri-drag-region={native ? "" : undefined}
-      className="group relative flex h-11 shrink-0 select-none items-center bg-background"
+      data-glass-frame=""
+      className="group relative flex h-11 shrink-0 select-none items-center bg-surface"
       onDoubleClick={(event) => {
         if ((event.target as HTMLElement).closest("button, input, [role='button']")) return
         onToggleMaximize()
@@ -1163,83 +1208,86 @@ function SettingsWindowHeader({
           <div className="w-20 shrink-0" />
         ) : (
           <div className="absolute left-4 top-1/2 z-10 flex -translate-y-1/2 items-center gap-2">
-            <button
-              type="button"
+            <IconButton
+              variant={null}
+              size="icon-xs"
+              label={t("settings.window.close")}
               onClick={onClose}
               onDoubleClick={(event) => event.stopPropagation()}
-              aria-label={t("settings.window.close")}
-              className="settings-traffic-light settings-traffic-light--close flex size-3 items-center justify-center rounded-full"
+              className="settings-traffic-light settings-traffic-light--close size-3 rounded-full"
             >
               <X className="settings-traffic-light-icon size-2 opacity-0 group-hover:opacity-100" />
-            </button>
-            <button
-              type="button"
+            </IconButton>
+            <IconButton
+              variant={null}
+              size="icon-xs"
+              label={t("settings.window.minimize")}
               onClick={onMinimize}
               onDoubleClick={(event) => event.stopPropagation()}
-              aria-label={t("settings.window.minimize")}
-              className="settings-traffic-light settings-traffic-light--minimize flex size-3 items-center justify-center rounded-full"
+              className="settings-traffic-light settings-traffic-light--minimize size-3 rounded-full"
             >
               <Minus className="settings-traffic-light-icon size-2 opacity-0 group-hover:opacity-100" />
-            </button>
-            <button
-              type="button"
+            </IconButton>
+            <IconButton
+              variant={null}
+              size="icon-xs"
+              label={maximized ? t("settings.window.restore") : t("settings.window.maximize")}
               onClick={onToggleMaximize}
               onDoubleClick={(event) => event.stopPropagation()}
-              aria-label={maximized ? t("settings.window.restore") : t("settings.window.maximize")}
-              className="settings-traffic-light settings-traffic-light--maximize flex size-3 items-center justify-center rounded-full"
+              className="settings-traffic-light settings-traffic-light--maximize size-3 rounded-full"
             >
               <span className="settings-traffic-light-glyph size-1.5 rounded-[1px] border opacity-0 group-hover:opacity-100" />
-            </button>
+            </IconButton>
           </div>
         )
       ) : (
         <div className="absolute right-0 top-0 z-10 flex h-11 items-center">
-          <button
-            type="button"
+          <IconButton
+            size="icon-lg"
+            label={t("settings.window.minimize")}
             onClick={onMinimize}
             onDoubleClick={(event) => event.stopPropagation()}
-            aria-label={t("settings.window.minimize")}
-            className="flex h-11 w-12 items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            className="h-11 w-12 rounded-none"
           >
             <Minus className="size-3.5" />
-          </button>
-          <button
-            type="button"
+          </IconButton>
+          <IconButton
+            size="icon-lg"
+            label={maximized ? t("settings.window.restore") : t("settings.window.maximize")}
             onClick={onToggleMaximize}
             onDoubleClick={(event) => event.stopPropagation()}
-            aria-label={maximized ? t("settings.window.restore") : t("settings.window.maximize")}
-            className="flex h-11 w-12 items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            className="h-11 w-12 rounded-none"
           >
             {maximized ? (
               <span className="relative size-3">
                 <span className="absolute left-0 top-1 size-2 border border-current" />
-                <span className="absolute right-0 top-0 size-2 border border-current bg-background" />
+                <span className="absolute right-0 top-0 size-2 border border-current bg-surface" />
               </span>
             ) : (
               <span className="size-2.5 border border-current" />
             )}
-          </button>
-          <button
-            type="button"
+          </IconButton>
+          <IconButton
+            size="icon-lg"
+            label={t("settings.window.close")}
             onClick={onClose}
             onDoubleClick={(event) => event.stopPropagation()}
-            aria-label={t("settings.window.close")}
-            className="flex h-11 w-12 items-center justify-center text-muted-foreground hover:bg-red-600 hover:text-white"
+            className="h-11 w-12 rounded-none hover:bg-danger hover:text-fg-on-danger active:bg-danger/90"
           >
             <X className="size-4" />
-          </button>
+          </IconButton>
         </div>
       )}
 
       {native || standalone ? (
         <h1
           data-tauri-drag-region=""
-          className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[13px] font-medium text-foreground"
+          className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-ui font-medium text-fg"
         >
           {t("settings.window.title")}
         </h1>
       ) : (
-        <DialogTitle className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[13px] font-medium text-foreground">
+        <DialogTitle className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-ui font-medium text-fg">
           {t("settings.window.title")}
         </DialogTitle>
       )}

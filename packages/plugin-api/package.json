@@ -9,7 +9,7 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./tailwind-preset": "./tailwind-preset.mjs",
+    "./theme.css": "./theme.css",
     "./build-tailwind": "./build-tailwind.mjs",
     "./testing": {
       "types": "./src/testing.ts",
@@ -18,14 +18,27 @@
   },
   "files": [
     "src",
-    "tailwind-preset.mjs",
-    "tailwind-preset.d.mts",
+    "theme.css",
+    "z-layers.css",
     "build-tailwind.mjs",
     "build-tailwind.d.mts",
-    "README.md"
+    "README.md",
+    "cli.mjs",
+    "shared-module-imports.mjs"
   ],
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
+  },
+  "bin": {
+    "amby-plugin": "./cli.mjs"
+  },
+  "dependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@vitejs/plugin-react": "^6.0.5",
+    "postcss": "^8.5.13",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.2.0"
   }
 }

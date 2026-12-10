@@ -1,8 +1,7 @@
 import * as React from "react"
-import { Loader2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 
 import type { SnapshotAssets } from "./snapshot-assets"
 
@@ -64,7 +63,7 @@ export function SnapshotPreview({
 }) {
   const { t } = useTranslation()
   const source = (
-    <pre className="select-text whitespace-pre-wrap break-words p-4 font-mono text-xs leading-6 [overflow-wrap:anywhere]">
+    <pre className="select-text whitespace-pre-wrap p-4 font-mono text-xs leading-6 wrap-anywhere">
       {content}
     </pre>
   )
@@ -74,7 +73,7 @@ export function SnapshotPreview({
       key={content}
       fallback={
         <div>
-          <p role="status" className="px-4 pt-4 text-xs text-muted-foreground">
+          <p role="status" className="px-4 pt-4 text-xs text-fg-muted">
             {t("snapshotPreview.readFailed")}
           </p>
           {source}
@@ -88,9 +87,7 @@ export function SnapshotPreview({
             aria-label={t("snapshotPreview.loading")}
             className="flex justify-center p-6"
           >
-            <MotionSpinner>
-              <Loader2 className="size-4" />
-            </MotionSpinner>
+            <Spinner className="text-inherit [&_svg]:size-4" />
           </div>
         }
       >

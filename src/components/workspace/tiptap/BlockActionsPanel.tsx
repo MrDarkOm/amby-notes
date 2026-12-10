@@ -1,11 +1,15 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { EmojiGlyph } from "@/components/ui/emoji-glyph"
+import { userColorStyle } from "@/themes/user-color-style"
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { createPortal } from "react-dom"
 import { motion } from "motion/react"
+import { cn } from "@/lib/utils"
 import type { Editor } from "@tiptap/react"
 import {
   AlignCenter,
@@ -65,8 +69,10 @@ const MotionRowButton = React.forwardRef<
   React.ComponentProps<typeof motion.button>
 >(function MotionRowButton(props, ref) {
   return (
-    <motion.button
+    <Button
       ref={ref}
+      variant={null}
+      size={null}
       whileTap={{ scale: 0.99 }}
       transition={motionTransitions.fast}
       {...props}
@@ -74,6 +80,7 @@ const MotionRowButton = React.forwardRef<
   )
 })
 
+// These compact swatches are editor color-palette hit targets.
 function MotionSwatchButton(props: React.ComponentProps<typeof motion.button>) {
   return <motion.button whileTap={{ scale: 0.95 }} transition={motionTransitions.fast} {...props} />
 }
@@ -645,14 +652,19 @@ function CalloutContext({
               { id: "expanded" as const, label: t("callout.foldExpanded") },
               { id: "collapsed" as const, label: t("callout.foldCollapsed") },
             ].map((option) => (
-              <button
+              <Button
+                variant={null}
+                size={null}
                 key={option.id}
                 type="button"
-                className={`amby-ctx-size-preset-btn ${currentFoldMode === option.id ? "is-active" : ""}`}
+                className={cn(
+                  `amby-ctx-size-preset-btn ${currentFoldMode === option.id ? "is-active" : ""}`,
+                  "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
+                )}
                 onClick={() => setFolding(option.id)}
               >
                 {option.label}
-              </button>
+              </Button>
             ))}
           </div>
         </>
@@ -669,7 +681,7 @@ function CalloutContext({
                 className={
                   sw.id === "none" ? "amby-ctx-swatch amby-ctx-swatch--none" : "amby-ctx-swatch"
                 }
-                style={sw.color ? { background: sw.color } : undefined}
+                style={sw.color ? userColorStyle({ background: sw.color }) : undefined}
                 onClick={() => setBg(sw.id)}
               >
                 {sw.id === "none" && <Droplet className="size-3" />}
@@ -691,7 +703,7 @@ function CalloutContext({
                 className={
                   c.color == null ? "amby-ctx-swatch amby-ctx-swatch--none" : "amby-ctx-swatch"
                 }
-                style={c.color ? { background: c.color } : undefined}
+                style={c.color ? userColorStyle({ background: c.color }) : undefined}
                 onClick={() => setTextColor(c.color)}
               >
                 {c.color == null && <Droplet className="size-3" />}
@@ -769,14 +781,19 @@ function HeadingContext({
       <div className="amby-block-panel-section">{t("blockPanel.headingLevel")}</div>
       <div className="amby-ctx-heading-grid">
         {([1, 2, 3, 4, 5, 6] as const).map((level) => (
-          <button
+          <Button
+            variant={null}
+            size={null}
             key={level}
             type="button"
-            className={"amby-ctx-heading-btn" + (level === currentLevel ? " is-active" : "")}
+            className={cn(
+              "amby-ctx-heading-btn" + (level === currentLevel ? " is-active" : ""),
+              "text-[length:inherit] leading-[inherit]",
+            )}
             onClick={() => setLevel(level)}
           >
             H{level}
-          </button>
+          </Button>
         ))}
       </div>
     </>
@@ -1097,15 +1114,17 @@ function ListContext({
       <div className="amby-block-panel-section">{t("blockPanel.listType")}</div>
       <div className="amby-ctx-align-row">
         {buttons.map((b) => (
-          <button
+          <IconButton
+            variant={null}
+            size="icon-xs"
             key={b.id}
             type="button"
-            title={b.label}
-            className={"amby-ctx-align-btn" + (b.active ? " is-active" : "")}
+            label={b.label}
+            className={cn("amby-ctx-align-btn" + (b.active ? " is-active" : ""), "size-auto")}
             onClick={() => switchTo(b.id)}
           >
             <b.Icon className="size-3.5" />
-          </button>
+          </IconButton>
         ))}
       </div>
     </>

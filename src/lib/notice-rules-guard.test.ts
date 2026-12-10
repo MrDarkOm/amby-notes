@@ -6,7 +6,7 @@
 //  - §9, §13   no window of the system: a question is `confirm()`, a message goes to its place
 //  - §10       no raw error text on its way to a person: `operationErrorText` and the dictionaries
 //  - §13       a swallowed error says why it is swallowed
-//  - §11       the colours of a notice are the `--notice-*` tokens, not a palette class
+//  - §11       the colours of a notice are the `--color-{level}-*` tokens, not a palette class
 //  - §6        the toasts have one host
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
@@ -342,7 +342,7 @@ const PALETTE_CLASS =
   /\b(?:text|bg|border|ring|fill|stroke|from|to|via|divide|outline|decoration|accent|shadow)-(?:amber|red|yellow|orange|rose|green|emerald|lime|sky|blue|cyan|teal|indigo|violet|purple|fuchsia|pink)-\d/u
 
 describe("colours of a notice (docs/notices.md §11)", () => {
-  it("draws notices with the --notice-* tokens, not a palette class", () => {
+  it("draws notices with the --color-{level}-* tokens, not a palette class", () => {
     const found: string[] = []
     for (const [file, text] of sources) {
       if (!NOTICE_PLACES.some((place) => file.startsWith(place))) continue
@@ -352,8 +352,8 @@ describe("colours of a notice (docs/notices.md §11)", () => {
     }
     expect(
       found,
-      "A level has one colour in every theme: use NoticeLevel / the `--notice-<level>-{bg,fg,border}` tokens " +
-        "(src/themes/app.css), not `text-amber-500` and the like (docs/notices.md §11).",
+      "A level has one colour in every theme: use NoticeLevel / the `--color-<level>-{soft,fg,line}` tokens " +
+        "(src/themes/tokens/color.css), not `text-amber-500` and the like (docs/notices.md §11).",
     ).toEqual([])
   })
 })
@@ -378,14 +378,14 @@ const PROPERTY_ERROR_PLACES = [
 ]
 
 describe("refusals of property editors and cells (docs/notices.md §8, §11)", () => {
-  it("are NoticeLine / level tokens, not a red `text-destructive` message", () => {
+  it("are NoticeLine / level tokens, not a red `text-danger` message", () => {
     const found: string[] = []
     for (const file of PROPERTY_ERROR_PLACES) {
       const text = sources.get(file)
       expect(text, `${file} is listed in PROPERTY_ERROR_PLACES but does not exist`).toBeDefined()
       text!.split("\n").forEach((line, index) => {
         if (
-          /role="alert"[^>]*text-destructive|(?:error|failed)\s*&&\s*"text-destructive"|\?\s*"text-destructive"\s*$/u.test(
+          /role="alert"[^>]*text-(?:danger|destructive)|(?:error|failed)\s*&&\s*"text-(?:danger|destructive)"|\?\s*"text-(?:danger|destructive)"\s*$/u.test(
             line,
           )
         ) {
@@ -396,8 +396,8 @@ describe("refusals of property editors and cells (docs/notices.md §8, §11)", (
     expect(
       found,
       "A refusal under a property editor or in a cell is a `NoticeLine` (notices/notice-line.tsx) at the level " +
-        "`warning`, and a cell's own mark is `noticeTextClass(level)`; the colour is the `--notice-*` token, " +
-        "not `text-destructive` (docs/notices.md §8, §11).",
+        "`warning`, and a cell's own mark is `noticeTextClass(level)`; the colour is the `--color-<level>-*` token, " +
+        "not `text-danger` (docs/notices.md §8, §11).",
     ).toEqual([])
   })
 })
@@ -456,7 +456,9 @@ function redAlertCount(file: string): number {
       (attribute) =>
         ts.isJsxAttribute(attribute) &&
         attribute.name.getText() === "className" &&
-        /destructive|\b(?:text|bg|border)-red-/u.test(attribute.initializer?.getText() ?? ""),
+        /\b(?:text|bg|border)-(?:danger|destructive|red)\b/u.test(
+          attribute.initializer?.getText() ?? "",
+        ),
     )
     if (hasRed) count += 1
   })
@@ -484,20 +486,7 @@ export const RED_ALERT_BASELINE: Baseline = {
 /**
  * Files that still use a palette class (docs/notices.md §11): a theme cannot recolour it. Only shrinks.
  */
-export const PALETTE_BASELINE: Baseline = {
-  "src/components/workspace/ai/connections-manager.tsx": 2,
-  "src/components/workspace/canvas/canvas-mermaid-dialog.tsx": 2,
-  "src/components/workspace/common/card-markdown.ts": 1,
-  "src/components/workspace/database/view-settings-panel.tsx": 1,
-  "src/components/workspace/editor/module-required-fallback.tsx": 1,
-  "src/components/workspace/folder-view.tsx": 2,
-  "src/components/workspace/models-manager.tsx": 2,
-  "src/components/workspace/panels/databases-panel.tsx": 2,
-  "src/components/workspace/settings-dialog.tsx": 1,
-  "src/components/workspace/settings/log-viewer-dialog.tsx": 8,
-  "src/components/workspace/vault/empty-state-header.tsx": 1,
-  "src/components/workspace/workspace-shell.tsx": 3,
-}
+export const PALETTE_BASELINE: Baseline = {}
 
 describe("the rules of colour in all of src, with a baseline that only shrinks (audit UI-01)", () => {
   it('draws no new red `role="alert"` block', () => {
@@ -506,7 +495,7 @@ describe("the rules of colour in all of src, with a baseline that only shrinks (
       counts,
       RED_ALERT_BASELINE,
       "A message that stops an action is a `NoticeLine` (notices/notice-line.tsx) at its level, " +
-        'not `role="alert"` with `text-destructive` (docs/notices.md §8, §11).',
+        'not `role="alert"` with `text-danger` (docs/notices.md §8, §11).',
     )
   })
 
@@ -522,7 +511,7 @@ describe("the rules of colour in all of src, with a baseline that only shrinks (
     compareToBaseline(
       counts,
       PALETTE_BASELINE,
-      "A colour is a theme token (`--notice-*` for a level, `NOTICE_LOOK` in notices/notice-look.ts), " +
+      "A colour is a theme token (`--color-<level>-*` for a level, `NOTICE_LOOK` in notices/notice-look.ts), " +
         "not `text-amber-500` and the like (docs/notices.md §11).",
     )
   })

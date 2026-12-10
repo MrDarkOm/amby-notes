@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react"
 import { useSettingsStore } from "@/components/workspace/use-settings-store"
 import { motionTransitions } from "@/lib/motion-config"
 
+import { Kbd } from "./primitives"
 import { cn } from "@/lib/utils"
 
 type TooltipSide = "left" | "right" | "top" | "bottom"
@@ -29,7 +30,7 @@ function measureTooltip(content: string): { width: number; height: number } {
     ruler.style.lineHeight = "1.25rem"
     ruler.style.whiteSpace = "pre-line"
     ruler.style.wordBreak = "break-word"
-    ruler.className = "border border-border font-sans"
+    ruler.className = "border border-line font-sans"
     document.body.appendChild(ruler)
   }
   ruler.textContent = content
@@ -41,6 +42,7 @@ function measureTooltip(content: string): { width: number; height: number } {
 
 interface TooltipState {
   content: string
+  shortcut?: string
   left: number
   top: number
   side: TooltipSide
@@ -117,7 +119,10 @@ export function TooltipProvider() {
 
         activeTargetRef.current = target
         const rect = target.getBoundingClientRect()
-        const { width: tipW, height: tipH } = measureTooltip(content)
+        const shortcut = target.dataset.ambyTooltipShortcut
+        const { width: tipW, height: tipH } = measureTooltip(
+          shortcut ? `${content}  ${shortcut}` : content,
+        )
 
         const explicitSide = (target.dataset.tooltipSide ??
           target.closest<HTMLElement>("[data-tooltip-side]")?.dataset.tooltipSide) as
@@ -183,6 +188,7 @@ export function TooltipProvider() {
 
         setTooltip({
           content,
+          shortcut,
           left,
           top,
           side,
@@ -320,7 +326,7 @@ export function TooltipProvider() {
         <motion.div
           key={`${tooltip.content}:${tooltip.left}:${tooltip.top}`}
           role="tooltip"
-          className="pointer-events-none fixed z-[100] max-w-[320px] break-words whitespace-pre-line rounded-lg border border-border bg-popover px-3 py-1.5 text-[13px] font-medium text-foreground shadow-xl"
+          className="pointer-events-none fixed z-tooltip max-w-[320px] wrap-break-word whitespace-pre-line rounded-lg border border-line bg-surface-overlay px-3 py-1.5 text-[13px] font-medium text-fg shadow-4"
           initial={{
             opacity: 0,
             y: tooltip.side === "bottom" ? -4 : tooltip.side === "top" ? 4 : 0,
@@ -341,7 +347,7 @@ export function TooltipProvider() {
         >
           <span
             className={cn(
-              "absolute size-2 rotate-45 border-border bg-popover",
+              "absolute size-2 rotate-45 border-line bg-surface-overlay",
               tooltip.side === "right" && "border-b border-l -translate-y-1/2",
               tooltip.side === "left" && "border-r border-t -translate-y-1/2",
               tooltip.side === "bottom" && "border-l border-t -translate-x-1/2",
@@ -350,8 +356,9 @@ export function TooltipProvider() {
             style={tooltip.arrowStyle}
           />
           {tooltip.content.split("\n")[0]}
+          {tooltip.shortcut && <Kbd className="ml-2">{tooltip.shortcut}</Kbd>}
           {tooltip.content.includes("\n") && (
-            <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
+            <span className="mt-0.5 block text-[11px] font-normal text-fg-muted">
               {tooltip.content.slice(tooltip.content.indexOf("\n") + 1)}
             </span>
           )}

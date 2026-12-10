@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { ConfirmDialogHost } from "@/components/confirm-dialog-host"
 import i18n from "@/lib/i18n"
 import { installFailureText } from "@/lib/modules/package-manager/install-errors"
+import { PLUGIN_REGISTRY_README_URL } from "@/lib/modules/package-manager/registry"
 import { DEFAULT_PREFS } from "../app-config"
 import { useSettingsStore } from "../use-settings-store"
 import { PluginsTab } from "./settings-plugins"
@@ -18,6 +19,25 @@ const mocks = vi.hoisted(() => ({
   loadGlobalModulesRegistry: vi.fn(),
   uninstallModule: vi.fn(),
   loadResolvedStorePlugins: vi.fn(),
+  loadResolvedCommunityStorePlugins: vi.fn(),
+  pickDevelopmentPlugin: vi.fn(),
+  listDevelopmentPlugins: vi.fn(),
+  connectDevelopmentPlugin: vi.fn(),
+  disconnectDevelopmentPlugin: vi.fn(),
+  reloadDevelopmentPlugin: vi.fn(),
+  openWebAddress: vi.fn(),
+}))
+
+vi.mock("@/lib/storage", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/storage")>()),
+  pickDevelopmentPlugin: mocks.pickDevelopmentPlugin,
+  listDevelopmentPlugins: mocks.listDevelopmentPlugins,
+  connectDevelopmentPlugin: mocks.connectDevelopmentPlugin,
+  disconnectDevelopmentPlugin: mocks.disconnectDevelopmentPlugin,
+  reloadDevelopmentPlugin: mocks.reloadDevelopmentPlugin,
+  developmentPluginsSupported: () => true,
+  onDevelopmentPluginsChanged: async () => () => {},
+  openWebAddress: mocks.openWebAddress,
 }))
 
 vi.mock("@/lib/modules/package-manager/community-install", () => ({
@@ -30,6 +50,7 @@ vi.mock("@/lib/modules/package-manager/community-install", () => ({
 vi.mock("@/lib/modules/package-manager/registry", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/modules/package-manager/registry")>()),
   loadResolvedStorePlugins: mocks.loadResolvedStorePlugins,
+  loadResolvedCommunityStorePlugins: mocks.loadResolvedCommunityStorePlugins,
   resolveCommunityGithubPlugin: mocks.resolveCommunityGithubPlugin,
 }))
 
@@ -89,6 +110,10 @@ beforeEach(async () => {
   mocks.uninstallModule.mockReset()
   mocks.loadResolvedStorePlugins.mockReset()
   mocks.loadResolvedStorePlugins.mockResolvedValue({ source: "snapshot", plugins: [] })
+  mocks.loadResolvedCommunityStorePlugins.mockReset()
+  mocks.loadResolvedCommunityStorePlugins.mockResolvedValue({ source: "empty", plugins: [] })
+  mocks.openWebAddress.mockReset()
+  mocks.openWebAddress.mockResolvedValue(undefined)
   mocks.loadGlobalModulesRegistry.mockResolvedValue({ installed: {}, uninstalled: [] })
 })
 
@@ -261,4 +286,266 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
 
     expect(await dialog.findByText(installFailureText("NOT_FOR_AMBY"))).toBeTruthy()
   })
+
+  it("shows empty state with submission README link in the Plugin Store Community tab", async () => {
+    renderPlugins()
+    await screen.findByText("No plugins installed.")
+
+    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
+    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
+    const communityTab = store.getByRole("tab", { name: "Community" })
+    fireEvent.mouseDown(communityTab)
+    fireEvent.click(communityTab)
+
+    expect(await store.findByText("No community plugins yet")).toBeTruthy()
+    fireEvent.click(store.getByRole("button", { name: "How to submit a plugin" }))
+    expect(mocks.openWebAddress).toHaveBeenCalledWith(PLUGIN_REGISTRY_README_URL)
+  })
+
+  it("renders Community Store cards with Third-party badge, requires confirmation before install, and supports updates", async () => {
+    const communityEntry = {
+      entry: {
+        id: "alice.kanban",
+        name: "Kanban Board",
+        author: "Alice",
+        description: "Simple kanban view",
+        repo: "alice/amby-kanban",
+      },
+      compatibleVersion: {
+        version: "1.1.0",
+        minAppVersion: "0.1.10",
+        apiVersion: 1,
+        source: "manifest" as const,
+      },
+      downloadUrl:
+        "https://github.com/alice/amby-kanban/releases/download/1.1.0/alice.kanban-1.1.0.amby-pkg",
+      latestManifest: {
+        id: "alice.kanban",
+        name: "Kanban Board",
+        version: "1.1.0",
+        kind: "community",
+        minAppVersion: "0.1.10",
+        apiVersion: 1,
+        author: "Alice",
+        description: "Simple kanban view",
+      },
+      offline: false,
+    }
+    mocks.loadResolvedCommunityStorePlugins.mockResolvedValue({
+      source: "remote",
+      plugins: [communityEntry],
+    })
+    mocks.installCommunityPluginFromGithub.mockResolvedValue({
+      ok: true,
+      installed: {
+        moduleId: "alice.kanban",
+        name: "Kanban Board",
+        version: "1.1.0",
+        author: "Alice",
+        description: "Simple kanban view",
+        authorUrl: null,
+        trust: "community",
+        source: "github:alice/amby-kanban",
+        previousVersion: null,
+        installPath: "/modules/alice.kanban/1.1.0",
+        hasStyles: false,
+      },
+    })
+    mocks.resolveCommunityGithubPlugin.mockResolvedValue({
+      ok: true,
+      repo: "alice/amby-kanban",
+      manifest: communityEntry.latestManifest,
+      selectedVersion: communityEntry.compatibleVersion,
+    })
+
+    const onToggle = renderPlugins()
+    await screen.findByText("No plugins installed.")
+
+    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
+    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
+    const communityTab = store.getByRole("tab", { name: "Community" })
+    fireEvent.mouseDown(communityTab)
+    fireEvent.click(communityTab)
+
+    expect(await store.findByText("Kanban Board")).toBeTruthy()
+    expect(store.getByText("Third-party")).toBeTruthy()
+    expect(store.getByText(/Alice · v1\.1\.0/)).toBeTruthy()
+
+    // Repo link opens GitHub repo URL
+    fireEvent.click(store.getByRole("button", { name: "alice/amby-kanban" }))
+    expect(mocks.openWebAddress).toHaveBeenCalledWith("https://github.com/alice/amby-kanban")
+
+    // Cancelling confirmation does not install
+    fireEvent.click(store.getByRole("button", { name: "Install" }))
+    const warning1 = within(await screen.findByRole("alertdialog"))
+    expect(warning1.getByText(/not checked by Amby/i)).toBeTruthy()
+    fireEvent.click(warning1.getByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    expect(mocks.installCommunityPluginFromGithub).not.toHaveBeenCalled()
+
+    // Confirming installs via installCommunityPluginFromGithub and prompts for global third-party switch
+    fireEvent.click(store.getByRole("button", { name: "Install" }))
+    const warning2 = within(await screen.findByRole("alertdialog"))
+    fireEvent.click(warning2.getByRole("button", { name: "Install" }))
+
+    const enablePrompt = within(await screen.findByRole("alertdialog"))
+    expect(enablePrompt.getByText(/Turn on third-party plugins/i)).toBeTruthy()
+    fireEvent.click(enablePrompt.getByRole("button", { name: "Turn on" }))
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    expect(mocks.installCommunityPluginFromGithub).toHaveBeenCalledWith(
+      "alice/amby-kanban",
+      "1.1.0",
+    )
+    expect(useSettingsStore.getState().prefs.thirdPartyPluginsEnabled).toBe(true)
+    expect(onToggle).toHaveBeenCalledWith("alice.kanban", true)
+    expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
+  })
+
+  it("shows Update on a Community Store card when a newer version is available and updates cleanly", async () => {
+    mocks.loadGlobalModulesRegistry.mockResolvedValue({
+      installed: {
+        "alice.kanban": {
+          id: "alice.kanban",
+          version: "1.0.0",
+          activeVersion: "1.0.0",
+          signatureStatus: "unsigned",
+          source: "github:alice/amby-kanban",
+          trust: "community",
+          name: "Kanban Board",
+          author: "Alice",
+          description: "Simple kanban view",
+          installedAt: 1,
+        },
+      },
+      uninstalled: [],
+    })
+    mocks.resolveCommunityGithubPlugin.mockResolvedValue({
+      ok: false,
+      errorCode: "RELEASE_NOT_FOUND",
+      detail: "skip background check",
+    })
+    mocks.loadResolvedCommunityStorePlugins.mockResolvedValue({
+      source: "remote",
+      plugins: [
+        {
+          entry: {
+            id: "alice.kanban",
+            name: "Kanban Board",
+            author: "Alice",
+            description: "Simple kanban view",
+            repo: "alice/amby-kanban",
+          },
+          compatibleVersion: {
+            version: "1.2.0",
+            minAppVersion: "0.1.10",
+            apiVersion: 1,
+            source: "manifest",
+          },
+          downloadUrl: null,
+          latestManifest: {
+            id: "alice.kanban",
+            name: "Kanban Board",
+            version: "1.2.0",
+            kind: "community",
+            minAppVersion: "0.1.10",
+            apiVersion: 1,
+            author: "Alice",
+            description: "Simple kanban view",
+          },
+          offline: false,
+        },
+      ],
+    })
+    mocks.installCommunityPluginFromGithub.mockResolvedValue({
+      ok: true,
+      installed: {
+        moduleId: "alice.kanban",
+        name: "Kanban Board",
+        version: "1.2.0",
+        author: "Alice",
+        description: "Simple kanban view",
+        authorUrl: null,
+        trust: "community",
+        source: "github:alice/amby-kanban",
+        previousVersion: "1.0.0",
+        installPath: "/modules/alice.kanban/1.2.0",
+        hasStyles: false,
+      },
+    })
+
+    renderPlugins(["alice.kanban"])
+    await screen.findByText("Third-party plugins are off")
+
+    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
+    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
+    const communityTab = store.getByRole("tab", { name: "Community" })
+    fireEvent.mouseDown(communityTab)
+    fireEvent.click(communityTab)
+
+    const updateBtn = await store.findByRole("button", { name: "Update" })
+    fireEvent.click(updateBtn)
+
+    await waitFor(() =>
+      expect(mocks.installCommunityPluginFromGithub).toHaveBeenCalledWith(
+        "alice/amby-kanban",
+        "1.2.0",
+      ),
+    )
+    expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
+  })
+})
+
+it("connects a development folder only after confirmation and offers reload and disconnect", async () => {
+  const entry = {
+    id: "dev.folder",
+    path: "/tmp/example/dist",
+    author: "Example",
+    name: "Folder Plugin",
+  }
+  mocks.loadGlobalModulesRegistry.mockResolvedValue({
+    installed: {
+      [entry.id]: {
+        id: entry.id,
+        name: "Installed Folder Plugin",
+        activeVersion: "1.0.0",
+        source: "zip",
+        trust: "community",
+      },
+    },
+    uninstalled: [],
+  })
+  mocks.pickDevelopmentPlugin.mockResolvedValue({ plugin: entry, token: "picked" })
+  mocks.listDevelopmentPlugins.mockResolvedValue({ enabled: true, plugins: [] })
+  mocks.connectDevelopmentPlugin.mockResolvedValue(undefined)
+  mocks.disconnectDevelopmentPlugin.mockResolvedValue(undefined)
+  mocks.reloadDevelopmentPlugin.mockResolvedValue(undefined)
+  renderPlugins()
+
+  expect(screen.queryByRole("button", { name: "Load plugin folder…" })).toBeNull()
+  fireEvent.click(screen.getByRole("switch", { name: "Developer mode" }))
+  fireEvent.click(await screen.findByRole("button", { name: "Load plugin folder…" }))
+  const warning = within(await screen.findByRole("alertdialog"))
+  expect(warning.getByText(/not checked by Amby/i)).toBeTruthy()
+  expect(mocks.connectDevelopmentPlugin).not.toHaveBeenCalled()
+  mocks.listDevelopmentPlugins.mockResolvedValue({ enabled: true, plugins: [entry] })
+  fireEvent.click(warning.getByRole("button", { name: "Install" }))
+  expect(await screen.findByText("Development")).toBeTruthy()
+  expect(screen.getByText(entry.path)).toBeTruthy()
+  expect(mocks.connectDevelopmentPlugin).toHaveBeenCalledWith("picked")
+  expect(screen.getByText(/takes precedence over the installed plugin/)).toBeTruthy()
+  expect(screen.queryByText("Third-party")).toBeNull()
+  expect(screen.getByRole("button", { name: "Reload" }).hasAttribute("disabled")).toBe(true)
+
+  fireEvent.click(screen.getByRole("switch", { name: "Third-party plugins" }))
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Reload" }).hasAttribute("disabled")).toBe(false),
+  )
+  fireEvent.click(screen.getByRole("button", { name: "Reload" }))
+  await waitFor(() => expect(mocks.reloadDevelopmentPlugin).toHaveBeenCalledWith(entry.id))
+  mocks.listDevelopmentPlugins.mockResolvedValue({ enabled: true, plugins: [] })
+  fireEvent.click(screen.getByRole("button", { name: "Disconnect" }))
+  await waitFor(() => expect(screen.queryByText("Development")).toBeNull())
+  expect(mocks.disconnectDevelopmentPlugin).toHaveBeenCalledWith(entry.id)
+  expect(screen.getAllByText("Installed Folder Plugin").length).toBeGreaterThan(0)
 })

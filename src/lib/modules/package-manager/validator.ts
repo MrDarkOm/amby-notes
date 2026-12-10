@@ -1,4 +1,5 @@
-import { PACKAGE_FORMAT_VERSION, type PackageManifest } from "./types"
+import { validatePluginTokens } from "../../../themes/plugin-tokens.ts"
+import { PACKAGE_FORMAT_VERSION, type PackageManifest } from "./types.ts"
 import * as semver from "semver"
 
 /**
@@ -154,6 +155,10 @@ export function validateManifest(
 
   if (!m.checksums || typeof m.checksums !== "object") {
     return { valid: false, error: "Manifest must contain file checksums" }
+  }
+
+  if (m.tokens !== undefined && !validatePluginTokens(m.id, m.tokens)) {
+    return { valid: false, error: "Manifest contains invalid plugin tokens" }
   }
 
   const requireSignature = options?.requireSignature ?? true
@@ -375,9 +380,21 @@ export function canonicalManifestBytes(manifest: PackageManifest): Uint8Array {
   if (manifest.style !== undefined) {
     payload.style = manifest.style
   }
-  payload.version = manifest.version
+  const encoder = new TextEncoder()
+  if (manifest.tokens === undefined) {
+    return encoder.encode(JSON.stringify({ ...payload, version: manifest.version }))
+  }
 
-  return new TextEncoder().encode(JSON.stringify(payload))
+  const prefix = JSON.stringify(payload).slice(0, -1)
+  const version = JSON.stringify(manifest.version)
+  // Write entries explicitly so numeric names follow Rust's lexical map order.
+  const entries = Object.keys(manifest.tokens)
+    .sort()
+    .map((name) => {
+      const { dark, description, kind, light } = manifest.tokens![name]!
+      return `${JSON.stringify(name)}:${JSON.stringify({ dark, description, kind, light })}`
+    })
+  return new TextEncoder().encode(`${prefix},"tokens":{${entries.join(",")}},"version":${version}}`)
 }
 
 function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {

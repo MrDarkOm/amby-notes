@@ -388,7 +388,7 @@ export function LinkedViewPane({
   const shell = (children: React.ReactNode) => (
     <div
       ref={rootRef}
-      className="amby-database-host group/embed relative my-2 max-w-full text-foreground"
+      className="amby-database-host group/embed relative my-2 max-w-full text-fg"
       style={{ width: "100%" }}
     >
       {children}
@@ -399,9 +399,7 @@ export function LinkedViewPane({
     return shell(
       <>
         <div className="flex items-center gap-2 py-1">{tabs({ collapsed: false })}</div>
-        <p className="px-3 py-4 text-xs text-muted-foreground">
-          {t("databaseLinkedView.unavailable")}
-        </p>
+        <p className="px-3 py-4 text-xs text-fg-muted">{t("databaseLinkedView.unavailable")}</p>
       </>,
     )
   }
@@ -409,7 +407,7 @@ export function LinkedViewPane({
     return shell(
       <>
         <div className="flex items-center gap-2 py-1">{tabs({ collapsed: false })}</div>
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-3 text-xs text-fg-muted">
           <span className="min-w-0 flex-1">{t("databaseLinkedView.missing")}</span>
           {editable && (
             <PickerPopover onChoose={onChangeSource} align="end">
@@ -490,7 +488,7 @@ export function LinkedViewPane({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-muted-foreground hover:text-foreground"
+                className="text-fg-muted hover:text-fg"
                 title={t("databaseWorkspace.search")}
                 aria-label={t("databaseWorkspace.search")}
                 aria-pressed={searchOpen}
@@ -505,7 +503,7 @@ export function LinkedViewPane({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="text-muted-foreground hover:text-foreground"
+                  className="text-fg-muted hover:text-fg"
                   title={t("databaseEmbed.open")}
                   aria-label={t("databaseEmbed.open")}
                   onClick={() => openDatabaseFromEmbed(view.databaseId, database.title)}
@@ -519,7 +517,7 @@ export function LinkedViewPane({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="relative text-muted-foreground hover:text-foreground"
+                      className="relative text-fg-muted hover:text-fg"
                       title={t("databaseWorkspace.settings")}
                       aria-label={t("databaseWorkspace.settings")}
                       aria-pressed={settingsOpen}
@@ -527,7 +525,7 @@ export function LinkedViewPane({
                       <SlidersHorizontal className="size-4" />
                       {compact &&
                         (filterCount > 0 || ownTied !== "" || settings.sorts.length > 0) && (
-                          <span className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" />
+                          <span className="absolute right-1 top-1 size-1.5 rounded-full bg-accent" />
                         )}
                     </Button>
                   </PopoverTrigger>
@@ -600,7 +598,7 @@ export function LinkedViewPane({
               {canCreate && !compact && (
                 <Button
                   size="sm"
-                  className="ml-2 h-8 gap-1 rounded-md px-3 text-xs shadow-sm"
+                  className="ml-2 h-8 gap-1 rounded-md px-3 text-xs shadow-1"
                   disabled={creating}
                   onClick={() => void createRecord()}
                 >
@@ -612,7 +610,7 @@ export function LinkedViewPane({
           </PopoverAnchor>
           <PopoverContent
             align="end"
-            className="w-[28rem] max-w-[calc(100vw-2rem)] p-3"
+            className="w-md max-w-[calc(100vw-2rem)] p-3"
             aria-label={queryPanel === "sort" ? t("databaseSort.title") : t("databaseFilter.title")}
             onKeyDown={(event) => event.stopPropagation()}
           >
@@ -654,8 +652,8 @@ export function LinkedViewPane({
       </div>
 
       {searchOpen && (
-        <div className="mb-2 flex items-center gap-2 rounded-lg bg-muted/40 px-3 py-1">
-          <Search className="size-4 text-muted-foreground" />
+        <div className="mb-2 flex items-center gap-2 rounded-lg bg-surface-sunken/40 px-3 py-1">
+          <Search className="size-4 text-fg-muted" />
           <Input
             autoFocus
             value={search}
@@ -670,7 +668,7 @@ export function LinkedViewPane({
       {notice && (
         <p
           role="status"
-          className="mb-2 rounded-lg bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground"
+          className="mb-2 rounded-lg bg-surface-sunken/30 px-3 py-1.5 text-xs text-fg-muted"
         >
           {notice}
         </p>

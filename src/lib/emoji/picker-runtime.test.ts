@@ -40,7 +40,7 @@ vi.mock("./picker-data", () => ({ notoPickerData: {}, installPickerImageFallback
 vi.mock("./picker-styles", () => ({
   installPickerStyles: () => ({ afterMove: vi.fn(), dispose: vi.fn() }),
 }))
-const setup: PickerSetup = { language: "ru", theme: "light", i18n: {} }
+const setup: PickerSetup = { language: "ru", searchLocales: [], theme: "light", i18n: {} }
 const mount = () => {
   const node = document.createElement("div")
   document.body.append(node)
@@ -96,7 +96,7 @@ describe("retained emoji picker", () => {
     warmEmojiPicker({ ...setup, language: "en", theme: "dark" })
     expect(calls.create).toHaveBeenCalledTimes(3)
     expect(calls.disconnect).toHaveBeenCalledTimes(2)
-    expect(calls.configure).toHaveBeenLastCalledWith({}, "en")
+    expect(calls.configure).toHaveBeenLastCalledWith({}, "en", [])
     expect(document.querySelectorAll("[data-amby-emoji-picker]")).toHaveLength(1)
   })
   it("does not queue an old locale's grid refresh while retiring it", () => {
@@ -105,7 +105,7 @@ describe("retained emoji picker", () => {
     release()
     expect(calls.update).not.toHaveBeenCalled()
     warmEmojiPicker({ ...setup, language: "en" })
-    expect(calls.configure).toHaveBeenLastCalledWith({}, "en")
+    expect(calls.configure).toHaveBeenLastCalledWith({}, "en", [])
   })
   it("closes an earlier owner and ignores its late cleanup", () => {
     warmEmojiPicker(setup)

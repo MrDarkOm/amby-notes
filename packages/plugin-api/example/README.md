@@ -10,7 +10,10 @@ From the `amby-notes` repository root (after `npm ci`):
 node packages/plugin-api/example/build.mjs
 ```
 
-This emits `dist/manifest.json`, `dist/main.js`, and `dist/styles.css`. The stylesheet combines layered Tailwind utilities from `src/` with the custom rules in `src/styles.css`.
+This emits `dist/manifest.json`, `dist/main.js`, and `dist/styles.css`. The stylesheet combines scoped Tailwind utilities from `src/` with the custom rules in
+`src/styles.css`. `manifest.json` declares the `card-bg` token. `src/theme.css` registers its
+CSS name for Tailwind, and the settings card uses `bg-plugin-example-hello-world-card-bg`.
+Amby provides the settings scope automatically and applies active portable-theme overrides.
 
 To package as a ZIP for **Settings → Plugins → Add your own plugin**:
 

@@ -28,6 +28,35 @@ export const nativeNoteCases: Array<{
   run: (context: StorageContractContext) => Promise<void>
 }> = [
   {
+    name: "native vault metadata backups and deletes reject an old activation",
+    async run({ adapter, vaultPath }) {
+      const { generation: previous } = await adapter.loadActiveVaultData()
+      const { generation } = await adapter.loadVaultData(vaultPath)
+      const file = "session.json"
+      const backup = "session.json.corrupt-42.json"
+      const raw = "\uFEFF{\r\n"
+      await adapter.writeVaultRaw(file, raw, generation)
+
+      for (const mutate of [
+        () => adapter.writeVaultRaw(backup, raw, previous),
+        () => adapter.deleteVaultMeta(file, previous),
+      ]) {
+        const error: unknown = await mutate().catch((error: unknown) => error)
+        check(
+          error instanceof StorageOperationError && error.message === "vaultGenerationConflict",
+          "The previous activation cannot mutate the current vault",
+        )
+      }
+      check((await adapter.readVaultRaw(backup)) === null, "A stale backup leaves no copy")
+      check((await adapter.readVaultRaw(file)) === raw, "A stale delete leaves the file intact")
+
+      await adapter.writeVaultRaw(backup, raw, generation)
+      await adapter.deleteVaultMeta(file, generation)
+      check((await adapter.readVaultRaw(backup)) === raw, "The current backup preserves the bytes")
+      check((await adapter.readVaultRaw(file)) === null, "The current delete removes the file")
+    },
+  },
+  {
     name: "native removal returns a tree patch for empty and JSON-only folders",
     async run({ adapter, vaultPath }) {
       for (const mode of ["archive", "permanent", "archive-action"] as const) {

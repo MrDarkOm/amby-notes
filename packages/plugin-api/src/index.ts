@@ -14,6 +14,13 @@ import type { Decoration as PmDecoration, DecorationSet as PmDecorationSet } fro
 import type { TFunction } from "i18next"
 
 import { getHostExport } from "./runtime-bridge"
+
+export const PluginRoot = (props: { pluginId: string; children: React.ReactNode }) =>
+  React.createElement(getHostExport<React.ComponentType<typeof props>>("PluginRoot"), props)
+
+export function usePluginPortalContainer(): HTMLElement | null {
+  return getHostExport<() => HTMLElement | null>("usePluginPortalContainer")()
+}
 import type { PageMenuItem } from "./extension"
 import type { PluginI18nTools, PluginTranslationResult } from "./i18n"
 import type {
@@ -87,6 +94,16 @@ import type {
 } from "./storage"
 import type {
   AmbySelectProps,
+  BadgeProps,
+  CheckboxProps,
+  DialogLayerProps,
+  EmptyStateProps,
+  IconButtonProps,
+  MenuItemProps,
+  MenuLabelProps,
+  MenuSurfaceProps,
+  SeparatorProps,
+  SpinnerProps,
   ButtonProps,
   ContextMenuCheckboxItemProps,
   ContextMenuProps,
@@ -114,6 +131,8 @@ import type {
   NoticeLineProps,
   PageFloatingBarProps,
   PageHeaderBarProps,
+  PanelHeaderProps,
+  PanelSearchProps,
   PanelSectionHeadingProps,
   PropertyValueProps,
   SettingsRowProps,
@@ -572,6 +591,24 @@ function hostComponent<Props extends object>(name: string): React.ComponentType<
 }
 
 export const Button = hostComponent<ButtonProps>("Button")
+export const IconButton = hostComponent<IconButtonProps>("IconButton")
+export const MenuSurface = hostComponent<MenuSurfaceProps>("MenuSurface")
+export const MenuItem = hostComponent<MenuItemProps>("MenuItem")
+export const MenuLabel = hostComponent<MenuLabelProps>("MenuLabel")
+export const MenuSeparator = hostComponent<React.ComponentProps<"div">>("MenuSeparator")
+export const Badge = hostComponent<BadgeProps>("Badge")
+export const Chip = hostComponent<React.ComponentProps<"button">>("Chip")
+export const Kbd = hostComponent<React.ComponentProps<"kbd">>("Kbd")
+export const Panel = hostComponent<React.ComponentProps<"div">>("Panel")
+export const Card = hostComponent<React.ComponentProps<"div">>("Card")
+export const ListRow = hostComponent<React.ComponentProps<"div">>("ListRow")
+export const EmptyState = hostComponent<EmptyStateProps>("EmptyState")
+export const Spinner = hostComponent<SpinnerProps>("Spinner")
+export const Skeleton = hostComponent<React.ComponentProps<"div">>("Skeleton")
+export const Separator = hostComponent<SeparatorProps>("Separator")
+export const Textarea = hostComponent<React.ComponentProps<"textarea">>("Textarea")
+export const Checkbox = hostComponent<CheckboxProps>("Checkbox")
+export const DialogLayer = hostComponent<DialogLayerProps>("DialogLayer")
 export const Input = hostComponent<InputProps>("Input")
 export const Switch = hostComponent<SwitchProps>("Switch")
 export const Fold = hostComponent<FoldProps>("Fold")
@@ -620,6 +657,8 @@ export const MotionSpinner = hostComponent<MotionSpinnerProps>("MotionSpinner")
 
 export const PageHeaderBar = hostComponent<PageHeaderBarProps>("PageHeaderBar")
 export const PageFloatingBar = hostComponent<PageFloatingBarProps>("PageFloatingBar")
+export const PanelHeader = hostComponent<PanelHeaderProps>("PanelHeader")
+export const PanelSearch = hostComponent<PanelSearchProps>("PanelSearch")
 export const PanelSectionHeading = hostComponent<PanelSectionHeadingProps>("PanelSectionHeading")
 export const SettingsRow = hostComponent<SettingsRowProps>("SettingsRow")
 export const IconValue = hostComponent<IconValueProps>("IconValue")

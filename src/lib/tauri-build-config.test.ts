@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import macosConfig from "../../src-tauri/tauri.macos.conf.json"
@@ -9,14 +9,15 @@ import { DEFAULT_PREFS } from "@/components/workspace/app-config"
 import { COMPACT_WINDOW_SIZE } from "@/components/workspace/windows/compact-window"
 
 describe("platform main window configuration", () => {
-  it.each([windowsConfig, linuxConfig])(
-    "preserves the main window when replacing the window list",
-    (config) => {
-      const [{ dataDirectory: _dataDirectory, ...baseWindow }] = mainConfig.app.windows
-      expect(config.app.windows).toEqual([baseWindow])
-      expect(config.app.windows[0]).not.toHaveProperty("dataDirectory")
-    },
-  )
+  it.each([
+    [windowsConfig, { transparent: true }],
+    [linuxConfig, {}],
+  ])("preserves the main window when replacing the window list", (config, platformOnly) => {
+    const [{ dataDirectory: _dataDirectory, ...baseWindow }] = mainConfig.app.windows
+    // Only Windows needs a transparent window, so the glass effect can show the Mica material.
+    expect(config.app.windows).toEqual([{ ...baseWindow, ...platformOnly }])
+    expect(config.app.windows[0]).not.toHaveProperty("dataDirectory")
+  })
 
   it.each([
     ["base", mainConfig],
@@ -58,13 +59,20 @@ describe("macOS minimum version (UI-06)", () => {
   })
 
   it("gives every dvh height a vh fallback on the line before it", () => {
-    const css = readFileSync(resolve(__dirname, "../themes/app.css"), "utf8").split("\n")
-    const missing = css.flatMap((line, index) => {
-      if (!/\d(dvh)\b/.test(line)) return []
-      const property = line.trim().split(":")[0]
-      const previous = (css[index - 1] ?? "").trim()
-      const fallback = previous.startsWith(`${property}:`) && /\dvh\b/.test(previous)
-      return fallback ? [] : [`app.css:${index + 1}`]
+    const themesDir = resolve(__dirname, "../themes")
+    const files = readdirSync(themesDir, { recursive: true })
+      .map((entry) => String(entry).replace(/\\/gu, "/"))
+      .filter((file) => file.endsWith(".css") && file !== "emoji-mart-base.css")
+      .sort()
+    const missing = files.flatMap((file) => {
+      const css = readFileSync(resolve(themesDir, file), "utf8").split("\n")
+      return css.flatMap((line, index) => {
+        if (!/\d(dvh)\b/.test(line)) return []
+        const property = line.trim().split(":")[0]
+        const previous = (css[index - 1] ?? "").trim()
+        const fallback = previous.startsWith(`${property}:`) && /\dvh\b/.test(previous)
+        return fallback ? [] : [`${file}:${index + 1}`]
+      })
     })
     expect(missing).toEqual([])
   })

@@ -78,7 +78,7 @@ export function useActivityDnD({ onDrop, zoneForButton }: UseActivityDnDOptions)
         ghost.style.left = "0"
         ghost.style.top = "0"
         ghost.style.pointerEvents = "none"
-        ghost.style.zIndex = "9999"
+        ghost.style.zIndex = "var(--z-drag)"
         document.body.appendChild(ghost)
         ghostRef.current = ghost
         return ghost
@@ -102,16 +102,19 @@ export function useActivityDnD({ onDrop, zoneForButton }: UseActivityDnDOptions)
         // Remove the dragged button from the flex flow. The placeholder takes
         // its slot and can then move between buttons while the neighbours
         // animate into their new positions.
-        const sourceZone = sourceWrapper?.closest<HTMLElement>("[data-activity-zone]")
+        const sourceList = sourceWrapper?.parentElement
         if (sourceWrapper) sourceWrapper.style.display = "none"
-        sourceZone?.insertBefore(placeholder, sourceWrapper ?? null)
+        sourceList?.insertBefore(placeholder, sourceWrapper ?? null)
         return placeholder
       }
 
+      // The element that holds a zone's button wrappers: the section zone keeps them on an inner
+      // strip, the action zone holds them directly.
       function zoneForTarget(target: DropTarget) {
-        return document.querySelector<HTMLElement>(
+        const zone = document.querySelector<HTMLElement>(
           `[data-activity-bar='${target.side}'] [data-activity-zone='${target.zone}']`,
         )
+        return zone?.querySelector<HTMLElement>(":scope > [data-activity-zone-items]") ?? zone
       }
 
       function visibleActivityZones() {

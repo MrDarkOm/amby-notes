@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/icon-button"
 import {
   type DatabaseDiagnostic,
   type DatabaseSummary,
@@ -7,7 +8,7 @@ import {
   type DatabasePropertySummary,
 } from "@/lib/storage"
 import type { DatabasePanelProperties } from "../panel-registry"
-import { DatabaseSchemaRow } from "./info-database-rows"
+import { Skeleton } from "@/components/ui/primitives"
 import * as React from "react"
 import { ChevronDown, Eye, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -22,6 +23,10 @@ import { PanelHeader } from "./panel-header"
 import { usePanelHiddenProperties, usePanelMenuWidth } from "./use-panel-hidden-properties"
 import { PropertyTypeIcon } from "../database/property-type-icon"
 import { IconValue } from "../icon-value"
+
+const DatabaseSchemaRow = React.lazy(() =>
+  import("./info-database-rows").then((m) => ({ default: m.DatabaseSchemaRow })),
+)
 
 interface InfoPanelDatabaseViewProps {
   databaseProperties: DatabasePanelProperties
@@ -173,91 +178,101 @@ export function InfoPanelDatabaseView({
           {schemaError && <NoticeLine text={schemaError} />}
           <section>
             {visibleSchemaProperties.length > 0 ? (
-              <Reorder.Group
-                as="div"
-                axis="y"
-                values={visibleOrder}
-                onReorder={handleReorderVisible}
-                role="list"
-                className="space-y-0.5"
+              <React.Suspense
+                fallback={
+                  <div className="space-y-0.5">
+                    {visibleSchemaProperties.map((property) => (
+                      <Skeleton className="h-8" key={property.propertyId} />
+                    ))}
+                  </div>
+                }
               >
-                {visibleSchemaProperties.map((property, propertyIndex) => {
-                  const fullIndex = orderedDatabaseSchemaProperties.findIndex(
-                    (candidate) => candidate.propertyId === property.propertyId,
-                  )
-                  const nextProperty =
-                    fullIndex >= 0 ? orderedDatabaseSchemaProperties[fullIndex + 1] : undefined
-                  return (
-                    <DatabaseSchemaRow
-                      key={property.propertyId}
-                      property={property}
-                      disabled={
-                        Boolean(databaseProperties.locked) ||
-                        databaseSchemaBusy ||
-                        propertyOrderBusy
-                      }
-                      menuWidth={menuWidth}
-                      onRename={(name) => renameSchemaProperty(property, name)}
-                      onChangeType={(nextType) =>
-                        persistPropertyType(property.propertyId, nextType)
-                      }
-                      settingsEditor={renderPropertySettings(property)}
-                      onHide={() => hideProperty(property.propertyId)}
-                      onInsertAbove={() => openInsertEditor(property.propertyId)}
-                      onInsertBelow={() => openInsertEditor(nextProperty?.propertyId)}
-                      onDelete={() => deleteSchemaProperty(property)}
-                      iconValue={
-                        iconOverrides[
-                          databasePropertyIconKey(databaseProperties.id, property.propertyId)
-                        ]
-                      }
-                      onIconChange={(icon) =>
-                        setIcon(
-                          databasePropertyIconKey(databaseProperties.id, property.propertyId),
-                          icon,
-                        )
-                      }
-                      dragging={databaseSchemaOrder.draggingId === property.propertyId}
-                      onDragStart={() => databaseSchemaOrder.startDrag(property.propertyId)}
-                      onDragEnd={databaseSchemaOrder.endDrag}
-                      onKeyDown={(event) => {
-                        if (event.key === "ArrowUp" && propertyIndex > 0) {
-                          event.preventDefault()
-                          databaseSchemaOrder.moveWithKeyboard(property.propertyId, -1)
+                <Reorder.Group
+                  as="div"
+                  axis="y"
+                  values={visibleOrder}
+                  onReorder={handleReorderVisible}
+                  role="list"
+                  className="space-y-0.5"
+                >
+                  {visibleSchemaProperties.map((property, propertyIndex) => {
+                    const fullIndex = orderedDatabaseSchemaProperties.findIndex(
+                      (candidate) => candidate.propertyId === property.propertyId,
+                    )
+                    const nextProperty =
+                      fullIndex >= 0 ? orderedDatabaseSchemaProperties[fullIndex + 1] : undefined
+                    return (
+                      <DatabaseSchemaRow
+                        key={property.propertyId}
+                        property={property}
+                        disabled={
+                          Boolean(databaseProperties.locked) ||
+                          databaseSchemaBusy ||
+                          propertyOrderBusy
                         }
-                        if (
-                          event.key === "ArrowDown" &&
-                          propertyIndex < visibleSchemaProperties.length - 1
-                        ) {
-                          event.preventDefault()
-                          databaseSchemaOrder.moveWithKeyboard(property.propertyId, 1)
+                        menuWidth={menuWidth}
+                        onRename={(name) => renameSchemaProperty(property, name)}
+                        onChangeType={(nextType) =>
+                          persistPropertyType(property.propertyId, nextType)
                         }
-                      }}
-                    />
-                  )
-                })}
-              </Reorder.Group>
+                        settingsEditor={renderPropertySettings(property)}
+                        onHide={() => hideProperty(property.propertyId)}
+                        onInsertAbove={() => openInsertEditor(property.propertyId)}
+                        onInsertBelow={() => openInsertEditor(nextProperty?.propertyId)}
+                        onDelete={() => deleteSchemaProperty(property)}
+                        iconValue={
+                          iconOverrides[
+                            databasePropertyIconKey(databaseProperties.id, property.propertyId)
+                          ]
+                        }
+                        onIconChange={(icon) =>
+                          setIcon(
+                            databasePropertyIconKey(databaseProperties.id, property.propertyId),
+                            icon,
+                          )
+                        }
+                        dragging={databaseSchemaOrder.draggingId === property.propertyId}
+                        onDragStart={() => databaseSchemaOrder.startDrag(property.propertyId)}
+                        onDragEnd={databaseSchemaOrder.endDrag}
+                        onKeyDown={(event) => {
+                          if (event.key === "ArrowUp" && propertyIndex > 0) {
+                            event.preventDefault()
+                            databaseSchemaOrder.moveWithKeyboard(property.propertyId, -1)
+                          }
+                          if (
+                            event.key === "ArrowDown" &&
+                            propertyIndex < visibleSchemaProperties.length - 1
+                          ) {
+                            event.preventDefault()
+                            databaseSchemaOrder.moveWithKeyboard(property.propertyId, 1)
+                          }
+                        }}
+                      />
+                    )
+                  })}
+                </Reorder.Group>
+              </React.Suspense>
             ) : (
-              <div className="px-1 py-3 text-xs text-muted-foreground">
-                {t("infoPanel.noCustom")}
-              </div>
+              <div className="px-1 py-3 text-xs text-fg-muted">{t("infoPanel.noCustom")}</div>
             )}
           </section>
           {!databaseProperties.locked && (
-            <button
+            <Button
+              variant="toolbar"
+              size={null}
               type="button"
-              className="flex items-center gap-2 px-1.5 py-1 text-left text-xs text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-auto min-w-0 shrink justify-start gap-2 rounded px-1.5 py-1 text-left text-xs font-normal whitespace-normal hover:bg-transparent active:bg-transparent disabled:cursor-not-allowed disabled:pointer-events-auto"
               title={t("infoPanel.addProperty")}
               disabled={databaseSchemaBusy}
               onClick={() => openInsertEditor(undefined)}
             >
               <Plus className="size-3.5 shrink-0" />
               {t("infoPanel.addProperty")}
-            </button>
+            </Button>
           )}
           {hiddenSchemaProperties.length > 0 && (
-            <details className="group/hidden border-t border-border/50 pt-2">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+            <details className="group/hidden border-t border-line/50 pt-2">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-1 text-2xs font-medium text-fg-muted hover:text-fg [&::-webkit-details-marker]:hidden">
                 <span>
                   {t("infoPanel.hiddenProperties")} ({hiddenSchemaProperties.length})
                 </span>
@@ -272,7 +287,7 @@ export function InfoPanelDatabaseView({
                   return (
                     <div
                       key={property.propertyId}
-                      className="flex min-h-7 items-center gap-2 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent/50"
+                      className="flex min-h-7 items-center gap-2 rounded-md px-1.5 py-0.5 text-xs text-fg-muted hover:bg-surface-hover/50"
                     >
                       <IconValue
                         value={iconValue && iconValue !== "◆" ? iconValue : undefined}
@@ -280,15 +295,14 @@ export function InfoPanelDatabaseView({
                         className="size-3.5 shrink-0"
                       />
                       <span className="min-w-0 flex-1 truncate">{property.name}</span>
-                      <button
-                        type="button"
+                      <IconButton
+                        size="icon-xs"
+                        label={t("infoPanel.showProperty")}
                         onClick={() => showProperty(property.propertyId)}
-                        title={t("infoPanel.showProperty")}
-                        aria-label={t("infoPanel.showProperty")}
-                        className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                        className="rounded"
                       >
                         <Eye className="size-3.5" />
-                      </button>
+                      </IconButton>
                     </div>
                   )
                 })}

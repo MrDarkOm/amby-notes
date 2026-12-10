@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useDatabaseStore } from "../database/database-store"
 import i18n from "@/lib/i18n"
@@ -650,20 +651,24 @@ export function useDocumentMutations({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <button
+          <Button
+            variant="outline"
+            size={null}
             type="button"
-            className="h-9 rounded-md border border-border px-3 text-sm text-foreground hover:bg-accent"
+            className="h-auto min-w-0 shrink text-left whitespace-normal min-h-9 border-line bg-transparent px-3 py-1.5 font-normal shadow-none dark:border-line dark:bg-transparent dark:hover:bg-surface-hover"
             onClick={() => finishPropertyMigration("backup")}
           >
             {t("infoPanel.databasePropertyMoveBackup")}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="default"
+            size={null}
             type="button"
-            className="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-90"
+            className="h-auto min-w-0 shrink text-left whitespace-normal min-h-9 px-3 py-1.5"
             onClick={() => finishPropertyMigration("database")}
           >
             {t("infoPanel.databasePropertyMoveDatabase")}
-          </button>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

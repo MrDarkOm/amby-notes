@@ -95,7 +95,7 @@ export function PanelHost({
           : `mb-2 h-[calc(100%-0.5rem)] w-[calc(100%-0.5rem)] ${side === "left" ? "ml-0 mr-2" : "ml-2 mr-0"}`
       }`}
     >
-      <div className="amby-panel-host relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-border/80">
+      <div className="amby-panel-host relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-line/80">
         {cachedDefs.length > 0 ? (
           cachedDefs.map((definition) => {
             const active = !hidden && definition.id === activeId
@@ -117,7 +117,7 @@ export function PanelHost({
           })
         ) : (
           <div className="flex h-full items-center justify-center px-4 text-center">
-            <p className="text-[11px] text-muted-foreground">{t("panelHost.noPanel")}</p>
+            <p className="text-2xs text-fg-muted">{t("panelHost.noPanel")}</p>
           </div>
         )}
       </div>

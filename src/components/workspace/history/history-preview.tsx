@@ -7,7 +7,6 @@ import {
   FileText,
   FolderOpen,
   History,
-  Loader2,
   Search,
   RotateCcw,
   ShieldCheck,
@@ -17,7 +16,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 import type { SnapshotEntry, TreeItem } from "@/lib/storage"
 import type {
   NoteServerVersions,
@@ -176,9 +175,10 @@ function HistoryPreviewContents({
       const expanded = expandedFolders.has(item.id)
       return (
         <React.Fragment key={item.id}>
+          {/* The indented file-tree row is the hit area for the expander, icon, and name. */}
           <button
             type="button"
-            className="amby-density-inline-padding-left flex w-full items-center gap-1 rounded px-2 py-1.5 text-left text-xs hover:bg-muted"
+            className="amby-density-inline-padding-left flex w-full items-center gap-1 rounded px-2 py-1.5 text-left text-xs hover:bg-surface-sunken"
             style={
               {
                 paddingLeft: `${8 + depth * 12}px`,
@@ -210,7 +210,7 @@ function HistoryPreviewContents({
                       ? item.icon
                       : undefined
                   }
-                  fallback={<FolderOpen className="size-4 text-muted-foreground" />}
+                  fallback={<FolderOpen className="size-4 text-fg-muted" />}
                   className="size-4"
                 />
               </>
@@ -221,7 +221,7 @@ function HistoryPreviewContents({
                     ? item.icon
                     : undefined
                 }
-                fallback={<FileText className="size-4 text-muted-foreground" />}
+                fallback={<FileText className="size-4 text-fg-muted" />}
                 className="size-4"
               />
             )}
@@ -249,10 +249,10 @@ function HistoryPreviewContents({
   const currentOnServer = Boolean(history.server?.available && history.server.currentOnServer)
   const versionList = (
     <aside
-      className="max-h-28 min-h-0 overflow-auto rounded-lg border bg-background p-2 sm:max-h-none"
+      className="max-h-28 min-h-0 overflow-auto rounded-lg border bg-surface p-2 sm:max-h-none"
       aria-label={t("historyPanel.versionHistory")}
     >
-      <div className="mb-2 flex items-center justify-between px-2 text-xs font-medium text-muted-foreground">
+      <div className="mb-2 flex items-center justify-between px-2 text-xs font-medium text-fg-muted">
         <span className="flex items-center gap-2">
           <FolderOpen className="size-3.5" />
           {t("historyPanel.versions")}
@@ -260,7 +260,7 @@ function HistoryPreviewContents({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="size-6 text-muted-foreground"
+          className="size-6 text-fg-muted"
           title={t("historyPanel.clearNoteHistory")}
           aria-label={t("historyPanel.clearNoteHistory")}
           onClick={() => void history.cleanup()}
@@ -271,28 +271,26 @@ function HistoryPreviewContents({
       </div>
       <div className="space-y-1">
         {currentOnServer && (
-          <p
-            data-testid="history-current-on-server"
-            className="px-2 py-1 text-[11px] text-muted-foreground"
-          >
+          <p data-testid="history-current-on-server" className="px-2 py-1 text-2xs text-fg-muted">
             {t("historyPanel.currentOnServer")}
           </p>
         )}
         {rows.map((row) =>
           row.source === "local" ? (
             <div key={row.snapshot.id} data-testid="history-row" data-source="local">
+              {/* The version row is the hit area for the timestamp and server provenance. */}
               <button
                 type="button"
                 disabled={history.busy}
                 onClick={() => void history.select(row.snapshot)}
                 className={cn(
-                  "w-full rounded-md px-2 py-2 text-left text-xs hover:bg-muted",
-                  row.snapshot.id === entry?.id && "bg-muted/80 font-medium shadow-none",
+                  "w-full rounded-md px-2 py-2 text-left text-xs hover:bg-surface-sunken",
+                  row.snapshot.id === entry?.id && "bg-surface-sunken/80 font-medium shadow-none",
                 )}
               >
                 <span className="block tabular-nums">{formatWhen(row.at)}</span>
                 {onServerBySnapshot.has(row.snapshot.id) && (
-                  <span className="flex items-center gap-1 text-[11px] font-normal text-muted-foreground">
+                  <span className="flex items-center gap-1 text-2xs font-normal text-fg-muted">
                     <Cloud
                       role="img"
                       aria-label={t("historyPanel.onServer")}
@@ -311,30 +309,31 @@ function HistoryPreviewContents({
               data-testid="history-row"
               data-source="server"
             >
+              {/* The server row is the hit area for the timestamp, device, and previous path. */}
               <button
                 type="button"
                 disabled={history.busy}
                 onClick={() => void history.selectServer(row.version)}
                 className={cn(
-                  "w-full rounded-md px-2 py-2 text-left text-xs hover:bg-muted",
+                  "w-full rounded-md px-2 py-2 text-left text-xs hover:bg-surface-sunken",
                   chosenServer?.itemId === row.version.itemId &&
                     chosenServer.version === row.version.version &&
-                    "bg-muted/80 font-medium shadow-none",
+                    "bg-surface-sunken/80 font-medium shadow-none",
                 )}
               >
                 <span className="flex items-center gap-1 tabular-nums">
                   <Cloud
                     role="img"
                     aria-label={t("historyPanel.fromServer")}
-                    className="size-3.5 shrink-0 text-muted-foreground"
+                    className="size-3.5 shrink-0 text-fg-muted"
                   />
                   {formatWhen(row.at)}
                 </span>
-                <span className="block truncate text-[11px] font-normal text-muted-foreground">
+                <span className="block truncate text-2xs font-normal text-fg-muted">
                   {serverDeviceLabel(row.version)}
                 </span>
                 {!sameNote(path, row.version.path) && (
-                  <span className="block truncate text-[11px] font-normal text-muted-foreground">
+                  <span className="block truncate text-2xs font-normal text-fg-muted">
                     {t("historyPanel.serverWasNamed", { path: row.version.path })}
                   </span>
                 )}
@@ -343,7 +342,7 @@ function HistoryPreviewContents({
           ),
         )}
         {history.server && !history.server.available && (
-          <p className="px-2 py-1 text-[11px] text-muted-foreground">
+          <p className="px-2 py-1 text-2xs text-fg-muted">
             {t(
               history.server.reason === "syncOff"
                 ? "historyPanel.serverNeedsSync"
@@ -362,14 +361,14 @@ function HistoryPreviewContents({
       }}
     >
       <DialogContent
-        className="flex h-[min(76vh,720px)] min-h-0 max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-background p-0 shadow-2xl sm:max-w-4xl"
+        className="flex h-[min(76vh,720px)] min-h-0 max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-2xl bg-surface p-0 shadow-4 sm:max-w-4xl"
         onEscapeKeyDown={(event) => {
           if (history.busy) event.preventDefault()
         }}
         onPointerDownOutside={(event) => event.preventDefault()}
       >
-        <div className="relative bg-background px-5 pb-4 pt-5 pr-12">
-          <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        <div className="relative bg-surface px-5 pb-4 pt-5 pr-12">
+          <div className="mb-2 flex items-center gap-2 text-xs font-medium text-fg-muted">
             <History className="size-4" />
             <span>{t("historyPanel.versionHistory")}</span>
           </div>
@@ -399,20 +398,18 @@ function HistoryPreviewContents({
         {history.loading || history.previewLoading ? (
           <div
             role="status"
-            className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
+            className="flex flex-1 items-center justify-center gap-2 text-sm text-fg-muted"
           >
-            <MotionSpinner>
-              <Loader2 className="size-4" />
-            </MotionSpinner>
+            <Spinner />
             {t("historyPanel.loadingVersion")}
           </div>
         ) : diff && history.preview ? (
           <>
             <div className="mx-3 mt-2 grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-2 sm:grid-cols-[10rem_minmax(0,1fr)] sm:grid-rows-1">
               {versionList}
-              <div className="grid min-h-0 min-w-0 grid-cols-1 grid-rows-2 divide-y overflow-hidden rounded-lg border bg-background md:grid-cols-2 md:grid-rows-1 md:divide-x md:divide-y-0">
+              <div className="grid min-h-0 min-w-0 grid-cols-1 grid-rows-2 divide-y overflow-hidden rounded-lg border bg-surface md:grid-cols-2 md:grid-rows-1 md:divide-x md:divide-y-0">
                 <section className="flex min-h-0 flex-col overflow-hidden">
-                  <div className="flex items-center justify-between border-b bg-muted/30 px-4 py-2 text-xs font-medium">
+                  <div className="flex items-center justify-between border-b bg-surface-sunken/30 px-4 py-2 text-xs font-medium">
                     {t("historyPanel.versionFromHistory")}
                   </div>
                   <div className="amby-snapshot-pane min-h-0 flex-1 overflow-auto">
@@ -425,7 +422,7 @@ function HistoryPreviewContents({
                   </div>
                 </section>
                 <section className="flex min-h-0 flex-col overflow-hidden">
-                  <div className="border-b bg-muted/30 px-4 py-2 text-xs font-medium">
+                  <div className="border-b bg-surface-sunken/30 px-4 py-2 text-xs font-medium">
                     {t("historyPanel.currentVersion")}
                   </div>
                   <div className="amby-snapshot-pane min-h-0 flex-1 overflow-auto">
@@ -440,12 +437,10 @@ function HistoryPreviewContents({
               </div>
             </div>
             {diff.simplified && (
-              <p className="px-5 py-2 text-xs text-muted-foreground">
-                {t("historyPanel.simplifiedDiff")}
-              </p>
+              <p className="px-5 py-2 text-xs text-fg-muted">{t("historyPanel.simplifiedDiff")}</p>
             )}
             {!diff.identical && (
-              <p className="flex gap-3 px-5 py-2 text-xs text-muted-foreground">
+              <p className="flex gap-3 px-5 py-2 text-xs text-fg-muted">
                 {diff.added > 0 && (
                   <span>
                     {t(
@@ -470,8 +465,8 @@ function HistoryPreviewContents({
         ) : serverMessage ? (
           <div className="mx-3 mt-2 grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-2 sm:grid-cols-[10rem_minmax(0,1fr)] sm:grid-rows-1">
             {versionList}
-            <div className="flex min-h-0 items-center justify-center rounded-lg border bg-background p-4">
-              <p className="text-sm text-muted-foreground">{serverMessage}</p>
+            <div className="flex min-h-0 items-center justify-center rounded-lg border bg-surface p-4">
+              <p className="text-sm text-fg-muted">{serverMessage}</p>
             </div>
           </div>
         ) : (
@@ -488,19 +483,19 @@ function HistoryPreviewContents({
                 {t("historyPanel.retry")}
               </Button>
             ) : (
-              <p className="text-sm text-muted-foreground">{t("historyPanel.empty")}</p>
+              <p className="text-sm text-fg-muted">{t("historyPanel.empty")}</p>
             )}
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-background px-6 py-3">
-          <p className="flex min-w-0 flex-1 items-start gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-surface px-6 py-3">
+          <p className="flex min-w-0 flex-1 items-start gap-2 text-xs text-fg-muted">
             <ShieldCheck className="size-4 shrink-0" />
             {t("historyPanel.restoreHint")}
           </p>
           <Button
             variant="outline"
             size="icon"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="text-danger hover:bg-danger/10 hover:text-danger"
             title={t("historyPanel.deleteVersion")}
             aria-label={t("historyPanel.deleteVersion")}
             disabled={
@@ -510,8 +505,9 @@ function HistoryPreviewContents({
           >
             <Trash2 />
           </Button>
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex min-w-0 flex-col items-end gap-1">
             <Button
+              className="h-auto min-h-9 min-w-0 shrink text-left whitespace-normal"
               disabled={history.busy || !history.preview || history.previewLoading}
               onClick={() =>
                 chosenServer
@@ -519,20 +515,14 @@ function HistoryPreviewContents({
                   : entry && void history.restore(entry)
               }
             >
-              {history.busy ? (
-                <MotionSpinner>
-                  <Loader2 />
-                </MotionSpinner>
-              ) : (
-                <RotateCcw />
-              )}
+              {history.busy ? <Spinner className="text-inherit" /> : <RotateCcw />}
               {t(history.busy ? "historyPanel.restoring" : "historyPanel.restoreVersion")}
             </Button>
             {restoreResult && (
               <p
                 role="status"
                 data-testid="history-restore-result"
-                className="max-w-72 text-right text-xs text-muted-foreground"
+                className="max-w-72 text-right text-xs text-fg-muted"
               >
                 {t(restoreResult)}
               </p>
@@ -543,12 +533,12 @@ function HistoryPreviewContents({
       <Dialog open={browseOpen} onOpenChange={setBrowseOpen}>
         <DialogContent
           showCloseButton={false}
-          className="w-[min(30rem,calc(100%-2rem))] overflow-hidden rounded-xl bg-background p-0"
+          className="w-[min(30rem,calc(100%-2rem))] overflow-hidden rounded-xl bg-surface p-0"
         >
           <div className="overflow-hidden">
             <div className="flex items-center gap-1 border-b px-4 py-3">
               <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute left-2.5 top-1.5 size-4 text-muted-foreground" />
+                <Search className="pointer-events-none absolute left-2.5 top-1.5 size-4 text-fg-muted" />
                 <Input
                   autoFocus
                   value={browseQuery}

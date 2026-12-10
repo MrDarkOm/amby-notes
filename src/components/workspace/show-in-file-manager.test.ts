@@ -41,7 +41,7 @@ describe("showInFileManager", () => {
     await showInFileManager("/vault/Note.md")
     const [notice] = useAppNoticesStore.getState().notices
     expect(notice.level).toBe("warning")
-    const text = i18n.t(notice.titleKey, notice.params)
+    const text = i18n.t(notice.titleKey, notice.params ?? {})
     expect(text).toBe(`Не удалось показать файл или папку в ${fileManagerPlace()}.`)
     expect(text).not.toContain("OpenFailed")
     expect(warn).toHaveBeenCalledWith("file.reveal_failed", { errorType: "Error" })

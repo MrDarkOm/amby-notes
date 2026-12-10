@@ -1,5 +1,3 @@
-import ru from "./emoji-search/ru.json"
-
 /** Search-only vocabulary; UI labels remain in resources.ts. Unicode keys are never persisted. */
 export interface EmojiSearchLocale {
   locale: string
@@ -10,9 +8,14 @@ export interface EmojiSearchLocale {
   keywords: Readonly<Record<string, readonly string[]>>
 }
 
-/**
- * Register bundled language files here, e.g. import ru from "./emoji-search/ru.json".
- * English names/keywords are already supplied by Emoji Mart. Only the current app language
- * and English are searched; regional languages inherit their base vocabulary. No language packs are downloaded at runtime.
- */
-export const emojiSearchLocales: readonly EmojiSearchLocale[] = [ru]
+/** Emoji Mart supplies English. Regional UI languages inherit their bundled base vocabulary. */
+export async function loadEmojiSearchLocales(
+  language: string,
+): Promise<readonly EmojiSearchLocale[]> {
+  const baseLanguage = language.toLowerCase().split(/[-_]/u, 1)[0]
+  if (baseLanguage === "ru") {
+    const { default: ru } = await import("./emoji-search/ru.json")
+    return [ru]
+  }
+  return []
+}

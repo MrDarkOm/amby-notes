@@ -196,7 +196,7 @@ export interface StoragePort extends DatabasePort, ProjectPort, NoteModulesPort,
     expectedGeneration: number | null,
   ): Promise<boolean>
   writeVaultRaw(rel: string, contents: string, expectedGeneration?: number | null): Promise<void>
-  deleteVaultMeta(rel: string): Promise<void>
+  deleteVaultMeta(rel: string, expectedGeneration: number): Promise<void>
 
   // AI Credentials
   storeAiCredential(credentialId: string, secret: string): Promise<void>

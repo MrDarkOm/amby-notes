@@ -1,9 +1,11 @@
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { DatabaseFieldRef, DatabasePropertySummary, DatabaseRow } from "@/lib/storage"
 import { createPortal } from "react-dom"
+import { userColorStyle } from "@/themes/user-color-style"
 import { AnimatePresence, motion } from "motion/react"
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 import { cardSpring } from "../database-motion"
@@ -179,7 +181,7 @@ export function BoardView({
         createPortal(
           <motion.div
             aria-hidden="true"
-            className="pointer-events-none fixed left-0 top-0 z-[200] rounded-xl border border-primary/50 bg-card px-3 py-2.5 text-xs shadow-2xl"
+            className="pointer-events-none fixed left-0 top-0 z-drag rounded-xl border border-accent/50 bg-surface-raised px-3 py-2.5 text-xs shadow-4"
             initial={{ scale: 1, rotate: 0 }}
             animate={{ scale: 1.04, rotate: 2 }}
             transition={motionTransition(cardSpring)}
@@ -195,13 +197,19 @@ export function BoardView({
       {(loading || error) && (
         <div
           role={error ? "alert" : undefined}
-          className="mt-3 flex items-center justify-center gap-2 text-xs text-muted-foreground"
+          className="mt-3 flex items-center justify-center gap-2 text-xs text-fg-muted"
         >
           <span>{error ?? t("databaseTable.loading")}</span>
           {error && (
-            <button type="button" className="underline" onClick={onRetry}>
+            <Button
+              variant="link"
+              size={null}
+              type="button"
+              className="text-xs font-normal text-inherit underline"
+              onClick={onRetry}
+            >
               {t("databaseTable.retry")}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -300,13 +308,13 @@ function BoardLane({
       data-lane-drop={laneKey}
       className={cn(
         "group/lane flex h-full w-72 shrink-0 flex-col rounded-2xl",
-        !tint && "bg-muted/40",
-        dropTarget && "bg-primary/10 ring-2 ring-primary/30",
+        !tint && "bg-surface-sunken/40",
+        dropTarget && "bg-accent/10 ring-2 ring-accent/30",
       )}
       // The column takes a light tint of its option's colour.
       style={
         tint && !dropTarget
-          ? { backgroundColor: `color-mix(in srgb, ${tint} 12%, transparent)` }
+          ? userColorStyle({ backgroundColor: `color-mix(in srgb, ${tint} 12%, transparent)` })
           : undefined
       }
       initial={{ opacity: 0, y: 12 }}
@@ -322,11 +330,11 @@ function BoardLane({
           <span
             aria-hidden="true"
             className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: color }}
+            style={userColorStyle({ backgroundColor: color })}
           />
         )}
         <span className="truncate">{label}</span>
-        <span className="shrink-0 rounded-full bg-background/70 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
+        <span className="shrink-0 rounded-full bg-surface/70 px-1.5 py-0.5 text-3xs font-medium tabular-nums text-fg-muted">
           {count}
         </span>
         {recolor && (
@@ -395,7 +403,7 @@ function BoardLane({
             <motion.div
               key="drop-placeholder"
               aria-hidden="true"
-              className="flex items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 text-xs text-primary"
+              className="flex items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-accent/50 bg-accent/5 text-xs text-accent"
               initial={{ height: 0, opacity: 0, marginTop: 0 }}
               animate={{ height: 56, opacity: 1, marginTop: 4 }}
               exit={{ height: 0, opacity: 0, marginTop: 0 }}
@@ -406,23 +414,28 @@ function BoardLane({
           )}
         </AnimatePresence>
         {onCreateCard && (
-          <button
+          <Button
+            variant={null}
+            size={null}
             type="button"
             onClick={() => onCreateCard(laneKey)}
             // A quiet dashed card right under the last card, in the lane's own colour.
-            className="mt-1 flex h-10 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-muted-foreground outline-none hover:bg-background/60 focus-visible:ring-1 focus-visible:ring-ring"
+            className="mt-1 h-10 w-full justify-start rounded-xl border border-dashed px-3 font-normal text-fg-muted hover:bg-surface/60 focus-visible:ring-focus"
             style={
               tint
-                ? { color: tint, borderColor: `color-mix(in srgb, ${tint} 45%, transparent)` }
+                ? userColorStyle({
+                    color: tint,
+                    borderColor: `color-mix(in srgb, ${tint} 45%, transparent)`,
+                  })
                 : undefined
             }
           >
             <Plus className="size-4" />
             {t("databaseWorkspace.newPage")}
-          </button>
+          </Button>
         )}
         {rows.length === 0 && !dropTarget && !onCreateCard && (
-          <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+          <p className="px-3 py-6 text-center text-xs text-fg-muted">
             {t("databaseBoard.emptyLane")}
           </p>
         )}

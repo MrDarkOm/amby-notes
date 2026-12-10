@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { X } from "lucide-react"
@@ -65,7 +66,7 @@ function ToastCard({ toast }: { toast: NoticeToast }) {
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
-      className="pointer-events-auto flex cursor-pointer items-start gap-2 rounded-lg px-3 py-2 text-[12px] text-foreground shadow-lg"
+      className="pointer-events-auto flex cursor-pointer items-start gap-2 rounded-lg px-3 py-2 text-xs/[inherit] text-fg shadow-3"
     >
       <NoticeLevelIcon level={toast.level} className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -85,17 +86,18 @@ function ToastCard({ toast }: { toast: NoticeToast }) {
           </Button>
         )}
       </div>
-      <button
+      <IconButton
+        size="icon-xs"
         type="button"
-        aria-label={t("common.close")}
-        className="shrink-0 text-muted-foreground hover:text-foreground"
+        label={t("common.close")}
+        className="size-3.5 hover:bg-transparent active:bg-transparent"
         onClick={(event) => {
           event.stopPropagation()
           dismiss(toast.id)
         }}
       >
         <X className="size-3.5" />
-      </button>
+      </IconButton>
     </NoticeShell>
   )
 }
@@ -116,20 +118,22 @@ export function NoticeToastHost() {
     <div
       data-testid="notice-toasts"
       style={anchor}
-      className="pointer-events-none fixed z-50 flex w-[min(22rem,calc(100vw-4rem))] flex-col items-stretch gap-2"
+      className="pointer-events-none fixed z-toast flex w-[min(22rem,calc(100vw-4rem))] flex-col items-stretch gap-2"
     >
       {shown.map((toast) => (
         <ToastCard key={toast.id} toast={toast} />
       ))}
       {hidden > 0 && (
-        <button
+        <Button
+          variant="outline"
+          size={null}
           type="button"
           data-testid="notice-toasts-more"
-          className="pointer-events-auto self-start rounded-md border border-border bg-popover px-2 py-1 text-[11px] text-muted-foreground shadow-sm hover:text-foreground"
+          className="pointer-events-auto h-auto min-w-0 max-w-full shrink self-start border-line bg-surface-overlay px-2 py-1 text-left text-2xs font-normal whitespace-normal text-fg-muted hover:bg-surface-overlay dark:border-line dark:bg-surface-overlay dark:hover:bg-surface-overlay"
           onClick={() => useNoticesStackStore.getState().open()}
         >
           {t("notices.toast.more", { count: hidden })}
-        </button>
+        </Button>
       )}
     </div>
   )

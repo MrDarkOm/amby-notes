@@ -143,8 +143,8 @@ pub const FLAGS: &[FlagSpec] = &[
         "Require a property, optionally with a matching value.",
         "Требует указанное свойство с любым или заданным значением."),
     flag!(Folder, "--folder", None, "FOLDER", Once,
-        "Use a vault-relative folder.",
-        "Использует папку относительно корня хранилища."),
+        "Use a folder inside the vault by relative or absolute path.",
+        "Путь к папке внутри хранилища, относительный или абсолютный."),
     flag!(Limit, "--limit", None, "N", Once,
         "Return at most N results (1–1000).",
         "Возвращает до N результатов (1–1000)."),
@@ -435,7 +435,7 @@ pub const COMMANDS: &[CommandSpec] = &[
         "List archived items.",
         "Показывает содержимое архива.",
         "archive list", "archive list --json"),
-    command!("restore", Some("PATH"), [DryRun], Some(Group::ManageFiles),
+    command!("restore", Some("ARCHIVE_PATH"), [DryRun], Some(Group::ManageFiles),
         "Restore an archived item.",
         "Восстанавливает файл или папку из архива.",
         "restore \"Projects/Meeting.md\" --dry-run", "restore \"Projects/Meeting.md\""),
@@ -496,8 +496,8 @@ pub const COMMANDS: &[CommandSpec] = &[
         "Показывает вложения, на которые ссылается заметка.",
         "attachments \"Meeting\"", "attachments \"Meeting\" --json"),
     command!("attachments read", Some("PATH"), [Raw], None,
-        "Print an attachment by its vault-relative path: text as text, another file as its bytes (to a file or a pipe) or as a description in a terminal. At most 10 MiB for an image, 128 KiB for another file.",
-        "Выводит вложение по пути относительно хранилища: текст как текст, другой файл как байты (в файл или конвейер) или как описание в терминале. Не больше 10 МиБ для изображения и 128 КиБ для другого файла.",
+        "Print an attachment by its path inside the vault: text as text, another file as its bytes (to a file or a pipe) or as a description in a terminal. At most 10 MiB for an image, 128 KiB for another file.",
+        "Выводит вложение по пути внутри хранилища: текст как текст, другой файл как байты (в файл или конвейер) или как описание в терминале. Не больше 10 МиБ для изображения и 128 КиБ для другого файла.",
         "attachments read \"assets/agenda.txt\"", "attachments read \"assets/diagram.png\" --raw > diagram.png"),
     command!("attach", Some("NOTE FILE"), [Name, NoLink], Some(Group::Attachments),
         "Copy an attachment into the vault and link it from the note.",
@@ -555,10 +555,10 @@ pub const COMMANDS: &[CommandSpec] = &[
         "List row titles, handles and cells. A handle identifies a row within the database.",
         "Показывает заголовки строк, идентификаторы и ячейки. Идентификатор указывает на строку внутри базы.",
         "db rows \"Tasks\" --where \"Status!=Done\"", "db rows \"Tasks\" --sort \"Status\" --limit=100"),
-    command!("db new", Some("DB TITLE"), [Set, Template, Duplicate, DryRun], None,
-        "Create a row with initial values. An existing title is refused by default.",
-        "Создаёт строку с начальными значениями. По умолчанию занятый заголовок вызывает отказ.",
-        "db new \"Tasks\" \"Fix the helmet\" --dry-run", "db new \"Tasks\" \"Fix the helmet\" --set \"Status=To Do\""),
+    command!("db new", Some("DB TITLE"), [Set, Template, Duplicate, File, DryRun], None,
+        "Create a row with initial values. --file fills the Description section or the note body with Markdown. An existing title is refused by default.",
+        "Создаёт строку с начальными значениями. --file заполняет раздел «Описание» или тело заметки текстом Markdown. По умолчанию занятый заголовок вызывает отказ.",
+        "db new \"Tasks\" \"Fix the helmet\" --file description.md --dry-run", "db new \"Tasks\" \"Fix the helmet\" --set \"Status=To Do\""),
     command!("db field", None, [], None,
         "Add a field (property) to a database.",
         "Добавляет поле (свойство) в базу данных.",
@@ -753,9 +753,13 @@ fn arguments(out: &mut String, synopsis: &str, ru: bool, color: bool) {
             continue;
         }
         let description = match name {
-            "NOTE" | "NOTE|-" => (
-                "Note path, title, or Amby ID (or '-' for stdin in view).",
-                "Путь, заголовок или Amby ID заметки (или «-» для stdin в view).",
+            "NOTE" => (
+                "Relative or absolute note path inside the vault, title, or Amby ID.",
+                "Относительный или абсолютный путь к заметке внутри хранилища, заголовок или Amby ID.",
+            ),
+            "NOTE|-" => (
+                "Vault note path, title, or Amby ID. An absolute path or '-' for stdin also works without a vault.",
+                "Путь, заголовок или Amby ID заметки в хранилище. Абсолютный путь или «-» для stdin можно указать без хранилища.",
             ),
             "HEADING" => (
                 "Heading text to match (case-insensitive, leading # optional).",
@@ -777,16 +781,26 @@ fn arguments(out: &mut String, synopsis: &str, ru: bool, color: bool) {
                 "Story ID from workshop show.",
                 "ID истории из workshop show.",
             ),
-            "DB" => ("Database name.", "Имя базы данных."),
+            "DB" => (
+                "Database name or ID, or a relative or absolute folder path inside the vault.",
+                "Имя или ID базы данных либо относительный или абсолютный путь к её папке внутри хранилища.",
+            ),
             "ROW" => (
-                "Unique row title, handle from db rows, or the value of the database's Key field.",
-                "Уникальный заголовок строки, идентификатор из db rows или значение поля Key базы.",
+                "Row title, handle from db rows, Key value, or relative or absolute note path inside the vault.",
+                "Заголовок строки, идентификатор из db rows, значение поля Key или относительный либо абсолютный путь к заметке внутри хранилища.",
             ),
             "PROPERTY" => ("Name of a field of the database.", "Имя поля базы данных."),
-            "PATH" => ("Path to the item.", "Путь к файлу или папке."),
+            "PATH" => (
+                "Relative or absolute path to the item inside the vault.",
+                "Относительный или абсолютный путь к файлу или папке внутри хранилища.",
+            ),
+            "ARCHIVE_PATH" => (
+                "Path relative to the archive, as shown by amby archive list.",
+                "Путь относительно архива из списка amby archive list.",
+            ),
             "TARGET_DB" => (
-                "Name of the database the relation points to.",
-                "Имя базы данных, на которую указывает связь.",
+                "Target database name or ID, or a relative or absolute folder path inside the vault.",
+                "Имя или ID связанной базы либо относительный или абсолютный путь к её папке внутри хранилища.",
             ),
             "INVERSE_NAME" => (
                 "Name of the matching field in the target database.",
@@ -794,8 +808,8 @@ fn arguments(out: &mut String, synopsis: &str, ru: bool, color: bool) {
             ),
             "FILE" => ("Path to a local file.", "Путь к локальному файлу."),
             "FOLDER" | "PARENT" => (
-                "Folder relative to the vault root.",
-                "Папка относительно корня хранилища.",
+                "Relative or absolute folder path inside the vault.",
+                "Относительный или абсолютный путь к папке внутри хранилища.",
             ),
             "NAME" => ("Name to match or assign.", "Имя для поиска или записи."),
             "NEW_NAME" => ("Replacement name.", "Новое имя."),
@@ -803,8 +817,8 @@ fn arguments(out: &mut String, synopsis: &str, ru: bool, color: bool) {
             "QUERY" => ("Text to search for.", "Текст для поиска."),
             "VALUE" => ("Value to write.", "Значение для записи."),
             "TARGET" => (
-                "Target row title or handle.",
-                "Заголовок или идентификатор связанной строки.",
+                "Target row title, handle, or relative or absolute note path inside the vault.",
+                "Заголовок или идентификатор связанной строки либо относительный или абсолютный путь к её заметке внутри хранилища.",
             ),
             "COMMAND" | "SUBCOMMAND" => (
                 "Command or subcommand to describe.",
