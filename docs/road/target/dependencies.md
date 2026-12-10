@@ -10,7 +10,8 @@ KaTeX 0.19, markdown-it 15, Mermaid 12, Motion 15, Vitest 5, notify 8, TypeScrip
 react-i18next 18, `@xyflow/react` 13, and `specta` 2.0.0-rc.28 / `tauri-specta` 2.0.0-rc.29
 (`specta-typescript` 0.0.15).
 
-`@tanstack/react-virtual` uses a caret range (3.14.34 in the lockfile). `knip` stays pinned, now to
+`@tanstack/react-virtual` stays pinned to 3.14.9: 3.14.34 renders no gallery or board cards in the
+happy-dom component tests (checked 2026-12-10). `knip` stays pinned, now to
 6.34.0: from 6.35.0 on, tested releases report hundreds of additional unused exports and types
 with the current configuration. Review those findings before moving the pin.
 `happy-dom` stays pinned to 20.11.2 because version 21 failed the frontend test suite in the November
