@@ -66,8 +66,9 @@ export function useDatabaseQuery({
       s: sorts ?? [],
       f: filter ?? null,
       c: contextPageId ?? null,
+      m: manualOrder ?? [],
     })
-  }, [contextPageId, filter, search, sorts])
+  }, [contextPageId, filter, manualOrder, search, sorts])
 
   const key = React.useMemo(
     () => databaseHostKey(hostKind, databaseId, viewId, hostId, queryIdentity),
@@ -106,7 +107,7 @@ export function useDatabaseQuery({
       setHost({ ...current, status: "loading", error: null })
 
       const promise = (async () => {
-        let shouldRefetchStale = false
+        let shouldResetCursor = false
         try {
           const result = await storage.queryDatabase({
             expectedGeneration: vaultGeneration,
@@ -158,17 +159,14 @@ export function useDatabaseQuery({
             nextCursor: result.nextCursor,
             totalCount: result.totalCount,
           })
-
-          if (useDatabaseStore.getState().invalidationSeq > currentInvalidationSeq) {
-            shouldRefetchStale = true
-          }
         } catch (error) {
           const state = useDatabaseStore.getState()
           if (state.vaultGeneration !== vaultGeneration) return
+          if (querySequences.get(key) !== requestSeq) return
 
           if (cursor && isStaleCursor(error)) {
-            shouldRefetchStale = true
-          } else if (querySequences.get(key) === requestSeq) {
+            shouldResetCursor = true
+          } else {
             const latest = state.hosts[key] ?? current
             setHost({
               ...latest,
@@ -176,15 +174,12 @@ export function useDatabaseQuery({
               error: messageOf(error),
               loadedInvalidationSeq: currentInvalidationSeq,
             })
-            if (useDatabaseStore.getState().invalidationSeq > currentInvalidationSeq) {
-              shouldRefetchStale = true
-            }
           }
         } finally {
           inFlightQueries.delete(inFlightKey)
         }
 
-        if (shouldRefetchStale) {
+        if (shouldResetCursor) {
           void loadPage(null, false)
         }
       })()
@@ -217,8 +212,7 @@ export function useDatabaseQuery({
     if (!enabled || vaultGeneration === null || !runtime?.enabled) return
 
     const cachedHost = useDatabaseStore.getState().hosts[key]
-    const inFlightKey = `${vaultGeneration}:${key}:initial`
-    const isAlreadyRunning = inFlightQueries.has(inFlightKey)
+    if (cachedHost?.status === "loading") return
 
     // Reuse cached session when generation and invalidation match and query has already settled (ready or error)
     if (
@@ -228,14 +222,20 @@ export function useDatabaseQuery({
       return
     }
 
-    // If an initial query for this exact vaultGeneration and host key is already in flight,
-    // let it finish and update the host session.
-    if (isAlreadyRunning) {
-      return
-    }
-
     void loadPageRef.current(null, false)
   }, [enabled, invalidationSeq, key, runtime?.enabled, vaultGeneration])
+
+  React.useEffect(() => {
+    if (!enabled || vaultGeneration === null || !runtime?.enabled) return
+    // A settled host may still need the invalidation that arrived during its query.
+    if (
+      host &&
+      (host.status === "ready" || host.status === "error") &&
+      host.loadedInvalidationSeq < invalidationSeq
+    ) {
+      void loadPageRef.current(null, false)
+    }
+  }, [enabled, host, invalidationSeq, runtime?.enabled, vaultGeneration])
 
   const loadNextPage = React.useCallback(async () => {
     const latest = useDatabaseStore.getState().hosts[key]
