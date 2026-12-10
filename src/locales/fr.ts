@@ -3038,6 +3038,7 @@ export const fr = {
     fit: "Ajuster à la fenêtre",
   },
   editorToolbar: {
+    highlight: "Surligner ({{shortcut}})",
     bold: "Gras",
     italic: "Italique",
     underline: "Souligné",
@@ -3549,6 +3550,7 @@ export const fr = {
       title: "Encadré",
       hint: "> [!NOTE]",
     },
+    date: { title: "Date", hint: "Aujourd’hui · AAAA-MM-JJ" },
     footnote: {
       title: "Note de bas de page",
       hint: "[^1]",

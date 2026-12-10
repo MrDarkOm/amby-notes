@@ -2925,6 +2925,7 @@ export const ko = {
     fit: "창에 맞춤",
   },
   editorToolbar: {
+    highlight: "강조 표시 ({{shortcut}})",
     bold: "굵게",
     italic: "기울임",
     underline: "밑줄",
@@ -3435,6 +3436,7 @@ export const ko = {
       title: "콜아웃",
       hint: "> [!NOTE]",
     },
+    date: { title: "날짜", hint: "오늘 · YYYY-MM-DD" },
     footnote: {
       title: "각주",
       hint: "[^1]",

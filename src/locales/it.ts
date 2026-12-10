@@ -3013,6 +3013,7 @@ export const it = {
     fit: "Adatta alla finestra",
   },
   editorToolbar: {
+    highlight: "Evidenzia ({{shortcut}})",
     bold: "Grassetto",
     italic: "Corsivo",
     underline: "Sottolineato",
@@ -3525,6 +3526,7 @@ export const it = {
       title: "Callout",
       hint: "> [!NOTE]",
     },
+    date: { title: "Data", hint: "Oggi · AAAA-MM-GG" },
     footnote: {
       title: "Nota a piè di pagina",
       hint: "[^1]",

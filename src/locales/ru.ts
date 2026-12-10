@@ -2965,6 +2965,7 @@ export const ru = {
     fit: "По размеру окна",
   },
   editorToolbar: {
+    highlight: "Выделение маркером ({{shortcut}})",
     bold: "Полужирный",
     italic: "Курсив",
     underline: "Подчёркивание",
@@ -3427,6 +3428,7 @@ export const ru = {
     code: { title: "Блок кода", hint: "``` код" },
     math: { title: "Формула", hint: "$$ TeX" },
     callout: { title: "Выноска", hint: "> [!NOTE]" },
+    date: { title: "Дата", hint: "Сегодня · ГГГГ-ММ-ДД" },
     footnote: { title: "Сноска", hint: "[^1]" },
     database: { title: "Простая таблица", hint: "Без базы данных" },
     "database-view": { title: "Представление базы данных", hint: "Связать любую базу" },

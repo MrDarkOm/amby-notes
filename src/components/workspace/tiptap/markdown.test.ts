@@ -23,6 +23,62 @@ function roundTrip(md: string): string {
   return docToMarkdown(node)
 }
 
+describe("Markdown highlights", () => {
+  it.each([
+    ["a ==b== c", ["highlight"]],
+    [
+      "==**bold** and *italic* and [link](https://example.com)==",
+      ["highlight", "bold", "italic", "link"],
+    ],
+  ])("reads and rewrites %s with its marks", (source, expectedMarks) => {
+    const doc = editorSchema.nodeFromJSON(markdownToDoc(source))
+    const marks = new Set<string>()
+    doc.descendants((node) => {
+      for (const mark of node.marks) marks.add(mark.type.name)
+    })
+    expect(marks).toEqual(new Set(expectedMarks))
+    expect(docToNormalizedMarkdown(doc)).toBe(source)
+    expect(roundTripCheck(source)).toEqual({ ok: true, result: source })
+  })
+
+  it.each([
+    "a ==b",
+    "===",
+    "a ===b=== c",
+    "Heading\n===",
+    "Code: `==x==`",
+    "```\n==x==\n```",
+    "    ==x==",
+    "a \\==b== c",
+    "a ==   == c",
+  ])("leaves %j without highlight marks", (source) => {
+    const doc = editorSchema.nodeFromJSON(markdownToDoc(source))
+    doc.descendants((node) => {
+      expect(node.marks.map((mark) => mark.type.name)).not.toContain("highlight")
+    })
+    expect(doc.firstChild?.type.name).not.toBe("opaqueMarkdownBlock")
+    expect(roundTripCheck(source)).toEqual({ ok: true, result: source })
+  })
+
+  it("keeps literal equals beside a highlight and in its text when rewriting", () => {
+    const source = "a " + String.raw`\===b\=c==\=` + " d"
+    const doc = editorSchema.nodeFromJSON(markdownToDoc(source))
+    expect(doc.firstChild?.child(1).text).toBe("b=c")
+    expect(doc.firstChild?.child(1).marks[0]?.type.name).toBe("highlight")
+    expect(docToNormalizedMarkdown(doc)).toBe(source)
+    expect(roundTripCheck(source)).toEqual({ ok: true, result: source })
+  })
+
+  it("keeps equals in a wiki link target while reading a nearby highlight", () => {
+    const source = "See [[Draft==2026==]] and ==this==."
+    const doc = editorSchema.nodeFromJSON(markdownToDoc(source))
+    expect(doc.firstChild?.firstChild?.text).toBe("See [[Draft==2026==]] and ")
+    expect(doc.firstChild?.child(1).marks[0]?.type.name).toBe("highlight")
+    expect(docToNormalizedMarkdown(doc)).toBe(source)
+    expect(roundTripCheck(source)).toEqual({ ok: true, result: source })
+  })
+})
+
 describe("markdown <-> tiptap round-trip", () => {
   const cases: Array<[string, string]> = [
     ["heading", "# Title"],

@@ -8,6 +8,7 @@ import {
   type Transaction,
 } from "@tiptap/pm/state"
 import type { Schema } from "@tiptap/pm/model"
+import type { Token } from "markdown-it"
 import { imagesOnly, insertImageBlock } from "./image-placement"
 import { sameDocument } from "./markdown-block-source"
 import { getMarkdownParser } from "./markdown-parser"
@@ -36,9 +37,18 @@ export function looksLikeMarkdown(text: string): boolean {
   return (
     BLOCK_SYNTAX.some((pattern) => pattern.test(text)) ||
     INLINE_SYNTAX.test(text) ||
+    containsHighlightMarkup(text) ||
     // A wikilink alone is the same text either way; with other lines it marks Markdown.
     (/\[\[[^\]\n]+\]\]/u.test(text) && text.includes("\n"))
   )
+}
+
+function containsHighlightMarkup(text: string): boolean {
+  const first = text.indexOf("==")
+  if (first === -1 || text.indexOf("==", first + 2) === -1) return false
+  return getMarkdownParser()
+    .tokenizer.parse(text, {})
+    .some((token: Token) => token.children?.some((child) => child.type === "mark_open"))
 }
 
 // Markdown as it is written, which a rendered page does not show as text: a heading
@@ -66,7 +76,7 @@ const SOURCE_ONLY_SYNTAX = [
 export function pastesAsMarkdown(text: string, html: string, types: readonly string[]): boolean {
   if (!html) return looksLikeMarkdown(text)
   if (types.includes("vscode-editor-data") || /<pre[\s>]/iu.test(html)) return false
-  return SOURCE_ONLY_SYNTAX.some((pattern) => pattern.test(text))
+  return SOURCE_ONLY_SYNTAX.some((pattern) => pattern.test(text)) || containsHighlightMarkup(text)
 }
 
 const KEPT_SOURCE_ATTRIBUTES = [

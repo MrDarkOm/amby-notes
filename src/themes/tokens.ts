@@ -589,6 +589,14 @@ export const TOKEN_REGISTRY: readonly TokenSpec[] = [
   },
 
   // ── Component colours: Data-bound Markdown highlights & markers ────────────
+  {
+    name: "--color-editor-highlight-bg",
+    tier: "component",
+    category: "color",
+    kind: "color",
+    themable: false,
+    description: "Background for Markdown highlight marks.",
+  },
   ...(["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "gray"] as const).map(
     (hue): TokenSpec => ({
       name: `--color-highlight-${hue}`,

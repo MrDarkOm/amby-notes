@@ -1,13 +1,15 @@
 import MarkdownIt, { type Env, type Token } from "markdown-it"
 import { referenceUnlessFootnote } from "./markdown-footnotes"
+import { markdownHighlight } from "./markdown-inline"
 
 // A second, independent reading of Markdown. The editor's own parser decides what a note
 // means to the editor, so it cannot notice what it drops while reading (the title of a
-// link once was such a thing). This reading uses plain markdown-it and none of the
-// editor's rules: when a note and the text the editor would write for it read the same
+// link once was such a thing). This reading uses markdown-it with only the syntax
+// rules it needs: when a note and the text the editor would write for it read the same
 // here, rewriting a block changes how it is spelled and nothing else.
 const reader = new MarkdownIt("default", { html: true, linkify: false, breaks: false })
-// The one thing this reading shares with the editor: `[^label]: text` is a footnote, not
+markdownHighlight(reader)
+// `[^label]: text` is a footnote, not
 // a link definition that vanishes from the note (see markdown-footnotes.ts). It stays
 // text here, so a change to it is seen like a change to any other text.
 reader.block.ruler.at("reference", referenceUnlessFootnote, { alt: ["paragraph"] })

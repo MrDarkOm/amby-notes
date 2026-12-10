@@ -2,6 +2,7 @@
 
 - Corrupt settings backups and metadata deletion stay bound to the workspace they started in, even when you switch workspaces.
 - Database formulas flag ambiguous field names, and database views refresh with the current manual row order when changes arrive during loading.
+- Insert today’s date from the slash menu and highlight text with `==text==`, the formatting toolbar, or Mod+Shift+H.
 - Consolidated the standard colours into OKLCH surface and accent roles. Dark panels share one background below the editor, with lighter surfaces reserved for cards and floating controls. The theme editor offers 18 primary colours and preserves existing detailed theme overrides.
 - Removed the temporary panel and loading message while Amby reopens a vault on startup.
 - The CLI accepts absolute paths to visible files and folders inside the selected vault.

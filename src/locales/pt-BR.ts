@@ -3003,6 +3003,7 @@ export const ptBR = {
     fit: "Ajustar à janela",
   },
   editorToolbar: {
+    highlight: "Realçar ({{shortcut}})",
     bold: "Negrito",
     italic: "Itálico",
     underline: "Sublinhado",
@@ -3514,6 +3515,7 @@ export const ptBR = {
       title: "Destaque",
       hint: "> [!NOTE]",
     },
+    date: { title: "Data", hint: "Hoje · AAAA-MM-DD" },
     footnote: {
       title: "Nota de rodapé",
       hint: "[^1]",

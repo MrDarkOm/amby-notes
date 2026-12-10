@@ -13,6 +13,7 @@ import {
   Code2,
   Hash,
   Heading,
+  Highlighter,
   Italic,
   Link,
   List,
@@ -391,6 +392,13 @@ export function BubbleToolbar({
         onClick={() => editor.chain().focus().toggleAmbyUnderline().run()}
       >
         <Underline className="size-3.5" />
+      </ToolbarButton>
+      <ToolbarButton
+        title={t("editorToolbar.highlight", { shortcut: formatShortcut("Mod+Shift+H") })}
+        active={editor.isActive("highlight")}
+        onClick={() => editor.chain().focus().toggleMark("highlight").run()}
+      >
+        <Highlighter className="size-3.5" />
       </ToolbarButton>
       <ToolbarButton
         title={t("editorToolbar.strike")}

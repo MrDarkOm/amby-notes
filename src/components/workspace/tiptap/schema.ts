@@ -5,6 +5,7 @@ import { TaskList } from "@tiptap/extension-task-list"
 import { TaskItem } from "@tiptap/extension-task-item"
 import { AmbyTextStyle } from "./marks/amby-text-style"
 import { AmbyUnderline } from "./marks/amby-underline"
+import { AmbyHighlight } from "./marks/amby-highlight"
 import { AmbyHtml } from "./marks/amby-html"
 import { MarkdownMarkup } from "./markdown-markup"
 import { CalloutNode } from "./callout-node"
@@ -49,6 +50,7 @@ export const schemaExtensions: Extensions = [
   MarkdownMarkup,
   AmbyTextStyle,
   AmbyUnderline,
+  AmbyHighlight,
   AmbyHtml,
   FootnoteReference,
   FootnoteInline,
