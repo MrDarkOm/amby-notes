@@ -728,7 +728,7 @@ async function readSettings(): Promise<GlobalSettings> {
     try {
       data = JSON.parse(raw.replace(/^\uFEFF/, ""))
     } catch {
-      await settingsRepository.backupCorruptSettings(SETTINGS_FILE, raw, "global")
+      await settingsRepository.backupCorruptSettings(SETTINGS_FILE, raw, { scope: "global" })
     }
     if (!isPlainRecord(data)) return normalizeGlobalSettings({}, EMPTY_THEME_LIBRARY)
     const { themes, ...settings } = data
@@ -969,7 +969,6 @@ export interface WorkspaceConfig {
 /**
  * The backend generation a vault-file write is made for, read when the caller decides to write
  * (not when the queued write finally runs), so a late save cannot land in the next vault (IPC-11).
- * `null` where the window does not track it (the settings window): the write is not bound.
  */
 function writeGeneration(): number | null {
   return useVaultStore.getState().backendGeneration
@@ -1024,7 +1023,7 @@ export async function loadWorkspaceConfig(): Promise<WorkspaceConfig> {
       return cfg
     }
   }
-  const d = await loadVaultJSON<Partial<WorkspaceConfig>>(WORKSPACE_FILE, {})
+  const d = await loadVaultJSON<Partial<WorkspaceConfig>>(WORKSPACE_FILE, {}, generation)
   return normalizeWorkspaceConfig(d)
 }
 
@@ -1213,7 +1212,7 @@ export async function loadSession(vaultPath: string): Promise<SessionFile> {
     if (hasAny) await saveVaultJSON(SESSION_FILE, session, generation)
     return session
   }
-  const d = await loadVaultJSON<Partial<SessionFile>>(SESSION_FILE, {})
+  const d = await loadVaultJSON<Partial<SessionFile>>(SESSION_FILE, {}, generation)
   return {
     schemaVersion: typeof d.schemaVersion === "number" ? d.schemaVersion : SESSION_SCHEMA_VERSION,
     tabs: Array.isArray(d.tabs) ? d.tabs : [],
@@ -1235,7 +1234,7 @@ export async function loadSession(vaultPath: string): Promise<SessionFile> {
 export function saveSession(session: SessionFile): Promise<void> {
   const generation = writeGeneration()
   const write = async () => {
-    const persisted = await loadVaultJSON<Partial<SessionFile>>(SESSION_FILE, {})
+    const persisted = await loadVaultJSON<Partial<SessionFile>>(SESSION_FILE, {}, generation)
     const persistedIcons = isRecord(persisted.icons) ? persisted.icons : {}
     await saveVaultJSON(
       SESSION_FILE,

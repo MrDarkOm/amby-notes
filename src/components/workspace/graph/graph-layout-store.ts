@@ -67,8 +67,11 @@ export const useGraphLayoutStore = create<GraphLayoutState>((set) => ({
   positions: new Map(),
   camera: null,
   load: async () => {
+    const generation = useVaultStore.getState().backendGeneration
     try {
-      const parsed = parseGraphLayout(await loadVaultJSON<unknown>(GRAPH_LAYOUT_FILE, null))
+      const parsed = parseGraphLayout(
+        await loadVaultJSON<unknown>(GRAPH_LAYOUT_FILE, null, generation),
+      )
       set({ ...parsed, loaded: true })
     } catch {
       set({ locked: false, positions: new Map(), camera: null, loaded: true })

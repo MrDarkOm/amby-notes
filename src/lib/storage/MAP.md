@@ -78,8 +78,8 @@ Archive preview: `readTrashPreview(id, relativePath)` goes through `HistoryRepos
 
 Local archive listing and restore both carry the workspace path from the panel or note. Rust checks it against the active vault under the mutation gate before resolving the relative entry identifier.
 
-Workspace settings patches compare and write `workspace.json` through the settings repository.
-Native publication checks both the vault generation and the original file bytes.
+Workspace settings patches check the vault generation and original bytes before publication.
+Native corrupt-file backups and metadata deletes require the caller's vault generation.
 
 Global AI settings use compare-and-write through the settings repository and native app-data lock. Versioned AI migration/guarded rollback enter through the same boundary; the browser adapter refuses filesystem migration.
 
