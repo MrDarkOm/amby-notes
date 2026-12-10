@@ -15,3 +15,5 @@
 - Browse opens inside Settings → Plugins in place of the plugin list, with a Back button, instead of a separate window.
 - Browse: an Official only switch replaces the All / Official control, and Back sits in the left column so the details start at the top.
 - Browse details offer more actions for an installed plugin: Settings, Enable/Disable, Remove, Share link (copies the GitHub address) and Author website.
+- Browse: Enable/Disable and Share link keep a stable width, so the action buttons no longer jump between lines.
+- The startup recovery screen lets the window glass through.

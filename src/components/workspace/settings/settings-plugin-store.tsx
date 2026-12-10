@@ -388,7 +388,12 @@ function PluginStoreDetailsPane({
         {item.onToggleEnabled && (
           <Button variant="outline" size="sm" onClick={item.onToggleEnabled}>
             <Power className="size-3.5" />
-            {t(item.enabled ? "settings.plugins.disablePlugin" : "settings.plugins.enablePlugin")}
+            <StableLabel
+              shown={
+                item.enabled ? "settings.plugins.disablePlugin" : "settings.plugins.enablePlugin"
+              }
+              labels={["settings.plugins.enablePlugin", "settings.plugins.disablePlugin"]}
+            />
           </Button>
         )}
         {item.onRemove && (
@@ -413,7 +418,10 @@ function PluginStoreDetailsPane({
           }
         >
           {copied ? <Check className="size-3.5" /> : <Link2 className="size-3.5" />}
-          {t(copied ? "settings.plugins.linkCopied" : "settings.plugins.shareLink")}
+          <StableLabel
+            shown={copied ? "settings.plugins.linkCopied" : "settings.plugins.shareLink"}
+            labels={["settings.plugins.shareLink", "settings.plugins.linkCopied"]}
+          />
         </Button>
         {item.authorUrl && (
           <Button variant="outline" size="sm" onClick={() => void openWebAddress(item.authorUrl!)}>
@@ -484,4 +492,23 @@ function formatBytes(bytes: number, language: string): string {
     unitDisplay: "short",
     maximumFractionDigits: unit === 0 ? 0 : 1,
   }).format(value)
+}
+
+/** A button label that keeps the width of its longest variant, so toggling it never moves the
+    buttons after it to another line. */
+function StableLabel({ shown, labels }: { shown: string; labels: string[] }) {
+  const { t } = useTranslation()
+  return (
+    <span className="inline-grid">
+      {labels.map((key) => (
+        <span
+          key={key}
+          aria-hidden={key === shown ? undefined : true}
+          className={cn("col-start-1 row-start-1", key !== shown && "invisible")}
+        >
+          {t(key)}
+        </span>
+      ))}
+    </span>
+  )
 }
