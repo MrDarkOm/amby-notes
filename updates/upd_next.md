@@ -1,5 +1,6 @@
 # Amby — Next version
 
+- Amby loads the emoji picker, embedded database views, and sync comparisons on demand, reducing the amount of code loaded at startup.
 - Corrupt settings backups and metadata deletion stay bound to the workspace they started in, even when you switch workspaces.
 - Database formulas flag ambiguous field names, and database views refresh with the current manual row order when changes arrive during loading.
 - Insert today’s date from the slash menu and highlight text with `==text==`, the formatting toolbar, or Mod+Shift+H.

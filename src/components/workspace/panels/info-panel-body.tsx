@@ -11,7 +11,8 @@ import type { DocumentProperties } from "../panel-registry"
 import { NoticeLine } from "../notices/notice-line"
 import type { FrontmatterProperty } from "@/lib/storage/types"
 import { type PropertyMutation, cellKey } from "../database/use-property-mutation"
-import { DatabasePropertyRow, PropertyRow } from "./info-database-rows"
+import { PropertyRow } from "./info-note-property-rows"
+import { Skeleton } from "@/components/ui/primitives"
 import { FrontmatterPropertyRow } from "./info-frontmatter-rows"
 import * as React from "react"
 import { ChevronDown, Eye, Plus } from "lucide-react"
@@ -28,6 +29,10 @@ import { Button } from "@/components/ui/button"
 import { PanelHeader } from "./panel-header"
 import { errorType, logger } from "@/lib/logger"
 import { PropertyDormantList } from "./property-dormant-list"
+
+const DatabasePropertyRow = React.lazy(() =>
+  import("./info-database-rows").then((m) => ({ default: m.DatabasePropertyRow })),
+)
 
 interface InfoPanelBodyProps {
   properties: DocumentProperties
@@ -287,89 +292,95 @@ export function InfoPanelBody({
             <section>
               <div className="space-y-0.5">
                 {noteDatabaseContext && visibleNoteDatabaseProperties.length > 0 && (
-                  <Reorder.Group
-                    as="div"
-                    axis="y"
-                    values={visibleNoteDatabaseOrder}
-                    onReorder={handleReorderVisibleNoteDatabase}
-                    role="list"
-                    className="space-y-0.5"
+                  <React.Suspense
+                    fallback={visibleNoteDatabaseProperties.map((property) => (
+                      <Skeleton className="h-8" key={property.propertyId} />
+                    ))}
                   >
-                    {visibleNoteDatabaseProperties.map((property, propertyIndex) => {
-                      const fullIndex = orderedNoteDatabaseProperties.findIndex(
-                        (candidate) => candidate.propertyId === property.propertyId,
-                      )
-                      const nextProperty =
-                        fullIndex >= 0 ? orderedNoteDatabaseProperties[fullIndex + 1] : undefined
-                      return (
-                        <DatabasePropertyRow
-                          key={property.propertyId}
-                          property={property}
-                          context={noteDatabaseContext}
-                          pending={propertyMutation.pendingCells.size > 0}
-                          error={
-                            propertyMutation.cellErrors[
-                              cellKey(noteDatabaseContext.row.noteId, property.propertyId)
-                            ]
-                          }
-                          databases={databases}
-                          menuWidth={menuWidth}
-                          onOpenNote={onSelect}
-                          onCreateRelationRow={createDatabaseRelationRow}
-                          onCommit={(valueJson) => commitDatabaseProperty(property, valueJson)}
-                          onRename={(name) => renameNoteDatabaseProperty(property, name)}
-                          onChangeType={(nextType) =>
-                            persistPropertyType(property.propertyId, nextType)
-                          }
-                          settingsEditor={renderPropertySettings(property)}
-                          onHide={() => hideProperty(property.propertyId)}
-                          onInsertAbove={() =>
-                            openInsertDatabasePropertyEditor(property.propertyId)
-                          }
-                          onInsertBelow={() =>
-                            openInsertDatabasePropertyEditor(nextProperty?.propertyId)
-                          }
-                          onDelete={() => deleteNoteDatabaseProperty(property)}
-                          iconValue={
-                            iconOverrides[
-                              databasePropertyIconKey(
-                                noteDatabaseContext.databaseId,
-                                property.propertyId,
+                    <Reorder.Group
+                      as="div"
+                      axis="y"
+                      values={visibleNoteDatabaseOrder}
+                      onReorder={handleReorderVisibleNoteDatabase}
+                      role="list"
+                      className="space-y-0.5"
+                    >
+                      {visibleNoteDatabaseProperties.map((property, propertyIndex) => {
+                        const fullIndex = orderedNoteDatabaseProperties.findIndex(
+                          (candidate) => candidate.propertyId === property.propertyId,
+                        )
+                        const nextProperty =
+                          fullIndex >= 0 ? orderedNoteDatabaseProperties[fullIndex + 1] : undefined
+                        return (
+                          <DatabasePropertyRow
+                            key={property.propertyId}
+                            property={property}
+                            context={noteDatabaseContext}
+                            pending={propertyMutation.pendingCells.size > 0}
+                            error={
+                              propertyMutation.cellErrors[
+                                cellKey(noteDatabaseContext.row.noteId, property.propertyId)
+                              ]
+                            }
+                            databases={databases}
+                            menuWidth={menuWidth}
+                            onOpenNote={onSelect}
+                            onCreateRelationRow={createDatabaseRelationRow}
+                            onCommit={(valueJson) => commitDatabaseProperty(property, valueJson)}
+                            onRename={(name) => renameNoteDatabaseProperty(property, name)}
+                            onChangeType={(nextType) =>
+                              persistPropertyType(property.propertyId, nextType)
+                            }
+                            settingsEditor={renderPropertySettings(property)}
+                            onHide={() => hideProperty(property.propertyId)}
+                            onInsertAbove={() =>
+                              openInsertDatabasePropertyEditor(property.propertyId)
+                            }
+                            onInsertBelow={() =>
+                              openInsertDatabasePropertyEditor(nextProperty?.propertyId)
+                            }
+                            onDelete={() => deleteNoteDatabaseProperty(property)}
+                            iconValue={
+                              iconOverrides[
+                                databasePropertyIconKey(
+                                  noteDatabaseContext.databaseId,
+                                  property.propertyId,
+                                )
+                              ]
+                            }
+                            onIconChange={(icon) =>
+                              setIcon(
+                                databasePropertyIconKey(
+                                  noteDatabaseContext.databaseId,
+                                  property.propertyId,
+                                ),
+                                icon,
                               )
-                            ]
-                          }
-                          onIconChange={(icon) =>
-                            setIcon(
-                              databasePropertyIconKey(
-                                noteDatabaseContext.databaseId,
-                                property.propertyId,
-                              ),
-                              icon,
-                            )
-                          }
-                          dragging={noteDatabaseOrder.draggingId === property.propertyId}
-                          disabled={
-                            noteDatabaseContext.locked || propertyOrderBusy || noteDbSchemaBusy
-                          }
-                          onDragStart={() => noteDatabaseOrder.startDrag(property.propertyId)}
-                          onDragEnd={noteDatabaseOrder.endDrag}
-                          onKeyDown={(event) => {
-                            if (event.key === "ArrowUp" && propertyIndex > 0) {
-                              event.preventDefault()
-                              noteDatabaseOrder.moveWithKeyboard(property.propertyId, -1)
                             }
-                            if (
-                              event.key === "ArrowDown" &&
-                              propertyIndex < visibleNoteDatabaseProperties.length - 1
-                            ) {
-                              event.preventDefault()
-                              noteDatabaseOrder.moveWithKeyboard(property.propertyId, 1)
+                            dragging={noteDatabaseOrder.draggingId === property.propertyId}
+                            disabled={
+                              noteDatabaseContext.locked || propertyOrderBusy || noteDbSchemaBusy
                             }
-                          }}
-                        />
-                      )
-                    })}
-                  </Reorder.Group>
+                            onDragStart={() => noteDatabaseOrder.startDrag(property.propertyId)}
+                            onDragEnd={noteDatabaseOrder.endDrag}
+                            onKeyDown={(event) => {
+                              if (event.key === "ArrowUp" && propertyIndex > 0) {
+                                event.preventDefault()
+                                noteDatabaseOrder.moveWithKeyboard(property.propertyId, -1)
+                              }
+                              if (
+                                event.key === "ArrowDown" &&
+                                propertyIndex < visibleNoteDatabaseProperties.length - 1
+                              ) {
+                                event.preventDefault()
+                                noteDatabaseOrder.moveWithKeyboard(property.propertyId, 1)
+                              }
+                            }}
+                          />
+                        )
+                      })}
+                    </Reorder.Group>
+                  </React.Suspense>
                 )}
                 {nonDatabaseFrontmatterProperties.length > 0 && (
                   <div role="list" className="space-y-0.5">

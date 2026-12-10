@@ -5,7 +5,7 @@ import { Database, Plus, X } from "lucide-react"
 
 import { loadVaultJSON, saveVaultJSON } from "@/lib/storage"
 import { useVaultStore } from "../use-vault-store"
-import { LinkedDatabase } from "@/components/workspace/database/linked-database"
+import { Skeleton } from "@/components/ui/primitives"
 import {
   parseLinkedBlock,
   serializeLinkedBlock,
@@ -19,6 +19,12 @@ interface DbData {
 }
 
 import i18n from "@/lib/i18n"
+
+const LinkedDatabase = React.lazy(() =>
+  import("@/components/workspace/database/linked-database").then((m) => ({
+    default: m.LinkedDatabase,
+  })),
+)
 
 const DEFAULT_DATA: DbData = {
   columns: [i18n.t("dbBlock.defaultColumn", { n: 1 }), i18n.t("dbBlock.defaultColumn", { n: 2 })],
@@ -70,14 +76,16 @@ export function AmbyBlockView(props: NodeViewProps) {
     // ProseMirror throws on mutations and when the note is switched away.
     return (
       <NodeViewWrapper className="amby-db-block" data-block-type="db" contentEditable={false}>
-        <LinkedDatabase
-          block={linked.block}
-          noteId={getAssetContext(props.editor)?.noteId}
-          editable={editable}
-          onBlockChange={(next) =>
-            props.updateAttributes({ blockId: serializeLinkedBlock(linked, next) })
-          }
-        />
+        <React.Suspense fallback={<Skeleton className="my-2 min-h-24 w-full" />}>
+          <LinkedDatabase
+            block={linked.block}
+            noteId={getAssetContext(props.editor)?.noteId}
+            editable={editable}
+            onBlockChange={(next) =>
+              props.updateAttributes({ blockId: serializeLinkedBlock(linked, next) })
+            }
+          />
+        </React.Suspense>
       </NodeViewWrapper>
     )
   }

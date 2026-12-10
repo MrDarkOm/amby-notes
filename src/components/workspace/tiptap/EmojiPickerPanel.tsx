@@ -10,7 +10,8 @@ import { userColorStyle } from "@/themes/user-color-style"
 import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
-import { mountEmojiPicker } from "@/lib/emoji/picker-runtime"
+import { loadEmojiPicker } from "@/lib/emoji/load-picker"
+import { errorType, logger } from "@/lib/logger"
 import { emojiPickerI18n } from "@/lib/emoji/picker-i18n"
 import { ICON_PICKER_COLORS } from "@/themes/palettes"
 import { IconValue } from "@/components/workspace/icon-value"
@@ -126,19 +127,33 @@ function StableEmojiMartPicker({
   selectRef.current = onEmojiSelect
   closeRef.current = onClose
   React.useLayoutEffect(() => {
-    if (!mountRef.current) return
-    return mountEmojiPicker(
-      mountRef.current,
-      { language, i18n, theme },
-      (emoji) => selectRef.current(emoji),
-      () => closeRef.current(),
-      // A context change will dispose this grid. Do not queue its old locale's
-      // category initialization after the replacement picker has been activated.
-      () =>
-        setupRef.current.language === language &&
-        setupRef.current.i18n === i18n &&
-        setupRef.current.theme === theme,
-    )
+    const mount = mountRef.current
+    if (!mount) return
+    let cancelled = false
+    let release: (() => void) | undefined
+    void loadEmojiPicker(language)
+      .then(([{ mountEmojiPicker }, searchLocales]) => {
+        if (cancelled) return
+        release = mountEmojiPicker(
+          mount,
+          { language, searchLocales, i18n, theme },
+          (emoji) => selectRef.current(emoji),
+          () => closeRef.current(),
+          // A context change will dispose this grid. Do not queue its old locale's
+          // category initialization after the replacement picker has been activated.
+          () =>
+            setupRef.current.language === language &&
+            setupRef.current.i18n === i18n &&
+            setupRef.current.theme === theme,
+        )
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) logger.warn("emoji.picker_load_failed", { errorType: errorType(error) })
+      })
+    return () => {
+      cancelled = true
+      release?.()
+    }
   }, [language, i18n, theme])
   return <div ref={mountRef} />
 }
