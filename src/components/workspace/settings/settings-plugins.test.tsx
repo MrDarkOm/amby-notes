@@ -59,17 +59,20 @@ describe("Plugins settings", () => {
     const change = renderTab()
     try {
       const toggle = await screen.findByRole<HTMLButtonElement>("switch", { name: "Local plugin" })
-      expect(toggle.disabled).toBe(true)
+      expect(toggle.disabled).toBe(false)
       expect(load).not.toHaveBeenCalled()
       expect(screen.queryByRole("button", { name: "Remove" })).toBeNull()
       expect(await isModuleInstalled("sample.checkout")).toBe(true)
       expect(await getInstalledModuleIds()).toContain("sample.checkout")
       expect((await loadGlobalModulesRegistry()).installed["sample.checkout"]).toBeUndefined()
 
-      fireEvent.click(screen.getByRole("switch", { name: "Third-party plugins" }))
-      await waitFor(() => expect(toggle.disabled).toBe(false))
+      // Turning on a third-party plugin asks for the one-time consent first
       fireEvent.click(toggle)
-      expect(change).toHaveBeenCalledWith("sample.checkout", true)
+      fireEvent.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Allow" }),
+      )
+      await waitFor(() => expect(change).toHaveBeenCalledWith("sample.checkout", true))
+      expect(useSettingsStore.getState().prefs.thirdPartyPluginsEnabled).toBe(true)
       await waitFor(() => expect(load).toHaveBeenCalledWith("sample.checkout"))
     } finally {
       useSettingsStore.setState({ prefs })
@@ -105,6 +108,12 @@ describe("Plugins settings", () => {
       ["creative", true],
       ["creative", false],
     ])
+    const search = screen.getByRole("searchbox", { name: "Search installed plugins" })
+    fireEvent.change(search, { target: { value: "missing" } })
+    expect(screen.queryByRole("switch", { name: "Creative Studio" })).toBeNull()
+    expect(screen.getByText("No plugins match your search.")).toBeTruthy()
+    fireEvent.change(search, { target: { value: "creat" } })
+    expect(screen.getByRole("switch", { name: "Creative Studio" })).toBeTruthy()
   })
 
   it("keeps the plugin on when removal is cancelled and removes it when confirmed", async () => {
@@ -132,10 +141,10 @@ describe("Plugins settings", () => {
     const change = renderTab(["creative"])
     await screen.findByText("No plugins installed.")
     expect(screen.queryByRole("switch", { name: "Creative Studio" })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
-    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
-    expect(store.getByText("Creative Studio")).toBeTruthy()
-    expect(store.getByText(/Amby/)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Browse" }))
+    const store = within(await screen.findByRole("region", { name: "Browse" }))
+    expect(store.getAllByText("Creative Studio").length).toBeGreaterThan(0)
+    expect(store.getAllByText(/Amby/).length).toBeGreaterThan(0)
     fireEvent.click(store.getByRole("button", { name: "Install" }))
     expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
     expect(await isModuleInstalled("creative")).toBe(true)

@@ -184,6 +184,54 @@ describe("community plugin loader and plugin style lifecycle in ModuleHost", () 
   })
 })
 
+it("safe mode stops running plugins and starts them again when it is turned off", async () => {
+  const bundle = await makeCommunityBundle()
+  const def = makeDef("dev.hello")
+  const safeMode = new SafeModeState()
+  const host = new ModuleHost({
+    quarantine: new QuarantineManager(),
+    safeMode,
+    appVersion: "0.1.10",
+    isThirdPartyPluginsEnabled: () => true,
+    readCommunityBundle: async () => ({ status: "ok", data: bundle }),
+    importBlobModule: vi.fn().mockResolvedValue({ default: def }),
+  })
+
+  await host.syncWithWorkspace(["dev.hello"], "/vault")
+  expect(host.isModuleActive("dev.hello")).toBe(true)
+
+  safeMode.setEnabled(true)
+  await host.syncWithWorkspace(["dev.hello"], "/vault")
+  expect(host.isModuleActive("dev.hello")).toBe(false)
+  expect(def.deactivate).toHaveBeenCalledOnce()
+
+  safeMode.setEnabled(false)
+  await host.syncWithWorkspace(["dev.hello"], "/vault")
+  expect(host.isModuleActive("dev.hello")).toBe(true)
+  await host.disposeAll()
+})
+
+it("keeps a running plugin instance intact when a package refresh is deferred", async () => {
+  const bundle = await makeCommunityBundle()
+  const original = makeDef("dev.hello")
+  const host = new ModuleHost({
+    quarantine: new QuarantineManager(),
+    safeMode: new SafeModeState(),
+    appVersion: "0.1.10",
+    isThirdPartyPluginsEnabled: () => true,
+    readCommunityBundle: async () => ({ status: "ok", data: bundle }),
+    importBlobModule: vi.fn().mockResolvedValue({ default: original }),
+  })
+
+  await host.syncWithWorkspace(["dev.hello"], "/vault")
+  await host.refreshInstalledModule("dev.hello", { deferActiveReload: true })
+
+  expect(host.getModuleDefinition("dev.hello")).toBe(original)
+  expect(host.isModuleActive("dev.hello")).toBe(true)
+  expect(original.deactivate).not.toHaveBeenCalled()
+  await host.disposeAll()
+})
+
 it("replaces a development plugin, cleans up failed activation, and restores the installed plugin on disconnect", async () => {
   const bundle = await makeCommunityBundle()
   const readInstalled = vi.fn(async () => ({ status: "ok" as const, data: bundle }))

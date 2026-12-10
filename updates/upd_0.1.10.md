@@ -5,10 +5,10 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store, 11 interface languages a
 ## ✨ Highlights
 
 - **Set up Amby on first launch.** Choose Minimal, Standard or Writer, then make the starting set your own by switching modules on or off.
-- **Install plugins from Settings.** Download the signed Creative Workshop from the Plugin Store, or add community plugins from a ZIP, package file or GitHub. Community installs require a security confirmation, and the global switch starts off.
+- **Install plugins from Settings.** Download the signed Creative Workshop from the Plugin Store, or add community plugins from a ZIP, package file or GitHub. Browse official and community plugins with their GitHub README, and keep them up to date automatically.
 - **11 more interface languages.** Choose one in the welcome wizard or in Settings → Appearance.
 - **A friendlier command line.** Get help in English or Russian, use shell completion, and read, edit or restore notes from the terminal.
-- **A refreshed look.** Calmer colours, rounded panel highlights, a dock tab joined to its panel, a theme editor and optional glass styles in Settings → Appearance.
+- **A refreshed look.** Calmer colours, rounded panel highlights, a dock tab joined to its panel, a theme editor and optional glass styles (off by default) in Settings → Appearance.
 
 > **Important for Creative Workshop users.** The Creative Workshop now downloads separately in packaged builds. If you previously enabled the Workshop and need the package, look for “Needs download” and select **Download** in Settings → Plugins. Your Workshop files stay in the vault.
 >
@@ -26,15 +26,17 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store, 11 interface languages a
 
 ## 🧩 Plugins
 
-- **Plugin Store.** Install, enable and update compatible official plugins from Settings → Plugins. Existing installed packages are kept, and plugin updates and removal preserve vault files.
+- **Browse.** Settings → Plugins → Browse opens a two-pane store in place of the plugin list: cards with search, an Official only switch and an Installed only switch on the left; version, author, repository, size, last update and the README exactly as GitHub renders it on the right. Images load through Amby from GitHub only.
+- **Plugin actions.** From a plugin's details, install or update it, open its settings, turn it on or off, remove it, copy its GitHub link or visit the author's site.
+- **Updates.** Check all plugins for updates in one click, or turn on Auto-update plugins. Existing installed packages are kept, and plugin updates and removal preserve vault files.
+- **Search installed plugins.** A search field filters the installed plugin list.
 - **Store installs in released builds.** Official plugins from the store install and start in packaged builds: an empty upper version bound no longer reads as incompatible, and signature checks work inside the app window.
 - **Plugin wording.** Install, update and removal messages say “plugin” for store plugins, in every interface language.
 - **Workshop actions.** Presets that need the Workshop, including Writer, offer a download. Workshop pages can also offer Install or Enable when the plugin is unavailable.
 - **Workshop files.** With the plugin inactive, its folders and notes open as ordinary vault content. Its panels, tree icons and editor mentions return when the plugin is enabled.
 - **Community plugins.** “Add your own plugin” accepts Amby ZIP and package files or GitHub repositories. GitHub installs can check for updates, and installed community plugins are marked “Third-party.”
 - **Community section in the store.** Browse, install and update community plugins from the registry in Settings → Plugins, with the same security confirmation and switch as manual installs.
-- **Third-party plugins switch.** Turn the switch off to stop all community plugins while keeping them installed.
-- **Safe mode.** The app skips plugins in safe mode. A plugin that fails to load or activate shows a warning, and Amby remains usable.
+- **Safe mode.** One switch at the bottom of Settings → Plugins turns off every plugin without removing it. Third-party plugins ask for consent once, when installed or first switched on. A plugin that fails to load or activate shows a warning, and Amby remains usable.
 
 ## 🪶 Creative Workshop
 
@@ -148,8 +150,9 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store, 11 interface languages a
 ## 🎨 Appearance and settings
 
 - **Accents in notes.** Links, inline code and tags follow your accent choice with readable contrast in light and dark themes. Rose is the default for new settings, and saved accents carry over.
+- **Settings order.** Language is at the top of General, and the theme editor sits under Import theme in Appearance.
 - **Theme editor.** In Settings → Appearance, edit a theme’s colours, fonts, corners and plugin styles with a live preview, or duplicate a built-in theme to change it.
-- **Glass styles.** Turn on Glass in Settings → Appearance and choose Liquid glass, Frosted or Clear. Menus, dialogs, popovers, tooltips and notices become translucent, and macOS and Windows get a frosted window frame.
+- **Glass styles.** Turn on Glass in Settings → Appearance and choose Liquid glass, Frosted or Clear. Menus, dialogs, popovers, tooltips and notices become translucent, and macOS and Windows get a frosted window frame. Glass is off by default, also after updating from an earlier beta; with it on, search fields, buttons and dialog fields follow the glass too.
 - **Primary colours.** The theme editor offers 18 primary colours and keeps detailed overrides from existing themes.
 - **System theme mode.** Catppuccin and Material Gruvbox can follow the system’s light and dark appearance, including during first launch.
 - **System context menu.** The Debug switch exposes the system menu where Amby has no menu of its own. It starts off and applies to all windows immediately.
@@ -158,6 +161,8 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store, 11 interface languages a
 
 ## 🛠 Fixes
 
+- **Glass seam.** With glass on, the dock strip joins its panel without a dark seam, and the startup recovery screen lets the glass through.
+- **amby.sync.** The sync module that became part of the app no longer shows up as a third-party plugin.
 - **Workspace undo.** Undo removes the card you just added. Outside text fields, `Ctrl+Z` can undo recent moves, renames, restores and deletions.
 - **Vault switching.** Switching vaults releases the previous vault, so the command line no longer reports it as busy.
 - **Windows shortcuts.** `Ctrl+P` reliably opens Quick Open, and the Print command has been removed. Shortcuts, including Redo (`Ctrl+Y`), work on any keyboard layout.

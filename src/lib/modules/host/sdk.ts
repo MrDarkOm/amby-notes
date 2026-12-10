@@ -293,6 +293,8 @@ export interface ExtensionApi {
 export interface ModuleDefinition {
   manifest: ModuleManifest
   activate: (api: ExtensionApi) => void | Promise<void>
+  /** Before an automatic update, reject if this instance has unsaved work. */
+  prepareDeactivate?: () => void | Promise<void>
   deactivate?: () => void | Promise<void>
   dispose?: () => void | Promise<void>
   /** Optional settings component contributed by a plugin, rendered in Settings → Plugins. */

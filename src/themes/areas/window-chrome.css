@@ -33,6 +33,7 @@ html[data-native-glass="true"] {
   --glass-panel-base: var(--color-editor-bg);
   --glass-raised-base: var(--color-surface-raised);
   --glass-sunken-base: var(--color-surface-sunken);
+  --glass-surface-base: var(--color-surface);
 }
 
 html[data-native-glass="true"] #root {
@@ -52,6 +53,13 @@ html[data-native-glass="true"] #root {
   --color-surface-sunken: color-mix(
     in oklch,
     var(--glass-sunken-base) var(--glass-panel-mix),
+    transparent
+  );
+  /* Fields and buttons filled with the surface colour (search fields, outline buttons) follow the
+     glass too, instead of standing out as solid patches. Frame parts are cleared above. */
+  --color-surface: color-mix(
+    in oklch,
+    var(--glass-surface-base) var(--glass-panel-mix),
     transparent
   );
 }
@@ -248,6 +256,26 @@ html[data-density="compact"] .amby-dock-strip {
     transparent calc(var(--amby-dock-strip-notch) - 0.5px),
     var(--color-panel-bg) var(--amby-dock-strip-notch)
   );
+}
+
+/* Under native glass the strip and the panel are translucent coats of the same colour. The strip's
+   1px overlap would stack two coats into a dark line, and the panel's shadow would show through the
+   strip, so the overlapping column is left unpainted and the joined panel casts no shadow. */
+html[data-native-glass="true"] .amby-dock-strip[data-dock-strip="left"][data-dock-strip-joined] {
+  background: linear-gradient(to left, transparent 1px, var(--color-panel-bg) 1px);
+}
+
+html[data-native-glass="true"] .amby-dock-strip[data-dock-strip="right"][data-dock-strip-joined] {
+  background: linear-gradient(to right, transparent 1px, var(--color-panel-bg) 1px);
+}
+
+html[data-native-glass="true"]:has([data-dock-strip="left"][data-dock-strip-joined])
+  .amby-panel-shell[data-panel-side="left"]
+  > .amby-panel-host,
+html[data-native-glass="true"]:has([data-dock-strip="right"][data-dock-strip-joined])
+  .amby-panel-shell[data-panel-side="right"]
+  > .amby-panel-host {
+  box-shadow: none;
 }
 
 html:has([data-dock-strip="left"][data-dock-strip-joined])

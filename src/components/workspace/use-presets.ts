@@ -60,6 +60,7 @@ import { migrateWorkspacePresetOnOpen } from "./preset-migration"
 import { onPresetMigrationRequested, onWorkspaceConfigChanged } from "./workspace-config-events"
 import { useVaultStore } from "./use-vault-store"
 import { usePanelContributionsVersion } from "@/lib/modules/host/use-contributions"
+import { scheduleAutomaticPluginUpdates } from "@/lib/modules/package-manager/plugin-auto-updates"
 import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
 import {
   dismissPluginDownloadNotice,
@@ -152,6 +153,7 @@ export function usePresets(
   const hasVault = !!vault
   const availableIds = React.useMemo(() => availableModuleIds(experimental), [experimental])
   const thirdPartyPluginsEnabled = useSettingsStore((s) => s.prefs.thirdPartyPluginsEnabled)
+  const pluginSafeMode = useSettingsStore((s) => s.prefs.pluginSafeMode)
 
   const [panelScope, setPanelScopeState] = React.useState<PanelScope>("global")
   const [userPresets, setUserPresets] = React.useState<Preset[]>([])
@@ -235,6 +237,7 @@ export function usePresets(
   // save effect so it can clear `hydratedRef` synchronously and block that save.
   React.useEffect(() => {
     let cancelled = false
+    let cancelUpdates: (() => void) | undefined
     hydratedRef.current = false
     const hydration = (async () => {
       const globalFallbackLayout =
@@ -336,6 +339,31 @@ export function usePresets(
       if (cancelled) return
       setActiveBySide(sanitizeSide(layout.activeBySide ?? preset.activeBySide))
       hydratedRef.current = true
+      if (hasVault) {
+        cancelUpdates = scheduleAutomaticPluginUpdates({
+          getPreferences: () => {
+            const prefs = useSettingsStore.getState().prefs
+            return {
+              pluginAutoUpdate:
+                prefs.pluginAutoUpdate === true && !cancelled && !moduleHost.safeMode.isEnabled(),
+              thirdPartyPluginsEnabled: prefs.thirdPartyPluginsEnabled,
+            }
+          },
+          isDevelopmentPlugin: (id) => moduleHost.isDevelopmentPlugin(id),
+          prepare: async (id) => {
+            if (!moduleHost.isModuleActive(id)) return
+            const runtime = moduleHost.getModuleDefinition(id)
+            const workspace = findModule(id)
+            // An active plugin must account for its pending work before its installed version changes.
+            if (!runtime?.prepareDeactivate && !workspace?.prepareDeactivate) {
+              throw new Error("Active plugin does not expose a pre-update check")
+            }
+            await workspace?.prepareDeactivate?.({ vault })
+            await runtime?.prepareDeactivate?.()
+          },
+        })
+      }
+
       if (hasVault && isPackagedPluginInstall()) {
         const registryNeedsDownload = await getPluginIdsNeedingDownload()
         if (cancelled) return
@@ -441,17 +469,19 @@ export function usePresets(
       : undefined
     return () => {
       cancelled = true
+      cancelUpdates?.()
       stopReload?.()
       stopMigration?.()
     }
   }, [availableIds, vault, panelScope, hasVault])
 
-  // Keep ModuleHost synchronized with the global third-party plugins switch.
+  // Keep ModuleHost synchronized with the third-party consent and the plugin safe mode.
   React.useEffect(() => {
     moduleHost.setThirdPartyPluginsEnabled(thirdPartyPluginsEnabled)
+    moduleHost.setSafeMode(pluginSafeMode)
     if (!hydratedRef.current) return
     void moduleHost.syncWithWorkspace(activeModulesRef.current, vault)
-  }, [thirdPartyPluginsEnabled, vault])
+  }, [thirdPartyPluginsEnabled, pluginSafeMode, vault])
 
   // Persist local dock edits. A reload has already read its layout from durable state.
   React.useEffect(() => {

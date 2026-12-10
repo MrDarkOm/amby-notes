@@ -18,7 +18,7 @@ vi.mock("../package-manager/controls", async (importOriginal) => ({
   isPackagedPluginInstall: () => mocks.packaged,
 }))
 
-vi.mock("@/components/workspace/settings/use-module-install-flow", () => ({
+vi.mock("@/lib/modules/package-manager/install-plugin-package", () => ({
   installPluginPackage: mocks.installPluginPackage,
 }))
 

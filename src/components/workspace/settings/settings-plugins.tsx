@@ -1,20 +1,20 @@
 import { PluginRoot } from "@/lib/modules/host/plugin-root"
-import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react"
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
-import { Download, ExternalLink, RefreshCw, Store } from "lucide-react"
-import packageJson from "../../../../package.json"
-import { Button } from "@/components/ui/button"
-import { EmptyState } from "@/components/ui/primitives"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  ArrowLeft,
+  Download,
+  ExternalLink,
+  Info,
+  RefreshCw,
+  Search,
+  Store,
+  Trash2,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge, Spinner } from "@/components/ui/primitives"
 import { Switch } from "@/components/ui/switch"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { getCurrentAppVersion } from "@/lib/app-updater"
 import type { CommunityInstallResult } from "@/lib/bindings"
@@ -31,14 +31,19 @@ import { uninstallModule } from "@/lib/modules/package-manager/installer"
 import {
   BUILTIN_PLUGIN_REGISTRY_SNAPSHOT,
   PLUGIN_REGISTRY_README_URL,
-  isNewerPluginVersion,
   loadResolvedCommunityStorePlugins,
   loadResolvedStorePlugins,
-  resolveCommunityGithubPlugin,
 } from "@/lib/modules/package-manager/registry"
+import {
+  applyPluginUpdate,
+  checkGithubPluginUpdates,
+  getStorePluginUpdate,
+  type PluginUpdate,
+} from "@/lib/modules/package-manager/plugin-updates"
 import type { ResolvedStorePlugin } from "@/lib/modules/package-manager/types"
 import {
   isBuiltinModuleId,
+  isReservedBuiltinPackageId,
   toCanonicalModuleId,
   toShortModuleId,
   type InstalledModule,
@@ -62,14 +67,10 @@ import { loadWorkspaceConfig } from "../app-config"
 import { MODULE_REGISTRY, findModule, type ModuleDef } from "../modules"
 import { NoticeLine } from "../notices/notice-line"
 import { useSettingsStore } from "../use-settings-store"
-import {
-  ModuleSettingsIcon,
-  ModuleMessage,
-  ModuleSettingsLayout,
-  ModuleSettingsList,
-} from "./module-settings-layout"
+import { ModuleMessage, ModuleSettingsLayout, ModuleSettingsList } from "./module-settings-layout"
 import { AddCommunityPluginDialog } from "./settings-community-plugin-dialog"
-import { installPluginPackage } from "./use-module-install-flow"
+import { PluginStoreBrowser, type StoreItem, type StoreItemAction } from "./settings-plugin-store"
+import { installPluginPackage } from "@/lib/modules/package-manager/install-plugin-package"
 
 const PLUGINS = MODULE_REGISTRY.filter((module) => module.plugin)
 
@@ -85,7 +86,8 @@ const INITIAL_STORE_PLUGINS: ResolvedStorePlugin[] = BUILTIN_PLUGIN_REGISTRY_SNA
 
 function isCommunityInstalledEntry(canonicalId: string, entry: InstalledModule): boolean {
   if (entry.trust === "community") return true
-  if (isBuiltinModuleId(canonicalId)) return false
+  // Built-in and retired built-in modules (sync became part of the app) are never third-party plugins.
+  if (isReservedBuiltinPackageId(canonicalId)) return false
   return !findModule(canonicalId)
 }
 
@@ -119,6 +121,8 @@ export function PluginsTab({
 }) {
   const { t } = useTranslation()
   const thirdPartyPluginsEnabled = useSettingsStore((s) => s.prefs.thirdPartyPluginsEnabled)
+  const pluginAutoUpdate = useSettingsStore((s) => s.prefs.pluginAutoUpdate)
+  const pluginSafeMode = useSettingsStore((s) => s.prefs.pluginSafeMode)
   const setPrefs = useSettingsStore((s) => s.setPrefs)
   const developerMode = useSettingsStore((s) => s.prefs.pluginDeveloperMode)
   const supportsDevelopment = developmentPluginsSupported()
@@ -132,14 +136,18 @@ export function PluginsTab({
   const [installed, setInstalled] = useState<Set<string> | null>(null)
   const [installedVersions, setInstalledVersions] = useState<Record<string, string>>({})
   const [communityEntries, setCommunityEntries] = useState<Record<string, InstalledModule>>({})
-  const [githubUpdates, setGithubUpdates] = useState<
-    Record<string, { repo: string; version: string }>
-  >({})
+  const [githubUpdates, setGithubUpdates] = useState<PluginUpdate[]>([])
+  const [checkResult, setCheckResult] = useState<{
+    updates: PluginUpdate[]
+    incomplete: boolean
+  } | null>(null)
+  const [checking, setChecking] = useState(false)
+  const storeRequest = useRef(0)
+  const githubRequest = useRef(0)
   const [needsDownload, setNeedsDownload] = useState<Set<string>>(new Set())
   const [registeredIds, setRegisteredIds] = useState<Set<string>>(new Set())
   const [storePlugins, setStorePlugins] = useState<ResolvedStorePlugin[]>(INITIAL_STORE_PLUGINS)
   const [storeCommunityPlugins, setStoreCommunityPlugins] = useState<ResolvedStorePlugin[]>([])
-  const [storeTab, setStoreTab] = useState<"official" | "community">("official")
   const [busy, setBusy] = useState(false)
   const [installingId, setInstallingId] = useState<string | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
@@ -163,6 +171,8 @@ export function PluginsTab({
       ...Array.from(developmentById.values(), communityModuleDef),
     ]
   }, [communityEntries, developmentById, installed, needsDownload])
+  const [installedSearch, setInstalledSearch] = useState("")
+  const installedQuery = installedSearch.trim().toLocaleLowerCase()
 
   const selected = entries.find((plugin) => plugin.id === selectedId) ?? entries[0]
   const selectedCanonicalId = selected ? toCanonicalModuleId(selected.id) : null
@@ -198,34 +208,41 @@ export function PluginsTab({
     },
     [communityEntries, developmentById, t],
   )
+  const visibleEntries = installedQuery
+    ? entries.filter((plugin) =>
+        `${labelForPlugin(plugin)} ${plugin.id}`.toLocaleLowerCase().includes(installedQuery),
+      )
+    : entries
 
   const refreshStore = useCallback(async (isCancelled?: () => boolean) => {
+    const request = ++storeRequest.current
+    const current = () => request === storeRequest.current && !isCancelled?.()
     const appVersion = await getCurrentAppVersion()
-    let officialPlugins: ResolvedStorePlugin[] = []
+    let official: ResolvedStorePlugin[] = []
+    let incomplete = false
     try {
       const { plugins } = await loadResolvedStorePlugins(appVersion)
-      officialPlugins = plugins
-      if (!isCancelled?.() && plugins.length > 0) {
-        setStorePlugins(plugins)
-      }
+      official = plugins
+      if (current()) setStorePlugins(plugins.length ? plugins : INITIAL_STORE_PLUGINS)
     } catch (failure) {
-      // Offline or failed registry refresh falls back quietly to cached/snapshot entries.
+      // Keep the available catalog entries if refreshing fails.
+      incomplete = true
       logger.info("modules.registry_fetch_failed", { errorType: errorType(failure) })
     }
 
-    const officialIds = new Set<string>([
-      ...BUILTIN_PLUGIN_REGISTRY_SNAPSHOT.map((entry) => toCanonicalModuleId(entry.id)),
-      ...officialPlugins.map((plugin) => toCanonicalModuleId(plugin.entry.id)),
-    ])
+    const officialIds = new Set(
+      [...BUILTIN_PLUGIN_REGISTRY_SNAPSHOT, ...official.map(({ entry }) => entry)].map((entry) =>
+        toCanonicalModuleId(entry.id),
+      ),
+    )
     try {
       const { plugins } = await loadResolvedCommunityStorePlugins(appVersion, { officialIds })
-      if (!isCancelled?.()) {
-        setStoreCommunityPlugins(plugins)
-      }
+      if (current()) setStoreCommunityPlugins(plugins)
     } catch (failure) {
-      // Offline or failed community registry refresh falls back quietly without alarming the user.
+      // Keep installed plugins and existing Browse entries available offline.
       logger.info("modules.registry_fetch_failed", { errorType: errorType(failure) })
     }
+    return { official, incomplete }
   }, [])
 
   useEffect(() => {
@@ -236,44 +253,58 @@ export function PluginsTab({
     }
   }, [refreshStore])
 
-  // Check for updates on GitHub-installed community plugins quietly in the background.
+  const refreshGithub = useCallback(
+    async (isCancelled?: () => boolean) => {
+      const request = ++githubRequest.current
+      const result = await checkGithubPluginUpdates(Object.values(communityEntries))
+      if (request === githubRequest.current && !isCancelled?.()) setGithubUpdates(result.updates)
+      return result
+    },
+    [communityEntries],
+  )
+
   useEffect(() => {
-    const githubPlugins = Object.values(communityEntries).filter(
-      (entry) => typeof entry.source === "string" && entry.source.startsWith("github:"),
-    )
-    if (githubPlugins.length === 0) {
-      setGithubUpdates({})
-      return
-    }
     let cancelled = false
-    void Promise.all(
-      githubPlugins.map(async (entry) => {
-        const repo = entry.source.slice("github:".length)
-        const resolved = await resolveCommunityGithubPlugin(repo, packageJson.version)
-        if (!resolved.ok) return null
-        const canonicalId = toCanonicalModuleId(entry.id)
-        const currentVersion = installedVersions[canonicalId] ?? entry.activeVersion
-        if (isNewerPluginVersion(resolved.selectedVersion.version, currentVersion)) {
-          return {
-            canonicalId,
-            repo: resolved.repo,
-            version: resolved.selectedVersion.version,
-          }
-        }
-        return null
-      }),
-    ).then((results) => {
-      if (cancelled) return
-      const next: Record<string, { repo: string; version: string }> = {}
-      for (const item of results) {
-        if (item) next[item.canonicalId] = { repo: item.repo, version: item.version }
-      }
-      setGithubUpdates(next)
-    })
+    void refreshGithub(() => cancelled)
     return () => {
       cancelled = true
     }
-  }, [communityEntries, installedVersions])
+  }, [refreshGithub])
+
+  const checkForUpdates = async () => {
+    setChecking(true)
+    setCheckResult(null)
+    try {
+      const [store, github] = await Promise.all([refreshStore(), refreshGithub()])
+      const updates = new Map<string, PluginUpdate>(
+        github.updates.map((update) => [update.id, update]),
+      )
+      const checkedIds = new Set<string>()
+      for (const resolved of store.official) {
+        const id = toCanonicalModuleId(resolved.entry.id)
+        if (!installed?.has(id) || developmentById.has(id)) continue
+        if (!resolved.offline) checkedIds.add(id)
+        const update = getStorePluginUpdate(resolved, installedVersions[id])
+        if (update) updates.set(id, update)
+      }
+      const missingOfficial = [...(installed ?? [])].some(
+        (id) =>
+          !isBuiltinModuleId(id) &&
+          !communityEntries[id] &&
+          !developmentById.has(id) &&
+          !checkedIds.has(id),
+      )
+      setCheckResult({
+        updates: [...updates.values()].filter(({ id }) => !developmentById.has(id)),
+        incomplete: github.incomplete || missingOfficial || store.incomplete,
+      })
+    } catch (failure) {
+      logger.info("modules.plugin_update_check_failed", { errorType: errorType(failure) })
+      setCheckResult({ updates: [], incomplete: true })
+    } finally {
+      setChecking(false)
+    }
+  }
 
   useEffect(() => {
     if (!selectedCanonicalId || !selectedEnabled || selectedDevelopment) return
@@ -375,6 +406,17 @@ export function PluginsTab({
     }
   }, [t])
 
+  const isPluginEnabled = (pluginId: string) => {
+    const canonicalId = toCanonicalModuleId(pluginId)
+    if (communityEntries[canonicalId] && !thirdPartyPluginsEnabled) return false
+    return activeModules.some(
+      (id) =>
+        id === pluginId ||
+        toShortModuleId(id) === pluginId ||
+        toCanonicalModuleId(id) === canonicalId,
+    )
+  }
+
   const run = async (operation: () => Promise<void>, failureText: string, showError = setError) => {
     setBusy(true)
     showError("")
@@ -452,9 +494,17 @@ export function PluginsTab({
     }
   }
 
-  const toggleThirdPartyGlobal = async (enabled: boolean) => {
+  /** Third-party plugins run only after the user agrees once to the trust warning. */
+  const allowThirdPartyPlugins = async (): Promise<boolean> => {
+    if (thirdPartyPluginsEnabled) return true
+    if (!(await confirm(confirmations.enableThirdPartyPlugins()))) return false
+    await setPrefs({ thirdPartyPluginsEnabled: true })
+    return true
+  }
+
+  const toggleThirdPartyGlobal = async () => {
     await run(async () => {
-      await setPrefs({ thirdPartyPluginsEnabled: enabled })
+      await allowThirdPartyPlugins()
     }, t("settings.plugins.toggleFailed"))
   }
 
@@ -474,6 +524,7 @@ export function PluginsTab({
         showError(outcome.errorText)
         return
       }
+      setCheckResult(null)
       setInstalled((current) => new Set([...(current ?? []), canonicalId]))
       setRegisteredIds((current) => new Set([...current, canonicalId]))
       if (outcome.installedVersion) {
@@ -530,6 +581,7 @@ export function PluginsTab({
       lastUsedAt: Date.now(),
     }
 
+    setCheckResult(null)
     setInstalled((current) => new Set([...(current ?? []), canonicalId]))
     setRegisteredIds((current) => new Set([...current, canonicalId]))
     setInstalledVersions((current) => ({ ...current, [canonicalId]: result.version }))
@@ -573,69 +625,45 @@ export function PluginsTab({
     }
   }
 
-  const update = async (resolved: ResolvedStorePlugin) => {
-    const canonicalId = toCanonicalModuleId(resolved.entry.id)
+  const update = async (target: PluginUpdate, showError = setError) => {
+    const { id } = target
     setBusy(true)
-    setUpdatingId(canonicalId)
-    setStoreError("")
-    try {
-      const outcome = await installPluginPackage(canonicalId, { resolved })
-      if (!outcome.ok) {
-        setStoreError(outcome.errorText)
-        return
-      }
-      const nextVersion = outcome.installedVersion ?? resolved.compatibleVersion?.version
-      if (nextVersion) {
-        setInstalledVersions((current) => ({ ...current, [canonicalId]: nextVersion }))
-      }
-    } finally {
-      setUpdatingId(null)
-      setBusy(false)
-    }
-  }
-
-  const updateCommunityFromGithub = async (
-    canonicalId: string,
-    repo: string,
-    version: string,
-    showError: (text: string) => void = setError,
-  ) => {
-    setBusy(true)
-    setUpdatingId(canonicalId)
+    setUpdatingId(id)
     showError("")
     try {
-      const outcome = await installCommunityPluginFromGithub(repo, version)
+      const outcome = await applyPluginUpdate(target)
       if (!outcome.ok) {
-        showError(reportInstallFailure(outcome.errorCode, outcome.detail))
+        showError(outcome.errorText)
         return
       }
-      setInstalledVersions((current) => ({
-        ...current,
-        [canonicalId]: outcome.installed.version,
-      }))
-      setCommunityEntries((current) => {
-        const prev = current[canonicalId]
-        if (!prev) return current
-        return {
-          ...current,
-          [canonicalId]: {
-            ...prev,
-            version: outcome.installed.version,
-            activeVersion: outcome.installed.version,
-            name: outcome.installed.name,
-            author: outcome.installed.author,
-            description: outcome.installed.description,
-            ...(outcome.installed.authorUrl ? { authorUrl: outcome.installed.authorUrl } : {}),
+      setInstalledVersions((current) => ({ ...current, [id]: outcome.version }))
+      const community = outcome.community
+      if (community) {
+        setCommunityEntries((current) => {
+          const previous = current[id]
+          if (!previous) return current
+          return {
+            ...current,
+            [id]: {
+              ...previous,
+              version: outcome.version,
+              activeVersion: outcome.version,
+              name: community.name,
+              author: community.author,
+              description: community.description,
+              ...(community.authorUrl ? { authorUrl: community.authorUrl } : {}),
+            },
+          }
+        })
+        setGithubUpdates((current) => current.filter((candidate) => candidate.id !== id))
+      }
+      setCheckResult(
+        (current) =>
+          current && {
+            ...current,
+            updates: current.updates.filter((candidate) => candidate.id !== id),
           },
-        }
-      })
-      setGithubUpdates((current) => {
-        const next = { ...current }
-        delete next[canonicalId]
-        return next
-      })
-    } catch (failure) {
-      showError(reportInstallFailure(failure))
+      )
     } finally {
       setUpdatingId(null)
       setBusy(false)
@@ -722,11 +750,8 @@ export function PluginsTab({
         delete next[canonicalId]
         return next
       })
-      setGithubUpdates((current) => {
-        const next = { ...current }
-        delete next[canonicalId]
-        return next
-      })
+      setGithubUpdates((current) => current.filter((candidate) => candidate.id !== canonicalId))
+      setCheckResult(null)
       setRegisteredIds((current) => {
         const next = new Set(current)
         next.delete(canonicalId)
@@ -745,366 +770,210 @@ export function PluginsTab({
     }
   }
 
-  const selectedGithubUpdate = selectedCanonicalId
-    ? (githubUpdates[selectedCanonicalId] ?? null)
-    : null
+  const selectedVersion = selectedCanonicalId
+    ? installedVersions[selectedCanonicalId] || selectedCommunity?.activeVersion
+    : undefined
+  const selectedStorePlugin = storePlugins.find(
+    ({ entry }) => toCanonicalModuleId(entry.id) === selectedCanonicalId,
+  )
+  const selectedUpdate = selectedCommunity
+    ? githubUpdates.find(({ id }) => id === selectedCanonicalId)
+    : selectedStorePlugin && !selectedNeedsDownload
+      ? getStorePluginUpdate(selectedStorePlugin, selectedVersion)
+      : null
   const selectedGithubRepo =
     selectedCommunity && selectedCommunity.source.startsWith("github:")
       ? selectedCommunity.source.slice("github:".length)
       : null
 
+  const storeItems: StoreItem[] = [
+    ...storePlugins.map((resolved) => ({ resolved, community: false })),
+    ...storeCommunityPlugins.map((resolved) => ({ resolved, community: true })),
+  ].map(({ resolved, community }) => {
+    const { entry } = resolved
+    const localPlugin = community ? null : findModule(entry.id)
+    const id = toCanonicalModuleId(entry.id)
+    const isInstalled = Boolean(installed?.has(id))
+    const installedVersion = isInstalled ? installedVersions[id] : undefined
+    const version = resolved.compatibleVersion?.version
+    const target = getStorePluginUpdate(resolved, installedVersion, community)
+    const incompatible = !resolved.offline && !version && !isInstalled
+    const current = isInstalled && !target
+    const installedDef = !isInstalled
+      ? null
+      : (localPlugin ?? (communityEntries[id] ? communityModuleDef(communityEntries[id]) : null))
+    const action: StoreItemAction =
+      updatingId === id
+        ? "updating"
+        : installingId === id
+          ? "installing"
+          : target
+            ? "update"
+            : current
+              ? "installed"
+              : needsDownload.has(id)
+                ? "download"
+                : incompatible
+                  ? "incompatible"
+                  : "install"
+    return {
+      id,
+      name: localPlugin ? t(localPlugin.labelKey) : entry.name,
+      description: localPlugin ? t(localPlugin.descriptionKey) : entry.description,
+      author: entry.author,
+      repo: entry.repo,
+      community,
+      iconId: localPlugin?.id ?? null,
+      installed: isInstalled,
+      installedVersion,
+      availableVersion: version,
+      action,
+      actionDisabled: busy || current || incompatible || (community && !version),
+      onAction: () => {
+        if (target) void update(target, setStoreError)
+        else if (community) void installCommunityFromStore(resolved)
+        else void install(id, setStoreError, resolved)
+      },
+      ...(installedDef && {
+        enabled: isPluginEnabled(installedDef.id),
+        onToggleEnabled: () => {
+          const enabling = !isPluginEnabled(installedDef.id)
+          void run(async () => {
+            if (enabling && community && !(await allowThirdPartyPlugins())) return
+            await toggle(installedDef, enabling, true)
+          }, t("settings.plugins.toggleFailed"))
+        },
+        onRemove: () => void remove(installedDef),
+      }),
+      authorUrl: resolved.latestManifest?.authorUrl ?? undefined,
+    }
+  })
+  const checkMessage = checkResult
+    ? checkResult.updates.length > 0
+      ? t("settings.plugins.updatesFound", { count: checkResult.updates.length })
+      : checkResult.incomplete
+        ? null
+        : t("settings.plugins.upToDate")
+    : null
+
+  // Browse replaces the plugin list in the same panel; Back returns to it.
+  if (storeOpen) {
+    return (
+      <section aria-label={t("settings.plugins.store")} className="flex min-h-0 flex-1 flex-col">
+        <PluginStoreBrowser
+          header={
+            <header className="mb-2 flex h-8 shrink-0 items-center gap-1.5 px-1">
+              <Button
+                type="button"
+                variant="toolbar"
+                size="icon-sm"
+                disabled={busy}
+                aria-label={t("settings.plugins.storeBack")}
+                data-amby-tooltip={t("settings.plugins.storeBack")}
+                onClick={() => setStoreOpen(false)}
+              >
+                <ArrowLeft className="size-4" />
+              </Button>
+              <h2 className="text-sm font-medium text-fg">{t("settings.plugins.store")}</h2>
+            </header>
+          }
+          items={storeItems}
+          communityEmpty={storeCommunityPlugins.length === 0}
+          submitUrl={PLUGIN_REGISTRY_README_URL}
+          onOpenInstalled={(id) => {
+            setStoreOpen(false)
+            onSelectedChange(id)
+          }}
+        />
+        {storeError && <NoticeLine text={storeError} className="border-t border-line px-4 py-2" />}
+      </section>
+    )
+  }
+
   return (
     <ModuleSettingsLayout
       controls={
         <div className="space-y-2 px-1 pb-3">
-          <Dialog
-            open={storeOpen}
-            onOpenChange={(open) => {
-              if (busy) return
-              setStoreOpen(open)
-              setStoreError("")
-              if (open) {
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-w-0 flex-1 justify-start"
+              disabled={busy || checking || !installed}
+              onClick={() => {
+                setStoreError("")
+                setStoreOpen(true)
                 void refreshStore()
-              } else {
-                setStoreTab("official")
-              }
-            }}
-          >
-            <DialogTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full justify-start"
-                disabled={busy || !installed}
-              >
-                <Store className="size-4" />
-                {t("settings.plugins.store")}
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-md">
-              <DialogHeader>
-                <DialogTitle>{t("settings.plugins.store")}</DialogTitle>
-                <DialogDescription className="sr-only">
-                  {t("settings.plugins.storeDescription")}
-                </DialogDescription>
-              </DialogHeader>
-              <Tabs
-                value={storeTab}
-                onValueChange={(next) => {
-                  if (busy) return
-                  setStoreTab(next === "community" ? "community" : "official")
-                  setStoreError("")
-                }}
-              >
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="official" disabled={busy}>
-                    {t("settings.plugins.storeTabOfficial")}
-                  </TabsTrigger>
-                  <TabsTrigger value="community" disabled={busy}>
-                    {t("settings.plugins.storeTabCommunity")}
-                  </TabsTrigger>
-                </TabsList>
+              }}
+            >
+              <Store className="size-4" />
+              <span className="truncate">{t("settings.plugins.store")}</span>
+            </Button>
 
-                <TabsContent value="official" className="pt-2">
-                  <ul className="max-h-80 space-y-2 overflow-y-auto">
-                    {storePlugins.map((resolved) => {
-                      const { entry } = resolved
-                      const canonicalId = toCanonicalModuleId(entry.id)
-                      const localPlugin = findModule(canonicalId)
-                      const isInstalled = Boolean(installed?.has(canonicalId))
-                      const installedVersion = installedVersions[canonicalId]
-                      const availableVersion = resolved.compatibleVersion?.version ?? null
-                      const hasUpdate = Boolean(
-                        isInstalled &&
-                        availableVersion &&
-                        installedVersion &&
-                        isNewerPluginVersion(availableVersion, installedVersion),
-                      )
-                      const isIncompatible = !resolved.offline && !availableVersion && !isInstalled
-                      const displayVersion =
-                        availableVersion ?? (isInstalled ? installedVersion : null)
-                      const displayName = localPlugin ? t(localPlugin.labelKey) : entry.name
-                      const displayDescription = localPlugin
-                        ? t(localPlugin.descriptionKey)
-                        : entry.description
-                      const isUpdating = updatingId === canonicalId
-                      const isInstalling = installingId === canonicalId
+            <AddCommunityPluginDialog
+              disabled={busy || checking || !installed}
+              onInstalled={handleCommunityInstalled}
+            />
 
-                      let buttonLabelKey:
-                        | "settings.plugins.updating"
-                        | "settings.plugins.installing"
-                        | "settings.plugins.update"
-                        | "settings.plugins.installed"
-                        | "settings.plugins.download"
-                        | "settings.plugins.incompatible"
-                        | "settings.plugins.install"
-                      let buttonDisabled = busy
-                      let buttonVariant: "default" | "outline" = "default"
-
-                      if (isUpdating) {
-                        buttonLabelKey = "settings.plugins.updating"
-                        buttonDisabled = true
-                      } else if (isInstalling) {
-                        buttonLabelKey = "settings.plugins.installing"
-                        buttonDisabled = true
-                      } else if (hasUpdate) {
-                        buttonLabelKey = "settings.plugins.update"
-                      } else if (isInstalled) {
-                        buttonLabelKey = "settings.plugins.installed"
-                        buttonVariant = "outline"
-                        buttonDisabled = true
-                      } else if (needsDownload.has(canonicalId)) {
-                        buttonLabelKey = "settings.plugins.download"
-                      } else if (isIncompatible) {
-                        buttonLabelKey = "settings.plugins.incompatible"
-                        buttonVariant = "outline"
-                        buttonDisabled = true
-                      } else {
-                        buttonLabelKey = "settings.plugins.install"
-                      }
-
-                      return (
-                        <li
-                          key={canonicalId}
-                          className="flex items-start gap-3 rounded-lg border border-line p-3"
-                        >
-                          {localPlugin ? (
-                            <ModuleSettingsIcon
-                              id={localPlugin.id}
-                              className="mt-0.5 size-4 shrink-0 text-fg-muted"
-                            />
-                          ) : (
-                            <Store className="mt-0.5 size-4 shrink-0 text-fg-muted" />
-                          )}
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <p className="text-sm font-medium">{displayName}</p>
-                            <p className="text-xs text-fg-muted">
-                              {displayVersion
-                                ? t("settings.plugins.storeMetadata", {
-                                    author: entry.author,
-                                    version: displayVersion,
-                                  })
-                                : entry.author}
-                            </p>
-                            <p className="text-xs text-fg-muted">{displayDescription}</p>
-                          </div>
-                          <Button
-                            variant={buttonVariant}
-                            size="sm"
-                            disabled={buttonDisabled}
-                            onClick={() =>
-                              void (hasUpdate
-                                ? update(resolved)
-                                : install(canonicalId, setStoreError, resolved))
-                            }
-                          >
-                            {t(buttonLabelKey)}
-                          </Button>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </TabsContent>
-
-                <TabsContent value="community" className="pt-2">
-                  {storeCommunityPlugins.length === 0 ? (
-                    <EmptyState
-                      className="rounded-lg border border-dashed border-line py-6"
-                      title={t("settings.plugins.storeCommunityEmptyTitle")}
-                      hint={t("settings.plugins.storeCommunityEmptyDescription")}
-                      action={
-                        <Button
-                          variant="link"
-                          size={null}
-                          type="button"
-                          className="h-auto min-w-0 max-w-full shrink gap-1 text-left text-xs whitespace-normal"
-                          onClick={() => void openWebAddress(PLUGIN_REGISTRY_README_URL)}
-                        >
-                          {t("settings.plugins.storeCommunitySubmitLink")}
-                          <ExternalLink className="size-3" />
-                        </Button>
-                      }
-                    />
-                  ) : (
-                    <ul className="max-h-80 space-y-2 overflow-y-auto">
-                      {storeCommunityPlugins.map((resolved) => {
-                        const { entry } = resolved
-                        const canonicalId = toCanonicalModuleId(entry.id)
-                        const isInstalled = Boolean(installed?.has(canonicalId))
-                        const installedVersion = installedVersions[canonicalId]
-                        const availableVersion = resolved.compatibleVersion?.version ?? null
-                        const hasUpdate = Boolean(
-                          isInstalled &&
-                          availableVersion &&
-                          installedVersion &&
-                          isNewerPluginVersion(availableVersion, installedVersion),
-                        )
-                        const isIncompatible =
-                          !resolved.offline && !availableVersion && !isInstalled
-                        const displayVersion =
-                          availableVersion ?? (isInstalled ? installedVersion : null)
-                        const isUpdating = updatingId === canonicalId
-                        const isInstalling = installingId === canonicalId
-
-                        let buttonLabelKey:
-                          | "settings.plugins.updating"
-                          | "settings.plugins.installing"
-                          | "settings.plugins.update"
-                          | "settings.plugins.installed"
-                          | "settings.plugins.incompatible"
-                          | "settings.plugins.install"
-                        let buttonDisabled = busy
-                        let buttonVariant: "default" | "outline" = "default"
-
-                        if (isUpdating) {
-                          buttonLabelKey = "settings.plugins.updating"
-                          buttonDisabled = true
-                        } else if (isInstalling) {
-                          buttonLabelKey = "settings.plugins.installing"
-                          buttonDisabled = true
-                        } else if (hasUpdate) {
-                          buttonLabelKey = "settings.plugins.update"
-                        } else if (isInstalled) {
-                          buttonLabelKey = "settings.plugins.installed"
-                          buttonVariant = "outline"
-                          buttonDisabled = true
-                        } else if (isIncompatible) {
-                          buttonLabelKey = "settings.plugins.incompatible"
-                          buttonVariant = "outline"
-                          buttonDisabled = true
-                        } else {
-                          buttonLabelKey = "settings.plugins.install"
-                          buttonDisabled = busy || !availableVersion
-                        }
-
-                        return (
-                          <li
-                            key={canonicalId}
-                            className="flex items-start gap-3 rounded-lg border border-line p-3"
-                          >
-                            <Store className="mt-0.5 size-4 shrink-0 text-fg-muted" />
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="text-sm font-medium">{entry.name}</p>
-                                <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-3xs font-medium text-fg-muted">
-                                  {t("settings.plugins.thirdPartyBadge")}
-                                </span>
-                              </div>
-                              <p className="text-xs text-fg-muted">
-                                {displayVersion
-                                  ? t("settings.plugins.storeMetadata", {
-                                      author: entry.author,
-                                      version: displayVersion,
-                                    })
-                                  : entry.author}
-                              </p>
-                              {entry.description && (
-                                <p className="text-xs text-fg-muted">{entry.description}</p>
-                              )}
-                              <Button
-                                variant="link"
-                                size={null}
-                                type="button"
-                                className="min-w-0 max-w-full shrink gap-1 text-2xs font-normal"
-                                onClick={() =>
-                                  void openWebAddress(`https://github.com/${entry.repo}`)
-                                }
-                              >
-                                <span className="truncate">{entry.repo}</span>
-                                <ExternalLink className="size-3 shrink-0" />
-                              </Button>
-                            </div>
-                            <Button
-                              variant={buttonVariant}
-                              size="sm"
-                              disabled={buttonDisabled}
-                              onClick={() =>
-                                void (hasUpdate && availableVersion
-                                  ? updateCommunityFromGithub(
-                                      canonicalId,
-                                      entry.repo,
-                                      availableVersion,
-                                      setStoreError,
-                                    )
-                                  : installCommunityFromStore(resolved))
-                              }
-                            >
-                              {t(buttonLabelKey)}
-                            </Button>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  )}
-                </TabsContent>
-              </Tabs>
-              {storeError && <NoticeLine text={storeError} />}
-            </DialogContent>
-          </Dialog>
-
-          <AddCommunityPluginDialog
-            disabled={busy || !installed}
-            onInstalled={handleCommunityInstalled}
-          />
-
-          <div className="space-y-1 rounded-md border border-line/70 px-2.5 py-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-fg">
-                {t("settings.plugins.thirdPartySwitch")}
-              </span>
-              <Switch
-                checked={thirdPartyPluginsEnabled}
-                disabled={busy}
-                onCheckedChange={(next) => void toggleThirdPartyGlobal(next)}
-                aria-label={t("settings.plugins.thirdPartySwitch")}
-              />
-            </div>
-            <p className="text-2xs leading-snug text-fg-muted">
-              {t("settings.plugins.thirdPartySwitchHint")}
-            </p>
-          </div>
-
-          {supportsDevelopment && (
-            <div className="space-y-2 rounded-md border border-line/70 px-2.5 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-fg">
-                  {t("settings.plugins.developerMode")}
-                </span>
-                <Switch
-                  checked={developerMode}
-                  disabled={busy}
-                  onCheckedChange={(enabled) => void toggleDeveloperMode(enabled)}
-                  aria-label={t("settings.plugins.developerMode")}
-                />
-              </div>
-              {developerMode && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void loadDevelopmentFolder()}
-                >
-                  {t("settings.plugins.loadDevelopmentFolder")}
-                </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              className="shrink-0"
+              disabled={busy || checking || !installed}
+              aria-label={t(
+                checking ? "settings.plugins.checkingUpdates" : "settings.plugins.checkUpdates",
               )}
-              {developmentError && <NoticeLine text={developmentError} />}
-            </div>
+              data-amby-tooltip={t("settings.plugins.checkUpdates")}
+              onClick={() => void checkForUpdates()}
+            >
+              {checking ? <Spinner className="text-current" /> : <RefreshCw className="size-4" />}
+            </Button>
+          </div>
+          {(checkMessage || checkResult?.incomplete) && (
+            <p className="px-1 text-xs text-fg-muted" role="status">
+              {checkMessage}
+              {checkResult?.incomplete && (
+                <span className="block">{t("settings.plugins.checkIncomplete")}</span>
+              )}
+            </p>
           )}
-
+          {pluginSafeMode && (
+            <p className="px-1 text-xs text-fg-muted">{t("settings.plugins.safeModeOn")}</p>
+          )}
           {installed && entries.length === 0 && (
             <p className="px-1 text-xs text-fg-muted">{t("settings.plugins.empty")}</p>
+          )}
+          {entries.length > 0 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted" />
+              <Input
+                type="search"
+                className="amby-inset-icon-input h-8 pl-8 text-xs md:text-xs"
+                value={installedSearch}
+                onChange={(event) => setInstalledSearch(event.currentTarget.value)}
+                aria-label={t("settings.plugins.searchInstalled")}
+                placeholder={t("settings.plugins.searchInstalled")}
+              />
+            </div>
+          )}
+          {entries.length > 0 && visibleEntries.length === 0 && (
+            <p className="px-1 text-xs text-fg-muted">{t("settings.plugins.noSearchResults")}</p>
           )}
           {error && !selected && <NoticeLine text={error} />}
         </div>
       }
       list={
         <ModuleSettingsList
-          entries={entries}
+          entries={visibleEntries}
           activeModules={activeModules}
           selectedId={selected?.id}
           onSelectedChange={onSelectedChange}
           onToggle={(plugin, enabled) =>
-            void run(() => toggle(plugin, enabled, true), t("settings.plugins.toggleFailed"))
+            void run(async () => {
+              const community = Boolean(communityEntries[toCanonicalModuleId(plugin.id)])
+              if (enabled && community && !(await allowThirdPartyPlugins())) return
+              await toggle(plugin, enabled, true)
+            }, t("settings.plugins.toggleFailed"))
           }
           busy={busy}
           itemLabel={labelForPlugin}
@@ -1116,15 +985,64 @@ export function PluginsTab({
                 : null
           }
           itemToggleHidden={(plugin) => developmentById.has(toCanonicalModuleId(plugin.id))}
-          itemDisabled={(plugin) =>
-            Boolean(communityEntries[toCanonicalModuleId(plugin.id)]) && !thirdPartyPluginsEnabled
-          }
+          itemDisabled={() => pluginSafeMode}
           itemStatus={(plugin) =>
             needsDownload.has(toCanonicalModuleId(plugin.id))
               ? t("settings.plugins.needsDownload")
               : null
           }
         />
+      }
+      footer={
+        <div className="space-y-0.5 border-t border-line pt-2">
+          <SidebarSwitchRow
+            label={t("settings.plugins.safeMode")}
+            hint={t("settings.plugins.safeModeHint")}
+            checked={pluginSafeMode}
+            disabled={busy}
+            onCheckedChange={(enabled) =>
+              void run(
+                () => setPrefs({ pluginSafeMode: enabled }),
+                t("settings.plugins.toggleFailed"),
+              )
+            }
+          />
+          <SidebarSwitchRow
+            label={t("settings.plugins.autoUpdate")}
+            checked={pluginAutoUpdate}
+            disabled={busy}
+            onCheckedChange={(enabled) =>
+              void run(
+                () => setPrefs({ pluginAutoUpdate: enabled }),
+                t("settings.plugins.toggleFailed"),
+              )
+            }
+          />
+          {supportsDevelopment && (
+            <>
+              <SidebarSwitchRow
+                label={t("settings.plugins.developerMode")}
+                checked={developerMode}
+                disabled={busy}
+                onCheckedChange={(enabled) => void toggleDeveloperMode(enabled)}
+              />
+              {developerMode && (
+                <div className="px-2 pb-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full"
+                    disabled={busy}
+                    onClick={() => void loadDevelopmentFolder()}
+                  >
+                    {t("settings.plugins.loadDevelopmentFolder")}
+                  </Button>
+                </div>
+              )}
+              {developmentError && <NoticeLine text={developmentError} />}
+            </>
+          )}
+        </div>
       }
       details={
         selectedDevelopment ? (
@@ -1137,7 +1055,17 @@ export function PluginsTab({
               </p>
             )}
             {!thirdPartyPluginsEnabled && (
-              <p className="text-xs text-fg-muted">{t("settings.plugins.thirdPartyOffTitle")}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs text-fg-muted">{t("settings.plugins.thirdPartyOffTitle")}</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void toggleThirdPartyGlobal()}
+                >
+                  {t("settings.plugins.enableThirdPartyAction")}
+                </Button>
+              </div>
             )}
             <div className="flex flex-wrap gap-2">
               <Button
@@ -1178,9 +1106,9 @@ export function PluginsTab({
                     <h3 className="text-sm font-medium text-fg">
                       {selectedCommunity.name || selectedCommunity.id}
                     </h3>
-                    <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-3xs font-medium text-fg-muted">
+                    <Badge className="rounded px-1.5 text-3xs">
                       {t("settings.plugins.thirdPartyBadge")}
-                    </span>
+                    </Badge>
                   </div>
                   <p className="text-xs text-fg-muted">
                     {t("settings.plugins.storeMetadata", {
@@ -1214,33 +1142,6 @@ export function PluginsTab({
                       </Button>
                     )}
                   </div>
-                  {selectedGithubUpdate && selectedCanonicalId && (
-                    <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
-                      <span className="text-xs text-fg">
-                        {t("settings.plugins.updateAvailable", {
-                          version: selectedGithubUpdate.version,
-                        })}
-                      </span>
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          void updateCommunityFromGithub(
-                            selectedCanonicalId,
-                            selectedGithubUpdate.repo,
-                            selectedGithubUpdate.version,
-                          )
-                        }
-                      >
-                        <RefreshCw className="size-3.5" />
-                        {t(
-                          updatingId === selectedCanonicalId
-                            ? "settings.plugins.updating"
-                            : "settings.plugins.update",
-                        )}
-                      </Button>
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -1280,7 +1181,7 @@ export function PluginsTab({
                       size="sm"
                       variant="outline"
                       disabled={busy}
-                      onClick={() => void toggleThirdPartyGlobal(true)}
+                      onClick={() => void toggleThirdPartyGlobal()}
                     >
                       {t("settings.plugins.enableThirdPartyAction")}
                     </Button>
@@ -1305,14 +1206,40 @@ export function PluginsTab({
               )}
 
               {(!selectedCommunity || selectedCommunity.source !== "builtin") && (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void remove(selected)}
-                >
-                  {t("settings.plugins.remove")}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                  {selectedVersion && !selectedCommunity && !selectedNeedsDownload && (
+                    <span className="text-xs text-fg-muted">
+                      {t("settings.plugins.currentVersion", { version: selectedVersion })}
+                    </span>
+                  )}
+                  {selectedUpdate && (
+                    <>
+                      <span className="text-xs text-fg">
+                        {t("settings.plugins.updateAvailable", { version: selectedUpdate.version })}
+                      </span>
+                      <Button
+                        disabled={busy || checking}
+                        onClick={() => void update(selectedUpdate)}
+                      >
+                        <RefreshCw className="size-4" />
+                        {t(
+                          updatingId === selectedCanonicalId
+                            ? "settings.plugins.updating"
+                            : "settings.plugins.update",
+                        )}
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    variant="danger"
+                    className="ms-auto"
+                    disabled={busy || checking}
+                    onClick={() => void remove(selected)}
+                  >
+                    <Trash2 className="size-4" />
+                    {t("settings.plugins.remove")}
+                  </Button>
+                </div>
               )}
               {error && <NoticeLine text={error} />}
             </div>
@@ -1320,5 +1247,50 @@ export function PluginsTab({
         )
       }
     />
+  )
+}
+
+function SidebarSwitchRow({
+  label,
+  hint,
+  checked,
+  disabled,
+  onCheckedChange,
+}: {
+  label: string
+  hint?: string
+  checked: boolean
+  disabled?: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  const hintId = useId()
+  return (
+    <div className="flex min-h-8 items-center justify-between gap-2 rounded-md px-2 py-1">
+      <div className="flex min-w-0 items-center gap-1">
+        <span className="truncate text-xs text-fg">{label}</span>
+        {hint && (
+          <>
+            <span
+              tabIndex={0}
+              aria-describedby={hintId}
+              data-amby-tooltip={hint}
+              className="inline-flex shrink-0 rounded-sm text-fg-muted outline-none hover:text-fg focus-visible:ring-1 focus-visible:ring-fg/30"
+            >
+              <Info className="size-3.5" />
+            </span>
+            <span id={hintId} hidden>
+              {hint}
+            </span>
+          </>
+        )}
+      </div>
+      <Switch
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onCheckedChange}
+        aria-label={label}
+        aria-describedby={hint ? hintId : undefined}
+      />
+    </div>
   )
 }

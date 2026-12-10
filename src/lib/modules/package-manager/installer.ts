@@ -142,6 +142,7 @@ export async function stagePackage(
 export async function publishStagedPackage(
   staged: StagedPackage,
   currentAppVersion?: string,
+  automatic = false,
 ): Promise<InstallResult> {
   const manifest = staged.manifest
   const canonicalId = toCanonicalModuleId(manifest.id)
@@ -175,7 +176,12 @@ export async function publishStagedPackage(
 
   let installPath: string | undefined
   if (isTauri()) {
-    const res = await commands.publishStagedModule(staged.stagingId, canonicalId, manifest.version)
+    const res = await commands.publishStagedModule(
+      staged.stagingId,
+      canonicalId,
+      manifest.version,
+      automatic,
+    )
     if (res.status === "error") {
       return {
         success: false,
@@ -217,7 +223,10 @@ export async function publishStagedPackage(
   try {
     const { moduleHost } = await import("../host/module-host")
     moduleHost.quarantine.releaseFromQuarantine(canonicalId)
-    await moduleHost.refreshInstalledModule(canonicalId, { preload: true })
+    await moduleHost.refreshInstalledModule(canonicalId, {
+      preload: true,
+      deferActiveReload: automatic,
+    })
   } catch (err) {
     console.error(`Failed to refresh moduleHost for ${canonicalId}:`, err)
   }
@@ -445,6 +454,7 @@ export async function getModuleUsage(
 export async function installFromRemoteUrl(
   url: string,
   currentAppVersion?: string,
+  automatic = false,
 ): Promise<InstallResult> {
   if (!isValidReleaseDownloadUrl(url)) {
     return {
@@ -496,5 +506,5 @@ export async function installFromRemoteUrl(
     stagedAt: Date.now(),
   }
 
-  return publishStagedPackage(staged, currentAppVersion)
+  return publishStagedPackage(staged, currentAppVersion, automatic)
 }

@@ -9,7 +9,7 @@ import { getPluginInstallState, type PluginInstallState } from "@/lib/modules/pl
 import { moduleHost, useIsModuleFailed } from "@/lib/modules/host/module-host"
 import { dismissPluginDownloadNotice } from "@/lib/modules/host/plugin-download-notice"
 import { NoticeLine } from "../notices/notice-line"
-import { installPluginPackage } from "../settings/use-module-install-flow"
+import { installPluginPackage } from "@/lib/modules/package-manager/install-plugin-package"
 
 export type FallbackPluginState = PluginInstallState | "disabled" | "failed"
 

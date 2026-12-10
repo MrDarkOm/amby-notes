@@ -29,7 +29,7 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
 
   const plugins = page.getByRole("tab", { name: settings.tabs.plugins, exact: true })
   const storeButton = page.getByRole("button", { name: settings.plugins.store, exact: true })
-  const store = page.getByRole("dialog", { name: settings.plugins.store, exact: true })
+  const store = page.getByRole("region", { name: settings.plugins.store, exact: true })
   const toggle = page.getByRole("switch", { name: workshop, exact: true })
   const closeSettings = page.getByRole("button", { name: settings.window.close, exact: true })
   await dock(page, "settings").click()
@@ -38,11 +38,30 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   await plugins.click()
   await expect(page.getByText(settings.plugins.empty)).toBeVisible()
 
+  const safeModeSwitch = page.getByRole("switch", { name: settings.plugins.safeMode })
+  await expect(safeModeSwitch).toHaveAccessibleDescription(settings.plugins.safeModeHint)
+  await expect(safeModeSwitch).not.toBeChecked()
+  await expect(page.getByRole("switch", { name: settings.plugins.autoUpdate })).not.toBeChecked()
+  await page.getByRole("button", { name: settings.plugins.checkUpdates }).click()
+  await expect(
+    page.getByRole("status").filter({ hasText: settings.plugins.upToDate }),
+  ).toBeVisible()
+
   await storeButton.click()
-  await expect(store.getByText(workshop)).toBeVisible()
+  await expect(store.getByRole("heading", { name: workshop })).toBeVisible()
+  await expect(
+    store.getByText(settings.plugins.officialBadge, { exact: true }).first(),
+  ).toBeVisible()
+  await store.getByRole("switch", { name: settings.plugins.officialOnly }).click()
+  await expect(store.getByRole("switch", { name: settings.plugins.officialOnly })).toBeChecked()
+  const search = store.getByRole("searchbox", { name: settings.plugins.search })
+  await search.fill("missing-plugin")
+  await expect(store.getByText(settings.plugins.noSearchResults)).toBeVisible()
+  await search.fill(workshop)
+
   await store.getByRole("button", { name: settings.plugins.install, exact: true }).click()
   await expect(store.getByRole("button", { name: settings.plugins.installed })).toBeDisabled()
-  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: settings.plugins.storeBack }).click()
   await expect(toggle).toBeChecked()
   await closeSettings.click()
 
@@ -84,7 +103,7 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   await storeButton.click()
   await store.getByRole("button", { name: settings.plugins.install, exact: true }).click()
   await expect(store.getByRole("button", { name: settings.plugins.installed })).toBeDisabled()
-  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: settings.plugins.storeBack }).click()
   await expect(toggle).toBeChecked()
   expect(await storedMarkdown(page, "Draft")).toBe(markdown)
 })

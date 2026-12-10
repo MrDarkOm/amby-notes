@@ -42,8 +42,8 @@ highlight and the inner ring come from `--glass-filter`, `--glass-edge` and `--g
 never blurred. Level 1 (native window material, `data-native-glass`) is applied by `use-window-glass.ts`
 to the main and the standalone settings window on macOS and Windows 11 only: the body paints
 `--glass-frame-mix` of the frame colour, and inside `#root` the panel, raised and sunken colours are mixed
-down to `--glass-panel-mix`. Linux keeps an opaque window and CSS glass only. The default is on in the
-native macOS and Windows app and off elsewhere.
+down to `--glass-panel-mix`. Linux keeps an opaque window and CSS glass only. Glass is off by default
+everywhere; it is turned on in Settings → Appearance → Glass.
 
 Tailwind CSS 4 turns every `@theme` custom property into both a CSS custom property and its utility classes (`--color-surface-raised` → `bg-surface-raised`, `text-surface-raised`, `border-surface-raised`). Amby uses Tailwind's namespaces directly as the design-token names so one vocabulary serves CSS, JSX utilities, portable themes, and plugins.
 

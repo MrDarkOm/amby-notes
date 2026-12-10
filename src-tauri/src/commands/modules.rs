@@ -50,8 +50,17 @@ pub async fn install_community_plugin_from_github(
     app: tauri::AppHandle,
     repo: String,
     version: String,
+    expected_module_id: Option<String>,
+    automatic: Option<bool>,
 ) -> Result<CommunityInstallResult, PluginPackageError> {
-    package_manager::install_community_plugin_from_github(&app, repo, version).await
+    package_manager::install_community_plugin_from_github(
+        &app,
+        repo,
+        version,
+        expected_module_id,
+        automatic.unwrap_or(false),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -90,8 +99,15 @@ pub fn publish_staged_module(
     staging_id: String,
     module_id: String,
     version: String,
+    automatic: Option<bool>,
 ) -> Result<PublishModuleResult, String> {
-    package_manager::publish_module(&app, staging_id, module_id, version)
+    package_manager::publish_module(
+        &app,
+        staging_id,
+        module_id,
+        version,
+        automatic.unwrap_or(false),
+    )
 }
 
 #[tauri::command]
@@ -148,6 +164,18 @@ pub async fn fetch_community_plugin_registry() -> Result<Vec<PluginRegistryEntry
 #[specta::specta]
 pub async fn fetch_plugin_manifest(repo: String) -> Result<PluginRepoManifest, String> {
     package_manager::fetch_plugin_manifest(repo).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_plugin_store_details(repo: String) -> Result<PluginStoreDetails, String> {
+    package_manager::fetch_plugin_store_details(repo).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_plugin_readme_image(url: String) -> Result<String, String> {
+    package_manager::fetch_plugin_readme_image(url).await
 }
 
 #[tauri::command]

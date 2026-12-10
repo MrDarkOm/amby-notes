@@ -77,3 +77,170 @@
   max-width: 760px;
   margin-inline: auto;
 }
+
+/* A plugin's README in Settings → Plugins → Browse (rendered by renderPluginReadme). */
+.amby-plugin-readme {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--color-fg);
+  overflow-wrap: anywhere;
+}
+
+.amby-plugin-readme > :first-child {
+  margin-top: 0;
+}
+
+.amby-plugin-readme :is(h1, h2, h3, h4) {
+  margin: 1.25em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.amby-plugin-readme h1 {
+  font-size: 1.6em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.amby-plugin-readme h2 {
+  font-size: 1.2em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.amby-plugin-readme :is(h3, h4) {
+  font-size: 1.05em;
+}
+
+.amby-plugin-readme :is(p, ul, ol, blockquote, pre, table) {
+  margin: 0 0 0.75em;
+}
+
+.amby-plugin-readme :is(ul, ol) {
+  padding-left: 1.4em;
+}
+
+.amby-plugin-readme ul {
+  list-style: disc;
+}
+
+.amby-plugin-readme ol {
+  list-style: decimal;
+}
+
+.amby-plugin-readme a[data-readme-link] {
+  color: var(--color-accent-fg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.amby-plugin-readme code {
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--color-fg) 8%, transparent);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.85em;
+}
+
+.amby-plugin-readme pre {
+  padding: 0.75em 1em;
+  border-radius: 6px;
+  background: color-mix(in oklch, var(--color-fg) 5%, transparent);
+  overflow-x: auto;
+}
+
+.amby-plugin-readme pre code {
+  padding: 0;
+  background: none;
+}
+
+.amby-plugin-readme blockquote {
+  padding-left: 0.9em;
+  border-left: 3px solid var(--color-line-strong);
+  color: var(--color-fg-muted);
+}
+
+.amby-plugin-readme table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+}
+
+.amby-plugin-readme :is(th, td) {
+  padding: 0.3em 0.6em;
+  border: 1px solid var(--color-line);
+}
+
+.amby-plugin-readme hr {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+}
+
+/* GitHub's rendering: heading wrappers, permalink icons (removed), images, keyboard keys. */
+.amby-plugin-readme .markdown-heading > :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 1.25em;
+}
+
+.amby-plugin-readme .anchor {
+  display: none;
+}
+
+.amby-plugin-readme [data-readme-anchor] {
+  color: var(--color-accent-fg);
+  cursor: pointer;
+}
+
+.amby-plugin-readme img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+
+.amby-plugin-readme img:not([src]) {
+  min-height: 1em;
+}
+
+.amby-plugin-readme img[data-readme-failed] {
+  display: none;
+}
+
+.amby-plugin-readme p[align="center"],
+.amby-plugin-readme div[align="center"] {
+  text-align: center;
+}
+
+.amby-plugin-readme details {
+  margin: 0 0 0.75em;
+}
+
+.amby-plugin-readme summary {
+  cursor: pointer;
+}
+
+.amby-plugin-readme kbd {
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 4px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.85em;
+}
+
+.amby-plugin-readme :is(.pl-k, .pl-smi) {
+  color: var(--color-accent-fg);
+}
+
+.amby-plugin-readme :is(.pl-s, .pl-pds, .pl-sr) {
+  color: var(--color-success);
+}
+
+.amby-plugin-readme :is(.pl-c, .pl-cce) {
+  color: var(--color-fg-muted);
+  font-style: italic;
+}
+
+.amby-plugin-readme :is(.pl-en, .pl-c1, .pl-v, .pl-e) {
+  color: var(--color-warning);
+}

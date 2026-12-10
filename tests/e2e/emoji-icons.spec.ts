@@ -178,7 +178,7 @@ test("emoji search follows the app language and always supports English", async 
     const current = localeResources[from].translation
     const next = localeResources[to].translation
     await page.locator('[data-activity-button="settings"]').click()
-    await page.getByRole("tab", { name: current.settings.tabs.appearance }).click()
+    await page.getByRole("tab", { name: current.settings.tabs.general }).click()
     await page.getByRole("combobox", { name: current.settings.appearance.language }).press("Enter")
     const option = SUPPORTED_LANGUAGES.find(({ code }) => code === to)!
     await page.getByRole("option", { name: option.nativeName, exact: true }).press("Enter")

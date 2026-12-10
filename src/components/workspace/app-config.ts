@@ -419,6 +419,9 @@ export interface AppPreferences {
   systemContextMenu: boolean
   /** Global switch for unsigned third-party community plugins (Obsidian restricted mode). */
   thirdPartyPluginsEnabled: boolean
+  pluginAutoUpdate: boolean
+  /** Safe mode: every plugin stays installed but none runs. */
+  pluginSafeMode: boolean
   pluginDeveloperMode: boolean
   density: Density
   tooltipDelayMs: number
@@ -437,27 +440,11 @@ export interface AppPreferences {
 export const GLASS_STYLES = ["liquid", "frosted", "clear"] as const
 export type GlassStyle = (typeof GLASS_STYLES)[number]
 
-interface GlassEnvironment {
-  native: boolean
-  platform: string
-  userAgent: string
-}
-
-/** Glass is on by default only where the window can really blur what is behind it. */
-export function defaultGlassEffects(
-  env: GlassEnvironment = {
-    native: typeof window !== "undefined" && "__TAURI_INTERNALS__" in window,
-    platform: typeof navigator === "undefined" ? "" : navigator.platform,
-    userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent,
-  },
-): boolean {
-  return env.native && (/Mac/u.test(env.platform) || /Windows/u.test(env.userAgent))
-}
-
 export const DEFAULT_PREFS: AppPreferences = {
   theme: "dark",
   accent: "rose",
-  glassEffects: defaultGlassEffects(),
+  // Glass is opt-in (owner, 2026-12-10): Settings → Appearance → Glass.
+  glassEffects: false,
   glassStyle: "liquid",
   fontScale: "md",
   fontSize: FONT_SIZE.default,
@@ -469,6 +456,8 @@ export const DEFAULT_PREFS: AppPreferences = {
   favoritesPanel: false,
   systemContextMenu: false,
   thirdPartyPluginsEnabled: false,
+  pluginAutoUpdate: false,
+  pluginSafeMode: false,
   pluginDeveloperMode: false,
   density: "comfortable",
   tooltipDelayMs: 1000,
@@ -560,7 +549,7 @@ export function normalizeAppPreferences(
     // Migrate pre-prefs `defaultTheme` if no explicit theme was stored yet.
     theme: isThemeId(migratedTheme) ? migratedTheme : "dark",
     accent: oneOf<AccentId>(d.accent, ACCENTS, DEFAULT_PREFS.accent),
-    glassEffects: typeof d.glassEffects === "boolean" ? d.glassEffects : defaultGlassEffects(),
+    glassEffects: typeof d.glassEffects === "boolean" ? d.glassEffects : false,
     glassStyle: oneOf<GlassStyle>(d.glassStyle, [...GLASS_STYLES], DEFAULT_PREFS.glassStyle),
     fontScale,
     // Settings saved before the percent slider keep the size their three-step value stood for.
@@ -582,6 +571,8 @@ export function normalizeAppPreferences(
     favoritesPanel: typeof d.favoritesPanel === "boolean" ? d.favoritesPanel : false,
     systemContextMenu: typeof d.systemContextMenu === "boolean" ? d.systemContextMenu : false,
     thirdPartyPluginsEnabled: d.thirdPartyPluginsEnabled === true,
+    pluginAutoUpdate: d.pluginAutoUpdate === true,
+    pluginSafeMode: d.pluginSafeMode === true,
     pluginDeveloperMode: d.pluginDeveloperMode === true,
     density: oneOf<Density>(d.density, ["comfortable", "compact"], DEFAULT_PREFS.density),
     tooltipDelayMs,

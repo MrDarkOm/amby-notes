@@ -1005,6 +1005,200 @@ fn plugin_versions_url(repo: &str) -> Result<reqwest::Url, String> {
     .map_err(|e| format!("Invalid plugin versions URL: {e}"))
 }
 
+/// README size cap for the plugin store's details pane.
+const MAX_PLUGIN_README_BYTES: usize = 512 * 1024;
+/// Size cap for one README image (animated GIFs included).
+const MAX_README_IMAGE_BYTES: usize = 8 * 1024 * 1024;
+
+/// What the plugin store shows next to a registry entry. Both parts are best-effort.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginStoreDetails {
+    /// The repository README as GitHub renders and sanitizes it (HTML fragment).
+    pub readme_html: Option<String>,
+    /// `published_at` of the latest GitHub release (RFC 3339).
+    pub updated_at: Option<String>,
+    /// Download size of the latest release in bytes: its `.amby-pkg`, or else
+    /// `manifest.json` + `main.js` + `styles.css`.
+    pub package_size: Option<u32>,
+}
+
+fn plugin_readme_url(repo: &str) -> Result<reqwest::Url, String> {
+    let (owner, name) = validate_github_repo(repo)?;
+    reqwest::Url::parse(&format!(
+        "https://api.github.com/repos/{owner}/{name}/readme"
+    ))
+    .map_err(|e| format!("Invalid plugin README URL: {e}"))
+}
+
+fn plugin_latest_release_url(repo: &str) -> Result<reqwest::Url, String> {
+    let (owner, name) = validate_github_repo(repo)?;
+    reqwest::Url::parse(&format!(
+        "https://api.github.com/repos/{owner}/{name}/releases/latest"
+    ))
+    .map_err(|e| format!("Invalid plugin release URL: {e}"))
+}
+
+fn decode_plugin_readme(bytes: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    Some(text.strip_prefix('\u{feff}').unwrap_or(text).to_string())
+}
+
+fn release_asset_size(asset: &serde_json::Value) -> Option<(&str, u64)> {
+    Some((asset.get("name")?.as_str()?, asset.get("size")?.as_u64()?))
+}
+
+fn parse_release_package_size(bytes: &[u8]) -> Option<u32> {
+    let value: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let assets = value.get("assets")?.as_array()?;
+    let packaged = assets
+        .iter()
+        .filter_map(release_asset_size)
+        .find(|(name, _)| name.ends_with(".amby-pkg"))
+        .map(|(_, size)| size);
+    let size = packaged.unwrap_or_else(|| {
+        assets
+            .iter()
+            .filter_map(release_asset_size)
+            .filter(|(name, _)| matches!(*name, "manifest.json" | "main.js" | "styles.css"))
+            .map(|(_, size)| size)
+            .sum()
+    });
+    u32::try_from(size).ok().filter(|size| *size > 0)
+}
+
+fn parse_release_published_at(bytes: &[u8]) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let date = value.get("published_at")?.as_str()?;
+    let looks_like_date = date.len() <= 40
+        && date.as_bytes().first().is_some_and(u8::is_ascii_digit)
+        && date
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | ':' | '.' | '+'));
+    looks_like_date.then(|| date.to_string())
+}
+
+/// Image hosts a GitHub-rendered README points at. `github.com` only for raw files and
+/// attachments, which redirect to `*.githubusercontent.com`.
+fn validate_readme_image_url(raw: &str) -> Result<reqwest::Url, String> {
+    let url = reqwest::Url::parse(raw).map_err(|_| "InvalidImageUrl".to_string())?;
+    let host = url.host_str().unwrap_or("");
+    let content_host = matches!(
+        host,
+        "camo.githubusercontent.com"
+            | "raw.githubusercontent.com"
+            | "user-images.githubusercontent.com"
+            | "private-user-images.githubusercontent.com"
+            | "avatars.githubusercontent.com"
+    );
+    let path = url.path();
+    let github_file = host == "github.com"
+        && (path.starts_with("/user-attachments/assets/") || path.split('/').nth(3) == Some("raw"));
+    if url.scheme() != "https"
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || !(content_host || github_file)
+    {
+        return Err("InvalidImageUrl".to_string());
+    }
+    Ok(url)
+}
+
+fn readme_image_data_url(content_type: Option<&str>, bytes: &[u8]) -> Option<String> {
+    use base64::Engine as _;
+    let mime = content_type?.split(';').next()?.trim().to_ascii_lowercase();
+    let image = mime.starts_with("image/")
+        && mime.len() <= 40
+        && mime
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '+' | '-' | '.'));
+    image.then(|| {
+        format!(
+            "data:{mime};base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
+        )
+    })
+}
+
+/// Downloads one README image from a GitHub image host and returns it as a `data:` URL, so the
+/// app's CSP stays closed to remote images.
+pub async fn fetch_plugin_readme_image(url: String) -> Result<String, String> {
+    let url = validate_readme_image_url(&url)?;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(METADATA_FETCH_TIMEOUT_SECS))
+        .connect_timeout(std::time::Duration::from_secs(
+            METADATA_CONNECT_TIMEOUT_SECS,
+        ))
+        .redirect(github_https_redirect_policy())
+        .build()
+        .map_err(|_| "ImageUnavailable".to_string())?;
+    let response = client
+        .get(url)
+        .header("User-Agent", "Amby-Notes-Package-Manager")
+        .header("Accept", "image/*")
+        .send()
+        .await
+        .map_err(|_| "ImageUnavailable".to_string())?;
+    if !response.status().is_success()
+        || response
+            .content_length()
+            .is_some_and(|length| length > MAX_README_IMAGE_BYTES as u64)
+    {
+        return Err("ImageUnavailable".to_string());
+    }
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string);
+    let bytes = read_body_limited_with_error(
+        &mut ResponseChunks(response),
+        MAX_README_IMAGE_BYTES,
+        "ImageTooLarge",
+    )
+    .await?;
+    readme_image_data_url(content_type.as_deref(), &bytes)
+        .ok_or_else(|| "ImageUnavailable".to_string())
+}
+
+/// Fetches the README and the latest release date for the store. Fails only when both are
+/// unreachable, so the store can still show what it has.
+pub async fn fetch_plugin_store_details(repo: String) -> Result<PluginStoreDetails, String> {
+    let readme_url = plugin_readme_url(&repo)?;
+    let release_url = plugin_latest_release_url(&repo)?;
+    let (readme, release) = tokio::join!(
+        // GitHub's own rendering: the README looks as it does on github.com, already sanitized.
+        fetch_allowed_bytes_with(
+            readme_url,
+            MAX_PLUGIN_README_BYTES,
+            true,
+            "application/vnd.github.html"
+        ),
+        fetch_allowed_json_bytes_with(release_url, MAX_PLUGIN_META_BYTES, true),
+    );
+    if readme.is_err() && release.is_err() {
+        return Err("PluginDetailsUnavailable".to_string());
+    }
+    Ok(PluginStoreDetails {
+        readme_html: readme
+            .ok()
+            .flatten()
+            .as_deref()
+            .and_then(decode_plugin_readme),
+        updated_at: release
+            .as_ref()
+            .ok()
+            .and_then(Option::as_deref)
+            .and_then(parse_release_published_at),
+        package_size: release
+            .as_ref()
+            .ok()
+            .and_then(Option::as_deref)
+            .and_then(parse_release_package_size),
+    })
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ValidatedReleaseUrl {
     url: reqwest::Url,
@@ -1179,6 +1373,15 @@ async fn fetch_allowed_json_bytes_with(
     limit: usize,
     allow_not_found: bool,
 ) -> Result<Option<Vec<u8>>, String> {
+    fetch_allowed_bytes_with(url, limit, allow_not_found, "application/json").await
+}
+
+async fn fetch_allowed_bytes_with(
+    url: reqwest::Url,
+    limit: usize,
+    allow_not_found: bool,
+    accept: &str,
+) -> Result<Option<Vec<u8>>, String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(METADATA_FETCH_TIMEOUT_SECS))
         .connect_timeout(std::time::Duration::from_secs(
@@ -1191,7 +1394,7 @@ async fn fetch_allowed_json_bytes_with(
     let response = client
         .get(url)
         .header("User-Agent", "Amby-Notes-Package-Manager")
-        .header("Accept", "application/json")
+        .header("Accept", accept)
         .send()
         .await
         .map_err(|e| format!("Network error while fetching plugin metadata: {e}"))?;
@@ -1567,9 +1770,19 @@ pub fn publish_module(
     staging_id: String,
     module_id: String,
     version: String,
+    automatic: bool,
 ) -> Result<PublishModuleResult, String> {
     let _guard = PACKAGE_GATE.lock().map_err(|error| error.to_string())?;
-    publish_module_at(&modules_root(app)?, staging_id, module_id, version)
+    let root = modules_root(app)?;
+    if automatic {
+        validate_module_id(&module_id)?;
+        if !app_data::plugin_pref(&app_data::app_root(app)?, "pluginAutoUpdate")
+            || existing_active_version(&root, &module_id).is_none()
+        {
+            return Err("The automatic update no longer applies".to_string());
+        }
+    }
+    publish_module_at(&root, staging_id, module_id, version)
 }
 
 fn publish_module_at(
@@ -2904,10 +3117,26 @@ async fn download_github_release_asset(
     Ok(Some(text))
 }
 
+fn validate_github_update_target(
+    release_id: &str,
+    expected_id: Option<&str>,
+    automatic: bool,
+) -> Result<(), PluginPackageError> {
+    if expected_id.map_or(automatic, |id| id != release_id) {
+        return Err(PluginPackageError::new(
+            "INVALID_PACKAGE",
+            "The GitHub release is for a different plugin",
+        ));
+    }
+    Ok(())
+}
+
 pub async fn install_community_plugin_from_github(
     app: &tauri::AppHandle,
     repo: String,
     version: String,
+    expected_module_id: Option<String>,
+    automatic: bool,
 ) -> Result<CommunityInstallResult, PluginPackageError> {
     let (owner, name) = validate_github_repo(&repo)
         .map_err(|e| PluginPackageError::new("INVALID_GITHUB_REPO", e))?;
@@ -2953,6 +3182,29 @@ pub async fn install_community_plugin_from_github(
         .lock()
         .map_err(|e| PluginPackageError::new("STAGING_FAILED", e.to_string()))?;
     let root = modules_root(app).map_err(|e| PluginPackageError::new("STAGING_FAILED", e))?;
+    validate_github_update_target(
+        &prepared.manifest.id,
+        expected_module_id.as_deref(),
+        automatic,
+    )?;
+    if automatic {
+        let app_root =
+            app_data::app_root(app).map_err(|e| PluginPackageError::new("STAGING_FAILED", e))?;
+        if !is_third_party_plugins_enabled(&app_root) {
+            return Err(PluginPackageError::new(
+                "THIRD_PARTY_DISABLED",
+                "Third-party plugins are disabled",
+            ));
+        }
+        if !app_data::plugin_pref(&app_root, "pluginAutoUpdate")
+            || existing_active_version(&root, &prepared.manifest.id).is_none()
+        {
+            return Err(PluginPackageError::new(
+                "PUBLISH_FAILED",
+                "The automatic update no longer applies",
+            ));
+        }
+    }
     publish_prepared_package_at(
         &root,
         prepared,
@@ -3100,6 +3352,93 @@ fn read_community_module_at(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn store_details_urls_are_built_only_for_valid_github_repos() {
+        assert_eq!(
+            plugin_readme_url("alice/amby-kanban").unwrap().as_str(),
+            "https://api.github.com/repos/alice/amby-kanban/readme"
+        );
+        assert_eq!(
+            plugin_latest_release_url("alice/amby-kanban")
+                .unwrap()
+                .as_str(),
+            "https://api.github.com/repos/alice/amby-kanban/releases/latest"
+        );
+        assert!(plugin_readme_url("alice/../x").is_err());
+        assert!(plugin_latest_release_url("https://evil.example/x").is_err());
+    }
+
+    #[test]
+    fn readme_images_are_fetched_only_from_github_image_hosts() {
+        for ok in [
+            "https://camo.githubusercontent.com/abc/def",
+            "https://raw.githubusercontent.com/a/b/HEAD/shot.png",
+            "https://user-images.githubusercontent.com/1/x.gif",
+            "https://private-user-images.githubusercontent.com/1/x.png?jwt=t",
+            "https://github.com/a/b/raw/HEAD/shot.png",
+            "https://github.com/user-attachments/assets/0f1e",
+        ] {
+            assert!(validate_readme_image_url(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "http://camo.githubusercontent.com/abc",
+            "https://evil.example/x.png",
+            "https://githubusercontent.com.evil.example/x.png",
+            "https://github.com/a/b/blob/HEAD/x.png",
+            "https://user:pw@raw.githubusercontent.com/a/b/HEAD/x.png",
+            "https://raw.githubusercontent.com:8443/a/b/HEAD/x.png",
+        ] {
+            assert!(validate_readme_image_url(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn readme_images_become_data_urls_only_for_image_types() {
+        assert_eq!(
+            readme_image_data_url(Some("image/png"), b"abc").as_deref(),
+            Some("data:image/png;base64,YWJj")
+        );
+        assert_eq!(
+            readme_image_data_url(Some("image/svg+xml; charset=utf-8"), b"<svg/>").as_deref(),
+            Some("data:image/svg+xml;base64,PHN2Zy8+")
+        );
+        assert_eq!(readme_image_data_url(Some("text/html"), b"<p>"), None);
+        assert_eq!(readme_image_data_url(None, b"abc"), None);
+    }
+
+    #[test]
+    fn store_details_read_the_package_size_from_release_assets() {
+        let packaged = br#"{"assets":[{"name":"notes.txt","size":5},{"name":"amby.creative-0.1.0.amby-pkg","size":120000}]}"#;
+        assert_eq!(parse_release_package_size(packaged), Some(120000));
+        let loose = br#"{"assets":[{"name":"manifest.json","size":300},{"name":"main.js","size":50000},{"name":"styles.css","size":700},{"name":"README.md","size":9}]}"#;
+        assert_eq!(parse_release_package_size(loose), Some(51000));
+        assert_eq!(parse_release_package_size(br#"{"assets":[]}"#), None);
+        assert_eq!(parse_release_package_size(b"nope"), None);
+    }
+
+    #[test]
+    fn store_details_parse_readme_and_release_date_defensively() {
+        assert_eq!(
+            decode_plugin_readme(b"\xEF\xBB\xBF<h1>Title</h1>").as_deref(),
+            Some("<h1>Title</h1>")
+        );
+        assert_eq!(decode_plugin_readme(&[0xff, 0xfe, 0x00]), None);
+        assert_eq!(
+            parse_release_published_at(br#"{"published_at":"2026-12-08T10:00:00Z"}"#).as_deref(),
+            Some("2026-12-08T10:00:00Z")
+        );
+        assert_eq!(
+            parse_release_published_at(br#"{"published_at":null}"#),
+            None
+        );
+        assert_eq!(
+            parse_release_published_at(br#"{"published_at":"<script>"}"#),
+            None
+        );
+        assert_eq!(parse_release_published_at(b"not json"), None);
+    }
+
     use super::*;
 
     struct Fixture(PathBuf);
@@ -4748,6 +5087,18 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(invalid.code, "INVALID_PACKAGE");
+    }
+
+    #[test]
+    fn github_updates_require_the_expected_plugin_id() {
+        assert!(validate_github_update_target("valid.example", None, false).is_ok());
+        assert!(validate_github_update_target("valid.example", None, true).is_err());
+        assert!(
+            validate_github_update_target("valid.example", Some("valid.example"), true).is_ok()
+        );
+        assert!(
+            validate_github_update_target("other.example", Some("valid.example"), false).is_err()
+        );
     }
 
     #[test]

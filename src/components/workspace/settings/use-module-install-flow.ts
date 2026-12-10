@@ -1,46 +1,8 @@
 import * as React from "react"
 import { toCanonicalModuleId } from "@/lib/modules"
-import { installBundledPlugin } from "@/lib/modules/global-registry"
-import { installCatalogModule } from "@/lib/modules/package-manager/catalog-install"
-import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
 import { reportInstallFailure } from "@/lib/modules/package-manager/install-errors"
-import type { ResolvedStorePlugin } from "@/lib/modules/package-manager/types"
+import { installPluginPackage } from "@/lib/modules/package-manager/install-plugin-package"
 import type { ModuleDef } from "../modules"
-
-export type PluginInstallOutcome =
-  { ok: true; installedVersion?: string } | { ok: false; errorText: string }
-
-export interface InstallPluginPackageOptions {
-  resolved?: ResolvedStorePlugin | null
-}
-
-/**
- * Installs or updates a plugin: downloads, verifies, and publishes through the Rust package
- * pipeline in packaged desktop builds, or registers the local source bundle in development.
- */
-export async function installPluginPackage(
-  pluginId: string,
-  options?: InstallPluginPackageOptions,
-): Promise<PluginInstallOutcome> {
-  const canonicalId = toCanonicalModuleId(pluginId)
-  try {
-    if (isPackagedPluginInstall()) {
-      const { result, targetVersion } = options?.resolved?.downloadUrl
-        ? await installCatalogModule(canonicalId, { resolved: options.resolved })
-        : await installCatalogModule(canonicalId)
-      if (!result.success) {
-        return { ok: false, errorText: reportInstallFailure(result.errorCode, result.error) }
-      }
-      return { ok: true, installedVersion: result.installedVersion ?? (targetVersion || undefined) }
-    }
-    if (!(await installBundledPlugin(canonicalId))) {
-      return { ok: false, errorText: reportInstallFailure("CATALOG_ERROR") }
-    }
-    return { ok: true, installedVersion: options?.resolved?.compatibleVersion?.version }
-  } catch (err) {
-    return { ok: false, errorText: reportInstallFailure(err) }
-  }
-}
 
 export interface PresetInstallTarget {
   presetId: string

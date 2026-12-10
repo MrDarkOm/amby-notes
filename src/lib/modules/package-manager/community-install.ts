@@ -22,7 +22,10 @@ function toErrorCode(error: PluginPackageError): InstallErrorCode {
   return error.code as InstallErrorCode
 }
 
-async function recordCommunityInstall(installed: CommunityInstallResult): Promise<void> {
+async function recordCommunityInstall(
+  installed: CommunityInstallResult,
+  automatic = false,
+): Promise<void> {
   const canonicalId = toCanonicalModuleId(installed.moduleId)
   const registry = await loadGlobalModulesRegistry()
   const trust = installed.trust === "official" ? "official" : "community"
@@ -56,7 +59,7 @@ async function recordCommunityInstall(installed: CommunityInstallResult): Promis
   try {
     const { moduleHost } = await import("../host/module-host")
     moduleHost.quarantine.releaseFromQuarantine(canonicalId)
-    await moduleHost.refreshInstalledModule(canonicalId)
+    await moduleHost.refreshInstalledModule(canonicalId, { deferActiveReload: automatic })
   } catch (err) {
     // Reload errors are recorded by ModuleHost itself; the installed files stay published on disk.
     logger.warn("modules.plugin_change_failed", { errorType: errorType(err) })
@@ -118,6 +121,8 @@ export async function installCommunityPluginFile(path: string): Promise<Communit
 export async function installCommunityPluginFromGithub(
   repo: string,
   version: string,
+  expectedModuleId?: string,
+  automatic = false,
 ): Promise<CommunityInstallOutcome> {
   if (!isTauri()) {
     return {
@@ -126,7 +131,12 @@ export async function installCommunityPluginFromGithub(
       detail: "GitHub plugin installation requires the desktop app",
     }
   }
-  const res = await commands.installCommunityPluginFromGithub(repo, version)
+  const res = await commands.installCommunityPluginFromGithub(
+    repo,
+    version,
+    expectedModuleId ?? null,
+    automatic,
+  )
   if (res.status === "error") {
     return {
       ok: false,
@@ -134,6 +144,6 @@ export async function installCommunityPluginFromGithub(
       detail: res.error.detail,
     }
   }
-  await recordCommunityInstall(res.data)
+  await recordCommunityInstall(res.data, automatic)
   return { ok: true, installed: res.data }
 }
