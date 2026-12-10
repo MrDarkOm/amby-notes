@@ -384,7 +384,7 @@ pub fn delete_vault_meta(
 
 /// A write that names the vault generation it was made for is refused when another vault
 /// (or the same one, reopened) is active now, so a late save cannot land in the wrong `.amby/`.
-/// `None` is for a window that does not know the generation (the settings window).
+/// Only callers that allow unbound writes may pass `None`.
 fn refuse_stale_generation(
     current: impl FnOnce() -> Result<u64, String>,
     expected: Option<u64>,
@@ -407,6 +407,9 @@ fn write_vault_meta_under_gate(
     watcher: Option<&crate::watcher::WatcherState>,
 ) -> Result<(), String> {
     refuse_unknown(vault_meta_name_allowed(rel))?;
+    if expected_generation.is_none() && strip_corrupt_backup(rel) != rel {
+        return Err("vaultGenerationConflict".into());
+    }
     let _guard = gate.lock_or_recover();
     refuse_stale_generation(current_generation, expected_generation)?;
     let path = paths::confine_rel(&root()?, rel)?;
@@ -434,8 +437,9 @@ fn delete_vault_meta_under_gate(
     rel: &str,
 ) -> Result<(), String> {
     refuse_unknown(vault_meta_name_allowed(rel))?;
+    let expected_generation = expected_generation.ok_or("vaultGenerationConflict")?;
     let _guard = gate.lock_or_recover();
-    refuse_stale_generation(current_generation, expected_generation)?;
+    refuse_stale_generation(current_generation, Some(expected_generation))?;
     let path = paths::confine_rel(&root()?, rel)?;
     match fs::remove_file(&path) {
         Ok(()) => Ok(()),
@@ -696,50 +700,72 @@ mod tests {
             fs::read_to_string(root.join("workspace.json")).unwrap(),
             "{}"
         );
-        delete_vault_meta_under_gate(&gate, || Ok(root.clone()), || Ok(1), None, "workspace.json")
-            .unwrap();
+        delete_vault_meta_under_gate(
+            &gate,
+            || Ok(root.clone()),
+            || Ok(1),
+            Some(1),
+            "workspace.json",
+        )
+        .unwrap();
         assert!(!root.join("workspace.json").exists());
         let _ = fs::remove_dir_all(root);
     }
 
     #[test]
-    fn a_vault_meta_write_for_another_generation_is_refused_and_writes_nothing() {
+    fn vault_meta_backups_and_deletes_require_the_current_generation() {
         let root = temp_test_dir("meta-generation");
         let gate = Mutex::new(());
         fs::write(root.join("session.json"), "old").unwrap();
-        let err = write_vault_meta_under_gate(
-            &gate,
-            || Ok(root.clone()),
-            || Ok(7),
-            Some(6),
-            "workspace.json",
-            "{}",
-            None,
-        )
-        .unwrap_err();
-        assert_eq!(err, "vaultGenerationConflict");
-        assert!(!root.join("workspace.json").exists());
-        let err = delete_vault_meta_under_gate(
-            &gate,
-            || Ok(root.clone()),
-            || Ok(7),
-            Some(6),
-            "session.json",
-        )
-        .unwrap_err();
-        assert_eq!(err, "vaultGenerationConflict");
-        assert!(root.join("session.json").exists());
+        let backup = "session.json.corrupt-42.json";
+        let raw = "\u{feff}{\r\n";
+        for generation in [Some(6), None] {
+            let err = write_vault_meta_under_gate(
+                &gate,
+                || Ok(root.clone()),
+                || Ok(7),
+                generation,
+                backup,
+                raw,
+                None,
+            )
+            .unwrap_err();
+            assert_eq!(err, "vaultGenerationConflict");
+            assert!(!root.join(backup).exists());
+            let err = delete_vault_meta_under_gate(
+                &gate,
+                || Ok(root.clone()),
+                || Ok(7),
+                generation,
+                "session.json",
+            )
+            .unwrap_err();
+            assert_eq!(err, "vaultGenerationConflict");
+            assert_eq!(
+                fs::read_to_string(root.join("session.json")).unwrap(),
+                "old"
+            );
+        }
         write_vault_meta_under_gate(
             &gate,
             || Ok(root.clone()),
             || Ok(7),
             Some(7),
-            "workspace.json",
-            "{}",
+            backup,
+            raw,
             None,
         )
         .unwrap();
-        assert!(root.join("workspace.json").exists());
+        assert_eq!(fs::read(root.join(backup)).unwrap(), raw.as_bytes());
+        delete_vault_meta_under_gate(
+            &gate,
+            || Ok(root.clone()),
+            || Ok(7),
+            Some(7),
+            "session.json",
+        )
+        .unwrap();
+        assert!(!root.join("session.json").exists());
         let _ = fs::remove_dir_all(root);
     }
 
@@ -772,7 +798,7 @@ mod tests {
                     &gate,
                     || Ok(root.clone()),
                     || Ok(1),
-                    None,
+                    Some(1),
                     "session.json",
                 )
             })

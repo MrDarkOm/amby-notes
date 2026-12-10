@@ -1878,7 +1878,7 @@ export class WebAdapterCore implements StoragePort {
     withWebStorage(() => metadataStorage.writeVault(rel, contents))
   }
 
-  async deleteVaultMeta(rel: string): Promise<void> {
+  async deleteVaultMeta(rel: string, _expectedGeneration: number): Promise<void> {
     withWebStorage(() => metadataStorage.deleteVault(rel))
   }
 

@@ -1287,8 +1287,8 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.writeVaultMeta(rel, contents, expectedGeneration ?? null))
   }
 
-  async deleteVaultMeta(rel: string): Promise<void> {
-    await unwrapCommand(commands.deleteVaultMeta(rel, null))
+  async deleteVaultMeta(rel: string, expectedGeneration: number): Promise<void> {
+    await unwrapCommand(commands.deleteVaultMeta(rel, expectedGeneration))
   }
 
   async storeAiCredential(credentialId: string, secret: string): Promise<void> {

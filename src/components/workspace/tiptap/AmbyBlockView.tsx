@@ -113,7 +113,8 @@ function LegacyAmbyBlockView({ node, editor }: NodeViewProps) {
       setData(DEFAULT_DATA)
       return
     }
-    loadVaultJSON<Partial<DbData>>(blockPath(blockId), {}).then((d) => {
+    const generation = useVaultStore.getState().backendGeneration
+    loadVaultJSON<Partial<DbData>>(blockPath(blockId), {}, generation).then((d) => {
       if (!cancelled) setData(normalize(d))
     })
     return () => {

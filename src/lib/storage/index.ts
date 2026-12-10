@@ -882,8 +882,11 @@ export const loadGlobalJSON = <T>(file: string, fallback: T): Promise<T> =>
   settingsRepository.loadGlobalJSON<T>(file, fallback)
 export const saveGlobalJSON = (file: string, data: unknown): Promise<void> =>
   settingsRepository.saveGlobalJSON(file, data)
-export const loadVaultJSON = <T>(rel: string, fallback: T): Promise<T> =>
-  settingsRepository.loadVaultJSON<T>(rel, fallback)
+export const loadVaultJSON = <T>(
+  rel: string,
+  fallback: T,
+  expectedGeneration: number | null,
+): Promise<T> => settingsRepository.loadVaultJSON<T>(rel, fallback, expectedGeneration)
 export const saveVaultJSON = (
   rel: string,
   data: unknown,
