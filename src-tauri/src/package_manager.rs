@@ -1567,9 +1567,19 @@ pub fn publish_module(
     staging_id: String,
     module_id: String,
     version: String,
+    automatic: bool,
 ) -> Result<PublishModuleResult, String> {
     let _guard = PACKAGE_GATE.lock().map_err(|error| error.to_string())?;
-    publish_module_at(&modules_root(app)?, staging_id, module_id, version)
+    let root = modules_root(app)?;
+    if automatic {
+        validate_module_id(&module_id)?;
+        if !app_data::plugin_pref(&app_data::app_root(app)?, "pluginAutoUpdate")
+            || existing_active_version(&root, &module_id).is_none()
+        {
+            return Err("The automatic update no longer applies".to_string());
+        }
+    }
+    publish_module_at(&root, staging_id, module_id, version)
 }
 
 fn publish_module_at(
@@ -2904,10 +2914,26 @@ async fn download_github_release_asset(
     Ok(Some(text))
 }
 
+fn validate_github_update_target(
+    release_id: &str,
+    expected_id: Option<&str>,
+    automatic: bool,
+) -> Result<(), PluginPackageError> {
+    if expected_id.map_or(automatic, |id| id != release_id) {
+        return Err(PluginPackageError::new(
+            "INVALID_PACKAGE",
+            "The GitHub release is for a different plugin",
+        ));
+    }
+    Ok(())
+}
+
 pub async fn install_community_plugin_from_github(
     app: &tauri::AppHandle,
     repo: String,
     version: String,
+    expected_module_id: Option<String>,
+    automatic: bool,
 ) -> Result<CommunityInstallResult, PluginPackageError> {
     let (owner, name) = validate_github_repo(&repo)
         .map_err(|e| PluginPackageError::new("INVALID_GITHUB_REPO", e))?;
@@ -2953,6 +2979,29 @@ pub async fn install_community_plugin_from_github(
         .lock()
         .map_err(|e| PluginPackageError::new("STAGING_FAILED", e.to_string()))?;
     let root = modules_root(app).map_err(|e| PluginPackageError::new("STAGING_FAILED", e))?;
+    validate_github_update_target(
+        &prepared.manifest.id,
+        expected_module_id.as_deref(),
+        automatic,
+    )?;
+    if automatic {
+        let app_root =
+            app_data::app_root(app).map_err(|e| PluginPackageError::new("STAGING_FAILED", e))?;
+        if !is_third_party_plugins_enabled(&app_root) {
+            return Err(PluginPackageError::new(
+                "THIRD_PARTY_DISABLED",
+                "Third-party plugins are disabled",
+            ));
+        }
+        if !app_data::plugin_pref(&app_root, "pluginAutoUpdate")
+            || existing_active_version(&root, &prepared.manifest.id).is_none()
+        {
+            return Err(PluginPackageError::new(
+                "PUBLISH_FAILED",
+                "The automatic update no longer applies",
+            ));
+        }
+    }
     publish_prepared_package_at(
         &root,
         prepared,
@@ -4748,6 +4797,18 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(invalid.code, "INVALID_PACKAGE");
+    }
+
+    #[test]
+    fn github_updates_require_the_expected_plugin_id() {
+        assert!(validate_github_update_target("valid.example", None, false).is_ok());
+        assert!(validate_github_update_target("valid.example", None, true).is_err());
+        assert!(
+            validate_github_update_target("valid.example", Some("valid.example"), true).is_ok()
+        );
+        assert!(
+            validate_github_update_target("other.example", Some("valid.example"), false).is_err()
+        );
     }
 
     #[test]

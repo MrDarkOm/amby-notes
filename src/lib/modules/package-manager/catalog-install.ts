@@ -15,6 +15,7 @@ import { validateApiCompatibility } from "./validator"
 export interface InstallCatalogModuleOptions
   extends RefreshPluginRegistryOptions, ResolvePluginOptions {
   appVersion?: string
+  automatic?: boolean
   /** Optional pre-resolved store entry to avoid redundant metadata fetches. */
   resolved?: ResolvedStorePlugin | null
 }
@@ -91,6 +92,6 @@ export async function installCatalogModule(
     }
   }
 
-  const result = await installFromRemoteUrl(downloadUrl, appVersion)
+  const result = await installFromRemoteUrl(downloadUrl, appVersion, options?.automatic)
   return { result, targetVersion }
 }

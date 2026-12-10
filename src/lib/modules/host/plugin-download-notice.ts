@@ -4,7 +4,7 @@ import {
   useAppNoticesStore,
   type AppNotice,
 } from "@/components/workspace/notices/use-app-notices-store"
-import { installPluginPackage } from "@/components/workspace/settings/use-module-install-flow"
+import { installPluginPackage } from "@/lib/modules/package-manager/install-plugin-package"
 import i18n from "@/lib/i18n"
 import { logger } from "@/lib/logger"
 import { isPackagedPluginInstall } from "../package-manager/controls"

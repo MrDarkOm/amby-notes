@@ -58,17 +58,25 @@ export function ModuleMessage({ title, description }: { title: string; descripti
 export function ModuleSettingsLayout({
   controls,
   list,
+  footer,
   details,
 }: {
   controls: ReactNode
   list: ReactNode
+  footer?: ReactNode
   details: ReactNode
 }) {
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[220px_minmax(0,1fr)]">
-      <aside className="overflow-y-auto border-b border-line p-2 lg:border-b-0 lg:border-r">
+      <aside
+        className={cn(
+          "border-b border-line p-2 lg:border-b-0 lg:border-r",
+          footer ? "flex min-h-0 flex-col overflow-y-auto" : "overflow-y-auto",
+        )}
+      >
         {controls}
-        {list}
+        {footer ? <div className="min-h-12 flex-1 overflow-y-auto">{list}</div> : list}
+        {footer}
       </aside>
       <section className="flex min-h-0 min-w-0 flex-col">
         <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">

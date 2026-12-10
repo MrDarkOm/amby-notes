@@ -928,18 +928,23 @@ export class ModuleHost {
     return result
   }
 
+  isDevelopmentPlugin(id: string): boolean {
+    return this.developmentPlugins.has(toCanonicalModuleId(id))
+  }
+
   refreshInstalledModule(
     moduleId: string,
-    options: { preload?: boolean; disposeInactive?: boolean } = {},
+    options: { preload?: boolean; disposeInactive?: boolean; deferActiveReload?: boolean } = {},
   ): Promise<void> {
     return this.enqueueSync(async () => {
       const id = toCanonicalModuleId(moduleId)
       if (this.developmentPlugins.has(id)) return
       if (this.activeModules.has(id)) {
+        if (options.deferActiveReload) return
         await this.disposeModule(id)
         await this.activateModule(id, this.currentVault)
       } else {
-        if (options.disposeInactive) await this.disposeModule(id)
+        if (options.disposeInactive || options.deferActiveReload) await this.disposeModule(id)
         if (options.preload) await this.loadModuleDefinition(id)
       }
     })

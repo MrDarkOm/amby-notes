@@ -189,9 +189,11 @@ modules.catalog_cache_write_failed
 modules.development_plugin_connect_failed
 modules.development_plugins_sync_failed
 modules.install_failed
+modules.plugin_auto_update_failed
 modules.plugin_change_failed
 modules.plugin_download_notice_failed
 modules.plugin_metadata_fetch_failed
+modules.plugin_update_check_failed
 modules.registry_cache_read_failed
 modules.registry_cache_write_failed
 modules.registry_fetch_failed

@@ -38,7 +38,15 @@ The official signing trust anchor (`OFFICIAL_ED25519_*` in `validator.ts` and `p
 
 Official allow-listed packages (`TRUSTED_OFFICIAL_RENDERER_MODULES`, currently `amby.creative`) load via `read_verified_official_module` + `evaluateTrustedOfficialPackageExecution` (Ed25519 signature over `canonicalManifestBytes` including optional `style` and `tokens`, SHA-256 checksums, `kind === "official"`, `PLUGIN_API_VERSION = 1`, app-version range). Community plugins follow the Obsidian trust model: Settings → Plugins → **Add your own plugin** accepts `.zip` (`manifest.json` + `main.js` + optional `styles.css`), GitHub `<owner>/<name>` / URL (`releases/download/<version>/{manifest.json,main.js,styles.css}`), or `.amby-pkg`, after explicit warning confirmation. Built-in IDs and `amby.` are refused (`RESERVED_ID`); missing `apiVersion` is refused (`NOT_FOR_AMBY`). Community packages publish atomically with `trust: "community"`, `source`, and local SHA-256 checksums; `read_community_module` + `evaluateCommunityPluginExecution` load them via revoked `blob:` URL and `SHARED_MODULES` only when `prefs.thirdPartyPluginsEnabled` (default off) is on in both Rust and TS. Switching it off deactivates and disposes all community plugins without uninstalling. Plugin `styles.css` (official + community) is injected as `<style data-amby-module-style="<id>">` on activation and removed on deactivation/removal.
 
-Rust fetches `plugins.json` (runtime) and `community-plugins.json` (runtime) over HTTPS from allow-listed hosts. The fetchers keep app-data caches `plugin-registry-cache.json` (runtime) and `plugin-community-registry-cache.json` (runtime). Official entries fall back to the bundled catalog if metadata is incomplete. A missing community registry is empty. Community entries require `kind: "community"` and exclude reserved IDs and official duplicates. The **Community** tab uses `installCommunityPluginFromGithub` and the install confirmation.
+Rust fetches `plugins.json` (runtime) and `community-plugins.json` (runtime) over HTTPS from allow-listed hosts. The fetchers keep app-data caches `plugin-registry-cache.json` (runtime) and `plugin-community-registry-cache.json` (runtime). Official entries fall back to the bundled catalog if metadata is incomplete. A missing community registry is empty. Community entries require `kind: "community"` and exclude reserved IDs and official duplicates. Browse combines official and community entries. Community installs use `installCommunityPluginFromGithub` and the install confirmation.
+
+[Plugin updates](package-manager/plugin-updates.ts) share the verified package path across Browse,
+plugin details and [startup](package-manager/plugin-auto-updates.ts). Workspace preset hydration
+schedules one idle check per desktop launch when `prefs.pluginAutoUpdate` is enabled. Safe mode
+and development sources are excluded, and community updates require the global switch. An active
+plugin can implement `prepareDeactivate` to account for pending work before an automatic update.
+The background install leaves a running instance loaded so work started during the download
+is preserved. A fresh launch loads the published version.
 
 [Packaged developer mode](host/development-plugins.ts) loads picker-approved folders and reloads them via the community host. [SDK build CLI](../../../packages/plugin-api/cli.mjs).
 

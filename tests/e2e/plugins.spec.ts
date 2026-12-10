@@ -38,8 +38,23 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   await plugins.click()
   await expect(page.getByText(settings.plugins.empty)).toBeVisible()
 
+  const thirdPartySwitch = page.getByRole("switch", { name: settings.plugins.thirdPartySwitch })
+  await expect(thirdPartySwitch).toHaveAccessibleDescription(settings.plugins.thirdPartySwitchHint)
+  await expect(page.getByRole("switch", { name: settings.plugins.autoUpdate })).not.toBeChecked()
+  await page.getByRole("button", { name: settings.plugins.checkUpdates }).click()
+  await expect(
+    page.getByRole("status").filter({ hasText: settings.plugins.upToDate }),
+  ).toBeVisible()
+
   await storeButton.click()
   await expect(store.getByText(workshop)).toBeVisible()
+  await expect(store.getByText(settings.plugins.officialBadge, { exact: true })).toBeVisible()
+  await store.getByRole("checkbox", { name: settings.plugins.officialOnly }).check()
+  const search = store.getByRole("searchbox", { name: settings.plugins.search })
+  await search.fill("missing-plugin")
+  await expect(store.getByText(settings.plugins.noSearchResults)).toBeVisible()
+  await search.fill(workshop)
+
   await store.getByRole("button", { name: settings.plugins.install, exact: true }).click()
   await expect(store.getByRole("button", { name: settings.plugins.installed })).toBeDisabled()
   await page.keyboard.press("Escape")

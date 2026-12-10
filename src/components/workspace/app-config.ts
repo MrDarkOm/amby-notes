@@ -419,6 +419,7 @@ export interface AppPreferences {
   systemContextMenu: boolean
   /** Global switch for unsigned third-party community plugins (Obsidian restricted mode). */
   thirdPartyPluginsEnabled: boolean
+  pluginAutoUpdate: boolean
   pluginDeveloperMode: boolean
   density: Density
   tooltipDelayMs: number
@@ -453,6 +454,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   favoritesPanel: false,
   systemContextMenu: false,
   thirdPartyPluginsEnabled: false,
+  pluginAutoUpdate: false,
   pluginDeveloperMode: false,
   density: "comfortable",
   tooltipDelayMs: 1000,
@@ -566,6 +568,7 @@ export function normalizeAppPreferences(
     favoritesPanel: typeof d.favoritesPanel === "boolean" ? d.favoritesPanel : false,
     systemContextMenu: typeof d.systemContextMenu === "boolean" ? d.systemContextMenu : false,
     thirdPartyPluginsEnabled: d.thirdPartyPluginsEnabled === true,
+    pluginAutoUpdate: d.pluginAutoUpdate === true,
     pluginDeveloperMode: d.pluginDeveloperMode === true,
     density: oneOf<Density>(d.density, ["comfortable", "compact"], DEFAULT_PREFS.density),
     tooltipDelayMs,

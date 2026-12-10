@@ -266,6 +266,8 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
       expect(mocks.installCommunityPluginFromGithub).toHaveBeenCalledWith(
         "alice/notes-plugin",
         "1.2.0",
+        "alice.notes",
+        false,
       ),
     )
     expect(await screen.findByText(/Alice · v1\.2\.0/)).toBeTruthy()
@@ -287,16 +289,12 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     expect(await dialog.findByText(installFailureText("NOT_FOR_AMBY"))).toBeTruthy()
   })
 
-  it("shows empty state with submission README link in the Plugin Store Community tab", async () => {
+  it("shows empty state with submission README link when Browse has no community plugins", async () => {
     renderPlugins()
     await screen.findByText("No plugins installed.")
 
-    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
-    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
-    const communityTab = store.getByRole("tab", { name: "Community" })
-    fireEvent.mouseDown(communityTab)
-    fireEvent.click(communityTab)
-
+    fireEvent.click(screen.getByRole("button", { name: "Browse" }))
+    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
     expect(await store.findByText("No community plugins yet")).toBeTruthy()
     fireEvent.click(store.getByRole("button", { name: "How to submit a plugin" }))
     expect(mocks.openWebAddress).toHaveBeenCalledWith(PLUGIN_REGISTRY_README_URL)
@@ -361,15 +359,20 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     const onToggle = renderPlugins()
     await screen.findByText("No plugins installed.")
 
-    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
-    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
-    const communityTab = store.getByRole("tab", { name: "Community" })
-    fireEvent.mouseDown(communityTab)
-    fireEvent.click(communityTab)
-
+    fireEvent.click(screen.getByRole("button", { name: "Browse" }))
+    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
     expect(await store.findByText("Kanban Board")).toBeTruthy()
     expect(store.getByText("Third-party")).toBeTruthy()
     expect(store.getByText(/Alice · v1\.1\.0/)).toBeTruthy()
+    expect(store.getByText("Official", { exact: true })).toBeTruthy()
+    fireEvent.click(store.getByRole("checkbox", { name: "Official only" }))
+    expect(store.queryByText("Kanban Board")).toBeNull()
+    fireEvent.click(store.getByRole("checkbox", { name: "Official only" }))
+    fireEvent.change(store.getByRole("searchbox", { name: "Search plugins" }), {
+      target: { value: "kanban" },
+    })
+    expect(store.getByText("Kanban Board")).toBeTruthy()
+    expect(store.queryByText("Official", { exact: true })).toBeNull()
 
     // Repo link opens GitHub repo URL
     fireEvent.click(store.getByRole("button", { name: "alice/amby-kanban" }))
@@ -477,12 +480,8 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     renderPlugins(["alice.kanban"])
     await screen.findByText("Third-party plugins are off")
 
-    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
-    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
-    const communityTab = store.getByRole("tab", { name: "Community" })
-    fireEvent.mouseDown(communityTab)
-    fireEvent.click(communityTab)
-
+    fireEvent.click(screen.getByRole("button", { name: "Browse" }))
+    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
     const updateBtn = await store.findByRole("button", { name: "Update" })
     fireEvent.click(updateBtn)
 
@@ -490,6 +489,8 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
       expect(mocks.installCommunityPluginFromGithub).toHaveBeenCalledWith(
         "alice/amby-kanban",
         "1.2.0",
+        "alice.kanban",
+        false,
       ),
     )
     expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)

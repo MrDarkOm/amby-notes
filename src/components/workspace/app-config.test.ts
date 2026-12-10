@@ -1089,3 +1089,10 @@ describe("glass effects preference", () => {
     expect(normalizeAppPreferences({ glassStyle: 3 }).glassStyle).toBe("liquid")
   })
 })
+
+it("defaults automatic plugin updates off and accepts only a boolean true", () => {
+  expect(DEFAULT_PREFS.pluginAutoUpdate).toBe(false)
+  expect(normalizeAppPreferences({}).pluginAutoUpdate).toBe(false)
+  expect(normalizeAppPreferences({ pluginAutoUpdate: "true" }).pluginAutoUpdate).toBe(false)
+  expect(normalizeAppPreferences({ pluginAutoUpdate: true }).pluginAutoUpdate).toBe(true)
+})

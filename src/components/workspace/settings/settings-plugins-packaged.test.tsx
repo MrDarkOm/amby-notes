@@ -114,8 +114,8 @@ describe("Plugins settings in packaged desktop builds", () => {
     const change = renderTab()
     await screen.findByText("No plugins installed.")
 
-    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
-    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
+    fireEvent.click(screen.getByRole("button", { name: "Browse" }))
+    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
     fireEvent.click(store.getByRole("button", { name: "Install" }))
 
     expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
@@ -139,8 +139,8 @@ describe("Plugins settings in packaged desktop builds", () => {
     const change = renderTab()
     await screen.findByText("No plugins installed.")
 
-    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
-    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
+    fireEvent.click(screen.getByRole("button", { name: "Browse" }))
+    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
     fireEvent.click(store.getByRole("button", { name: "Install" }))
 
     expect(
@@ -230,7 +230,7 @@ describe("Plugins settings in packaged desktop builds", () => {
     expect(change).toHaveBeenCalledWith("creative", true)
   })
 
-  it("shows Update in the Plugin Store when a newer compatible version exists and updates atomically", async () => {
+  it("shows Update in the Browse when a newer compatible version exists and updates atomically", async () => {
     mocks.loadGlobalModulesRegistry.mockResolvedValue({
       installed: {
         "amby.creative": {
@@ -281,8 +281,12 @@ describe("Plugins settings in packaged desktop builds", () => {
     const change = renderTab(["creative"])
     await screen.findByRole("switch", { name: "Creative Studio" })
 
-    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
-    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
+    expect(await screen.findByRole("button", { name: "Update" })).toBeTruthy()
+    expect(screen.getByText("Update available: v0.1.10")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Check for updates" }))
+    expect(await screen.findByText("1 update available")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Browse" }))
+    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
     expect(store.getByText(/Amby · v0\.1\.10/)).toBeTruthy()
 
     const updateBtn = await store.findByRole("button", { name: "Update" })
@@ -348,8 +352,8 @@ describe("Plugins settings in packaged desktop builds", () => {
     renderTab(["creative"])
     await screen.findByRole("switch", { name: "Creative Studio" })
 
-    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
-    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
+    fireEvent.click(screen.getByRole("button", { name: "Browse" }))
+    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
     fireEvent.click(await store.findByRole("button", { name: "Update" }))
 
     expect(await store.findByText(installFailureText("PUBLISH_FAILED"))).toBeTruthy()
@@ -375,8 +379,8 @@ describe("Plugins settings in packaged desktop builds", () => {
     renderTab(["creative"])
     await screen.findByRole("switch", { name: "Creative Studio" })
 
-    fireEvent.click(screen.getByRole("button", { name: "Plugin Store" }))
-    const store = within(await screen.findByRole("dialog", { name: "Plugin Store" }))
+    fireEvent.click(screen.getByRole("button", { name: "Browse" }))
+    const store = within(await screen.findByRole("dialog", { name: "Browse" }))
     expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
     expect(useAppNoticesStore.getState().notices).toEqual([])
   })
