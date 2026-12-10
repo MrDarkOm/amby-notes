@@ -90,7 +90,7 @@ export function PluginStoreBrowser({
           <div
             role="group"
             aria-label={t("settings.plugins.filterLabel")}
-            className="grid h-8 grid-cols-2 items-center rounded-md bg-surface-sunken p-0.5"
+            className="grid h-8 grid-cols-2 items-center rounded-md bg-fg/5 p-0.5"
           >
             {([false, true] as const).map((official) => (
               <Button
@@ -101,7 +101,7 @@ export function PluginStoreBrowser({
                 aria-pressed={officialOnly === official}
                 className={cn(
                   "h-full rounded-[5px] px-2.5 text-xs text-fg-muted hover:text-fg",
-                  officialOnly === official && "bg-surface-raised text-fg shadow-1",
+                  officialOnly === official && "bg-fg/10 text-fg",
                 )}
                 onClick={() => setOfficialOnly(official)}
               >
@@ -128,8 +128,8 @@ export function PluginStoreBrowser({
                     size={null}
                     aria-current={item.id === selected?.id ? "true" : undefined}
                     className={cn(
-                      "block h-auto w-full whitespace-normal rounded-lg border border-line/70 px-3 py-2.5 text-left font-normal hover:bg-surface-hover",
-                      item.id === selected?.id && "border-line bg-surface-raised shadow-1",
+                      "block h-auto w-full whitespace-normal rounded-lg border border-transparent px-3 py-2.5 text-left font-normal hover:bg-fg/[0.04]",
+                      item.id === selected?.id && "border-line bg-fg/[0.06]",
                     )}
                     onClick={() => setSelectedId(item.id)}
                   >
@@ -273,7 +273,7 @@ function PluginStoreDetailsPane({
   return (
     <div className="space-y-5 px-6 py-5">
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-fg-muted">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-fg/5 text-fg-muted">
           {item.iconId ? (
             <ModuleSettingsIcon id={item.iconId} className="size-5" />
           ) : (
@@ -283,7 +283,7 @@ function PluginStoreDetailsPane({
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold text-fg">{item.name}</h3>
-            <Badge className="rounded px-1.5 text-3xs">
+            <Badge className="rounded bg-fg/10 px-1.5 text-3xs">
               {t(
                 item.community
                   ? "settings.plugins.thirdPartyBadge"
