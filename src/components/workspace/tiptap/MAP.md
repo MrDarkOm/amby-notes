@@ -39,6 +39,7 @@ Block-link IDs: [block-anchors.ts](block-anchors.ts).
 Drag: [placement](image-placement.ts), [feedback](image-drag-feedback.ts), [shared geometry](block-drop-geometry.ts). Selection: [selection-highlight.ts](selection-highlight.ts).
 
 "Database view" opens the block picker. Insertion removes the slash text.
+Date inserts the local ISO date. The [highlight mark](marks/amby-highlight.ts) renders in Live Preview and Read.
 
 Top-level blocks and list items retain their source while unchanged. `docToMarkdown` checks
 the result before reusing kept bytes, including after movement. Live admission also checks

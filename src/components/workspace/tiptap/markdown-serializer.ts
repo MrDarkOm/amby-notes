@@ -24,6 +24,7 @@ type EscapeState = {
   /** `out.length` right after a heading marker or a hard break was written. */
   headingStartAt?: number
   lineStartAt?: number
+  escapeSingleEquals?: boolean
 }
 
 function ambyEsc(this: EscapeState | void, str: string, startOfLine?: boolean): string {
@@ -61,6 +62,13 @@ function ambyEsc(this: EscapeState | void, str: string, startOfLine?: boolean): 
     .replace(/<(?=[A-Za-z/!?])/g, "\\<")
     // `[^1]` is a footnote reference and `^[text]` an inline note: typed as text, not as one.
     .replace(/\[(?=\^)|(?<=\^)\[/g, "\\[")
+    // Keep literal equals distinct from highlight delimiters, including where a
+    // literal equals touches a mark boundary in the editor.
+    .replace(/\[\[[^\]\r\n]+\]\]|=+/g, (run) =>
+      run[0] === "=" && (state?.escapeSingleEquals || run.length === 2)
+        ? run.replace(/=/g, "\\=")
+        : run,
+    )
   if (startOfLine || afterHeadingMarker) {
     const lead = /^[^\S\r\n]/u.exec(str)?.[0]
     if (lead) return referenceFor(lead) + str.slice(lead.length)
@@ -263,13 +271,18 @@ const nodeSerializers: Record<
     state.renderInline(node)
     state.closeBlock(node)
   },
-  text(state, node) {
+  text(state, node, parent, index) {
     const text = node.text ?? ""
-    if (!text.includes("$")) {
-      state.text(text)
-      return
+    const escapeState = state as unknown as EscapeState
+    if (text.includes("=")) {
+      const highlight = editorSchema.marks.highlight
+      escapeState.escapeSingleEquals = [index - 1, index, index + 1].some((at) =>
+        highlight.isInSet(parent.maybeChild(at)?.marks ?? []),
+      )
     }
-    writeTextKeepingMath(state, text)
+    if (text.includes("$")) writeTextKeepingMath(state, text)
+    else state.text(text)
+    escapeState.escapeSingleEquals = false
   },
   heading(state, node) {
     state.write(state.repeat("#", node.attrs.level) + " ")
@@ -507,6 +520,7 @@ const nodeSerializers: Record<
 }
 
 const markSerializers: Record<string, MarkSerializerSpec> = {
+  highlight: { open: "==", close: "==", mixable: true, expelEnclosingWhitespace: true },
   bold: {
     open: (_state, mark) => mark.attrs.markdownMarkup || "**",
     close: (_state, mark) => mark.attrs.markdownMarkup || "**",
@@ -604,7 +618,7 @@ function buildStyledHtml(text: string, marks: readonly PMNode["marks"][number][]
   return inner
 }
 
-const NESTABLE_MARKS = new Set(["bold", "italic", "strike"])
+const NESTABLE_MARKS = new Set(["highlight", "bold", "italic", "strike"])
 
 // Markdown emphasis nests: the mark opened first is closed last. A document only says
 // which marks a piece of text has, in a fixed order (bold before italic), so
@@ -653,9 +667,11 @@ export function transformForSerialization(node: PMNode): PMNode {
       (mark) => mark.type.name === "ambyTextStyle" || mark.type.name === "ambyUnderline",
     )
     if (!hasStyle) return node
-    return editorSchema.nodes.ambyHtml.create({
-      value: buildStyledHtml(node.text ?? "", node.marks),
-    })
+    return editorSchema.nodes.ambyHtml.create(
+      { value: buildStyledHtml(node.text ?? "", node.marks) },
+      null,
+      node.marks.filter((mark) => mark.type.name === "highlight"),
+    )
   }
   if (node.childCount === 0) return node
   const children: PMNode[] = []

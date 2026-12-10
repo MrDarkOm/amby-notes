@@ -2928,6 +2928,7 @@ export const en = {
     fit: "Fit to window",
   },
   editorToolbar: {
+    highlight: "Highlight ({{shortcut}})",
     bold: "Bold",
     italic: "Italic",
     underline: "Underline",
@@ -3390,6 +3391,7 @@ export const en = {
     code: { title: "Code block", hint: "``` code" },
     math: { title: "Formula", hint: "$$ TeX" },
     callout: { title: "Callout", hint: "> [!NOTE]" },
+    date: { title: "Date", hint: "Today · YYYY-MM-DD" },
     footnote: { title: "Footnote", hint: "[^1]" },
     database: { title: "Simple table", hint: "No database" },
     "database-view": { title: "Database view", hint: "Link any database" },

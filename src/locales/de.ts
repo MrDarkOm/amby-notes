@@ -3045,6 +3045,7 @@ export const de = {
     fit: "An Fenster anpassen",
   },
   editorToolbar: {
+    highlight: "Hervorheben ({{shortcut}})",
     bold: "Fett",
     italic: "Kursiv",
     underline: "Unterstrichen",
@@ -3556,6 +3557,7 @@ export const de = {
       title: "Hinweisblock",
       hint: "> [!NOTE]",
     },
+    date: { title: "Datum", hint: "Heute · JJJJ-MM-TT" },
     footnote: {
       title: "Fußnote",
       hint: "[^1]",

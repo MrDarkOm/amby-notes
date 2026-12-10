@@ -2988,6 +2988,7 @@ export const uk = {
     fit: "Вмістити у вікно",
   },
   editorToolbar: {
+    highlight: "Виділення маркером ({{shortcut}})",
     bold: "Жирний",
     italic: "Курсив",
     underline: "Підкреслений",
@@ -3498,6 +3499,7 @@ export const uk = {
       title: "Виноска",
       hint: "> [!NOTE]",
     },
+    date: { title: "Дата", hint: "Сьогодні · РРРР-ММ-ДД" },
     footnote: {
       title: "Примітка",
       hint: "[^1]",

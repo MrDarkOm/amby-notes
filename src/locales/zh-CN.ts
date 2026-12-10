@@ -2803,6 +2803,7 @@ export const zhCN = {
     fit: "适应窗口",
   },
   editorToolbar: {
+    highlight: "高亮 ({{shortcut}})",
     bold: "粗体",
     italic: "斜体",
     underline: "下划线",
@@ -3313,6 +3314,7 @@ export const zhCN = {
       title: "提示框",
       hint: "> [!NOTE]",
     },
+    date: { title: "日期", hint: "今天 · YYYY-MM-DD" },
     footnote: {
       title: "脚注",
       hint: "[^1]",

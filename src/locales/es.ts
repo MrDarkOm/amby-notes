@@ -3018,6 +3018,7 @@ export const es = {
     fit: "Ajustar a la ventana",
   },
   editorToolbar: {
+    highlight: "Resaltar ({{shortcut}})",
     bold: "Negrita",
     italic: "Cursiva",
     underline: "Subrayado",
@@ -3530,6 +3531,7 @@ export const es = {
       title: "Aviso destacado",
       hint: "> [!NOTE]",
     },
+    date: { title: "Fecha", hint: "Hoy · AAAA-MM-DD" },
     footnote: {
       title: "Nota al pie",
       hint: "[^1]",

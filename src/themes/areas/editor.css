@@ -161,6 +161,11 @@
   text-underline-offset: 3px;
 }
 
+.amby-tiptap .ProseMirror mark {
+  background-color: var(--color-editor-highlight-bg);
+  color: inherit;
+}
+
 /* Background colours remain portable hex values in Markdown. In the editor,
    map our marker palette to theme tokens so existing highlights adapt as soon
    as the user switches between light and dark appearance. */

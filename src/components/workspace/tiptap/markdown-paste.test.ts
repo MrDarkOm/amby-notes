@@ -80,6 +80,13 @@ describe("pasting plain text written as Markdown", () => {
     expect(written).not.toContain("](Finance)")
   })
 
+  it("reads pasted highlight markup and leaves longer equals runs as plain text", () => {
+    const state = paste(open("", 1), "a ==b== c")
+    expect(state?.doc.firstChild?.child(1).marks[0]?.type.name).toBe("highlight")
+    expect(docToMarkdown(state!.doc)).toBe("a ==b== c")
+    expect(looksLikeMarkdown("a ===b=== c")).toBe(false)
+  })
+
   it("leaves ordinary text to the editor's own paste", () => {
     expect(markdownPasteContent("Just a sentence.")).toBeNull()
     expect(paste(open("Start", 6), "Two lines\nof plain text")).toBeNull()

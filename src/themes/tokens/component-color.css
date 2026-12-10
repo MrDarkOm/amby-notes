@@ -4,6 +4,7 @@
 @theme static {
   --color-icon-contrast-sky: #0369a1;
   --color-database-selection: var(--color-accent);
+  --color-editor-highlight-bg: var(--color-highlight-yellow);
   --color-graph-node-tag: #10b981;
   --color-graph-node-attachment: #f59e0b;
   --color-window-close-hover: #c42b1c;

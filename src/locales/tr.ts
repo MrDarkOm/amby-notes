@@ -2950,6 +2950,7 @@ export const tr = {
     fit: "Pencereye sığdır",
   },
   editorToolbar: {
+    highlight: "Vurgula ({{shortcut}})",
     bold: "Kalın",
     italic: "İtalik",
     underline: "Altı çizili",
@@ -3460,6 +3461,7 @@ export const tr = {
       title: "Bilgi kutusu",
       hint: "> [!NOTE]",
     },
+    date: { title: "Tarih", hint: "Bugün · YYYY-AA-GG" },
     footnote: {
       title: "Dipnot",
       hint: "[^1]",

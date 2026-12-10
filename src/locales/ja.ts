@@ -2964,6 +2964,7 @@ export const ja = {
     fit: "ウインドウに合わせる",
   },
   editorToolbar: {
+    highlight: "ハイライト ({{shortcut}})",
     bold: "太字",
     italic: "斜体",
     underline: "下線",
@@ -3474,6 +3475,7 @@ export const ja = {
       title: "コールアウト",
       hint: "> [!NOTE]",
     },
+    date: { title: "日付", hint: "今日 · YYYY-MM-DD" },
     footnote: {
       title: "脚注",
       hint: "[^1]",

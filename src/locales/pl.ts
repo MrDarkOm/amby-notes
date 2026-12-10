@@ -2999,6 +2999,7 @@ export const pl = {
     fit: "Dopasuj do okna",
   },
   editorToolbar: {
+    highlight: "Wyróżnij ({{shortcut}})",
     bold: "Pogrubienie",
     italic: "Kursywa",
     underline: "Podkreślenie",
@@ -3509,6 +3510,7 @@ export const pl = {
       title: "Wyróżnienie",
       hint: "> [!NOTE]",
     },
+    date: { title: "Data", hint: "Dzisiaj · RRRR-MM-DD" },
     footnote: {
       title: "Przypis",
       hint: "[^1]",
