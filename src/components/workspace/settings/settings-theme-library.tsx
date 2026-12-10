@@ -299,38 +299,6 @@ export function ThemeLibrary({
         </div>
       </Row>
 
-      <Row
-        label={t("settings.appearance.themeEditor.rowLabel")}
-        hint={t("settings.appearance.themeEditor.rowHint")}
-      >
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button
-            type="button"
-            variant={null}
-            size={null}
-            className={themeActionClass}
-            onClick={() => openEditor(selectedCustomTheme ? "edit" : "copy")}
-          >
-            {selectedCustomTheme ? <Pencil className="size-3.5" /> : <Copy className="size-3.5" />}
-            {t(
-              selectedCustomTheme
-                ? "settings.appearance.themeEditor.edit"
-                : "settings.appearance.themeEditor.duplicate",
-            )}
-          </Button>
-          <Button
-            type="button"
-            variant={null}
-            size={null}
-            className={themeActionClass}
-            onClick={() => openEditor("copy")}
-          >
-            <Plus className="size-3.5" />
-            {t("settings.appearance.themeEditor.newTheme")}
-          </Button>
-        </div>
-      </Row>
-
       {selectedFamily && selectedMode && Object.keys(selectedFamily.variants).length > 1 && (
         <Row
           label={t("settings.appearance.themeMode")}
@@ -395,6 +363,38 @@ export function ThemeLibrary({
         </NoticeShell>
       )}
       {importNotice && <NoticeLine text={importNotice} className="px-4 py-2" />}
+      <Row
+        label={t("settings.appearance.themeEditor.rowLabel")}
+        hint={t("settings.appearance.themeEditor.rowHint")}
+      >
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant={null}
+            size={null}
+            className={themeActionClass}
+            onClick={() => openEditor(selectedCustomTheme ? "edit" : "copy")}
+          >
+            {selectedCustomTheme ? <Pencil className="size-3.5" /> : <Copy className="size-3.5" />}
+            {t(
+              selectedCustomTheme
+                ? "settings.appearance.themeEditor.edit"
+                : "settings.appearance.themeEditor.duplicate",
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant={null}
+            size={null}
+            className={themeActionClass}
+            onClick={() => openEditor("copy")}
+          >
+            <Plus className="size-3.5" />
+            {t("settings.appearance.themeEditor.newTheme")}
+          </Button>
+        </div>
+      </Row>
+
       {editor && (
         <ThemeEditorDialog
           launch={editor}
