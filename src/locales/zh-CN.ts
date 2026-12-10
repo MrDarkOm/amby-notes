@@ -397,6 +397,7 @@ export const zhCN = {
       readmeRetry: "重试",
       readmeMissing: "此插件没有详细说明。",
       openPluginSettings: "设置",
+      searchInstalled: "搜索已安装插件",
       enablePlugin: "启用",
       disablePlugin: "停用",
       shareLink: "分享链接",

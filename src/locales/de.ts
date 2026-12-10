@@ -427,6 +427,7 @@ export const de = {
       readmeRetry: "Erneut versuchen",
       readmeMissing: "Dieses Plugin hat keine ausführliche Beschreibung.",
       openPluginSettings: "Einstellungen",
+      searchInstalled: "Installierte durchsuchen",
       enablePlugin: "Aktivieren",
       disablePlugin: "Deaktivieren",
       shareLink: "Link teilen",

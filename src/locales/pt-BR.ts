@@ -423,6 +423,7 @@ export const ptBR = {
       readmeRetry: "Tentar de novo",
       readmeMissing: "Este plugin não tem uma descrição detalhada.",
       openPluginSettings: "Configurações",
+      searchInstalled: "Buscar instalados",
       enablePlugin: "Ativar",
       disablePlugin: "Desativar",
       shareLink: "Compartilhar link",

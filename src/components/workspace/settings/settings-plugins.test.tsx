@@ -108,6 +108,12 @@ describe("Plugins settings", () => {
       ["creative", true],
       ["creative", false],
     ])
+    const search = screen.getByRole("searchbox", { name: "Search installed plugins" })
+    fireEvent.change(search, { target: { value: "missing" } })
+    expect(screen.queryByRole("switch", { name: "Creative Studio" })).toBeNull()
+    expect(screen.getByText("No plugins match your search.")).toBeTruthy()
+    fireEvent.change(search, { target: { value: "creat" } })
+    expect(screen.getByRole("switch", { name: "Creative Studio" })).toBeTruthy()
   })
 
   it("keeps the plugin on when removal is cancelled and removes it when confirmed", async () => {

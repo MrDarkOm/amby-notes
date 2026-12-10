@@ -420,6 +420,7 @@ export const pl = {
       readmeRetry: "Spróbuj ponownie",
       readmeMissing: "Ta wtyczka nie ma szczegółowego opisu.",
       openPluginSettings: "Ustawienia",
+      searchInstalled: "Szukaj zainstalowanych",
       enablePlugin: "Włącz",
       disablePlugin: "Wyłącz",
       shareLink: "Udostępnij link",

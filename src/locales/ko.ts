@@ -410,6 +410,7 @@ export const ko = {
       readmeRetry: "다시 시도",
       readmeMissing: "이 플러그인에는 자세한 설명이 없습니다.",
       openPluginSettings: "설정",
+      searchInstalled: "설치된 플러그인 검색",
       enablePlugin: "사용",
       disablePlugin: "사용 안 함",
       shareLink: "링크 공유",

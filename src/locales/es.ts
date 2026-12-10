@@ -428,6 +428,7 @@ export const es = {
       readmeRetry: "Reintentar",
       readmeMissing: "Este plugin no tiene una descripción detallada.",
       openPluginSettings: "Ajustes",
+      searchInstalled: "Buscar instalados",
       enablePlugin: "Activar",
       disablePlugin: "Desactivar",
       shareLink: "Compartir enlace",

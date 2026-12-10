@@ -416,6 +416,7 @@ export const uk = {
       readmeRetry: "Повторити",
       readmeMissing: "Цей плагін не має докладного опису.",
       openPluginSettings: "Налаштування",
+      searchInstalled: "Пошук встановлених",
       enablePlugin: "Увімкнути",
       disablePlugin: "Вимкнути",
       shareLink: "Поділитися посиланням",

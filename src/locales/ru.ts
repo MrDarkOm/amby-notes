@@ -413,6 +413,7 @@ export const ru = {
       readmeRetry: "Повторить",
       readmeMissing: "У этого плагина нет подробного описания.",
       openPluginSettings: "Настройки",
+      searchInstalled: "Поиск установленных",
       enablePlugin: "Включить",
       disablePlugin: "Отключить",
       shareLink: "Поделиться ссылкой",

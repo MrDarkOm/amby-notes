@@ -1,9 +1,19 @@
 import { PluginRoot } from "@/lib/modules/host/plugin-root"
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
-import { ArrowLeft, Download, ExternalLink, Info, RefreshCw, Store, Trash2 } from "lucide-react"
+import {
+  ArrowLeft,
+  Download,
+  ExternalLink,
+  Info,
+  RefreshCw,
+  Search,
+  Store,
+  Trash2,
+} from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/primitives"
 import { Switch } from "@/components/ui/switch"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
@@ -162,6 +172,8 @@ export function PluginsTab({
       ...Array.from(developmentById.values(), communityModuleDef),
     ]
   }, [communityEntries, developmentById, installed, needsDownload])
+  const [installedSearch, setInstalledSearch] = useState("")
+  const installedQuery = installedSearch.trim().toLocaleLowerCase()
 
   const selected = entries.find((plugin) => plugin.id === selectedId) ?? entries[0]
   const selectedCanonicalId = selected ? toCanonicalModuleId(selected.id) : null
@@ -197,6 +209,11 @@ export function PluginsTab({
     },
     [communityEntries, developmentById, t],
   )
+  const visibleEntries = installedQuery
+    ? entries.filter((plugin) =>
+        `${labelForPlugin(plugin)} ${plugin.id}`.toLocaleLowerCase().includes(installedQuery),
+      )
+    : entries
 
   const refreshStore = useCallback(async (isCancelled?: () => boolean) => {
     const request = ++storeRequest.current
@@ -927,12 +944,28 @@ export function PluginsTab({
           {installed && entries.length === 0 && (
             <p className="px-1 text-xs text-fg-muted">{t("settings.plugins.empty")}</p>
           )}
+          {entries.length > 0 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-muted" />
+              <Input
+                type="search"
+                className="amby-inset-icon-input h-8 pl-8 text-xs md:text-xs"
+                value={installedSearch}
+                onChange={(event) => setInstalledSearch(event.currentTarget.value)}
+                aria-label={t("settings.plugins.searchInstalled")}
+                placeholder={t("settings.plugins.searchInstalled")}
+              />
+            </div>
+          )}
+          {entries.length > 0 && visibleEntries.length === 0 && (
+            <p className="px-1 text-xs text-fg-muted">{t("settings.plugins.noSearchResults")}</p>
+          )}
           {error && !selected && <NoticeLine text={error} />}
         </div>
       }
       list={
         <ModuleSettingsList
-          entries={entries}
+          entries={visibleEntries}
           activeModules={activeModules}
           selectedId={selected?.id}
           onSelectedChange={onSelectedChange}

@@ -17,3 +17,4 @@
 - Browse details offer more actions for an installed plugin: Settings, Enable/Disable, Remove, Share link (copies the GitHub address) and Author website.
 - Browse: Enable/Disable and Share link keep a stable width, so the action buttons no longer jump between lines.
 - The startup recovery screen lets the window glass through.
+- Settings → Plugins has a search field for installed plugins.

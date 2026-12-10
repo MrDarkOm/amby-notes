@@ -411,6 +411,7 @@ export const en = {
       readmeRetry: "Try again",
       readmeMissing: "This plugin has no detailed description.",
       openPluginSettings: "Settings",
+      searchInstalled: "Search installed plugins",
       enablePlugin: "Enable",
       disablePlugin: "Disable",
       shareLink: "Share link",

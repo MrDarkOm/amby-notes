@@ -418,6 +418,7 @@ export const ja = {
       readmeRetry: "再試行",
       readmeMissing: "このプラグインには詳しい説明がありません。",
       openPluginSettings: "設定",
+      searchInstalled: "インストール済みを検索",
       enablePlugin: "有効にする",
       disablePlugin: "無効にする",
       shareLink: "リンクを共有",

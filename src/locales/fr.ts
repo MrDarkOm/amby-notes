@@ -428,6 +428,7 @@ export const fr = {
       readmeRetry: "Réessayer",
       readmeMissing: "Ce plugin n’a pas de description détaillée.",
       openPluginSettings: "Réglages",
+      searchInstalled: "Rechercher les installés",
       enablePlugin: "Activer",
       disablePlugin: "Désactiver",
       shareLink: "Partager le lien",

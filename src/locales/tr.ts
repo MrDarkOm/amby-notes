@@ -416,6 +416,7 @@ export const tr = {
       readmeRetry: "Yeniden dene",
       readmeMissing: "Bu eklentinin ayrıntılı açıklaması yok.",
       openPluginSettings: "Ayarlar",
+      searchInstalled: "Yüklü eklentilerde ara",
       enablePlugin: "Etkinleştir",
       disablePlugin: "Devre dışı bırak",
       shareLink: "Bağlantıyı paylaş",
