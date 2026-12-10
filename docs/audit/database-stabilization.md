@@ -2,6 +2,37 @@
 
 > **Status as of 2026-11-02:** partially outdated. R1 and R7 (migration rollback, legacy `ambd.json`) are resolved: the migration module was removed in commit `3efd792`. R2, R4, R6, R8 have not been re-checked against the current code.
 
+## Re-check 2026-12-10
+
+| Finding | Status at start of re-check | Status after re-check |
+| ------- | --------------------------- | --------------------- |
+| R2      | Partly                      | Partly                |
+| R4      | Fixed                       | Fixed                 |
+| R6      | Partly                      | Fixed                 |
+| R8      | Partly                      | Fixed                 |
+
+### R2 — Multi-file recovery
+
+Ordinary value batches now publish raw backups and an in-progress journal before writing any note. Relation value and reciprocal schema changes have their own journaled publishers and validate the original request on completed replay. Vault activation preflights both Relation namespaces before restoring either, and runs batch recovery before loading the note index. Recovery coverage includes simulated partial writes and a child process that aborts at multiple two-way Relation write boundaries before a fresh activation. [Value batch write](../../crates/amby-core/src/database/mutations/value_batch.rs#L330), [Relation value write](../../crates/amby-core/src/database/mutations/relation_value.rs#L461), [Relation schema publish and replay](../../crates/amby-core/src/database/relation_schema_recovery.rs#L1116), [vault recovery](../../crates/amby-core/src/vault_context.rs#L340), [index activation](../../crates/amby-core/src/vault_context.rs#L229), [Relation recovery test](../../crates/amby-core/src/database/relation_recovery_test.rs#L162), [process-abort test](../../crates/amby-core/src/database/mutations/tests/relation_value_two_way.rs#L203).
+
+Undo and redo of a multi-file edit still use in-memory history and sequential atomic writes with best-effort compensation. A process exit between writes leaves no operation journal from which activation can restore the group. Ordinary batch recovery also skips a missing record, and desktop batch replay looks up the completed result by operation ID alone. Scoped batch replay compares the request revision. Batch rollback failures can quarantine the journal and backups for manual recovery. [Desktop undo/redo entry points](../../src-tauri/src/commands/database.rs#L813), [undo writes](../../crates/amby-core/src/database/history.rs#L319), [redo writes](../../crates/amby-core/src/database/history.rs#L411), [batch quarantine](../../crates/amby-core/src/database/value_batch_recovery.rs#L154), [batch rollback](../../crates/amby-core/src/database/value_batch_recovery.rs#L201), [batch replay](../../crates/amby-core/src/database/value_batch_recovery.rs#L271).
+
+Extend the existing recovery protocol to file-edit undo/redo with a versioned operation identity, before/after raw revisions, durable backups published before the first write, and a recorded outcome before moving the history entry. Preflight every affected path and backup before recovery and recheck each live revision before restoring it. Treat missing files and later edits as conflicts and retain the evidence. Bind ordinary batch replay to the request payload, with an explicit compatibility policy for older journals. Exercise a fresh activation after interruption at each publication step and cover rollback failures and same-ID replay. This work remains open.
+
+### R4 — Select name history and property keys
+
+Select, Multi-select and Status aliases are scoped to the property and persisted in its manifest. The option update keeps the existing ID, records the previous name, and atomically writes the manifest; YAML values resolve through that property's options after reload. The regression test reparses the stored manifest after repeated renames. Ordinary property rename keeps an explicit binding or pins the old implicit key and preflights the affected rows before updating the manifest. [Alias storage and lookup](../../crates/amby-core/src/database/format.rs#L454), [YAML Select conversion](../../crates/amby-core/src/database/format.rs#L1168), [desktop option command](../../src-tauri/src/commands/database.rs#L653), [alias update](../../crates/amby-core/src/database/mutations/property_options.rs#L155), [manifest write](../../crates/amby-core/src/database/mutations/property_options.rs#L233), [option rename test](../../crates/amby-core/src/database/mutations/tests/property_options.rs#L217), [property rename binding](../../crates/amby-core/src/database/mutations/property_edit.rs#L162).
+
+The current name intentionally takes precedence when an old name is reused. Existing Markdown that uses that name then resolves to the new owner. To guarantee identity across name reuse, define a backward-compatible stable-ID representation and preflight ambiguous legacy names before any migration. The existing per-property alias format already resolves the reported restart and cross-property failures. [Name reuse rule](../../crates/amby-core/src/database/mutations/property_options.rs#L30), [name reuse test](../../crates/amby-core/src/database/mutations/tests/property_options.rs#L267).
+
+### R6 — Formula dependency order and cycles
+
+Named chains already used topological order, and unique-name cycles already reached the projection's formula diagnostic path. Existing manifests can contain duplicate display names. The previous last-write-wins map resolved such references by column order and could let a display name shadow an ID during evaluation. Both graph construction and evaluation now use the same reference map. Explicit IDs take precedence, and a referenced duplicate name produces a formula diagnostic. The regression covers both column orders and an ID/name collision. [Dependency graph](../../crates/amby-core/src/database/formula.rs#L845), [projection diagnostics](../../crates/amby-core/src/database/formula.rs#L961), [reference map](../../crates/amby-core/src/database/formula.rs#L1037), [cycle test](../../crates/amby-core/src/database/formula_test.rs#L141), [projection regression](../../crates/amby-core/src/database/formula_test.rs#L402).
+
+### R8 — Invalidation during an in-flight query
+
+The hook already repeated a query when invalidation advanced and its inputs stayed the same. Manual row order was missing from the host identity, so a change during an in-flight query could reuse the old host and rerun the old ordering. Manual order now participates in the host identity. An active host whose response settles against an older invalidation reloads with the current inputs. The hook test covers invalidation with and without a manual-order change. [Change invalidation](../../src/components/workspace/database/use-database-controller.ts#L124), [host identity](../../src/components/workspace/database/use-database-query.ts#L63), [invalidation follow-up](../../src/components/workspace/database/use-database-query.ts#L229), [hook regression](../../src/components/workspace/database/use-database-query.test.ts#L311).
+
 ## Re-check of fixes R1–R8
 
 Re-check date: 2026-09-20. The new working version was checked after the Gemini fixes and after the first diagnostic patch was applied. **There are real fixes, but not all audit findings are closed. Acceptance of migration safety and of the whole plan has not yet been passed.**
