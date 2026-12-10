@@ -8,21 +8,26 @@ carried over: each update is redone from `dev`, as a separate PR, following the 
 
 KaTeX 0.19, markdown-it 15, Mermaid 12, Motion 15, Vitest 5, notify 8, TypeScript 6, i18next 27,
 react-i18next 18, `@xyflow/react` 13, and `specta` 2.0.0-rc.28 / `tauri-specta` 2.0.0-rc.29
-(`specta-typescript` 0.0.15). The pins remain (without them tests and `knip` break): `happy-dom`
-20.11.2, `@tanstack/react-virtual` 3.14.9, `knip` 6.31.0.
+(`specta-typescript` 0.0.15).
+
+`@tanstack/react-virtual` and `knip` use caret ranges, with reproducible versions in the lockfile.
+`knip` resolves to 6.34.0. Starting at 6.35.0, tested releases report hundreds of additional
+unused exports and types with the current configuration. Check those findings before advancing its lockfile entry.
+`happy-dom` stays pinned to 20.11.2 because version 21 failed the frontend test suite in the November
+dependency experiment. Revisit the pin once the component tests pass on version 21.
 
 ## Results for the remaining ones
 
-| Package                          | Experiment result | Data risk | Decision                                      |
-| -------------------------------- | ----------------- | --------- | --------------------------------------------- |
+| Package                          | Experiment result    | Data risk | Decision                                      |
+| -------------------------------- | -------------------- | --------- | --------------------------------------------- |
 | tailwindcss 4                    | done, 4.3.5 in `dev` | none      | merged 2026-12-08 after the owner's check     |
-| rusqlite 0.41 + sha2 0.11        | worked, ~20 lines | medium    | take together, with a check on a copy         |
-| hkdf 0.13, hmac 0.13, argon2 0.6 | worked, 1 line    | high      | take after checking against vectors           |
-| chacha20poly1305 0.11            | did not work      | high      | do not take: the `stream` feature was removed |
-| keyring 4                        | did not work      | medium    | do not take: key handling must be rewritten   |
-| ureq 3                           | not tried         | none      | later, test client only                       |
-| TypeScript 7                     | did not work      | none      | wait for support in `typescript-eslint`       |
-| happy-dom 21, removing the pins  | did not work      | none      | do not take                                   |
+| rusqlite 0.41 + sha2 0.11        | worked, ~20 lines    | medium    | take together, with a check on a copy         |
+| hkdf 0.13, hmac 0.13, argon2 0.6 | worked, 1 line       | high      | take after checking against vectors           |
+| chacha20poly1305 0.11            | did not work         | high      | do not take: the `stream` feature was removed |
+| keyring 4                        | did not work         | medium    | do not take: key handling must be rewritten   |
+| ureq 3                           | not tried            | none      | later, test client only                       |
+| TypeScript 7                     | did not work         | none      | wait for support in `typescript-eslint`       |
+| happy-dom 21                     | tests failed         | none      | keep 20.11.2 pinned                           |
 
 ## Decisions of 8 December 2026
 
