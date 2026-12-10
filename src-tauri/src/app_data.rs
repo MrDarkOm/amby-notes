@@ -384,7 +384,8 @@ pub fn delete_vault_meta(
 
 /// A write that names the vault generation it was made for is refused when another vault
 /// (or the same one, reopened) is active now, so a late save cannot land in the wrong `.amby/`.
-/// Only callers that allow unbound writes may pass `None`.
+/// `None` is for a window that does not know the generation (the settings window); deletion
+/// never accepts it.
 fn refuse_stale_generation(
     current: impl FnOnce() -> Result<u64, String>,
     expected: Option<u64>,
@@ -407,9 +408,6 @@ fn write_vault_meta_under_gate(
     watcher: Option<&crate::watcher::WatcherState>,
 ) -> Result<(), String> {
     refuse_unknown(vault_meta_name_allowed(rel))?;
-    if expected_generation.is_none() && strip_corrupt_backup(rel) != rel {
-        return Err("vaultGenerationConflict".into());
-    }
     let _guard = gate.lock_or_recover();
     refuse_stale_generation(current_generation, expected_generation)?;
     let path = paths::confine_rel(&root()?, rel)?;
@@ -713,14 +711,17 @@ mod tests {
     }
 
     #[test]
-    fn vault_meta_backups_and_deletes_require_the_current_generation() {
+    fn stale_vault_meta_backups_and_unbound_deletes_are_refused() {
         let root = temp_test_dir("meta-generation");
         let gate = Mutex::new(());
         fs::write(root.join("session.json"), "old").unwrap();
         let backup = "session.json.corrupt-42.json";
         let raw = "\u{feff}{\r\n";
+        // A backup bound to a stale generation is refused. An unbound one (`None`, the settings
+        // window, which does not know the generation) is still written, so a corrupt file is
+        // never lost; deletion has no unbound callers and always needs the generation.
         for generation in [Some(6), None] {
-            let err = write_vault_meta_under_gate(
+            let result = write_vault_meta_under_gate(
                 &gate,
                 || Ok(root.clone()),
                 || Ok(7),
@@ -728,10 +729,15 @@ mod tests {
                 backup,
                 raw,
                 None,
-            )
-            .unwrap_err();
-            assert_eq!(err, "vaultGenerationConflict");
-            assert!(!root.join(backup).exists());
+            );
+            if generation.is_some() {
+                assert_eq!(result.unwrap_err(), "vaultGenerationConflict");
+                assert!(!root.join(backup).exists());
+            } else {
+                result.unwrap();
+                assert_eq!(fs::read(root.join(backup)).unwrap(), raw.as_bytes());
+                fs::remove_file(root.join(backup)).unwrap();
+            }
             let err = delete_vault_meta_under_gate(
                 &gate,
                 || Ok(root.clone()),
