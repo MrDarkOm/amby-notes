@@ -14,3 +14,4 @@
 - With glass on, the plugin store uses a denser, softer glass so its background stays even over the settings window.
 - Browse opens inside Settings → Plugins in place of the plugin list, with a Back button, instead of a separate window.
 - Browse: an Official only switch replaces the All / Official control, and Back sits in the left column so the details start at the top.
+- Browse details offer more actions for an installed plugin: Settings, Enable/Disable, Remove, Share link (copies the GitHub address) and Author website.

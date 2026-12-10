@@ -504,6 +504,15 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
     const store = within(await screen.findByRole("region", { name: "Browse" }))
     fireEvent.click(await store.findByRole("button", { name: /Kanban/ }))
+    expect(store.getByRole("button", { name: "Enable" })).toBeTruthy()
+    expect(store.getByRole("button", { name: "Remove" })).toBeTruthy()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true })
+    fireEvent.click(store.getByRole("button", { name: "Share link" }))
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith("https://github.com/alice/amby-kanban"),
+    )
+    expect(await store.findByRole("button", { name: "Link copied" })).toBeTruthy()
     const updateBtn = await store.findByRole("button", { name: "Update" })
     fireEvent.click(updateBtn)
 

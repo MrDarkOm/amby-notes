@@ -390,6 +390,17 @@ export function PluginsTab({
     }
   }, [t])
 
+  const isPluginEnabled = (pluginId: string) => {
+    const canonicalId = toCanonicalModuleId(pluginId)
+    if (communityEntries[canonicalId] && !thirdPartyPluginsEnabled) return false
+    return activeModules.some(
+      (id) =>
+        id === pluginId ||
+        toShortModuleId(id) === pluginId ||
+        toCanonicalModuleId(id) === canonicalId,
+    )
+  }
+
   const run = async (operation: () => Promise<void>, failureText: string, showError = setError) => {
     setBusy(true)
     showError("")
@@ -772,6 +783,9 @@ export function PluginsTab({
     const target = getStorePluginUpdate(resolved, installedVersion, community)
     const incompatible = !resolved.offline && !version && !isInstalled
     const current = isInstalled && !target
+    const installedDef = !isInstalled
+      ? null
+      : (localPlugin ?? (communityEntries[id] ? communityModuleDef(communityEntries[id]) : null))
     const action: StoreItemAction =
       updatingId === id
         ? "updating"
@@ -804,6 +818,18 @@ export function PluginsTab({
         else if (community) void installCommunityFromStore(resolved)
         else void install(id, setStoreError, resolved)
       },
+      ...(installedDef && {
+        enabled: isPluginEnabled(installedDef.id),
+        onToggleEnabled: () => {
+          const enabling = !isPluginEnabled(installedDef.id)
+          void run(async () => {
+            if (enabling && community && !(await allowThirdPartyPlugins())) return
+            await toggle(installedDef, enabling, true)
+          }, t("settings.plugins.toggleFailed"))
+        },
+        onRemove: () => void remove(installedDef),
+      }),
+      authorUrl: resolved.latestManifest?.authorUrl ?? undefined,
     }
   })
   const checkMessage = checkResult

@@ -1,4 +1,15 @@
-import { Check, Download, ExternalLink, RefreshCw, Search, Settings2, Store } from "lucide-react"
+import {
+  Check,
+  Download,
+  ExternalLink,
+  Link2,
+  Power,
+  RefreshCw,
+  Search,
+  Settings2,
+  Store,
+  Trash2,
+} from "lucide-react"
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -35,6 +46,11 @@ export interface StoreItem {
   action: StoreItemAction
   actionDisabled: boolean
   onAction: () => void
+  /** Installed plugins only: whether it runs in this workspace, and its actions. */
+  enabled?: boolean
+  onToggleEnabled?: () => void
+  onRemove?: () => void
+  authorUrl?: string
 }
 
 type DetailsState =
@@ -197,6 +213,13 @@ function PluginStoreDetailsPane({
   const { t, i18n } = useTranslation()
   const [state, setState] = useState<DetailsState>({ status: "loading" })
   const [attempt, setAttempt] = useState(0)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [copied])
 
   useEffect(() => {
     let current = true
@@ -360,6 +383,42 @@ function PluginStoreDetailsPane({
           <Button variant="outline" size="sm" onClick={() => onOpenInstalled(item.id)}>
             <Settings2 className="size-3.5" />
             {t("settings.plugins.openPluginSettings")}
+          </Button>
+        )}
+        {item.onToggleEnabled && (
+          <Button variant="outline" size="sm" onClick={item.onToggleEnabled}>
+            <Power className="size-3.5" />
+            {t(item.enabled ? "settings.plugins.disablePlugin" : "settings.plugins.enablePlugin")}
+          </Button>
+        )}
+        {item.onRemove && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-danger hover:bg-danger/10 hover:text-danger"
+            onClick={item.onRemove}
+          >
+            <Trash2 className="size-3.5" />
+            {t("settings.plugins.remove")}
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            void navigator.clipboard
+              .writeText(`https://github.com/${item.repo}`)
+              .then(() => setCopied(true))
+              .catch(() => undefined)
+          }
+        >
+          {copied ? <Check className="size-3.5" /> : <Link2 className="size-3.5" />}
+          {t(copied ? "settings.plugins.linkCopied" : "settings.plugins.shareLink")}
+        </Button>
+        {item.authorUrl && (
+          <Button variant="outline" size="sm" onClick={() => void openWebAddress(item.authorUrl!)}>
+            <ExternalLink className="size-3.5" />
+            {t("settings.plugins.authorLink")}
           </Button>
         )}
       </div>
