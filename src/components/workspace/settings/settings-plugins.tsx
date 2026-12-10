@@ -863,7 +863,7 @@ export function PluginsTab({
       <section aria-label={t("settings.plugins.store")} className="flex min-h-0 flex-1 flex-col">
         <PluginStoreBrowser
           header={
-            <header className="mb-2 flex h-8 shrink-0 items-center gap-1.5">
+            <header className="mb-2 flex h-8 shrink-0 items-center gap-1.5 px-1">
               <Button
                 type="button"
                 variant="toolbar"
