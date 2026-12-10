@@ -1,9 +1,10 @@
 # Amby — Next version
 
+- Amby loads the emoji picker, embedded database views, and sync comparisons on demand, reducing the amount of code loaded at startup.
 - Corrupt settings backups and metadata deletion stay bound to the workspace they started in, even when you switch workspaces.
 - Database formulas flag ambiguous field names, and database views refresh with the current manual row order when changes arrive during loading.
 - Insert today’s date from the slash menu and highlight text with `==text==`, the formatting toolbar, or Mod+Shift+H.
-- Updated the virtual-list library and unused-code checker to compatible releases. Component tests continue to use happy-dom 20.
+- Updated the unused-code checker to a compatible release. The virtual-list library and happy-dom stay on their tested versions.
 - Consolidated the standard colours into OKLCH surface and accent roles. Dark panels share one background below the editor, with lighter surfaces reserved for cards and floating controls. The theme editor offers 18 primary colours and preserves existing detailed theme overrides.
 - Removed the temporary panel and loading message while Amby reopens a vault on startup.
 - The CLI accepts absolute paths to visible files and folders inside the selected vault.

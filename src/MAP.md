@@ -15,7 +15,8 @@ choose [workspace](components/workspace/MAP.md) instead.
 | [appearance map](themes/MAP.md)                                     | CSS, themes, icons, localization                                  |
 
 After startup gates, [EmojiPickerWarmup](components/workspace/emoji-picker-warmup.tsx)
-prepares the single retained picker owned by [the appearance route](themes/MAP.md).
+uses [the shared lazy loader](lib/emoji/load-picker.ts) at idle to prepare the single retained picker
+owned by [the appearance route](themes/MAP.md).
 
 Use function components, the @/ alias, existing primitives and `cn()` from
 [utils.ts](lib/utils.ts). Put behavior in the owning hook/store, not shared UI.

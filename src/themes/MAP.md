@@ -33,7 +33,8 @@ vocabulary: [registry](../locales/emoji-search.ts),
 [keyword adapter](../lib/emoji/search-keywords.ts) and
 [Mart index activation](../lib/emoji/picker-search.ts). The bounded picker cache is
 [picker-runtime.ts](../lib/emoji/picker-runtime.ts), warmed by
-[EmojiPickerWarmup](../components/workspace/emoji-picker-warmup.tsx). Resource preparation,
+[EmojiPickerWarmup](../components/workspace/emoji-picker-warmup.tsx). Warmup and the first picker open
+share the [lazy loader](../lib/emoji/load-picker.ts), which loads the Russian vocabulary only for Russian UI. Resource preparation,
 licenses and the text-rendering boundary: [emoji-icons.md](../../docs/emoji-icons.md).
 
 The module, file tree, and note chrome share the [composite note icon](composite-note-icon.ts).

@@ -8,7 +8,7 @@ import {
   type DatabasePropertySummary,
 } from "@/lib/storage"
 import type { DatabasePanelProperties } from "../panel-registry"
-import { DatabaseSchemaRow } from "./info-database-rows"
+import { Skeleton } from "@/components/ui/primitives"
 import * as React from "react"
 import { ChevronDown, Eye, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -23,6 +23,10 @@ import { PanelHeader } from "./panel-header"
 import { usePanelHiddenProperties, usePanelMenuWidth } from "./use-panel-hidden-properties"
 import { PropertyTypeIcon } from "../database/property-type-icon"
 import { IconValue } from "../icon-value"
+
+const DatabaseSchemaRow = React.lazy(() =>
+  import("./info-database-rows").then((m) => ({ default: m.DatabaseSchemaRow })),
+)
 
 interface InfoPanelDatabaseViewProps {
   databaseProperties: DatabasePanelProperties
@@ -174,70 +178,80 @@ export function InfoPanelDatabaseView({
           {schemaError && <NoticeLine text={schemaError} />}
           <section>
             {visibleSchemaProperties.length > 0 ? (
-              <Reorder.Group
-                as="div"
-                axis="y"
-                values={visibleOrder}
-                onReorder={handleReorderVisible}
-                role="list"
-                className="space-y-0.5"
+              <React.Suspense
+                fallback={
+                  <div className="space-y-0.5">
+                    {visibleSchemaProperties.map((property) => (
+                      <Skeleton className="h-8" key={property.propertyId} />
+                    ))}
+                  </div>
+                }
               >
-                {visibleSchemaProperties.map((property, propertyIndex) => {
-                  const fullIndex = orderedDatabaseSchemaProperties.findIndex(
-                    (candidate) => candidate.propertyId === property.propertyId,
-                  )
-                  const nextProperty =
-                    fullIndex >= 0 ? orderedDatabaseSchemaProperties[fullIndex + 1] : undefined
-                  return (
-                    <DatabaseSchemaRow
-                      key={property.propertyId}
-                      property={property}
-                      disabled={
-                        Boolean(databaseProperties.locked) ||
-                        databaseSchemaBusy ||
-                        propertyOrderBusy
-                      }
-                      menuWidth={menuWidth}
-                      onRename={(name) => renameSchemaProperty(property, name)}
-                      onChangeType={(nextType) =>
-                        persistPropertyType(property.propertyId, nextType)
-                      }
-                      settingsEditor={renderPropertySettings(property)}
-                      onHide={() => hideProperty(property.propertyId)}
-                      onInsertAbove={() => openInsertEditor(property.propertyId)}
-                      onInsertBelow={() => openInsertEditor(nextProperty?.propertyId)}
-                      onDelete={() => deleteSchemaProperty(property)}
-                      iconValue={
-                        iconOverrides[
-                          databasePropertyIconKey(databaseProperties.id, property.propertyId)
-                        ]
-                      }
-                      onIconChange={(icon) =>
-                        setIcon(
-                          databasePropertyIconKey(databaseProperties.id, property.propertyId),
-                          icon,
-                        )
-                      }
-                      dragging={databaseSchemaOrder.draggingId === property.propertyId}
-                      onDragStart={() => databaseSchemaOrder.startDrag(property.propertyId)}
-                      onDragEnd={databaseSchemaOrder.endDrag}
-                      onKeyDown={(event) => {
-                        if (event.key === "ArrowUp" && propertyIndex > 0) {
-                          event.preventDefault()
-                          databaseSchemaOrder.moveWithKeyboard(property.propertyId, -1)
+                <Reorder.Group
+                  as="div"
+                  axis="y"
+                  values={visibleOrder}
+                  onReorder={handleReorderVisible}
+                  role="list"
+                  className="space-y-0.5"
+                >
+                  {visibleSchemaProperties.map((property, propertyIndex) => {
+                    const fullIndex = orderedDatabaseSchemaProperties.findIndex(
+                      (candidate) => candidate.propertyId === property.propertyId,
+                    )
+                    const nextProperty =
+                      fullIndex >= 0 ? orderedDatabaseSchemaProperties[fullIndex + 1] : undefined
+                    return (
+                      <DatabaseSchemaRow
+                        key={property.propertyId}
+                        property={property}
+                        disabled={
+                          Boolean(databaseProperties.locked) ||
+                          databaseSchemaBusy ||
+                          propertyOrderBusy
                         }
-                        if (
-                          event.key === "ArrowDown" &&
-                          propertyIndex < visibleSchemaProperties.length - 1
-                        ) {
-                          event.preventDefault()
-                          databaseSchemaOrder.moveWithKeyboard(property.propertyId, 1)
+                        menuWidth={menuWidth}
+                        onRename={(name) => renameSchemaProperty(property, name)}
+                        onChangeType={(nextType) =>
+                          persistPropertyType(property.propertyId, nextType)
                         }
-                      }}
-                    />
-                  )
-                })}
-              </Reorder.Group>
+                        settingsEditor={renderPropertySettings(property)}
+                        onHide={() => hideProperty(property.propertyId)}
+                        onInsertAbove={() => openInsertEditor(property.propertyId)}
+                        onInsertBelow={() => openInsertEditor(nextProperty?.propertyId)}
+                        onDelete={() => deleteSchemaProperty(property)}
+                        iconValue={
+                          iconOverrides[
+                            databasePropertyIconKey(databaseProperties.id, property.propertyId)
+                          ]
+                        }
+                        onIconChange={(icon) =>
+                          setIcon(
+                            databasePropertyIconKey(databaseProperties.id, property.propertyId),
+                            icon,
+                          )
+                        }
+                        dragging={databaseSchemaOrder.draggingId === property.propertyId}
+                        onDragStart={() => databaseSchemaOrder.startDrag(property.propertyId)}
+                        onDragEnd={databaseSchemaOrder.endDrag}
+                        onKeyDown={(event) => {
+                          if (event.key === "ArrowUp" && propertyIndex > 0) {
+                            event.preventDefault()
+                            databaseSchemaOrder.moveWithKeyboard(property.propertyId, -1)
+                          }
+                          if (
+                            event.key === "ArrowDown" &&
+                            propertyIndex < visibleSchemaProperties.length - 1
+                          ) {
+                            event.preventDefault()
+                            databaseSchemaOrder.moveWithKeyboard(property.propertyId, 1)
+                          }
+                        }}
+                      />
+                    )
+                  })}
+                </Reorder.Group>
+              </React.Suspense>
             ) : (
               <div className="px-1 py-3 text-xs text-fg-muted">{t("infoPanel.noCustom")}</div>
             )}

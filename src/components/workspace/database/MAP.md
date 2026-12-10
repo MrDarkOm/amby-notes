@@ -80,8 +80,9 @@ A database row identifies a note; peek must share document/save ownership with
 the workspace. Keep query and mutation state in the controller/store. Do not
 parse durable files or duplicate backend validation in a second persistence path.
 
-[Database panel](../panels/databases-panel.tsx): note paths, view picker, actions. The active workspace consumes
-`requestedView` from `database-store.ts`; blocks ignore it.
+[Database panel](../panels/databases-panel.tsx): paths, view picker and actions. Only the workspace
+consumes `requestedView` from `database-store.ts`.
+[Info database rows](../panels/info-database-rows.tsx) load on demand.
 Diagnostics accept PascalCase catalog and camelCase projection codes.
 
 The existing row mutation queue passes the last returned source revision to both

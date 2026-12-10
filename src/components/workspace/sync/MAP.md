@@ -26,8 +26,8 @@ and the key of its space, and both must fit the current connection (runtime.rs `
 first-time choice (new / existing space); resuming a space that is gone forgets the stale link.
 Settings rows adapt to width; fields precede server and one primary action. [use-sync-server-check.ts](use-sync-server-check.ts) checks metadata, debounces URLs, retries on focus/online and ignores stale replies. Submit requires a verified target. `ServerCheck.registrationOpen` controls invitations; missing metadata means closed.
 
-The external-changes window of the editor ([external-conflict-dialog.tsx](../external-conflict-dialog.tsx)) is tied to an open,
-edited buffer and writes through it, so the comparison of a sync conflict is a window of its own. It reads the two versions
+[The sync comparison](lazy-sync-compare-dialog.tsx) loads when opened from settings or notices.
+It reads the two versions
 through the port (`readConflictVersions`; today the file and its copy, later wherever the engine keeps the second version) and
 resolves through `resolveConflict` (whole version) or `resolveConflictWithText` (the assembled result: written as given with a
 history snapshot, the second version to the trash, the entry cleared; refused with `conflict_changed` when the `stamp` that `readConflictVersions` returned no longer matches both files, and the window then reads them again). In Live mode `planBlockCompare` cuts both versions into units

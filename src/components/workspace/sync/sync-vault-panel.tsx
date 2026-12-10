@@ -20,7 +20,7 @@ import {
   type VaultSyncStatus,
 } from "@/lib/sync/sync-port"
 import { propertyStorageStatus } from "@/lib/properties/property-groups-port"
-import { SyncCompareDialog } from "./sync-compare-dialog"
+import { LazySyncCompareDialog } from "./lazy-sync-compare-dialog"
 import { ConflictList, StopNotice, SyncVaultFooter, UnsyncedList } from "./sync-vault-parts"
 import { clearSyncListenFailed, reportSyncListenFailed } from "./listen-failure"
 import { SubscriptionOffer } from "./subscription-offer"
@@ -498,7 +498,11 @@ export function SyncVaultPanel({
         groups={groupActions}
       />
       {comparing && (
-        <SyncCompareDialog port={port} conflict={comparing} onClose={() => setComparingId(null)} />
+        <LazySyncCompareDialog
+          port={port}
+          conflict={comparing}
+          onClose={() => setComparingId(null)}
+        />
       )}
       <UnsyncedList items={status.unsynced} />
 
