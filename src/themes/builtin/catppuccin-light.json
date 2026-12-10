@@ -10,7 +10,6 @@
     "--color-surface-sunken": "#dce0e8",
     "--color-surface-raised": "#f5f7fa",
     "--color-surface-overlay": "#ffffff",
-    "--color-surface-hover": "#dce0e8",
     "--color-line": "#ccd0da",
     "--color-line-subtle": "#dce0e8",
     "--color-fg": "#4c4f69",

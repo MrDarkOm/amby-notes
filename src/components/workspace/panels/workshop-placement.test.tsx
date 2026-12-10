@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import { Feather } from "lucide-react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -99,34 +99,17 @@ describe("FilesPanel contributed views and legacy layout migration", () => {
     expect(workshopIn(container)).toBeNull()
   })
 
-  it("swaps the contributed view button for the files button when active and back", () => {
-    const { container } = render(<FilesPanel {...props()} />)
-    fireEvent.click(screen.getByRole("button", { name: FEATHER }))
-    expect(usePanelSectionsStore.getState().view).toBe("workshop")
-    expect(workshopIn(container)).not.toBeNull()
-    expect(screen.queryByRole("button", { name: FEATHER })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Показать файлы" }))
-    expect(usePanelSectionsStore.getState().view).toBe("tree")
-    expect(workshopIn(container)).toBeNull()
-  })
-
-  it("falls back to tree view when the contributed view hides itself", () => {
-    setViewVisible(false)
-    usePanelSectionsStore.setState({ view: "workshop" })
+  it("has no header button for a contributed view: the dock is the one entry point", () => {
     const { container } = render(<FilesPanel {...props()} />)
     expect(screen.queryByRole("button", { name: FEATHER })).toBeNull()
     expect(workshopIn(container)).toBeNull()
     expect(container.querySelector('[role="tree"]')).not.toBeNull()
   })
 
-  it("shows only the tree when no plugin files view is registered", () => {
-    moduleHost.panels.unregisterAllForModule(TEST_PLUGIN_ID)
+  it("shows the tree when an old layout stored the workshop view", () => {
     usePanelSectionsStore.setState({ view: "workshop" })
-    const { container } = render(
-      <FilesPanel {...({ ...props(), creativeEnabled: false } as PanelRenderProps)} />,
-    )
+    const { container } = render(<FilesPanel {...props()} />)
     expect(screen.queryByRole("button", { name: FEATHER })).toBeNull()
-    expect(screen.queryByRole("button", { name: "Показать файлы" })).toBeNull()
     expect(workshopIn(container)).toBeNull()
     expect(container.querySelector('[role="tree"]')).not.toBeNull()
   })

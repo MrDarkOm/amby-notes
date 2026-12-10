@@ -137,7 +137,7 @@ function HistoryContents({
               aria-label={t("historyPanel.deleteHistory")}
               onClick={() => void history.cleanup()}
             >
-              <Trash2 className="size-3.5" />
+              <Trash2 className="size-4" />
             </Button>
           </>
         }

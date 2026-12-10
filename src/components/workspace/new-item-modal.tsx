@@ -39,7 +39,7 @@ interface NewItemModalProps {
 }
 
 const SURFACE =
-  "rounded-lg border border-line bg-surface-raised/60 hover:border-accent/40 hover:bg-surface-hover/50"
+  "rounded-lg border border-line bg-panel-bg hover:border-accent/40 hover:bg-surface-hover"
 
 const ROW = `flex shrink justify-start items-start gap-3 p-3 text-left ${SURFACE}`
 

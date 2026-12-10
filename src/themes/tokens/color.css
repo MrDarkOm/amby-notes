@@ -5,7 +5,7 @@
   --color-panel-bg: var(--color-editor-bg);
   --color-surface-raised: oklch(21.5% 0.008 250);
   --color-surface: oklch(22.5% 0.008 250);
-  --color-surface-hover: color-mix(in oklab, var(--color-surface) 98%, var(--color-fg));
+  --color-surface-hover: color-mix(in oklch, var(--color-fg) 10%, transparent);
   --color-surface-overlay: oklch(25.5% 0.01 250);
 
   --color-fg: oklch(93% 0.006 250);

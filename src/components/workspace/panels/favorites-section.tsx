@@ -62,8 +62,8 @@ export function FavoritesSection({
             <li
               key={item.id}
               style={rowStyle}
-              className={`amby-density-inline-padding-left amby-tree-row group mb-px flex cursor-pointer items-center gap-1.5 rounded py-1 pr-[23px] text-ui hover:bg-accent ${
-                item.id === selectedId ? "bg-surface-hover" : ""
+              className={`amby-density-inline-padding-left amby-tree-row group mb-px flex cursor-pointer items-center gap-1.5 rounded py-1 pr-[23px] text-ui ${
+                item.id === selectedId ? "bg-surface-hover" : "hover:bg-surface-hover/60"
               }`}
               onClick={() => onSelect(item.id)}
               onPointerDown={(event) => {

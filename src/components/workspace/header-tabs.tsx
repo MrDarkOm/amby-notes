@@ -465,11 +465,11 @@ export function TabItem({
       )}
     >
       {isSelected && (
+        // One surface per tab bar, shared through `layoutId`, so it slides to the newly selected
+        // tab like the dock's section plate.
         <motion.div
-          initial={{ scaleY: 0.35 }}
-          animate={{ scaleY: 1 }}
-          transition={motionTransition(motionTransitions.fast)}
-          style={{ originY: 1 }}
+          layoutId={`active-tab-surface-${paneId}`}
+          transition={motionTransition(motionTransitions.slow)}
           className={cn(
             "amby-active-tab-surface absolute inset-0 border",
             isPaneFocused ? "border-line/80" : "border-line/50",
@@ -504,7 +504,7 @@ export function TabItem({
                 e.stopPropagation()
                 onTabClose(tab.key)
               }}
-              className="relative z-10 size-5"
+              className="relative z-10 size-6"
               whileTap={{ scale: 0.9 }}
               animate={{
                 opacity: isSelected ? 1 : isHovered ? 1 : 0,
@@ -756,7 +756,7 @@ export function HeaderTabs({
       {isLeftSidebarOpen ? (
         <PanelLeftClose className="size-4" />
       ) : (
-        <PanelLeftOpen className="size-4 text-fg" />
+        <PanelLeftOpen className="size-4" />
       )}
     </MotionIconButton>,
     "left",
@@ -779,7 +779,7 @@ export function HeaderTabs({
       {isRightSidebarOpen ? (
         <PanelRightClose className="size-4" />
       ) : (
-        <PanelRightOpen className="size-4 text-fg" />
+        <PanelRightOpen className="size-4" />
       )}
     </MotionIconButton>,
     "right",

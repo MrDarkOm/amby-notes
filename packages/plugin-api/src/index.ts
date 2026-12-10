@@ -131,6 +131,8 @@ import type {
   NoticeLineProps,
   PageFloatingBarProps,
   PageHeaderBarProps,
+  PanelHeaderProps,
+  PanelSearchProps,
   PanelSectionHeadingProps,
   PropertyValueProps,
   SettingsRowProps,
@@ -655,6 +657,8 @@ export const MotionSpinner = hostComponent<MotionSpinnerProps>("MotionSpinner")
 
 export const PageHeaderBar = hostComponent<PageHeaderBarProps>("PageHeaderBar")
 export const PageFloatingBar = hostComponent<PageFloatingBarProps>("PageFloatingBar")
+export const PanelHeader = hostComponent<PanelHeaderProps>("PanelHeader")
+export const PanelSearch = hostComponent<PanelSearchProps>("PanelSearch")
 export const PanelSectionHeading = hostComponent<PanelSectionHeadingProps>("PanelSectionHeading")
 export const SettingsRow = hostComponent<SettingsRowProps>("SettingsRow")
 export const IconValue = hostComponent<IconValueProps>("IconValue")

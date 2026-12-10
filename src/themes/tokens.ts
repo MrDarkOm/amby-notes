@@ -1361,6 +1361,14 @@ export const TOKEN_REGISTRY: readonly TokenSpec[] = [
     description: "Base component corner radius (0.65rem) driving sm/md/lg steps.",
   },
   {
+    name: "--radius-xs",
+    tier: "semantic",
+    category: "space",
+    kind: "length",
+    themable: false,
+    description: "Smallest corner radius, used by bare `rounded` (0.25rem).",
+  },
+  {
     name: "--radius-sm",
     tier: "semantic",
     category: "space",
@@ -1407,6 +1415,14 @@ export const TOKEN_REGISTRY: readonly TokenSpec[] = [
     kind: "length",
     themable: false,
     description: "Activity rail width (48px comfortable, 32px compact).",
+  },
+  {
+    name: "--amby-dock-button-size",
+    tier: "layout",
+    category: "space",
+    kind: "length",
+    themable: false,
+    description: "Dock button and open-section tab size (2rem in both densities).",
   },
   {
     name: "--amby-editor-inline-pad",
@@ -1671,14 +1687,6 @@ export const TOKEN_REGISTRY: readonly TokenSpec[] = [
     kind: "shadow",
     themable: false,
     description: "Inset outline on the targeted activity bar.",
-  },
-  {
-    name: "--shadow-activity-button-pressed",
-    tier: "component",
-    category: "elevation",
-    kind: "shadow",
-    themable: false,
-    description: "Inset bevel on the pressed activity rail button.",
   },
   {
     name: "--shadow-editor-wikilink-bevel",

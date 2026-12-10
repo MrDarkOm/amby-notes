@@ -100,7 +100,7 @@ import { FavoritesSection } from "./favorites-section"
 import { pushWorkspaceUndoAction } from "../file-actions/undo-operation"
 import { PanelHeader, PanelSearch } from "./panel-header"
 import { PanelSectionHeading, panelSectionHeadingClassName } from "./panel-section"
-import { moduleHost, useTreeRevealTarget, useVisibleFilesPanelViews } from "@/lib/modules/host"
+import { moduleHost, useTreeRevealTarget } from "@/lib/modules/host"
 import {
   PanelSectionFrameContext,
   useStackDrag,
@@ -280,25 +280,10 @@ export function FilesPanel(props: PanelRenderProps) {
     readManualTreeOrder(vault),
   )
   const { key: sortKey, direction: sortDirection } = sortSelection
-  // Contributed alternate views of this panel (e.g. a plugin placing its view behind a header button).
-  const contributedViews = useVisibleFilesPanelViews()
   const [search, setSearchState] = React.useState("")
   const query = reveal ? "" : search
-  // One search for the whole panel: it filters the files and syncs into any visible contributed view.
-  const setSearch = React.useCallback(
-    (value: string) => {
-      setSearchState(value)
-      for (const view of contributedViews) {
-        view.onSearchChange?.(value)
-      }
-    },
-    [contributedViews],
-  )
-  const externalSearch = contributedViews.find((view) => view.getSearch)?.getSearch?.()
-  React.useEffect(() => {
-    // A contributed view may clear the search (e.g. when starting creation): the files follow.
-    if (externalSearch === "") setSearchState("")
-  }, [externalSearch])
+  const setSearch = setSearchState
+
   const [filesOpen, setFilesOpen] = React.useState(readFilesSectionOpen)
   const toggleFilesOpen = () => {
     setFilesOpen((open) => {
@@ -386,14 +371,8 @@ export function FilesPanel(props: PanelRenderProps) {
   React.useEffect(() => {
     if (reveal) showTree()
   }, [reveal, showTree])
-  // A view that is not available (its module/plugin is off or moved to the dock) falls back to the tree.
-  const activeContributedView = contributedViews.find((view) => view.id === storedView) ?? null
-  const panelView =
-    storedView === "favorites" && favoritesEnabled
-      ? "favorites"
-      : activeContributedView
-        ? activeContributedView.id
-        : "tree"
+  // Any stored view other than the bookmarks (e.g. an old "workshop") falls back to the tree.
+  const panelView = storedView === "favorites" && favoritesEnabled ? "favorites" : "tree"
   const setSettingsOpen = usePanelSectionsStore((state) => state.setSettingsOpen)
   const availableSections = React.useMemo(
     () => sectionOrder.filter((id) => id === "files" || (id === "favorites" && favoritesEnabled)),
@@ -422,9 +401,7 @@ export function FilesPanel(props: PanelRenderProps) {
     ? t("filesPanel.settings")
     : panelView === "favorites"
       ? sectionTitles.favorites
-      : activeContributedView
-        ? t(activeContributedView.titleKey)
-        : t("panels.files")
+      : t("panels.files")
   // A section is dragged by its heading. While it moves, the sections are covered by their
   // headings alone, gathered round the one dragged: it stays under the pointer and the others make
   // room. The sections beneath keep their folds, so each opens again as it was on release.
@@ -556,8 +533,8 @@ export function FilesPanel(props: PanelRenderProps) {
             {favoritesEnabled && (
               <Button
                 variant="ghost"
-                size="icon"
-                className="size-7 text-fg-muted hover:bg-surface-hover hover:text-fg"
+                size="icon-sm"
+
                 // The button names where it goes: the bookmarks, or back to the files.
                 title={
                   panelView === "favorites"
@@ -572,44 +549,22 @@ export function FilesPanel(props: PanelRenderProps) {
                 onClick={() => toggleView("favorites")}
               >
                 {panelView === "favorites" ? (
-                  <FolderTree className="size-3.5" />
+                  <FolderTree className="size-4" />
                 ) : (
-                  <Star className="size-3.5" />
+                  <Star className="size-4" />
                 )}
               </Button>
             )}
-            {contributedViews.map((view) => {
-              const isActive = panelView === view.id
-              const label = t(
-                isActive ? (view.closeLabelKey ?? "filesPanel.viewFiles") : view.openLabelKey,
-              )
-              const Icon = view.icon
-              return (
-                <Button
-                  key={view.id}
-                  variant="ghost"
-                  size="icon"
-                  className="size-7 text-fg-muted hover:bg-surface-hover hover:text-fg"
-                  title={label}
-                  aria-label={label}
-                  onClick={() => toggleView(view.id)}
-                >
-                  {isActive ? <FolderTree className="size-3.5" /> : <Icon className="size-3.5" />}
-                </Button>
-              )
-            })}
             <Button
               variant="ghost"
-              size="icon"
-              className={`size-7 hover:bg-surface-hover hover:text-fg ${
-                settingsOpen ? "bg-surface-hover text-accent" : "text-fg-muted"
-              }`}
+              size="icon-sm"
+              className={settingsOpen ? "bg-surface-hover text-accent" : undefined}
               title={t("filesPanel.settings")}
               aria-label={t("filesPanel.settings")}
               aria-pressed={settingsOpen}
               onClick={() => setSettingsOpen(!settingsOpen)}
             >
-              <Settings2 className="size-3.5" />
+              <Settings2 className="size-4" />
             </Button>
           </div>
         }
@@ -792,7 +747,6 @@ export function FilesPanel(props: PanelRenderProps) {
             )}
           </div>
         )}
-        {activeContributedView && activeContributedView.render(props)}
         {/* Hidden, not unmounted, behind another view: the tree keeps its folds and scroll. */}
         <div className={panelView === "tree" ? "relative min-h-0 flex-1" : "hidden"}>
           {/* One scroll for every section: bookmarks and files flow as one long list, none
