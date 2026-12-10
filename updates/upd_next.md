@@ -44,3 +44,4 @@
 - Localized the theme editor’s callout, graph, database, and diagnostics colour labels in all supported languages.
 - Added a Glass effects switch in Settings, Appearance: translucent menus and dialogs everywhere, and a native frosted window frame on macOS and Windows. Every built-in theme now draws the left panel, editor and right panel in one colour inside a frame that is darker in light themes and lighter in dark themes.
 - **Glass styles:** Settings → Appearance has a Glass section with the on/off switch and three styles (Liquid glass, Frosted, Clear). The style applies to the main and settings windows, every menu, dialog, popover, tooltip and notice.
+- Updated the HTTP client used by sync conformance tests to ureq 3.
