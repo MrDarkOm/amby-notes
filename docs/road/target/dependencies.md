@@ -10,9 +10,9 @@ KaTeX 0.19, markdown-it 15, Mermaid 12, Motion 15, Vitest 5, notify 8, TypeScrip
 react-i18next 18, `@xyflow/react` 13, and `specta` 2.0.0-rc.28 / `tauri-specta` 2.0.0-rc.29
 (`specta-typescript` 0.0.15).
 
-`@tanstack/react-virtual` and `knip` use caret ranges, with reproducible versions in the lockfile.
-`knip` resolves to 6.34.0. Starting at 6.35.0, tested releases report hundreds of additional
-unused exports and types with the current configuration. Check those findings before advancing its lockfile entry.
+`@tanstack/react-virtual` uses a caret range (3.14.34 in the lockfile). `knip` stays pinned, now to
+6.34.0: from 6.35.0 on, tested releases report hundreds of additional unused exports and types
+with the current configuration. Review those findings before moving the pin.
 `happy-dom` stays pinned to 20.11.2 because version 21 failed the frontend test suite in the November
 dependency experiment. Revisit the pin once the component tests pass on version 21.
 
@@ -25,7 +25,7 @@ dependency experiment. Revisit the pin once the component tests pass on version 
 | hkdf 0.13, hmac 0.13, argon2 0.6 | worked, 1 line       | high      | take after checking against vectors           |
 | chacha20poly1305 0.11            | did not work         | high      | do not take: the `stream` feature was removed |
 | keyring 4                        | did not work         | medium    | do not take: key handling must be rewritten   |
-| ureq 3                           | not tried            | none      | later, test client only                       |
+| ureq 3                           | done                 | none      | test client moved on `chore/ureq-3`           |
 | TypeScript 7                     | did not work         | none      | wait for support in `typescript-eslint`       |
 | happy-dom 21                     | tests failed         | none      | keep 20.11.2 pinned                           |
 
