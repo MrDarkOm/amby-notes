@@ -9,6 +9,7 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
+use std::time::Duration;
 
 use amby_sync_conformance::Api;
 
@@ -106,4 +107,28 @@ fn clones_of_a_client_share_the_pool() {
         "20 requests of 4 clones opened {} connections",
         accepted.load(Ordering::SeqCst)
     );
+}
+
+#[test]
+fn opening_events_preserves_an_unexpected_success_response() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        read_head(&mut stream).unwrap();
+        stream
+            .write_all(
+                b"HTTP/1.1 201 Created\r\nContent-Type: text/plain\r\nContent-Length: 7\r\n\r\ncreated",
+            )
+            .unwrap();
+    });
+
+    let result = Api::new(&base).open_events("/events", None, Duration::from_secs(5));
+    server.join().unwrap();
+    let Err(response) = result else {
+        panic!("only HTTP 200 opens an event stream");
+    };
+    assert_eq!(response.status, 201);
+    assert_eq!(response.header("content-type"), Some("text/plain"));
+    assert_eq!(response.body, b"created");
 }
