@@ -2,6 +2,7 @@ import { PluginRoot } from "@/lib/modules/host/plugin-root"
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
 import { Download, ExternalLink, Info, RefreshCw, Store, Trash2 } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge, EmptyState } from "@/components/ui/primitives"
 import {
@@ -42,6 +43,7 @@ import {
 import type { ResolvedStorePlugin } from "@/lib/modules/package-manager/types"
 import {
   isBuiltinModuleId,
+  isReservedBuiltinPackageId,
   toCanonicalModuleId,
   toShortModuleId,
   type InstalledModule,
@@ -88,7 +90,8 @@ const INITIAL_STORE_PLUGINS: ResolvedStorePlugin[] = BUILTIN_PLUGIN_REGISTRY_SNA
 
 function isCommunityInstalledEntry(canonicalId: string, entry: InstalledModule): boolean {
   if (entry.trust === "community") return true
-  if (isBuiltinModuleId(canonicalId)) return false
+  // Built-in and retired built-in modules (sync became part of the app) are never third-party plugins.
+  if (isReservedBuiltinPackageId(canonicalId)) return false
   return !findModule(canonicalId)
 }
 
@@ -122,8 +125,8 @@ export function PluginsTab({
 }) {
   const { t } = useTranslation()
   const thirdPartyPluginsEnabled = useSettingsStore((s) => s.prefs.thirdPartyPluginsEnabled)
-  const thirdPartyHintId = useId()
   const pluginAutoUpdate = useSettingsStore((s) => s.prefs.pluginAutoUpdate)
+  const pluginSafeMode = useSettingsStore((s) => s.prefs.pluginSafeMode)
   const setPrefs = useSettingsStore((s) => s.setPrefs)
   const developerMode = useSettingsStore((s) => s.prefs.pluginDeveloperMode)
   const supportsDevelopment = developmentPluginsSupported()
@@ -479,9 +482,17 @@ export function PluginsTab({
     }
   }
 
-  const toggleThirdPartyGlobal = async (enabled: boolean) => {
+  /** Third-party plugins run only after the user agrees once to the trust warning. */
+  const allowThirdPartyPlugins = async (): Promise<boolean> => {
+    if (thirdPartyPluginsEnabled) return true
+    if (!(await confirm(confirmations.enableThirdPartyPlugins()))) return false
+    await setPrefs({ thirdPartyPluginsEnabled: true })
+    return true
+  }
+
+  const toggleThirdPartyGlobal = async () => {
     await run(async () => {
-      await setPrefs({ thirdPartyPluginsEnabled: enabled })
+      await allowThirdPartyPlugins()
     }, t("settings.plugins.toggleFailed"))
   }
 
@@ -791,216 +802,197 @@ export function PluginsTab({
     <ModuleSettingsLayout
       controls={
         <div className="space-y-2 px-1 pb-3">
-          <Dialog
-            open={storeOpen}
-            onOpenChange={(open) => {
-              if (busy || (open && checking)) return
-              setStoreOpen(open)
-              setStoreError("")
-              if (open) {
-                void refreshStore()
-              } else {
-                setOfficialOnly(false)
-                setSearch("")
-              }
-            }}
-          >
-            <DialogTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full justify-start"
-                disabled={busy || checking || !installed}
-              >
-                <Store className="size-4" />
-                {t("settings.plugins.store")}
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-md">
-              <DialogHeader>
-                <DialogTitle>{t("settings.plugins.store")}</DialogTitle>
-                <DialogDescription className="sr-only">
-                  {t("settings.plugins.storeDescription")}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  type="search"
-                  className="min-w-32 flex-1"
-                  value={search}
-                  onChange={(event) => setSearch(event.currentTarget.value)}
-                  aria-label={t("settings.plugins.search")}
-                  placeholder={t("settings.plugins.search")}
-                />
-                <label className="inline-flex items-center gap-2 rounded-md border border-line px-2.5 py-2 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={officialOnly}
-                    onChange={(event) => setOfficialOnly(event.currentTarget.checked)}
+          <div className="flex items-center gap-1.5">
+            <Dialog
+              open={storeOpen}
+              onOpenChange={(open) => {
+                if (busy || (open && checking)) return
+                setStoreOpen(open)
+                setStoreError("")
+                if (open) {
+                  void refreshStore()
+                } else {
+                  setOfficialOnly(false)
+                  setSearch("")
+                }
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-w-0 flex-1 justify-start"
+                  disabled={busy || checking || !installed}
+                >
+                  <Store className="size-4" />
+                  <span className="truncate">{t("settings.plugins.store")}</span>
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-md">
+                <DialogHeader>
+                  <DialogTitle>{t("settings.plugins.store")}</DialogTitle>
+                  <DialogDescription className="sr-only">
+                    {t("settings.plugins.storeDescription")}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    type="search"
+                    className="min-w-32 flex-1"
+                    value={search}
+                    onChange={(event) => setSearch(event.currentTarget.value)}
+                    aria-label={t("settings.plugins.search")}
+                    placeholder={t("settings.plugins.search")}
                   />
-                  {t("settings.plugins.officialOnly")}
-                </label>
-              </div>
-              {browseEntries.length > 0 ? (
-                <ul className="max-h-80 space-y-2 overflow-y-auto">
-                  {browseEntries.map(({ resolved, community, localPlugin, name, description }) => {
-                    const { entry } = resolved
-                    const id = toCanonicalModuleId(entry.id)
-                    const isInstalled = Boolean(installed?.has(id))
-                    const installedVersion = isInstalled ? installedVersions[id] : undefined
-                    const version = resolved.compatibleVersion?.version
-                    const target = getStorePluginUpdate(resolved, installedVersion, community)
-                    const incompatible = !resolved.offline && !version && !isInstalled
-                    const displayVersion = version ?? installedVersion
-                    const current = isInstalled && !target
-                    const label =
-                      updatingId === id
-                        ? "updating"
-                        : installingId === id
-                          ? "installing"
-                          : target
-                            ? "update"
-                            : current
-                              ? "installed"
-                              : needsDownload.has(id)
-                                ? "download"
-                                : incompatible
-                                  ? "incompatible"
-                                  : "install"
+                  <label className="inline-flex items-center gap-2 rounded-md border border-line px-2.5 py-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={officialOnly}
+                      onChange={(event) => setOfficialOnly(event.currentTarget.checked)}
+                    />
+                    {t("settings.plugins.officialOnly")}
+                  </label>
+                </div>
+                {browseEntries.length > 0 ? (
+                  <ul className="max-h-80 space-y-2 overflow-y-auto">
+                    {browseEntries.map(
+                      ({ resolved, community, localPlugin, name, description }) => {
+                        const { entry } = resolved
+                        const id = toCanonicalModuleId(entry.id)
+                        const isInstalled = Boolean(installed?.has(id))
+                        const installedVersion = isInstalled ? installedVersions[id] : undefined
+                        const version = resolved.compatibleVersion?.version
+                        const target = getStorePluginUpdate(resolved, installedVersion, community)
+                        const incompatible = !resolved.offline && !version && !isInstalled
+                        const displayVersion = version ?? installedVersion
+                        const current = isInstalled && !target
+                        const label =
+                          updatingId === id
+                            ? "updating"
+                            : installingId === id
+                              ? "installing"
+                              : target
+                                ? "update"
+                                : current
+                                  ? "installed"
+                                  : needsDownload.has(id)
+                                    ? "download"
+                                    : incompatible
+                                      ? "incompatible"
+                                      : "install"
 
-                    return (
-                      <li
-                        key={id}
-                        className="flex items-start gap-3 rounded-lg border border-line p-3"
-                      >
-                        {localPlugin ? (
-                          <ModuleSettingsIcon
-                            id={localPlugin.id}
-                            className="mt-0.5 size-4 shrink-0 text-fg-muted"
-                          />
-                        ) : (
-                          <Store className="mt-0.5 size-4 shrink-0 text-fg-muted" />
-                        )}
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="text-sm font-medium">{name}</p>
-                            <Badge className="rounded px-1.5 text-3xs">
-                              {t(
-                                community
-                                  ? "settings.plugins.thirdPartyBadge"
-                                  : "settings.plugins.officialBadge",
+                        return (
+                          <li
+                            key={id}
+                            className="flex items-start gap-3 rounded-lg border border-line p-3"
+                          >
+                            {localPlugin ? (
+                              <ModuleSettingsIcon
+                                id={localPlugin.id}
+                                className="mt-0.5 size-4 shrink-0 text-fg-muted"
+                              />
+                            ) : (
+                              <Store className="mt-0.5 size-4 shrink-0 text-fg-muted" />
+                            )}
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-sm font-medium">{name}</p>
+                                <Badge className="rounded px-1.5 text-3xs">
+                                  {t(
+                                    community
+                                      ? "settings.plugins.thirdPartyBadge"
+                                      : "settings.plugins.officialBadge",
+                                  )}
+                                </Badge>
+                              </div>
+                              <p className="text-xs text-fg-muted">
+                                {displayVersion
+                                  ? t("settings.plugins.storeMetadata", {
+                                      author: entry.author,
+                                      version: displayVersion,
+                                    })
+                                  : entry.author}
+                              </p>
+                              {description && (
+                                <p className="text-xs text-fg-muted">{description}</p>
                               )}
-                            </Badge>
-                          </div>
-                          <p className="text-xs text-fg-muted">
-                            {displayVersion
-                              ? t("settings.plugins.storeMetadata", {
-                                  author: entry.author,
-                                  version: displayVersion,
-                                })
-                              : entry.author}
-                          </p>
-                          {description && <p className="text-xs text-fg-muted">{description}</p>}
-                          {community && (
+                              {community && (
+                                <Button
+                                  variant="link"
+                                  size={null}
+                                  type="button"
+                                  className="min-w-0 max-w-full shrink gap-1 text-2xs font-normal"
+                                  onClick={() =>
+                                    void openWebAddress(`https://github.com/${entry.repo}`)
+                                  }
+                                >
+                                  <span className="truncate">{entry.repo}</span>
+                                  <ExternalLink className="size-3 shrink-0" />
+                                </Button>
+                              )}
+                            </div>
                             <Button
-                              variant="link"
-                              size={null}
-                              type="button"
-                              className="min-w-0 max-w-full shrink gap-1 text-2xs font-normal"
-                              onClick={() =>
-                                void openWebAddress(`https://github.com/${entry.repo}`)
-                              }
+                              variant={current || incompatible ? "outline" : "default"}
+                              size="sm"
+                              disabled={busy || current || incompatible || (community && !version)}
+                              onClick={() => {
+                                if (target) void update(target, setStoreError)
+                                else if (community) void installCommunityFromStore(resolved)
+                                else void install(id, setStoreError, resolved)
+                              }}
                             >
-                              <span className="truncate">{entry.repo}</span>
-                              <ExternalLink className="size-3 shrink-0" />
+                              {t(`settings.plugins.${label}`)}
                             </Button>
-                          )}
-                        </div>
-                        <Button
-                          variant={current || incompatible ? "outline" : "default"}
-                          size="sm"
-                          disabled={busy || current || incompatible || (community && !version)}
-                          onClick={() => {
-                            if (target) void update(target, setStoreError)
-                            else if (community) void installCommunityFromStore(resolved)
-                            else void install(id, setStoreError, resolved)
-                          }}
-                        >
-                          {t(`settings.plugins.${label}`)}
-                        </Button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : (
-                <EmptyState title={t("settings.plugins.noSearchResults")} />
-              )}
-              {!query && !officialOnly && storeCommunityPlugins.length === 0 && (
-                <EmptyState
-                  className="rounded-lg border border-dashed border-line py-3"
-                  title={t("settings.plugins.storeCommunityEmptyTitle")}
-                  hint={t("settings.plugins.storeCommunityEmptyDescription")}
-                  action={
-                    <Button
-                      variant="link"
-                      size={null}
-                      type="button"
-                      className="h-auto min-w-0 max-w-full shrink gap-1 text-left text-xs whitespace-normal"
-                      onClick={() => void openWebAddress(PLUGIN_REGISTRY_README_URL)}
-                    >
-                      {t("settings.plugins.storeCommunitySubmitLink")}
-                      <ExternalLink className="size-3" />
-                    </Button>
-                  }
-                />
-              )}
-              {storeError && <NoticeLine text={storeError} />}
-            </DialogContent>
-          </Dialog>
+                          </li>
+                        )
+                      },
+                    )}
+                  </ul>
+                ) : (
+                  <EmptyState title={t("settings.plugins.noSearchResults")} />
+                )}
+                {!query && !officialOnly && storeCommunityPlugins.length === 0 && (
+                  <EmptyState
+                    className="rounded-lg border border-dashed border-line py-3"
+                    title={t("settings.plugins.storeCommunityEmptyTitle")}
+                    hint={t("settings.plugins.storeCommunityEmptyDescription")}
+                    action={
+                      <Button
+                        variant="link"
+                        size={null}
+                        type="button"
+                        className="h-auto min-w-0 max-w-full shrink gap-1 text-left text-xs whitespace-normal"
+                        onClick={() => void openWebAddress(PLUGIN_REGISTRY_README_URL)}
+                      >
+                        {t("settings.plugins.storeCommunitySubmitLink")}
+                        <ExternalLink className="size-3" />
+                      </Button>
+                    }
+                  />
+                )}
+                {storeError && <NoticeLine text={storeError} />}
+              </DialogContent>
+            </Dialog>
 
-          <AddCommunityPluginDialog
-            disabled={busy || checking || !installed}
-            onInstalled={handleCommunityInstalled}
-          />
-
-          <div className="flex items-center justify-between gap-2 rounded-md border border-line/70 px-2.5 py-2">
-            <div className="flex items-center gap-1">
-              <span className="text-xs font-medium text-fg">
-                {t("settings.plugins.thirdPartySwitch")}
-              </span>
-              <Button
-                variant="toolbar"
-                size="icon-xs"
-                type="button"
-                aria-label={t("settings.plugins.thirdPartyHelp")}
-                aria-describedby={thirdPartyHintId}
-                data-amby-tooltip={t("settings.plugins.thirdPartySwitchHint")}
-              >
-                <Info className="size-3.5" />
-              </Button>
-            </div>
-            <span id={thirdPartyHintId} hidden>
-              {t("settings.plugins.thirdPartySwitchHint")}
-            </span>
-            <Switch
-              checked={thirdPartyPluginsEnabled}
-              disabled={busy}
-              onCheckedChange={(next) => void toggleThirdPartyGlobal(next)}
-              aria-label={t("settings.plugins.thirdPartySwitch")}
-              aria-describedby={thirdPartyHintId}
+            <AddCommunityPluginDialog
+              disabled={busy || checking || !installed}
+              onInstalled={handleCommunityInstalled}
             />
-          </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-full justify-start"
-            disabled={busy || checking || !installed}
-            onClick={() => void checkForUpdates()}
-          >
-            <RefreshCw className="size-4" />
-            {t(checking ? "settings.plugins.checkingUpdates" : "settings.plugins.checkUpdates")}
-          </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              className="shrink-0"
+              disabled={busy || checking || !installed}
+              aria-label={t(
+                checking ? "settings.plugins.checkingUpdates" : "settings.plugins.checkUpdates",
+              )}
+              data-amby-tooltip={t("settings.plugins.checkUpdates")}
+              onClick={() => void checkForUpdates()}
+            >
+              <RefreshCw className={cn("size-4", checking && "animate-spin")} />
+            </Button>
+          </div>
           {(checkMessage || checkResult?.incomplete) && (
             <p className="px-1 text-xs text-fg-muted" role="status">
               {checkMessage}
@@ -1009,20 +1001,9 @@ export function PluginsTab({
               )}
             </p>
           )}
-
-          <label className="flex items-center justify-between gap-2 rounded-md border border-line/70 px-2.5 py-2 text-xs font-medium text-fg">
-            {t("settings.plugins.autoUpdate")}
-            <Switch
-              checked={pluginAutoUpdate}
-              disabled={busy}
-              onCheckedChange={(enabled) =>
-                void run(
-                  () => setPrefs({ pluginAutoUpdate: enabled }),
-                  t("settings.plugins.toggleFailed"),
-                )
-              }
-            />
-          </label>
+          {pluginSafeMode && (
+            <p className="px-1 text-xs text-fg-muted">{t("settings.plugins.safeModeOn")}</p>
+          )}
           {installed && entries.length === 0 && (
             <p className="px-1 text-xs text-fg-muted">{t("settings.plugins.empty")}</p>
           )}
@@ -1036,7 +1017,11 @@ export function PluginsTab({
           selectedId={selected?.id}
           onSelectedChange={onSelectedChange}
           onToggle={(plugin, enabled) =>
-            void run(() => toggle(plugin, enabled, true), t("settings.plugins.toggleFailed"))
+            void run(async () => {
+              const community = Boolean(communityEntries[toCanonicalModuleId(plugin.id)])
+              if (enabled && community && !(await allowThirdPartyPlugins())) return
+              await toggle(plugin, enabled, true)
+            }, t("settings.plugins.toggleFailed"))
           }
           busy={busy}
           itemLabel={labelForPlugin}
@@ -1048,9 +1033,7 @@ export function PluginsTab({
                 : null
           }
           itemToggleHidden={(plugin) => developmentById.has(toCanonicalModuleId(plugin.id))}
-          itemDisabled={(plugin) =>
-            Boolean(communityEntries[toCanonicalModuleId(plugin.id)]) && !thirdPartyPluginsEnabled
-          }
+          itemDisabled={() => pluginSafeMode}
           itemStatus={(plugin) =>
             needsDownload.has(toCanonicalModuleId(plugin.id))
               ? t("settings.plugins.needsDownload")
@@ -1059,34 +1042,55 @@ export function PluginsTab({
         />
       }
       footer={
-        supportsDevelopment ? (
-          <div className="border-t border-line pt-2">
-            <div className="space-y-2 rounded-md border border-line/70 px-2.5 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-fg">
-                  {t("settings.plugins.developerMode")}
-                </span>
-                <Switch
-                  checked={developerMode}
-                  disabled={busy}
-                  onCheckedChange={(enabled) => void toggleDeveloperMode(enabled)}
-                  aria-label={t("settings.plugins.developerMode")}
-                />
-              </div>
+        <div className="space-y-0.5 border-t border-line pt-2">
+          <SidebarSwitchRow
+            label={t("settings.plugins.safeMode")}
+            hint={t("settings.plugins.safeModeHint")}
+            checked={pluginSafeMode}
+            disabled={busy}
+            onCheckedChange={(enabled) =>
+              void run(
+                () => setPrefs({ pluginSafeMode: enabled }),
+                t("settings.plugins.toggleFailed"),
+              )
+            }
+          />
+          <SidebarSwitchRow
+            label={t("settings.plugins.autoUpdate")}
+            checked={pluginAutoUpdate}
+            disabled={busy}
+            onCheckedChange={(enabled) =>
+              void run(
+                () => setPrefs({ pluginAutoUpdate: enabled }),
+                t("settings.plugins.toggleFailed"),
+              )
+            }
+          />
+          {supportsDevelopment && (
+            <>
+              <SidebarSwitchRow
+                label={t("settings.plugins.developerMode")}
+                checked={developerMode}
+                disabled={busy}
+                onCheckedChange={(enabled) => void toggleDeveloperMode(enabled)}
+              />
               {developerMode && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void loadDevelopmentFolder()}
-                >
-                  {t("settings.plugins.loadDevelopmentFolder")}
-                </Button>
+                <div className="px-2 pb-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full"
+                    disabled={busy}
+                    onClick={() => void loadDevelopmentFolder()}
+                  >
+                    {t("settings.plugins.loadDevelopmentFolder")}
+                  </Button>
+                </div>
               )}
               {developmentError && <NoticeLine text={developmentError} />}
-            </div>
-          </div>
-        ) : null
+            </>
+          )}
+        </div>
       }
       details={
         selectedDevelopment ? (
@@ -1099,7 +1103,17 @@ export function PluginsTab({
               </p>
             )}
             {!thirdPartyPluginsEnabled && (
-              <p className="text-xs text-fg-muted">{t("settings.plugins.thirdPartyOffTitle")}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs text-fg-muted">{t("settings.plugins.thirdPartyOffTitle")}</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void toggleThirdPartyGlobal()}
+                >
+                  {t("settings.plugins.enableThirdPartyAction")}
+                </Button>
+              </div>
             )}
             <div className="flex flex-wrap gap-2">
               <Button
@@ -1215,7 +1229,7 @@ export function PluginsTab({
                       size="sm"
                       variant="outline"
                       disabled={busy}
-                      onClick={() => void toggleThirdPartyGlobal(true)}
+                      onClick={() => void toggleThirdPartyGlobal()}
                     >
                       {t("settings.plugins.enableThirdPartyAction")}
                     </Button>
@@ -1281,5 +1295,50 @@ export function PluginsTab({
         )
       }
     />
+  )
+}
+
+function SidebarSwitchRow({
+  label,
+  hint,
+  checked,
+  disabled,
+  onCheckedChange,
+}: {
+  label: string
+  hint?: string
+  checked: boolean
+  disabled?: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  const hintId = useId()
+  return (
+    <div className="flex min-h-8 items-center justify-between gap-2 rounded-md px-2 py-1">
+      <div className="flex min-w-0 items-center gap-1">
+        <span className="truncate text-xs text-fg">{label}</span>
+        {hint && (
+          <>
+            <span
+              tabIndex={0}
+              aria-describedby={hintId}
+              data-amby-tooltip={hint}
+              className="inline-flex shrink-0 rounded-sm text-fg-muted outline-none hover:text-fg focus-visible:ring-1 focus-visible:ring-fg/30"
+            >
+              <Info className="size-3.5" />
+            </span>
+            <span id={hintId} hidden>
+              {hint}
+            </span>
+          </>
+        )}
+      </div>
+      <Switch
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onCheckedChange}
+        aria-label={label}
+        aria-describedby={hint ? hintId : undefined}
+      />
+    </div>
   )
 }

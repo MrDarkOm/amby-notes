@@ -396,7 +396,6 @@ export const en = {
       search: "Search plugins",
       officialOnly: "Official only",
       noSearchResults: "No plugins match your search.",
-      thirdPartyHelp: "About third-party plugins",
       checkUpdates: "Check for updates",
       checkingUpdates: "Checking for updates…",
       autoUpdate: "Update plugins automatically",
@@ -466,13 +465,14 @@ export const en = {
       developmentReloadFailed: "Could not reload the plugin. Try again.",
       developmentDisconnectFailed: "Could not disconnect the plugin folder. Try again.",
       thirdPartyBadge: "Third-party",
-      thirdPartySwitch: "Third-party plugins",
-      thirdPartySwitchHint:
-        "Global switch for all third-party plugins. Turning it off disables them without uninstalling.",
-      thirdPartyOffTitle: "Third-party plugins are off",
+      safeMode: "Safe mode",
+      safeModeHint:
+        "Turns off all plugins without uninstalling them. Use it if a plugin gets in the way.",
+      safeModeOn: "Safe mode is on: plugins are not running.",
+      thirdPartyOffTitle: "Third-party plugins are not allowed",
       thirdPartyOffDescription:
-        "Turn on the “Third-party plugins” switch to run this plugin. Its settings and your vault files stay intact.",
-      enableThirdPartyAction: "Turn on third-party plugins",
+        "This plugin is not made by Amby. Allow third-party plugins to run it. Its settings and your vault files stay intact.",
+      enableThirdPartyAction: "Allow third-party plugins",
       communityEnabledTitle: "Plugin enabled",
       communityEnabledDescription: "This plugin has no additional settings.",
       sourceZip: "Installed from file",
@@ -903,10 +903,10 @@ export const en = {
       confirm: "Install",
     },
     enableThirdPartyPlugins: {
-      title: "Turn on third-party plugins?",
+      title: "Allow third-party plugins?",
       description:
-        "Third-party plugins are currently turned off. Turn them on to run the plugin you just installed. You can switch all third-party plugins off again at any time.",
-      confirm: "Turn on",
+        "Third-party plugins are not checked by Amby and run with the same access as the app. Allow them only if you trust the author. Safe mode turns all plugins off at any time.",
+      confirm: "Allow",
     },
     deleteVersion: {
       title: "Delete this version?",

@@ -177,12 +177,13 @@ export function AddCommunityPluginDialog({
       <DialogTrigger asChild>
         <Button
           variant="outline"
-          size="sm"
-          className="w-full justify-start"
+          size="icon-sm"
+          className="shrink-0"
           disabled={disabled || busy}
+          aria-label={t("settings.plugins.addOwn")}
+          data-amby-tooltip={t("settings.plugins.addOwn")}
         >
           <Plus className="size-4" />
-          {t("settings.plugins.addOwn")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">

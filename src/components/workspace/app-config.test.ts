@@ -1095,4 +1095,7 @@ it("defaults automatic plugin updates off and accepts only a boolean true", () =
   expect(normalizeAppPreferences({}).pluginAutoUpdate).toBe(false)
   expect(normalizeAppPreferences({ pluginAutoUpdate: "true" }).pluginAutoUpdate).toBe(false)
   expect(normalizeAppPreferences({ pluginAutoUpdate: true }).pluginAutoUpdate).toBe(true)
+  expect(DEFAULT_PREFS.pluginSafeMode).toBe(false)
+  expect(normalizeAppPreferences({}).pluginSafeMode).toBe(false)
+  expect(normalizeAppPreferences({ pluginSafeMode: true }).pluginSafeMode).toBe(true)
 })

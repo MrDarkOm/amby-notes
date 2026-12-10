@@ -59,17 +59,20 @@ describe("Plugins settings", () => {
     const change = renderTab()
     try {
       const toggle = await screen.findByRole<HTMLButtonElement>("switch", { name: "Local plugin" })
-      expect(toggle.disabled).toBe(true)
+      expect(toggle.disabled).toBe(false)
       expect(load).not.toHaveBeenCalled()
       expect(screen.queryByRole("button", { name: "Remove" })).toBeNull()
       expect(await isModuleInstalled("sample.checkout")).toBe(true)
       expect(await getInstalledModuleIds()).toContain("sample.checkout")
       expect((await loadGlobalModulesRegistry()).installed["sample.checkout"]).toBeUndefined()
 
-      fireEvent.click(screen.getByRole("switch", { name: "Third-party plugins" }))
-      await waitFor(() => expect(toggle.disabled).toBe(false))
+      // Turning on a third-party plugin asks for the one-time consent first
       fireEvent.click(toggle)
-      expect(change).toHaveBeenCalledWith("sample.checkout", true)
+      fireEvent.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Allow" }),
+      )
+      await waitFor(() => expect(change).toHaveBeenCalledWith("sample.checkout", true))
+      expect(useSettingsStore.getState().prefs.thirdPartyPluginsEnabled).toBe(true)
       await waitFor(() => expect(load).toHaveBeenCalledWith("sample.checkout"))
     } finally {
       useSettingsStore.setState({ prefs })

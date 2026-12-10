@@ -401,7 +401,6 @@ export const tr = {
       search: "Eklenti ara",
       officialOnly: "Yalnızca resmî",
       noSearchResults: "Aramanızla eşleşen eklenti yok.",
-      thirdPartyHelp: "Üçüncü taraf eklentileri hakkında",
       checkUpdates: "Güncellemeleri denetle",
       checkingUpdates: "Güncellemeler denetleniyor…",
       autoUpdate: "Eklentileri otomatik güncelle",
@@ -471,13 +470,13 @@ export const tr = {
       developmentReloadFailed: "Eklenti yeniden yüklenemedi. Tekrar deneyin.",
       developmentDisconnectFailed: "Eklenti klasörünün bağlantısı kesilemedi. Tekrar deneyin.",
       thirdPartyBadge: "Üçüncü taraf",
-      thirdPartySwitch: "Üçüncü taraf eklentileri",
-      thirdPartySwitchHint:
-        "Tüm üçüncü taraf eklentileri için genel anahtar. Kapatıldığında eklentiler kaldırılmadan devre dışı bırakılır.",
-      thirdPartyOffTitle: "Üçüncü taraf eklentileri kapalı",
+      safeMode: "Güvenli mod",
+      safeModeHint: "Tüm eklentileri kaldırmadan kapatır. Bir eklenti sorun çıkarırsa işe yarar.",
+      safeModeOn: "Güvenli mod açık: eklentiler çalışmıyor.",
+      thirdPartyOffTitle: "Üçüncü taraf eklentilere izin verilmiyor",
       thirdPartyOffDescription:
-        "Bu eklentiyi kullanmak için “Üçüncü taraf eklentileri” anahtarını açın. Eklenti ayarları ve kasa dosyalarınız değişmez.",
-      enableThirdPartyAction: "Üçüncü taraf eklentilerini aç",
+        "Bu eklenti Amby tarafından yapılmadı. Çalıştırmak için üçüncü taraf eklentilere izin verin. Ayarları ve kasa dosyalarınız korunur.",
+      enableThirdPartyAction: "Üçüncü taraf eklentilere izin ver",
       communityEnabledTitle: "Eklenti etkin",
       communityEnabledDescription: "Bu eklentinin ek ayarı yok.",
       sourceZip: "Dosyadan yüklendi",
@@ -909,10 +908,10 @@ export const tr = {
       confirm: "Yükle",
     },
     enableThirdPartyPlugins: {
-      title: "Üçüncü taraf eklentileri açılsın mı?",
+      title: "Üçüncü taraf eklentilere izin verilsin mi?",
       description:
-        "Üçüncü taraf eklentileri şu anda kapalı. Yeni yüklediğiniz eklentiyi kullanmak için bunları açın. Üçüncü taraf eklentilerinin tümünü istediğiniz zaman tekrar kapatabilirsiniz.",
-      confirm: "Aç",
+        "Amby üçüncü taraf eklentileri denetlemez ve bunlar uygulamayla aynı yetkilerle çalışır. Yalnızca yazarına güveniyorsanız izin verin. Güvenli mod tüm eklentileri istediğiniz an kapatır.",
+      confirm: "İzin ver",
     },
     deleteVersion: {
       title: "Bu sürüm silinsin mi?",

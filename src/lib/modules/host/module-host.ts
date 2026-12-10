@@ -265,6 +265,11 @@ export class ModuleHost {
       options?.importBlobModule ?? ((blobUrl) => import(/* @vite-ignore */ blobUrl))
   }
 
+  /** Mirrors the "Safe mode" preference; the next workspace sync stops or restarts plugins. */
+  setSafeMode(enabled: boolean): void {
+    if (this.safeMode.isEnabled() !== enabled) this.safeMode.setEnabled(enabled)
+  }
+
   /** Updates the in-memory mirror of the global "Third-party plugins" switch (default off). */
   setThirdPartyPluginsEnabled(enabled: boolean): void {
     this.thirdPartyPluginsEnabled = enabled === true
@@ -987,10 +992,13 @@ export class ModuleHost {
   private async reconcileWorkspace(vault: string | null): Promise<void> {
     if (!this.workspaceEnabled) return
     const thirdPartyOn = this.isThirdPartyPluginsEnabled()
+    const safeMode = this.safeMode.isEnabled()
     const canonicalEnabled = new Set(
       [...this.workspaceEnabled, ...this.developmentPlugins.keys()]
         .map(toCanonicalModuleId)
-        .filter((id) => thirdPartyOn || !this.isCommunityModule(id)),
+        .filter((id) => thirdPartyOn || !this.isCommunityModule(id))
+        // Safe mode stops every plugin, official and third-party, without uninstalling it.
+        .filter((id) => !safeMode || !this.isPluginModule(id)),
     )
     const vaultChanged = this.currentVault !== vault
     this.currentVault = vault

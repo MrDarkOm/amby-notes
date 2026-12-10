@@ -412,7 +412,6 @@ export const de = {
       search: "Plugins suchen",
       officialOnly: "Nur offizielle",
       noSearchResults: "Keine passenden Plugins gefunden.",
-      thirdPartyHelp: "Über Drittanbieter-Plugins",
       checkUpdates: "Nach Updates suchen",
       checkingUpdates: "Suche nach Updates …",
       autoUpdate: "Plugins automatisch aktualisieren",
@@ -484,13 +483,14 @@ export const de = {
       developmentDisconnectFailed:
         "Der Plugin-Ordner konnte nicht getrennt werden. Versuche es erneut.",
       thirdPartyBadge: "Drittanbieter",
-      thirdPartySwitch: "Drittanbieter-Plugins",
-      thirdPartySwitchHint:
-        "Schalter für alle Drittanbieter-Plugins. Beim Ausschalten werden sie deaktiviert, bleiben aber installiert.",
-      thirdPartyOffTitle: "Drittanbieter-Plugins sind deaktiviert",
+      safeMode: "Abgesicherter Modus",
+      safeModeHint:
+        "Schaltet alle Plugins aus, ohne sie zu deinstallieren. Hilft, wenn ein Plugin stört.",
+      safeModeOn: "Abgesicherter Modus ist an: Plugins laufen nicht.",
+      thirdPartyOffTitle: "Plugins von Drittanbietern sind nicht erlaubt",
       thirdPartyOffDescription:
-        "Schalten Sie „Drittanbieter-Plugins“ ein, um dieses Plugin zu nutzen. Seine Einstellungen und die Dateien in Ihrem Vault bleiben erhalten.",
-      enableThirdPartyAction: "Drittanbieter-Plugins einschalten",
+        "Dieses Plugin stammt nicht von Amby. Erlaube Plugins von Drittanbietern, um es auszuführen. Seine Einstellungen und deine Tresordateien bleiben erhalten.",
+      enableThirdPartyAction: "Plugins von Drittanbietern erlauben",
       communityEnabledTitle: "Plugin aktiviert",
       communityEnabledDescription: "Dieses Plugin hat keine weiteren Einstellungen.",
       sourceZip: "Aus Datei installiert",
@@ -933,10 +933,10 @@ export const de = {
       confirm: "Installieren",
     },
     enableThirdPartyPlugins: {
-      title: "Drittanbieter-Plugins einschalten?",
+      title: "Plugins von Drittanbietern erlauben?",
       description:
-        "Drittanbieter-Plugins sind derzeit deaktiviert. Schalten Sie sie ein, um das soeben installierte Plugin zu nutzen. Sie können alle Drittanbieter-Plugins jederzeit wieder ausschalten.",
-      confirm: "Aktivieren",
+        "Amby prüft Plugins von Drittanbietern nicht, und sie laufen mit denselben Rechten wie die App. Erlaube sie nur, wenn du dem Autor vertraust. Der abgesicherte Modus schaltet jederzeit alle Plugins aus.",
+      confirm: "Erlauben",
     },
     deleteVersion: {
       title: "Diese Version löschen?",

@@ -161,9 +161,10 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     const onToggle = renderPlugins()
     await screen.findByText("No plugins installed.")
 
-    // Global switch defaults OFF
-    const globalSwitch = screen.getByRole("switch", { name: "Third-party plugins" })
-    expect(globalSwitch.getAttribute("aria-checked")).toBe("false")
+    // Safe mode is off by default and the third-party consent is not given yet
+    const safeMode = screen.getByRole("switch", { name: "Safe mode" })
+    expect(safeMode.getAttribute("aria-checked")).toBe("false")
+    expect(useSettingsStore.getState().prefs.thirdPartyPluginsEnabled).toBe(false)
 
     fireEvent.click(screen.getByRole("button", { name: "Add your own plugin" }))
     const dialog = within(await screen.findByRole("dialog", { name: "Add your own plugin" }))
@@ -180,14 +181,14 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
     expect(mocks.installCommunityPluginFile).not.toHaveBeenCalled()
 
-    // Confirming installs and then asks to turn on the global "Third-party plugins" switch
+    // Confirming installs and then asks to allow third-party plugins
     fireEvent.click(dialog.getByRole("button", { name: "Install" }))
     const warning2 = within(await screen.findByRole("alertdialog"))
     fireEvent.click(warning2.getByRole("button", { name: "Install" }))
 
     const enablePrompt = within(await screen.findByRole("alertdialog"))
-    expect(enablePrompt.getByText(/Turn on third-party plugins/i)).toBeTruthy()
-    fireEvent.click(enablePrompt.getByRole("button", { name: "Turn on" }))
+    expect(enablePrompt.getByText(/Allow third-party plugins/i)).toBeTruthy()
+    fireEvent.click(enablePrompt.getByRole("button", { name: "Allow" }))
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
     expect(useSettingsStore.getState().prefs.thirdPartyPluginsEnabled).toBe(true)
@@ -255,9 +256,9 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
 
     renderPlugins(["alice.notes"])
 
-    // Global switch is off -> shows restricted-mode message & disables plugin switch
-    expect(await screen.findByText("Third-party plugins are off")).toBeTruthy()
-    expect(screen.getByRole("switch", { name: "Alice Notes" })).toHaveProperty("disabled", true)
+    // No third-party consent yet -> the details explain it; the switch asks for consent when used
+    expect(await screen.findByText("Third-party plugins are not allowed")).toBeTruthy()
+    expect(screen.getByRole("switch", { name: "Alice Notes" })).toHaveProperty("disabled", false)
 
     // Update button appears for GitHub-installed community plugin
     const updateBtn = await screen.findByRole("button", { name: "Update" })
@@ -287,6 +288,26 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Install" }))
 
     expect(await dialog.findByText(installFailureText("NOT_FOR_AMBY"))).toBeTruthy()
+  })
+
+  it("does not list the retired built-in sync module as a third-party plugin", async () => {
+    mocks.loadGlobalModulesRegistry.mockResolvedValue({
+      installed: {
+        "amby.sync": {
+          id: "amby.sync",
+          version: "1.0.0",
+          activeVersion: "1.0.0",
+          signatureStatus: "signed",
+          source: "builtin",
+          installedAt: 1,
+        },
+      },
+      uninstalled: [],
+    })
+    renderPlugins(["amby.sync"])
+    await screen.findByText("No plugins installed.")
+    expect(screen.queryByText("Third-party")).toBeNull()
+    expect(screen.queryByRole("switch", { name: "amby.sync" })).toBeNull()
   })
 
   it("shows empty state with submission README link when Browse has no community plugins", async () => {
@@ -392,8 +413,8 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     fireEvent.click(warning2.getByRole("button", { name: "Install" }))
 
     const enablePrompt = within(await screen.findByRole("alertdialog"))
-    expect(enablePrompt.getByText(/Turn on third-party plugins/i)).toBeTruthy()
-    fireEvent.click(enablePrompt.getByRole("button", { name: "Turn on" }))
+    expect(enablePrompt.getByText(/Allow third-party plugins/i)).toBeTruthy()
+    fireEvent.click(enablePrompt.getByRole("button", { name: "Allow" }))
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
     expect(mocks.installCommunityPluginFromGithub).toHaveBeenCalledWith(
@@ -478,7 +499,7 @@ describe("Community plugins UI flow in Settings → Plugins", () => {
     })
 
     renderPlugins(["alice.kanban"])
-    await screen.findByText("Third-party plugins are off")
+    await screen.findByText("Third-party plugins are not allowed")
 
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
     const store = within(await screen.findByRole("dialog", { name: "Browse" }))
@@ -538,7 +559,10 @@ it("connects a development folder only after confirmation and offers reload and 
   expect(screen.queryByText("Third-party")).toBeNull()
   expect(screen.getByRole("button", { name: "Reload" }).hasAttribute("disabled")).toBe(true)
 
-  fireEvent.click(screen.getByRole("switch", { name: "Third-party plugins" }))
+  fireEvent.click(screen.getByRole("button", { name: "Allow third-party plugins" }))
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Allow" }),
+  )
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Reload" }).hasAttribute("disabled")).toBe(false),
   )

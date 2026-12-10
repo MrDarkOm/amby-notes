@@ -5,3 +5,5 @@
 - Settings: Language moved to the top of General, and the theme editor sits under Import theme in Appearance.
 - With glass on, search fields, outline buttons and fields in dialogs and menus follow the glass instead of staying solid.
 - Settings → Plugins brings official and community plugins into one searchable Browse view, with update checks, versioned updates and optional automatic updates.
+- Settings → Plugins: Safe mode replaces the Third-party plugins switch and turns off every plugin without removing it; third-party plugins ask for consent once, when installed or first switched on. The sidebar is tidier: Browse, add and check-for-updates in one row, the switches at the bottom.
+- The sync module that became part of the app no longer shows up as a third-party plugin named amby.sync.

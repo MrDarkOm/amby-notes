@@ -413,7 +413,6 @@ export const es = {
       search: "Buscar complementos",
       officialOnly: "Solo oficiales",
       noSearchResults: "No hay complementos que coincidan con la búsqueda.",
-      thirdPartyHelp: "Acerca de los complementos de terceros",
       checkUpdates: "Buscar actualizaciones",
       checkingUpdates: "Buscando actualizaciones…",
       autoUpdate: "Actualizar complementos automáticamente",
@@ -486,13 +485,14 @@ export const es = {
       developmentDisconnectFailed:
         "No se pudo desconectar la carpeta del complemento. Inténtalo otra vez.",
       thirdPartyBadge: "De terceros",
-      thirdPartySwitch: "Complementos de terceros",
-      thirdPartySwitchHint:
-        "Interruptor general para todos los complementos de terceros. Al apagarlo se desactivan sin desinstalarlos.",
-      thirdPartyOffTitle: "Los complementos de terceros están desactivados",
+      safeMode: "Modo seguro",
+      safeModeHint:
+        "Desactiva todos los plugins sin desinstalarlos. Úsalo si un plugin causa problemas.",
+      safeModeOn: "El modo seguro está activado: los plugins no se ejecutan.",
+      thirdPartyOffTitle: "Los plugins de terceros no están permitidos",
       thirdPartyOffDescription:
-        "Activa «Complementos de terceros» para usar este complemento. Sus ajustes y los archivos de tu bóveda quedan intactos.",
-      enableThirdPartyAction: "Activar complementos de terceros",
+        "Este plugin no es de Amby. Permite los plugins de terceros para ejecutarlo. Su configuración y los archivos de tu bóveda se conservan.",
+      enableThirdPartyAction: "Permitir plugins de terceros",
       communityEnabledTitle: "Complemento activado",
       communityEnabledDescription: "Este complemento no tiene más ajustes.",
       sourceZip: "Instalado desde un archivo",
@@ -929,10 +929,10 @@ export const es = {
       confirm: "Instalar",
     },
     enableThirdPartyPlugins: {
-      title: "¿Activar los complementos de terceros?",
+      title: "¿Permitir plugins de terceros?",
       description:
-        "Los complementos de terceros están desactivados. Actívalos para usar el que acabas de instalar. Puedes volver a desactivarlos todos cuando quieras.",
-      confirm: "Activar",
+        "Amby no revisa los plugins de terceros, y se ejecutan con los mismos permisos que la app. Permítelos solo si confías en el autor. El modo seguro desactiva todos los plugins en cualquier momento.",
+      confirm: "Permitir",
     },
     deleteVersion: {
       title: "¿Eliminar esta versión?",

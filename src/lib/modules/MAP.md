@@ -43,7 +43,7 @@ Rust fetches `plugins.json` (runtime) and `community-plugins.json` (runtime) ove
 [Plugin updates](package-manager/plugin-updates.ts) share the verified package path across Browse,
 plugin details and [startup](package-manager/plugin-auto-updates.ts). Workspace preset hydration
 schedules one idle check per desktop launch when `prefs.pluginAutoUpdate` is enabled. Safe mode
-and development sources are excluded, and community updates require the global switch. An active
+and development sources are excluded, and community updates require the third-party consent (`thirdPartyPluginsEnabled`). Safe mode (`prefs.pluginSafeMode`, mirrored by `use-presets` into `ModuleHost.setSafeMode`) stops every plugin and skips automatic updates. An active
 plugin can implement `prepareDeactivate` to account for pending work before an automatic update.
 The background install leaves a running instance loaded so work started during the download
 is preserved. A fresh launch loads the published version.

@@ -408,7 +408,6 @@ export const ptBR = {
       search: "Buscar plugins",
       officialOnly: "Apenas oficiais",
       noSearchResults: "Nenhum plugin corresponde à busca.",
-      thirdPartyHelp: "Sobre plugins de terceiros",
       checkUpdates: "Verificar atualizações",
       checkingUpdates: "Verificando atualizações…",
       autoUpdate: "Atualizar plugins automaticamente",
@@ -480,13 +479,13 @@ export const ptBR = {
       developmentDisconnectFailed:
         "Não foi possível desconectar a pasta do plugin. Tente novamente.",
       thirdPartyBadge: "De terceiros",
-      thirdPartySwitch: "Plugins de terceiros",
-      thirdPartySwitchHint:
-        "Controle global para todos os plugins de terceiros. Ao desligá-lo, os plugins são desativados sem serem desinstalados.",
-      thirdPartyOffTitle: "Plugins de terceiros desativados",
+      safeMode: "Modo seguro",
+      safeModeHint: "Desativa todos os plugins sem desinstalá-los. Use se algum plugin atrapalhar.",
+      safeModeOn: "O modo seguro está ativado: os plugins não estão rodando.",
+      thirdPartyOffTitle: "Plugins de terceiros não estão permitidos",
       thirdPartyOffDescription:
-        "Ative “Plugins de terceiros” para usar este plugin. As configurações dele e os arquivos do seu cofre continuam intactos.",
-      enableThirdPartyAction: "Ativar plugins de terceiros",
+        "Este plugin não é da Amby. Permita plugins de terceiros para executá-lo. As configurações dele e os arquivos do seu cofre continuam intactos.",
+      enableThirdPartyAction: "Permitir plugins de terceiros",
       communityEnabledTitle: "Plugin ativado",
       communityEnabledDescription: "Este plugin não tem configurações adicionais.",
       sourceZip: "Instalado a partir de arquivo",
@@ -920,10 +919,10 @@ export const ptBR = {
       confirm: "Instalar",
     },
     enableThirdPartyPlugins: {
-      title: "Ativar plugins de terceiros?",
+      title: "Permitir plugins de terceiros?",
       description:
-        "Os plugins de terceiros estão desativados. Ative-os para usar o plugin que você acabou de instalar. Você pode desativá-los novamente a qualquer momento.",
-      confirm: "Ativar",
+        "A Amby não verifica plugins de terceiros, e eles rodam com as mesmas permissões do app. Permita apenas se confiar no autor. O modo seguro desativa todos os plugins a qualquer momento.",
+      confirm: "Permitir",
     },
     deleteVersion: {
       title: "Excluir esta versão?",

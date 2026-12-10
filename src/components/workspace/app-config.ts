@@ -420,6 +420,8 @@ export interface AppPreferences {
   /** Global switch for unsigned third-party community plugins (Obsidian restricted mode). */
   thirdPartyPluginsEnabled: boolean
   pluginAutoUpdate: boolean
+  /** Safe mode: every plugin stays installed but none runs. */
+  pluginSafeMode: boolean
   pluginDeveloperMode: boolean
   density: Density
   tooltipDelayMs: number
@@ -455,6 +457,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   systemContextMenu: false,
   thirdPartyPluginsEnabled: false,
   pluginAutoUpdate: false,
+  pluginSafeMode: false,
   pluginDeveloperMode: false,
   density: "comfortable",
   tooltipDelayMs: 1000,
@@ -569,6 +572,7 @@ export function normalizeAppPreferences(
     systemContextMenu: typeof d.systemContextMenu === "boolean" ? d.systemContextMenu : false,
     thirdPartyPluginsEnabled: d.thirdPartyPluginsEnabled === true,
     pluginAutoUpdate: d.pluginAutoUpdate === true,
+    pluginSafeMode: d.pluginSafeMode === true,
     pluginDeveloperMode: d.pluginDeveloperMode === true,
     density: oneOf<Density>(d.density, ["comfortable", "compact"], DEFAULT_PREFS.density),
     tooltipDelayMs,

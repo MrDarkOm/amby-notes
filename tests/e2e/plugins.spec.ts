@@ -38,8 +38,9 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   await plugins.click()
   await expect(page.getByText(settings.plugins.empty)).toBeVisible()
 
-  const thirdPartySwitch = page.getByRole("switch", { name: settings.plugins.thirdPartySwitch })
-  await expect(thirdPartySwitch).toHaveAccessibleDescription(settings.plugins.thirdPartySwitchHint)
+  const safeModeSwitch = page.getByRole("switch", { name: settings.plugins.safeMode })
+  await expect(safeModeSwitch).toHaveAccessibleDescription(settings.plugins.safeModeHint)
+  await expect(safeModeSwitch).not.toBeChecked()
   await expect(page.getByRole("switch", { name: settings.plugins.autoUpdate })).not.toBeChecked()
   await page.getByRole("button", { name: settings.plugins.checkUpdates }).click()
   await expect(

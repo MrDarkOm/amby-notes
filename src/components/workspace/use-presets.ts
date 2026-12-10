@@ -153,6 +153,7 @@ export function usePresets(
   const hasVault = !!vault
   const availableIds = React.useMemo(() => availableModuleIds(experimental), [experimental])
   const thirdPartyPluginsEnabled = useSettingsStore((s) => s.prefs.thirdPartyPluginsEnabled)
+  const pluginSafeMode = useSettingsStore((s) => s.prefs.pluginSafeMode)
 
   const [panelScope, setPanelScopeState] = React.useState<PanelScope>("global")
   const [userPresets, setUserPresets] = React.useState<Preset[]>([])
@@ -474,12 +475,13 @@ export function usePresets(
     }
   }, [availableIds, vault, panelScope, hasVault])
 
-  // Keep ModuleHost synchronized with the global third-party plugins switch.
+  // Keep ModuleHost synchronized with the third-party consent and the plugin safe mode.
   React.useEffect(() => {
     moduleHost.setThirdPartyPluginsEnabled(thirdPartyPluginsEnabled)
+    moduleHost.setSafeMode(pluginSafeMode)
     if (!hydratedRef.current) return
     void moduleHost.syncWithWorkspace(activeModulesRef.current, vault)
-  }, [thirdPartyPluginsEnabled, vault])
+  }, [thirdPartyPluginsEnabled, pluginSafeMode, vault])
 
   // Persist local dock edits. A reload has already read its layout from durable state.
   React.useEffect(() => {

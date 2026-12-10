@@ -406,7 +406,6 @@ export const it = {
       search: "Cerca plugin",
       officialOnly: "Solo ufficiali",
       noSearchResults: "Nessun plugin corrisponde alla ricerca.",
-      thirdPartyHelp: "Informazioni sui plugin di terze parti",
       checkUpdates: "Controlla aggiornamenti",
       checkingUpdates: "Ricerca degli aggiornamenti…",
       autoUpdate: "Aggiorna automaticamente i plugin",
@@ -477,13 +476,14 @@ export const it = {
       developmentReloadFailed: "Impossibile ricaricare il plugin. Riprova.",
       developmentDisconnectFailed: "Impossibile scollegare la cartella del plugin. Riprova.",
       thirdPartyBadge: "Di terze parti",
-      thirdPartySwitch: "Plugin di terze parti",
-      thirdPartySwitchHint:
-        "Interruttore generale per tutti i plugin di terze parti. Disattivandolo, i plugin vengono disabilitati senza disinstallarli.",
-      thirdPartyOffTitle: "I plugin di terze parti sono disattivati",
+      safeMode: "Modalità provvisoria",
+      safeModeHint:
+        "Disattiva tutti i plugin senza disinstallarli. Utile se un plugin crea problemi.",
+      safeModeOn: "La modalità provvisoria è attiva: i plugin non sono in esecuzione.",
+      thirdPartyOffTitle: "I plugin di terze parti non sono consentiti",
       thirdPartyOffDescription:
-        "Attiva «Plugin di terze parti» per usare questo plugin. Le sue impostazioni e i file del tuo vault restano intatti.",
-      enableThirdPartyAction: "Attiva i plugin di terze parti",
+        "Questo plugin non è di Amby. Consenti i plugin di terze parti per eseguirlo. Le sue impostazioni e i file del tuo archivio restano intatti.",
+      enableThirdPartyAction: "Consenti plugin di terze parti",
       communityEnabledTitle: "Plugin attivato",
       communityEnabledDescription: "Questo plugin non ha altre impostazioni.",
       sourceZip: "Installato da file",
@@ -923,10 +923,10 @@ export const it = {
       confirm: "Installa",
     },
     enableThirdPartyPlugins: {
-      title: "Attivare i plugin di terze parti?",
+      title: "Consentire i plugin di terze parti?",
       description:
-        "I plugin di terze parti sono disattivati. Attivali per usare quello appena installato. Puoi disattivarli tutti di nuovo in qualsiasi momento.",
-      confirm: "Attiva",
+        "Amby non verifica i plugin di terze parti, che girano con gli stessi permessi dell’app. Consentili solo se ti fidi dell’autore. La modalità provvisoria disattiva tutti i plugin in qualsiasi momento.",
+      confirm: "Consenti",
     },
     deleteVersion: {
       title: "Eliminare questa versione?",

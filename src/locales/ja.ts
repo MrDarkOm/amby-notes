@@ -403,7 +403,6 @@ export const ja = {
       search: "プラグインを検索",
       officialOnly: "公式のみ",
       noSearchResults: "検索条件に一致するプラグインはありません。",
-      thirdPartyHelp: "サードパーティ製プラグインについて",
       checkUpdates: "更新を確認",
       checkingUpdates: "更新を確認中…",
       autoUpdate: "プラグインを自動更新",
@@ -474,13 +473,14 @@ export const ja = {
       developmentDisconnectFailed:
         "プラグインフォルダーの接続を解除できませんでした。もう一度お試しください。",
       thirdPartyBadge: "サードパーティ",
-      thirdPartySwitch: "サードパーティ製プラグイン",
-      thirdPartySwitchHint:
-        "すべてのサードパーティ製プラグインを制御します。オフにすると、インストールしたまま無効になります。",
-      thirdPartyOffTitle: "サードパーティ製プラグインは無効です",
+      safeMode: "セーフモード",
+      safeModeHint:
+        "すべてのプラグインをアンインストールせずにオフにします。プラグインが作業の妨げになるときに使います。",
+      safeModeOn: "セーフモードがオンです。プラグインは動作していません。",
+      thirdPartyOffTitle: "サードパーティ製プラグインは許可されていません",
       thirdPartyOffDescription:
-        "このプラグインを使うには「サードパーティ製プラグイン」をオンにしてください。プラグインの設定とボールトのファイルはそのまま残ります。",
-      enableThirdPartyAction: "サードパーティ製プラグインを有効にする",
+        "このプラグインは Amby 製ではありません。実行するにはサードパーティ製プラグインを許可してください。設定と保管庫のファイルはそのまま残ります。",
+      enableThirdPartyAction: "サードパーティ製プラグインを許可",
       communityEnabledTitle: "プラグインが有効",
       communityEnabledDescription: "このプラグインには追加の設定がありません。",
       sourceZip: "ファイルからインストール済み",
@@ -914,10 +914,10 @@ export const ja = {
       confirm: "インストール",
     },
     enableThirdPartyPlugins: {
-      title: "サードパーティ製プラグインを有効にしますか？",
+      title: "サードパーティ製プラグインを許可しますか？",
       description:
-        "サードパーティ製プラグインは現在無効です。インストールしたプラグインを使うには有効にしてください。いつでもすべてのサードパーティ製プラグインを無効にできます。",
-      confirm: "オンにする",
+        "Amby はサードパーティ製プラグインを審査しておらず、アプリと同じ権限で動作します。作者を信頼できる場合にのみ許可してください。セーフモードでいつでもすべてのプラグインをオフにできます。",
+      confirm: "許可",
     },
     deleteVersion: {
       title: "このバージョンを削除しますか？",

@@ -413,7 +413,6 @@ export const fr = {
       search: "Rechercher des extensions",
       officialOnly: "Officielles uniquement",
       noSearchResults: "Aucune extension ne correspond à la recherche.",
-      thirdPartyHelp: "À propos des extensions tierces",
       checkUpdates: "Rechercher des mises à jour",
       checkingUpdates: "Recherche de mises à jour…",
       autoUpdate: "Mettre les extensions à jour automatiquement",
@@ -486,13 +485,14 @@ export const fr = {
       developmentDisconnectFailed:
         "Impossible de déconnecter le dossier de l’extension. Réessayez.",
       thirdPartyBadge: "Tierce",
-      thirdPartySwitch: "Extensions tierces",
-      thirdPartySwitchHint:
-        "Interrupteur général des extensions tierces. Le désactiver désactive ces extensions sans les désinstaller.",
-      thirdPartyOffTitle: "Extensions tierces désactivées",
+      safeMode: "Mode sans échec",
+      safeModeHint:
+        "Désactive tous les plugins sans les désinstaller. Utile si un plugin pose problème.",
+      safeModeOn: "Le mode sans échec est activé : les plugins ne s’exécutent pas.",
+      thirdPartyOffTitle: "Les plugins tiers ne sont pas autorisés",
       thirdPartyOffDescription:
-        "Activez « Extensions tierces » pour utiliser cette extension. Ses réglages et les fichiers de votre coffre restent intacts.",
-      enableThirdPartyAction: "Activer les extensions tierces",
+        "Ce plugin n’est pas créé par Amby. Autorisez les plugins tiers pour l’exécuter. Ses réglages et les fichiers de votre coffre sont conservés.",
+      enableThirdPartyAction: "Autoriser les plugins tiers",
       communityEnabledTitle: "Extension activée",
       communityEnabledDescription: "Cette extension n’a pas de réglages supplémentaires.",
       sourceZip: "Installée depuis un fichier",
@@ -933,10 +933,10 @@ export const fr = {
       confirm: "Installer",
     },
     enableThirdPartyPlugins: {
-      title: "Activer les extensions tierces ?",
+      title: "Autoriser les plugins tiers ?",
       description:
-        "Les extensions tierces sont désactivées. Activez-les pour utiliser celle que vous venez d’installer. Vous pouvez les désactiver toutes de nouveau à tout moment.",
-      confirm: "Activer",
+        "Amby ne vérifie pas les plugins tiers, et ils s’exécutent avec les mêmes droits que l’application. Autorisez-les seulement si vous faites confiance à l’auteur. Le mode sans échec désactive tous les plugins à tout moment.",
+      confirm: "Autoriser",
     },
     deleteVersion: {
       title: "Supprimer cette version ?",
