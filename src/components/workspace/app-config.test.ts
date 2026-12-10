@@ -19,7 +19,6 @@ import {
   WORKSPACES_SCHEMA_VERSION,
   SETTINGS_SAVE_ERROR_EVENT,
   normalizeAppPreferences,
-  defaultGlassEffects,
   systemLanguage,
   DEFAULT_PREFS,
 } from "./app-config"
@@ -1071,20 +1070,14 @@ describe("installed theme migration", () => {
 })
 
 describe("glass effects preference", () => {
-  it("defaults on for the native macOS and Windows app and off elsewhere", () => {
-    const mac = { native: true, platform: "MacIntel", userAgent: "" }
-    const windows = { native: true, platform: "Win32", userAgent: "Windows NT 10.0" }
-    const linux = { native: true, platform: "Linux x86_64", userAgent: "X11; Linux" }
-    expect(defaultGlassEffects(mac)).toBe(true)
-    expect(defaultGlassEffects(windows)).toBe(true)
-    expect(defaultGlassEffects(linux)).toBe(false)
-    expect(defaultGlassEffects({ ...mac, native: false })).toBe(false)
+  it("is off by default on every platform", () => {
+    expect(DEFAULT_PREFS.glassEffects).toBe(false)
   })
 
-  it("keeps a stored choice and falls back to the platform default for old files", () => {
+  it("keeps a stored choice and is off for files without one", () => {
     expect(normalizeAppPreferences({ glassEffects: false }).glassEffects).toBe(false)
     expect(normalizeAppPreferences({ glassEffects: true }).glassEffects).toBe(true)
-    expect(normalizeAppPreferences({}).glassEffects).toBe(defaultGlassEffects())
+    expect(normalizeAppPreferences({}).glassEffects).toBe(false)
   })
 
   it("keeps a known glass style and falls back to liquid for missing or unknown values", () => {
