@@ -852,7 +852,7 @@ export function PluginsTab({
               </DialogTrigger>
               <DialogContent
                 showCloseButton={false}
-                className="flex h-[min(85vh,46rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(64rem,calc(100%-2rem))]"
+                className="amby-glass-sheet flex h-[min(85vh,46rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(64rem,calc(100%-2rem))]"
               >
                 <DialogHeader className="flex h-11 shrink-0 flex-row items-center justify-between gap-2 space-y-0 border-b border-line py-0 pr-2 pl-4">
                   <DialogTitle className="text-sm">{t("settings.plugins.store")}</DialogTitle>

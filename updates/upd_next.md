@@ -11,3 +11,4 @@
 - Settings → Plugins → Browse is a two-pane store: plugin cards on the left (search, All / Official, Installed only, count) and details on the right with versions, author, repository, last update, actions and the plugin's README from GitHub (shown safely: no HTML, no remote images).
 - The plugin store shows each plugin's README exactly as GitHub renders it, with images, tables and code, and the download size of the latest release. Images load through Amby from GitHub only.
 - The plugin store follows the app theme and glass: no dark patches behind filters, cards, badges, icons and code.
+- With glass on, the plugin store uses a denser, softer glass so its background stays even over the settings window.
