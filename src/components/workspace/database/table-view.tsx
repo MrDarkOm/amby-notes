@@ -639,7 +639,7 @@ export function TableView({
         aria-rowcount={tableRows.length}
         aria-colcount={visibleProperties.length + 3}
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-x-auto overflow-y-auto rounded-xl outline-hidden amby-table-scroll"
+        className="min-h-0 flex-1 overflow-x-auto overflow-y-auto outline-hidden amby-table-scroll"
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
       >

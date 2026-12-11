@@ -144,18 +144,23 @@ export function BoardView({
   return (
     <div
       ref={scrollRef}
-      className="amby-board-scroll min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-5"
+      // The whole board scrolls as one, both ways; the lanes grow with their cards.
+      className="amby-board-scroll min-h-0 min-w-0 flex-1 overflow-auto pt-5"
       onScroll={handleScroll}
     >
       {/* The side padding sits on the content, so it scrolls with the lanes (see --amby-db-inset
           in database-workspace.tsx) and counts at the right end too. */}
       <div
-        className="flex h-full w-max min-w-full gap-4"
-        style={{ paddingInline: "max(var(--amby-db-inset, 0px), 1.25rem)" }}
+        className="flex min-h-full w-max min-w-full gap-4"
+        style={{
+          paddingInline: "max(var(--amby-db-inset, 0px), 1.25rem)",
+          paddingBottom: "calc(var(--amby-db-bottom, 0px) + 1.25rem)",
+        }}
       >
         {lanes.map((lane, index) => (
           <BoardLane
             key={lane.key}
+            boardRef={scrollRef}
             laneKey={lane.key}
             label={laneLabel(lane)}
             color={lane.color}
@@ -223,6 +228,8 @@ export function BoardView({
 }
 
 interface BoardLaneProps {
+  /** The board's scroller: the lanes have no scroll of their own. */
+  boardRef: React.RefObject<HTMLDivElement | null>
   laneKey: string
   label: string
   color: string | null
@@ -253,6 +260,7 @@ interface BoardLaneProps {
 }
 
 function BoardLane({
+  boardRef,
   laneKey,
   label,
   color,
@@ -293,26 +301,62 @@ function BoardLane({
       : null
   // A card held over a lane other than its own: the lane shows where it would land.
   const dropTarget = drag !== null && drag.overLane === laneKey && drag.sourceLane !== laneKey
-  const parentRef = React.useRef<HTMLDivElement>(null)
+  const listRef = React.useRef<HTMLDivElement>(null)
   const laneNextPagePendingRef = React.useRef(false)
   const lastLanePageTriggerRef = React.useRef(0)
+  // Where this lane's cards start inside the board's scrolled content.
+  const [scrollMargin, setScrollMargin] = React.useState(0)
+  React.useLayoutEffect(() => {
+    const board = boardRef.current
+    const list = listRef.current
+    if (!board || !list) return
+    const top =
+      list.getBoundingClientRect().top - board.getBoundingClientRect().top + board.scrollTop
+    setScrollMargin((current) => (Math.abs(current - top) > 0.5 ? top : current))
+  }, [boardRef, rows.length, count])
   const virtualizer = useVirtualizer({
     count: rows.length,
-    getScrollElement: () => parentRef.current,
+    getScrollElement: () => boardRef.current,
     estimateSize: () => 96,
     overscan: 5,
+    scrollMargin,
   })
 
   React.useEffect(() => {
     if (!loading) laneNextPagePendingRef.current = false
   }, [loading])
 
+  // The next page of a lane loads when its end comes near the bottom of the board.
+  React.useEffect(() => {
+    const board = boardRef.current
+    if (!board || !hasNextPage) return
+    const onScroll = () => {
+      const list = listRef.current
+      const now = Date.now()
+      if (
+        !list ||
+        loading ||
+        laneNextPagePendingRef.current ||
+        now - lastLanePageTriggerRef.current < 350 ||
+        board.scrollTop <= 0
+      )
+        return
+      if (list.getBoundingClientRect().bottom <= board.getBoundingClientRect().bottom + 240) {
+        laneNextPagePendingRef.current = true
+        lastLanePageTriggerRef.current = now
+        onLoadNextPage?.()
+      }
+    }
+    board.addEventListener("scroll", onScroll, { passive: true })
+    return () => board.removeEventListener("scroll", onScroll)
+  }, [boardRef, hasNextPage, loading, onLoadNextPage])
+
   return (
     <motion.section
       aria-label={label}
       data-lane-drop={laneKey}
       className={cn(
-        "group/lane flex h-full w-72 shrink-0 flex-col rounded-2xl",
+        "group/lane flex w-72 shrink-0 flex-col rounded-2xl",
         !tint && "bg-surface-sunken/40",
         dropTarget && "bg-accent/10 ring-2 ring-accent/30",
       )}
@@ -348,29 +392,8 @@ function BoardLane({
           </span>
         )}
       </header>
-      <div
-        ref={parentRef}
-        className="min-h-0 flex-1 overflow-y-auto p-2"
-        style={{ paddingBottom: "calc(var(--amby-db-bottom, 0px) + 0.5rem)" }}
-        onScroll={(event) => {
-          const element = event.currentTarget
-          const now = Date.now()
-          if (
-            hasNextPage &&
-            !loading &&
-            !laneNextPagePendingRef.current &&
-            now - lastLanePageTriggerRef.current >= 350 &&
-            element.scrollHeight > element.clientHeight &&
-            element.scrollTop > 0 &&
-            element.scrollTop + element.clientHeight >= element.scrollHeight - 240
-          ) {
-            laneNextPagePendingRef.current = true
-            lastLanePageTriggerRef.current = now
-            onLoadNextPage?.()
-          }
-        }}
-      >
-        <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
+      <div className="flex-1 p-2">
+        <div ref={listRef} className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((virtualRow) => {
             const row = rows[virtualRow.index]
             const isPending = pending.has(row.noteId)
@@ -380,7 +403,9 @@ function BoardLane({
                 ref={virtualizer.measureElement}
                 data-index={virtualRow.index}
                 className="absolute left-0 w-full pb-2"
-                style={{ transform: `translateY(${Math.round(virtualRow.start)}px)` }}
+                style={{
+                  transform: `translateY(${Math.round(virtualRow.start - scrollMargin)}px)`,
+                }}
               >
                 <BoardCard
                   row={row}

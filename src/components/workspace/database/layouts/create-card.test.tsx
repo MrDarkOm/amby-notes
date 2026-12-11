@@ -52,7 +52,7 @@ describe("adding a card under the cards", () => {
     expect(onCreateCard).toHaveBeenCalledWith("done")
   })
 
-  it("puts the lane's button right under its last card, inside the scrolling lane", () => {
+  it("puts the lane's button right under its last card, inside the scrolling board", () => {
     render(
       <BoardView
         rows={[]}
@@ -63,8 +63,9 @@ describe("adding a card under the cards", () => {
       />,
     )
     const button = screen.getByRole("button", { name: "Новая страница" })
-    // Not pinned to the bottom of the lane: it scrolls with the cards.
-    expect(button.parentElement?.className).toContain("overflow-y-auto")
+    // Not pinned to the bottom of the lane: it scrolls with the cards, which scroll with the board.
+    expect(button.closest(".amby-board-scroll")).not.toBeNull()
+    expect(button.parentElement?.className).not.toContain("sticky")
     // Dashed, in the lane's colour.
     expect(button.className).toContain("border-dashed")
     expect(button.style.color).not.toBe("")

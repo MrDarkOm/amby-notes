@@ -197,7 +197,8 @@ export function DatabaseViewContent({
           className={cn(
             // No fill of its own: the page already paints it, and a second coat shows as a
             // darker panel under glass.
-            "flex min-w-0 flex-1 rounded-xl",
+            // No rounding either: it would clip the scrollbars at the corners.
+            "flex min-w-0 flex-1",
             // The grips of a table or list hang outside this surface.
             selectedView &&
               selectedView.layout !== "list" &&

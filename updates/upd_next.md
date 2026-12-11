@@ -15,3 +15,4 @@
 - On macOS the window glass uses the standard window material and takes the theme's light or dark appearance, so dark glass keeps the tint of the desktop instead of washing out over a bright one.
 - Dark glass is more see-through yet darker: its coats are shaded toward black, so the desktop's colour shows without washing the window out.
 - The sideways scrollbar of database tables and boards floats off the bottom and both ends, like the side scrollbar.
+- Database boards scroll as one, both ways, instead of each column on its own; table and board scrollbars are thin, inset and no longer clipped by rounded corners.

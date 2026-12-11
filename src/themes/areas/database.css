@@ -48,65 +48,52 @@
   box-shadow: var(--shadow-database-frozen-edge);
 }
 
-/* Database table scrollbar: clear visible track and accessible thumb for horizontal/vertical navigation */
-.amby-table-scroll::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+/* Database table and board scrollbars: a thin thumb on a faint track, held off the ends. */
+:is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
 
-.amby-table-scroll::-webkit-scrollbar-track {
+:is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar-track {
   background: color-mix(in srgb, var(--color-scrollbar-thumb) 18%, transparent);
-  border-radius: 5px;
+  border-radius: 3px;
 }
 
-.amby-table-scroll::-webkit-scrollbar-track:vertical {
+:is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar-track:vertical {
   margin-top: 8px;
   margin-bottom: 60px;
 }
 
-.amby-table-scroll::-webkit-scrollbar-thumb {
+:is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar-thumb {
   min-width: 48px;
   min-height: 48px;
-  border-radius: 5px;
+  border-radius: 3px;
   background: var(--color-scrollbar-thumb);
 }
 
-.amby-table-scroll::-webkit-scrollbar-thumb:hover {
+:is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar-thumb:hover {
   background: var(--color-scrollbar-thumb-hover);
 }
 
 /* The sideways bar of a table or board floats like the side bar: held off the bottom and off both
    ends (a transparent border around the thumb and track lifts the visible line). */
 :is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar:horizontal {
-  height: 18px;
+  height: 14px;
 }
 
 :is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar-track:horizontal {
   margin-inline: 16px;
   border: solid transparent;
-  border-width: 4px 0 8px;
+  border-width: 2px 0 6px;
   background-clip: padding-box;
-  border-radius: 9px;
-}
-
-.amby-board-scroll::-webkit-scrollbar-track:horizontal {
-  background-color: color-mix(in srgb, var(--color-scrollbar-thumb) 18%, transparent);
+  border-radius: 5px;
 }
 
 :is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar-thumb:horizontal {
   border: solid transparent;
-  border-width: 4px 0 8px;
+  border-width: 2px 0 6px;
   background-clip: padding-box;
-  border-radius: 9px;
-}
-
-.amby-board-scroll::-webkit-scrollbar-thumb:horizontal {
-  min-width: 48px;
-  background-color: var(--color-scrollbar-thumb);
-}
-
-.amby-board-scroll::-webkit-scrollbar-thumb:horizontal:hover {
-  background-color: var(--color-scrollbar-thumb-hover);
+  border-radius: 5px;
 }
 
 /* The tab strip of a database shortcut scrolls without drawing a bar under the tabs. */
