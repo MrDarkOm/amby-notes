@@ -269,6 +269,7 @@ export function WorkspaceOrchestration() {
   React.useEffect(() => () => useOverlaysStore.getState().reset(), [])
   const defaultViewMode = useSettingsStore((s) => s.prefs.editor.defaultViewMode)
   const defaultContentWidth = useSettingsStore((s) => s.prefs.editor.contentWidth)
+  const defaultDatabaseContentWidth = useSettingsStore((s) => s.prefs.editor.databaseContentWidth)
   const dockPrefs = useSettingsStore((s) => s.prefs.docks)
   const windowPrefs = useSettingsStore((s) => s.prefs.window)
   const shortcuts = useSettingsStore((s) => s.prefs.shortcuts)
@@ -1431,6 +1432,7 @@ export function WorkspaceOrchestration() {
       activeLayers,
       contentWidths,
       defaultContentWidth,
+      defaultDatabaseContentWidth,
       vault,
       handleContentChange,
       handleContentDirty,

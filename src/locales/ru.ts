@@ -842,6 +842,9 @@ export const ru = {
       rightPanel: "Правая панель",
       rightPanelHint:
         "Если выключить, правая панель, её док и кнопка открытия пропадают, а все кнопки переходят в левую панель.",
+      noteWidth: "Ширина заметок",
+      databaseWidth: "Ширина баз данных",
+      widthHint: "По умолчанию; у каждой страницы своя ширина в меню ⋮.",
       tooltipDelay: "Задержка подсказок",
       tooltipNone: "Без задержки",
       tooltipSeconds: "{{seconds}} с",

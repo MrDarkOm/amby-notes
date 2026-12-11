@@ -327,6 +327,8 @@ export type NotePagesPref = "off" | "always" | "flagged"
 export interface EditorPrefs {
   defaultViewMode: ViewModePref
   contentWidth: ContentWidth
+  /** Default width of database pages; a page's own choice overrides it. */
+  databaseContentWidth: ContentWidth
   autosaveMs: number
   showAreaControls?: boolean
   notePages: NotePagesPref
@@ -465,6 +467,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   editor: {
     defaultViewMode: "live",
     contentWidth: "normal",
+    databaseContentWidth: "normal",
     autosaveMs: 500,
     showAreaControls: true,
     notePages: "flagged",
@@ -584,6 +587,11 @@ export function normalizeAppPreferences(
     editor: {
       defaultViewMode: oneOf<ViewModePref>(ed.defaultViewMode, ["source", "live", "read"], "live"),
       contentWidth: oneOf<ContentWidth>(ed.contentWidth, ["normal", "wide", "full"], "normal"),
+      databaseContentWidth: oneOf<ContentWidth>(
+        ed.databaseContentWidth,
+        ["normal", "wide", "full"],
+        "normal",
+      ),
       autosaveMs,
       showAreaControls: typeof ed.showAreaControls === "boolean" ? ed.showAreaControls : true,
       notePages: oneOf<NotePagesPref>(

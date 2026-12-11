@@ -862,6 +862,9 @@ export const fr = {
       rightPanel: "Panneau droit",
       rightPanelHint:
         "Désactivé, le panneau droit, son dock et son bouton de bascule disparaissent, et tous ses boutons passent dans le panneau gauche.",
+      noteWidth: "Largeur des notes",
+      databaseWidth: "Largeur des bases de données",
+      widthHint: "Par défaut ; chaque page peut choisir la sienne dans le menu ⋮.",
       tooltipDelay: "Délai des info-bulles",
       tooltipNone: "Aucun délai",
       tooltipSeconds: "{{seconds}} s",

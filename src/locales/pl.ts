@@ -848,6 +848,9 @@ export const pl = {
       rightPanel: "Prawy panel",
       rightPanelHint:
         "Gdy wyłączone, prawy panel, jego dok i przełącznik znikają, a wszystkie jego przyciski przechodzą do lewego panelu.",
+      noteWidth: "Szerokość notatek",
+      databaseWidth: "Szerokość baz danych",
+      widthHint: "Domyślnie; każda strona może wybrać własną w menu ⋮.",
       tooltipDelay: "Opóźnienie podpowiedzi",
       tooltipNone: "Bez opóźnienia",
       tooltipSeconds: "{{seconds}} s",

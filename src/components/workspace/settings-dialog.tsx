@@ -446,12 +446,12 @@ export function SettingsDialog({
       {
         section: "interface",
         label: t("settings.groups.interface"),
-        description: `${t("settings.appearance.density")} · ${t("settings.interface.tooltipDelay")}`,
+        description: `${t("settings.appearance.density")} · ${t("settings.interface.noteWidth")} · ${t("settings.interface.databaseWidth")} · ${t("settings.interface.tooltipDelay")}`,
       },
       {
         section: "editor",
         label: t("settings.tabs.editor"),
-        description: `${t("settings.editor.defaultViewMode")} · ${t("settings.editor.contentWidth")} · ${t("settings.editor.autosave")} · ${t("settings.editor.notePages")}`,
+        description: `${t("settings.editor.defaultViewMode")} · ${t("settings.editor.autosave")} · ${t("settings.editor.notePages")}`,
       },
       {
         section: "shortcuts",
@@ -876,6 +876,48 @@ export function SettingsDialog({
                       aria-label={t("settings.interface.bottomBar")}
                     />
                   </Row>
+                  <Row
+                    label={t("settings.interface.noteWidth")}
+                    hint={t("settings.interface.widthHint")}
+                  >
+                    <Select
+                      value={prefs.editor.contentWidth}
+                      onValueChange={(v) =>
+                        setPrefs({ editor: { ...prefs.editor, contentWidth: v as ContentWidth } })
+                      }
+                    >
+                      <SelectTrigger className={selectTrigger}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="normal">{t("settings.editor.normal")}</SelectItem>
+                        <SelectItem value="wide">{t("settings.editor.wide")}</SelectItem>
+                        <SelectItem value="full">{t("settings.editor.full")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Row>
+                  <Row
+                    label={t("settings.interface.databaseWidth")}
+                    hint={t("settings.interface.widthHint")}
+                  >
+                    <Select
+                      value={prefs.editor.databaseContentWidth}
+                      onValueChange={(v) =>
+                        setPrefs({
+                          editor: { ...prefs.editor, databaseContentWidth: v as ContentWidth },
+                        })
+                      }
+                    >
+                      <SelectTrigger className={selectTrigger}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="normal">{t("settings.editor.normal")}</SelectItem>
+                        <SelectItem value="wide">{t("settings.editor.wide")}</SelectItem>
+                        <SelectItem value="full">{t("settings.editor.full")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Row>
                   <Row label={t("settings.interface.tooltipDelay")}>
                     <SmoothSlider
                       value={
@@ -925,24 +967,6 @@ export function SettingsDialog({
                         <SelectItem value="live">{t("settings.editor.live")}</SelectItem>
                         <SelectItem value="source">{t("settings.editor.source")}</SelectItem>
                         <SelectItem value="read">{t("settings.editor.read")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </Row>
-
-                  <Row label={t("settings.editor.contentWidth")}>
-                    <Select
-                      value={prefs.editor.contentWidth}
-                      onValueChange={(v) =>
-                        setPrefs({ editor: { ...prefs.editor, contentWidth: v as ContentWidth } })
-                      }
-                    >
-                      <SelectTrigger className={selectTrigger}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="normal">{t("settings.editor.normal")}</SelectItem>
-                        <SelectItem value="wide">{t("settings.editor.wide")}</SelectItem>
-                        <SelectItem value="full">{t("settings.editor.full")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </Row>

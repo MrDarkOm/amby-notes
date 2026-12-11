@@ -835,6 +835,9 @@ export const en = {
       rightPanel: "Right panel",
       rightPanelHint:
         "When off, the right panel, its dock and its toggle disappear, and all its buttons move to the left panel.",
+      noteWidth: "Note width",
+      databaseWidth: "Database width",
+      widthHint: "Default for new pages; each page can choose its own in the ⋮ menu.",
       tooltipDelay: "Tooltip delay",
       tooltipNone: "No delay",
       tooltipSeconds: "{{seconds}} sec",

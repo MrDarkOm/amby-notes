@@ -829,6 +829,9 @@ export const ko = {
       rightPanel: "오른쪽 패널",
       rightPanelHint:
         "끄면 오른쪽 패널, 독, 전환 버튼이 사라지고 모든 버튼이 왼쪽 패널로 이동합니다.",
+      noteWidth: "노트 너비",
+      databaseWidth: "데이터베이스 너비",
+      widthHint: "기본값이며, 각 페이지는 ⋮ 메뉴에서 따로 고를 수 있습니다.",
       tooltipDelay: "툴팁 지연 시간",
       tooltipNone: "지연 없음",
       tooltipSeconds: "{{seconds}}초",

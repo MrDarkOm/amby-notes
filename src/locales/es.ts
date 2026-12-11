@@ -859,6 +859,9 @@ export const es = {
       rightPanel: "Panel derecho",
       rightPanelHint:
         "Si está desactivado, el panel derecho, su dock y su interruptor desaparecen, y todos sus botones pasan al panel izquierdo.",
+      noteWidth: "Ancho de las notas",
+      databaseWidth: "Ancho de las bases de datos",
+      widthHint: "Predeterminado; cada página puede elegir el suyo en el menú ⋮.",
       tooltipDelay: "Retraso de las descripciones emergentes",
       tooltipNone: "Sin retraso",
       tooltipSeconds: "{{seconds}} s",

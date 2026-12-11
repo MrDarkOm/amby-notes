@@ -843,6 +843,9 @@ export const uk = {
       rightPanel: "Права панель",
       rightPanelHint:
         "Коли вимкнено, права панель, її док і перемикач зникають, а всі її кнопки переходять на ліву панель.",
+      noteWidth: "Ширина нотаток",
+      databaseWidth: "Ширина баз даних",
+      widthHint: "Типово; кожна сторінка може вибрати свою в меню ⋮.",
       tooltipDelay: "Затримка підказок",
       tooltipNone: "Без затримки",
       tooltipSeconds: "{{seconds}} с",

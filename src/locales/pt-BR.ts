@@ -851,6 +851,9 @@ export const ptBR = {
       rightPanel: "Painel direito",
       rightPanelHint:
         "Quando desativado, o painel direito, seu dock e seu botão de alternância desaparecem, e todos os seus botões passam para o painel esquerdo.",
+      noteWidth: "Largura das notas",
+      databaseWidth: "Largura dos bancos de dados",
+      widthHint: "Padrão; cada página pode escolher a sua no menu ⋮.",
       tooltipDelay: "Atraso das dicas",
       tooltipNone: "Sem atraso",
       tooltipSeconds: "{{seconds}} s",

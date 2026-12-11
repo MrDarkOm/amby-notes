@@ -549,7 +549,7 @@ export function TableView({
           style={{ width: GUTTER_WIDTH }}
         >
           <div
-            className="pointer-events-auto absolute inset-x-0 top-0 flex items-center justify-end pr-3"
+            className="pointer-events-auto absolute inset-x-0 top-0 flex items-center justify-end pr-1.5"
             style={{ height: headerHeight }}
           >
             {tableRows.length > 0 && (
@@ -585,7 +585,7 @@ export function TableView({
                       transition={motionTransition(
                         shift.instant ? motionTransitions.instant : motionTransitions.reorder,
                       )}
-                      className="pointer-events-auto relative flex items-center justify-end gap-2 pr-3"
+                      className="pointer-events-auto relative flex items-center justify-end gap-1 pr-1.5"
                       style={{
                         height: rowHeight,
                         zIndex: shift.instant && dragFrom === first + offset ? 5 : 0,

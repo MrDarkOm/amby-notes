@@ -696,7 +696,7 @@ export function DatabaseWorkspace({
         </div>
         <div
           // The left padding leaves room for the row grips that hang beside the table.
-          className="mx-auto flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pl-18 pr-3 sm:pr-8 lg:pr-12"
+          className="mx-auto flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pl-13 pr-3 sm:pr-4 lg:pr-6"
           style={{ maxWidth: EDITOR_CONTENT_WIDTH[contentWidth] }}
         >
           {!hideHeader && (

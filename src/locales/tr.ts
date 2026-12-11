@@ -840,6 +840,9 @@ export const tr = {
       rightPanel: "Sağ panel",
       rightPanelHint:
         "Kapalıyken sağ panel, dok'u ve anahtarı kaybolur; tüm düğmeleri sol panele taşınır.",
+      noteWidth: "Not genişliği",
+      databaseWidth: "Veritabanı genişliği",
+      widthHint: "Varsayılan; her sayfa ⋮ menüsünden kendi genişliğini seçebilir.",
       tooltipDelay: "İpucu gecikmesi",
       tooltipNone: "Gecikme yok",
       tooltipSeconds: "{{seconds}} sn",

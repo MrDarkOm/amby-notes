@@ -853,6 +853,9 @@ export const it = {
       rightPanel: "Pannello destro",
       rightPanelHint:
         "Se disattivato, il pannello destro, il suo dock e il relativo interruttore scompaiono e tutti i suoi pulsanti passano al pannello sinistro.",
+      noteWidth: "Larghezza delle note",
+      databaseWidth: "Larghezza dei database",
+      widthHint: "Predefinita; ogni pagina può sceglierne una propria nel menu ⋮.",
       tooltipDelay: "Ritardo dei suggerimenti",
       tooltipNone: "Nessun ritardo",
       tooltipSeconds: "{{seconds}} s",
