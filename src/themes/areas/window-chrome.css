@@ -23,17 +23,31 @@ html[data-native-glass="true"]
 }
 
 html[data-native-glass="true"] body {
-  background-color: color-mix(in oklch, var(--color-surface) var(--glass-frame-mix), transparent);
+  background-color: color-mix(
+    in oklch,
+    color-mix(in oklch, var(--color-surface), black var(--glass-shade, 0%)) var(--glass-frame-mix),
+    transparent
+  );
 }
 
 /* Under native glass the three working panels let the window material through
    as well. The opaque theme colours are captured on the root element and mixed
    down inside #root only, so portalled menus and dialogs stay solid. */
 html[data-native-glass="true"] {
-  --glass-panel-base: var(--color-editor-bg);
-  --glass-raised-base: var(--color-surface-raised);
-  --glass-sunken-base: var(--color-surface-sunken);
-  --glass-surface-base: var(--color-surface);
+  /* `--glass-shade` (tokens/glass.css) deepens the coats toward black, so dark glass can be
+     more see-through and still dark. */
+  --glass-panel-base: color-mix(in oklch, var(--color-editor-bg), black var(--glass-shade, 0%));
+  --glass-raised-base: color-mix(
+    in oklch,
+    var(--color-surface-raised),
+    black var(--glass-shade, 0%)
+  );
+  --glass-sunken-base: color-mix(
+    in oklch,
+    var(--color-surface-sunken),
+    black var(--glass-shade, 0%)
+  );
+  --glass-surface-base: color-mix(in oklch, var(--color-surface), black var(--glass-shade, 0%));
 }
 
 html[data-native-glass="true"] #root {
