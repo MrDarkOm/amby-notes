@@ -62,6 +62,7 @@ interface UsePaneEditorPropsParams {
   activeLayers: Record<string, EditorLayer>
   contentWidths: Record<string, ContentWidth>
   defaultContentWidth: ContentWidth
+  defaultDatabaseContentWidth: ContentWidth
   vault: string | null
   handleContentChange: (fileId: string, content: string) => void
   handleContentDirty: (fileId: string) => void
@@ -148,6 +149,7 @@ export function usePaneEditorProps({
   activeLayers,
   contentWidths,
   defaultContentWidth,
+  defaultDatabaseContentWidth,
   vault,
   handleContentChange,
   handleContentDirty,
@@ -318,9 +320,13 @@ export function usePaneEditorProps({
       pageLayer === "database" && attachedDatabase
         ? databaseContentWidthKey(attachedDatabase.databaseId)
         : tab?.fileId
+    const pageDefaultWidth =
+      pageLayer === "database" && attachedDatabase
+        ? defaultDatabaseContentWidth
+        : defaultContentWidth
     const pageContentWidth = contentWidthKey
-      ? (contentWidths[contentWidthKey] ?? defaultContentWidth)
-      : defaultContentWidth
+      ? (contentWidths[contentWidthKey] ?? pageDefaultWidth)
+      : pageDefaultWidth
     const baseScrollKey = doc ? `${vault ?? "browser"}:${doc.id}` : undefined
     const scrollPositionKey = doc
       ? tab && isMultiPane
@@ -554,7 +560,7 @@ export function usePaneEditorProps({
                 onToggleLock={() => handleToggleLayerLock(doc.id, "database")}
                 contentWidth={
                   contentWidths[databaseContentWidthKey(attachedDatabase.databaseId)] ??
-                  defaultContentWidth
+                  defaultDatabaseContentWidth
                 }
                 onContentWidthChange={(width: ContentWidth) =>
                   setContentWidth(databaseContentWidthKey(attachedDatabase.databaseId), width)

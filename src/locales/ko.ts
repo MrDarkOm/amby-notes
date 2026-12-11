@@ -829,6 +829,9 @@ export const ko = {
       rightPanel: "오른쪽 패널",
       rightPanelHint:
         "끄면 오른쪽 패널, 독, 전환 버튼이 사라지고 모든 버튼이 왼쪽 패널로 이동합니다.",
+      noteWidth: "노트 너비",
+      databaseWidth: "데이터베이스 너비",
+      widthHint: "기본값이며, 각 페이지는 ⋮ 메뉴에서 따로 고를 수 있습니다.",
       tooltipDelay: "툴팁 지연 시간",
       tooltipNone: "지연 없음",
       tooltipSeconds: "{{seconds}}초",
@@ -870,7 +873,7 @@ export const ko = {
         "베타 버전과 이후의 안정 버전을 받습니다. 안정 채널로 다시 바꿔도 다운그레이드되지 않으며, 적합한 정식 버전이 나올 때까지 기다려야 합니다.",
       currentVersion: "현재 버전",
       license: "라이선스",
-      thirdPartyLicenses: "오픈 소스 라이선스",
+      licenses: "라이선스",
       openLicenses: "Google Noto Emoji 라이선스 열기",
       licenseHint: "Amby는 GNU AGPL-3.0에 따른 자유 소프트웨어이며 어떠한 보증도 제공되지 않습니다",
       sourceAction: "소스 코드",

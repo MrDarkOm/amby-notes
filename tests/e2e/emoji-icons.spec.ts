@@ -13,7 +13,6 @@ test("Emoji and Icons search fields share the same focused appearance", async ({
   const panel = page.locator(".amby-emoji-picker-panel")
   const emojiInput = panel.locator('[data-amby-emoji-picker] input[type="search"]')
   await emojiInput.focus()
-  await expect(emojiInput).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   // Focus colours fade in (base/interaction.css): compare them once the fade has finished.
   const emojiStyle = await emojiInput.evaluate(async (input) => {
     await Promise.all(
@@ -28,6 +27,7 @@ test("Emoji and Icons search fields share the same focused appearance", async ({
       height: field.height,
       radius: field.borderRadius,
       border: field.borderColor,
+      background: field.backgroundColor,
       font: field.fontFamily,
       fontSize: field.fontSize,
       iconInsetX: loupe.getBoundingClientRect().left - input.getBoundingClientRect().left,
@@ -63,6 +63,7 @@ test("Emoji and Icons search fields share the same focused appearance", async ({
       height: box.height,
       radius: box.borderRadius,
       border: box.borderColor,
+      background: box.backgroundColor,
       font: field.fontFamily,
       fontSize: field.fontSize,
       iconInsetX:

@@ -835,6 +835,9 @@ export const en = {
       rightPanel: "Right panel",
       rightPanelHint:
         "When off, the right panel, its dock and its toggle disappear, and all its buttons move to the left panel.",
+      noteWidth: "Note width",
+      databaseWidth: "Database width",
+      widthHint: "Default for new pages; each page can choose its own in the ⋮ menu.",
       tooltipDelay: "Tooltip delay",
       tooltipNone: "No delay",
       tooltipSeconds: "{{seconds}} sec",
@@ -875,7 +878,7 @@ export const en = {
         "Receive beta releases and later stable releases. Switching back to stable does not downgrade; wait for a suitable final release.",
       currentVersion: "Current version",
       license: "License",
-      thirdPartyLicenses: "Open-source licenses",
+      licenses: "Licenses",
       openLicenses: "Google Noto Emoji licenses",
       licenseHint: "Amby is free software under the GNU AGPL-3.0 and comes with no warranty",
       sourceAction: "Source code",

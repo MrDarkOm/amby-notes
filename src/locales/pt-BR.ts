@@ -851,6 +851,9 @@ export const ptBR = {
       rightPanel: "Painel direito",
       rightPanelHint:
         "Quando desativado, o painel direito, seu dock e seu botão de alternância desaparecem, e todos os seus botões passam para o painel esquerdo.",
+      noteWidth: "Largura das notas",
+      databaseWidth: "Largura dos bancos de dados",
+      widthHint: "Padrão; cada página pode escolher a sua no menu ⋮.",
       tooltipDelay: "Atraso das dicas",
       tooltipNone: "Sem atraso",
       tooltipSeconds: "{{seconds}} s",
@@ -892,7 +895,7 @@ export const ptBR = {
         "Receber versões beta e as versões estáveis posteriores. Voltar para o canal estável não faz downgrade; aguarde uma versão final adequada.",
       currentVersion: "Versão atual",
       license: "Licença",
-      thirdPartyLicenses: "Licenças de código aberto",
+      licenses: "Licenças",
       openLicenses: "Licenças do Google Noto Emoji",
       licenseHint: "O Amby é software livre sob a GNU AGPL-3.0 e não vem com nenhuma garantia",
       sourceAction: "Código-fonte",

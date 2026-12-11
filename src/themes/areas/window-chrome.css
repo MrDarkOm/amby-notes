@@ -23,17 +23,40 @@ html[data-native-glass="true"]
 }
 
 html[data-native-glass="true"] body {
-  background-color: color-mix(in oklch, var(--color-surface) var(--glass-frame-mix), transparent);
+  background-color: color-mix(
+    in oklch,
+    color-mix(in oklch, var(--color-surface), var(--palette-black) var(--glass-shade, 0%))
+      var(--glass-frame-mix),
+    transparent
+  );
 }
 
 /* Under native glass the three working panels let the window material through
    as well. The opaque theme colours are captured on the root element and mixed
    down inside #root only, so portalled menus and dialogs stay solid. */
 html[data-native-glass="true"] {
-  --glass-panel-base: var(--color-editor-bg);
-  --glass-raised-base: var(--color-surface-raised);
-  --glass-sunken-base: var(--color-surface-sunken);
-  --glass-surface-base: var(--color-surface);
+  /* `--glass-shade` (tokens/glass.css) deepens the coats toward black, so dark glass can be
+     more see-through and still dark. */
+  --glass-panel-base: color-mix(
+    in oklch,
+    var(--color-editor-bg),
+    var(--palette-black) var(--glass-shade, 0%)
+  );
+  --glass-raised-base: color-mix(
+    in oklch,
+    var(--color-surface-raised),
+    var(--palette-black) var(--glass-shade, 0%)
+  );
+  --glass-sunken-base: color-mix(
+    in oklch,
+    var(--color-surface-sunken),
+    var(--palette-black) var(--glass-shade, 0%)
+  );
+  --glass-surface-base: color-mix(
+    in oklch,
+    var(--color-surface),
+    var(--palette-black) var(--glass-shade, 0%)
+  );
 }
 
 html[data-native-glass="true"] #root {
@@ -62,6 +85,20 @@ html[data-native-glass="true"] #root {
     var(--glass-surface-base) var(--glass-panel-mix),
     transparent
   );
+}
+
+/* Floating cards inside the window (toolbars, the view settings of a database, graph settings)
+   sit over content, not over the window material: the panel share would leave them see-through
+   with the content showing plainly. They take the denser share of menus and blur what is under
+   them, like the portalled floating layers. */
+html[data-native-glass="true"] #root [class*="backdrop-blur"][class*="bg-surface-raised"] {
+  background-color: color-mix(
+    in oklch,
+    var(--glass-raised-base) var(--glass-overlay-mix),
+    transparent
+  );
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 
 /* A switch thumb is a solid knob, never a tonal step of the glass. */
@@ -182,6 +219,49 @@ header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab
     circle at 100% 0,
     transparent calc(0.5rem - 0.75px),
     color-mix(in srgb, var(--color-line) 80%, transparent) 0.5rem,
+    var(--color-editor-bg) calc(0.5rem + 0.75px)
+  );
+}
+
+/* Under native glass the tab and the page are both see-through, so the strip where the tab
+   overlaps the page would be painted twice and read as a dark seam. There the page separates by
+   colour alone (like the side panels), and the tab leaves its overlapping strip unpainted. */
+html[data-native-glass="true"] #root .amby-workspace-surface {
+  border-color: transparent;
+  /* Paint the page colour under the now invisible border too, or the 1px edge shows the
+     material as a light line. */
+  background-clip: border-box;
+  /* The outer shadow only (it is set inline from this token): an inset top highlight would draw
+     the same seam. */
+  --shadow-editor-surface: var(--shadow-panel);
+}
+
+html[data-native-glass="true"] .amby-active-tab-surface {
+  border-color: transparent;
+  background: linear-gradient(
+    to bottom,
+    var(--color-editor-bg) calc(100% - 2px),
+    transparent calc(100% - 2px)
+  );
+}
+
+html[data-native-glass="true"] .amby-active-tab-surface::before,
+html[data-native-glass="true"] .amby-active-tab-surface::after {
+  bottom: 2px;
+}
+
+html[data-native-glass="true"] .amby-active-tab-surface::before {
+  background: radial-gradient(
+    circle at 0 0,
+    transparent calc(0.5rem - 0.75px),
+    var(--color-editor-bg) calc(0.5rem + 0.75px)
+  );
+}
+
+html[data-native-glass="true"] .amby-active-tab-surface::after {
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent calc(0.5rem - 0.75px),
     var(--color-editor-bg) calc(0.5rem + 0.75px)
   );
 }

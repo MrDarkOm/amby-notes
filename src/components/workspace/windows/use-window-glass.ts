@@ -17,8 +17,15 @@ type GlassMaterials = Record<GlassStyle, Effect>
 
 async function platformMaterials(): Promise<GlassMaterials | undefined> {
   if (/Mac/u.test(navigator.platform)) {
-    // One see-through material for every style; the CSS values tell the styles apart.
-    return { liquid: Effect.HudWindow, frosted: Effect.HudWindow, clear: Effect.HudWindow }
+    // The standard window material, as Apple's own windows use it: it follows the window's
+    // appearance (set below) and carries the colour of what is behind, darkened in dark mode, so
+    // a bright desktop tints the glass instead of washing it out. One material for every style;
+    // the CSS values tell the styles apart.
+    return {
+      liquid: Effect.UnderWindowBackground,
+      frosted: Effect.UnderWindowBackground,
+      clear: Effect.UnderWindowBackground,
+    }
   }
 
   const { userAgentData } = navigator as Navigator & { userAgentData?: WindowsClientHints }
@@ -32,7 +39,12 @@ async function platformMaterials(): Promise<GlassMaterials | undefined> {
 
 let pendingEffect = Promise.resolve()
 
-export function useWindowGlass(enabled: boolean, hydrated: boolean, style: GlassStyle = "liquid") {
+export function useWindowGlass(
+  enabled: boolean,
+  hydrated: boolean,
+  style: GlassStyle = "liquid",
+  appearance?: "light" | "dark",
+) {
   useEffect(() => {
     if (!hydrated || !isTauri()) return
     const window = getCurrentWindow()
@@ -46,6 +58,14 @@ export function useWindowGlass(enabled: boolean, hydrated: boolean, style: Glass
         if (cancelled || !materials) return
         if (enabled) {
           const material = materials[style]
+          // The material draws itself light or dark by the window's appearance, not the page's:
+          // without this a dark theme sits on light glass whenever macOS is in light mode.
+          if (appearance) {
+            await window.setTheme(appearance).catch((error: unknown) => {
+              // The glass still works in the system appearance; only its shade may not match.
+              logger.debug("window_state.glass_theme_failed", { errorType: errorType(error) })
+            })
+          }
           // Keep the material live while another app is focused: by default macOS
           // turns an inactive window's material into an opaque grey.
           await window.setEffects({ effects: [material], state: EffectState.Active })
@@ -62,5 +82,5 @@ export function useWindowGlass(enabled: boolean, hydrated: boolean, style: Glass
       cancelled = true
       delete root.dataset.nativeGlass
     }
-  }, [enabled, hydrated, style])
+  }, [enabled, hydrated, style, appearance])
 }

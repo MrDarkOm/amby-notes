@@ -71,7 +71,10 @@ export function ChartView({
   const maxCount = Math.max(...(result?.groups.map((group) => group.count) ?? [0]), 1)
 
   return (
-    <div className="min-h-0 min-w-0 flex-1 overflow-auto p-6">
+    <div
+      className="min-h-0 min-w-0 flex-1 overflow-auto p-6"
+      style={{ paddingBottom: "calc(var(--amby-db-bottom, 0px) + 1.25rem)" }}
+    >
       <div className="mx-auto max-w-4xl rounded-xl border border-line/70 bg-surface-raised/40 p-5">
         <div className="mb-5 flex items-center gap-2">
           <BarChart3 className="size-5 text-accent" />

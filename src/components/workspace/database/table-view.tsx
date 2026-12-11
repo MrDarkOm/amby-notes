@@ -360,6 +360,7 @@ export function TableView({
   const hasGutter = Boolean(rowMenu)
   const headerRef = React.useRef<HTMLDivElement>(null)
   const gutterRowsRef = React.useRef<HTMLDivElement>(null)
+  const gutterRef = React.useRef<HTMLDivElement>(null)
   const [headerHeight, setHeaderHeight] = React.useState(36)
   // Where each row sits while one is lifted: the lifted row follows the pointer up and down, the
   // rows it passes make room. `instant` after the drop, so the new order does not slide twice.
@@ -448,6 +449,9 @@ export function TableView({
     scrollTopRef.current = element.scrollTop
     if (gutterRowsRef.current) {
       gutterRowsRef.current.style.transform = `translateY(${-element.scrollTop}px)`
+    }
+    if (gutterRef.current) {
+      gutterRef.current.style.transform = `translateX(${-element.scrollLeft}px)`
     }
     scheduleRangeUpdate()
     const now = Date.now()
@@ -545,11 +549,17 @@ export function TableView({
     >
       {hasGutter && (
         <div
-          className="pointer-events-none absolute bottom-0 right-full top-0 z-20"
-          style={{ width: GUTTER_WIDTH }}
+          ref={gutterRef}
+          // Beside the table: outside this view normally, inside the scroller's inset at full
+          // width, where it follows the table as it scrolls sideways.
+          className="pointer-events-none absolute bottom-0 top-0 z-20"
+          style={{
+            width: GUTTER_WIDTH,
+            left: `calc(var(--amby-db-inset, 0px) - ${GUTTER_WIDTH}px)`,
+          }}
         >
           <div
-            className="pointer-events-auto absolute inset-x-0 top-0 flex items-center justify-end pr-3"
+            className="pointer-events-auto absolute inset-x-0 top-0 flex items-center justify-end pr-1.5"
             style={{ height: headerHeight }}
           >
             {tableRows.length > 0 && (
@@ -585,7 +595,7 @@ export function TableView({
                       transition={motionTransition(
                         shift.instant ? motionTransitions.instant : motionTransitions.reorder,
                       )}
-                      className="pointer-events-auto relative flex items-center justify-end gap-2 pr-3"
+                      className="pointer-events-auto relative flex items-center justify-end gap-1 pr-1.5"
                       style={{
                         height: rowHeight,
                         zIndex: shift.instant && dragFrom === first + offset ? 5 : 0,
@@ -629,505 +639,528 @@ export function TableView({
         aria-rowcount={tableRows.length}
         aria-colcount={visibleProperties.length + 3}
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-x-auto overflow-y-auto rounded-xl outline-hidden amby-table-scroll"
+        className="min-h-0 flex-1 overflow-x-auto overflow-y-auto outline-hidden amby-table-scroll"
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
       >
-        <div style={tableWidthStyle}>
-          <div
-            ref={headerRef}
-            role="row"
-            className="sticky top-0 z-10 grid border-b border-line bg-editor-bg text-xs font-medium text-fg-muted"
-            style={{ gridTemplateColumns, ...tableWidthStyle }}
-          >
+        {/* The inset scrolls with the table (Notion-like full width; 0 elsewhere). */}
+        <div
+          className="w-max min-w-full"
+          style={{
+            paddingInline: "var(--amby-db-inset, 0px)",
+            paddingBottom: "var(--amby-db-bottom, 0px)",
+          }}
+        >
+          <div style={tableWidthStyle}>
             <div
-              role="columnheader"
-              className={cn(
-                "relative flex h-full min-w-0 items-center justify-start bg-editor-bg p-0 text-left",
-                hasFrozenColumns && "sticky left-0 z-20",
-                frozenColumnKey === "title" && "database-frozen-edge",
-              )}
+              ref={headerRef}
+              role="row"
+              className="sticky top-0 z-10 grid border-b border-line bg-editor-bg text-xs font-medium text-fg-muted"
+              style={{ gridTemplateColumns, ...tableWidthStyle }}
             >
-              {onTitleColumnNameChange ? (
-                <PropertyHeaderMenu
-                  property={{
-                    propertyId: "title",
-                    name: titleColumnName ?? t("databaseTable.title"),
-                    propertyType: "text",
-                    configJson: "{}",
-                    options: [],
-                  }}
-                  onRename={onTitleColumnNameChange}
-                  filterActive={Boolean(filteredFieldKeys?.has("title"))}
-                  sortDirection={propertySort?.key === "title" ? propertySort.direction : null}
-                  isFrozen={frozenColumnKey === "title"}
-                  canFilter
-                  onFilter={onFilterColumn ? () => onFilterColumn("title") : undefined}
-                  onSort={(direction) =>
-                    updateSortValue(direction ? { key: "title", direction } : null)
-                  }
-                  onToggleFreeze={
-                    FREEZE_COLUMNS_AVAILABLE
-                      ? () => {
-                          const next = frozenColumnKey === "title" ? null : "title"
-                          setFrozenColumnKey(next)
-                          persistSettings({ frozenKey: next })
-                        }
-                      : undefined
-                  }
-                  onInsertRight={
-                    onAddProperty ? () => onAddProperty(properties[0]?.propertyId) : undefined
-                  }
-                />
-              ) : (
-                <div className="flex h-full min-w-0 w-full flex-1 cursor-default items-center gap-2 px-2 py-1.5">
-                  <Type className="size-3.5 shrink-0 text-fg-muted" />
-                  <span className="truncate">{titleColumnName ?? t("databaseTable.title")}</span>
-                </div>
-              )}
-              <span
-                role="separator"
-                aria-orientation="vertical"
-                className="group/resizer absolute -right-1.5 top-0 z-30 flex h-full w-3 cursor-col-resize select-none items-center justify-center"
-                onPointerDown={(event) => {
-                  try {
-                    event.currentTarget.setPointerCapture(event.pointerId)
-                  } catch {
-                    // Ignore pointer capture errors in test/synthetic environments
-                  }
-                  startResize(event, "title")
-                }}
-                onPointerUp={(event) => {
-                  if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-                    event.currentTarget.releasePointerCapture(event.pointerId)
-                  }
-                }}
+              <div
+                role="columnheader"
+                className={cn(
+                  "relative flex h-full min-w-0 items-center justify-start bg-editor-bg p-0 text-left",
+                  hasFrozenColumns && "sticky left-0 z-20",
+                  frozenColumnKey === "title" && "database-frozen-edge",
+                )}
               >
-                <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
-              </span>
-            </div>
-            {visibleProperties.map((property, propertyIndex) => {
-              const frozen = hasFrozenColumns && propertyIndex <= frozenThroughIndex
-              return (
-                <div
-                  key={property.propertyId}
-                  role="columnheader"
-                  className={cn(
-                    "relative flex h-full min-w-0 items-center bg-editor-bg p-0",
-                    frozen && "sticky z-20",
-                    frozenColumnKey === property.propertyId && "database-frozen-edge",
-                  )}
-                  style={
-                    frozen ? { left: frozenLeftByProperty.get(property.propertyId) } : undefined
-                  }
-                  title={property.propertyType}
+                {onTitleColumnNameChange ? (
+                  <PropertyHeaderMenu
+                    property={{
+                      propertyId: "title",
+                      name: titleColumnName ?? t("databaseTable.title"),
+                      propertyType: "text",
+                      configJson: "{}",
+                      options: [],
+                    }}
+                    onRename={onTitleColumnNameChange}
+                    filterActive={Boolean(filteredFieldKeys?.has("title"))}
+                    sortDirection={propertySort?.key === "title" ? propertySort.direction : null}
+                    isFrozen={frozenColumnKey === "title"}
+                    canFilter
+                    onFilter={onFilterColumn ? () => onFilterColumn("title") : undefined}
+                    onSort={(direction) =>
+                      updateSortValue(direction ? { key: "title", direction } : null)
+                    }
+                    onToggleFreeze={
+                      FREEZE_COLUMNS_AVAILABLE
+                        ? () => {
+                            const next = frozenColumnKey === "title" ? null : "title"
+                            setFrozenColumnKey(next)
+                            persistSettings({ frozenKey: next })
+                          }
+                        : undefined
+                    }
+                    onInsertRight={
+                      onAddProperty ? () => onAddProperty(properties[0]?.propertyId) : undefined
+                    }
+                  />
+                ) : (
+                  <div className="flex h-full min-w-0 w-full flex-1 cursor-default items-center gap-2 px-2 py-1.5">
+                    <Type className="size-3.5 shrink-0 text-fg-muted" />
+                    <span className="truncate">{titleColumnName ?? t("databaseTable.title")}</span>
+                  </div>
+                )}
+                <span
+                  role="separator"
+                  aria-orientation="vertical"
+                  className="group/resizer absolute -right-1.5 top-0 z-30 flex h-full w-3 cursor-col-resize select-none items-center justify-center"
+                  onPointerDown={(event) => {
+                    try {
+                      event.currentTarget.setPointerCapture(event.pointerId)
+                    } catch {
+                      // Ignore pointer capture errors in test/synthetic environments
+                    }
+                    startResize(event, "title")
+                  }}
+                  onPointerUp={(event) => {
+                    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+                      event.currentTarget.releasePointerCapture(event.pointerId)
+                    }
+                  }}
                 >
-                  {onRenameProperty ? (
-                    <PropertyHeaderMenu
-                      property={property}
-                      iconValue={
-                        iconOverrides[databasePropertyIconKey(databaseId, property.propertyId)]
-                      }
-                      onIconChange={(icon) =>
-                        setIcon(databasePropertyIconKey(databaseId, property.propertyId), icon)
-                      }
-                      onRename={(name) => onRenameProperty(property.propertyId, name)}
-                      onChangeType={
-                        onChangePropertyType
-                          ? (propertyType) =>
-                              onChangePropertyType(property.propertyId, propertyType)
-                          : undefined
-                      }
-                      settingsEditor={renderPropertySettings?.(property)}
-                      filterActive={Boolean(filteredFieldKeys?.has(property.propertyId))}
-                      sortDirection={
-                        propertySort?.key === property.propertyId ? propertySort.direction : null
-                      }
-                      isFrozen={frozenColumnKey === property.propertyId}
-                      isWrapped={wrappedPropertyIds.has(property.propertyId)}
-                      canWrap={property.propertyType === "text" || property.propertyType === "url"}
-                      canFilter={canFilterType(property.propertyType)}
-                      onFilter={
-                        onFilterColumn && canFilterType(property.propertyType)
-                          ? () => onFilterColumn(property.propertyId)
-                          : undefined
-                      }
-                      onSort={
-                        ["text", "url", "number", "date", "checkbox", "select", "status"].includes(
-                          property.propertyType,
-                        )
-                          ? (direction) =>
-                              updateSortValue(
-                                direction ? { key: property.propertyId, direction } : null,
-                              )
-                          : undefined
-                      }
-                      onToggleFreeze={
-                        FREEZE_COLUMNS_AVAILABLE
-                          ? () => {
-                              const next =
-                                frozenColumnKey === property.propertyId ? null : property.propertyId
-                              setFrozenColumnKey(next)
-                              persistSettings({ frozenKey: next })
-                            }
-                          : undefined
-                      }
-                      onHide={() => {
-                        setHiddenPropertyIds((current) => new Set(current).add(property.propertyId))
-                        if (propertySort?.key === property.propertyId) updateSortValue(null)
-                        if (frozenColumnKey === property.propertyId) {
-                          setFrozenColumnKey(null)
-                          persistSettings({ frozenKey: null })
-                        }
-                      }}
-                      onToggleWrap={() => {
-                        const next = new Set(wrappedPropertyIds)
-                        if (next.has(property.propertyId)) next.delete(property.propertyId)
-                        else next.add(property.propertyId)
-                        setWrappedPropertyIds(next)
-                        persistSettings({ wrapped: [...next] })
-                      }}
-                      onInsertLeft={
-                        onAddProperty ? () => onAddProperty(property.propertyId) : undefined
-                      }
-                      onInsertRight={
-                        onAddProperty
-                          ? () => onAddProperty(properties[propertyIndex + 1]?.propertyId)
-                          : undefined
-                      }
-                      onDelete={
-                        onDeleteProperty ? () => onDeleteProperty(property.propertyId) : undefined
-                      }
-                    />
-                  ) : (
-                    <div className="flex h-full min-w-0 w-full flex-1 items-center gap-2 px-2 py-1.5">
-                      <IconValue
-                        value={
+                  <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
+                </span>
+              </div>
+              {visibleProperties.map((property, propertyIndex) => {
+                const frozen = hasFrozenColumns && propertyIndex <= frozenThroughIndex
+                return (
+                  <div
+                    key={property.propertyId}
+                    role="columnheader"
+                    className={cn(
+                      "relative flex h-full min-w-0 items-center bg-editor-bg p-0",
+                      frozen && "sticky z-20",
+                      frozenColumnKey === property.propertyId && "database-frozen-edge",
+                    )}
+                    style={
+                      frozen ? { left: frozenLeftByProperty.get(property.propertyId) } : undefined
+                    }
+                    title={property.propertyType}
+                  >
+                    {onRenameProperty ? (
+                      <PropertyHeaderMenu
+                        property={property}
+                        iconValue={
                           iconOverrides[databasePropertyIconKey(databaseId, property.propertyId)]
                         }
-                        fallback={<PropertyIcon type={property.propertyType} />}
-                        className="size-3.5 shrink-0"
+                        onIconChange={(icon) =>
+                          setIcon(databasePropertyIconKey(databaseId, property.propertyId), icon)
+                        }
+                        onRename={(name) => onRenameProperty(property.propertyId, name)}
+                        onChangeType={
+                          onChangePropertyType
+                            ? (propertyType) =>
+                                onChangePropertyType(property.propertyId, propertyType)
+                            : undefined
+                        }
+                        settingsEditor={renderPropertySettings?.(property)}
+                        filterActive={Boolean(filteredFieldKeys?.has(property.propertyId))}
+                        sortDirection={
+                          propertySort?.key === property.propertyId ? propertySort.direction : null
+                        }
+                        isFrozen={frozenColumnKey === property.propertyId}
+                        isWrapped={wrappedPropertyIds.has(property.propertyId)}
+                        canWrap={
+                          property.propertyType === "text" || property.propertyType === "url"
+                        }
+                        canFilter={canFilterType(property.propertyType)}
+                        onFilter={
+                          onFilterColumn && canFilterType(property.propertyType)
+                            ? () => onFilterColumn(property.propertyId)
+                            : undefined
+                        }
+                        onSort={
+                          [
+                            "text",
+                            "url",
+                            "number",
+                            "date",
+                            "checkbox",
+                            "select",
+                            "status",
+                          ].includes(property.propertyType)
+                            ? (direction) =>
+                                updateSortValue(
+                                  direction ? { key: property.propertyId, direction } : null,
+                                )
+                            : undefined
+                        }
+                        onToggleFreeze={
+                          FREEZE_COLUMNS_AVAILABLE
+                            ? () => {
+                                const next =
+                                  frozenColumnKey === property.propertyId
+                                    ? null
+                                    : property.propertyId
+                                setFrozenColumnKey(next)
+                                persistSettings({ frozenKey: next })
+                              }
+                            : undefined
+                        }
+                        onHide={() => {
+                          setHiddenPropertyIds((current) =>
+                            new Set(current).add(property.propertyId),
+                          )
+                          if (propertySort?.key === property.propertyId) updateSortValue(null)
+                          if (frozenColumnKey === property.propertyId) {
+                            setFrozenColumnKey(null)
+                            persistSettings({ frozenKey: null })
+                          }
+                        }}
+                        onToggleWrap={() => {
+                          const next = new Set(wrappedPropertyIds)
+                          if (next.has(property.propertyId)) next.delete(property.propertyId)
+                          else next.add(property.propertyId)
+                          setWrappedPropertyIds(next)
+                          persistSettings({ wrapped: [...next] })
+                        }}
+                        onInsertLeft={
+                          onAddProperty ? () => onAddProperty(property.propertyId) : undefined
+                        }
+                        onInsertRight={
+                          onAddProperty
+                            ? () => onAddProperty(properties[propertyIndex + 1]?.propertyId)
+                            : undefined
+                        }
+                        onDelete={
+                          onDeleteProperty ? () => onDeleteProperty(property.propertyId) : undefined
+                        }
                       />
-                      <span className="truncate">{property.name}</span>
-                    </div>
-                  )}
-                  <span
-                    role="separator"
-                    aria-orientation="vertical"
-                    className="group/resizer absolute -right-1.5 top-0 z-30 flex h-full w-3 cursor-col-resize select-none items-center justify-center"
-                    onPointerDown={(event) => {
-                      try {
-                        event.currentTarget.setPointerCapture(event.pointerId)
-                      } catch {
-                        // Ignore pointer capture errors in test/synthetic environments
-                      }
-                      startResize(event, property.propertyId)
-                    }}
-                    onPointerUp={(event) => {
-                      if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-                        event.currentTarget.releasePointerCapture(event.pointerId)
-                      }
-                    }}
-                  >
-                    <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
-                  </span>
-                </div>
-              )
-            })}
-            <div role="columnheader" className="flex items-center justify-center gap-0.5 px-1">
-              <IconButton
-                size="icon-xs"
-                label={t("databaseWorkspace.addProperty")}
-                onClick={() => onAddProperty?.()}
-              >
-                <Plus className="size-3.5" />
-              </IconButton>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton size="icon-xs" label={t("databaseWorkspace.propertyVisibility")}>
-                    <MoreHorizontal className="size-3.5" />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 max-h-80 overflow-y-auto">
-                  <div className="flex items-center justify-between px-2 py-1.5 text-xs font-medium text-fg-muted">
-                    <span>{t("databaseWorkspace.propertyVisibility")}</span>
-                    <span>
-                      {visibleProperties.length}/{properties.length}
+                    ) : (
+                      <div className="flex h-full min-w-0 w-full flex-1 items-center gap-2 px-2 py-1.5">
+                        <IconValue
+                          value={
+                            iconOverrides[databasePropertyIconKey(databaseId, property.propertyId)]
+                          }
+                          fallback={<PropertyIcon type={property.propertyType} />}
+                          className="size-3.5 shrink-0"
+                        />
+                        <span className="truncate">{property.name}</span>
+                      </div>
+                    )}
+                    <span
+                      role="separator"
+                      aria-orientation="vertical"
+                      className="group/resizer absolute -right-1.5 top-0 z-30 flex h-full w-3 cursor-col-resize select-none items-center justify-center"
+                      onPointerDown={(event) => {
+                        try {
+                          event.currentTarget.setPointerCapture(event.pointerId)
+                        } catch {
+                          // Ignore pointer capture errors in test/synthetic environments
+                        }
+                        startResize(event, property.propertyId)
+                      }}
+                      onPointerUp={(event) => {
+                        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+                          event.currentTarget.releasePointerCapture(event.pointerId)
+                        }
+                      }}
+                    >
+                      <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
                     </span>
                   </div>
-                  {properties.length > 1 && (
-                    <>
-                      <DropdownMenuItem
-                        onSelect={(event) => {
-                          event.preventDefault()
-                          setHiddenPropertyIds(new Set())
-                        }}
-                      >
-                        <Eye className="size-4" />
-                        {t("databaseWorkspace.showAllProperties")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={(event) => {
-                          event.preventDefault()
-                          setHiddenPropertyIds(new Set(properties.map((p) => p.propertyId)))
-                        }}
-                      >
-                        <EyeOff className="size-4" />
-                        {t("databaseWorkspace.hideAllProperties")}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  <DropdownMenuSeparator />
-                  {properties.map((property) => {
-                    const isVisible = !hiddenPropertyIds.has(property.propertyId)
-                    return (
-                      <DropdownMenuItem
-                        key={property.propertyId}
-                        onSelect={(e) => {
-                          e.preventDefault()
-                          setHiddenPropertyIds((current) => {
-                            const next = new Set(current)
-                            if (next.has(property.propertyId)) {
-                              next.delete(property.propertyId)
-                            } else {
-                              next.add(property.propertyId)
-                            }
-                            return next
-                          })
-                        }}
-                        className="flex items-center gap-2"
-                      >
-                        {isVisible ? (
-                          <Eye className="size-4 text-accent shrink-0" />
-                        ) : (
-                          <EyeOff className="size-4 text-fg-muted shrink-0" />
-                        )}
-                        <span
-                          className={cn(
-                            "flex-1 truncate",
-                            !isVisible && "text-fg-muted line-through opacity-75",
-                          )}
+                )
+              })}
+              <div role="columnheader" className="flex items-center justify-center gap-0.5 px-1">
+                <IconButton
+                  size="icon-xs"
+                  label={t("databaseWorkspace.addProperty")}
+                  onClick={() => onAddProperty?.()}
+                >
+                  <Plus className="size-3.5" />
+                </IconButton>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <IconButton size="icon-xs" label={t("databaseWorkspace.propertyVisibility")}>
+                      <MoreHorizontal className="size-3.5" />
+                    </IconButton>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56 max-h-80 overflow-y-auto">
+                    <div className="flex items-center justify-between px-2 py-1.5 text-xs font-medium text-fg-muted">
+                      <span>{t("databaseWorkspace.propertyVisibility")}</span>
+                      <span>
+                        {visibleProperties.length}/{properties.length}
+                      </span>
+                    </div>
+                    {properties.length > 1 && (
+                      <>
+                        <DropdownMenuItem
+                          onSelect={(event) => {
+                            event.preventDefault()
+                            setHiddenPropertyIds(new Set())
+                          }}
                         >
-                          {property.name}
-                        </span>
-                      </DropdownMenuItem>
-                    )
-                  })}
-                  {onAddProperty && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => onAddProperty?.()}>
-                        <Plus className="size-4" />
-                        <span>{t("databaseWorkspace.addProperty")}</span>
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                          <Eye className="size-4" />
+                          {t("databaseWorkspace.showAllProperties")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={(event) => {
+                            event.preventDefault()
+                            setHiddenPropertyIds(new Set(properties.map((p) => p.propertyId)))
+                          }}
+                        >
+                          <EyeOff className="size-4" />
+                          {t("databaseWorkspace.hideAllProperties")}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                    <DropdownMenuSeparator />
+                    {properties.map((property) => {
+                      const isVisible = !hiddenPropertyIds.has(property.propertyId)
+                      return (
+                        <DropdownMenuItem
+                          key={property.propertyId}
+                          onSelect={(e) => {
+                            e.preventDefault()
+                            setHiddenPropertyIds((current) => {
+                              const next = new Set(current)
+                              if (next.has(property.propertyId)) {
+                                next.delete(property.propertyId)
+                              } else {
+                                next.add(property.propertyId)
+                              }
+                              return next
+                            })
+                          }}
+                          className="flex items-center gap-2"
+                        >
+                          {isVisible ? (
+                            <Eye className="size-4 text-accent shrink-0" />
+                          ) : (
+                            <EyeOff className="size-4 text-fg-muted shrink-0" />
+                          )}
+                          <span
+                            className={cn(
+                              "flex-1 truncate",
+                              !isVisible && "text-fg-muted line-through opacity-75",
+                            )}
+                          >
+                            {property.name}
+                          </span>
+                        </DropdownMenuItem>
+                      )
+                    })}
+                    {onAddProperty && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => onAddProperty?.()}>
+                          <Plus className="size-4" />
+                          <span>{t("databaseWorkspace.addProperty")}</span>
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
-          </div>
-          <div
-            style={{
-              height: tableRows.length * rowHeight,
-              position: "relative",
-              ...tableWidthStyle,
-            }}
-          >
             <div
               style={{
-                position: "absolute",
-                top: first * rowHeight,
-                left: 0,
+                height: tableRows.length * rowHeight,
+                position: "relative",
                 ...tableWidthStyle,
               }}
             >
-              {visibleRows.map((row, index) => {
-                const shift = rowShift(first + index)
-                const lifted = dragFrom === first + index
-                return (
-                  <motion.div
-                    key={row.noteId}
-                    initial={false}
-                    animate={{ y: shift.y }}
-                    transition={motionTransition(
-                      shift.instant ? motionTransitions.instant : motionTransitions.reorder,
-                    )}
-                    role="row"
-                    aria-rowindex={first + index + 2}
-                    aria-selected={selectedNoteId === row.noteId}
-                    data-reorder-id={row.noteId}
-                    className={cn(
-                      "group/row grid border-b border-line/70 text-sm",
-                      selection.selected.has(row.noteId) && "database-row-selected",
-                      lifted && "database-row-lifted",
-                    )}
-                    style={{ gridTemplateColumns, height: rowHeight, ...tableWidthStyle }}
-                    onContextMenu={(event) => contextMenu.open(event, row)}
-                  >
-                    <motion.div
-                      role="gridcell"
-                      initial="rest"
-                      whileHover="hover"
-                      className={cn(
-                        "group relative flex items-center justify-start truncate border-r border-line/60 px-2 text-left font-medium",
-                        hasFrozenColumns &&
-                          "sticky left-0 z-10 bg-(--database-row-bg,var(--color-editor-bg))",
-                        frozenColumnKey === "title" && "database-frozen-edge",
-                      )}
-                    >
-                      <span className="mr-1.5 flex shrink-0 items-center">
-                        <PageIcon noteId={row.noteId} editable={Boolean(onRenameRow)} />
-                      </span>
-                      <RowTitleEditor
-                        value={row.title}
-                        onCommit={onRenameRow ? (name) => onRenameRow(row.noteId, name) : undefined}
-                      />
-                      {(() => {
-                        const isRowOpenInPeek =
-                          openRowId === row.noteId &&
-                          (openMode === "sidePeek" || openMode === "centerPeek")
-                        const openButtonLabel = isRowOpenInPeek
-                          ? openMode === "centerPeek"
-                            ? t("databaseTable.closeCenterPeek")
-                            : t("databaseTable.closeSidePeek")
-                          : openMode === "centerPeek"
-                            ? t("databaseRowMenu.openCenter")
-                            : openMode === "fullPage"
-                              ? t("databaseRowMenu.openFullPage")
-                              : openMode === "newTab"
-                                ? t("databaseRowMenu.openNewTab")
-                                : t("databaseTable.openSidePeek")
-                        return (
-                          <MotionIconButton
-                            size="icon-xs"
-                            label={openButtonLabel}
-                            className={cn(
-                              "absolute right-1 top-1/2 z-10 -translate-y-1/2 bg-editor-bg opacity-0 shadow-1 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-focus",
-                              isRowOpenInPeek && "opacity-100! bg-surface-hover/80 text-fg",
-                            )}
-                            // Shown at once on hover, never faded: a fading button over the
-                            // title is a layer, and Windows thins the title's text while it fades.
-                            aria-pressed={isRowOpenInPeek || undefined}
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              setSelectedNoteId(row.noteId)
-                              onRowSelect?.(row)
-                            }}
-                          >
-                            <OpenModeIcon mode={openMode} className="size-3.5 text-current" />
-                          </MotionIconButton>
-                        )
-                      })()}
-                    </motion.div>
-                    {visibleProperties.map((property, propertyIndex) => {
-                      const cellKey = `${row.noteId}:${property.propertyId}`
-                      const frozen = hasFrozenColumns && propertyIndex <= frozenThroughIndex
-                      const targetDbId =
-                        property.propertyType === "relation"
-                          ? (() => {
-                              try {
-                                return (
-                                  (
-                                    JSON.parse(property.configJson) as {
-                                      targetDatabaseId?: string
-                                    }
-                                  ).targetDatabaseId || ""
-                                )
-                              } catch {
-                                return ""
-                              }
-                            })()
-                          : ""
-                      const targetDbTitle = targetDbId
-                        ? databases?.find((d) => d.databaseId === targetDbId)?.title
-                        : undefined
-
-                      return (
-                        <div
-                          key={cellKey}
-                          data-cell-key={cellKey}
-                          data-row-id={row.noteId}
-                          data-property-id={property.propertyId}
-                          className={cn(
-                            "h-full min-w-0 border-r border-line/60",
-                            frozen && "sticky z-10 bg-(--database-row-bg,var(--color-editor-bg))",
-                            frozenColumnKey === property.propertyId && "database-frozen-edge",
-                          )}
-                          style={
-                            frozen
-                              ? { left: frozenLeftByProperty.get(property.propertyId) }
-                              : undefined
-                          }
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <DatabaseCell
-                            property={property}
-                            valuesJson={row.valuesJson}
-                            wrap={wrappedPropertyIds.has(property.propertyId)}
-                            pending={!onCellCommit || pendingCells.has(cellKey)}
-                            error={cellErrors[cellKey]}
-                            targetDatabaseTitle={targetDbTitle}
-                            computedError={
-                              property.propertyType === "formula" ||
-                              property.propertyType === "rollup"
-                                ? computedErrors?.[property.propertyType]
-                                : undefined
-                            }
-                            onCommit={(valueJson) =>
-                              onCellCommit?.(row, property, valueJson) ?? Promise.resolve()
-                            }
-                            onOpenNote={onOpenNote}
-                            onCreateRelationRow={
-                              onCreateRelationRow && targetDbId
-                                ? (title) => onCreateRelationRow(targetDbId, title)
-                                : undefined
-                            }
-                          />
-                        </div>
-                      )
-                    })}
-                    <div aria-hidden="true" />
-                  </motion.div>
-                )
-              })}
-            </div>
-          </div>
-          {contextMenu.element}
-          {onCreateRow && (
-            <div className="flex items-center px-2 py-1.5" style={tableWidthStyle}>
-              <Button
-                variant="toolbar"
-                size={null}
-                type="button"
-                className="sticky left-2 z-10 h-auto min-h-8 min-w-0 max-w-full shrink gap-1.5 px-2 py-1 text-left text-xs whitespace-normal hover:bg-surface-hover/60"
-                onClick={onCreateRow}
+              <div
+                style={{
+                  position: "absolute",
+                  top: first * rowHeight,
+                  left: 0,
+                  ...tableWidthStyle,
+                }}
               >
-                <Plus className="size-3.5" />
-                <span className="min-w-0 wrap-anywhere">
-                  {newPageLabel ?? t("databaseWorkspace.newPage")}
-                </span>
-              </Button>
+                {visibleRows.map((row, index) => {
+                  const shift = rowShift(first + index)
+                  const lifted = dragFrom === first + index
+                  return (
+                    <motion.div
+                      key={row.noteId}
+                      initial={false}
+                      animate={{ y: shift.y }}
+                      transition={motionTransition(
+                        shift.instant ? motionTransitions.instant : motionTransitions.reorder,
+                      )}
+                      role="row"
+                      aria-rowindex={first + index + 2}
+                      aria-selected={selectedNoteId === row.noteId}
+                      data-reorder-id={row.noteId}
+                      className={cn(
+                        "group/row grid border-b border-line/70 text-sm",
+                        selection.selected.has(row.noteId) && "database-row-selected",
+                        lifted && "database-row-lifted",
+                      )}
+                      style={{ gridTemplateColumns, height: rowHeight, ...tableWidthStyle }}
+                      onContextMenu={(event) => contextMenu.open(event, row)}
+                    >
+                      <motion.div
+                        role="gridcell"
+                        initial="rest"
+                        whileHover="hover"
+                        className={cn(
+                          "group relative flex items-center justify-start truncate border-r border-line/60 px-2 text-left font-medium",
+                          hasFrozenColumns &&
+                            "sticky left-0 z-10 bg-(--database-row-bg,var(--color-editor-bg))",
+                          frozenColumnKey === "title" && "database-frozen-edge",
+                        )}
+                      >
+                        <span className="mr-1.5 flex shrink-0 items-center">
+                          <PageIcon noteId={row.noteId} editable={Boolean(onRenameRow)} />
+                        </span>
+                        <RowTitleEditor
+                          value={row.title}
+                          onCommit={
+                            onRenameRow ? (name) => onRenameRow(row.noteId, name) : undefined
+                          }
+                        />
+                        {(() => {
+                          const isRowOpenInPeek =
+                            openRowId === row.noteId &&
+                            (openMode === "sidePeek" || openMode === "centerPeek")
+                          const openButtonLabel = isRowOpenInPeek
+                            ? openMode === "centerPeek"
+                              ? t("databaseTable.closeCenterPeek")
+                              : t("databaseTable.closeSidePeek")
+                            : openMode === "centerPeek"
+                              ? t("databaseRowMenu.openCenter")
+                              : openMode === "fullPage"
+                                ? t("databaseRowMenu.openFullPage")
+                                : openMode === "newTab"
+                                  ? t("databaseRowMenu.openNewTab")
+                                  : t("databaseTable.openSidePeek")
+                          return (
+                            <MotionIconButton
+                              size="icon-xs"
+                              label={openButtonLabel}
+                              className={cn(
+                                "absolute right-1 top-1/2 z-10 -translate-y-1/2 bg-editor-bg opacity-0 shadow-1 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-focus",
+                                isRowOpenInPeek && "opacity-100! bg-surface-hover/80 text-fg",
+                              )}
+                              // Shown at once on hover, never faded: a fading button over the
+                              // title is a layer, and Windows thins the title's text while it fades.
+                              aria-pressed={isRowOpenInPeek || undefined}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                setSelectedNoteId(row.noteId)
+                                onRowSelect?.(row)
+                              }}
+                            >
+                              <OpenModeIcon mode={openMode} className="size-3.5 text-current" />
+                            </MotionIconButton>
+                          )
+                        })()}
+                      </motion.div>
+                      {visibleProperties.map((property, propertyIndex) => {
+                        const cellKey = `${row.noteId}:${property.propertyId}`
+                        const frozen = hasFrozenColumns && propertyIndex <= frozenThroughIndex
+                        const targetDbId =
+                          property.propertyType === "relation"
+                            ? (() => {
+                                try {
+                                  return (
+                                    (
+                                      JSON.parse(property.configJson) as {
+                                        targetDatabaseId?: string
+                                      }
+                                    ).targetDatabaseId || ""
+                                  )
+                                } catch {
+                                  return ""
+                                }
+                              })()
+                            : ""
+                        const targetDbTitle = targetDbId
+                          ? databases?.find((d) => d.databaseId === targetDbId)?.title
+                          : undefined
+
+                        return (
+                          <div
+                            key={cellKey}
+                            data-cell-key={cellKey}
+                            data-row-id={row.noteId}
+                            data-property-id={property.propertyId}
+                            className={cn(
+                              "h-full min-w-0 border-r border-line/60",
+                              frozen && "sticky z-10 bg-(--database-row-bg,var(--color-editor-bg))",
+                              frozenColumnKey === property.propertyId && "database-frozen-edge",
+                            )}
+                            style={
+                              frozen
+                                ? { left: frozenLeftByProperty.get(property.propertyId) }
+                                : undefined
+                            }
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            <DatabaseCell
+                              property={property}
+                              valuesJson={row.valuesJson}
+                              wrap={wrappedPropertyIds.has(property.propertyId)}
+                              pending={!onCellCommit || pendingCells.has(cellKey)}
+                              error={cellErrors[cellKey]}
+                              targetDatabaseTitle={targetDbTitle}
+                              computedError={
+                                property.propertyType === "formula" ||
+                                property.propertyType === "rollup"
+                                  ? computedErrors?.[property.propertyType]
+                                  : undefined
+                              }
+                              onCommit={(valueJson) =>
+                                onCellCommit?.(row, property, valueJson) ?? Promise.resolve()
+                              }
+                              onOpenNote={onOpenNote}
+                              onCreateRelationRow={
+                                onCreateRelationRow && targetDbId
+                                  ? (title) => onCreateRelationRow(targetDbId, title)
+                                  : undefined
+                              }
+                            />
+                          </div>
+                        )
+                      })}
+                      <div aria-hidden="true" />
+                    </motion.div>
+                  )
+                })}
+              </div>
             </div>
-          )}
-          {loading && (
-            <div className="sticky left-0 flex items-center justify-center gap-2 py-3 text-xs text-fg-muted">
-              <Spinner />
-              {t("databaseTable.loading")}
-            </div>
-          )}
-          {error && (
-            <div
-              role="alert"
-              className="sticky left-0 flex items-center justify-center gap-2 border-t border-line px-4 py-3 text-xs text-danger"
-            >
-              <AlertTriangle className="size-4" />
-              <span>{error}</span>
-              <Button variant="ghost" size="sm" onClick={onRetry}>
-                <RotateCcw className="size-3.5" />
-                {t("databaseTable.retry")}
-              </Button>
-            </div>
-          )}
+            {contextMenu.element}
+            {onCreateRow && (
+              <div className="flex items-center px-2 py-1.5" style={tableWidthStyle}>
+                <Button
+                  variant="toolbar"
+                  size={null}
+                  type="button"
+                  className="sticky left-2 z-10 h-auto min-h-8 min-w-0 max-w-full shrink gap-1.5 px-2 py-1 text-left text-xs whitespace-normal hover:bg-surface-hover/60"
+                  onClick={onCreateRow}
+                >
+                  <Plus className="size-3.5" />
+                  <span className="min-w-0 wrap-anywhere">
+                    {newPageLabel ?? t("databaseWorkspace.newPage")}
+                  </span>
+                </Button>
+              </div>
+            )}
+            {loading && (
+              <div className="sticky left-0 flex items-center justify-center gap-2 py-3 text-xs text-fg-muted">
+                <Spinner />
+                {t("databaseTable.loading")}
+              </div>
+            )}
+            {error && (
+              <div
+                role="alert"
+                className="sticky left-0 flex items-center justify-center gap-2 border-t border-line px-4 py-3 text-xs text-danger"
+              >
+                <AlertTriangle className="size-4" />
+                <span>{error}</span>
+                <Button variant="ghost" size="sm" onClick={onRetry}>
+                  <RotateCcw className="size-3.5" />
+                  {t("databaseTable.retry")}
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
       <RowSelectionBar

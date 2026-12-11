@@ -795,6 +795,9 @@ export const zhCN = {
     interface: {
       rightPanel: "右侧面板",
       rightPanelHint: "关闭后，右侧面板、其停靠栏和切换按钮都会消失，所有按钮都会移到左侧面板。",
+      noteWidth: "笔记宽度",
+      databaseWidth: "数据库宽度",
+      widthHint: "默认值；每个页面可在 ⋮ 菜单中单独选择。",
       tooltipDelay: "提示延迟",
       tooltipNone: "无延迟",
       tooltipSeconds: "{{seconds}} 秒",
@@ -834,7 +837,7 @@ export const zhCN = {
       betaChannelHint: "接收测试版本和之后的稳定版本。切回稳定版不会降级；请等待合适的正式版本。",
       currentVersion: "当前版本",
       license: "许可证",
-      thirdPartyLicenses: "开源许可证",
+      licenses: "许可证",
       openLicenses: "Google Noto Emoji 许可证",
       licenseHint: "Amby 是依据 GNU AGPL-3.0 发布的自由软件，不提供任何担保",
       sourceAction: "源代码",

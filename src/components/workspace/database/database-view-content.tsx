@@ -190,12 +190,17 @@ export function DatabaseViewContent({
   const { t } = useTranslation()
   return (
     <div ref={contentAreaRef} className="flex min-h-0 min-w-0 flex-1">
-      <div className="flex min-h-0 min-w-0 flex-1 gap-4 px-0 pb-6 pt-2">
+      {/* No bottom padding: the view reaches the bottom of the panel, and its sideways scrollbar
+          keeps a small gap of its own (database.css). */}
+      <div className="flex min-h-0 min-w-0 flex-1 gap-4 px-0 pt-2">
         <motion.div
           // A new view (or layout) fades and rises in instead of snapping.
           key={`${viewId ?? "none"}:${selectedView?.layout ?? "table"}`}
           className={cn(
-            "flex min-w-0 flex-1 rounded-xl bg-editor-bg",
+            // No fill of its own: the page already paints it, and a second coat shows as a
+            // darker panel under glass.
+            // No rounding either: it would clip the scrollbars at the corners.
+            "flex min-w-0 flex-1",
             // The grips of a table or list hang outside this surface.
             selectedView &&
               selectedView.layout !== "list" &&

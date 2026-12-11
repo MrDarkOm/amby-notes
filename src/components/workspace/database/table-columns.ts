@@ -12,7 +12,7 @@ export const MIN_PROPERTY_WIDTH = 56
 export const MIN_TITLE_WIDTH = 80
 export const ACTION_COLUMN_WIDTH = "3.5rem"
 /** Left of the first column: the grip and the checkbox, outside the table's own borders. */
-export const GUTTER_WIDTH = 64
+export const GUTTER_WIDTH = 48
 /**
  * Pinning columns is a placeholder for now: the setting is kept in the view untouched, but no
  * column is held while the table scrolls sideways, and the menu item says it is coming.

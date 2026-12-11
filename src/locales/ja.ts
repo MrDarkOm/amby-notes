@@ -845,6 +845,9 @@ export const ja = {
       rightPanel: "右パネル",
       rightPanelHint:
         "オフにすると、右パネル、そのドック、切り替えボタンが消え、すべてのボタンが左パネルに移動します。",
+      noteWidth: "ノートの幅",
+      databaseWidth: "データベースの幅",
+      widthHint: "既定値。各ページは ⋮ メニューで個別に選べます。",
       tooltipDelay: "ツールチップの遅延",
       tooltipNone: "遅延なし",
       tooltipSeconds: "{{seconds}}秒",
@@ -886,7 +889,7 @@ export const ja = {
         "ベータ版と、その後の安定版を受け取ります。安定版に戻してもダウングレードは行われません。適切な正式版が出るまでお待ちください。",
       currentVersion: "現在のバージョン",
       license: "ライセンス",
-      thirdPartyLicenses: "オープンソースライセンス",
+      licenses: "ライセンス",
       openLicenses: "Google Noto Emoji のライセンス",
       licenseHint:
         "Amby は GNU AGPL-3.0 に基づくフリーソフトウェアであり、いかなる保証もありません",

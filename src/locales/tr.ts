@@ -840,6 +840,9 @@ export const tr = {
       rightPanel: "Sağ panel",
       rightPanelHint:
         "Kapalıyken sağ panel, dok'u ve anahtarı kaybolur; tüm düğmeleri sol panele taşınır.",
+      noteWidth: "Not genişliği",
+      databaseWidth: "Veritabanı genişliği",
+      widthHint: "Varsayılan; her sayfa ⋮ menüsünden kendi genişliğini seçebilir.",
       tooltipDelay: "İpucu gecikmesi",
       tooltipNone: "Gecikme yok",
       tooltipSeconds: "{{seconds}} sn",
@@ -881,7 +884,7 @@ export const tr = {
         "Beta sürümlerini ve sonraki kararlı sürümleri al. Kararlıya geri dönmek sürümü düşürmez; uygun bir kararlı sürümü bekleyin.",
       currentVersion: "Geçerli sürüm",
       license: "Lisans",
-      thirdPartyLicenses: "Açık kaynak lisansları",
+      licenses: "Lisanslar",
       openLicenses: "Google Noto Emoji lisansları",
       licenseHint: "Amby, GNU AGPL-3.0 kapsamında özgür bir yazılımdır ve hiçbir garanti vermez",
       sourceAction: "Kaynak kodu",

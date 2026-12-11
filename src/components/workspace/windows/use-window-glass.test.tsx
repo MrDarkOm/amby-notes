@@ -4,12 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const setEffects = vi.fn(() => Promise.resolve())
 const clearEffects = vi.fn(() => Promise.resolve())
+const setTheme = vi.fn((_theme: string) => Promise.resolve())
 let windowLabel = "main"
 
 vi.mock("@tauri-apps/api/window", () => ({
-  Effect: { HudWindow: "hudWindow", Sidebar: "sidebar", Mica: "mica", Acrylic: "acrylic" },
+  Effect: {
+    HudWindow: "hudWindow",
+    UnderWindowBackground: "underWindowBackground",
+    Sidebar: "sidebar",
+    Mica: "mica",
+    Acrylic: "acrylic",
+  },
   EffectState: { Active: "active" },
-  getCurrentWindow: () => ({ label: windowLabel, setEffects, clearEffects }),
+  getCurrentWindow: () => ({ label: windowLabel, setEffects, clearEffects, setTheme }),
 }))
 vi.mock("@/lib/storage", () => ({ isTauri: () => true }))
 
@@ -35,7 +42,14 @@ describe("useWindowGlass", () => {
   it("applies the macOS material and marks the page while enabled", async () => {
     renderHook(() => useWindowGlass(true, true))
     await waitFor(() => expect(document.documentElement.dataset.nativeGlass).toBe("true"))
-    expect(setEffects).toHaveBeenCalledWith({ effects: ["hudWindow"], state: "active" })
+    expect(setEffects).toHaveBeenCalledWith({ effects: ["underWindowBackground"], state: "active" })
+  })
+
+  it("gives the window the page's appearance so the material is drawn in the same shade", async () => {
+    setTheme.mockClear()
+    renderHook(() => useWindowGlass(true, true, "liquid", "dark"))
+    await waitFor(() => expect(document.documentElement.dataset.nativeGlass).toBe("true"))
+    expect(setTheme).toHaveBeenCalledWith("dark")
   })
 
   it("clears the effect and the mark when switched off", async () => {
@@ -61,12 +75,18 @@ describe("useWindowGlass", () => {
       initialProps: { style: "frosted" as "liquid" | "frosted" | "clear" },
     })
     await waitFor(() =>
-      expect(setEffects).toHaveBeenLastCalledWith({ effects: ["hudWindow"], state: "active" }),
+      expect(setEffects).toHaveBeenLastCalledWith({
+        effects: ["underWindowBackground"],
+        state: "active",
+      }),
     )
     setEffects.mockClear()
     rerender({ style: "clear" })
     await waitFor(() => expect(setEffects).toHaveBeenCalledTimes(1))
-    expect(setEffects).toHaveBeenLastCalledWith({ effects: ["hudWindow"], state: "active" })
+    expect(setEffects).toHaveBeenLastCalledWith({
+      effects: ["underWindowBackground"],
+      state: "active",
+    })
     expect(document.documentElement.dataset.nativeGlass).toBe("true")
   })
 

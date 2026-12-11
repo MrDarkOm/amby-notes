@@ -51,6 +51,7 @@ import type { ContentWidth } from "../app-config"
 import { DatabaseViewDialog, DatabaseRowDialog, DatabasePropertyDialog } from "./database-dialogs"
 
 import { DatabaseFloatingToolbar } from "./database-floating-toolbar"
+import { useBoardStatusDefault } from "./use-board-status-default"
 
 import { ViewIcon } from "./view-icon"
 
@@ -494,6 +495,18 @@ export function DatabaseWorkspace({
     retry,
     isDatabaseLocked,
   })
+  useBoardStatusDefault({
+    databaseId,
+    database,
+    layout: activeView?.layout,
+    vaultGeneration,
+    isDatabaseLocked,
+    mutationBusy,
+    refresh: React.useCallback(
+      () => Promise.allSettled([onCatalogChanged?.(), retry()]),
+      [onCatalogChanged, retry],
+    ),
+  })
   const {
     commit: commitCell,
     pendingCells,
@@ -657,11 +670,14 @@ export function DatabaseWorkspace({
     setOpen(open)
   }
 
+  const fullWidth = contentWidth === "full"
+  const edgeToEdge = fullWidth && (activeView?.layout === "table" || activeView?.layout === "board")
+
   return (
     <OptionActionsProvider value={optionActions}>
       <section
         ref={sectionRef}
-        className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-editor-bg text-fg"
+        className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden text-fg"
       >
         {/* Hidden measuring container to determine unconstrained width of all view tabs */}
         <div
@@ -695,127 +711,143 @@ export function DatabaseWorkspace({
           })}
         </div>
         <div
-          // The left padding leaves room for the row grips that hang beside the table.
-          className="mx-auto flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pl-18 pr-3 sm:pr-8 lg:pr-12"
-          style={{ maxWidth: EDITOR_CONTENT_WIDTH[contentWidth] }}
-        >
-          {!hideHeader && (
-            <DatabaseTitleHeader
-              iconTriggerRef={iconTriggerRef}
-              setIconPickerOpen={setIconPickerOpen}
-              displayedDatabaseIcon={displayedDatabaseIcon}
-              iconPickerOpen={iconPickerOpen}
-              setDatabaseIcon={setDatabaseIcon}
-              onIconChange={onIconChange}
-              databaseTitle={databaseTitle}
-              editingDatabaseTitle={editingDatabaseTitle}
-              setEditingDatabaseTitle={setEditingDatabaseTitle}
-              setDatabaseTitle={setDatabaseTitle}
-              commitDatabaseTitle={commitDatabaseTitle}
-              cancelDatabaseTitle={cancelDatabaseTitle}
-              titleHint={titleHint}
-              title={title}
-            />
+          // The left padding leaves room for the row grips that hang beside the table. At full
+          // width a table or board runs from edge to edge, like Notion: it starts in line with the
+          // header (its scroller is inset by --amby-db-inset) and scrolls out to the window edge.
+          className={cn(
+            "mx-auto flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden",
+            !fullWidth && "pl-13 pr-3 sm:pr-4 lg:pr-6",
+            fullWidth && !edgeToEdge && "px-13",
           )}
-          {hideHeader ? (
-            <DatabaseSettingsToggle
-              toolbarHost={toolbarHost}
-              queryPanel={queryPanel}
-              setQueryPanel={setQueryPanel}
-              actionsRef={actionsRef}
-              settingsOpen={settingsOpen}
-              toggleSettings={toggleSettings}
-              filterCount={filterCount}
-              viewSettings={viewSettings}
-              savedConditions={savedConditions}
-              database={database}
-              titleColumnName={titleColumnName}
-              requestedFilterField={requestedFilterField}
-              setRequestedFilterField={setRequestedFilterField}
-              updateViewSettings={updateViewSettings}
-            />
-          ) : (
-            <div
-              ref={toolbarContainerRef}
-              className="flex min-h-10 shrink-0 min-w-0 items-center justify-between gap-2 sm:gap-4 px-0 py-1"
-            >
-              <DatabaseViewTabs
-                database={database}
-                isCompactToolbar={isCompactToolbar}
-                viewId={viewId}
-                viewDisplayModes={viewDisplayModes}
-                databaseId={databaseId}
-                activeViewMenuOpen={activeViewMenuOpen}
-                setActiveViewMenuOpen={setActiveViewMenuOpen}
-                setSelectedViewId={setSelectedViewId}
-                openViewSettings={openViewSettings}
-                setViewDisplayMode={setViewDisplayMode}
-                mutateView={mutateView}
-                isDatabaseLocked={isDatabaseLocked}
-                vaultGeneration={vaultGeneration}
-                openCreateViewDialog={openCreateViewDialog}
-                tabViews={tabViews}
-                setViewOrder={setViewOrder}
-                persistViewOrder={persistViewOrder}
+          style={
+            {
+              maxWidth: EDITOR_CONTENT_WIDTH[contentWidth],
+              // Room to scroll the last rows above the floating status bar (bottom-3 + its height
+              // + a gap), so they are not read squeezed against the bottom edge.
+              "--amby-db-bottom": "4.5rem",
+              ...(edgeToEdge ? { "--amby-db-inset": "3.25rem" } : null),
+            } as React.CSSProperties
+          }
+        >
+          <div className={cn("flex shrink-0 min-w-0 flex-col", edgeToEdge && "px-13")}>
+            {!hideHeader && (
+              <DatabaseTitleHeader
+                iconTriggerRef={iconTriggerRef}
+                setIconPickerOpen={setIconPickerOpen}
+                displayedDatabaseIcon={displayedDatabaseIcon}
+                iconPickerOpen={iconPickerOpen}
+                setDatabaseIcon={setDatabaseIcon}
+                onIconChange={onIconChange}
+                databaseTitle={databaseTitle}
+                editingDatabaseTitle={editingDatabaseTitle}
+                setEditingDatabaseTitle={setEditingDatabaseTitle}
+                setDatabaseTitle={setDatabaseTitle}
+                commitDatabaseTitle={commitDatabaseTitle}
+                cancelDatabaseTitle={cancelDatabaseTitle}
+                titleHint={titleHint}
+                title={title}
               />
-              <DatabaseToolbarActions
+            )}
+            {hideHeader ? (
+              <DatabaseSettingsToggle
+                toolbarHost={toolbarHost}
                 queryPanel={queryPanel}
                 setQueryPanel={setQueryPanel}
                 actionsRef={actionsRef}
-                isCompactToolbar={isCompactToolbar}
-                searchOpen={searchOpen}
-                setSearchOpen={setSearchOpen}
                 settingsOpen={settingsOpen}
                 toggleSettings={toggleSettings}
                 filterCount={filterCount}
                 viewSettings={viewSettings}
-                isDatabaseLocked={isDatabaseLocked}
-                vaultGeneration={vaultGeneration}
-                openRowDialog={openRowDialog}
-                database={database}
                 savedConditions={savedConditions}
+                database={database}
                 titleColumnName={titleColumnName}
                 requestedFilterField={requestedFilterField}
                 setRequestedFilterField={setRequestedFilterField}
                 updateViewSettings={updateViewSettings}
               />
-            </div>
-          )}
-          {searchOpen && (
-            <div className="my-1 flex shrink-0 items-center gap-2 rounded-lg bg-surface-sunken/60 px-3 py-1">
-              <Search className="size-4 text-fg-muted" />
-              <Input
-                autoFocus
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    setSearchQuery("")
-                    if (hideHeader) setSearchOpen(false)
-                  }
-                }}
-                placeholder={t("databaseWorkspace.searchPlaceholder")}
-                aria-label={t("databaseWorkspace.search")}
-                className="h-8 max-w-sm border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
-              />
-              {(searchQuery || hideHeader) && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={searchQuery ? undefined : t("databaseWorkspace.closeSearch")}
-                  onClick={() => {
-                    if (searchQuery) {
+            ) : (
+              <div
+                ref={toolbarContainerRef}
+                className="flex min-h-10 shrink-0 min-w-0 items-center justify-between gap-2 sm:gap-4 px-0 py-1"
+              >
+                <DatabaseViewTabs
+                  database={database}
+                  isCompactToolbar={isCompactToolbar}
+                  viewId={viewId}
+                  viewDisplayModes={viewDisplayModes}
+                  databaseId={databaseId}
+                  activeViewMenuOpen={activeViewMenuOpen}
+                  setActiveViewMenuOpen={setActiveViewMenuOpen}
+                  setSelectedViewId={setSelectedViewId}
+                  openViewSettings={openViewSettings}
+                  setViewDisplayMode={setViewDisplayMode}
+                  mutateView={mutateView}
+                  isDatabaseLocked={isDatabaseLocked}
+                  vaultGeneration={vaultGeneration}
+                  openCreateViewDialog={openCreateViewDialog}
+                  tabViews={tabViews}
+                  setViewOrder={setViewOrder}
+                  persistViewOrder={persistViewOrder}
+                />
+                <DatabaseToolbarActions
+                  queryPanel={queryPanel}
+                  setQueryPanel={setQueryPanel}
+                  actionsRef={actionsRef}
+                  isCompactToolbar={isCompactToolbar}
+                  searchOpen={searchOpen}
+                  setSearchOpen={setSearchOpen}
+                  settingsOpen={settingsOpen}
+                  toggleSettings={toggleSettings}
+                  filterCount={filterCount}
+                  viewSettings={viewSettings}
+                  isDatabaseLocked={isDatabaseLocked}
+                  vaultGeneration={vaultGeneration}
+                  openRowDialog={openRowDialog}
+                  database={database}
+                  savedConditions={savedConditions}
+                  titleColumnName={titleColumnName}
+                  requestedFilterField={requestedFilterField}
+                  setRequestedFilterField={setRequestedFilterField}
+                  updateViewSettings={updateViewSettings}
+                />
+              </div>
+            )}
+            {searchOpen && (
+              <div className="my-1 flex shrink-0 items-center gap-2 rounded-lg bg-surface-sunken/60 px-3 py-1">
+                <Search className="size-4 text-fg-muted" />
+                <Input
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
                       setSearchQuery("")
-                    } else {
-                      setSearchOpen(false)
+                      if (hideHeader) setSearchOpen(false)
                     }
                   }}
-                >
-                  <X className="size-3.5" />
-                </Button>
-              )}
-            </div>
-          )}
+                  placeholder={t("databaseWorkspace.searchPlaceholder")}
+                  aria-label={t("databaseWorkspace.search")}
+                  className="h-8 max-w-sm border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
+                />
+                {(searchQuery || hideHeader) && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={searchQuery ? undefined : t("databaseWorkspace.closeSearch")}
+                    onClick={() => {
+                      if (searchQuery) {
+                        setSearchQuery("")
+                      } else {
+                        setSearchOpen(false)
+                      }
+                    }}
+                  >
+                    <X className="size-3.5" />
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
           {mutationError && !dialogOpen && (
             <NoticeShell
               level="warning"

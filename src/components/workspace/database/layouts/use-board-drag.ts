@@ -25,7 +25,7 @@ export interface BoardDrag {
 }
 
 interface UseBoardDragOptions {
-  /** The horizontally scrolling board, scrolled while a card is held near its edge. */
+  /** The scrolling board, scrolled while a card is held near one of its edges. */
   scrollRef: React.RefObject<HTMLElement | null>
   onDrop: (row: DatabaseRow, laneKey: string) => void
 }
@@ -83,10 +83,15 @@ export function useBoardDrag({ scrollRef, onDrop }: UseBoardDragOptions) {
         if (board) {
           const bounds = board.getBoundingClientRect()
           const before = board.scrollLeft
+          const beforeTop = board.scrollTop
           if (pointer.x < bounds.left + EDGE) board.scrollLeft -= SCROLL_STEP
           else if (pointer.x > bounds.right - EDGE) board.scrollLeft += SCROLL_STEP
+          // The board also scrolls up and down as one, so a held card near its top or bottom
+          // edge scrolls it that way.
+          if (pointer.y < bounds.top + EDGE) board.scrollTop -= SCROLL_STEP
+          else if (pointer.y > bounds.bottom - EDGE) board.scrollTop += SCROLL_STEP
           // The lane under a held pointer changes while the board scrolls.
-          if (board.scrollLeft !== before) update()
+          if (board.scrollLeft !== before || board.scrollTop !== beforeTop) update()
         }
         frame = requestAnimationFrame(tick)
       }

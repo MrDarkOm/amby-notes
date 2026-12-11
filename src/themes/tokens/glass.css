@@ -6,8 +6,10 @@
      --glass-overlay-mix  share of the overlay colour kept by menus, dialogs and floating docks
      --glass-filter       backdrop filter of those floating layers
      --glass-edge         specular highlight along the top edge of a floating layer
-     --glass-ring         faint inner glow ring around a floating layer */
+     --glass-ring         faint inner glow ring around a floating layer
+     --glass-shade        share of black mixed into the native-glass coats (darker, same see-through) */
 :root {
+  --glass-shade: 0%;
   --glass-frame-mix: 0%;
   --glass-panel-mix: 45%;
   --glass-overlay-mix: 78%;
@@ -17,7 +19,13 @@
 }
 
 :root.dark {
-  --glass-overlay-mix: 75%;
+  --glass-shade: 45%;
+  /* Over the dark window material (the window takes the page's appearance, use-window-glass.ts)
+     the theme colour is a light coat: the material already darkens what is behind and keeps its
+     hue, as Apple's dark glass does. */
+  --glass-frame-mix: 62%;
+  --glass-panel-mix: 45%;
+  --glass-overlay-mix: 86%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 22%, transparent);
   --glass-ring: color-mix(in oklch, var(--palette-white) 7%, transparent);
 }
@@ -32,7 +40,9 @@
 }
 
 :root.dark[data-glass-style="frosted"] {
-  --glass-overlay-mix: 78%;
+  --glass-frame-mix: 72%;
+  --glass-panel-mix: 58%;
+  --glass-overlay-mix: 88%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 10%, transparent);
 }
 
@@ -46,5 +56,8 @@
 }
 
 :root.dark[data-glass-style="clear"] {
+  --glass-frame-mix: 48%;
+  --glass-panel-mix: 32%;
+  --glass-overlay-mix: 80%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 10%, transparent);
 }

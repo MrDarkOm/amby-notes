@@ -125,7 +125,10 @@ export function GalleryLanesView({
     key === EMPTY_BOARD_LANE ? t("databaseBoard.empty") : (name ?? t("databaseValue.unknownOption"))
 
   return (
-    <div className="min-h-0 min-w-0 flex-1 overflow-auto p-5">
+    <div
+      className="min-h-0 min-w-0 flex-1 overflow-auto p-5"
+      style={{ paddingBottom: "calc(var(--amby-db-bottom, 0px) + 1.25rem)" }}
+    >
       {board.status === "loading" && (
         <p className="py-4 text-center text-xs text-fg-muted">{t("databaseTable.loading")}</p>
       )}

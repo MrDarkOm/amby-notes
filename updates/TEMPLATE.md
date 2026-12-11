@@ -10,8 +10,11 @@ Rules:
   from it, and it is not part of the release text.
 - Below the heading, one or two sentences on what this version is about.
 - "Highlights" has three to five bullets, each starting with a short bold idea.
-- Then sections by area, not "New / Improved": a reader looks for "what
-  changed in the editor", not "what was improved". Split a large section with ###.
+- Then "What's new" with one ### sub-section per area (Editor, Plugins, …),
+  then "Fixes" for what was broken and now works, then "Security" if any.
+  New things and fixes are never mixed (owner's decision, 2026-12-11, modelled
+  on clear GitHub release pages). Split a large area with ####.
+- No emoji in headings or bullets: plain, factual headings.
 - A bullet is one or two lines about what the user sees. No file names,
   commands, codes or work stages: those belong in "For developers".
 - What a user must know before updating (data, compatibility) goes in an
@@ -25,12 +28,17 @@ Rules:
   component names); say what the user saw before and what happens now.
 - Remove empty sections. "For developers" is last and short.
 - Do not wrap lines by hand: GitHub turns every line break into a break. A bullet or paragraph is one line (Prettier enforces this in updates/).
-- The "Installation" block is added to the GitHub release automatically; do not write it.
+- Keep it short (owner, 2026-12-11): the whole text should read in a minute.
+  Group related changes into one bullet; at most four or five bullets per
+  area and about four areas. Detailed lists belong in the docs, not here.
+- The "Download" block (installer table and terminal installs, from
+  updates/release-download.md) is placed at the top of the GitHub release
+  automatically; do not write it.
 -->
 
 The main thing in this version is …
 
-## ✨ Highlights
+## Highlights
 
 - **Short idea.** What changed for the user.
 - **Short idea.** …
@@ -38,25 +46,19 @@ The main thing in this version is …
 
 > **Important.** What to know before updating: format changes, data migration, incompatibilities. Remove if there is none.
 
-## 🪶 Creative workshop
+## What's new
 
-### Subsection
-
-- …
-
-## ✏️ Editor
+### Editor
 
 - …
 
-## 🗃 Databases
+### Plugins
+
+#### Subsection
 
 - …
 
-## 🗂 Interface
-
-- …
-
-## 🛠 Fixes
+## Fixes
 
 - …
 

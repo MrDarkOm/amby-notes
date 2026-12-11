@@ -861,6 +861,9 @@ export const de = {
       rightPanel: "Rechter Bereich",
       rightPanelHint:
         "Ist die Option aus, verschwinden der rechte Bereich, sein Dock und sein Umschalter, und alle seine Schaltflächen wandern in den linken Bereich.",
+      noteWidth: "Notizbreite",
+      databaseWidth: "Datenbankbreite",
+      widthHint: "Standard; jede Seite kann im Menü ⋮ ihre eigene wählen.",
       tooltipDelay: "Verzögerung der Kurzinfos",
       tooltipNone: "Keine Verzögerung",
       tooltipSeconds: "{{seconds}} s",
@@ -902,7 +905,7 @@ export const de = {
         "Beta-Versionen und spätere stabile Versionen erhalten. Beim Zurückwechseln auf „Stabil“ wird kein Downgrade durchgeführt; warten Sie auf eine passende endgültige Version.",
       currentVersion: "Aktuelle Version",
       license: "Lizenz",
-      thirdPartyLicenses: "Open-Source-Lizenzen",
+      licenses: "Lizenzen",
       openLicenses: "Lizenzen von Google Noto Emoji",
       licenseHint:
         "Amby ist freie Software unter der GNU AGPL-3.0 und wird ohne Gewährleistung bereitgestellt",

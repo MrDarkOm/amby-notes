@@ -242,8 +242,8 @@ jobs:
           echo "AMBY_RELEASE_TAG=$AMBY_RELEASE_TAG" >> "$GITHUB_ENV"
           echo "path=$config_path" >> "$GITHUB_OUTPUT"
 
-      # The text of the release and of the in-app update: the version's notes without their
-      # title line (the title is the release name), then the shared installation footer.
+      # The text of the release and of the in-app update: the download table and terminal
+      # installs first, then the version's notes without their title line (the release name).
       - name: Release notes
         id: notes
         shell: bash
@@ -255,9 +255,10 @@ jobs:
               echo "> **Beta version for testing.**"
               echo
             fi
-            tail -n +2 "updates/upd_${version%%-beta.*}.md"
+            sed -e "s|{{REPO}}|${GITHUB_REPOSITORY}|g" -e "s|{{TAG}}|${GITHUB_REF_NAME}|g" \
+              -e "s|{{VERSION}}|${version}|g" updates/release-download.md
             echo
-            cat updates/release-footer.md
+            tail -n +2 "updates/upd_${version%%-beta.*}.md"
             echo "AMBY_RELEASE_NOTES"
           } >> "$GITHUB_OUTPUT"
 
@@ -313,6 +314,21 @@ jobs:
     needs: validate-release-manifest
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+      # One-line terminal installers for this exact release (see updates/release-download.md).
+      - name: Attach the terminal installers
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          version="${RELEASE_TAG#v}"
+          mkdir -p "$RUNNER_TEMP/installers"
+          for file in install.sh install.ps1; do
+            sed -e "s|{{REPO}}|${GITHUB_REPOSITORY}|g" -e "s|{{TAG}}|${RELEASE_TAG}|g" \
+              -e "s|{{VERSION}}|${version}|g" "scripts/install/$file" > "$RUNNER_TEMP/installers/$file"
+          done
+          gh release upload "$RELEASE_TAG" "$RUNNER_TEMP"/installers/* --clobber --repo "$GITHUB_REPOSITORY"
       - name: Publish the complete multi-platform release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

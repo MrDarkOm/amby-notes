@@ -853,6 +853,9 @@ export const it = {
       rightPanel: "Pannello destro",
       rightPanelHint:
         "Se disattivato, il pannello destro, il suo dock e il relativo interruttore scompaiono e tutti i suoi pulsanti passano al pannello sinistro.",
+      noteWidth: "Larghezza delle note",
+      databaseWidth: "Larghezza dei database",
+      widthHint: "Predefinita; ogni pagina può sceglierne una propria nel menu ⋮.",
       tooltipDelay: "Ritardo dei suggerimenti",
       tooltipNone: "Nessun ritardo",
       tooltipSeconds: "{{seconds}} s",
@@ -894,7 +897,7 @@ export const it = {
         "Ricevi le versioni beta e le successive versioni stabili. Tornare a Stabile non esegue il downgrade: attendi una versione finale adatta.",
       currentVersion: "Versione corrente",
       license: "Licenza",
-      thirdPartyLicenses: "Licenze open source",
+      licenses: "Licenze",
       openLicenses: "Licenze di Google Noto Emoji",
       licenseHint:
         "Amby è software libero sotto licenza GNU AGPL-3.0 e viene fornito senza alcuna garanzia",

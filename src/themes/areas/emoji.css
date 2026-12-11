@@ -12,6 +12,30 @@ em-emoji-picker {
   height: 380px;
 }
 
+/* Amby's picker sits in a popover: it takes the popover's colour instead of emoji-mart's own
+   near-black default, which showed as a second, darker panel. */
+amby-emoji-picker {
+  --color-background: var(--color-surface-overlay);
+}
+
+.dark :is(em-emoji-picker, amby-emoji-picker) {
+  --amby-field-tint: color-mix(in oklab, var(--color-line-strong) 30%, transparent);
+}
+
+em-emoji-picker,
+amby-emoji-picker {
+  --em-scrollbar-thumb: color-mix(in oklch, var(--color-fg) 22%, transparent);
+  --em-scrollbar-thumb-hover: color-mix(in oklch, var(--color-fg) 38%, transparent);
+}
+
+/* Inside a glass popover the picker is see-through like its frame: an opaque picker would sit
+   in it as a second, darker panel. Its sticky section titles blur what scrolls under them. */
+:root[data-glass-effects="true"] :is(em-emoji-picker, amby-emoji-picker) {
+  --color-background: transparent;
+  --em-sticky-background: color-mix(in oklch, var(--color-menu-bg) 70%, transparent);
+  --em-sticky-filter: blur(28px) saturate(120%);
+}
+
 /* The picker Amby renders (picker-runtime.ts) follows the app accent, text colour and
    font instead of emoji-mart's blue and its Apple-only font stack.
    --color-accent inherits directly from :root / html[data-accent] without re-declaration. */
@@ -45,4 +69,12 @@ amby-emoji-picker {
   visibility: hidden;
   pointer-events: none;
   z-index: -1;
+}
+
+/* The panel is the glass itself. Its popover wrapper is clear: a blur on both would nest, and a
+   nested backdrop sees only its (empty) parent, so nothing behind the picker got blurred. */
+:root[data-glass-effects="true"] [data-slot="popover-content"]:has(> .amby-emoji-picker-panel) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
 }

@@ -55,6 +55,7 @@ interface UsePaneRenderersParams {
   activeLayers: Record<string, EditorLayer>
   contentWidths: Record<string, ContentWidth>
   defaultContentWidth: ContentWidth
+  defaultDatabaseContentWidth: ContentWidth
   vault: string | null
   handleContentChange: (fileId: string, content: string) => void
   handleContentDirty: (fileId: string) => void
@@ -166,6 +167,7 @@ export function usePaneRenderers({
   activeLayers,
   contentWidths,
   defaultContentWidth,
+  defaultDatabaseContentWidth,
   vault,
   handleContentChange,
   handleContentDirty,
@@ -274,6 +276,7 @@ export function usePaneRenderers({
     activeLayers,
     contentWidths,
     defaultContentWidth,
+    defaultDatabaseContentWidth,
     vault,
     handleContentChange,
     handleContentDirty,
@@ -526,6 +529,7 @@ export function usePaneRenderers({
             creativeEnabled,
             defaultViewMode,
             defaultContentWidth,
+            defaultDatabaseContentWidth,
             isMultiPane,
             leaf?.id,
           ] as const

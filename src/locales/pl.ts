@@ -848,6 +848,9 @@ export const pl = {
       rightPanel: "Prawy panel",
       rightPanelHint:
         "Gdy wyłączone, prawy panel, jego dok i przełącznik znikają, a wszystkie jego przyciski przechodzą do lewego panelu.",
+      noteWidth: "Szerokość notatek",
+      databaseWidth: "Szerokość baz danych",
+      widthHint: "Domyślnie; każda strona może wybrać własną w menu ⋮.",
       tooltipDelay: "Opóźnienie podpowiedzi",
       tooltipNone: "Bez opóźnienia",
       tooltipSeconds: "{{seconds}} s",
@@ -889,7 +892,7 @@ export const pl = {
         "Otrzymuj wersje beta i późniejsze wersje stabilne. Powrót do kanału stabilnego nie obniża wersji; poczekaj na odpowiednie wydanie finalne.",
       currentVersion: "Bieżąca wersja",
       license: "Licencja",
-      thirdPartyLicenses: "Licencje open source",
+      licenses: "Licencje",
       openLicenses: "Licencje Google Noto Emoji",
       licenseHint: "Amby jest wolnym oprogramowaniem na licencji GNU AGPL-3.0 i nie ma gwarancji",
       sourceAction: "Kod źródłowy",
