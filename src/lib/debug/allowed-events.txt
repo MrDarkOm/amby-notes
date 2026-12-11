@@ -37,6 +37,7 @@ creative.plot.anchor_links_failed
 daily.open_failed
 database.agent_guide_copy_failed
 database.aggregate
+database.board_status_default_failed
 database.change_property_type
 database.change_property_type_failed
 database.commit_cell

@@ -17,3 +17,4 @@
 - The sideways scrollbar of database tables and boards floats off the bottom and both ends, like the side scrollbar.
 - Database boards scroll as one, both ways, instead of each column on its own; table and board scrollbars are thin, inset and no longer clipped by rounded corners.
 - Floating cards inside the window (database view settings, toolbars) are denser and blurred under glass instead of showing the content through.
+- A database shown as a board without a Status or Select gets a Status property with the default options, so its columns appear at once.

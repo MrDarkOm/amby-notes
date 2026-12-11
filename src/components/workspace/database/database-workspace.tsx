@@ -51,6 +51,7 @@ import type { ContentWidth } from "../app-config"
 import { DatabaseViewDialog, DatabaseRowDialog, DatabasePropertyDialog } from "./database-dialogs"
 
 import { DatabaseFloatingToolbar } from "./database-floating-toolbar"
+import { useBoardStatusDefault } from "./use-board-status-default"
 
 import { ViewIcon } from "./view-icon"
 
@@ -493,6 +494,18 @@ export function DatabaseWorkspace({
     onCatalogChanged,
     retry,
     isDatabaseLocked,
+  })
+  useBoardStatusDefault({
+    databaseId,
+    database,
+    layout: activeView?.layout,
+    vaultGeneration,
+    isDatabaseLocked,
+    mutationBusy,
+    refresh: React.useCallback(
+      () => Promise.allSettled([onCatalogChanged?.(), retry()]),
+      [onCatalogChanged, retry],
+    ),
   })
   const {
     commit: commitCell,
