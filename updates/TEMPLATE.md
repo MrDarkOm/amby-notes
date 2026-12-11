@@ -28,8 +28,12 @@ Rules:
   component names); say what the user saw before and what happens now.
 - Remove empty sections. "For developers" is last and short.
 - Do not wrap lines by hand: GitHub turns every line break into a break. A bullet or paragraph is one line (Prettier enforces this in updates/).
-- The "Installation" block (download table and terminal commands, from
-  updates/release-footer.md) is added to the GitHub release automatically; do not write it.
+- Keep it short (owner, 2026-12-11): the whole text should read in a minute.
+  Group related changes into one bullet; at most four or five bullets per
+  area and about four areas. Detailed lists belong in the docs, not here.
+- The "Download" block (installer table and terminal installs, from
+  updates/release-download.md) is placed at the top of the GitHub release
+  automatically; do not write it.
 -->
 
 The main thing in this version is …

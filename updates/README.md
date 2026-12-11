@@ -8,8 +8,8 @@ Everything here is written in English (owner's decision, 2026-11-17). The notes 
 
 - **[`upd_next.md`](upd_next.md)** — the working draft that collects changes before the next release. Every new feature, optimization, fix and developer note goes here while work is in progress.
 - **`upd_<version>.md`** (for example [`upd_0.1.8.md`](upd_0.1.8.md)) — the release notes. The GitHub release text and the in-app update text are built from them automatically.
-- **[`TEMPLATE.md`](TEMPLATE.md)** — the release notes template: a short intro, "Highlights", sections by area, "For developers" last.
-- **[`release-footer.md`](release-footer.md)** — the "Installation" block appended to every GitHub release.
+- **[`TEMPLATE.md`](TEMPLATE.md)** — the release notes template: a short intro, "Highlights", "What's new" by area, "Fixes", "For developers" last.
+- **[`release-download.md`](release-download.md)** — the "Download" block (installer table and terminal installs) placed at the top of every GitHub release. The installers themselves are `scripts/install/install.sh` and `install.ps1`, attached to each release.
 
 ## How updates are kept
 

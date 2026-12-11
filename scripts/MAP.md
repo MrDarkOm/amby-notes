@@ -68,3 +68,6 @@ and checks its dependency tree for Tauri. Sync keeps its own workspace and targe
 Branches move only through [promote.mjs](promote.mjs) (`npm run promote -- beta|main`): it
 merges `dev` → `beta` or `beta` → `main` and removes the development files listed in
 [dev-only-paths.txt](dev-only-paths.txt), which exist only on `dev`.
+
+[install/](install/) holds the one-line terminal installers (`install.sh` for macOS and Linux,
+`install.ps1` for Windows); the release workflow fills in the version and attaches them.
