@@ -20,7 +20,7 @@
   /* Over the dark window material (the window takes the page's appearance, use-window-glass.ts)
      the theme colour is a light coat: the material already darkens what is behind and keeps its
      hue, as Apple's dark glass does. */
-  --glass-frame-mix: 75%;
+  --glass-frame-mix: 86%;
   --glass-panel-mix: 86%;
   --glass-overlay-mix: 90%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 22%, transparent);
@@ -37,7 +37,7 @@
 }
 
 :root.dark[data-glass-style="frosted"] {
-  --glass-frame-mix: 82%;
+  --glass-frame-mix: 90%;
   --glass-panel-mix: 90%;
   --glass-overlay-mix: 92%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 10%, transparent);
@@ -53,7 +53,7 @@
 }
 
 :root.dark[data-glass-style="clear"] {
-  --glass-frame-mix: 62%;
+  --glass-frame-mix: 76%;
   --glass-panel-mix: 76%;
   --glass-overlay-mix: 86%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 10%, transparent);
