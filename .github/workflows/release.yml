@@ -257,7 +257,8 @@ jobs:
             fi
             tail -n +2 "updates/upd_${version%%-beta.*}.md"
             echo
-            cat updates/release-footer.md
+            sed -e "s|{{REPO}}|${GITHUB_REPOSITORY}|g" -e "s|{{TAG}}|${GITHUB_REF_NAME}|g" \
+              -e "s|{{VERSION}}|${version}|g" updates/release-footer.md
             echo "AMBY_RELEASE_NOTES"
           } >> "$GITHUB_OUTPUT"
 
