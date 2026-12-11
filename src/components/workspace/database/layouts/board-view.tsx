@@ -387,7 +387,9 @@ function BoardLane({
           {count}
         </span>
         {recolor && (
-          <span className="ml-auto">
+          // Pulled into the header's line: the menu button is taller than the label and must not
+          // push the cards of a coloured column lower than those of a plain one.
+          <span className="-my-1.5 ml-auto">
             <LaneColorMenu color={color} onChange={(hex) => recolor(hex)} />
           </span>
         )}
