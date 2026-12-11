@@ -144,7 +144,7 @@ export function BoardView({
   return (
     <div
       ref={scrollRef}
-      className="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-5"
+      className="amby-board-scroll min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-5"
       onScroll={handleScroll}
     >
       {/* The side padding sits on the content, so it scrolls with the lanes (see --amby-db-inset

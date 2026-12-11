@@ -75,6 +75,40 @@
   background: var(--color-scrollbar-thumb-hover);
 }
 
+/* The sideways bar of a table or board floats like the side bar: held off the bottom and off both
+   ends (a transparent border around the thumb and track lifts the visible line). */
+:is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar:horizontal {
+  height: 18px;
+}
+
+:is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar-track:horizontal {
+  margin-inline: 16px;
+  border: solid transparent;
+  border-width: 4px 0 8px;
+  background-clip: padding-box;
+  border-radius: 9px;
+}
+
+.amby-board-scroll::-webkit-scrollbar-track:horizontal {
+  background-color: color-mix(in srgb, var(--color-scrollbar-thumb) 18%, transparent);
+}
+
+:is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar-thumb:horizontal {
+  border: solid transparent;
+  border-width: 4px 0 8px;
+  background-clip: padding-box;
+  border-radius: 9px;
+}
+
+.amby-board-scroll::-webkit-scrollbar-thumb:horizontal {
+  min-width: 48px;
+  background-color: var(--color-scrollbar-thumb);
+}
+
+.amby-board-scroll::-webkit-scrollbar-thumb:horizontal:hover {
+  background-color: var(--color-scrollbar-thumb-hover);
+}
+
 /* The tab strip of a database shortcut scrolls without drawing a bar under the tabs. */
 .amby-tabs-scroll::-webkit-scrollbar {
   display: none;
