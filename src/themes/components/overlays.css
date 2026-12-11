@@ -27,6 +27,7 @@
       [data-slot="context-menu-content"],
       [data-slot="context-menu-sub-content"],
       [data-slot="select-content"],
+      .amby-emoji-picker-panel,
       [class*="bg-surface-overlay"]:not([data-slot="command"], .size-2),
       .amby-block-panel,
       .amby-sidebar-overlay-surface

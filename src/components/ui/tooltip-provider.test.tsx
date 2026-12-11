@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { IconButton } from "./icon-button"
-import { TooltipProvider } from "./tooltip-provider"
+import { TooltipProvider, tooltipRepeatsVisibleText } from "./tooltip-provider"
 
 afterEach(() => {
   cleanup()
@@ -119,7 +119,9 @@ describe("TooltipProvider", () => {
     vi.useFakeTimers()
     const { container } = render(
       <>
-        <button title="Настройки">Настройки</button>
+        <button title="Настройки">
+          <svg aria-hidden="true" />
+        </button>
         <TooltipProvider />
       </>,
     )
@@ -138,7 +140,9 @@ describe("TooltipProvider", () => {
     vi.useFakeTimers()
     const { container } = render(
       <>
-        <button title="Поиск">Поиск</button>
+        <button title="Поиск">
+          <svg aria-hidden="true" />
+        </button>
         <TooltipProvider />
       </>,
     )
@@ -157,7 +161,9 @@ describe("TooltipProvider", () => {
     vi.useFakeTimers()
     const { container } = render(
       <>
-        <button title="Настройки">Настройки</button>
+        <button title="Настройки">
+          <svg aria-hidden="true" />
+        </button>
         <TooltipProvider />
       </>,
     )
@@ -218,7 +224,7 @@ describe("TooltipProvider", () => {
           data-tooltip-side="right"
           title="Файлы"
         >
-          Файлы
+          <svg aria-hidden="true" />
         </button>
         <TooltipProvider />
       </>,
@@ -326,5 +332,43 @@ describe("TooltipProvider", () => {
     act(() => vi.advanceTimersByTime(1200))
 
     expect(screen.queryByRole("tooltip")).toBeNull()
+  })
+
+  it("skips a tooltip that only repeats text shown in full, but keeps one that adds detail", () => {
+    vi.useFakeTimers()
+    const { container } = render(
+      <>
+        <button id="same" title="Настройки">
+          Настройки
+        </button>
+        <button id="more" title="Открыть настройки приложения">
+          Настройки
+        </button>
+        <TooltipProvider />
+      </>,
+    )
+    fireEvent.pointerOver(container.querySelector("#same") as HTMLElement)
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.queryByRole("tooltip")).toBeNull()
+
+    fireEvent.pointerOver(container.querySelector("#more") as HTMLElement)
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.getByRole("tooltip").textContent).toBe("Открыть настройки приложения")
+    vi.useRealTimers()
+  })
+
+  it("keeps a tooltip that repeats text cut off by an ellipsis", () => {
+    const button = document.createElement("button")
+    const label = document.createElement("span")
+    label.textContent = "Очень длинное название заметки"
+    label.style.overflow = "hidden"
+    Object.defineProperty(label, "scrollWidth", { value: 300 })
+    Object.defineProperty(label, "clientWidth", { value: 120 })
+    button.append(label)
+    document.body.append(button)
+    expect(tooltipRepeatsVisibleText(button, "Очень длинное название заметки")).toBe(false)
+    label.style.overflow = "visible"
+    expect(tooltipRepeatsVisibleText(button, "Очень длинное название заметки")).toBe(true)
+    button.remove()
   })
 })

@@ -91,24 +91,27 @@ function ContextMenuSubContent({
   children,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
+  // Portalled for the same reason as the dropdown submenu: a glass menu would clip it.
   return (
-    <ContextMenuPrimitive.SubContent
-      data-slot="context-menu-sub-content"
-      className={cn(
-        menuSubSurfaceClassName,
-        "origin-(--radix-context-menu-content-transform-origin)",
-        className,
-      )}
-      {...props}
-    >
-      <motion.div
-        initial={floatingSurfaceInitial}
-        animate={floatingSurfaceAnimate}
-        transition={motionTransitions.enter}
+    <ContextMenuPortal>
+      <ContextMenuPrimitive.SubContent
+        data-slot="context-menu-sub-content"
+        className={cn(
+          menuSubSurfaceClassName,
+          "origin-(--radix-context-menu-content-transform-origin)",
+          className,
+        )}
+        {...props}
       >
-        {children}
-      </motion.div>
-    </ContextMenuPrimitive.SubContent>
+        <motion.div
+          initial={floatingSurfaceInitial}
+          animate={floatingSurfaceAnimate}
+          transition={motionTransitions.enter}
+        >
+          {children}
+        </motion.div>
+      </ContextMenuPrimitive.SubContent>
+    </ContextMenuPortal>
   )
 }
 

@@ -228,24 +228,28 @@ function DropdownMenuSubContent({
   children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+  // Portalled like the root menu: inside it, a glass menu (backdrop-filter) becomes the
+  // containing block of the fixed submenu and its overflow clipping hides the submenu.
   return (
-    <DropdownMenuPrimitive.SubContent
-      data-slot="dropdown-menu-sub-content"
-      className={cn(
-        menuSubSurfaceClassName,
-        "origin-(--radix-dropdown-menu-content-transform-origin)",
-        className,
-      )}
-      {...props}
-    >
-      <motion.div
-        initial={floatingSurfaceInitial}
-        animate={floatingSurfaceAnimate}
-        transition={motionTransitions.enter}
+    <DropdownMenuPortal>
+      <DropdownMenuPrimitive.SubContent
+        data-slot="dropdown-menu-sub-content"
+        className={cn(
+          menuSubSurfaceClassName,
+          "origin-(--radix-dropdown-menu-content-transform-origin)",
+          className,
+        )}
+        {...props}
       >
-        {children}
-      </motion.div>
-    </DropdownMenuPrimitive.SubContent>
+        <motion.div
+          initial={floatingSurfaceInitial}
+          animate={floatingSurfaceAnimate}
+          transition={motionTransitions.enter}
+        >
+          {children}
+        </motion.div>
+      </DropdownMenuPrimitive.SubContent>
+    </DropdownMenuPortal>
   )
 }
 

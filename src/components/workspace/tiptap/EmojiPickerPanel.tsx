@@ -414,7 +414,7 @@ export function EmojiPickerPanel({
       {visitedTabs.has("icons") && (
         <div className={cn("flex h-[380px] flex-col", tab !== "icons" && "hidden")}>
           <div className="relative flex gap-2 border-b border-line p-3">
-            <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-line px-3 focus-within:border-accent">
+            <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-line-strong px-3 focus-within:border-accent dark:bg-line-strong/30">
               <Search className="size-5 text-fg-muted" />
               <input
                 value={iconFilter}
@@ -427,7 +427,7 @@ export function EmojiPickerPanel({
               size="icon-lg"
               type="button"
               label={t("emojiPicker.iconColor")}
-              className="rounded-[10px] border border-line hover:bg-surface-hover"
+              className="rounded-[10px] border border-line-strong hover:bg-surface-hover dark:bg-line-strong/30"
               onClick={() => setColorOpen((open) => !open)}
             >
               <span

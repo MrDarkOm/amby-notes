@@ -6,3 +6,6 @@
 - Database pages default to full width: the table runs to the right edge while the title and toolbar keep their margin, the row-handle gutter is narrower, and the page no longer paints a second, darker background.
 - The open submenu row in the page ⋮ menu uses the normal hover colour instead of the accent.
 - With glass on, the active tab and its page join without a light or dark seam.
+- Submenus open on hover again under glass: they are portalled instead of being clipped by the glass menu around them.
+- Tooltips that only repeat a label shown in full are not shown; on wide rows a tooltip appears by the pointer instead of the row centre.
+- The emoji picker has no extra dark panel and an always visible scrollbar, its search fields match the other searches, and under glass the picker blurs what is behind it.
