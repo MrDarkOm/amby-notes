@@ -57,7 +57,7 @@ function MenuItems({ groups }: { groups: PageMenuGroup[] }) {
               <DropdownMenuSub key={item.id}>
                 <DropdownMenuSubTrigger
                   disabled={item.disabled}
-                  className={`${ROW_NORMAL} data-[state=open]:bg-accent`}
+                  className={`${ROW_NORMAL} data-[state=open]:bg-surface-hover data-[state=open]:text-fg`}
                 >
                   {item.icon}
                   {item.label}

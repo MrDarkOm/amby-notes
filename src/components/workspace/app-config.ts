@@ -467,7 +467,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   editor: {
     defaultViewMode: "live",
     contentWidth: "normal",
-    databaseContentWidth: "normal",
+    databaseContentWidth: "full",
     autosaveMs: 500,
     showAreaControls: true,
     notePages: "flagged",
@@ -590,7 +590,7 @@ export function normalizeAppPreferences(
       databaseContentWidth: oneOf<ContentWidth>(
         ed.databaseContentWidth,
         ["normal", "wide", "full"],
-        "normal",
+        "full",
       ),
       autosaveMs,
       showAreaControls: typeof ed.showAreaControls === "boolean" ? ed.showAreaControls : true,

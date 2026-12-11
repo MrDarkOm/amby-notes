@@ -1101,15 +1101,15 @@ it("defaults automatic plugin updates off and accepts only a boolean true", () =
 })
 
 it("keeps a separate default width for database pages", () => {
-  expect(DEFAULT_PREFS.editor.databaseContentWidth).toBe("normal")
-  expect(normalizeAppPreferences({}).editor.databaseContentWidth).toBe("normal")
+  expect(DEFAULT_PREFS.editor.databaseContentWidth).toBe("full")
+  expect(normalizeAppPreferences({}).editor.databaseContentWidth).toBe("full")
   const prefs = normalizeAppPreferences({
-    editor: { contentWidth: "wide", databaseContentWidth: "full" },
+    editor: { contentWidth: "wide", databaseContentWidth: "normal" },
   })
   expect(prefs.editor.contentWidth).toBe("wide")
-  expect(prefs.editor.databaseContentWidth).toBe("full")
+  expect(prefs.editor.databaseContentWidth).toBe("normal")
   expect(
     normalizeAppPreferences({ editor: { databaseContentWidth: "huge" } }).editor
       .databaseContentWidth,
-  ).toBe("normal")
+  ).toBe("full")
 })
