@@ -17,7 +17,11 @@
 }
 
 :root.dark {
-  --glass-overlay-mix: 75%;
+  /* Dark glass follows Apple's dark materials: mostly the theme colour with a hint of what is
+     behind, so a bright desktop tints it instead of turning it grey. */
+  --glass-frame-mix: 55%;
+  --glass-panel-mix: 82%;
+  --glass-overlay-mix: 88%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 22%, transparent);
   --glass-ring: color-mix(in oklch, var(--palette-white) 7%, transparent);
 }
@@ -32,7 +36,9 @@
 }
 
 :root.dark[data-glass-style="frosted"] {
-  --glass-overlay-mix: 78%;
+  --glass-frame-mix: 65%;
+  --glass-panel-mix: 88%;
+  --glass-overlay-mix: 90%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 10%, transparent);
 }
 
@@ -46,5 +52,8 @@
 }
 
 :root.dark[data-glass-style="clear"] {
+  --glass-frame-mix: 40%;
+  --glass-panel-mix: 70%;
+  --glass-overlay-mix: 80%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 10%, transparent);
 }
