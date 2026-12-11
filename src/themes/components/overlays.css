@@ -57,6 +57,10 @@
     );
   }
 
+  :root[data-glass-effects="true"] [data-slot="switch-thumb"] {
+    --color-surface: var(--glass-overlay-surface-base);
+  }
+
   /* A palette inside a dialog or popover rides on that layer's glass instead of adding a second one. */
   :root[data-glass-effects="true"] [data-slot="command"] {
     background-color: transparent;

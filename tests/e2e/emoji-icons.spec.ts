@@ -14,7 +14,13 @@ test("Emoji and Icons search fields share the same focused appearance", async ({
   const emojiInput = panel.locator('[data-amby-emoji-picker] input[type="search"]')
   await emojiInput.focus()
   await expect(emojiInput).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
-  const emojiStyle = await emojiInput.evaluate((input) => {
+  // Focus colours fade in (base/interaction.css): compare them once the fade has finished.
+  const emojiStyle = await emojiInput.evaluate(async (input) => {
+    await Promise.all(
+      (input.getRootNode() as ShadowRoot)
+        .getAnimations()
+        .map((animation) => animation.finished.catch(() => undefined)),
+    )
     const field = getComputedStyle(input)
     const loupe = (input.getRootNode() as ShadowRoot).querySelector(".loupe")!
     const icon = getComputedStyle(loupe, "::before")
@@ -45,7 +51,10 @@ test("Emoji and Icons search fields share the same focused appearance", async ({
   const iconsInput = panel.getByRole("textbox")
   await iconsInput.focus()
   await expect(iconsInput).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
-  const iconsStyle = await iconsInput.evaluate((input) => {
+  const iconsStyle = await iconsInput.evaluate(async (input) => {
+    await Promise.all(
+      document.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
+    )
     const field = getComputedStyle(input)
     const label = input.closest("label")!
     const box = getComputedStyle(label)
