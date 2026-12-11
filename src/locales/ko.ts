@@ -870,7 +870,7 @@ export const ko = {
         "베타 버전과 이후의 안정 버전을 받습니다. 안정 채널로 다시 바꿔도 다운그레이드되지 않으며, 적합한 정식 버전이 나올 때까지 기다려야 합니다.",
       currentVersion: "현재 버전",
       license: "라이선스",
-      thirdPartyLicenses: "오픈 소스 라이선스",
+      licenses: "라이선스",
       openLicenses: "Google Noto Emoji 라이선스 열기",
       licenseHint: "Amby는 GNU AGPL-3.0에 따른 자유 소프트웨어이며 어떠한 보증도 제공되지 않습니다",
       sourceAction: "소스 코드",

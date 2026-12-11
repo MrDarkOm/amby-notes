@@ -903,7 +903,7 @@ export const fr = {
         "Recevoir les versions bêta, puis les versions stables suivantes. Revenir au canal stable ne rétrograde pas ; attendez une version finale adaptée.",
       currentVersion: "Version actuelle",
       license: "Licence",
-      thirdPartyLicenses: "Licences open source",
+      licenses: "Licences",
       openLicenses: "Licences de Google Noto Emoji",
       licenseHint:
         "Amby est un logiciel libre sous licence GNU AGPL-3.0 et est fourni sans garantie",

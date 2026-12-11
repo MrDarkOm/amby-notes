@@ -892,7 +892,7 @@ export const ptBR = {
         "Receber versões beta e as versões estáveis posteriores. Voltar para o canal estável não faz downgrade; aguarde uma versão final adequada.",
       currentVersion: "Versão atual",
       license: "Licença",
-      thirdPartyLicenses: "Licenças de código aberto",
+      licenses: "Licenças",
       openLicenses: "Licenças do Google Noto Emoji",
       licenseHint: "O Amby é software livre sob a GNU AGPL-3.0 e não vem com nenhuma garantia",
       sourceAction: "Código-fonte",

@@ -14,7 +14,6 @@ import {
   Blocks,
   Bug,
   Check,
-  Download,
   FolderOpen,
   Info,
   Keyboard,
@@ -403,7 +402,7 @@ export function SettingsDialog({
       {
         section: "about",
         label: t("settings.tabs.about"),
-        description: `${t("settings.updates.currentVersion")} · ${t("settings.updates.license")} · ${t("settings.updates.thirdPartyLicenses")}`,
+        description: `${t("settings.updates.currentVersion")} · ${t("settings.updates.license")} · ${t("settings.updates.licenses")}`,
       },
       {
         section: "general",
@@ -1005,10 +1004,7 @@ export function SettingsDialog({
               </TabsContent>
 
               <TabsContent value="about" className="space-y-6">
-                <AboutSettings>
-                  <SettingsGroup title={t("settings.groups.updates")} icon={Download}>
-                    <UpdateSettings />
-                  </SettingsGroup>
+                <AboutSettings updates={<UpdateSettings />}>
                   <SettingsGroup title={t("settings.debug.groupTitle")} icon={Bug}>
                     <DebugSettings />
                   </SettingsGroup>

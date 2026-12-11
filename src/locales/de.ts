@@ -902,7 +902,7 @@ export const de = {
         "Beta-Versionen und spätere stabile Versionen erhalten. Beim Zurückwechseln auf „Stabil“ wird kein Downgrade durchgeführt; warten Sie auf eine passende endgültige Version.",
       currentVersion: "Aktuelle Version",
       license: "Lizenz",
-      thirdPartyLicenses: "Open-Source-Lizenzen",
+      licenses: "Lizenzen",
       openLicenses: "Lizenzen von Google Noto Emoji",
       licenseHint:
         "Amby ist freie Software unter der GNU AGPL-3.0 und wird ohne Gewährleistung bereitgestellt",
