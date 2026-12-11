@@ -161,7 +161,7 @@ Amby 0.1.10 adds a first-launch wizard, a Plugin Store, 11 interface languages a
 
 ## 🛠 Fixes
 
-- **Glass seam.** With glass on, the dock strip joins its panel without a dark seam, and the startup recovery screen lets the glass through.
+- **Glass seam.** With glass on, the dock strip joins its panel without a dark seam, the startup recovery screen lets the glass through, and switch knobs stay solid in light themes.
 - **amby.sync.** The sync module that became part of the app no longer shows up as a third-party plugin.
 - **Workspace undo.** Undo removes the card you just added. Outside text fields, `Ctrl+Z` can undo recent moves, renames, restores and deletions.
 - **Vault switching.** Switching vaults releases the previous vault, so the command line no longer reports it as busy.
