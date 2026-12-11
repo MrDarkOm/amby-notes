@@ -75,6 +75,19 @@
   background: var(--color-scrollbar-thumb-hover);
 }
 
+/* The up-and-down bar is held off the right edge the same way. */
+:is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar:vertical {
+  width: 14px;
+}
+
+:is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar-track:vertical,
+:is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar-thumb:vertical {
+  border: solid transparent;
+  border-width: 0 6px 0 2px;
+  background-clip: padding-box;
+  border-radius: 5px;
+}
+
 /* The sideways bar of a table or board floats like the side bar: held off the bottom and off both
    ends (a transparent border around the thumb and track lifts the visible line). */
 :is(.amby-table-scroll, .amby-board-scroll)::-webkit-scrollbar:horizontal {
