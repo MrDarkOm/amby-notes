@@ -12,3 +12,4 @@
 - Full-width database tables and boards behave like Notion: they start in line with the title and scroll out to the window edge; the toolbar has equal side margins, and the view area no longer paints a second background.
 - Database views scroll their last rows and cards above the floating status bar.
 - Dark glass is denser, like Apple's dark materials: a bright desktop behind the window tints it instead of turning panels grey.
+- On macOS the window glass uses the standard window material and takes the theme's light or dark appearance, so dark glass keeps the tint of the desktop instead of washing out over a bright one.

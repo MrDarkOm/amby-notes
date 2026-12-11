@@ -159,10 +159,15 @@ export function useApplyPreferences(): boolean {
   const themes = useSettingsStore((s) => s.themes)
   const hydrated = useSettingsStore((s) => s.hydrated)
   const [applied, setApplied] = React.useState(false)
-  const { setTheme, systemTheme } = useTheme()
+  const { setTheme, systemTheme, resolvedTheme } = useTheme()
   const theme = themeById(prefs.theme, themes)
   const palette = resolveThemePalette(theme, systemTheme)
-  useWindowGlass(prefs.glassEffects, hydrated, prefs.glassStyle)
+  useWindowGlass(
+    prefs.glassEffects,
+    hydrated,
+    prefs.glassStyle,
+    resolvedTheme === "dark" ? "dark" : resolvedTheme === "light" ? "light" : undefined,
+  )
 
   React.useEffect(() => {
     void useSettingsStore.getState().hydrate()
