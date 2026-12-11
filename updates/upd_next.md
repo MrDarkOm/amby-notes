@@ -16,3 +16,4 @@
 - Dark glass is more see-through yet darker: its coats are shaded toward black, so the desktop's colour shows without washing the window out.
 - The sideways scrollbar of database tables and boards floats off the bottom and both ends, like the side scrollbar.
 - Database boards scroll as one, both ways, instead of each column on its own; table and board scrollbars are thin, inset and no longer clipped by rounded corners.
+- Floating cards inside the window (database view settings, toolbars) are denser and blurred under glass instead of showing the content through.

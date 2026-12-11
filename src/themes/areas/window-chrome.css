@@ -87,6 +87,20 @@ html[data-native-glass="true"] #root {
   );
 }
 
+/* Floating cards inside the window (toolbars, the view settings of a database, graph settings)
+   sit over content, not over the window material: the panel share would leave them see-through
+   with the content showing plainly. They take the denser share of menus and blur what is under
+   them, like the portalled floating layers. */
+html[data-native-glass="true"] #root [class*="backdrop-blur"][class*="bg-surface-raised"] {
+  background-color: color-mix(
+    in oklch,
+    var(--glass-raised-base) var(--glass-overlay-mix),
+    transparent
+  );
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
 /* A switch thumb is a solid knob, never a tonal step of the glass. */
 html[data-native-glass="true"] #root [data-slot="switch-thumb"] {
   --color-surface: var(--glass-surface-base);
