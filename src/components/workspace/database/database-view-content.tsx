@@ -190,7 +190,9 @@ export function DatabaseViewContent({
   const { t } = useTranslation()
   return (
     <div ref={contentAreaRef} className="flex min-h-0 min-w-0 flex-1">
-      <div className="flex min-h-0 min-w-0 flex-1 gap-4 px-0 pb-6 pt-2">
+      {/* No bottom padding: the view reaches the bottom of the panel, and its sideways scrollbar
+          keeps a small gap of its own (database.css). */}
+      <div className="flex min-h-0 min-w-0 flex-1 gap-4 px-0 pt-2">
         <motion.div
           // A new view (or layout) fades and rises in instead of snapping.
           key={`${viewId ?? "none"}:${selectedView?.layout ?? "table"}`}
