@@ -9,6 +9,7 @@
      --glass-ring         faint inner glow ring around a floating layer
      --glass-shade        share of black mixed into the native-glass coats (darker, same see-through) */
 :root {
+  --glass-shade: 0%;
   --glass-frame-mix: 0%;
   --glass-panel-mix: 45%;
   --glass-overlay-mix: 78%;

@@ -13,3 +13,4 @@
 - Database views scroll their last rows and cards above the floating status bar.
 - Dark glass is denser, like Apple's dark materials: a bright desktop behind the window tints it instead of turning panels grey.
 - On macOS the window glass uses the standard window material and takes the theme's light or dark appearance, so dark glass keeps the tint of the desktop instead of washing out over a bright one.
+- Dark glass is more see-through yet darker: its coats are shaded toward black, so the desktop's colour shows without washing the window out.
