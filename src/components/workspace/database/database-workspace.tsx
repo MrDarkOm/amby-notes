@@ -706,10 +706,15 @@ export function DatabaseWorkspace({
             !fullWidth && "pl-13 pr-3 sm:pr-4 lg:pr-6",
             fullWidth && !edgeToEdge && "px-13",
           )}
-          style={{
-            maxWidth: EDITOR_CONTENT_WIDTH[contentWidth],
-            ...(edgeToEdge ? ({ "--amby-db-inset": "3.25rem" } as React.CSSProperties) : null),
-          }}
+          style={
+            {
+              maxWidth: EDITOR_CONTENT_WIDTH[contentWidth],
+              // Room to scroll the last rows above the floating status bar (bottom-3 + its height
+              // + a gap), so they are not read squeezed against the bottom edge.
+              "--amby-db-bottom": "4.5rem",
+              ...(edgeToEdge ? { "--amby-db-inset": "3.25rem" } : null),
+            } as React.CSSProperties
+          }
         >
           <div className={cn("flex shrink-0 min-w-0 flex-col", edgeToEdge && "px-13")}>
             {!hideHeader && (

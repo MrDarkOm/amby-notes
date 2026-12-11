@@ -644,7 +644,13 @@ export function TableView({
         onKeyDown={handleKeyDown}
       >
         {/* The inset scrolls with the table (Notion-like full width; 0 elsewhere). */}
-        <div className="w-max min-w-full" style={{ paddingInline: "var(--amby-db-inset, 0px)" }}>
+        <div
+          className="w-max min-w-full"
+          style={{
+            paddingInline: "var(--amby-db-inset, 0px)",
+            paddingBottom: "var(--amby-db-bottom, 0px)",
+          }}
+        >
           <div style={tableWidthStyle}>
             <div
               ref={headerRef}

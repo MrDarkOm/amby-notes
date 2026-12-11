@@ -154,6 +154,7 @@ export function ListView({
         ref={scrollRef}
         // The grips sit left of the rows, in this margin.
         className={cn("min-h-0 min-w-0 flex-1 overflow-auto py-1", rowMenu && "pl-7")}
+        style={{ paddingBottom: "calc(var(--amby-db-bottom, 0px) + 1.25rem)" }}
         onScroll={handleScroll}
       >
         <div

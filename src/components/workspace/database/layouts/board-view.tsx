@@ -351,6 +351,7 @@ function BoardLane({
       <div
         ref={parentRef}
         className="min-h-0 flex-1 overflow-y-auto p-2"
+        style={{ paddingBottom: "calc(var(--amby-db-bottom, 0px) + 0.5rem)" }}
         onScroll={(event) => {
           const element = event.currentTarget
           const now = Date.now()
