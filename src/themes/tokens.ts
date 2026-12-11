@@ -1499,6 +1499,15 @@ export const TOKEN_REGISTRY: readonly TokenSpec[] = [
     description: "Elevation step 4: dialogs, large overlays and lifted drag ghosts.",
   },
   {
+    name: "--glass-shade",
+    tier: "semantic",
+    category: "elevation",
+    kind: "number",
+    themable: false,
+    description:
+      "Share of black mixed into the native-glass coats, so dark glass stays dark while see-through.",
+  },
+  {
     name: "--glass-frame-mix",
     tier: "semantic",
     category: "elevation",
