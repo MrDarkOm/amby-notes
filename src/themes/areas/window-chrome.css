@@ -186,6 +186,49 @@ header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab
   );
 }
 
+/* Under native glass the tab and the page are both see-through, so the strip where the tab
+   overlaps the page would be painted twice and read as a dark seam. There the page separates by
+   colour alone (like the side panels), and the tab leaves its overlapping strip unpainted. */
+html[data-native-glass="true"] #root .amby-workspace-surface {
+  border-color: transparent;
+  /* Paint the page colour under the now invisible border too, or the 1px edge shows the
+     material as a light line. */
+  background-clip: border-box;
+  /* The outer shadow only (it is set inline from this token): an inset top highlight would draw
+     the same seam. */
+  --shadow-editor-surface: var(--shadow-panel);
+}
+
+html[data-native-glass="true"] .amby-active-tab-surface {
+  border-color: transparent;
+  background: linear-gradient(
+    to bottom,
+    var(--color-editor-bg) calc(100% - 2px),
+    transparent calc(100% - 2px)
+  );
+}
+
+html[data-native-glass="true"] .amby-active-tab-surface::before,
+html[data-native-glass="true"] .amby-active-tab-surface::after {
+  bottom: 2px;
+}
+
+html[data-native-glass="true"] .amby-active-tab-surface::before {
+  background: radial-gradient(
+    circle at 0 0,
+    transparent calc(0.5rem - 0.75px),
+    var(--color-editor-bg) calc(0.5rem + 0.75px)
+  );
+}
+
+html[data-native-glass="true"] .amby-active-tab-surface::after {
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent calc(0.5rem - 0.75px),
+    var(--color-editor-bg) calc(0.5rem + 0.75px)
+  );
+}
+
 .amby-activity-button[data-dragging="true"] {
   opacity: 0.4;
 }
