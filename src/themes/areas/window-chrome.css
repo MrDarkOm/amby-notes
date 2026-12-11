@@ -64,6 +64,11 @@ html[data-native-glass="true"] #root {
   );
 }
 
+/* A switch thumb is a solid knob, never a tonal step of the glass. */
+html[data-native-glass="true"] #root [data-slot="switch-thumb"] {
+  --color-surface: var(--glass-surface-base);
+}
+
 .amby-window-control {
   display: flex;
   height: 2.75rem;
