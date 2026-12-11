@@ -3,7 +3,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { IconButton } from "./icon-button"
-import { TooltipProvider, tooltipRepeatsVisibleText } from "./tooltip-provider"
+import { TooltipProvider } from "./tooltip-provider"
+import { tooltipRepeatsVisibleText } from "./tooltip-text"
 
 afterEach(() => {
   cleanup()

@@ -144,10 +144,15 @@ export function BoardView({
   return (
     <div
       ref={scrollRef}
-      className="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden p-5"
+      className="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-5"
       onScroll={handleScroll}
     >
-      <div className="flex h-full min-w-full gap-4">
+      {/* The side padding sits on the content, so it scrolls with the lanes (see --amby-db-inset
+          in database-workspace.tsx) and counts at the right end too. */}
+      <div
+        className="flex h-full w-max min-w-full gap-4"
+        style={{ paddingInline: "max(var(--amby-db-inset, 0px), 1.25rem)" }}
+      >
         {lanes.map((lane, index) => (
           <BoardLane
             key={lane.key}

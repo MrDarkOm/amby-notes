@@ -9,3 +9,4 @@
 - Submenus open on hover again under glass: they are portalled instead of being clipped by the glass menu around them.
 - Tooltips that only repeat a label shown in full are not shown; on wide rows a tooltip appears by the pointer instead of the row centre.
 - The emoji picker has no extra dark panel and an always visible scrollbar, its search fields match the other searches, and under glass the picker blurs what is behind it.
+- Full-width database tables and boards behave like Notion: they start in line with the title and scroll out to the window edge; the toolbar has equal side margins, and the view area no longer paints a second background.

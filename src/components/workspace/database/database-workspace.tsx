@@ -658,6 +658,7 @@ export function DatabaseWorkspace({
   }
 
   const fullWidth = contentWidth === "full"
+  const edgeToEdge = fullWidth && (activeView?.layout === "table" || activeView?.layout === "board")
 
   return (
     <OptionActionsProvider value={optionActions}>
@@ -698,19 +699,19 @@ export function DatabaseWorkspace({
         </div>
         <div
           // The left padding leaves room for the row grips that hang beside the table. At full
-          // width the views run to the right edge and only the header keeps a margin.
+          // width a table or board runs from edge to edge, like Notion: it starts in line with the
+          // header (its scroller is inset by --amby-db-inset) and scrolls out to the window edge.
           className={cn(
             "mx-auto flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden",
-            fullWidth ? "pl-12" : "pl-13 pr-3 sm:pr-4 lg:pr-6",
+            !fullWidth && "pl-13 pr-3 sm:pr-4 lg:pr-6",
+            fullWidth && !edgeToEdge && "px-13",
           )}
-          style={{ maxWidth: EDITOR_CONTENT_WIDTH[contentWidth] }}
+          style={{
+            maxWidth: EDITOR_CONTENT_WIDTH[contentWidth],
+            ...(edgeToEdge ? ({ "--amby-db-inset": "3.25rem" } as React.CSSProperties) : null),
+          }}
         >
-          <div
-            className={cn(
-              "flex shrink-0 min-w-0 flex-col",
-              fullWidth && "pl-1 pr-3 sm:pr-4 lg:pr-6",
-            )}
-          >
+          <div className={cn("flex shrink-0 min-w-0 flex-col", edgeToEdge && "px-13")}>
             {!hideHeader && (
               <DatabaseTitleHeader
                 iconTriggerRef={iconTriggerRef}

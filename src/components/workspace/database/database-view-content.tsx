@@ -195,7 +195,9 @@ export function DatabaseViewContent({
           // A new view (or layout) fades and rises in instead of snapping.
           key={`${viewId ?? "none"}:${selectedView?.layout ?? "table"}`}
           className={cn(
-            "flex min-w-0 flex-1 rounded-xl bg-editor-bg",
+            // No fill of its own: the page already paints it, and a second coat shows as a
+            // darker panel under glass.
+            "flex min-w-0 flex-1 rounded-xl",
             // The grips of a table or list hang outside this surface.
             selectedView &&
               selectedView.layout !== "list" &&
