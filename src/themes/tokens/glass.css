@@ -24,7 +24,7 @@
      the theme colour is a light coat: the material already darkens what is behind and keeps its
      hue, as Apple's dark glass does. */
   --glass-frame-mix: 62%;
-  --glass-panel-mix: 66%;
+  --glass-panel-mix: 45%;
   --glass-overlay-mix: 86%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 22%, transparent);
   --glass-ring: color-mix(in oklch, var(--palette-white) 7%, transparent);
@@ -41,7 +41,7 @@
 
 :root.dark[data-glass-style="frosted"] {
   --glass-frame-mix: 72%;
-  --glass-panel-mix: 76%;
+  --glass-panel-mix: 58%;
   --glass-overlay-mix: 88%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 10%, transparent);
 }
@@ -57,7 +57,7 @@
 
 :root.dark[data-glass-style="clear"] {
   --glass-frame-mix: 48%;
-  --glass-panel-mix: 52%;
+  --glass-panel-mix: 32%;
   --glass-overlay-mix: 80%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 10%, transparent);
 }
