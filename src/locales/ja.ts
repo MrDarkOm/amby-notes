@@ -606,6 +606,7 @@ export const ja = {
       },
     },
     appearance: {
+      experimental: "実験的",
       theme: "テーマ",
       themeStandard: "標準",
       themeMode: "テーマモード",

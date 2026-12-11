@@ -618,6 +618,7 @@ export const es = {
       },
     },
     appearance: {
+      experimental: "Experimental",
       theme: "Tema",
       themeStandard: "Estándar",
       themeMode: "Modo del tema",

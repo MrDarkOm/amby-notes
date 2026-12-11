@@ -603,6 +603,7 @@ export const uk = {
       },
     },
     appearance: {
+      experimental: "Експериментально",
       theme: "Тема",
       themeStandard: "Стандартна",
       themeMode: "Режим теми",

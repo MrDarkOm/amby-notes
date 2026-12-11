@@ -596,6 +596,7 @@ export const en = {
       },
     },
     appearance: {
+      experimental: "Experimental",
       theme: "Theme",
       themeStandard: "Standard",
       themeMode: "Theme mode",

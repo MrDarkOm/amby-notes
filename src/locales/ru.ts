@@ -602,6 +602,7 @@ export const ru = {
       },
     },
     appearance: {
+      experimental: "Экспериментально",
       theme: "Тема",
       themeStandard: "Стандартная",
       themeMode: "Режим темы",

@@ -1,12 +1,17 @@
 import * as React from "react"
 
+import { Badge } from "@/components/ui/primitives"
+
 export function Row({
   label,
   hint,
+  badge,
   children,
 }: {
   label: string
   hint?: React.ReactNode
+  /** A short tag after the title, such as "Experimental". */
+  badge?: string
   children: React.ReactNode
 }) {
   // The row title names its control (select, switch) for screen readers.
@@ -18,8 +23,9 @@ export function Row({
       className="settings-row flex items-center justify-between gap-4 px-4"
     >
       <div className="min-w-0">
-        <div id={labelId} className="text-ui text-fg">
+        <div id={labelId} className="flex items-center gap-2 text-ui text-fg">
           {label}
+          {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
         </div>
         {hint && <div className="mt-0.5 text-2xs text-fg-muted">{hint}</div>}
       </div>

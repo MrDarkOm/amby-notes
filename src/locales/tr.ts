@@ -600,6 +600,7 @@ export const tr = {
       },
     },
     appearance: {
+      experimental: "Deneysel",
       theme: "Tema",
       themeStandard: "Standart",
       themeMode: "Tema modu",

@@ -610,6 +610,7 @@ export const ptBR = {
       },
     },
     appearance: {
+      experimental: "Experimental",
       theme: "Tema",
       themeStandard: "Padrão",
       themeMode: "Modo do tema",

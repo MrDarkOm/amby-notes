@@ -607,6 +607,7 @@ export const pl = {
       },
     },
     appearance: {
+      experimental: "Eksperymentalne",
       theme: "Motyw",
       themeStandard: "Standardowy",
       themeMode: "Tryb motywu",

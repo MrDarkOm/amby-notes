@@ -591,6 +591,7 @@ export const ko = {
       },
     },
     appearance: {
+      experimental: "실험적",
       theme: "테마",
       themeStandard: "표준",
       themeMode: "테마 모드",

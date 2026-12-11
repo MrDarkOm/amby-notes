@@ -561,6 +561,7 @@ export const zhCN = {
       },
     },
     appearance: {
+      experimental: "实验性",
       theme: "主题",
       themeStandard: "标准",
       themeMode: "主题模式",

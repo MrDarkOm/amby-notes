@@ -714,6 +714,7 @@ export function SettingsDialog({
                   <Row
                     label={t("settings.appearance.glassEffects")}
                     hint={t("settings.appearance.glassHint")}
+                    badge={t("settings.appearance.experimental")}
                   >
                     <Switch
                       aria-label={t("settings.appearance.glassEffects")}
