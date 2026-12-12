@@ -405,6 +405,37 @@ fn undo_archive(
     if fs::symlink_metadata(&source).is_ok() {
         return Err(core_undo::moved("The archived item's place is taken"));
     }
+    let generation = db.generation()?;
+    let mut path_changes = Vec::new();
+    let mut manifests = Vec::new();
+    for entry in walkdir::WalkDir::new(&archived)
+        .into_iter()
+        .filter_entry(amby_core::vault::scan::should_descend)
+    {
+        let entry = entry.map_err(|error| StorageError::from(error.to_string()))?;
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let relative = entry
+            .path()
+            .strip_prefix(&archived)
+            .map_err(|error| StorageError::from(error.to_string()))?;
+        let restored = if relative.as_os_str().is_empty() {
+            source.clone()
+        } else {
+            source.join(relative)
+        };
+        if crate::recycle_bin::markdown_like(&restored) && entry.file_name() != "Metadata.md" {
+            path_changes.push(PathChange {
+                old_path: String::new(),
+                new_path: path_string(&restored),
+            });
+        } else if crate::database::discovery::is_manifest_file_candidate(&restored)
+            || entry.file_name() == "amby-workshop.json"
+        {
+            manifests.push(restored);
+        }
+    }
     let prepared_writes = watcher_state.self_writes.prepare_write(vec![(
         source.clone(),
         watcher::path_fingerprint_for_move(&archived),
@@ -418,25 +449,19 @@ fn undo_archive(
     watcher_state
         .self_writes
         .confirm_prepared_write(&prepared_writes);
-    let restored_markdown = crate::recycle_bin::markdown_like(&source);
     let result = FsMutationResult {
         primary_id: None,
         primary_path: Some(path_string(&source)),
-        path_changes: if restored_markdown {
-            vec![PathChange {
-                old_path: String::new(),
-                new_path: path_string(&source),
-            }]
-        } else {
-            Vec::new()
-        },
+        path_changes,
         deleted_paths: Vec::new(),
         deleted_ids: Vec::new(),
         tree_patch: None,
         also_touched: vec![source],
         undo: None,
     };
-    Ok(sync_mutation_result(db, vault, result))
+    let mut outcome = sync_mutation_result(db, vault, result);
+    outcome.rewritten_notes = Some((generation, manifests));
+    Ok(outcome)
 }
 
 fn undo_delete_snapshot(

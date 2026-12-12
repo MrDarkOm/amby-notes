@@ -417,7 +417,8 @@ fn a_rename_without_link_rewrites_is_undoable_too() {
 #[test]
 fn undo_of_an_archive_restores_the_note_and_folder() {
     let vault = Vault::new("archive-undo");
-    let body = crlf_note(&id(), "archived content\n");
+    let note_id = id();
+    let body = crlf_note(&note_id, "archived content\n");
     vault.write("Folder/Item.md", &body);
     let context = activate(&vault);
 
@@ -447,6 +448,15 @@ fn undo_of_an_archive_restores_the_note_and_folder() {
 
     undo(&context, folder_record).unwrap();
     assert_eq!(vault.read("Folder/Item.md"), body);
+    let active = context.conn.lock().unwrap();
+    let active = active.as_ref().unwrap();
+    assert_eq!(
+        crate::vault_index::note_id_for_path(active, &vault.0, &vault.path("Folder/Item.md"))
+            .unwrap(),
+        Some(note_id),
+    );
+    let hits = crate::vault_index::search_notes(active, &vault.0, "archived content").unwrap();
+    assert_eq!(hits.len(), 1);
 }
 
 #[test]
