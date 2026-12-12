@@ -1,3 +1,41 @@
 # Amby — Next version
 
 - Settings → Appearance marks glass as Experimental.
+
+### Data safety
+
+- Undoing a delete never overwrites a file that has appeared in the same place since.
+- Undoing a note drop is refused before anything moves when the folder has gained other files, and it no longer reports a rollback that did not happen.
+- Notes of an archived folder are searchable again right after Undo.
+- Undo works for a rename that only changed letter case.
+- A required Status can no longer be cleared by a value of another type.
+
+### Command line, AI and MCP
+
+- Section edits and checklists follow the Markdown structure: headings in HTML comments and checkboxes in code examples are left alone, and an edit inside an unclosed code block or comment is refused.
+- The first heading of a file that starts with a BOM is found.
+- Previewing a version restore through MCP writes nothing to the vault.
+
+### Plugins
+
+- The Creative Workshop can be downloaded when the plugin registry is unreachable: the built-in link points at the published release.
+- Installing, updating and removing plugins at the same time no longer loses one of the changes.
+- Only three failed starts in a row turn a plugin off; a successful start resets the count.
+- The plugin list keeps entries and fields written by a newer Amby.
+- A refused plugin install leaves no temporary copy behind.
+
+### Interface
+
+- The glass style "Clear" hides the text under menus and dialogs.
+- Secondary text is easier to read in Catppuccin Light and Gruvbox Light.
+- Compact density: the open dock button stays inside its strip.
+- Long database titles and text cells end with an ellipsis; text values line up in the side peek.
+- Settings: lists fit long values and number fields no longer show native arrows next to the digits.
+- The block grip has an accessible name and opens the block menu with Enter or Space.
+- English calls the feature "Sketch" and Russian «Набросок» everywhere; the Archive button is a verb in every language.
+- First launch: two-line theme labels are centred.
+
+### For developers
+
+- Section edits use `pulldown-cmark`, already part of the command line, in `amby-core`.
+- New tests check the text contrast of every built-in theme and Tailwind spacing values that emit no CSS.
