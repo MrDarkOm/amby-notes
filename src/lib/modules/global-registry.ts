@@ -150,6 +150,22 @@ export function saveGlobalModulesRegistry(registry: GlobalModulesRegistry): Prom
   return inRegistryOrder(() => writeGlobalModulesRegistry(registry))
 }
 
+/**
+ * Read, change and write the registry in one serialized slot. Callers that awaited slow work
+ * (disk, IPC, plugin teardown) between a load and a save must use this, so a registry change
+ * made meanwhile is not overwritten by their older snapshot.
+ */
+export function updateGlobalModulesRegistry<T>(
+  mutate: (registry: GlobalModulesRegistry) => T,
+): Promise<T> {
+  return inRegistryOrder(async () => {
+    const registry = await readGlobalModulesRegistry()
+    const result = mutate(registry)
+    await writeGlobalModulesRegistry(registry)
+    return result
+  })
+}
+
 function writeGlobalModulesRegistry(registry: GlobalModulesRegistry): Promise<void> {
   return saveGlobalJSON(MODULES_REGISTRY_FILE, {
     schemaVersion: MODULES_REGISTRY_VERSION,

@@ -2,7 +2,7 @@ import { getCurrentAppVersion } from "@/lib/app-updater"
 import { errorType } from "@/lib/logger"
 import { isTauri } from "@/lib/storage"
 import { commands, type ModuleManifest as BindingModuleManifest } from "@/lib/bindings"
-import { loadGlobalModulesRegistry, saveGlobalModulesRegistry } from "../global-registry"
+import { loadGlobalModulesRegistry, updateGlobalModulesRegistry } from "../global-registry"
 import { isReservedBuiltinPackageId, toCanonicalModuleId, type InstalledModule } from "../types"
 import { getCatalogModule } from "./catalog"
 import { isValidReleaseDownloadUrl } from "./registry"
@@ -213,12 +213,13 @@ export async function publishStagedPackage(
     lastUsedAt: Date.now(),
   }
 
-  // Atomic update: stage changes in memory then commit
-  registry.installed[canonicalId] = newInstalled
-  if (registry.uninstalled) {
-    registry.uninstalled = registry.uninstalled.filter((id) => id !== canonicalId)
-  }
-  await saveGlobalModulesRegistry(registry)
+  // Re-read inside the serialized slot: the publish above took time.
+  await updateGlobalModulesRegistry((current) => {
+    current.installed[canonicalId] = newInstalled
+    if (current.uninstalled) {
+      current.uninstalled = current.uninstalled.filter((id) => id !== canonicalId)
+    }
+  })
 
   try {
     const { moduleHost } = await import("../host/module-host")
@@ -291,9 +292,12 @@ export async function rollbackModule(moduleId: string): Promise<InstallResult> {
         errorCode: "CATALOG_ERROR",
       }
     }
-    installed.activeVersion = res.data.rolledBackToVersion
-    installed.version = res.data.rolledBackToVersion
-    await saveGlobalModulesRegistry(registry)
+    await updateGlobalModulesRegistry((current) => {
+      const entry = current.installed[canonicalId]
+      if (!entry) return
+      entry.activeVersion = res.data.rolledBackToVersion
+      entry.version = res.data.rolledBackToVersion
+    })
 
     try {
       const { moduleHost } = await import("../host/module-host")
@@ -328,9 +332,12 @@ export async function rollbackModule(moduleId: string): Promise<InstallResult> {
 
   const currentVersion = installed.activeVersion
 
-  installed.activeVersion = previousVersion
-  installed.version = previousVersion
-  await saveGlobalModulesRegistry(registry)
+  await updateGlobalModulesRegistry((current) => {
+    const entry = current.installed[canonicalId]
+    if (!entry) return
+    entry.activeVersion = previousVersion
+    entry.version = previousVersion
+  })
 
   try {
     const { moduleHost } = await import("../host/module-host")
@@ -387,11 +394,12 @@ export async function uninstallModule(
   }
 
   // Remove from global installation registry and record in uninstalled
-  delete registry.installed[canonicalId]
-  const uninstalledSet = new Set(registry.uninstalled ?? [])
-  uninstalledSet.add(canonicalId)
-  registry.uninstalled = Array.from(uninstalledSet)
-  await saveGlobalModulesRegistry(registry)
+  await updateGlobalModulesRegistry((current) => {
+    delete current.installed[canonicalId]
+    const uninstalledSet = new Set(current.uninstalled ?? [])
+    uninstalledSet.add(canonicalId)
+    current.uninstalled = Array.from(uninstalledSet)
+  })
 
   return { success: true }
 }
