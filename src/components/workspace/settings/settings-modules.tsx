@@ -190,7 +190,7 @@ export function HistorySettings() {
               localStorage.setItem("amby:history-max-copies", String(value))
               void persistSettings({ maxCopies: value })
             }}
-            className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-ui"
+            className="amby-plain-number h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-ui"
           />
         </Row>
         <Row label={t("settings.history.maxAgeDays")} hint={t("settings.history.maxAgeDaysHint")}>
@@ -205,7 +205,7 @@ export function HistorySettings() {
               setMaxAgeDays(value)
               void persistSettings({ maxAgeDays: value })
             }}
-            className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-ui"
+            className="amby-plain-number h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-ui"
           />
         </Row>
         <Row label={t("settings.history.clear")}>

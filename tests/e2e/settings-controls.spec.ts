@@ -22,9 +22,12 @@ for (const language of ["de", "ru", "fr", "pl"] as const) {
     const trigger = await page.locator('[data-slot="select-trigger"]').last().boundingBox()
     expect(trigger!.width).toBeLessThanOrEqual(288)
 
-    // The number stepper sits in padding of its own, clear of the digits.
+    // No native stepper beside the digits, and the arrow keys still step the value.
     const input = page.locator('input[type="number"]').first()
-    const padding = await input.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight))
-    expect(padding).toBeGreaterThanOrEqual(24)
+    expect(await input.evaluate((el) => getComputedStyle(el).appearance)).toBe("textfield")
+    const before = Number(await input.inputValue())
+    await input.focus()
+    await page.keyboard.press("ArrowUp")
+    expect(Number(await input.inputValue())).toBeGreaterThan(before)
   })
 }

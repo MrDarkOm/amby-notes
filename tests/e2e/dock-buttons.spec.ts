@@ -178,6 +178,7 @@ for (const density of ["comfortable", "compact"] as const) {
       }),
     )
     for (const { side, tile, strip, host } of rects) {
+      expect(tile && strip && host, `${side} tile, strip and panel are found`).toBeTruthy()
       if (!tile || !strip || !host) continue
       // The tile never leaves its strip and never reaches over the panel's edge.
       expect(tile.left, `${side} tile left`).toBeGreaterThanOrEqual(strip.left - 0.5)

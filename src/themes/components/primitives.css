@@ -47,13 +47,14 @@
   }
 }
 
-/* Property numbers use a quiet text field rather than native browser steppers. */
-.amby-property-number {
+/* Property and settings numbers use a quiet text field rather than native browser steppers
+   (the arrow keys still step the value). */
+:is(.amby-property-number, .amby-plain-number) {
   appearance: textfield;
   -moz-appearance: textfield;
 }
-.amby-property-number::-webkit-inner-spin-button,
-.amby-property-number::-webkit-outer-spin-button {
+:is(.amby-property-number, .amby-plain-number)::-webkit-inner-spin-button,
+:is(.amby-property-number, .amby-plain-number)::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
