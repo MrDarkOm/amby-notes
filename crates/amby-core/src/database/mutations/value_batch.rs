@@ -256,6 +256,9 @@ fn apply_value_batch_inner(
             if let Some(raw_val) = cell.value_json.as_deref() {
                 let prop_val = serde_json::from_str::<PropertyValue>(raw_val)
                     .map_err(|error| format!("Invalid value for {}: {error}", cell.property_id))?;
+                if prop_val.kind() != prop_def.kind() {
+                    return Err(format!("Invalid value for {}", cell.property_id).into());
+                }
                 if let Some(yaml_val) = crate::database::format::property_value_to_frontmatter_value(
                     &prop_val, prop_def,
                 ) {
