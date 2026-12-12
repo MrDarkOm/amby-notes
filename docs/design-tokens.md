@@ -24,16 +24,16 @@ style, `glassStyle` (`data-glass-style`: `liquid` default, `frosted`, `clear`). 
 custom property in [tokens/glass.css](../src/themes/tokens/glass.css); one rule set reads them, so a style
 is never a copy of a rule.
 
-| Variable              | liquid                  | frosted                 | clear                  |
-| --------------------- | ----------------------- | ----------------------- | ---------------------- |
-| `--glass-frame-mix`   | 0%                      | 12%                     | 0%                     |
-| `--glass-panel-mix`   | 45%                     | 60%                     | 30%                    |
-| `--glass-overlay-mix` | 78% light / 75% dark    | 80% / 78%               | 65%                    |
-| `--glass-filter`      | blur 12px, saturate 1.8 | blur 30px, saturate 1.1 | blur 8px, saturate 1.1 |
-| `--glass-edge`        | white 70% / 22%         | white 40% / 10%         | white 30% / 10%        |
-| `--glass-ring`        | white 30% / 7%          | none                    | none                   |
-| macOS material        | HudWindow               | HudWindow               | HudWindow              |
-| Windows 11 material   | Acrylic                 | Mica                    | Acrylic                |
+| Variable              | liquid                  | frosted                 | clear                   |
+| --------------------- | ----------------------- | ----------------------- | ----------------------- |
+| `--glass-frame-mix`   | 0%                      | 12%                     | 0%                      |
+| `--glass-panel-mix`   | 45%                     | 60%                     | 30%                     |
+| `--glass-overlay-mix` | 78% light / 75% dark    | 80% / 78%               | 90% / 92%               |
+| `--glass-filter`      | blur 12px, saturate 1.8 | blur 30px, saturate 1.1 | blur 16px, saturate 1.1 |
+| `--glass-edge`        | white 70% / 22%         | white 40% / 10%         | white 30% / 10%         |
+| `--glass-ring`        | white 30% / 7%          | none                    | none                    |
+| macOS material        | HudWindow               | HudWindow               | HudWindow               |
+| Windows 11 material   | Acrylic                 | Mica                    | Acrylic                 |
 
 Level 2 (CSS) turns `--color-surface-overlay` (and the menu and sidebar-rail tokens that follow it)
 translucent below `<body>`, so every floating layer (dialogs, popovers, menus, selects, tooltips, toasts,
