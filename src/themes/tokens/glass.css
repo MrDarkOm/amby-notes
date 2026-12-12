@@ -49,8 +49,10 @@
 :root[data-glass-style="clear"] {
   --glass-frame-mix: 0%;
   --glass-panel-mix: 30%;
-  --glass-overlay-mix: 65%;
-  --glass-filter: blur(8px) saturate(1.1);
+  /* Panels and the frame stay see-through; menus and dialogs are dense enough to hide the text
+     under them. */
+  --glass-overlay-mix: 90%;
+  --glass-filter: blur(16px) saturate(1.1);
   --glass-edge: color-mix(in oklch, var(--palette-white) 30%, transparent);
   --glass-ring: transparent;
 }
@@ -58,6 +60,6 @@
 :root.dark[data-glass-style="clear"] {
   --glass-frame-mix: 48%;
   --glass-panel-mix: 32%;
-  --glass-overlay-mix: 80%;
+  --glass-overlay-mix: 92%;
   --glass-edge: color-mix(in oklch, var(--palette-white) 10%, transparent);
 }

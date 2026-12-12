@@ -75,3 +75,25 @@ for (const theme of ["dark", "light"]) {
     })
   }
 }
+
+// "Clear" keeps panels and the frame see-through, but a menu or dialog must hide the page text under it.
+for (const theme of ["dark", "light"]) {
+  test(`glass style clear (${theme}) floating menus hide the text underneath`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await forceGlass(page, theme, "clear")
+    await seedVault(page, VISUAL_BASELINE_NOTES)
+    await openInLive(page, "Field notes")
+    await markNativeGlass(page)
+    await page
+      .getByRole("tree")
+      .getByText("Field notes", { exact: true })
+      .click({ button: "right" })
+    await expect(page.getByRole("menu")).toBeVisible()
+    expect(await alpha(page, '[role="menu"]')).toBeGreaterThanOrEqual(Math.round(0.88 * 255))
+    const filter = await page
+      .locator('[role="menu"]')
+      .first()
+      .evaluate((element) => getComputedStyle(element).backdropFilter || "")
+    expect(Number(/blur\((\d+(?:\.\d+)?)px\)/.exec(filter)?.[1])).toBeGreaterThanOrEqual(14)
+  })
+}
