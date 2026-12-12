@@ -477,3 +477,44 @@ fn undo_of_a_delete_snapshot_restores_the_file() {
     .unwrap();
     assert_eq!(vault.read("Lost.md"), body);
 }
+
+thread_local! {
+    static CREATE_DURING_DELETE_UNDO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(crate) fn create_file_during_delete_undo(path: &std::path::Path) {
+    if CREATE_DURING_DELETE_UNDO.with(|pending| pending.replace(false)) {
+        fs::write(path, b"new file").unwrap();
+    }
+}
+
+#[test]
+fn delete_undo_preserves_a_file_created_after_preflight() {
+    let vault = Vault::new("delete-undo-collision");
+    vault.write(
+        ".amby/workspace.json",
+        br#"{"enabledModules":["supernotes","history"]}"#,
+    );
+    let body = crlf_note(&id(), "deleted note bytes\n");
+    vault.write("Lost.md", &body);
+    let context = activate(&vault);
+    let snapshot_id =
+        crate::history::snapshot_before_delete(&vault.0, &vault.path("Lost.md")).unwrap();
+    fs::remove_file(vault.path("Lost.md")).unwrap();
+
+    CREATE_DURING_DELETE_UNDO.with(|pending| pending.set(true));
+    let result = undo(
+        &context,
+        UndoRecord::DeleteSnapshot {
+            source_path: vault.string("Lost.md"),
+            snapshot_id: snapshot_id.clone(),
+        },
+    );
+
+    assert_eq!(vault.read("Lost.md"), b"new file");
+    assert_eq!(result, Err(StorageErrorCode::UndoItemMoved));
+    assert_eq!(
+        crate::history::read_snapshot_bytes(&vault.0, &snapshot_id).unwrap(),
+        body,
+    );
+}

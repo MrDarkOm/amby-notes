@@ -460,11 +460,18 @@ fn undo_delete_snapshot(
         source.clone(),
         watcher::fingerprint_for_bytes(&bytes),
     )]);
-    if let Err(error) = crate::frontmatter::atomic_write_bytes(&source, &bytes) {
+    #[cfg(test)]
+    crate::undo_tests::create_file_during_delete_undo(&source);
+    if let Err(error) = crate::frontmatter::atomic_write_bytes_new(&source, &bytes) {
         watcher_state
             .self_writes
             .cancel_prepared_write(&prepared_writes);
-        return Err(StorageError::from(error));
+        return Err(match error {
+            amby_core::atomic_fs::AtomicCreateError::AlreadyExists => {
+                core_undo::moved("The deleted file's place is taken")
+            }
+            amby_core::atomic_fs::AtomicCreateError::Other(error) => StorageError::from(error),
+        });
     }
     watcher_state
         .self_writes
