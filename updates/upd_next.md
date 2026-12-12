@@ -4,6 +4,8 @@
 
 ### Data safety
 
+- Formatting and other changes made with the mouse alone are always saved. On a busy computer they could stay on screen without reaching the file.
+- The slash menu inserts the block chosen with the arrows even when Enter follows at once.
 - Undoing a delete never overwrites a file that has appeared in the same place since.
 - Undoing a note drop is refused before anything moves when the folder has gained other files, and it no longer reports a rollback that did not happen.
 - Notes of an archived folder are searchable again right after Undo.
