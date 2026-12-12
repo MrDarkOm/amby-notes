@@ -13,7 +13,7 @@
     "--color-line": "#d5c4a1",
     "--color-line-subtle": "#e5d5ad",
     "--color-fg": "#3c3836",
-    "--color-fg-muted": "#665c54",
+    "--color-fg-muted": "#635951",
     "--color-fg-subtle": "#7c6f64",
     "--color-panel-bg": "var(--color-editor-bg)",
     "--color-line-strong": "#c6b59b",
