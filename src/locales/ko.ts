@@ -3644,7 +3644,7 @@ export const ko = {
     deleteManyTitle: "선택 항목({{count}})을 삭제하시겠습니까?",
     deleteConfirm: "시스템 휴지통으로 이동하며 복원할 수 있습니다.",
     deleteConfirmArchive: "아카이브로 이동하며 복원할 수 있습니다.",
-    archive: "아카이브",
+    archive: "아카이브에 보관",
     deleteDirtyTitle: "저장되지 않은 변경 사항이 있는 노트를 삭제하시겠습니까?",
     deleteDirtyConfirm:
       "“{{name}}”에 저장되지 않은 변경 사항이 있습니다. 초안으로 보관하시겠습니까, 저장하지 않고 삭제하시겠습니까?",

@@ -3726,7 +3726,7 @@ export const ptBR = {
     deleteManyTitle: "Excluir a seleção ({{count}})?",
     deleteConfirm: "Ela vai para a lixeira do sistema e pode ser restaurada.",
     deleteConfirmArchive: "Ela vai para o arquivo morto e pode ser restaurada.",
-    archive: "Arquivo morto",
+    archive: "Arquivar",
     deleteDirtyTitle: "Excluir a nota com alterações não salvas?",
     deleteDirtyConfirm:
       "“{{name}}” tem alterações não salvas. Manter em um rascunho ou excluir sem salvar?",

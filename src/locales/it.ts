@@ -3739,7 +3739,7 @@ export const it = {
     deleteManyTitle: "Eliminare la selezione ({{count}})?",
     deleteConfirm: "Va nel cestino di sistema e può essere ripristinata.",
     deleteConfirmArchive: "Va nell'archivio e può essere ripristinata.",
-    archive: "Archivio",
+    archive: "Archivia",
     deleteDirtyTitle: "Eliminare la nota con modifiche non salvate?",
     deleteDirtyConfirm:
       "“{{name}}” ha modifiche non salvate. Conservarle in una bozza o eliminare senza salvare?",

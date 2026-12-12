@@ -3770,7 +3770,7 @@ export const de = {
     deleteManyTitle: "Auswahl löschen ({{count}})?",
     deleteConfirm: "Sie landet im System-Papierkorb und kann wiederhergestellt werden.",
     deleteConfirmArchive: "Sie landet im Archiv und kann wiederhergestellt werden.",
-    archive: "Archiv",
+    archive: "Archivieren",
     deleteDirtyTitle: "Notiz mit ungespeicherten Änderungen löschen?",
     deleteDirtyConfirm:
       "„{{name}}“ hat ungespeicherte Änderungen. Als Entwurf behalten oder ohne Speichern löschen?",
