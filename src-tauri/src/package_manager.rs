@@ -2836,13 +2836,16 @@ fn parse_local_plugin_package_bytes(
     ))
 }
 
-fn existing_active_version(root: &Path, module_id: &str) -> Option<String> {
+fn existing_versions(root: &Path, module_id: &str) -> Option<ModuleVersionsMeta> {
     let module_dir = paths::confine_rel_no_symlinks(root, module_id).ok()?;
     let versions_file = paths::confine_rel_no_symlinks(&module_dir, "versions.json").ok()?;
     read_versions_meta(&versions_file, &module_dir)
         .ok()
         .flatten()
-        .map(|meta| meta.active_version)
+}
+
+fn existing_active_version(root: &Path, module_id: &str) -> Option<String> {
+    existing_versions(root, module_id).map(|meta| meta.active_version)
 }
 
 fn build_preview(root: &Path, prepared: &PreparedPluginPackage) -> CommunityPluginPreview {
@@ -2874,19 +2877,32 @@ fn publish_prepared_package_at(
         ));
     }
 
-    // Reject same or older version with a clear code before staging.
-    if let Some(active) = existing_active_version(root, &prepared.manifest.id) {
-        if let (Ok(active_v), Ok(next_v)) = (
-            parse_strict_version(&active),
-            parse_strict_version(&prepared.manifest.version),
-        ) {
+    recover_pending_publish_with(
+        root,
+        &prepared.manifest.id,
+        trusted_key_id,
+        trusted_public_key_hex,
+        is_community,
+    )
+    .map_err(|error| PluginPackageError::new("PUBLISH_FAILED", error))?;
+
+    // Reject retained, same or older versions before allocating a staging directory.
+    if let Some(meta) = existing_versions(root, &prepared.manifest.id) {
+        let version = &prepared.manifest.version;
+        let active = &meta.active_version;
+        if meta.installed_versions.contains(version) {
+            return Err(PluginPackageError::new(
+                "VERSION_NOT_NEWER",
+                format!("Version {version} is already installed"),
+            ));
+        }
+        if let (Ok(active_v), Ok(next_v)) =
+            (parse_strict_version(active), parse_strict_version(version))
+        {
             if next_v <= active_v {
                 return Err(PluginPackageError::new(
                     "VERSION_NOT_NEWER",
-                    format!(
-                        "Version {} is not newer than installed version {active}",
-                        prepared.manifest.version
-                    ),
+                    format!("Version {version} is not newer than installed version {active}"),
                 ));
             }
         }
@@ -2903,6 +2919,7 @@ fn publish_prepared_package_at(
     )
     .map_err(|e| PluginPackageError::new("STAGING_FAILED", e))?;
 
+    let staging_path = root.join(".staging").join(&staged.staging_id);
     let published = publish_module_with_options(
         root,
         staged.staging_id,
@@ -2916,6 +2933,18 @@ fn publish_prepared_package_at(
         atomic_write_versions,
     )
     .map_err(|e| {
+        // Once the journal exists, recovery owns both staging and publication.
+        let journal = format!("{}/pending-publish.json", prepared.manifest.id);
+        if paths::confine_rel_no_symlinks(root, &journal).is_ok_and(|path| {
+            fs::symlink_metadata(path)
+                .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+        }) {
+            if let Err(error) = fs::remove_dir_all(&staging_path) {
+                if error.kind() != std::io::ErrorKind::NotFound {
+                    tracing::warn!(%error, "Could not remove unpublished plugin stage");
+                }
+            }
+        }
         if e.contains("not newer than the active version") || e.contains("already installed") {
             PluginPackageError::new("VERSION_NOT_NEWER", e)
         } else {
@@ -3501,6 +3530,59 @@ mod tests {
             author_url: None,
         };
         (manifest, files)
+    }
+
+    #[test]
+    fn install_retry_of_a_retained_version_does_not_leave_staging() {
+        let root = Fixture::new();
+        root.publish("1.0.0");
+        root.publish("2.0.0");
+        rollback_module_at(&root.0, "example.plugin".into()).unwrap();
+        let module = root.0.join("example.plugin");
+        let before = fs::read(module.join("versions.json")).unwrap();
+
+        for _ in 0..2 {
+            let (manifest, files) = payload("2.0.0");
+            let refusal = publish_prepared_package_at(
+                &root.0,
+                PreparedPluginPackage {
+                    manifest,
+                    files,
+                    trust: "community".into(),
+                    source: "zip".into(),
+                },
+                OFFICIAL_ED25519_KEY_ID,
+                OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+            )
+            .unwrap_err();
+            assert_eq!(refusal.code, "VERSION_NOT_NEWER");
+            assert_eq!(fs::read(module.join("versions.json")).unwrap(), before);
+            assert!(module.join("2.0.0/lib/index.js").is_file());
+            assert_eq!(fs::read_dir(root.0.join(".staging")).unwrap().count(), 0);
+        }
+    }
+
+    #[test]
+    fn install_discards_a_stage_when_publish_fails_before_the_journal() {
+        let root = Fixture::new();
+        let (mut manifest, files) = payload("1.0.0");
+        manifest.dependencies = Some(BTreeMap::from([("missing.plugin".into(), "1.0.0".into())]));
+        let refusal = publish_prepared_package_at(
+            &root.0,
+            PreparedPluginPackage {
+                manifest,
+                files,
+                trust: "community".into(),
+                source: "zip".into(),
+            },
+            OFFICIAL_ED25519_KEY_ID,
+            OFFICIAL_ED25519_PUBLIC_KEY_HEX,
+        )
+        .unwrap_err();
+
+        assert_eq!(refusal.code, "PUBLISH_FAILED");
+        assert!(!root.0.join("example.plugin/pending-publish.json").exists());
+        assert_eq!(fs::read_dir(root.0.join(".staging")).unwrap().count(), 0);
     }
 
     #[test]
