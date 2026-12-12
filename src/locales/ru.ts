@@ -1922,7 +1922,7 @@ export const ru = {
       folder: "Папки",
       database: "Базы",
       canvas: "Холсты",
-      sketch: "Рисунки",
+      sketch: "Наброски",
       tag: "Теги",
     },
     tagsHeading: "По тегам",
@@ -3551,7 +3551,7 @@ export const ru = {
     filterNotes: "Заметки",
     filterDatabases: "Базы данных",
     filterCanvases: "Холсты",
-    filterSketches: "Рисунки",
+    filterSketches: "Наброски",
     filterReset: "Показать все",
     sortNameAsc: "Имя: А → Я",
     sortNameDesc: "Имя: Я → А",
@@ -3854,7 +3854,7 @@ export const ru = {
     standard: {
       title: "Стандартный",
       description:
-        "Теги, избранное, ссылки и граф, базы данных, история версий, шаблоны, рисунки и ИИ.",
+        "Теги, избранное, ссылки и граф, базы данных, история версий, шаблоны, наброски и ИИ.",
     },
     writer: {
       title: "Писатель",

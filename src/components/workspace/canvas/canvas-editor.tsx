@@ -289,7 +289,7 @@ function CanvasEditorInner({
     })
     if (vault) {
       try {
-        const title = t("canvas.sketchCardTitle") || "Drawing"
+        const title = t("canvas.sketchCardTitle") || "Sketch"
         const sketchPath = await createSketchFile(vault, null, title)
         const relPath = toRelativeVaultPath(sketchPath, vault)
         doc.addNode("file", center, { file: relPath })
