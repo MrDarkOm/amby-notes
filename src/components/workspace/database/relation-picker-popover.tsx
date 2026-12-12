@@ -182,7 +182,7 @@ export function RelationPickerPopover({
             {targetDatabaseTitle || t("databaseWorkspace.relationTarget")}
           </span>
           {isSingleLimit && (
-            <span className="rounded bg-surface-sunken px-1 py-0.2 text-3xs text-fg-muted shrink-0">
+            <span className="rounded bg-surface-sunken px-1 py-px text-3xs text-fg-muted shrink-0">
               1
             </span>
           )}
