@@ -898,6 +898,12 @@ export function TiptapEditor({
         if (!isContainerGap) return
         focusAtPoint(event.clientX, event.clientY)
       }}
+      // A press counts as well as a key: ProseMirror marks a mouse selection as "pointer" only when
+      // the browser reports it within 50 ms, so on a busy machine a change made from the toolbar
+      // would be shown and never saved. React also brings here the presses in portaled menus.
+      onPointerDownCapture={() => {
+        serialization.markUserIntent()
+      }}
       onKeyDownCapture={() => {
         serialization.markUserIntent()
       }}
