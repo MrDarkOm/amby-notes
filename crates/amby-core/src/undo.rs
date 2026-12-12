@@ -133,6 +133,28 @@ pub fn check_location(
     Ok(())
 }
 
+/// Refuse to collapse a promoted target if the bundle now holds another entry.
+pub fn check_move_target(
+    target: &Path,
+    old_root: &Path,
+    changes: &[PathChange],
+) -> Result<(), StorageError> {
+    let Some(dir) = crate::bundle::converted_move_target(target, changes) else {
+        return Ok(());
+    };
+    for entry in fs::read_dir(dir).map_err(|error| StorageError::from_io(&error))? {
+        let name = entry
+            .map_err(|error| StorageError::from_io(&error))?
+            .file_name();
+        if Some(name.as_os_str()) != target.file_name()
+            && Some(name.as_os_str()) != old_root.file_name()
+        {
+            return Err(moved("The target bundle contains an added item"));
+        }
+    }
+    Ok(())
+}
+
 /// The root of the item before a rename: the group folder of a main note, otherwise the path.
 pub fn rename_old_root(vault: &Path, original: &Path, primary: &Path) -> PathBuf {
     let in_group = |path: &Path| {

@@ -238,6 +238,9 @@ fn undo_paths(
         }
     };
     core_undo::check_location(vault, primary_path, &old_root, changes)?;
+    if let UndoRecord::Move { target_path, .. } = record {
+        core_undo::check_move_target(Path::new(target_path), &old_root, changes)?;
+    }
     let prepared = core_undo::prepare_restores(vault, rewritten)?;
     let inverse = core_undo::inverse_changes(changes);
     // Synchronisation learns that this is a move, before the change reaches the disk (Д70).
@@ -265,9 +268,7 @@ fn undo_paths(
                 .self_writes
                 .cancel_prepared_write(&prepared_moves);
             core_undo::write_current(&prepared);
-            return Err(StorageError::from(format!(
-                "Undo failed and was rolled back: {error}"
-            )));
+            return Err(StorageError::from(format!("Undo failed: {error}")));
         }
     };
     let mut moved = changes.to_vec();
@@ -333,9 +334,7 @@ fn undo_merge(
             .self_writes
             .cancel_prepared_write(&prepared_writes);
         core_undo::write_current(&prepared);
-        return Err(StorageError::from(format!(
-            "Undo failed and was rolled back: {error}"
-        )));
+        return Err(StorageError::from(format!("Undo failed: {error}")));
     }
     watcher_state
         .self_writes

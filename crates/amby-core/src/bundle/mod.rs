@@ -30,6 +30,7 @@ pub use notes::{
 pub(crate) use path_ops::ensure_rename_target_available;
 pub use path_ops::{file_stem, path_string, validate_item_name};
 pub use planning::{preview_move_item, preview_rename_item};
+pub(crate) use rollback::converted_move_target;
 pub use rollback::{rollback_move_item, rollback_rename_item};
 pub use scan::is_bundle_main_note;
 

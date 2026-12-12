@@ -528,3 +528,27 @@ fn delete_undo_preserves_a_file_created_after_preflight() {
         body,
     );
 }
+
+#[test]
+fn move_undo_refuses_to_collapse_a_bundle_with_an_added_file() {
+    let vault = Vault::new("move-into-note-extra-file");
+    let host = note(&id(), "host\n");
+    let moved = note(&id(), "moved\n");
+    vault.write("Host.md", &host);
+    vault.write("Folder/Moved.md", &moved);
+    vault.write("Linker.md", &note(&id(), "[[Folder/Moved]]\n"));
+    let context = activate(&vault);
+
+    let outcome = move_to(&context, &vault, "Folder/Moved.md", "Host.md");
+    vault.write("Host/attachment.txt", b"added after the move");
+    let links = vault.read("Linker.md");
+    let result = undo(&context, record_of(&outcome));
+
+    assert!(!vault.path("Host.md").exists());
+    assert!(!vault.path("Folder/Moved.md").exists());
+    assert_eq!(vault.read("Host/Host.md"), host);
+    assert_eq!(vault.read("Host/Moved.md"), moved);
+    assert_eq!(vault.read("Host/attachment.txt"), b"added after the move");
+    assert_eq!(vault.read("Linker.md"), links);
+    assert_eq!(result, Err(StorageErrorCode::UndoItemMoved));
+}
