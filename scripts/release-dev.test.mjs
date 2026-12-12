@@ -14,8 +14,10 @@ const state = { branch: "dev", dirty: false, head: "abc", originHead: "abc", ver
 test("plans the next dev tag without a numeric installer limit", () => {
   assert.deepEqual(planDevRelease(state), { tag: "v0.1.9-dev.1", commit: "abc" })
   const tags = [
-    "v0.1.9-beta.98",
+    "v0.1.8",
+    "v0.1.8-beta.98",
     "v0.1.8-dev.9999999999999999999999",
+    "v0.1.10-dev.9999999999999999999999",
     "v0.1.9-dev.9007199254740993",
     "v0.1.9-dev.9007199254740992",
     "v0.1.9-dev.09007199254740994",
@@ -27,14 +29,18 @@ test("plans the next dev tag without a numeric installer limit", () => {
   })
 })
 
-test("refuses ineligible worktrees and versions with a stable tag", () => {
+test("refuses ineligible worktrees and versions with a stable or beta tag at the Dev base", () => {
   for (const [patch, error] of [
     [{ branch: "feat/dev-update-channel" }, /branch.*dev/i],
     [{ dirty: true }, /working tree/i],
     [{ originHead: "def" }, /differs from origin\/dev/i],
     [{ originHead: "" }, /origin\/dev/i],
     [{ version: "0.1.9-beta.1" }, /version/i],
-    [{ tags: ["v0.1.9"] }, /version on dev must be raised/i],
+    [{ tags: ["v0.1.9"] }, /already belongs to beta or stable.*version on dev must be raised/i],
+    [
+      { tags: ["v0.1.9-beta.1"] },
+      /already belongs to beta or stable.*version on dev must be raised/i,
+    ],
   ]) {
     assert.throws(() => planDevRelease({ ...state, ...patch }), error)
   }

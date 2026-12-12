@@ -17,7 +17,7 @@ comments and records both original Git blobs and optimized output hashes. No Pyt
 | Missing and obsolete localization keys                                                                             | [check-locale-keys.mjs](check-locale-keys.mjs), `node scripts/check-locale-keys.mjs`                                                                                                                                                                  |
 | Version consistency                                                                                                | [check-version-sync.mjs](check-version-sync.mjs), `npm run version:check`                                                                                                                                                                             |
 | Signed update channels, release tag parsing, full release version for signing and Windows MSI version mapping      | [update-channels.mjs](update-channels.mjs), [update-channels.test.mjs](update-channels.test.mjs); release workflow publishes `stable.json`, `beta.json`, and `dev.json` on the orphaned `update-feed` branch                                          |
-| Dev build tag preview and push                                                                                     | [release-dev.mjs](release-dev.mjs), [release-dev.test.mjs](release-dev.test.mjs), `npm run release:dev`                                                                                                                                               |
+| Dev tag preview and push at the package version                                                                    | [release-dev.mjs](release-dev.mjs), [release-dev.test.mjs](release-dev.test.mjs), `npm run release:dev`                                                                                                                                               |
 | Generated binding drift                                                                                            | [check-bindings.mjs](check-bindings.mjs), `npm run bindings:check`                                                                                                                                                                                    |
 | Plugin signing keys                                                                                                | [rotate-module-key.mjs](rotate-module-key.mjs), `npm run modules:new-key`, [module-signing-key.mjs](module-signing-key.mjs), [module-signing-key.test.mjs](module-signing-key.test.mjs)                                                               |
 | Bundled CLI                                                                                                        | [prepare-cli-sidecar.mjs](prepare-cli-sidecar.mjs), [check-bundled-cli.mjs](check-bundled-cli.mjs), [installer checks](../.github/workflows/check-cli-bundles.yml), `npm run build:desktop`, [Tauri bundle overlay](../src-tauri/tauri.cli.conf.json) |
@@ -66,9 +66,10 @@ Run `cargo test --locked -p amby-core` for core tests or `npm run rust:test` for
 The [Rust CI gate](../.github/workflows/verify.yml) checks the standalone core on each platform
 and checks its dependency tree for Tauri. Sync keeps its own workspace and target directory.
 
-Branches move only through [promote.mjs](promote.mjs) (`npm run promote -- beta|main`): it
-merges `dev` → `beta` or `beta` → `main` and removes the development files listed in
-[dev-only-paths.txt](dev-only-paths.txt), which exist only on `dev`.
+[Promotion](promote.mjs) guards frozen beta until its final tag exists. Beta takes dev's
+agent files. Main drops both [path groups](dev-only-paths.txt). The
+[navigation checker](check-project-map.mjs) allows links into the absent dev-only group on beta. See [promotion tests](promote.test.mjs) and
+[navigation tests](check-project-map.test.mjs).
 
 [install/](install/) holds the one-line terminal installers (`install.sh` for macOS and Linux,
 `install.ps1` for Windows); the release workflow fills in the version and attaches them.

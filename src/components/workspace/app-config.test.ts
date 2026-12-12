@@ -223,6 +223,28 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     expect(saved.prefs.density).toBe("compact")
   })
 
+  it("preserves the manual Dev channel opt-in through repeated settings saves", async () => {
+    const key = "amby:g:" + SETTINGS_FILE
+    store.set(key, JSON.stringify({ devChannel: true }))
+    expect((await loadSettings()).devChannel).toBe(true)
+
+    await saveSettingsPatch({ defaultTheme: "dark" })
+    await saveSettingsPatch({ prefs: { ...(await loadSettings()).prefs, density: "compact" } })
+    await saveSettingsPatch({ experimental: { databasesV1: false } })
+    expect(JSON.parse(store.get(key)!).devChannel).toBe(true)
+  })
+
+  it.each([undefined, false, "true", 1, { enabled: true }])(
+    "only recognizes a top-level boolean true Dev channel opt-in (%j)",
+    async (devChannel) => {
+      const key = "amby:g:" + SETTINGS_FILE
+      store.set(key, JSON.stringify({ devChannel, prefs: { devChannel: true } }))
+      expect((await loadSettings()).devChannel).not.toBe(true)
+      await saveSettingsPatch({ defaultTheme: "dark" })
+      expect(JSON.parse(store.get(key)!).devChannel).toEqual(devChannel)
+    },
+  )
+
   const connectionsOf = (id: string, enabled = true) => ({
     version: 1,
     activeModelId: id,

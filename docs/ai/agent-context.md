@@ -32,7 +32,7 @@ is only an app interface language. Older Russian documents are translated over t
 Claude Code has three project skills in `.claude/skills/`: `amby-ipc-change` (an IPC command or
 type), `amby-ui-strings` (visible text) and `amby-release` (release, promote, tags). A skill is a
 short order of steps and pitfalls linking to these rules, not a copy of them; when they disagree, the
-rules win. The folder lives only on `dev`. Third-party skill sets are not added: they do not know the
+rules win. The folder follows the code on `dev` and `beta`. Third-party skill sets are not added: they do not know the
 project's boundaries and conflict with them.
 
 Shared rules exist in one copy. Do not copy them per model and do not add imports of all documents to

@@ -37,7 +37,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run version:check
+      - name: Match the release tag to the package version
+        run: npm run version:check
         env:
           RELEASE_TAG: ${{ github.ref_name }}
 
@@ -258,7 +259,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == *-dev.* ]]; then
             notes=updates/upd_next.md
             msi=''
-            update_hint='Install your first Dev build manually. To receive future Dev updates, choose Dev as your update channel in Settings.'
+            update_hint='Install your first Dev build manually. Launch Amby with --dev-updates, then select Dev in Settings to receive future Dev updates.'
           fi
           {
             echo "body<<AMBY_RELEASE_NOTES"

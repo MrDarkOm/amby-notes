@@ -660,6 +660,8 @@ export function normalizeAppPreferences(
 }
 
 export interface GlobalSettings {
+  /** Manual opt-in beside prefs. Settings saves preserve its original JSON value. */
+  readonly devChannel?: true
   schemaVersion: number
   panelScope: PanelScope
   defaultTheme: string | null
@@ -783,6 +785,7 @@ async function normalizeGlobalSettings(
     : DEFAULT_AI
   const settings: GlobalSettings = {
     ...d,
+    devChannel: d.devChannel === true ? true : undefined,
     schemaVersion: typeof d.schemaVersion === "number" ? d.schemaVersion : SETTINGS_SCHEMA_VERSION,
     panelScope: d.panelScope === "workspace" ? "workspace" : "global",
     defaultTheme: legacyTheme,
@@ -841,7 +844,9 @@ function overlayKnownKeys(raw: unknown, normalized: unknown): unknown {
 }
 
 export function saveSettingsPatch(
-  patch: Partial<Omit<GlobalSettings, "themeLibrary">> & { installedThemes?: ThemeDefinition[] },
+  patch: Partial<Omit<GlobalSettings, "themeLibrary" | "devChannel">> & {
+    installedThemes?: ThemeDefinition[]
+  },
   options?: { expectedAi?: AiSettings["connectionSettings"] },
 ): Promise<void> {
   const write = async () => {
@@ -904,7 +909,7 @@ export function saveSettingsPatch(
         else next.ai = rawSection
         // Save the original JSON lexemes for the old library, including values
         // JSON.parse cannot round-trip losslessly. Preserve untouched newer libraries too.
-        const opaque = ["themes"]
+        const opaque = ["themes", "devChannel"]
         if (installedThemes) {
           next.themeLibrary = {
             ...(rawSettings.themeLibrary as object),

@@ -11,6 +11,7 @@ import {
   type AvailableAppUpdate,
   type UpdateInstallProgress,
 } from "@/lib/app-updater"
+import { useDevUpdatesLaunch } from "@/lib/use-dev-updates-launch"
 import { ManualDownloadLink } from "../manual-download-link"
 import { useSettingsStore } from "../use-settings-store"
 import { Row } from "./settings-common"
@@ -32,6 +33,8 @@ export function UpdateSettings() {
   const { t } = useTranslation()
   const prefs = useSettingsStore((state) => state.prefs)
   const setPrefs = useSettingsStore((state) => state.setPrefs)
+  const devChannel = useSettingsStore((state) => state.devChannel)
+  const launchEnabled = useDevUpdatesLaunch()
   const supported = isAppUpdaterAvailable()
   const [update, setUpdate] = React.useState<AvailableAppUpdate | null>(null)
   const [state, setState] = React.useState<UpdateUiState>({ phase: "idle" })
@@ -229,7 +232,9 @@ export function UpdateSettings() {
           options={[
             { value: "stable", label: t("settings.updates.channelStable") },
             { value: "beta", label: t("settings.updates.channelBeta") },
-            { value: "dev", label: t("settings.updates.channelDev") },
+            ...(devChannel || launchEnabled || channel === "dev"
+              ? [{ value: "dev", label: t("settings.updates.channelDev") }]
+              : []),
           ]}
         />
       </Row>

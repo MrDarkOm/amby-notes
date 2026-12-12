@@ -5,6 +5,7 @@ import console from "node:console"
 import path from "node:path"
 import process from "node:process"
 import { fileURLToPath, pathToFileURL, URL } from "node:url"
+import { parsePromotionPaths, PROMOTION_PATHS_FILE } from "./promotion-paths.mjs"
 
 // Recurring names for vault data, build output, and files shipped outside this branch.
 const runtimePaths = new Set([
@@ -45,7 +46,11 @@ function existsInRepository(root, directory, token) {
   )
 }
 
-export function findStalePaths(root, file, content, trackedByBasename) {
+function repositoryPath(root, target) {
+  return path.relative(root, target).split(path.sep).join("/")
+}
+
+export function findStalePaths(root, file, content, trackedByBasename, isOmitted = () => false) {
   const stale = new Set()
   for (const line of content.split("\n")) {
     if (outsideLine.test(line)) continue
@@ -69,6 +74,12 @@ export function findStalePaths(root, file, content, trackedByBasename) {
         trackedByBasename.get(token)?.some((entry) => existsInRepository(root, ".", entry))
       )
         continue
+      if (
+        isOmitted(repositoryPath(root, path.resolve(root, path.dirname(file), token))) ||
+        isOmitted(repositoryPath(root, path.resolve(root, token)))
+      ) {
+        continue
+      }
       stale.add(token)
     }
   }
@@ -78,7 +89,7 @@ export function findStalePaths(root, file, content, trackedByBasename) {
 function checkProjectMap() {
   const root = fileURLToPath(new URL("../", import.meta.url))
 
-  // Product branches omit the maps and agent guides.
+  // Main omits the maps and agent guides.
   if (!existsSync(path.join(root, "docs/ai/MAP.md")) && !existsSync(path.join(root, "AGENTS.md"))) {
     console.log("Project navigation: no local maps in this checkout, nothing to check.")
     return
@@ -112,6 +123,16 @@ function checkProjectMap() {
   })
     .split("\0")
     .filter(Boolean)
+  const { devOnly } = parsePromotionPaths(
+    readFileSync(path.join(root, PROMOTION_PATHS_FILE), "utf8"),
+  )
+  const inDevOnlyGroup = (file) =>
+    devOnly.some((entry) => file === entry || file.startsWith(`${entry}/`))
+  const devOnlyOmitted =
+    !trackedFiles.some(inDevOnlyGroup) &&
+    !devOnly.some((entry) => existsSync(path.join(root, entry)))
+  const isOmitted = (file) => devOnlyOmitted && inDevOnlyGroup(file)
+
   const trackedByBasename = new Map()
   for (const file of trackedFiles) {
     const basename = path.posix.basename(file)
@@ -133,7 +154,7 @@ function checkProjectMap() {
     }
     // Count checkout-independent content; Windows may expand LF to CRLF.
     const content = readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n")
-    for (const token of findStalePaths(root, file, content, trackedByBasename)) {
+    for (const token of findStalePaths(root, file, content, trackedByBasename, isOmitted)) {
       errors.push(`${file}: stale path: ${token}`)
     }
     // Keep the existing navigation and size checks scoped to the agent map tree.
@@ -157,10 +178,10 @@ function checkProjectMap() {
       const link = match[1]
       if (/^[a-z][a-z\d+.-]*:/i.test(link) || link.startsWith("#")) continue
       const target = path.resolve(root, path.dirname(file), decodeURIComponent(link.split("#")[0]))
-      const relative = path.relative(root, target).split(path.sep).join("/")
+      const relative = repositoryPath(root, target)
       if (relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) {
         errors.push(`${file}: link escapes repository: ${link}`)
-      } else if (!existsSync(target)) {
+      } else if (!existsSync(target) && !isOmitted(relative)) {
         errors.push(`${file}: broken local link: ${link}`)
       }
       targets.push(relative)

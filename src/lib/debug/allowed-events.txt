@@ -388,6 +388,7 @@ unhandled_window_error
 update_database_property_config
 update_database_property_options
 updater.automatic_update_failed
+updater.dev_launch_flag_failed
 updater.flush_failed
 updater.install_failed
 updater.install_skipped

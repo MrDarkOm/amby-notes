@@ -10,6 +10,7 @@ import process from "node:process"
 import {
   applyReleaseToFeeds,
   parseReleaseTag,
+  signedVersion,
   windowsInstallerVersion,
 } from "./update-channels.mjs"
 
@@ -46,7 +47,7 @@ function manifest(version = rootVersion, signedVersion = version) {
       target,
       {
         signature: signature(target, signedVersion),
-        url: `https://github.com/${owner}/${repo}/releases/download/v0.1.9/asset-${index}`,
+        url: `https://github.com/${owner}/${repo}/releases/download/v${version}/asset-${index}`,
       },
     ]),
   )
@@ -242,6 +243,8 @@ test("every signature must be bound to the version the feed announces", () => {
   assert.equal(stable.stable.version, "0.1.9")
 })
 
+const [major, minor, patch] = packageVersion.split(".").map(Number)
+
 test("feeds CLI writes only the eligible feeds that advance", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "amby update feeds "))
   context.after(() => rmSync(directory, { recursive: true, force: true }))
@@ -272,7 +275,13 @@ test("feeds CLI writes only the eligible feeds that advance", (context) => {
   assert.deepEqual(readdirSync(feedDirectory).sort(), ["beta.json", "dev.json"])
   assert.equal(readFileSync(betaPath, "utf8"), beta)
   const dev = readFileSync(join(feedDirectory, "dev.json"), "utf8")
-  assert.equal(JSON.parse(dev).version, `${packageVersion}-dev.123`)
+  const devFeed = JSON.parse(dev)
+  assert.equal(devFeed.version, `${packageVersion}-dev.123`)
+  assert.equal(devFeed.release_tag, `v${packageVersion}-dev.123`)
+  for (const asset of Object.values(devFeed.platforms)) {
+    assert.equal(signedVersion(asset.signature), devFeed.version)
+    assert.ok(asset.url.includes(`/download/${devFeed.release_tag}/`))
+  }
 
   publish(`${packageVersion}-beta.2`)
   assert.equal(JSON.parse(readFileSync(betaPath, "utf8")).version, `${packageVersion}-beta.2`)
@@ -356,6 +365,10 @@ test("dev tags preserve the full numeric identifier and have no MSI version", ()
     betaNumber: null,
   })
   assert.equal(windowsInstallerVersion("256.0.655", tag), null)
+  assert.equal(parseReleaseTag("v0.1.9-dev.1").baseVersion, "0.1.9")
+  for (const tag of ["v0.1.8-dev.1", "v0.1.10-dev.1"]) {
+    assert.throws(() => parseReleaseTag(tag, rootVersion), /version/i)
+  }
   for (const invalid of ["dev.0", "dev.01", "dev.1.extra", "nightly.1", "dev.1\n"]) {
     assert.throws(() => parseReleaseTag(`v0.1.9-${invalid}`, rootVersion), /tag/i)
   }
@@ -363,28 +376,34 @@ test("dev tags preserve the full numeric identifier and have no MSI version", ()
 
 test("feeds follow stable, beta, dev eligibility and never roll back", () => {
   const apply = (feeds, version) =>
-    applyReleaseToFeeds(feeds, manifest(version), `v${version}`, { rootVersion, owner, repo })
+    applyReleaseToFeeds(feeds, manifest(version), `v${version}`, {
+      rootVersion: version.split("-")[0],
+      owner,
+      repo,
+    })
   const stable = currentFeeds("0.1.8", null).stable
   const beta = apply({ stable }, "0.1.9-beta.1")
   assert.equal(beta.stable, stable)
   assert.equal(beta.beta.version, "0.1.9-beta.1")
   assert.equal(beta.dev, beta.beta)
 
-  const dev = apply(beta, "0.1.9-dev.9007199254740992")
+  const dev = apply(beta, "0.1.10-dev.9007199254740992")
   assert.equal(dev.stable, stable)
   assert.equal(dev.beta, beta.beta)
-  assert.equal(dev.dev.version, "0.1.9-dev.9007199254740992")
-  const next = apply(dev, "0.1.9-dev.9007199254740993")
-  assert.equal(next.dev.version, "0.1.9-dev.9007199254740993")
+  assert.equal(dev.dev.version, "0.1.10-dev.9007199254740992")
+  const next = apply(dev, "0.1.10-dev.9007199254740993")
+  assert.equal(next.dev.version, "0.1.10-dev.9007199254740993")
   const lateBeta = apply(next, "0.1.9-beta.2")
   assert.equal(lateBeta.dev, next.dev)
   assert.equal(lateBeta.beta.version, "0.1.9-beta.2")
 
-  const final = apply(lateBeta, "0.1.9")
-  assert.equal(final.stable.version, "0.1.9")
+  const newerBeta = apply(lateBeta, "0.1.11-beta.1")
+  assert.equal(newerBeta.dev, newerBeta.beta)
+  const final = apply(newerBeta, "0.1.11")
+  assert.equal(final.stable.version, "0.1.11")
   assert.equal(final.beta, final.stable)
   assert.equal(final.dev, final.stable)
-  assert.deepEqual(apply(final, "0.1.9-dev.999"), final)
+  assert.deepEqual(apply(final, "0.1.10-dev.999"), final)
 })
 
 test("config CLI generates dev signing config without a WiX override", (context) => {
@@ -406,12 +425,13 @@ test("config CLI generates dev signing config without a WiX override", (context)
 })
 
 test("version check accepts canonical dev tags and rejects malformed prereleases", () => {
-  const check = (suffix) =>
+  const check = (suffix, base = packageVersion) =>
     execFileSync(process.execPath, ["scripts/check-version-sync.mjs"], {
-      env: { ...process.env, RELEASE_TAG: `v${packageVersion}${suffix}` },
+      env: { ...process.env, RELEASE_TAG: `v${base}${suffix}` },
       stdio: "pipe",
     })
   check("-dev.100")
+  assert.throws(() => check("-dev.100", `${major}.${minor}.${patch + 1}`), /version/i)
   check("-beta.2")
   check("")
   for (const suffix of ["-beta.0", "-beta.01", "-dev.0", "-dev.01", "-nightly.1", "-dev.1\n"]) {

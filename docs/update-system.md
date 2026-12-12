@@ -27,16 +27,19 @@ resource and have permission for separate signed download and install commands
 and resource cleanup. The app checks the channel through its native command and
 flushes edits between the two commands.
 
-Release binaries embed `AMBY_RELEASE_TAG` during compilation, for example
-`v0.1.9-beta.2` or `v0.1.9-dev.3`. Amby displays and compares the full SemVer
-identity without the leading `v`. Within one numeric base, any beta sorts before
-any Dev build, and any Dev build sorts before the final release. Within each
-prerelease kind the sequence number sorts numerically. The numeric version
-sources stay `0.1.9` throughout that cycle. A local build without a release tag
-uses its numeric package version.
+Each branch stores its own plain package version. Tags use that exact numeric
+base, with a suffix for Dev and Beta. For example, main can be at `0.1.9`, beta
+can be at `0.1.10` with `v0.1.10-beta.6`, and dev can be at `0.1.11` with
+`v0.1.11-dev.1`. Existing feed entries are read without a package-version check.
 
-The generated release config also sets the Tauri `version` to the full release
-version (`0.1.9-beta.2`), because Tauri writes it into every updater signature
+Release binaries embed `AMBY_RELEASE_TAG` and display and compare the full SemVer
+identity without the leading `v`. A local build without a release tag uses its
+package version. SemVer still orders the numeric base first. Within a base,
+beta sorts before Dev, and both sort before the final release. Within each
+prerelease kind the sequence number sorts numerically.
+
+The generated release config sets the Tauri `version` to the full release
+version (for example, `0.1.11-dev.1`), because Tauri writes it into every updater signature
 and `tauri-plugin-updater` 2.14+ refuses a package whose signed version differs
 from the version its feed announces (a guard against a tampered, unsigned feed).
 Betas up to 0.1.9-beta.5 were signed as plain `0.1.9`, so beta 4 (the first
@@ -45,9 +48,6 @@ being installed, so every earlier build installs 0.1.9-beta.6 and later.
 NSIS uses a numeric file version and MSI uses its own number below. Before a release is
 published, `update-channels.mjs feeds` rejects a `latest.json` whose version or
 any signature's version differs from the release version.
-Install the first Dev build manually because older builds do not know the Dev
-channel. Then select Dev in Settings to receive further Dev updates.
-
 When an update cannot be installed, the settings line and the journal entry of
 the automatic update name the version and link to its GitHub release
 (`releases/tag/v<version>`) so it can be downloaded by hand.
@@ -62,6 +62,24 @@ need an explicit migration before reaching those limits. Dev builds ship NSIS
 on Windows x64 and arm64, so Dev sequence numbers are independent of MSI limits.
 Amby never offers a Dev package to a Windows MSI installation because installing
 the NSIS package would create a second copy.
+
+## Revealing the Dev channel
+
+Install the first Dev build manually if your current version predates the Dev
+channel. To reveal Dev in Settings → About → Updates, use either option:
+
+- Add `"devChannel": true` to the top level of the global `settings.json`,
+  beside `prefs`, and start Amby. Use the boolean value `true`. Settings saves
+  preserve the original value.
+- Launch the desktop executable with `--dev-updates`. On macOS, with Amby
+  closed, run `open -a Amby --args --dev-updates`. This form of `open` reuses a
+  running app instead of starting a process with the supplied arguments. A
+  second desktop process reveals Dev in the existing session when the platform
+  forwards its arguments through the single-instance plugin.
+
+Selecting Dev saves the update channel. It stays visible and automatic checks
+still use it on subsequent launches, including Finder launches without the
+flag. Switching away hides Dev when neither opt-in applies.
 
 ## Static channel feeds
 
@@ -180,14 +198,15 @@ Production releases must still satisfy the macOS and Windows signing gates.
 
 ## Publishing a release
 
-1. Follow the cumulative release workflow: finalize the public
-   notes in `updates/upd_<version>.md` and follow the agreed version cycle. Beta tags share their final numeric
-   base.
-2. Run `npm run version:check`, `npm run verify`, and `npm run build`.
-3. Commit and push the release candidate when explicitly requested.
-4. After explicit authorization to publish a release, promote with
-   `npm run promote -- beta|main`, then create and push
-   `v<version>-beta.N` on `beta` or `v<version>` on `main`.
+1. Prepare `updates/upd_<version>.md` for the package version currently on dev.
+2. Run `npm run version:check`, `npm run verify`, and `npm run build`. Commit and
+   push when the owner authorizes it.
+3. With authorization, run `npm run promote -- beta` and tag `v<version>-beta.1`
+   on beta. Freeze beta for fixes and immediately raise dev's version as part of
+   that cycle. Keep the beta version in beta's manifests until the final release.
+4. With authorization, run `npm run promote -- main` and tag `v<version>` on
+   main. The final tag allows the next dev-to-beta promotion. Push, promotion,
+   tagging and publication each require the owner's explicit request.
 5. The `Release` workflow first runs the full gate on Linux plus the Rust tests on
    Windows and macOS and the WebKit editor suite on macOS. It then builds macOS
    arm64/x64, Linux x64/arm64 AppImages and Windows x64 (NSIS + MSI) / arm64 (NSIS
@@ -204,17 +223,17 @@ Production releases must still satisfy the macOS and Windows signing gates.
 
 1. On a clean `dev` checkout that matches `origin/dev`, run
    `npm run release:dev` to preview the tag and commit. The command fetches first
-   and selects the next `v<version>-dev.N` tag for the current package version.
+   and selects the next `v<version>-dev.N` tag at dev's package version. A beta or
+   final tag at that version means it already belongs to beta or stable. Raise
+   dev's version through the authorized cycle first.
 2. On the owner's explicit request, run `npm run release:dev -- --push` to
-   create the annotated tag and push only that tag. If `v<version>` is already
-   tagged, the version on `dev` must be raised first through the normal version
-   workflow.
+   create the annotated tag and push only that tag.
 3. The same full release gate and signing workflow validate the Dev tag on
    `origin/dev`, build all six updater targets, and publish a GitHub prerelease.
    Windows x64 ships NSIS for Dev builds. The release body starts with a Dev
    testing banner and downloads, followed by the pending notes in
    `updates/upd_next.md`. A heading-only notes file is valid.
 
-The workflow rejects a tag whose version does not match the synchronized application
-version sources. Draft and prerelease GitHub releases are not used by the
+The workflow validates each tag against its channel's rule and the synchronized
+application version sources. Draft and prerelease GitHub releases are not used by the
 `/releases/latest/` updater endpoint.

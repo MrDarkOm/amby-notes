@@ -1,17 +1,18 @@
-# Files that live only on the dev branch: instructions for AI agents, code maps and working
-# plans. `npm run promote` removes them when dev is promoted to beta, so beta and main carry
-# only the product. One git pathspec per line; blank lines and lines starting with # are skipped.
-# The list itself is development-only too: `promote` reads it from dev (`git show`), so beta and
-# main do not need a copy that goes stale.
+# Paths removed during promotion. The dev-only group uses literal repository paths
+# so docs:check can recognize it even when the entire group is absent on beta.
+[dev-only]
+.vscode
+docs/road
+docs/audit
+docs/sync-plan.md
+
+# Beta receives dev's copy of this group. Main removes both groups.
+[dev-and-beta]
 AGENTS.md
 CLAUDE.md
 GEMINI.md
 .aiignore
 .claude/skills
-.vscode
 :(glob)**/MAP.md
 docs/ai
-docs/road
-docs/audit
-docs/sync-plan.md
 scripts/dev-only-paths.txt

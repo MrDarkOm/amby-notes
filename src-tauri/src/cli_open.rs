@@ -1,8 +1,9 @@
-//! A local argv request can open one visible Markdown note in the main window.
+//! Local desktop launch arguments and queued note opens.
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use amby_core::desktop_launch::OPEN_NOTE_FLAG;
@@ -24,6 +25,47 @@ pub struct CliOpenNote {
 
 #[derive(Default)]
 pub struct PendingCliOpens(Mutex<VecDeque<CliOpenNote>>);
+
+const DEV_UPDATES_FLAG: &str = "--dev-updates";
+const DEV_UPDATES_EVENT: &str = "amby:dev-updates-launch";
+
+#[derive(Default)]
+pub struct DevUpdatesLaunch(AtomicBool);
+
+fn split_launch_args(arguments: impl IntoIterator<Item = OsString>) -> (bool, Vec<OsString>) {
+    let mut dev_updates = false;
+    let open_args = arguments
+        .into_iter()
+        .filter(|argument| {
+            if argument == DEV_UPDATES_FLAG {
+                dev_updates = true;
+                return false;
+            }
+            true
+        })
+        .collect();
+    (dev_updates, open_args)
+}
+
+pub fn handle_launch(app: &tauri::AppHandle, arguments: impl IntoIterator<Item = OsString>) {
+    let (dev_updates, open_args) = split_launch_args(arguments);
+    if dev_updates
+        && !app
+            .state::<DevUpdatesLaunch>()
+            .0
+            .swap(true, Ordering::Relaxed)
+    {
+        let _ = app.emit(DEV_UPDATES_EVENT, ());
+    }
+    enqueue(app, open_args);
+}
+
+/// Whether this desktop session received the Dev updates launch flag.
+#[tauri::command]
+#[specta::specta]
+pub fn dev_updates_launch_enabled(launch: tauri::State<'_, DevUpdatesLaunch>) -> bool {
+    launch.0.load(Ordering::Relaxed)
+}
 
 fn parse(arguments: impl IntoIterator<Item = OsString>) -> Option<CliOpenNote> {
     let [flag, vault, path] = arguments.into_iter().collect::<Vec<_>>().try_into().ok()?;
@@ -77,4 +119,30 @@ pub fn take_cli_open(
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dev_updates_is_a_gui_flag_and_preserves_a_note_open_request() {
+        let split = |args: &[&str]| split_launch_args(args.iter().map(OsString::from));
+        let note = [OPEN_NOTE_FLAG, "/vault", "note.md"];
+        let expected = note.map(OsString::from).to_vec();
+        assert_eq!(split(&[DEV_UPDATES_FLAG]), (true, vec![]));
+        assert_eq!(split(&note), (false, expected.clone()));
+        assert_eq!(
+            split(&[DEV_UPDATES_FLAG, note[0], note[1], note[2]]),
+            (true, expected.clone())
+        );
+        assert_eq!(
+            split(&[note[0], note[1], note[2], DEV_UPDATES_FLAG]),
+            (true, expected)
+        );
+        assert_eq!(
+            split(&["--dev-updates=true"]),
+            (false, vec!["--dev-updates=true".into()])
+        );
+    }
 }

@@ -140,6 +140,7 @@ fn dev_identity_accepts_large_numbers_and_rejects_malformed_tags() {
         "v0.1.9-dev.0",
         "v0.1.9-dev.02",
         "v0.1.9-dev.2.other",
+        "v0.1.8-dev.2",
         "v0.1.10-dev.2",
     ] {
         assert!(installed_version("0.1.9", Some(tag)).is_err(), "{tag}");

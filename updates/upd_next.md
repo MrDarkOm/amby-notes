@@ -1,7 +1,6 @@
 # Amby — Next version
 
 - Settings → Appearance marks glass as Experimental.
-- Settings offers a Dev update channel for testing unfinished builds alongside beta and stable releases.
 
 ### Data safety
 
@@ -40,3 +39,5 @@
 
 - Section edits use `pulldown-cmark`, already part of the command line, in `amby-core`.
 - New tests check the text contrast of every built-in theme and Tailwind spacing values that emit no CSS.
+- Dev tags use the package version on dev. The Dev update option requires an opt-in or an existing Dev selection.
+- Promotion waits for frozen beta to receive its final tag. Beta carries its own code maps and agent instructions.

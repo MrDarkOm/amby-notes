@@ -6,6 +6,8 @@ use tauri::utils::{config::BundleType, platform::bundle_type};
 use tauri::Manager;
 use tauri_plugin_updater::UpdaterExt;
 
+use crate::release_identity::{installed_version, release_kind};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "lowercase")]
 pub enum UpdateChannel {
@@ -15,37 +17,12 @@ pub enum UpdateChannel {
 }
 
 fn release_channel(version: &Version) -> Option<UpdateChannel> {
-    let pre = version.pre.as_str();
-    if pre.is_empty() {
-        return Some(UpdateChannel::Stable);
-    }
-    let (kind, number) = pre.split_once('.')?;
-    if number.is_empty() || number.starts_with('0') || !number.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    match kind {
+    match release_kind(version)? {
+        "" => Some(UpdateChannel::Stable),
         "beta" => Some(UpdateChannel::Beta),
         "dev" => Some(UpdateChannel::Dev),
         _ => None,
     }
-}
-
-pub(crate) fn installed_version(base: &str, tag: Option<&str>) -> Result<Version, String> {
-    let base = Version::parse(base).map_err(|_| "invalid_release_identity")?;
-    let Some(tag) = tag else {
-        return Ok(base);
-    };
-    let release = tag
-        .strip_prefix('v')
-        .and_then(|tag| Version::parse(tag).ok())
-        .ok_or("invalid_release_identity")?;
-    if (release.major, release.minor, release.patch) != (base.major, base.minor, base.patch)
-        || !release.build.is_empty()
-        || release_channel(&release).is_none()
-    {
-        return Err("invalid_release_identity".into());
-    }
-    Ok(release)
 }
 
 fn allowed_update_for_bundle(

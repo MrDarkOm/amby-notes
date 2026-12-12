@@ -54,12 +54,9 @@ and attachments. SQLite is rebuildable; durable sidecars and recovery data are n
 - Keep Tauri permissions narrow and vault paths canonicalized. Never commit
   secrets, vault contents, recovery data, `dist/` or Cargo targets.
 - Preserve unrelated working changes. Start feature/fix work from `dev`.
-- Branches: `dev` (work, plus the development files in `scripts/dev-only-paths.txt`:
-  agent instructions, maps, plans) → `beta` (to try out) → `main` (the product).
-  Move work only with `npm run promote -- beta|main`, never by hand: it drops the
-  development files. Tag `vX.Y.Z-beta.N` only on `beta` and `vX.Y.Z` only on `main`.
-  The only tag allowed on `dev` is `vX.Y.Z-dev.N`, made with
-  `npm run release:dev -- --push` on the owner’s explicit request.
+- Use `npm run promote -- beta|main`. Beta takes dev's agent instructions and maps, main is product-only, and plans/audits stay on dev.
+- Freeze beta after its first tag and raise dev's version as part of the authorized cycle. Fix on dev first and cherry-pick onto beta. Follow the [frozen-beta rules](docs/ai/agent-guidelines.md#frozen-beta-release-flow).
+- Bring any beta-first fix back to dev immediately with `git cherry-pick -x` and focused tests.
 
 ## Finish each batch
 
@@ -76,11 +73,11 @@ and attachments. SQLite is rebuildable; durable sidecars and recovery data are n
 - Storage/IPC/windowing/watcher/dialog changes need targeted browser and native
   testing. Tauri configuration, plugins, permissions, IPC, packaging or updater
   changes also need a native build, or an explicit reason it could not run.
-- An explicit request to **commit and push accumulated changes** triggers the
-  cumulative patch release workflow in
-  [the release rules](docs/ai/agent-guidelines.md#public-change-log-and-cumulative-releases).
-  Read it before versioning or committing. Tags, GitHub Releases and branch
-  promotion need separate explicit authorization.
+- An explicit request to **commit and push accumulated changes** authorizes
+  delivery at the current version. Read the
+  [release rules](docs/ai/agent-guidelines.md#public-change-log-and-cumulative-releases)
+  before versioning or committing. Push, promotion, tags, publication and
+  version raises each require the owner's explicit authorization.
 - When ownership, entry points or contracts change, update the nearest map in
   the same batch. Keep this file small; put details in maps/contracts. Claude Code
   and Gemini CLI import this file from their root adapters.

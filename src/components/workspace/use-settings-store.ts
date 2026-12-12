@@ -34,6 +34,7 @@ import { useWindowGlass } from "./windows/use-window-glass"
 
 interface SettingsStore {
   prefs: AppPreferences
+  devChannel: boolean
   experimental: ExperimentalSettings
   themes: ThemeDefinition[]
   hydrated: boolean
@@ -82,6 +83,7 @@ function broadcastPreferences(payload: PreferencesChangedPayload): void {
 
 export const useSettingsStore = create<SettingsStore>((set, get) => ({
   prefs: DEFAULT_PREFS,
+  devChannel: false,
   experimental: DEFAULT_EXPERIMENTAL,
   themes: [],
   hydrated: false,
@@ -95,6 +97,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     moduleHost.setThirdPartyPluginsEnabled(s.prefs.thirdPartyPluginsEnabled)
     set({
       prefs: s.prefs,
+      devChannel: s.devChannel === true,
       experimental: s.experimental,
       themes: s.themeLibrary?.themes ?? [],
       hydrated: true,

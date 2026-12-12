@@ -17,6 +17,7 @@ name = "amby_notes_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
+semver = "1"
 tauri-build = { version = "2", features = [] }
 
 [features]

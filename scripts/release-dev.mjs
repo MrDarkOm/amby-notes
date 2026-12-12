@@ -13,22 +13,28 @@ export function planDevRelease({ branch, dirty, head, originHead, version, tags 
     throw new Error("dev differs from origin/dev; pull or push it first.")
   }
 
-  const stableTag = `v${version}`
-  parseReleaseTag(stableTag, version)
-  if (tags.includes(stableTag)) {
-    throw new Error(`${stableTag} is already tagged; the version on dev must be raised first.`)
-  }
-
-  const prefix = `${stableTag}-dev.`
+  const baseTag = `v${version}`
+  parseReleaseTag(baseTag, version)
+  const betaPrefix = `${baseTag}-beta.`
+  const prefix = `${baseTag}-dev.`
   let latest = 0n
   for (const tag of tags) {
+    if (
+      tag === baseTag ||
+      (tag.startsWith(betaPrefix) && /^[1-9]\d*$/.test(tag.slice(betaPrefix.length)))
+    ) {
+      throw new Error(
+        `Version ${version} already belongs to beta or stable (${tag}); the version on dev must be raised first.`,
+      )
+    }
     if (!tag.startsWith(prefix)) continue
     const sequence = tag.slice(prefix.length)
     if (!/^[1-9]\d*$/.test(sequence)) continue
     const number = BigInt(sequence)
     if (number > latest) latest = number
   }
-  return { tag: `${prefix}${latest + 1n}`, commit: head }
+  const { tag } = parseReleaseTag(`${prefix}${latest + 1n}`, version)
+  return { tag, commit: head }
 }
 
 function git(...args) {
