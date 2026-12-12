@@ -87,8 +87,13 @@ fn scan(source: &str) -> Scan<'_> {
     for line in &lines {
         offsets.push(offsets.last().copied().unwrap_or_default() + line.len());
     }
+    let bom_len = if source.starts_with('\u{feff}') {
+        '\u{feff}'.len_utf8()
+    } else {
+        0
+    };
     let body_start =
-        frontmatter::split_frontmatter_envelope(source).map_or(0, |(header, _)| header.len());
+        frontmatter::split_frontmatter_envelope(source).map_or(bom_len, |(header, _)| header.len());
     let body = &source[body_start..];
     let mut headings = Vec::new();
     let mut tasks = Vec::new();
@@ -103,9 +108,14 @@ fn scan(source: &str) -> Scan<'_> {
                 match tag {
                     Tag::Heading { level, .. } if depth == 0 => {
                         let line = offsets.partition_point(|offset| *offset <= start) - 1;
+                        let heading_line = if line == 0 {
+                            &lines[line][bom_len..]
+                        } else {
+                            lines[line]
+                        };
                         headings.push(Heading {
                             level: level as usize,
-                            text: heading(lines[line]).map(|(_, text)| text),
+                            text: heading(heading_line).map(|(_, text)| text),
                             line,
                         });
                     }
@@ -368,6 +378,30 @@ mod tests {
             "# Plan\nold\n<!--\n# Hidden\n-->\nvisible content\n",
         );
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn first_heading_after_bom_is_visible_and_editable_without_frontmatter() {
+        use crate::note_section_edit::{apply, SectionEdit};
+
+        let original = "\u{feff}# First\r\nKeep\r\n\r\n# Second\r\nAlso keep\r\n";
+        let root = vault(original);
+        let result = outline(&root, "Note.md").unwrap();
+        let first = section(&root, "Note.md", "First", None);
+        fs::remove_dir_all(root).unwrap();
+        assert_eq!(
+            result["headings"][0],
+            json!({"level": 1, "line": 1, "text": "First"})
+        );
+        assert_eq!(first.unwrap()["content"], "\u{feff}# First\r\nKeep\r\n\r\n");
+        assert_eq!(
+            apply(original, "First", None, &SectionEdit::Append("more")).unwrap(),
+            "\u{feff}# First\r\nKeep\r\nmore\r\n\r\n# Second\r\nAlso keep\r\n",
+        );
+        assert_eq!(
+            apply(original, "First", None, &SectionEdit::Replace("new")).unwrap(),
+            "\u{feff}# First\r\nnew\r\n\r\n# Second\r\nAlso keep\r\n",
+        );
     }
 
     #[test]
