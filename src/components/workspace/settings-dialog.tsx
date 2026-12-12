@@ -987,7 +987,7 @@ export function SettingsDialog({
                         if (Number.isFinite(n))
                           setPrefs({ editor: { ...prefs.editor, autosaveMs: n } })
                       }}
-                      className="h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-ui text-fg outline-hidden focus:border-line"
+                      className="h-8 w-24 rounded-md border border-line bg-surface-raised pl-2 pr-6 text-right text-ui text-fg outline-hidden focus:border-line"
                     />
                   </Row>
 
