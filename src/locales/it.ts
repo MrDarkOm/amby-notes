@@ -893,9 +893,12 @@ export const it = {
       channel: "Canale di aggiornamento",
       channelStable: "Stabile",
       channelBeta: "Beta",
+      channelDev: "Sviluppo",
       stableChannelHint: "Ricevi solo le versioni finali stabili",
       betaChannelHint:
         "Ricevi le versioni beta e le successive versioni stabili. Tornare a Stabile non esegue il downgrade: attendi una versione finale adatta.",
+      devChannelHint:
+        "Ricevi build non ancora completate direttamente dallo sviluppo, oltre alle versioni beta e stabili. Queste build possono avere problemi. Prima fai un backup del tuo vault. Tornare a un altro canale non installa una versione precedente.",
       currentVersion: "Versione corrente",
       license: "Licenza",
       licenses: "Licenze",

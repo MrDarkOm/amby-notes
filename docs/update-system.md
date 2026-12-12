@@ -6,15 +6,17 @@ artifacts are rejected before installation.
 
 ## Channels and release identity
 
-The persisted update preference contains `channel: "stable" | "beta"` and
+The persisted update preference contains `channel: "stable" | "beta" | "dev"` and
 `autoUpdate`. Existing preferences without a channel, and invalid values, default
 to Stable while preserving the automatic-update setting.
 
 - **Stable** offers only final releases and is the default.
-- **Beta** offers beta releases and newer final releases.
+- **Beta** offers beta and final releases.
+- **Dev** offers unfinished builds from development, beta releases, and final releases.
+  Back up your vault before using Dev builds.
 - Both manual checks and automatic startup checks use the selected channel.
-  Changing the channel does not start an installation. Switching back to Stable
-  never downgrades: a newer installed beta waits for a suitable final release.
+  Changing the channel does not start an installation. Every channel requires a
+  newer version than the installed one, including after switching channels.
 - A manual check result belongs to the channel it checked. Changing channels
   discards it; an installation already requested by the user finishes normally.
 
@@ -26,10 +28,12 @@ and resource cleanup. The app checks the channel through its native command and
 flushes edits between the two commands.
 
 Release binaries embed `AMBY_RELEASE_TAG` during compilation, for example
-`v0.1.9-beta.2`. The displayed and compared version is `0.1.9-beta.2`, so beta 3
-and the final `0.1.9` sort after beta 2. The three numeric version sources stay
-`0.1.9` throughout that cycle. A local build without a release tag uses its
-numeric package version and does not treat itself as an earlier beta.
+`v0.1.9-beta.2` or `v0.1.9-dev.3`. Amby displays and compares the full SemVer
+identity without the leading `v`. Within one numeric base, any beta sorts before
+any Dev build, and any Dev build sorts before the final release. Within each
+prerelease kind the sequence number sorts numerically. The numeric version
+sources stay `0.1.9` throughout that cycle. A local build without a release tag
+uses its numeric package version.
 
 The generated release config also sets the Tauri `version` to the full release
 version (`0.1.9-beta.2`), because Tauri writes it into every updater signature
@@ -38,12 +42,11 @@ from the version its feed announces (a guard against a tampered, unsigned feed).
 Betas up to 0.1.9-beta.5 were signed as plain `0.1.9`, so beta 4 (the first
 build with plugin 2.14) could not install beta 5. The check concerns the package
 being installed, so every earlier build installs 0.1.9-beta.6 and later.
-macOS strips the beta suffix from its bundle versions and NSIS from its numeric
-file version by themselves; MSI uses its own number below. Before a release is
+NSIS uses a numeric file version and MSI uses its own number below. Before a release is
 published, `update-channels.mjs feeds` rejects a `latest.json` whose version or
 any signature's version differs from the release version.
-Previously published binaries do not gain channel selection until upgraded to a
-build containing it; use a manual installation for that initial beta transition.
+Install the first Dev build manually because older builds do not know the Dev
+channel. Then select Dev in Settings to receive further Dev updates.
 
 When an update cannot be installed, the settings line and the journal entry of
 the automatic update name the version and link to its GitHub release
@@ -55,32 +58,36 @@ betas, and `major.minor.(patch * 100 + 99)` for finals. Thus beta 2 uses `0.1.90
 and its final uses `0.1.999`; users still see `0.1.9-beta.2` and `0.1.9`.
 The helper rejects beta numbers outside 1–98, patch numbers above 654, and
 major/minor numbers above 255 before packaging. A later numbering policy would
-need an explicit migration before reaching those limits.
+need an explicit migration before reaching those limits. Dev builds ship NSIS
+on Windows x64 and arm64, so Dev sequence numbers are independent of MSI limits.
+Amby never offers a Dev package to a Windows MSI installation because installing
+the NSIS package would create a second copy.
 
 ## Static channel feeds
 
 The release workflow maintains an independent, generated, data-only Git branch
-`update-feed` containing `stable.json` and `beta.json`. Clients request raw HTTPS
+`update-feed` containing `stable.json`, `beta.json`, and `dev.json`. Clients request raw HTTPS
 files rather than querying GitHub's release-list API at every startup:
 
 - Stable: `https://raw.githubusercontent.com/MrDarkOm/amby-notes/update-feed/stable.json`
 - Beta: `https://raw.githubusercontent.com/MrDarkOm/amby-notes/update-feed/beta.json`
+- Dev: `https://raw.githubusercontent.com/MrDarkOm/amby-notes/update-feed/dev.json`
 
-The Beta feed includes the newest final when it is newer than the last beta.
-Publication is serialized and compares SemVer before changing either file, so a
-late older build cannot roll a feed back. The helper preserves Tauri artifact
+A Dev release can advance only the Dev feed. A beta can advance the Beta and
+Dev feeds, and a final release can advance all three. Publication is serialized
+and advances each eligible file only when the release is newer by SemVer. The helper preserves Tauri artifact
 URLs and signatures, replaces `version` with the complete release identity, and
 adds `release_tag`. It requires all six architecture targets and checks
 that every platform asset has a signature and uses a repository HTTPS URL before
 publishing a feed. Cryptographic signature verification happens in the native
 updater before installation.
 
-Beta checks fall back to the Stable feed on request failure; both channels also
-fall back to the legacy `/releases/latest/download/latest.json` endpoint.
-A valid feed with no eligible update ends the check: fallback is for failed
-requests, not for searching past a valid response. The producer therefore keeps
-Beta current with final releases. Missing feeds before initial publication can
-use the legacy endpoint, which only serves final releases.
+On request failure Dev checks fall back to Beta, then Stable. Beta checks fall
+back to Stable. All three channels can use the legacy
+`/releases/latest/download/latest.json` endpoint as their final fallback. It
+serves only final releases. A valid feed with no eligible update ends the check.
+For example, an MSI installation on Dev waits for an eligible beta or final
+release to appear on that feed.
 
 ## Testing the bundled CLI before beta
 
@@ -193,6 +200,21 @@ Production releases must still satisfy the macOS and Windows signing gates.
    before declaring the update path verified on that platform. A successful local
    native build does not prove an installed-version update on Windows or Linux.
 
-The workflow rejects a tag whose version does not match any of the three
+### Publishing a Dev build
+
+1. On a clean `dev` checkout that matches `origin/dev`, run
+   `npm run release:dev` to preview the tag and commit. The command fetches first
+   and selects the next `v<version>-dev.N` tag for the current package version.
+2. On the owner's explicit request, run `npm run release:dev -- --push` to
+   create the annotated tag and push only that tag. If `v<version>` is already
+   tagged, the version on `dev` must be raised first through the normal version
+   workflow.
+3. The same full release gate and signing workflow validate the Dev tag on
+   `origin/dev`, build all six updater targets, and publish a GitHub prerelease.
+   Windows x64 ships NSIS for Dev builds. The release body starts with a Dev
+   testing banner and downloads, followed by the pending notes in
+   `updates/upd_next.md`. A heading-only notes file is valid.
+
+The workflow rejects a tag whose version does not match the synchronized application
 version sources. Draft and prerelease GitHub releases are not used by the
 `/releases/latest/` updater endpoint.

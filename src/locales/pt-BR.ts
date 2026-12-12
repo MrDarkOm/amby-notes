@@ -891,9 +891,12 @@ export const ptBR = {
       channel: "Canal de atualização",
       channelStable: "Estável",
       channelBeta: "Beta",
+      channelDev: "Desenvolvimento",
       stableChannelHint: "Receber apenas versões estáveis finais",
       betaChannelHint:
         "Receber versões beta e as versões estáveis posteriores. Voltar para o canal estável não faz downgrade; aguarde uma versão final adequada.",
+      devChannelHint:
+        "Receba compilações inacabadas diretamente do desenvolvimento, além de versões beta e estáveis. Essas compilações podem apresentar falhas. Faça primeiro um backup do seu cofre. Voltar para outro canal não instala uma versão anterior.",
       currentVersion: "Versão atual",
       license: "Licença",
       licenses: "Licenças",

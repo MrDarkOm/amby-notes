@@ -885,9 +885,12 @@ export const ja = {
       channel: "アップデートチャンネル",
       channelStable: "安定版",
       channelBeta: "ベータ版",
+      channelDev: "開発版",
       stableChannelHint: "正式な安定版のみを受け取ります",
       betaChannelHint:
         "ベータ版と、その後の安定版を受け取ります。安定版に戻してもダウングレードは行われません。適切な正式版が出るまでお待ちください。",
+      devChannelHint:
+        "開発途中のビルドを、ベータ版や安定版とあわせて受け取ります。開発版は動作に問題が出ることがあります。先にボールトをバックアップしてください。チャンネルを戻しても古いバージョンには戻りません。",
       currentVersion: "現在のバージョン",
       license: "ライセンス",
       licenses: "ライセンス",

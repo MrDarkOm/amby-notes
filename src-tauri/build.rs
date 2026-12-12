@@ -5,11 +5,18 @@ fn main() {
             "v{}",
             std::env::var("CARGO_PKG_VERSION").expect("package version")
         );
-        let valid_beta = tag.strip_prefix(&format!("{base}-beta.")).is_some_and(|n| {
-            !n.is_empty() && !n.starts_with('0') && n.bytes().all(|b| b.is_ascii_digit())
-        });
+        let valid_preview = tag
+            .strip_prefix(&base)
+            .and_then(|suffix| {
+                suffix
+                    .strip_prefix("-beta.")
+                    .or_else(|| suffix.strip_prefix("-dev."))
+            })
+            .is_some_and(|n| {
+                !n.is_empty() && !n.starts_with('0') && n.bytes().all(|b| b.is_ascii_digit())
+            });
         assert!(
-            tag == base || valid_beta,
+            tag == base || valid_preview,
             "AMBY_RELEASE_TAG must match this application's version"
         );
         println!("cargo:rustc-env=AMBY_RELEASE_TAG={tag}");

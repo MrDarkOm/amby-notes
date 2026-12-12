@@ -1,5 +1,11 @@
-use super::{allowed_update, endpoints, installed_version, is_update_window, UpdateChannel};
+use super::{
+    allowed_update_for_bundle, endpoints, installed_version, is_update_window, UpdateChannel,
+};
 use semver::Version;
+
+fn allowed_update(current: &Version, remote: &Version, channel: UpdateChannel) -> bool {
+    allowed_update_for_bundle(current, remote, channel, None)
+}
 
 fn v(value: &str) -> Version {
     Version::parse(value).unwrap()
@@ -71,8 +77,12 @@ fn stable_channel_ignores_previews_and_waits_for_a_suitable_final_release() {
 }
 
 #[test]
-fn neither_channel_reinstalls_or_downgrades_or_accepts_unknown_preview_types() {
-    for channel in [UpdateChannel::Stable, UpdateChannel::Beta] {
+fn no_channel_reinstalls_or_downgrades_or_accepts_unknown_preview_types() {
+    for channel in [
+        UpdateChannel::Stable,
+        UpdateChannel::Beta,
+        UpdateChannel::Dev,
+    ] {
         for (current, remote) in [
             ("0.1.9-beta.2", "0.1.9-beta.2"),
             ("0.1.9-beta.10", "0.1.9-beta.2"),
@@ -120,4 +130,74 @@ fn only_main_and_settings_windows_can_request_an_installable_update() {
     for label in ["note-1", "native-contract", "settings-other", ""] {
         assert!(!is_update_window(label));
     }
+}
+
+#[test]
+fn dev_identity_accepts_large_numbers_and_rejects_malformed_tags() {
+    let tag = "v0.1.9-dev.18446744073709551616";
+    assert_eq!(installed_version("0.1.9", Some(tag)).unwrap(), v(&tag[1..]));
+    for tag in [
+        "v0.1.9-dev.0",
+        "v0.1.9-dev.02",
+        "v0.1.9-dev.2.other",
+        "v0.1.10-dev.2",
+    ] {
+        assert!(installed_version("0.1.9", Some(tag)).is_err(), "{tag}");
+    }
+}
+
+#[test]
+fn dev_channel_and_msi_policy() {
+    use tauri::utils::config::BundleType;
+
+    let current = v("0.1.9");
+    let dev = v("0.1.10-dev.1");
+    assert!(!allowed_update(&current, &dev, UpdateChannel::Stable));
+    assert!(!allowed_update(&current, &dev, UpdateChannel::Beta));
+    assert!(allowed_update(&current, &dev, UpdateChannel::Dev));
+    assert!(allowed_update(
+        &current,
+        &v("0.1.10-beta.5"),
+        UpdateChannel::Dev
+    ));
+    assert!(allowed_update(&dev, &v("0.1.10"), UpdateChannel::Dev));
+    assert!(!allowed_update(
+        &dev,
+        &v("0.1.10-beta.99"),
+        UpdateChannel::Dev
+    ));
+    assert!(!allowed_update_for_bundle(
+        &current,
+        &dev,
+        UpdateChannel::Dev,
+        Some(BundleType::Msi)
+    ));
+    assert!(allowed_update_for_bundle(
+        &current,
+        &dev,
+        UpdateChannel::Dev,
+        Some(BundleType::Nsis)
+    ));
+    assert!(allowed_update_for_bundle(
+        &dev,
+        &v("0.1.10"),
+        UpdateChannel::Dev,
+        Some(BundleType::Msi)
+    ));
+    assert!(allowed_update_for_bundle(
+        &current,
+        &v("0.1.10-beta.5"),
+        UpdateChannel::Dev,
+        Some(BundleType::Msi)
+    ));
+}
+
+#[test]
+fn dev_endpoint_has_the_beta_fallbacks() {
+    let dev = endpoints(UpdateChannel::Dev);
+    assert_eq!(
+        dev[0].as_str(),
+        "https://raw.githubusercontent.com/MrDarkOm/amby-notes/update-feed/dev.json"
+    );
+    assert_eq!(dev[1..], endpoints(UpdateChannel::Beta));
 }

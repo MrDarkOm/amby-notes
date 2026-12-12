@@ -16,6 +16,7 @@ const runtimePaths = new Set([
   "amby-story.json",
   "amby-workshop.json",
   "beta.json",
+  "dev.json",
   "dist/",
   "layout.json",
   "main.js",

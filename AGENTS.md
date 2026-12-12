@@ -57,8 +57,9 @@ and attachments. SQLite is rebuildable; durable sidecars and recovery data are n
 - Branches: `dev` (work, plus the development files in `scripts/dev-only-paths.txt`:
   agent instructions, maps, plans) → `beta` (to try out) → `main` (the product).
   Move work only with `npm run promote -- beta|main`, never by hand: it drops the
-  development files. Tag `vX.Y.Z-beta.N` only on `beta`, `vX.Y.Z` only on `main`;
-  never tag `dev`.
+  development files. Tag `vX.Y.Z-beta.N` only on `beta` and `vX.Y.Z` only on `main`.
+  The only tag allowed on `dev` is `vX.Y.Z-dev.N`, made with
+  `npm run release:dev -- --push` on the owner’s explicit request.
 
 ## Finish each batch
 

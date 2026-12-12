@@ -337,7 +337,7 @@ export interface EditorPrefs {
 /** К4: `archive` is «Переносить в архив»; the former value `vault` is read as `archive`. */
 export type DeleteModePref = "system" | "archive" | "permanent"
 export const DELETE_MODES: DeleteModePref[] = ["system", "archive", "permanent"]
-export type UpdateChannelPref = "stable" | "beta"
+export type UpdateChannelPref = "stable" | "beta" | "dev"
 
 export interface FilePrefs {
   /** Where deleting a file sends it. `permanent` always asks for confirmation. */
@@ -622,7 +622,7 @@ export function normalizeAppPreferences(
     },
     updates: {
       autoUpdate: typeof up.autoUpdate === "boolean" ? up.autoUpdate : true,
-      channel: oneOf<UpdateChannelPref>(up.channel, ["stable", "beta"], "stable"),
+      channel: oneOf<UpdateChannelPref>(up.channel, ["stable", "beta", "dev"], "stable"),
     },
     debug: {
       enabled: typeof dbg.enabled === "boolean" ? dbg.enabled : DEFAULT_DEBUG_PREFS.enabled,

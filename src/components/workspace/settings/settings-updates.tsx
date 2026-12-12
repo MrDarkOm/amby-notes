@@ -206,6 +206,12 @@ export function UpdateSettings() {
   )
   const busy = ["checking", "downloading", "installing", "restarting"].includes(state.phase)
 
+  const channelHints = {
+    stable: t("settings.updates.stableChannelHint"),
+    beta: t("settings.updates.betaChannelHint"),
+    dev: t("settings.updates.devChannelHint"),
+  } satisfies Record<UpdateChannelPref, string>
+
   return (
     <>
       <Row label={t("settings.updates.autoUpdate")} hint={t("settings.updates.autoUpdateHint")}>
@@ -214,14 +220,7 @@ export function UpdateSettings() {
           onCheckedChange={(autoUpdate) => setPrefs({ updates: { ...prefs.updates, autoUpdate } })}
         />
       </Row>
-      <Row
-        label={t("settings.updates.channel")}
-        hint={
-          channel === "stable"
-            ? t("settings.updates.stableChannelHint")
-            : t("settings.updates.betaChannelHint")
-        }
-      >
+      <Row label={t("settings.updates.channel")} hint={channelHints[channel]}>
         <AmbySelect
           aria-label={t("settings.updates.channel")}
           value={channel}
@@ -230,6 +229,7 @@ export function UpdateSettings() {
           options={[
             { value: "stable", label: t("settings.updates.channelStable") },
             { value: "beta", label: t("settings.updates.channelBeta") },
+            { value: "dev", label: t("settings.updates.channelDev") },
           ]}
         />
       </Row>

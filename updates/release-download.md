@@ -4,7 +4,7 @@
 | --- | --- |
 | macOS (Apple Silicon) | [ARM64 DMG](https://github.com/{{REPO}}/releases/download/{{TAG}}/Amby_{{VERSION}}_aarch64.dmg) |
 | macOS (Intel) | [Intel DMG](https://github.com/{{REPO}}/releases/download/{{TAG}}/Amby_{{VERSION}}_x64.dmg) |
-| Windows (x64) | [Setup](https://github.com/{{REPO}}/releases/download/{{TAG}}/Amby_{{VERSION}}_x64-setup.exe) · [MSI](https://github.com/{{REPO}}/releases/download/{{TAG}}/Amby_{{VERSION}}_x64_en-US.msi) |
+| Windows (x64) | [Setup](https://github.com/{{REPO}}/releases/download/{{TAG}}/Amby_{{VERSION}}_x64-setup.exe){{WINDOWS_X64_MSI}} |
 | Windows (ARM64) | [Setup](https://github.com/{{REPO}}/releases/download/{{TAG}}/Amby_{{VERSION}}_arm64-setup.exe) |
 | Linux (x86-64) | [AppImage](https://github.com/{{REPO}}/releases/download/{{TAG}}/Amby_{{VERSION}}_amd64.AppImage) |
 | Linux (ARM64) | [AppImage](https://github.com/{{REPO}}/releases/download/{{TAG}}/Amby_{{VERSION}}_aarch64.AppImage) |
@@ -21,6 +21,6 @@ Windows (PowerShell):
 irm https://github.com/{{REPO}}/releases/download/{{TAG}}/install.ps1 | iex
 ```
 
-Already using Amby with automatic updates on? It updates itself on the next launch; updates are signed.
+{{UPDATE_HINT}}
 
 ---

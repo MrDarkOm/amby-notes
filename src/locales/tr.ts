@@ -880,9 +880,12 @@ export const tr = {
       channel: "Güncelleme kanalı",
       channelStable: "Kararlı",
       channelBeta: "Beta",
+      channelDev: "Geliştirme",
       stableChannelHint: "Yalnızca son kararlı sürümleri al",
       betaChannelHint:
         "Beta sürümlerini ve sonraki kararlı sürümleri al. Kararlıya geri dönmek sürümü düşürmez; uygun bir kararlı sürümü bekleyin.",
+      devChannelHint:
+        "Beta ve kararlı sürümlerin yanı sıra henüz tamamlanmamış geliştirme derlemelerini alın. Bu derlemelerde sorun çıkabilir. Önce kasanızı yedekleyin. Önceki kanala dönmek eski bir sürümü yüklemez.",
       currentVersion: "Geçerli sürüm",
       license: "Lisans",
       licenses: "Lisanslar",

@@ -1,6 +1,7 @@
 # Amby — Next version
 
 - Settings → Appearance marks glass as Experimental.
+- Settings offers a Dev update channel for testing unfinished builds alongside beta and stable releases.
 
 ### Data safety
 

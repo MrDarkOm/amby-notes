@@ -899,9 +899,12 @@ export const es = {
       channel: "Canal de actualizaciones",
       channelStable: "Estable",
       channelBeta: "Beta",
+      channelDev: "Desarrollo",
       stableChannelHint: "Recibe solo versiones estables definitivas",
       betaChannelHint:
         "Recibe versiones beta y las versiones estables posteriores. Volver a estable no instala una versión anterior; espera a una versión definitiva adecuada.",
+      devChannelHint:
+        "Recibe compilaciones sin terminar directamente del equipo de desarrollo, además de versiones beta y estables. Pueden fallar. Haz primero una copia de seguridad de tu bóveda. Volver a otro canal no instala una versión anterior.",
       currentVersion: "Versión actual",
       license: "Licencia",
       licenses: "Licencias",

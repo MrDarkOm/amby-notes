@@ -14,8 +14,10 @@ disagree, the guidelines win.
 
 - **Commit and push** to `dev`: the owner's request to commit and push the accumulated changes.
 - **Promote** (`npm run promote -- beta` or `-- main`): a separate request.
-- **Tag** (`vX.Y.Z-beta.N` only on `beta`, `vX.Y.Z` only on `main`; never on `dev`) and
-  **GitHub Release**: a separate request each.
+- **Tag** and **GitHub Release**: a separate request each. Tag `vX.Y.Z-beta.N` only on `beta`
+  and `vX.Y.Z` only on `main`. The only tag allowed on `dev` is `vX.Y.Z-dev.N`, made with
+  `npm run release:dev -- --push` on the owner’s explicit request. Preview it with
+  `npm run release:dev`.
 - Never propose a version bump on your own.
 
 ## Commit and push the accumulated changes

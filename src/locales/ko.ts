@@ -869,9 +869,12 @@ export const ko = {
       channel: "업데이트 채널",
       channelStable: "안정",
       channelBeta: "베타",
+      channelDev: "개발 버전",
       stableChannelHint: "정식 안정 버전만 받습니다",
       betaChannelHint:
         "베타 버전과 이후의 안정 버전을 받습니다. 안정 채널로 다시 바꿔도 다운그레이드되지 않으며, 적합한 정식 버전이 나올 때까지 기다려야 합니다.",
+      devChannelHint:
+        "베타 및 안정 버전과 함께 개발 중인 빌드를 받습니다. 개발 빌드는 오작동할 수 있으니 먼저 보관함을 백업하세요. 이전 채널로 돌아가도 이전 버전이 설치되지는 않습니다.",
       currentVersion: "현재 버전",
       license: "라이선스",
       licenses: "라이선스",

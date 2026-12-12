@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import i18n from "@/lib/i18n"
 import { chooseOption, selectedText } from "@/lib/test-utils/amby-select"
+import type { UpdateChannelPref } from "../app-config"
 import { UpdateSettings } from "./settings-updates"
 
 const settings = vi.hoisted(() => ({
-  updates: { autoUpdate: true, channel: "stable" as "stable" | "beta" },
+  updates: { autoUpdate: true, channel: "stable" as UpdateChannelPref },
   setPrefs: vi.fn(),
 }))
 
@@ -85,6 +86,19 @@ describe("update channel preference", () => {
       }),
     )
     expect(settings.updates).toEqual({ autoUpdate: true, channel: "beta" })
+  })
+
+  it("shows the Dev warning, persists the choice, and checks the Dev channel", async () => {
+    await i18n.changeLanguage("en")
+    render(<UpdateSettings />)
+    await chooseOption("Update channel", "Dev")
+
+    expect(selectedText("Update channel")).toBe("Dev")
+    expect(screen.getByText(/back up your vault first/i)).toBeTruthy()
+    expect(screen.getByText(/switching back does not downgrade/i)).toBeTruthy()
+    await waitFor(() => expect(settings.updates).toEqual({ autoUpdate: true, channel: "dev" }))
+    fireEvent.click(screen.getByRole("button", { name: "Check now" }))
+    expect(updater.check).toHaveBeenLastCalledWith("dev")
   })
 
   it("preserves the selected channel when automatic updates are toggled", async () => {

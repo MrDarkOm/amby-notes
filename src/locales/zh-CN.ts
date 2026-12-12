@@ -834,8 +834,11 @@ export const zhCN = {
       channel: "更新通道",
       channelStable: "稳定版",
       channelBeta: "测试版",
+      channelDev: "开发版",
       stableChannelHint: "仅接收正式的稳定版本",
       betaChannelHint: "接收测试版本和之后的稳定版本。切回稳定版不会降级；请等待合适的正式版本。",
+      devChannelHint:
+        "接收尚未完成的开发构建，以及测试版和稳定版。开发构建可能出现故障，请先备份你的库。切回其他渠道不会降级。",
       currentVersion: "当前版本",
       license: "许可证",
       licenses: "许可证",

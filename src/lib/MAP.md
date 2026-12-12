@@ -32,4 +32,4 @@ Boundary tests live here: localization, themes, motion, Tauri permissions/build
 config, vault scoping and bindings. For broad architecture changes use them in
 addition to the tests beside the changed owner. Never expose credentials or note
 contents in diagnostics. Updater changes require native packaging verification;
-see [update-system.md](../../docs/update-system.md).
+see [update-system.md](../../docs/update-system.md) for Stable, Beta, and Dev channel policy.

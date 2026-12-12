@@ -901,9 +901,12 @@ export const de = {
       channel: "Update-Kanal",
       channelStable: "Stabil",
       channelBeta: "Beta",
+      channelDev: "Entwicklung",
       stableChannelHint: "Nur endgültige, stabile Versionen erhalten",
       betaChannelHint:
         "Beta-Versionen und spätere stabile Versionen erhalten. Beim Zurückwechseln auf „Stabil“ wird kein Downgrade durchgeführt; warten Sie auf eine passende endgültige Version.",
+      devChannelHint:
+        "Erhalte unfertige Builds direkt aus der Entwicklung sowie Beta- und stabile Versionen. Diese Builds können fehlerhaft sein. Sichere zuerst deinen Vault. Ein Kanalwechsel installiert keine ältere Version.",
       currentVersion: "Aktuelle Version",
       license: "Lizenz",
       licenses: "Lizenzen",

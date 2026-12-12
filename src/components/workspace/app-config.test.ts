@@ -433,12 +433,10 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     })
   })
 
-  it("preserves a valid beta update channel", () => {
-    expect(
-      normalizeAppPreferences({ updates: { autoUpdate: false, channel: "beta" } }).updates,
-    ).toEqual({
+  it.each(["beta", "dev"])("preserves a valid %s update channel", (channel) => {
+    expect(normalizeAppPreferences({ updates: { autoUpdate: false, channel } }).updates).toEqual({
       autoUpdate: false,
-      channel: "beta",
+      channel,
     })
   })
 

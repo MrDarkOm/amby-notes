@@ -874,9 +874,12 @@ export const en = {
       channel: "Update channel",
       channelStable: "Stable",
       channelBeta: "Beta",
+      channelDev: "Dev",
       stableChannelHint: "Receive final stable releases only",
       betaChannelHint:
         "Receive beta releases and later stable releases. Switching back to stable does not downgrade; wait for a suitable final release.",
+      devChannelHint:
+        "Receive unfinished builds straight from development, plus beta and stable versions. They can break: back up your vault first. Switching back does not downgrade.",
       currentVersion: "Current version",
       license: "License",
       licenses: "Licenses",
