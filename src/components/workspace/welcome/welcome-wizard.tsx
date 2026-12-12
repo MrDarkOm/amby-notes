@@ -51,9 +51,10 @@ function themeFor(family: FamilyId, mode: ThemeModePreference): string {
   return def.variants[mode] ?? def.variants.dark ?? "dark"
 }
 
-const choiceClass = (selected: boolean) =>
+const choiceClass = (selected: boolean, centered = false) =>
   cn(
-    "h-auto min-w-0 shrink rounded-xl border px-4 py-3 text-left whitespace-normal focus-visible:ring-2 focus-visible:ring-focus",
+    "h-auto min-w-0 shrink rounded-xl border px-4 py-3 whitespace-normal focus-visible:ring-2 focus-visible:ring-focus",
+    centered ? "text-center" : "text-left",
     selected
       ? "border-accent bg-accent/5 font-medium text-fg ring-1 ring-accent"
       : "border-line bg-surface-raised font-normal text-fg hover:bg-surface-hover/40",
@@ -183,7 +184,7 @@ export function WelcomeWizard() {
                       role="radio"
                       aria-checked={family === item.id}
                       onClick={() => void setPrefs({ theme: themeFor(item.id, mode) })}
-                      className={choiceClass(family === item.id)}
+                      className={choiceClass(family === item.id, true)}
                     >
                       {t(FAMILY_LABEL_KEYS[item.id])}
                     </Button>
@@ -204,7 +205,7 @@ export function WelcomeWizard() {
                       role="radio"
                       aria-checked={mode === item}
                       onClick={() => void setPrefs({ theme: themeFor(family, item) })}
-                      className={choiceClass(mode === item)}
+                      className={choiceClass(mode === item, true)}
                     >
                       {t(`welcome.appearance.${item}`)}
                     </Button>
