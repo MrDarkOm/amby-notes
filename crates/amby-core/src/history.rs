@@ -1158,8 +1158,24 @@ pub fn delete_snapshot(vault: &Path, id: &str) -> Result<(), String> {
 pub fn prepare_snapshot_restore(vault: &Path, id: &str) -> Result<PreparedSnapshotRestore, String> {
     id.parse::<Ulid>()
         .map_err(|_| "Invalid snapshot identifier".to_string())?;
-    let root = history_root(vault);
     let (_lock, manifest) = open_history(vault)?;
+    prepare_snapshot_restore_from_manifest(vault, id, manifest)
+}
+
+pub(crate) fn prepare_snapshot_restore_read_only(
+    vault: &Path,
+    id: &str,
+) -> Result<PreparedSnapshotRestore, String> {
+    id.parse::<Ulid>()
+        .map_err(|_| "Invalid snapshot identifier".to_string())?;
+    prepare_snapshot_restore_from_manifest(vault, id, manifest_read_only(vault)?)
+}
+
+fn prepare_snapshot_restore_from_manifest(
+    vault: &Path,
+    id: &str,
+    manifest: HistoryManifest,
+) -> Result<PreparedSnapshotRestore, String> {
     let metadata = manifest
         .snapshots
         .into_iter()
@@ -1169,7 +1185,9 @@ pub fn prepare_snapshot_restore(vault: &Path, id: &str) -> Result<PreparedSnapsh
         return Err("Invalid snapshot metadata".to_string());
     }
     let source = crate::paths::confine_rel(vault, &metadata.source_path)?;
-    let bytes = fs::read(snapshot_data_path(&root, id)).map_err(|error| error.to_string())?;
+    let file = format!(".amby/{HISTORY_DIR}/{id}.snapshot");
+    let path = crate::paths::confine_rel_no_symlinks(vault, &file)?;
+    let bytes = fs::read(path).map_err(|error| error.to_string())?;
     validate_snapshot_bytes(&metadata, &bytes)?;
     Ok(PreparedSnapshotRestore {
         path: source,

@@ -92,7 +92,12 @@ pub fn restore_for_note(
 /// Put a version back as the note's text. `scope` is the canonical write folder.
 pub fn restore(root: &Path, scope: &Path, id: &str, dry_run: bool) -> Result<Value, &'static str> {
     validate_id(id)?;
-    let prepared = history::prepare_snapshot_restore(root, id).map_err(|_| "notFound")?;
+    let prepared = if dry_run {
+        history::prepare_snapshot_restore_read_only(root, id)
+    } else {
+        history::prepare_snapshot_restore(root, id)
+    }
+    .map_err(|_| "notFound")?;
     restore_prepared(root, scope, id, dry_run, prepared)
 }
 
