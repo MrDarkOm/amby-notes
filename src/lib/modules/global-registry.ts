@@ -18,6 +18,22 @@ import {
   type InstalledModule,
 } from "./types"
 
+const KNOWN_ENTRY_FIELDS = new Set([
+  "id",
+  "version",
+  "activeVersion",
+  "signatureStatus",
+  "source",
+  "trust",
+  "name",
+  "author",
+  "description",
+  "authorUrl",
+  "installedAt",
+  "lastUsedAt",
+  "needsDownload",
+])
+
 const BUILTIN_MODULES: InstalledModule[] = BUILTIN_MODULE_IDS.map((id) => ({
   id,
   version: "1.0.0",
@@ -69,15 +85,10 @@ async function readGlobalModulesRegistry(): Promise<GlobalModulesRegistry> {
       if (mod && typeof mod === "object") {
         const canonicalId = toCanonicalModuleId(id)
         const rawSource = typeof mod.source === "string" ? mod.source : ""
-        const source: InstalledModule["source"] =
-          rawSource === "builtin" ||
-          rawSource === "catalog" ||
-          rawSource === "sideload" ||
-          rawSource === "zip" ||
-          rawSource === "amby-pkg" ||
-          rawSource.startsWith("github:")
-            ? (rawSource as InstalledModule["source"])
-            : "builtin"
+        // A missing source is a legacy bundled entry. A source this build does not know comes
+        // from another build: keep it verbatim instead of turning the plugin into a bundled one.
+        const source: InstalledModule["source"] = (rawSource ||
+          "builtin") as InstalledModule["source"]
         const trust: InstalledModule["trust"] =
           mod.trust === "official" || mod.trust === "community" ? mod.trust : undefined
         const isPlugin = Boolean(findModule(canonicalId)?.plugin) || trust === "community"
@@ -87,7 +98,11 @@ async function readGlobalModulesRegistry(): Promise<GlobalModulesRegistry> {
         if (needsDownload && !rawNeedsDownload) {
           migratedPluginNeedsDownload = true
         }
+        const unknownFields = Object.fromEntries(
+          Object.entries(mod).filter(([key]) => !KNOWN_ENTRY_FIELDS.has(key)),
+        )
         installed[canonicalId] = {
+          ...unknownFields,
           id: canonicalId,
           version: typeof mod.version === "string" ? mod.version : "1.0.0",
           activeVersion: typeof mod.activeVersion === "string" ? mod.activeVersion : "1.0.0",
@@ -168,7 +183,8 @@ export function updateGlobalModulesRegistry<T>(
 
 function writeGlobalModulesRegistry(registry: GlobalModulesRegistry): Promise<void> {
   return saveGlobalJSON(MODULES_REGISTRY_FILE, {
-    schemaVersion: MODULES_REGISTRY_VERSION,
+    // A file written by a newer build keeps its version.
+    schemaVersion: Math.max(registry.schemaVersion ?? 0, MODULES_REGISTRY_VERSION),
     installed: registry.installed,
     uninstalled: registry.uninstalled ?? [],
   })
