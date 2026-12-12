@@ -3260,6 +3260,7 @@ export const zhCN = {
   },
   blockPanel: {
     noSettings: "此块没有可用设置",
+    handleLabel: "块菜单",
     bgCallout: "提示框背景",
     textColor: "文字颜色",
     headingLevel: "标题级别",

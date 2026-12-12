@@ -3457,6 +3457,7 @@ export const pl = {
   },
   blockPanel: {
     noSettings: "Brak ustawień dla tego bloku",
+    handleLabel: "Menu bloku",
     bgCallout: "Tło wyróżnienia",
     textColor: "Kolor tekstu",
     headingLevel: "Poziom nagłówka",

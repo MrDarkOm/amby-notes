@@ -3496,6 +3496,7 @@ export const fr = {
   },
   blockPanel: {
     noSettings: "Aucun réglage pour ce bloc",
+    handleLabel: "Menu du bloc",
     bgCallout: "Arrière-plan de l'encadré",
     textColor: "Couleur du texte",
     headingLevel: "Niveau de titre",

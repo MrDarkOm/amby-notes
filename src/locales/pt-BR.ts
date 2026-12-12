@@ -3460,6 +3460,7 @@ export const ptBR = {
   },
   blockPanel: {
     noSettings: "Este bloco não tem configurações",
+    handleLabel: "Menu do bloco",
     bgCallout: "Fundo do destaque",
     textColor: "Cor do texto",
     headingLevel: "Nível do título",

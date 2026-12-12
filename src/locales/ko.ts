@@ -3380,6 +3380,7 @@ export const ko = {
   },
   blockPanel: {
     noSettings: "이 블록에는 설정이 없습니다",
+    handleLabel: "블록 메뉴",
     bgCallout: "콜아웃 배경",
     textColor: "글자 색",
     headingLevel: "제목 수준",

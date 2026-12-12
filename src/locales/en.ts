@@ -3380,6 +3380,7 @@ export const en = {
   },
   blockPanel: {
     noSettings: "No settings for this block",
+    handleLabel: "Block menu",
     bgCallout: "Callout background",
     textColor: "Text color",
     headingLevel: "Heading level",

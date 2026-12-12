@@ -3419,6 +3419,7 @@ export const ja = {
   },
   blockPanel: {
     noSettings: "このブロックに設定はありません",
+    handleLabel: "ブロックメニュー",
     bgCallout: "コールアウトの背景",
     textColor: "文字色",
     headingLevel: "見出しレベル",

@@ -3446,6 +3446,7 @@ export const uk = {
   },
   blockPanel: {
     noSettings: "Для цього блока немає параметрів",
+    handleLabel: "Меню блоку",
     bgCallout: "Тло виноски",
     textColor: "Колір тексту",
     headingLevel: "Рівень заголовка",

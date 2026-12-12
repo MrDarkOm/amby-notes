@@ -3477,6 +3477,7 @@ export const es = {
   },
   blockPanel: {
     noSettings: "Este bloque no tiene ajustes",
+    handleLabel: "Menú del bloque",
     bgCallout: "Fondo del aviso",
     textColor: "Color del texto",
     headingLevel: "Nivel de encabezado",

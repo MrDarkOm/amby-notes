@@ -3472,6 +3472,7 @@ export const it = {
   },
   blockPanel: {
     noSettings: "Nessuna impostazione per questo blocco",
+    handleLabel: "Menu del blocco",
     bgCallout: "Sfondo del callout",
     textColor: "Colore del testo",
     headingLevel: "Livello del titolo",

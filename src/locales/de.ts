@@ -3502,6 +3502,7 @@ export const de = {
   },
   blockPanel: {
     noSettings: "Keine Einstellungen für diesen Block",
+    handleLabel: "Blockmenü",
     bgCallout: "Hintergrund des Hinweisblocks",
     textColor: "Textfarbe",
     headingLevel: "Überschriftenebene",

@@ -3419,6 +3419,7 @@ export const ru = {
   },
   blockPanel: {
     noSettings: "Нет настроек для этого блока",
+    handleLabel: "Меню блока",
     bgCallout: "Фон callout",
     textColor: "Цвет текста",
     headingLevel: "Уровень заголовка",

@@ -3405,6 +3405,7 @@ export const tr = {
   },
   blockPanel: {
     noSettings: "Bu blok için ayar yok",
+    handleLabel: "Blok menüsü",
     bgCallout: "Bilgi kutusu arka planı",
     textColor: "Metin rengi",
     headingLevel: "Başlık düzeyi",
