@@ -87,6 +87,7 @@ dependencies = [
  "chrono",
  "libc",
  "objc2-foundation",
+ "pulldown-cmark",
  "rusqlite",
  "serde",
  "serde_json",
