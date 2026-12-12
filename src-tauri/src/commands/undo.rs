@@ -199,15 +199,19 @@ fn undo_paths(
             extra_renames,
             rewritten,
         } => {
-            let original = confined(vault, original_path)?;
-            let primary = confined(vault, primary_path)?;
+            confined(vault, original_path)?;
+            confined(vault, primary_path)?;
             for extra in extra_renames {
                 confined(vault, &extra.old_path)?;
                 confined(vault, &extra.new_path)?;
             }
             (
                 primary_path,
-                core_undo::rename_old_root(vault, &original, &primary),
+                core_undo::rename_old_root(
+                    vault,
+                    Path::new(original_path),
+                    Path::new(primary_path),
+                ),
                 path_changes,
                 extra_renames.as_slice(),
                 rewritten,
@@ -237,7 +241,11 @@ fn undo_paths(
             return Err(core_undo::unavailable("Not a path operation"));
         }
     };
-    core_undo::check_location(vault, primary_path, &old_root, changes)?;
+    let renamed_from = match record {
+        UndoRecord::Rename { original_path, .. } => Some(Path::new(original_path)),
+        _ => None,
+    };
+    core_undo::check_location(vault, primary_path, &old_root, changes, renamed_from)?;
     if let UndoRecord::Move { target_path, .. } = record {
         core_undo::check_move_target(Path::new(target_path), &old_root, changes)?;
     }

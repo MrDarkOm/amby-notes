@@ -27,7 +27,7 @@ pub use notes::{
     ensure_bundle_path, prepare_create_note_impl, preview_ensure_bundle_path, resolve_item_root,
     CreateNotePlan,
 };
-pub(crate) use path_ops::ensure_rename_target_available;
+pub(crate) use path_ops::{ensure_rename_target_available, same_filesystem_entry};
 pub use path_ops::{file_stem, path_string, validate_item_name};
 pub use planning::{preview_move_item, preview_rename_item};
 pub(crate) use rollback::converted_move_target;

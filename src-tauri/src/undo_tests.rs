@@ -552,3 +552,60 @@ fn move_undo_refuses_to_collapse_a_bundle_with_an_added_file() {
     assert_eq!(vault.read("Linker.md"), links);
     assert_eq!(result, Err(StorageErrorCode::UndoItemMoved));
 }
+
+#[test]
+fn undo_restores_the_original_spelling_after_a_case_only_rename() {
+    let vault = Vault::new("rename-case");
+    let plain = note(&id(), "plain\n");
+    let grouped = note(&id(), "grouped\n");
+    vault.write("Plan.md", &plain);
+    vault.write("Group/Group.md", &grouped);
+    vault.write("Group/Group.canvas", b"canvas");
+    let context = activate(&vault);
+
+    let renamed = rename(&context, &vault, "Plan.md", "plan");
+    undo(&context, record_of(&renamed)).unwrap();
+
+    let renamed = rename(&context, &vault, "Group/Group.md", "group");
+    undo(&context, record_of(&renamed)).unwrap();
+
+    let names = |relative: &str| {
+        fs::read_dir(vault.path(relative))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+    };
+    assert!(names(".").iter().any(|name| name == "Plan.md"));
+    assert!(names(".").iter().any(|name| name == "Group"));
+    assert!(!names(".")
+        .iter()
+        .any(|name| name == "plan.md" || name == "group"));
+    assert!(names("Group").iter().any(|name| name == "Group.md"));
+    assert!(names("Group").iter().any(|name| name == "Group.canvas"));
+    assert_eq!(vault.read("Plan.md"), plain);
+    assert_eq!(vault.read("Group/Group.md"), grouped);
+    assert_eq!(vault.read("Group/Group.canvas"), b"canvas");
+}
+
+#[test]
+fn undo_refuses_a_distinct_entry_at_the_old_spelling() {
+    let vault = Vault::new("rename-case-collision");
+    vault.write("Plan.md", &note(&id(), "original\n"));
+    // On an insensitive filesystem use a distinct name so both hard links exist.
+    let new_name = if vault.path("plan.md").exists() {
+        "different"
+    } else {
+        "plan"
+    };
+    let context = activate(&vault);
+    let renamed = rename(&context, &vault, "Plan.md", new_name);
+    let new_path = vault.path(&format!("{new_name}.md"));
+    fs::hard_link(&new_path, vault.path("Plan.md")).unwrap();
+
+    assert_eq!(
+        undo(&context, record_of(&renamed)),
+        Err(StorageErrorCode::UndoItemMoved)
+    );
+    assert!(new_path.exists());
+    assert!(vault.path("Plan.md").exists());
+}
