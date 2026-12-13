@@ -152,3 +152,45 @@ test("switching a module updates the dock and survives reopening the workspace",
   await expect(dailySwitch).toHaveAttribute("aria-checked", "false")
   await expect(dailyButton).toHaveCount(0)
 })
+
+for (const density of ["comfortable", "compact"] as const) {
+  test(`the open dock tile stays inside its strip and the panel divider (${density})`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (prefs) => localStorage.setItem("amby:g:settings.json", JSON.stringify({ prefs })),
+      { density, language: "ru" },
+    )
+    await seedVault(page, { Note: "Text\n" })
+    await expect(page.locator("[data-dock-tab]").first()).toBeVisible()
+    const rects = await page.evaluate(() =>
+      (["left", "right"] as const).map((side) => {
+        const rect = (selector: string) => {
+          const box = document.querySelector(selector)?.getBoundingClientRect()
+          return box ? { left: box.left, right: box.right } : null
+        }
+        return {
+          side,
+          tile: rect(`[data-dock-tab="${side}"]`),
+          strip: rect(`[data-dock-strip="${side}"]`),
+          host: rect(`.amby-panel-shell[data-panel-side="${side}"] > .amby-panel-host`),
+        }
+      }),
+    )
+    for (const { side, tile, strip, host } of rects) {
+      expect(tile && strip && host, `${side} tile, strip and panel are found`).toBeTruthy()
+      if (!tile || !strip || !host) continue
+      // The tile never leaves its strip and never reaches over the panel's edge.
+      expect(tile.left, `${side} tile left`).toBeGreaterThanOrEqual(strip.left - 0.5)
+      expect(tile.right, `${side} tile right`).toBeLessThanOrEqual(strip.right + 0.5)
+      if (side === "left")
+        expect(tile.right, "left tile vs panel").toBeLessThanOrEqual(host.left + 0.5)
+      else expect(tile.left, "right tile vs panel").toBeGreaterThanOrEqual(host.right - 0.5)
+    }
+    // Comfortable spacing is pinned so the compact fix cannot move it.
+    if (density === "comfortable") {
+      const left = rects[0]
+      expect(Math.round(left.tile!.left - left.strip!.left)).toBe(4)
+    }
+  })
+}

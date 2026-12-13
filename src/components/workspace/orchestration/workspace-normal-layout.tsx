@@ -1,7 +1,6 @@
 import type { ActiveTabDragState, ActivePaneHoverTarget } from "../pane-dnd"
 import type { ActivityButton, PanelId, Side, PanelRenderProps } from "../panel-registry"
 import type { LayoutLeafItem, LayoutSplitDivider } from "../split-tree"
-import type { ModuleContext } from "../modules"
 import type { PanelScope } from "../app-config"
 import type { RefreshSync } from "../sync/use-refresh-sync"
 import { type SplitPaneOptions, useTabsStore } from "../use-tabs-store"
@@ -101,14 +100,6 @@ interface WorkspaceNormalLayoutProps {
   handleRenameVault: (id: string, name: string) => void
   handleDeleteVault: (id: string) => Promise<void>
   handleMoveVault: (id: string) => Promise<void>
-  activeModules: string[]
-  setModuleEnabled: (
-    id: string,
-    enabled: boolean,
-    ctx: ModuleContext,
-    rememberInPreset?: boolean,
-  ) => Promise<boolean>
-  adoptPreset: (id: string) => Promise<void>
   savePresetAs: (label: string) => void
 }
 
@@ -164,9 +155,6 @@ export function WorkspaceNormalLayout({
   handleRenameVault,
   handleDeleteVault,
   handleMoveVault,
-  activeModules,
-  setModuleEnabled,
-  adoptPreset,
   savePresetAs,
 }: WorkspaceNormalLayoutProps) {
   // One progress per side, for the pinned panel, its overlay and the header alike.
@@ -525,9 +513,6 @@ export function WorkspaceNormalLayout({
         handleRenameVault={handleRenameVault}
         handleDeleteVault={handleDeleteVault}
         handleMoveVault={handleMoveVault}
-        activeModules={activeModules}
-        setModuleEnabled={setModuleEnabled}
-        adoptPreset={adoptPreset}
         currentHelpContext={currentHelpContext}
         savePresetAs={savePresetAs}
       />

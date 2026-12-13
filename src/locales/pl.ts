@@ -398,6 +398,7 @@ export const pl = {
       save: "Zapisz",
       back: "Wstecz w historii notatek",
       forward: "Dalej w historii notatek",
+      reopenClosedTab: "Przywróć zamkniętą kartę",
     },
     plugins: {
       store: "Przeglądaj",
@@ -607,6 +608,7 @@ export const pl = {
       },
     },
     appearance: {
+      experimental: "Eksperymentalne",
       theme: "Motyw",
       themeStandard: "Standardowy",
       themeMode: "Tryb motywu",
@@ -887,9 +889,12 @@ export const pl = {
       channel: "Kanał aktualizacji",
       channelStable: "Stabilny",
       channelBeta: "Beta",
+      channelDev: "Rozwojowy",
       stableChannelHint: "Otrzymuj tylko finalne wersje stabilne",
       betaChannelHint:
         "Otrzymuj wersje beta i późniejsze wersje stabilne. Powrót do kanału stabilnego nie obniża wersji; poczekaj na odpowiednie wydanie finalne.",
+      devChannelHint:
+        "Otrzymuj niedokończone kompilacje prosto z prac rozwojowych oraz wersje beta i stabilne. Kompilacje rozwojowe mogą działać nieprawidłowo. Najpierw wykonaj kopię zapasową sejfu. Powrót do innego kanału nie instaluje starszej wersji.",
       currentVersion: "Bieżąca wersja",
       license: "Licencja",
       licenses: "Licencje",
@@ -3456,6 +3461,7 @@ export const pl = {
   },
   blockPanel: {
     noSettings: "Brak ustawień dla tego bloku",
+    handleLabel: "Menu bloku",
     bgCallout: "Tło wyróżnienia",
     textColor: "Kolor tekstu",
     headingLevel: "Poziom nagłówka",

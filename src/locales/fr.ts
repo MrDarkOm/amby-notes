@@ -406,6 +406,7 @@ export const fr = {
       save: "Enregistrer",
       back: "Précédent dans l’historique des notes",
       forward: "Suivant dans l’historique des notes",
+      reopenClosedTab: "Rouvrir l’onglet fermé",
     },
     plugins: {
       store: "Parcourir",
@@ -619,6 +620,7 @@ export const fr = {
       },
     },
     appearance: {
+      experimental: "Expérimental",
       theme: "Thème",
       themeStandard: "Standard",
       themeMode: "Mode du thème",
@@ -901,9 +903,12 @@ export const fr = {
       channel: "Canal de mise à jour",
       channelStable: "Stable",
       channelBeta: "Bêta",
+      channelDev: "Développement",
       stableChannelHint: "Ne recevoir que les versions stables finales",
       betaChannelHint:
         "Recevoir les versions bêta, puis les versions stables suivantes. Revenir au canal stable ne rétrograde pas ; attendez une version finale adaptée.",
+      devChannelHint:
+        "Recevez les versions en cours de développement, ainsi que les bêtas et les versions stables. Les versions de développement peuvent présenter des bugs. Sauvegardez d’abord votre coffre. Revenir à un autre canal n’installe pas de version antérieure.",
       currentVersion: "Version actuelle",
       license: "Licence",
       licenses: "Licences",
@@ -3495,6 +3500,7 @@ export const fr = {
   },
   blockPanel: {
     noSettings: "Aucun réglage pour ce bloc",
+    handleLabel: "Menu du bloc",
     bgCallout: "Arrière-plan de l'encadré",
     textColor: "Couleur du texte",
     headingLevel: "Niveau de titre",

@@ -317,6 +317,18 @@ html[data-density="compact"] .amby-dock-strip {
   border-radius: 0 var(--amby-dock-strip-radius) var(--amby-dock-strip-radius) 0;
 }
 
+/* Compact: the dock is exactly one button wide, so there is no room for the strip's side inset. The
+   tile stays inside the strip and ends at the panel divider. */
+html[data-density="compact"] .amby-dock-strip[data-dock-strip="left"][data-dock-strip-joined] {
+  margin-left: 0;
+  padding-left: 0;
+}
+
+html[data-density="compact"] .amby-dock-strip[data-dock-strip="right"][data-dock-strip-joined] {
+  margin-right: 0;
+  padding-right: 0;
+}
+
 .amby-dock-strip[data-dock-strip-joined]::after {
   position: absolute;
   top: 100%;

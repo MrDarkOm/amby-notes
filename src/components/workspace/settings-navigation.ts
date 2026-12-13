@@ -1,4 +1,4 @@
-import { findModule, MODULE_REGISTRY } from "./modules"
+import { findModule } from "./modules"
 
 export const SETTINGS_SECTION_IDS = [
   "general",
@@ -24,10 +24,6 @@ export interface SettingsNavigationTarget {
 
 export function isSettingsSectionId(value: string | null): value is SettingsSectionId {
   return SETTINGS_SECTION_IDS.some((section) => section === value)
-}
-
-export function isSettingsModuleId(value: string | null): value is string {
-  return MODULE_REGISTRY.some((module) => module.id === value)
 }
 
 /** Maps an activity-bar control to the part of Settings responsible for it. */
@@ -57,3 +53,9 @@ export function settingsLabelKeyForActivityButton(buttonId: string): string {
   const { moduleId } = settingsTargetForActivityButton(buttonId)
   return (moduleId && MODULE_SETTINGS_LABEL_KEYS[moduleId]) ?? "activityBar.generalSettings"
 }
+
+export type ChangeModuleEnabled = (
+  id: string,
+  enabled: boolean,
+  rememberInPreset?: boolean,
+) => void | boolean | Promise<void | boolean>

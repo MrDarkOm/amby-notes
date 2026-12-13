@@ -362,7 +362,15 @@ fn nobody_clears_a_status_through_a_value_batch() {
     let before = fs::read(&path).unwrap();
     // Creating a row wrote the default once.
     assert!(String::from_utf8_lossy(&before).contains("Status"));
-    for value_json in [None, Some(r#"{"type":"status","optionId":""}"#.to_string())] {
+    use crate::database::failure::FailureReason;
+    for (value_json, expected) in [
+        (None, Some(FailureReason::StatusRequired)),
+        (
+            Some(r#"{"type":"status","optionId":""}"#.to_string()),
+            Some(FailureReason::StatusRequired),
+        ),
+        (Some(r#"{"type":"text","value":""}"#.to_string()), None),
+    ] {
         let error = apply_value_batch(
             &f.vault,
             &f.watcher,
@@ -380,10 +388,12 @@ fn nobody_clears_a_status_through_a_value_batch() {
             None,
         )
         .unwrap_err();
-        assert_eq!(
-            crate::database::failure::classify(&error.to_string()),
-            crate::database::failure::FailureReason::StatusRequired
-        );
+        if let Some(expected) = expected {
+            assert_eq!(
+                crate::database::failure::classify(&error.to_string()),
+                expected
+            );
+        }
         assert_eq!(fs::read(&path).unwrap(), before, "nothing was written");
     }
 }

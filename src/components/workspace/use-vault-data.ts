@@ -23,10 +23,13 @@ import { confirmations } from "@/lib/confirmations"
 import { useAppNoticesStore } from "./notices/use-app-notices-store"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { answerFlushRequests } from "@/lib/flush-all-windows"
-import { applySessionRemap, reconcileTreeBackedTabTitles } from "./workspace-mutations"
+import {
+  applySessionRemap,
+  collectRestorableTabFileIds,
+  reconcileTreeBackedTabTitles,
+} from "./workspace-mutations"
 import {
   flattenFileItems,
-  flattenTree,
   findTreeItem,
   applyIconOverrides,
   newTabKey,
@@ -73,9 +76,9 @@ import {
   ownsWorkspacePersistence,
   ownsVaultWatcher,
   planVaultStartup,
+  VAULT_ACTIVATED_EVENT,
   type VaultActivatedPayload,
 } from "./windows/vault-window-lifecycle"
-import { VAULT_ACTIVATED_EVENT } from "./windows/settings-window-vault"
 import { findArchivedCopy, isArchivePath } from "./sync/restore-archived-note"
 import {
   filterLocalTreeWatcherChanges,
@@ -370,8 +373,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       const tree = loaded.tree
       const pathToId = loaded.sync.pathToId ?? {}
       const sessionTree = projectBundleFolders(tree)
-      const allIds = flattenTree(sessionTree)
-      for (const fileId of flattenTree(tree)) allIds.add(fileId)
+      const allIds = collectRestorableTabFileIds(tree, sessionTree)
 
       // Activation succeeded. Only now detach the old generation and clear
       // process-local data that must never cross vault boundaries.
@@ -532,8 +534,8 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     return () => document.removeEventListener("visibilitychange", onVisibilityChange)
   }, [])
 
-  // Another window (updates or Start over in the settings window) asks every editing window to
-  // save before the program is replaced or reset (SAVE-04). Updates accept recovery drafts (`safe`),
+  // Updates and Start over from the main window ask every editing window to save (SAVE-04).
+  // Updates accept recovery drafts (`safe`),
   // while Start over requires every edit to reach disk (`flushToDisk`) and re-verifies cleanliness
   // (`isClean`) while Rust holds `mutation_gate`.
   React.useEffect(() => {
@@ -934,6 +936,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
           }
         }
 
+        const noteIdsToReread = new Set<string>()
         for (const change of changes) {
           if (!isCurrent()) return
           for (const [id, doc] of Object.entries(useDocStore.getState().openDocs)) {
@@ -1018,12 +1021,18 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
                 })
                 markSaved(id)
                 // The header changed with the text, so the panel reads the properties again (З65).
-                void rereadOpenNoteProperties(vault, useVaultStore.getState().generation, [id])
+                noteIdsToReread.add(noteIdToRead)
               }
             } catch (err) {
               logger.warn("watcher.open_document_reload_failed", { errorType: errorType(err) })
             }
           }
+        }
+
+        if (noteIdsToReread.size > 0) {
+          void rereadOpenNoteProperties(vault, useVaultStore.getState().generation, {
+            noteIds: [...noteIdsToReread],
+          })
         }
 
         if (onExternalChangeRef.current) {

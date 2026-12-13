@@ -7,7 +7,7 @@ import { Bug, CircleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { useSettingsStore } from "./use-settings-store"
-import { LogViewerDialog } from "./settings/log-viewer-dialog"
+import { LazyLogViewerDialog } from "./settings/lazy-log-viewer-dialog"
 import { useDebugStore } from "./settings/use-debug-store"
 
 export interface WorkspaceShellProps {
@@ -42,7 +42,7 @@ function DebugIndicator() {
         <span>{t("settings.debug.badgeDebug")}</span>
         {eventCount > 0 && <span className="amby-debug-indicator-count">{eventCount}</span>}
       </Button>
-      <LogViewerDialog open={open} onOpenChange={setOpen} />
+      <LazyLogViewerDialog open={open} onOpenChange={setOpen} />
     </>
   )
 }

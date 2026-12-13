@@ -73,6 +73,7 @@ export function PeekProperties({
                 valuesJson={row.valuesJson}
                 wrap
                 compact
+                flush
                 placeholder={emptyPlaceholder}
                 pending={disabled || pendingCells.has(cellKey)}
                 error={cellErrors[cellKey]}

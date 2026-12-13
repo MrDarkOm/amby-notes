@@ -405,6 +405,7 @@ export const de = {
       save: "Speichern",
       back: "Zurück im Notizverlauf",
       forward: "Vor im Notizverlauf",
+      reopenClosedTab: "Geschlossenen Tab wieder öffnen",
     },
     plugins: {
       store: "Durchsuchen",
@@ -618,6 +619,7 @@ export const de = {
       },
     },
     appearance: {
+      experimental: "Experimentell",
       theme: "Design",
       themeStandard: "Standard",
       themeMode: "Designmodus",
@@ -900,9 +902,12 @@ export const de = {
       channel: "Update-Kanal",
       channelStable: "Stabil",
       channelBeta: "Beta",
+      channelDev: "Entwicklung",
       stableChannelHint: "Nur endgültige, stabile Versionen erhalten",
       betaChannelHint:
         "Beta-Versionen und spätere stabile Versionen erhalten. Beim Zurückwechseln auf „Stabil“ wird kein Downgrade durchgeführt; warten Sie auf eine passende endgültige Version.",
+      devChannelHint:
+        "Erhalte unfertige Builds direkt aus der Entwicklung sowie Beta- und stabile Versionen. Diese Builds können fehlerhaft sein. Sichere zuerst deinen Vault. Ein Kanalwechsel installiert keine ältere Version.",
       currentVersion: "Aktuelle Version",
       license: "Lizenz",
       licenses: "Lizenzen",
@@ -3501,6 +3506,7 @@ export const de = {
   },
   blockPanel: {
     noSettings: "Keine Einstellungen für diesen Block",
+    handleLabel: "Blockmenü",
     bgCallout: "Hintergrund des Hinweisblocks",
     textColor: "Textfarbe",
     headingLevel: "Überschriftenebene",
@@ -3768,7 +3774,7 @@ export const de = {
     deleteManyTitle: "Auswahl löschen ({{count}})?",
     deleteConfirm: "Sie landet im System-Papierkorb und kann wiederhergestellt werden.",
     deleteConfirmArchive: "Sie landet im Archiv und kann wiederhergestellt werden.",
-    archive: "Archiv",
+    archive: "Archivieren",
     deleteDirtyTitle: "Notiz mit ungespeicherten Änderungen löschen?",
     deleteDirtyConfirm:
       "„{{name}}“ hat ungespeicherte Änderungen. Als Entwurf behalten oder ohne Speichern löschen?",

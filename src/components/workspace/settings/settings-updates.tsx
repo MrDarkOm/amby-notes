@@ -11,6 +11,7 @@ import {
   type AvailableAppUpdate,
   type UpdateInstallProgress,
 } from "@/lib/app-updater"
+import { useDevUpdatesLaunch } from "@/lib/use-dev-updates-launch"
 import { ManualDownloadLink } from "../manual-download-link"
 import { useSettingsStore } from "../use-settings-store"
 import { Row } from "./settings-common"
@@ -32,6 +33,8 @@ export function UpdateSettings() {
   const { t } = useTranslation()
   const prefs = useSettingsStore((state) => state.prefs)
   const setPrefs = useSettingsStore((state) => state.setPrefs)
+  const devChannel = useSettingsStore((state) => state.devChannel)
+  const launchEnabled = useDevUpdatesLaunch()
   const supported = isAppUpdaterAvailable()
   const [update, setUpdate] = React.useState<AvailableAppUpdate | null>(null)
   const [state, setState] = React.useState<UpdateUiState>({ phase: "idle" })
@@ -206,6 +209,12 @@ export function UpdateSettings() {
   )
   const busy = ["checking", "downloading", "installing", "restarting"].includes(state.phase)
 
+  const channelHints = {
+    stable: t("settings.updates.stableChannelHint"),
+    beta: t("settings.updates.betaChannelHint"),
+    dev: t("settings.updates.devChannelHint"),
+  } satisfies Record<UpdateChannelPref, string>
+
   return (
     <>
       <Row label={t("settings.updates.autoUpdate")} hint={t("settings.updates.autoUpdateHint")}>
@@ -214,14 +223,7 @@ export function UpdateSettings() {
           onCheckedChange={(autoUpdate) => setPrefs({ updates: { ...prefs.updates, autoUpdate } })}
         />
       </Row>
-      <Row
-        label={t("settings.updates.channel")}
-        hint={
-          channel === "stable"
-            ? t("settings.updates.stableChannelHint")
-            : t("settings.updates.betaChannelHint")
-        }
-      >
+      <Row label={t("settings.updates.channel")} hint={channelHints[channel]}>
         <AmbySelect
           aria-label={t("settings.updates.channel")}
           value={channel}
@@ -230,6 +232,9 @@ export function UpdateSettings() {
           options={[
             { value: "stable", label: t("settings.updates.channelStable") },
             { value: "beta", label: t("settings.updates.channelBeta") },
+            ...(devChannel || launchEnabled || channel === "dev"
+              ? [{ value: "dev", label: t("settings.updates.channelDev") }]
+              : []),
           ]}
         />
       </Row>

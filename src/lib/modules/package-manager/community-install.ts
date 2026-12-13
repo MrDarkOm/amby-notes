@@ -6,7 +6,7 @@ import {
 } from "@/lib/bindings"
 import { errorType, logger } from "@/lib/logger"
 import { isTauri } from "@/lib/storage"
-import { loadGlobalModulesRegistry, saveGlobalModulesRegistry } from "../global-registry"
+import { updateGlobalModulesRegistry } from "../global-registry"
 import { toCanonicalModuleId, type InstalledModule } from "../types"
 import type { InstallErrorCode } from "./types"
 
@@ -27,7 +27,6 @@ async function recordCommunityInstall(
   automatic = false,
 ): Promise<void> {
   const canonicalId = toCanonicalModuleId(installed.moduleId)
-  const registry = await loadGlobalModulesRegistry()
   const trust = installed.trust === "official" ? "official" : "community"
   const source: InstalledModule["source"] =
     installed.source === "zip" ||
@@ -37,24 +36,25 @@ async function recordCommunityInstall(
       ? (installed.source as InstalledModule["source"])
       : "sideload"
 
-  registry.installed[canonicalId] = {
-    id: canonicalId,
-    version: installed.version,
-    activeVersion: installed.version,
-    signatureStatus: trust === "official" ? "signed" : "unsigned",
-    source,
-    trust,
-    name: installed.name,
-    author: installed.author,
-    description: installed.description,
-    ...(installed.authorUrl ? { authorUrl: installed.authorUrl } : {}),
-    installedAt: Date.now(),
-    lastUsedAt: Date.now(),
-  }
-  if (registry.uninstalled) {
-    registry.uninstalled = registry.uninstalled.filter((id) => id !== canonicalId)
-  }
-  await saveGlobalModulesRegistry(registry)
+  await updateGlobalModulesRegistry((registry) => {
+    registry.installed[canonicalId] = {
+      id: canonicalId,
+      version: installed.version,
+      activeVersion: installed.version,
+      signatureStatus: trust === "official" ? "signed" : "unsigned",
+      source,
+      trust,
+      name: installed.name,
+      author: installed.author,
+      description: installed.description,
+      ...(installed.authorUrl ? { authorUrl: installed.authorUrl } : {}),
+      installedAt: Date.now(),
+      lastUsedAt: Date.now(),
+    }
+    if (registry.uninstalled) {
+      registry.uninstalled = registry.uninstalled.filter((id) => id !== canonicalId)
+    }
+  })
 
   try {
     const { moduleHost } = await import("../host/module-host")

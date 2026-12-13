@@ -375,6 +375,7 @@ export const zhCN = {
       save: "保存",
       back: "笔记历史后退",
       forward: "笔记历史前进",
+      reopenClosedTab: "重新打开已关闭的标签页",
     },
     plugins: {
       store: "浏览",
@@ -561,6 +562,7 @@ export const zhCN = {
       },
     },
     appearance: {
+      experimental: "实验性",
       theme: "主题",
       themeStandard: "标准",
       themeMode: "主题模式",
@@ -833,8 +835,11 @@ export const zhCN = {
       channel: "更新通道",
       channelStable: "稳定版",
       channelBeta: "测试版",
+      channelDev: "开发版",
       stableChannelHint: "仅接收正式的稳定版本",
       betaChannelHint: "接收测试版本和之后的稳定版本。切回稳定版不会降级；请等待合适的正式版本。",
+      devChannelHint:
+        "接收尚未完成的开发构建，以及测试版和稳定版。开发构建可能出现故障，请先备份你的库。切回其他渠道不会降级。",
       currentVersion: "当前版本",
       license: "许可证",
       licenses: "许可证",
@@ -3259,6 +3264,7 @@ export const zhCN = {
   },
   blockPanel: {
     noSettings: "此块没有可用设置",
+    handleLabel: "块菜单",
     bgCallout: "提示框背景",
     textColor: "文字颜色",
     headingLevel: "标题级别",

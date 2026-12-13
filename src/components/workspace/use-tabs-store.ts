@@ -1,6 +1,7 @@
 import { create } from "zustand"
 import { newTabKey } from "./workspace-tree-utils"
 import { logger } from "@/lib/logger"
+import { useVaultStore } from "./use-vault-store"
 import {
   createInitialPaneLeaf,
   DEFAULT_PANE_ID,
@@ -36,6 +37,14 @@ export type TabTarget = Pick<Tab, "fileId" | "title"> & {
   kind: TabKind
 }
 
+interface ClosedTab {
+  tab: Omit<Tab, "key">
+  paneId: string
+  index: number
+}
+
+const MAX_CLOSED_TABS = 20
+
 /** How `openItem` treats the tabs that are already open. */
 export interface OpenItemOptions {
   /**
@@ -65,6 +74,7 @@ interface TabsStore {
   activeTabKey: string
   rootPane: PaneNode
   activePaneId: string
+  recentlyClosed: ClosedTab[]
   setTabs: (updater: Updater<Tab[]>) => void
   setActiveTabKey: (updater: Updater<string>) => void
   openOrActivateSingletonTab: (tab: Tab) => string
@@ -74,8 +84,11 @@ interface TabsStore {
   selectTabInPane: (paneId: string, tabKey: string) => void
   splitPane: (direction: SplitDirection, options?: SplitPaneOptions) => string | null
   moveTabToPane: (tabKey: string, targetPaneId: string, targetIndex?: number) => void
+  closeTab: (tabKey: string) => void
+  closeAllTabs: () => void
   closeOtherTabsInPane: (paneId: string, keepTabKey: string) => void
   closePane: (paneId: string) => void
+  reopenClosedTab: (canRestore: (target: TabTarget) => boolean) => boolean
   setSplitRatio: (splitId: string, ratio: number) => void
   unsplitAll: () => void
 }
@@ -115,6 +128,27 @@ function matchesTarget(tab: Tab, target: TabTarget): boolean {
   )
 }
 
+function rememberClosedTabs(state: TabsStore, closingKeys: ReadonlySet<string>): ClosedTab[] {
+  const tabsByKey = new Map(state.tabs.map((tab) => [tab.key, tab]))
+  const stack = [...state.recentlyClosed]
+  for (const pane of listPaneLeaves(state.rootPane)) {
+    // Close from right to left so undoing a batch restores the original slots in order.
+    for (let index = pane.tabKeys.length - 1; index >= 0; index--) {
+      const key = pane.tabKeys[index]
+      if (!closingKeys.has(key)) continue
+      const tab = tabsByKey.get(key)
+      if (!tab) continue
+      const { kind, fileId, title, history, historyIndex } = tab
+      stack.push({
+        tab: { kind, fileId, title, history: [...history], historyIndex },
+        paneId: pane.id,
+        index,
+      })
+    }
+  }
+  return stack.slice(-MAX_CLOSED_TABS)
+}
+
 /**
  * Holds the open tabs, the active tab, and the recursive split-pane layout tree.
  * Setters accept a value or an updater fn, mirroring React's setState so existing
@@ -125,6 +159,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
   activeTabKey: "",
   rootPane: createInitialPaneLeaf([], "", DEFAULT_PANE_ID),
   activePaneId: DEFAULT_PANE_ID,
+  recentlyClosed: [],
 
   setTabs: (updater) =>
     set((s) => {
@@ -547,6 +582,38 @@ export const useTabsStore = create<TabsStore>((set) => ({
       }
     }),
 
+  closeTab: (tabKey) =>
+    set((state) => {
+      if (!state.tabs.some((tab) => tab.key === tabKey)) return state
+      const tabs = state.tabs.filter((tab) => tab.key !== tabKey)
+      const pane = findPaneLeafByTabKey(state.rootPane, tabKey)
+      const remainingInPane = pane?.tabKeys.filter((key) => key !== tabKey) ?? []
+      const preferredKey =
+        state.activeTabKey === tabKey
+          ? (remainingInPane[remainingInPane.length - 1] ?? tabs[tabs.length - 1]?.key)
+          : state.activeTabKey
+      return {
+        tabs,
+        recentlyClosed: rememberClosedTabs(state, new Set([tabKey])),
+        ...reconcilePaneTree(
+          state.rootPane,
+          tabs.map((tab) => tab.key),
+          state.activePaneId,
+          preferredKey,
+        ),
+      }
+    }),
+
+  closeAllTabs: () =>
+    set((state) => {
+      if (state.tabs.length === 0) return state
+      return {
+        tabs: [],
+        recentlyClosed: rememberClosedTabs(state, new Set(state.tabs.map((tab) => tab.key))),
+        ...reconcilePaneTree(state.rootPane, [], state.activePaneId),
+      }
+    }),
+
   closeOtherTabsInPane: (paneId, keepTabKey) =>
     set((state) => {
       const leaf = findPaneLeaf(state.rootPane, paneId)
@@ -562,6 +629,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
       return {
         tabs,
         rootPane,
+        recentlyClosed: rememberClosedTabs(state, toRemove),
         activePaneId: paneId,
         activeTabKey: keepTabKey,
       }
@@ -572,15 +640,17 @@ export const useTabsStore = create<TabsStore>((set) => ({
       const leaves = listPaneLeaves(state.rootPane)
       const leaf = findPaneLeaf(state.rootPane, paneId)
       if (!leaf) return {}
+      const removeKeys = new Set(leaf.tabKeys)
+      const recentlyClosed = rememberClosedTabs(state, removeKeys)
       if (leaves.length <= 1) {
         return {
           tabs: [],
+          recentlyClosed,
           activeTabKey: "",
           rootPane: createInitialPaneLeaf([], "", DEFAULT_PANE_ID),
           activePaneId: DEFAULT_PANE_ID,
         }
       }
-      const removeKeys = new Set(leaf.tabKeys)
       const tabs = state.tabs.filter((t) => !removeKeys.has(t.key))
       const prunedRoot = removePaneLeaf(state.rootPane, paneId)
       const reconciled = reconcilePaneTree(
@@ -590,9 +660,61 @@ export const useTabsStore = create<TabsStore>((set) => ({
       )
       return {
         tabs,
+        recentlyClosed,
         ...reconciled,
       }
     }),
+
+  reopenClosedTab: (canRestore) => {
+    let restored = false
+    set((state) => {
+      if (state.recentlyClosed.length === 0) return state
+      const recentlyClosed = [...state.recentlyClosed]
+      while (
+        recentlyClosed.length > 0 &&
+        !canRestore(recentlyClosed[recentlyClosed.length - 1].tab)
+      ) {
+        recentlyClosed.pop()
+      }
+      const entry = recentlyClosed.pop()
+      if (!entry) return { recentlyClosed }
+
+      restored = true
+      const existing = state.tabs.find((tab) => matchesTarget(tab, entry.tab))
+      if (existing) {
+        return {
+          recentlyClosed,
+          ...reconcilePaneTree(
+            state.rootPane,
+            state.tabs.map((tab) => tab.key),
+            state.activePaneId,
+            existing.key,
+          ),
+        }
+      }
+
+      const originalPane = findPaneLeaf(state.rootPane, entry.paneId)
+      const pane =
+        originalPane ??
+        findPaneLeaf(state.rootPane, state.activePaneId) ??
+        listPaneLeaves(state.rootPane)[0]
+      const tab = { ...entry.tab, key: newTabKey() }
+      const tabKeys = [...pane.tabKeys]
+      tabKeys.splice(originalPane ? entry.index : tabKeys.length, 0, tab.key)
+      return {
+        recentlyClosed,
+        tabs: placeTabLike([...state.tabs, tab], tab.key, tabKeys),
+        activePaneId: pane.id,
+        activeTabKey: tab.key,
+        rootPane: updatePaneLeaf(state.rootPane, pane.id, (leaf) => ({
+          ...leaf,
+          tabKeys,
+          activeTabKey: tab.key,
+        })),
+      }
+    })
+    return restored
+  },
 
   setSplitRatio: (splitId, ratio) =>
     set((state) => ({
@@ -609,6 +731,12 @@ export const useTabsStore = create<TabsStore>((set) => ({
       }
     }),
 }))
+
+useVaultStore.subscribe((state, previous) => {
+  if (state.vault !== previous.vault && useTabsStore.getState().recentlyClosed.length > 0) {
+    useTabsStore.setState({ recentlyClosed: [] })
+  }
+})
 
 // Ensure direct `useTabsStore.setState({ tabs, activeTabKey })` calls in tests
 // and legacy helpers keep `rootPane` reconciled automatically.

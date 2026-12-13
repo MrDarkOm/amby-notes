@@ -68,6 +68,40 @@ export function useMarkdownAutosave({
     generationRef.current = autosaveGeneration
   }
   if (!autosaveRef.current) {
+    const propertyReads = new Map<string, symbol>()
+    const refreshSavedProperties = async (
+      fileId: string,
+      noteId: string,
+      vault: string,
+      generation: number,
+      version: number,
+    ) => {
+      const requested = useDocStore.getState().openDocs[fileId]
+      if (!requested || !propertyReadIsCurrent(generation, noteId, version)) return
+      const request = Symbol()
+      propertyReads.set(fileId, request)
+      try {
+        const noteProperties = await getNoteProperties(vault, noteId)
+        const store = useDocStore.getState()
+        const current = store.openDocs[fileId]
+        if (
+          current &&
+          propertyReads.get(fileId) === request &&
+          generation === generationRef.current &&
+          propertyReadIsCurrent(generation, noteId, version) &&
+          current.revision === requested.revision &&
+          current.source === requested.source &&
+          current.noteProperties === requested.noteProperties
+        ) {
+          store.patchDoc(fileId, { noteProperties })
+        }
+      } catch (error) {
+        logger.debug("autosave.properties_read_failed", { failureCode: operationErrorCode(error) })
+      } finally {
+        if (propertyReads.get(fileId) === request) propertyReads.delete(fileId)
+      }
+    }
+
     autosaveRef.current = new AutosaveCoordinator<MarkdownAutosavePayload>({
       delayMs: useSettingsStore.getState().prefs.editor.autosaveMs,
       onDiagnostic: recordAutosaveDiagnostic,
@@ -92,24 +126,14 @@ export function useMarkdownAutosave({
               ? currentDocument.path
               : snapshot.value.path.replace(/\.(canvas|excalidraw)$/u, ".md")
             await writeFile(savePath, snapshot.value.content)
-            const updatedProperties = await getNoteProperties("", snapshot.value.fileId).catch(
-              (error: unknown) => {
-                // The text is already written; only the properties panel keeps its old view.
-                logger.debug("autosave.properties_read_failed", {
-                  failureCode: operationErrorCode(error),
-                })
-                return null
-              },
+            if (snapshot.key.generation !== generationRef.current) return
+            void refreshSavedProperties(
+              snapshot.value.fileId,
+              mutationNoteId,
+              "",
+              snapshot.key.generation,
+              propertyReadVersion,
             )
-            if (
-              updatedProperties &&
-              snapshot.key.generation === generationRef.current &&
-              propertyReadIsCurrent(snapshot.key.generation, mutationNoteId, propertyReadVersion)
-            ) {
-              useDocStore
-                .getState()
-                .patchDoc(snapshot.value.fileId, { noteProperties: updatedProperties })
-            }
             return
           }
           // A newer local edit can enter the queue while the previous save is in
@@ -149,22 +173,15 @@ export function useMarkdownAutosave({
             // Property loading must not leave watcher reads using an older revision.
             if (snapshot.key.generation !== generationRef.current) return
             useDocStore.getState().patchDoc(snapshot.value.fileId, { revision: outcome.revision })
-            const updatedProperties = await getNoteProperties(activeVault, noteId).catch(
-              (error: unknown) => {
-                // The text is already written; only the properties panel keeps its old view.
-                logger.debug("autosave.properties_read_failed", {
-                  failureCode: operationErrorCode(error),
-                })
-                return null
-              },
+            // Metadata refresh is best-effort. The durable save and queued writes
+            // can complete without waiting for a second disk read.
+            void refreshSavedProperties(
+              snapshot.value.fileId,
+              noteId,
+              activeVault,
+              snapshot.key.generation,
+              propertyReadVersion,
             )
-            if (snapshot.key.generation !== generationRef.current) return
-            useDocStore.getState().patchDoc(snapshot.value.fileId, {
-              ...(updatedProperties &&
-              propertyReadIsCurrent(snapshot.key.generation, mutationNoteId, propertyReadVersion)
-                ? { noteProperties: updatedProperties }
-                : {}),
-            })
           } catch (error) {
             if (!(error instanceof NoteRevisionConflictError)) throw error
             const external = await readNote(activeVault, noteId)

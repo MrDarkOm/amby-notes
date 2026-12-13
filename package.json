@@ -19,6 +19,7 @@
     "design:audit": "node scripts/design-audit.mjs",
     "docs:check": "node scripts/check-project-map.mjs",
     "promote": "node scripts/promote.mjs",
+    "release:dev": "node scripts/release-dev.mjs",
     "modules:new-key": "node scripts/rotate-module-key.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
@@ -71,7 +72,7 @@
     "audit": "npm run audit:npm && npm run audit:rust",
     "knip": "knip",
     "prepare": "lefthook install",
-    "test:update-channels": "node --test scripts/update-channels.test.mjs scripts/module-signing-key.test.mjs",
+    "test:update-channels": "node --test scripts/update-channels.test.mjs scripts/module-signing-key.test.mjs scripts/release-dev.test.mjs scripts/promote.test.mjs scripts/check-project-map.test.mjs",
     "build:site": "node scripts/build-site.mjs"
   },
   "dependencies": {

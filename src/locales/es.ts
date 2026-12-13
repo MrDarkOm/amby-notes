@@ -406,6 +406,7 @@ export const es = {
       save: "Guardar",
       back: "Atrás en el historial de notas",
       forward: "Adelante en el historial de notas",
+      reopenClosedTab: "Reabrir pestaña cerrada",
     },
     plugins: {
       store: "Explorar",
@@ -618,6 +619,7 @@ export const es = {
       },
     },
     appearance: {
+      experimental: "Experimental",
       theme: "Tema",
       themeStandard: "Estándar",
       themeMode: "Modo del tema",
@@ -898,9 +900,12 @@ export const es = {
       channel: "Canal de actualizaciones",
       channelStable: "Estable",
       channelBeta: "Beta",
+      channelDev: "Desarrollo",
       stableChannelHint: "Recibe solo versiones estables definitivas",
       betaChannelHint:
         "Recibe versiones beta y las versiones estables posteriores. Volver a estable no instala una versión anterior; espera a una versión definitiva adecuada.",
+      devChannelHint:
+        "Recibe compilaciones sin terminar directamente del equipo de desarrollo, además de versiones beta y estables. Pueden fallar. Haz primero una copia de seguridad de tu bóveda. Volver a otro canal no instala una versión anterior.",
       currentVersion: "Versión actual",
       license: "Licencia",
       licenses: "Licencias",
@@ -3476,6 +3481,7 @@ export const es = {
   },
   blockPanel: {
     noSettings: "Este bloque no tiene ajustes",
+    handleLabel: "Menú del bloque",
     bgCallout: "Fondo del aviso",
     textColor: "Color del texto",
     headingLevel: "Nivel de encabezado",

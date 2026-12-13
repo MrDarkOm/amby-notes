@@ -1,5 +1,8 @@
 export const MAIN_WINDOW_LABEL = "main"
 
+/** Sent by the main window to other windows when the backend activates a vault. */
+export const VAULT_ACTIVATED_EVENT = "amby:vault-activated"
+
 export interface VaultActivatedPayload {
   path: string
   generation: number

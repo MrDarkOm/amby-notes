@@ -1,7 +1,4 @@
 import * as React from "react"
-import { EmojiPickerWarmup } from "./components/workspace/emoji-picker-warmup"
-import { Workspace } from "./components/workspace/workspace"
-import { ExternalConflictDialog } from "./components/workspace/external-conflict-dialog"
 import { ThemeProvider } from "./components/theme-provider"
 import { TooltipProvider } from "./components/ui/tooltip-provider"
 import { ConfirmDialogHost } from "./components/confirm-dialog-host"
@@ -10,12 +7,14 @@ import {
   useSettingsStore,
   useWindowStatePersistence,
 } from "./components/workspace/use-settings-store"
-import { StandaloneSettingsWindow } from "./components/workspace/settings-dialog"
 import { MotionConfig } from "motion/react"
 import { MotionPulse } from "./lib/motion"
 import { motionTransitions } from "./lib/motion-config"
 import { runAutomaticAppUpdate, type StartupUpdateResult } from "./lib/app-updater"
 import { isTauri } from "./lib/storage"
+import { EmojiPickerWarmup } from "./components/workspace/emoji-picker-warmup"
+import { Workspace } from "./components/workspace/workspace"
+import { ExternalConflictDialog } from "./components/workspace/external-conflict-dialog"
 
 // Shown once, on the first launch: kept out of the startup bundle.
 const WelcomeWizard = React.lazy(() =>
@@ -25,7 +24,6 @@ const WelcomeWizard = React.lazy(() =>
 )
 
 const startParams = new URLSearchParams(window.location.search)
-const isSettingsWindow = startParams.get("ambyView") === "settings"
 // The design reference is a development tool. The `import.meta.env.DEV` guard lets the bundler drop the
 // import, so the page is not part of a production build.
 const isDesignReference = import.meta.env.DEV && startParams.get("ambyView") === "design-reference"
@@ -49,15 +47,15 @@ function StartupPulse() {
 
 function PreferencesGate() {
   const preferencesReady = useApplyPreferences()
-  const windowStateReady = useWindowStatePersistence(!isSettingsWindow)
+  const windowStateReady = useWindowStatePersistence(true)
   const autoUpdate = useSettingsStore((state) => state.prefs.updates.autoUpdate)
   const updateChannel = useSettingsStore((state) => state.prefs.updates.channel)
   const onboardingDone = useSettingsStore((state) => state.prefs.onboarding.completed)
   const startupUpdateRef = React.useRef<Promise<StartupUpdateResult> | null>(null)
-  const [startupUpdateReady, setStartupUpdateReady] = React.useState(isSettingsWindow)
+  const [startupUpdateReady, setStartupUpdateReady] = React.useState(false)
 
   React.useEffect(() => {
-    if (!preferencesReady || isSettingsWindow) return
+    if (!preferencesReady) return
     // Snapshot the hydrated preference once. Enabling automatic updates while
     // notes are open takes effect on the next launch, avoiding a surprise exit.
     startupUpdateRef.current ??= autoUpdate
@@ -73,7 +71,6 @@ function PreferencesGate() {
   }, [autoUpdate, preferencesReady, updateChannel])
 
   if (!preferencesReady || !windowStateReady || !startupUpdateReady) return <StartupPulse />
-  if (isSettingsWindow) return <StandaloneSettingsWindow />
   if (welcomeAllowed && !onboardingDone) {
     return (
       <React.Suspense fallback={<StartupPulse />}>

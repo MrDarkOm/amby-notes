@@ -42,9 +42,6 @@ vi.mock("@/components/workspace/workspace", () => ({
 vi.mock("@/components/workspace/external-conflict-dialog", () => ({
   ExternalConflictDialog: () => <div data-testid="conflict-dialog" />,
 }))
-vi.mock("@/components/workspace/settings-dialog", () => ({
-  StandaloneSettingsWindow: () => <div data-testid="settings" />,
-}))
 
 let settleStartup: (result: StartupUpdateResult) => void
 
@@ -146,15 +143,6 @@ describe("workspace startup update gate", () => {
     startup.windowStateReady = true
     view.rerender(<App />)
     expect(screen.getByTestId("workspace")).toBeTruthy()
-  })
-
-  it("opens standalone settings without starting an automatic update", async () => {
-    window.history.replaceState(null, "", "/?ambyView=settings")
-    const { default: App } = await import("@/App")
-    render(<App />)
-    expect(screen.getByTestId("settings")).toBeTruthy()
-    expect(startup.run).not.toHaveBeenCalled()
-    expect(screen.queryByTestId("workspace")).toBeNull()
   })
 
   it("suppresses the default system context menu across the window", async () => {

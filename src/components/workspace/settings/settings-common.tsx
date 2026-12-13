@@ -1,12 +1,17 @@
 import * as React from "react"
 
+import { Badge } from "@/components/ui/primitives"
+
 export function Row({
   label,
   hint,
+  badge,
   children,
 }: {
   label: string
   hint?: React.ReactNode
+  /** A short tag after the title, such as "Experimental". */
+  badge?: string
   children: React.ReactNode
 }) {
   // The row title names its control (select, switch) for screen readers.
@@ -18,8 +23,9 @@ export function Row({
       className="settings-row flex items-center justify-between gap-4 px-4"
     >
       <div className="min-w-0">
-        <div id={labelId} className="text-ui text-fg">
+        <div id={labelId} className="flex items-center gap-2 text-ui text-fg">
           {label}
+          {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
         </div>
         {hint && <div className="mt-0.5 text-2xs text-fg-muted">{hint}</div>}
       </div>
@@ -31,7 +37,7 @@ export function Row({
 // `data-[size=default]:h-8` beats the trigger's own 36px default, so settings selects match
 // AmbySelect (32px, 14px chevron); a long value truncates instead of pushing the chevron out.
 export const selectTrigger =
-  "h-8 data-[size=default]:h-8 w-44 bg-surface-raised border-line text-ui text-fg [&>svg]:size-3.5 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
+  "h-8 data-[size=default]:h-8 w-fit min-w-44 max-w-72 bg-surface-raised border-line text-ui text-fg [&>svg]:size-3.5 *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
 
 export function SettingsIntro({ title, description }: { title: string; description: string }) {
   return (

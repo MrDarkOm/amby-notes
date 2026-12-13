@@ -60,18 +60,37 @@ for (const theme of ["dark", "light"]) {
       await page.keyboard.press("Escape")
 
       // Settings content, where switches, selects and cards live.
-      const settings = await page.context().newPage()
-      await settings.setViewportSize({ width: 1024, height: 720 })
-      await settings.goto("/?ambyView=settings")
-      await markNativeGlass(settings)
+      await page.locator('[data-activity-button="settings"]').first().click()
+      const settings = page.getByRole("dialog", { name: "Settings" })
       await settings.getByRole("tab", { name: /appearance/i }).click()
       const thumb = '[data-slot="switch-thumb"]'
       await expect(settings.locator(thumb).first()).toBeVisible()
-      expect(await alpha(settings, thumb)).toBeGreaterThan(200)
-      if (shots) await settings.screenshot({ path: `${shots}/${theme}-${style}-settings.png` })
+      expect(await alpha(page, ".settings-window-frame " + thumb)).toBeGreaterThan(200)
+      if (shots) await page.screenshot({ path: `${shots}/${theme}-${style}-settings.png` })
       await settings.getByRole("combobox").first().click()
-      if (shots) await settings.screenshot({ path: `${shots}/${theme}-${style}-select.png` })
-      await settings.close()
+      if (shots) await page.screenshot({ path: `${shots}/${theme}-${style}-select.png` })
     })
   }
+}
+
+// "Clear" keeps panels and the frame see-through, but a menu or dialog must hide the page text under it.
+for (const theme of ["dark", "light"]) {
+  test(`glass style clear (${theme}) floating menus hide the text underneath`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await forceGlass(page, theme, "clear")
+    await seedVault(page, VISUAL_BASELINE_NOTES)
+    await openInLive(page, "Field notes")
+    await markNativeGlass(page)
+    await page
+      .getByRole("tree")
+      .getByText("Field notes", { exact: true })
+      .click({ button: "right" })
+    await expect(page.getByRole("menu")).toBeVisible()
+    expect(await alpha(page, '[role="menu"]')).toBeGreaterThanOrEqual(Math.round(0.88 * 255))
+    const filter = await page
+      .locator('[role="menu"]')
+      .first()
+      .evaluate((element) => getComputedStyle(element).backdropFilter || "")
+    expect(Number(/blur\((\d+(?:\.\d+)?)px\)/.exec(filter)?.[1])).toBeGreaterThanOrEqual(14)
+  })
 }

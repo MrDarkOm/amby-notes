@@ -1,0 +1,18 @@
+# Paths removed during promotion. The dev-only group uses literal repository paths
+# so docs:check can recognize it even when the entire group is absent on beta.
+[dev-only]
+.vscode
+docs/road
+docs/audit
+docs/sync-plan.md
+
+# Beta receives dev's copy of this group. Main removes both groups.
+[dev-and-beta]
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.aiignore
+.claude/skills
+:(glob)**/MAP.md
+docs/ai
+scripts/dev-only-paths.txt

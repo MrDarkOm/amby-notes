@@ -115,12 +115,6 @@ describe("useWindowGlass", () => {
     )
   })
 
-  it("also carries the glass in the settings window but not in note windows", async () => {
-    windowLabel = "settings"
-    renderHook(() => useWindowGlass(true, true, "liquid"))
-    await waitFor(() => expect(document.documentElement.dataset.nativeGlass).toBe("true"))
-  })
-
   it("leaves note windows opaque", async () => {
     windowLabel = "note-1"
     renderHook(() => useWindowGlass(true, true, "liquid"))

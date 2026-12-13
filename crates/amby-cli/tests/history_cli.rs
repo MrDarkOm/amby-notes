@@ -93,6 +93,54 @@ fn a_read_leaves_history_recovery_journals_untouched() {
 }
 
 #[test]
+fn mcp_version_preview_does_not_migrate_legacy_history() {
+    let vault = vault(false);
+    legacy(&vault);
+    let note = vault.read(PATH);
+    let preview = vault.tool(
+        Some("--allow-write"),
+        "restore_version",
+        json!({"id": VERSION_ID, "dryRun": true}),
+    );
+    assert_eq!(preview["dryRun"], true, "{preview}");
+    assert_eq!(preview["changed"], true);
+    assert_eq!(vault.read(PATH), note);
+    assert!(!vault.root.join(".amby/history/manifest.json").exists());
+    assert!(!vault.root.join(".amby/history/.lock").exists());
+    assert!(!vault.root.join(".amby/operation.lock").exists());
+}
+
+#[test]
+fn mcp_version_preview_leaves_an_unfinished_history_journal_alone() {
+    let vault = vault(false);
+    let id = snapshot(&vault, ORIGINAL, "changed");
+    let history_dir = vault.root.join(".amby/history");
+    let journal = history_dir.join("snapshot-journal.json");
+    let lock = history_dir.join(".lock");
+    fs::remove_file(&lock).unwrap();
+    fs::write(&journal, b"preserve unfinished history evidence").unwrap();
+    let manifest = fs::read(history_dir.join("manifest.json")).unwrap();
+
+    let preview = vault.tool(
+        Some("--allow-write"),
+        "restore_version",
+        json!({"id": id, "dryRun": true}),
+    );
+    assert_eq!(preview["dryRun"], true, "{preview}");
+    assert_eq!(
+        fs::read(journal).unwrap(),
+        b"preserve unfinished history evidence"
+    );
+    assert_eq!(
+        fs::read(history_dir.join("manifest.json")).unwrap(),
+        manifest
+    );
+    assert!(!lock.exists());
+    assert!(!vault.root.join(".amby/operation.lock").exists());
+    assert_eq!(vault.read(PATH), "changed");
+}
+
+#[test]
 fn list_can_limit_the_result_without_changing_the_total() {
     let vault = vault(false);
     let first = snapshot(&vault, ORIGINAL, "changed");

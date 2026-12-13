@@ -91,3 +91,15 @@ describe("keyboard shortcuts", () => {
     expect(formatShortcut("Mod+Comma", false)).toBe("Ctrl + ,")
   })
 })
+
+it("defaults reopening a closed tab to Shift+Cmd/Ctrl+T and accepts a custom binding", () => {
+  const binding = DEFAULT_SHORTCUTS.reopenClosedTab
+  expect(binding).toBe("Mod+Shift+T")
+  expect(
+    matchesShortcut(keyEvent("T", "KeyT", { shiftKey: true, metaKey: true }), binding, true),
+  ).toBe(true)
+  expect(
+    matchesShortcut(keyEvent("T", "KeyT", { shiftKey: true, ctrlKey: true }), binding, false),
+  ).toBe(true)
+  expect(normalizeShortcutBindings({ reopenClosedTab: "F2" }).reopenClosedTab).toBe("F2")
+})

@@ -9,7 +9,7 @@ import {
   subscribeToLogs,
   type LogEntry,
 } from "@/lib/logger"
-import { collectDebugHealth, type DebugHealthSnapshot } from "@/lib/debug/health"
+import type { DebugHealthSnapshot } from "@/lib/debug/health"
 import type { DebugConfig } from "@/lib/debug/types"
 import { useSettingsStore } from "../use-settings-store"
 import {
@@ -24,6 +24,11 @@ import {
 const MAX_DISPLAY_EVENTS = 6_000
 const DISPLAY_UPDATE_MS = 100
 const CAPTURE_DEBUG_CONFIG = { enabled: true, logLevel: "debug" as const }
+
+async function collectDebugHealth() {
+  const health = await import("@/lib/debug/health")
+  return health.collectDebugHealth()
+}
 
 interface DebugStore {
   events: LogEntry[]

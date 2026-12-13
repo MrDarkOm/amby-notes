@@ -177,8 +177,7 @@ export const usePanelSectionsStore = create<PanelSectionsState>((set, get) => {
   }
 })
 
-// The settings window has a store of its own on the same storage: a change made there reaches
-// this window's copy through the storage event.
+// Other windows using the same profile follow this layout through storage events.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {
     if (event.key !== LAYOUT_STORAGE_KEY) return

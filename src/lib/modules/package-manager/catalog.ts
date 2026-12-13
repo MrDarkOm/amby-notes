@@ -88,7 +88,8 @@ function createOfficialPluginEntry(
 }
 
 const CREATIVE_SNAPSHOT = BUILTIN_PLUGIN_REGISTRY_SNAPSHOT[0]!
-const CREATIVE_FALLBACK_VERSION = "0.1.10"
+// The really published release of the plugin repository (a tag, not the app version).
+const CREATIVE_FALLBACK_VERSION = "0.0.1"
 const CREATIVE_FALLBACK_URL = pluginReleaseDownloadUrl(
   CREATIVE_SNAPSHOT.repo,
   CREATIVE_SNAPSHOT.id,
@@ -111,7 +112,7 @@ export const OFFICIAL_PLUGIN_CATALOG: ModuleCatalog = {
       "index.js",
       {
         downloadUrl: CREATIVE_FALLBACK_URL,
-        minAppVersion: "0.1.10-beta.2",
+        minAppVersion: "0.1.10-beta.4",
       },
     ),
   },

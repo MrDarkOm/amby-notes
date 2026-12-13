@@ -199,15 +199,19 @@ fn undo_paths(
             extra_renames,
             rewritten,
         } => {
-            let original = confined(vault, original_path)?;
-            let primary = confined(vault, primary_path)?;
+            confined(vault, original_path)?;
+            confined(vault, primary_path)?;
             for extra in extra_renames {
                 confined(vault, &extra.old_path)?;
                 confined(vault, &extra.new_path)?;
             }
             (
                 primary_path,
-                core_undo::rename_old_root(vault, &original, &primary),
+                core_undo::rename_old_root(
+                    vault,
+                    Path::new(original_path),
+                    Path::new(primary_path),
+                ),
                 path_changes,
                 extra_renames.as_slice(),
                 rewritten,
@@ -237,7 +241,14 @@ fn undo_paths(
             return Err(core_undo::unavailable("Not a path operation"));
         }
     };
-    core_undo::check_location(vault, primary_path, &old_root, changes)?;
+    let renamed_from = match record {
+        UndoRecord::Rename { original_path, .. } => Some(Path::new(original_path)),
+        _ => None,
+    };
+    core_undo::check_location(vault, primary_path, &old_root, changes, renamed_from)?;
+    if let UndoRecord::Move { target_path, .. } = record {
+        core_undo::check_move_target(Path::new(target_path), &old_root, changes)?;
+    }
     let prepared = core_undo::prepare_restores(vault, rewritten)?;
     let inverse = core_undo::inverse_changes(changes);
     // Synchronisation learns that this is a move, before the change reaches the disk (Д70).
@@ -265,9 +276,7 @@ fn undo_paths(
                 .self_writes
                 .cancel_prepared_write(&prepared_moves);
             core_undo::write_current(&prepared);
-            return Err(StorageError::from(format!(
-                "Undo failed and was rolled back: {error}"
-            )));
+            return Err(StorageError::from(format!("Undo failed: {error}")));
         }
     };
     let mut moved = changes.to_vec();
@@ -333,9 +342,7 @@ fn undo_merge(
             .self_writes
             .cancel_prepared_write(&prepared_writes);
         core_undo::write_current(&prepared);
-        return Err(StorageError::from(format!(
-            "Undo failed and was rolled back: {error}"
-        )));
+        return Err(StorageError::from(format!("Undo failed: {error}")));
     }
     watcher_state
         .self_writes
@@ -405,6 +412,37 @@ fn undo_archive(
     if fs::symlink_metadata(&source).is_ok() {
         return Err(core_undo::moved("The archived item's place is taken"));
     }
+    let generation = db.generation()?;
+    let mut path_changes = Vec::new();
+    let mut manifests = Vec::new();
+    for entry in walkdir::WalkDir::new(&archived)
+        .into_iter()
+        .filter_entry(amby_core::vault::scan::should_descend)
+    {
+        let entry = entry.map_err(|error| StorageError::from(error.to_string()))?;
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let relative = entry
+            .path()
+            .strip_prefix(&archived)
+            .map_err(|error| StorageError::from(error.to_string()))?;
+        let restored = if relative.as_os_str().is_empty() {
+            source.clone()
+        } else {
+            source.join(relative)
+        };
+        if crate::recycle_bin::markdown_like(&restored) && entry.file_name() != "Metadata.md" {
+            path_changes.push(PathChange {
+                old_path: String::new(),
+                new_path: path_string(&restored),
+            });
+        } else if crate::database::discovery::is_manifest_file_candidate(&restored)
+            || entry.file_name() == "amby-workshop.json"
+        {
+            manifests.push(restored);
+        }
+    }
     let prepared_writes = watcher_state.self_writes.prepare_write(vec![(
         source.clone(),
         watcher::path_fingerprint_for_move(&archived),
@@ -418,25 +456,19 @@ fn undo_archive(
     watcher_state
         .self_writes
         .confirm_prepared_write(&prepared_writes);
-    let restored_markdown = crate::recycle_bin::markdown_like(&source);
     let result = FsMutationResult {
         primary_id: None,
         primary_path: Some(path_string(&source)),
-        path_changes: if restored_markdown {
-            vec![PathChange {
-                old_path: String::new(),
-                new_path: path_string(&source),
-            }]
-        } else {
-            Vec::new()
-        },
+        path_changes,
         deleted_paths: Vec::new(),
         deleted_ids: Vec::new(),
         tree_patch: None,
         also_touched: vec![source],
         undo: None,
     };
-    Ok(sync_mutation_result(db, vault, result))
+    let mut outcome = sync_mutation_result(db, vault, result);
+    outcome.rewritten_notes = Some((generation, manifests));
+    Ok(outcome)
 }
 
 fn undo_delete_snapshot(
@@ -460,11 +492,18 @@ fn undo_delete_snapshot(
         source.clone(),
         watcher::fingerprint_for_bytes(&bytes),
     )]);
-    if let Err(error) = crate::frontmatter::atomic_write_bytes(&source, &bytes) {
+    #[cfg(test)]
+    crate::undo_tests::create_file_during_delete_undo(&source);
+    if let Err(error) = crate::frontmatter::atomic_write_bytes_new(&source, &bytes) {
         watcher_state
             .self_writes
             .cancel_prepared_write(&prepared_writes);
-        return Err(StorageError::from(error));
+        return Err(match error {
+            amby_core::atomic_fs::AtomicCreateError::AlreadyExists => {
+                core_undo::moved("The deleted file's place is taken")
+            }
+            amby_core::atomic_fs::AtomicCreateError::Other(error) => StorageError::from(error),
+        });
     }
     watcher_state
         .self_writes

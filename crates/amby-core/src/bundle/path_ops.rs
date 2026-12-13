@@ -83,7 +83,7 @@ pub(super) fn file_name(path: &Path) -> Result<String, String> {
 /// On case-sensitive filesystems differently cased names can be distinct user
 /// files, so equality is determined by canonical paths (and Unix inode/device
 /// identity as a fallback), never by case-folding strings alone.
-pub(super) fn same_filesystem_entry(source: &Path, target: &Path) -> Result<bool, String> {
+pub(crate) fn same_filesystem_entry(source: &Path, target: &Path) -> Result<bool, String> {
     if source == target {
         return Ok(true);
     }

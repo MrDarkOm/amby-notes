@@ -399,6 +399,7 @@ export const it = {
       save: "Salva",
       back: "Indietro nella cronologia delle note",
       forward: "Avanti nella cronologia delle note",
+      reopenClosedTab: "Riapri scheda chiusa",
     },
     plugins: {
       store: "Sfoglia",
@@ -610,6 +611,7 @@ export const it = {
       },
     },
     appearance: {
+      experimental: "Sperimentale",
       theme: "Tema",
       themeStandard: "Standard",
       themeMode: "Modalità del tema",
@@ -892,9 +894,12 @@ export const it = {
       channel: "Canale di aggiornamento",
       channelStable: "Stabile",
       channelBeta: "Beta",
+      channelDev: "Sviluppo",
       stableChannelHint: "Ricevi solo le versioni finali stabili",
       betaChannelHint:
         "Ricevi le versioni beta e le successive versioni stabili. Tornare a Stabile non esegue il downgrade: attendi una versione finale adatta.",
+      devChannelHint:
+        "Ricevi build non ancora completate direttamente dallo sviluppo, oltre alle versioni beta e stabili. Queste build possono avere problemi. Prima fai un backup del tuo vault. Tornare a un altro canale non installa una versione precedente.",
       currentVersion: "Versione corrente",
       license: "Licenza",
       licenses: "Licenze",
@@ -3471,6 +3476,7 @@ export const it = {
   },
   blockPanel: {
     noSettings: "Nessuna impostazione per questo blocco",
+    handleLabel: "Menu del blocco",
     bgCallout: "Sfondo del callout",
     textColor: "Colore del testo",
     headingLevel: "Livello del titolo",
@@ -3737,7 +3743,7 @@ export const it = {
     deleteManyTitle: "Eliminare la selezione ({{count}})?",
     deleteConfirm: "Va nel cestino di sistema e può essere ripristinata.",
     deleteConfirmArchive: "Va nell'archivio e può essere ripristinata.",
-    archive: "Archivio",
+    archive: "Archivia",
     deleteDirtyTitle: "Eliminare la nota con modifiche non salvate?",
     deleteDirtyConfirm:
       "“{{name}}” ha modifiche non salvate. Conservarle in una bozza o eliminare senza salvare?",

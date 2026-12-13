@@ -396,6 +396,7 @@ export const ja = {
       save: "保存",
       back: "ノート履歴を戻る",
       forward: "ノート履歴を進む",
+      reopenClosedTab: "閉じたタブを再度開く",
     },
     plugins: {
       store: "参照",
@@ -606,6 +607,7 @@ export const ja = {
       },
     },
     appearance: {
+      experimental: "実験的",
       theme: "テーマ",
       themeStandard: "標準",
       themeMode: "テーマモード",
@@ -884,9 +886,12 @@ export const ja = {
       channel: "アップデートチャンネル",
       channelStable: "安定版",
       channelBeta: "ベータ版",
+      channelDev: "開発版",
       stableChannelHint: "正式な安定版のみを受け取ります",
       betaChannelHint:
         "ベータ版と、その後の安定版を受け取ります。安定版に戻してもダウングレードは行われません。適切な正式版が出るまでお待ちください。",
+      devChannelHint:
+        "開発途中のビルドを、ベータ版や安定版とあわせて受け取ります。開発版は動作に問題が出ることがあります。先にボールトをバックアップしてください。チャンネルを戻しても古いバージョンには戻りません。",
       currentVersion: "現在のバージョン",
       license: "ライセンス",
       licenses: "ライセンス",
@@ -3418,6 +3423,7 @@ export const ja = {
   },
   blockPanel: {
     noSettings: "このブロックに設定はありません",
+    handleLabel: "ブロックメニュー",
     bgCallout: "コールアウトの背景",
     textColor: "文字色",
     headingLevel: "見出しレベル",

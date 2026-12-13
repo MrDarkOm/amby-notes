@@ -1,3 +1,4 @@
+import type { SettingsWindowGeometry } from "./settings/settings-window-geometry"
 //! Domain layer over the tiered storage (`@/lib/storage`): defines what config
 //! lives where and migrates pre-tier `localStorage` data on first read.
 //!
@@ -337,7 +338,7 @@ export interface EditorPrefs {
 /** К4: `archive` is «Переносить в архив»; the former value `vault` is read as `archive`. */
 export type DeleteModePref = "system" | "archive" | "permanent"
 export const DELETE_MODES: DeleteModePref[] = ["system", "archive", "permanent"]
-export type UpdateChannelPref = "stable" | "beta"
+export type UpdateChannelPref = "stable" | "beta" | "dev"
 
 export interface FilePrefs {
   /** Where deleting a file sends it. `permanent` always asks for confirmation. */
@@ -622,7 +623,7 @@ export function normalizeAppPreferences(
     },
     updates: {
       autoUpdate: typeof up.autoUpdate === "boolean" ? up.autoUpdate : true,
-      channel: oneOf<UpdateChannelPref>(up.channel, ["stable", "beta"], "stable"),
+      channel: oneOf<UpdateChannelPref>(up.channel, ["stable", "beta", "dev"], "stable"),
     },
     debug: {
       enabled: typeof dbg.enabled === "boolean" ? dbg.enabled : DEFAULT_DEBUG_PREFS.enabled,
@@ -660,6 +661,10 @@ export function normalizeAppPreferences(
 }
 
 export interface GlobalSettings {
+  /** App-wide restore rectangle for the in-app Settings window. */
+  settingsWindowGeometry?: SettingsWindowGeometry
+  /** Manual opt-in beside prefs. Settings saves preserve its original JSON value. */
+  readonly devChannel?: true
   schemaVersion: number
   panelScope: PanelScope
   defaultTheme: string | null
@@ -783,6 +788,7 @@ async function normalizeGlobalSettings(
     : DEFAULT_AI
   const settings: GlobalSettings = {
     ...d,
+    devChannel: d.devChannel === true ? true : undefined,
     schemaVersion: typeof d.schemaVersion === "number" ? d.schemaVersion : SETTINGS_SCHEMA_VERSION,
     panelScope: d.panelScope === "workspace" ? "workspace" : "global",
     defaultTheme: legacyTheme,
@@ -841,7 +847,9 @@ function overlayKnownKeys(raw: unknown, normalized: unknown): unknown {
 }
 
 export function saveSettingsPatch(
-  patch: Partial<Omit<GlobalSettings, "themeLibrary">> & { installedThemes?: ThemeDefinition[] },
+  patch: Partial<Omit<GlobalSettings, "themeLibrary" | "devChannel">> & {
+    installedThemes?: ThemeDefinition[]
+  },
   options?: { expectedAi?: AiSettings["connectionSettings"] },
 ): Promise<void> {
   const write = async () => {
@@ -904,7 +912,7 @@ export function saveSettingsPatch(
         else next.ai = rawSection
         // Save the original JSON lexemes for the old library, including values
         // JSON.parse cannot round-trip losslessly. Preserve untouched newer libraries too.
-        const opaque = ["themes"]
+        const opaque = ["themes", "devChannel"]
         if (installedThemes) {
           next.themeLibrary = {
             ...(rawSettings.themeLibrary as object),

@@ -9,8 +9,7 @@ interface WindowsClientHints {
   getHighEntropyValues(hints: string[]): Promise<{ platformVersion?: string }>
 }
 
-/** Windows that carry the glass: the workspace and the standalone settings window. */
-const GLASS_WINDOWS = ["main", "settings"]
+import { MAIN_WINDOW_LABEL } from "./vault-window-lifecycle"
 
 /** The native material of each style. */
 type GlassMaterials = Record<GlassStyle, Effect>
@@ -48,7 +47,7 @@ export function useWindowGlass(
   useEffect(() => {
     if (!hydrated || !isTauri()) return
     const window = getCurrentWindow()
-    if (!GLASS_WINDOWS.includes(window.label)) return
+    if (window.label !== MAIN_WINDOW_LABEL) return
 
     const root = document.documentElement
     let cancelled = false

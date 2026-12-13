@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import process from "node:process"
+import { parseReleaseTag } from "./update-channels.mjs"
 
 const packageVersion = JSON.parse(readFileSync("package.json", "utf8")).version
 const tauriVersion = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8")).version
@@ -16,17 +17,8 @@ if (versions.size !== 1 || !cargoVersion || !cliVersion) {
   )
 }
 
-// A stable release is tagged `v<version>` (from main); a pre-release for testing is tagged
-// `v<version>-beta.<n>` (from beta) and carries the same application version, since installers
-// such as MSI accept only numeric versions.
+// Tagged previews share their numeric base with the application manifests.
 const releaseTag = process.env.RELEASE_TAG
-if (
-  releaseTag &&
-  !new RegExp(`^v${packageVersion.replaceAll(".", "\\.")}(-beta\\.\\d+)?$`).test(releaseTag)
-) {
-  throw new Error(
-    `Release tag ${releaseTag} must be v${packageVersion} or v${packageVersion}-beta.<n>`,
-  )
-}
+if (releaseTag) parseReleaseTag(releaseTag, packageVersion)
 
 process.stdout.write(`Application version ${packageVersion} is synchronized.\n`)

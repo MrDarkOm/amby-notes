@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 use crate::frontmatter;
-use crate::note_outline::{fenced_lines, locate};
+use crate::note_outline::locate;
 
 /// What to do with the section found by its heading.
 pub enum SectionEdit<'a> {
@@ -26,6 +26,9 @@ pub fn apply(
     edit: &SectionEdit<'_>,
 ) -> Result<String, &'static str> {
     let found = locate(source, heading, occurrence)?;
+    if found.has_unclosed_block {
+        return Err("unsupportedMarkdown");
+    }
     let eol = if source.contains("\r\n") {
         "\r\n"
     } else {
@@ -100,46 +103,26 @@ pub fn apply(
             }
         }
         SectionEdit::Items { check, uncheck } => {
-            let fenced = fenced_lines(lines, found.body_start);
-            let mut position = 0;
-            let mut changes: Vec<(usize, usize, char)> = Vec::new();
-            let mut seen = std::collections::HashSet::new();
-            for index in found.start + 1..found.end {
-                if fenced[index] {
-                    continue;
-                }
-                let Some(offset) = checkbox(lines[index]) else {
-                    continue;
-                };
-                position += 1;
-                let wanted = match (check.contains(&position), uncheck.contains(&position)) {
-                    (true, false) => 'x',
-                    (false, true) => ' ',
-                    (true, true) => return Err("invalidArguments"),
-                    _ => continue,
-                };
-                seen.insert(position);
-                // An item already in the wanted state keeps its bytes (`[X]` stays `[X]`).
-                let current = lines[index].as_bytes()[offset];
-                if (wanted == 'x') != matches!(current, b'x' | b'X') {
-                    changes.push((index, offset, wanted));
-                }
-            }
             if check
                 .iter()
                 .chain(uncheck.iter())
-                .any(|n| !seen.contains(n) && (*n == 0 || *n > position))
+                .any(|position| !(1..=found.tasks.len()).contains(position))
             {
                 return Err("itemNotFound");
             }
-            for (index, line) in lines.iter().enumerate() {
-                match changes.iter().find(|(at, _, _)| *at == index) {
-                    Some((_, offset, wanted)) => {
-                        let mut line = (*line).to_owned();
-                        line.replace_range(*offset..*offset + 1, &wanted.to_string());
-                        next.push_str(&line);
-                    }
-                    None => next.push_str(line),
+            next.push_str(source);
+            for (index, offset) in found.tasks.into_iter().enumerate() {
+                let position = index + 1;
+                let wanted = match (check.contains(&position), uncheck.contains(&position)) {
+                    (true, false) => "x",
+                    (false, true) => " ",
+                    (true, true) => return Err("invalidArguments"),
+                    (false, false) => continue,
+                };
+                let checked = matches!(source.as_bytes()[offset], b'x' | b'X');
+                // An item already in the wanted state keeps its bytes.
+                if (wanted == "x") != checked {
+                    next.replace_range(offset..offset + 1, wanted);
                 }
             }
         }
@@ -168,42 +151,6 @@ fn text_block(text: &str, eol: &str) -> String {
         .find('\n')
         .map_or(text.len(), |offset| last_text + offset);
     format!("{}{eol}", text[..end].replace('\n', eol))
-}
-
-/// The byte offset of the state character of a checklist item line (`- [ ] text`, `1. [x] text`).
-fn checkbox(line: &str) -> Option<usize> {
-    let content = line.trim_end_matches(['\r', '\n']);
-    let trimmed = content.trim_start_matches([' ', '\t']);
-    let indent = content.len() - trimmed.len();
-    let marker = match trimmed.chars().next()? {
-        '-' | '+' | '*' => 1,
-        '0'..='9' => {
-            let digits = trimmed.chars().take_while(char::is_ascii_digit).count();
-            match trimmed[digits..].chars().next()? {
-                '.' | ')' => digits + 1,
-                _ => return None,
-            }
-        }
-        _ => return None,
-    };
-    let rest = &trimmed[marker..];
-    let spaces = rest.len() - rest.trim_start_matches(' ').len();
-    if spaces == 0 {
-        return None;
-    }
-    let bracket = &rest[spaces..];
-    let mut chars = bracket.chars();
-    if chars.next()? != '[' {
-        return None;
-    }
-    let state = chars.next()?;
-    if !matches!(state, ' ' | 'x' | 'X') || chars.next()? != ']' {
-        return None;
-    }
-    if !chars.next().is_none_or(|next| next == ' ' || next == '\t') {
-        return None;
-    }
-    Some(indent + marker + spaces + 1)
 }
 
 #[cfg(test)]
@@ -335,6 +282,40 @@ mod tests {
         )
         .unwrap();
         assert_eq!(ticked, note.replace("[ ] one", "[x] one"));
+    }
+
+    #[test]
+    fn replacement_respects_html_comments_and_setext_boundaries() {
+        let note = "# Plan\nold\n<!--\n# Hidden\n-->\nvisible content\n\nNext\n====\nkeep\n";
+        assert_eq!(
+            run(note, "Plan", SectionEdit::Replace("new")).unwrap(),
+            "# Plan\nnew\n\nNext\n====\nkeep\n",
+        );
+    }
+
+    #[test]
+    fn checklist_uses_markdown_items_and_skips_indented_code() {
+        let note = "# Checklist\r\n\r\n    - [ ] code\r\n\r\n- [ ] éditer\r\n  - [ ] nested\r\n";
+        assert_eq!(
+            run(
+                note,
+                "Checklist",
+                SectionEdit::Items {
+                    check: &[1, 2],
+                    uncheck: &[]
+                }
+            )
+            .unwrap(),
+            note.replace("[ ] éditer", "[x] éditer")
+                .replace("[ ] nested", "[x] nested"),
+        );
+    }
+
+    #[test]
+    fn append_refuses_an_unterminated_block_in_the_section() {
+        for note in ["# Plan\n<!--\nhidden\n", "# Plan\n```text\ncode\n"] {
+            assert!(run(note, "Plan", SectionEdit::Append("new")).is_err());
+        }
     }
 
     #[test]

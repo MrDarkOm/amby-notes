@@ -100,7 +100,7 @@ export function DatabaseTitleHeader({
             if (isEnterKey(event)) commitDatabaseTitle()
             if (event.key === "Escape") cancelDatabaseTitle()
           }}
-          className="h-8 min-w-0 w-full cursor-text border-0 bg-transparent p-0 text-2xl font-semibold leading-none tracking-tight text-fg outline-hidden sm:h-10 sm:text-3xl"
+          className="h-8 min-w-0 w-full cursor-text border-0 bg-transparent p-0 text-ellipsis text-2xl font-semibold leading-none tracking-tight text-fg outline-hidden sm:h-10 sm:text-3xl"
         />
         {titleHint && (
           <RenameHint

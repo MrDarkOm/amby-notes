@@ -189,11 +189,13 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  positioned = false,
   onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> &
   Pick<React.ComponentProps<typeof MotionDialogContent>, "initial" | "transition"> & {
     showCloseButton?: boolean
+    positioned?: boolean
   }) {
   const focusReturn = React.useContext(FocusReturnContext)
   const verticalOffset =
@@ -205,11 +207,16 @@ function DialogContent({
       <MotionDialogContent
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-dialog grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-surface-overlay p-6 shadow-3 sm:max-w-lg",
+          "fixed z-dialog grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-surface-overlay p-6 shadow-3 sm:max-w-lg",
+          !positioned && "top-[50%] left-[50%]",
           className,
         )}
-        initial={{ opacity: 0, scale: 0.95, x: "-50%", y: verticalOffset }}
-        animate={{ opacity: 1, scale: 1, x: "-50%", y: verticalOffset }}
+        initial={
+          positioned ? { opacity: 0 } : { opacity: 0, scale: 0.95, x: "-50%", y: verticalOffset }
+        }
+        animate={
+          positioned ? { opacity: 1 } : { opacity: 1, scale: 1, x: "-50%", y: verticalOffset }
+        }
         transition={motionTransitions.enter}
         {...(props as React.ComponentProps<typeof MotionDialogContent>)}
         onCloseAutoFocus={(event) => {

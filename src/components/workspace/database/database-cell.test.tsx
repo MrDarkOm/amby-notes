@@ -62,4 +62,39 @@ describe("DatabaseCell", () => {
       expect(render("{}")).not.toContain("Ошибка")
     })
   })
+
+  describe("text cells", () => {
+    const text = {
+      propertyId: "t",
+      name: "Notes",
+      propertyType: "text",
+      configJson: "{}",
+      options: [],
+    }
+    const render = (props: { wrap?: boolean; compact?: boolean; flush?: boolean }) =>
+      renderToStaticMarkup(
+        <DatabaseCell
+          property={text}
+          valuesJson={JSON.stringify({ t: { type: "text", text: "A long note" } })}
+          pending={false}
+          onCommit={async () => undefined}
+          {...props}
+        />,
+      )
+
+    it("ends a single-line text cell with an ellipsis, not mid-letter", () => {
+      expect(render({})).toContain("text-ellipsis")
+    })
+
+    it("lets a wrapped text cell wrap instead", () => {
+      expect(render({ wrap: true })).not.toContain("text-ellipsis")
+    })
+
+    it("starts a flush compact wrapped value at the same inset as the other values", () => {
+      const flush = render({ wrap: true, compact: true, flush: true })
+      expect(flush).toContain("px-0")
+      expect(flush).not.toContain("py-0.5")
+      expect(render({ wrap: true, compact: true })).toContain("py-0.5")
+    })
+  })
 })

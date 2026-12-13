@@ -7,8 +7,10 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 
 /** Commands */
 export const commands = {
-	/**  Public identity of this build, including the beta number embedded at release build time. */
+	/**  Public identity of this build, including the prerelease number embedded at release build time. */
 	appReleaseVersion: (options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("app_release_version", undefined, options)),
+	/**  Whether this desktop session received the Dev updates launch flag. */
+	devUpdatesLaunchEnabled: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("dev_updates_launch_enabled", undefined, options),
 	/**  Check one fixed channel. Arbitrary URLs and downgrade flags are not accepted. */
 	checkAppUpdate: (channel: UpdateChannel, timeoutMs: number, options?: InvokeOptions) => typedError<AppUpdateInfo | null, string>(__TAURI_INVOKE("check_app_update", { channel, timeoutMs }, options)),
 	takeCliOpen: (options?: InvokeOptions) => __TAURI_INVOKE<CliOpenNote | null>("take_cli_open", undefined, options),
@@ -3419,7 +3421,7 @@ export type UnsyncedView = {
 	limitSource?: string | null,
 };
 
-export type UpdateChannel = "stable" | "beta";
+export type UpdateChannel = "stable" | "beta" | "dev";
 
 /**
  *  A change to the settings of a Text, Number, Date or Formula property. Only the

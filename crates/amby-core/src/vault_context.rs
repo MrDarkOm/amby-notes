@@ -324,10 +324,15 @@ pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String
     // journal resumes it at the next opening) and does not stop the vault from opening.
     crate::archive_migration::run_when_opening(root);
 
-    // Preflight is read-only and must complete before the active state can
-    // change. Opening the connection verifies schema initialization too.
-    let preflight = vault_index::preflight_vault(root)?;
-    if let Some(recovery) = preflight.unfinished_migrations.first() {
+    // Activation only consumes the migration journal check. The index load
+    // scans and reconciles notes after recovery has finished.
+    if !root.is_dir() {
+        return Err(format!(
+            "Not a directory: {}",
+            vault_index::path_string(root)
+        ));
+    }
+    if let Some(recovery) = vault_index::unfinished_id_migrations(root)?.first() {
         return Err(format!(
             "An unfinished ID migration must be recovered before opening this vault: {}",
             recovery.journal_path
@@ -433,6 +438,39 @@ mod tests {
             .is_err());
 
         assert_eq!(context.root().unwrap(), original_root);
+    }
+
+    #[test]
+    fn unfinished_id_migration_blocks_activation_before_index_or_identity_writes() {
+        let context = VaultContext::default();
+        let first = temp_dir("migration-first");
+        context
+            .activate(first.to_str().unwrap(), |_| Ok(()), |_, _| ())
+            .unwrap();
+        let generation = context.conn.lock_or_recover().as_ref().unwrap().generation;
+
+        let interrupted = temp_dir("migration-interrupted");
+        vault_index::fail_next_migration_stage(2);
+        assert!(vault_index::apply_id_migration(&interrupted).is_err());
+        let pending = vault_index::unfinished_id_migrations(&interrupted).unwrap();
+        assert_eq!(pending.len(), 1);
+        let original = fs::read(interrupted.join("Note.md")).unwrap();
+        let new_note = interrupted.join("New.md");
+        fs::write(&new_note, "# New").unwrap();
+
+        let error = context
+            .activate(interrupted.to_str().unwrap(), |_| unreachable!(), |_, _| ())
+            .unwrap_err();
+        assert!(error.contains("An unfinished ID migration must be recovered"));
+        assert!(error.contains(&pending[0].journal_path));
+        assert!(!vault_index::db_path(&interrupted).exists());
+        assert_eq!(fs::read(interrupted.join("Note.md")).unwrap(), original);
+        assert_eq!(fs::read(&new_note).unwrap(), b"# New");
+        assert_eq!(context.root().unwrap(), first.canonicalize().unwrap());
+        assert_eq!(
+            context.conn.lock_or_recover().as_ref().unwrap().generation,
+            generation
+        );
     }
 
     #[test]

@@ -13,9 +13,6 @@ vi.mock("./components/workspace/workspace", () => ({ Workspace: () => <p>workspa
 vi.mock("./components/workspace/welcome/welcome-wizard", () => ({
   WelcomeWizard: () => <p>welcome-wizard-mounted</p>,
 }))
-vi.mock("./components/workspace/settings-dialog", () => ({
-  StandaloneSettingsWindow: () => <p>settings-window-mounted</p>,
-}))
 vi.mock("./components/workspace/external-conflict-dialog", () => ({
   ExternalConflictDialog: () => null,
 }))
@@ -86,13 +83,5 @@ describe("first-launch welcome gate in App", () => {
     state.onboardingCompleted = false
     await mountWith("?ambyWelcome")
     expect(await screen.findByText("welcome-wizard-mounted")).toBeTruthy()
-  })
-
-  it("never shows the welcome wizard in the standalone settings window", async () => {
-    state.tauri = true
-    state.onboardingCompleted = false
-    await mountWith("?ambyView=settings")
-    expect(await screen.findByText("settings-window-mounted")).toBeTruthy()
-    expect(screen.queryByText("welcome-wizard-mounted")).toBeNull()
   })
 })

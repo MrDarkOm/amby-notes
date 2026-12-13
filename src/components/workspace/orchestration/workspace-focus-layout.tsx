@@ -104,8 +104,6 @@ interface WorkspaceFocusLayoutProps {
   handleRenameVault: (id: string, name: string) => void
   handleDeleteVault: (id: string) => Promise<void>
   handleMoveVault: (id: string) => Promise<void>
-  activeModules: string[]
-  adoptPreset: (id: string) => Promise<void>
   deleteConfirmationDialog: React.ReactNode
   propertyMigrationDialog: React.JSX.Element
 }
@@ -155,8 +153,6 @@ export function WorkspaceFocusLayout({
   handleRenameVault,
   handleDeleteVault,
   handleMoveVault,
-  activeModules,
-  adoptPreset,
   deleteConfirmationDialog,
   propertyMigrationDialog,
 }: WorkspaceFocusLayoutProps) {
@@ -332,9 +328,6 @@ export function WorkspaceFocusLayout({
         handleRenameVault={handleRenameVault}
         handleDeleteVault={handleDeleteVault}
         handleMoveVault={handleMoveVault}
-        activeModules={activeModules}
-        setModuleEnabled={setModuleEnabled}
-        adoptPreset={adoptPreset}
         currentHelpContext={currentHelpContext}
       />
       {deleteConfirmationDialog}

@@ -9,6 +9,7 @@ import { initFocusModality } from "./lib/focus-modality"
 import { errorType, initBackendLogListener, logger, syncBackendLogs } from "./lib/logger"
 import { isTauri } from "./lib/storage"
 import { installContextMenuGuard } from "./lib/context-menu-guard"
+import { installSettingsSaveErrorListener } from "./components/workspace/settings/settings-save-errors"
 
 initFocusModality()
 
@@ -21,15 +22,10 @@ window.addEventListener("unhandledrejection", (event) => {
 })
 
 installContextMenuGuard()
+installSettingsSaveErrorListener()
 
 logger.info("frontend_started", { runtime: isTauri() ? "desktop" : "browser" })
 void initBackendLogListener().then(() => syncBackendLogs())
-void import("./lib/debug/health")
-  .then(({ initDebugHealthBridge }) => initDebugHealthBridge())
-  .catch(() => {
-    // A diagnostics bridge is optional and must not prevent startup.
-  })
-
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <StartupErrorBoundary>

@@ -53,11 +53,12 @@ import type { HelpContext } from "./help-modal"
 import { useVaultSyncOffer } from "./welcome/use-vault-sync-offer"
 import { useCompactWindow } from "./windows/use-compact-window"
 import { MAIN_WINDOW_LABEL } from "./windows/vault-window-lifecycle"
+import { WorkspaceSettingsOverlay } from "./orchestration/workspace-settings-overlay"
 import { useOpenPanelRequests } from "./panel-navigation"
 import { useCliOpenRequests } from "./windows/use-cli-open-requests"
 import { useOpenNoteRequests } from "./notices/note-open-request"
 import { relativeToVault } from "./editor/document-breadcrumbs-utils"
-import { OPEN_SETTINGS_REQUEST_EVENT, type SettingsNavigationTarget } from "./settings-navigation"
+import { useOpenWorkspaceSettings } from "./windows/use-open-workspace-settings"
 import { useSettingsStore } from "./use-settings-store"
 import { useOverlaysStore } from "./use-overlays-store"
 import { useLinkSuggestionSources } from "./orchestration/use-link-suggestion-sources"
@@ -289,19 +290,7 @@ export function WorkspaceOrchestration() {
     [setPrefs],
   )
 
-  const openSettings = React.useCallback((target: SettingsNavigationTarget | null = null) => {
-    if (IS_SITE_DEMO) return
-    useOverlaysStore.getState().openSettings(target)
-  }, [])
-  // The notices of the sync (a card with "Show the list") ask for the sync section this way.
-  React.useEffect(() => {
-    const onRequest = (event: Event) => {
-      const target = (event as CustomEvent<SettingsNavigationTarget | undefined>).detail
-      openSettings(target ?? null)
-    }
-    window.addEventListener(OPEN_SETTINGS_REQUEST_EVENT, onRequest)
-    return () => window.removeEventListener(OPEN_SETTINGS_REQUEST_EVENT, onRequest)
-  }, [openSettings])
+  const openSettings = useOpenWorkspaceSettings(windowLabel, !IS_SITE_DEMO)
 
   const [pendingRenameId, setPendingRenameId] = React.useState<string | null>(null)
   const {
@@ -973,6 +962,7 @@ export function WorkspaceOrchestration() {
     handleTabChange,
     handleTabClose,
     handleCloseAllTabs,
+    handleReopenClosedTab,
     handleSplitRight,
     handleSplitDown,
   } = useTabActions({
@@ -1073,6 +1063,11 @@ export function WorkspaceOrchestration() {
       } else if (matchesShortcut(event, shortcuts.forward)) {
         event.preventDefault()
         handleForward()
+      } else if (matchesShortcut(event, shortcuts.reopenClosedTab)) {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+        if (useVaultStore.getState().switching) return
+        event.preventDefault()
+        handleReopenClosedTab()
       } else if (matchesShortcut(event, "Mod+P")) {
         // Printing is removed from Amby; prevent the host WebView from opening a browser print dialog even if quickOpen is rebound.
         event.preventDefault()
@@ -1085,6 +1080,7 @@ export function WorkspaceOrchestration() {
     handleForward,
     handleManualSave,
     handleNewFileIn,
+    handleReopenClosedTab,
     openSettings,
     shortcuts,
     toggleSidebar,
@@ -1528,8 +1524,19 @@ export function WorkspaceOrchestration() {
       refreshLinkGraph,
     })
 
+  const withSettings = (layout: React.ReactNode) => (
+    <>
+      {layout}
+      <WorkspaceSettingsOverlay
+        activeModules={activeModules}
+        setModuleEnabled={setModuleEnabled}
+        adoptPreset={adoptPreset}
+      />
+    </>
+  )
+
   if (!vault) {
-    return (
+    return withSettings(
       <WorkspaceLayout
         deleteConfirmationDialog={null}
         dialogs={null}
@@ -1557,13 +1564,13 @@ export function WorkspaceOrchestration() {
         onFocusPointerMove={() => {}}
         rightActivityBar={null}
         rightSidebar={null}
-      />
+      />,
     )
   }
 
   // ── Focus mode layout ──────────────────────────────────────────
   if (isFocusMode) {
-    return (
+    return withSettings(
       <WorkspaceFocusLayout
         setFocusShowLeft={setFocusShowLeft}
         setFocusShowRight={setFocusShowRight}
@@ -1609,18 +1616,16 @@ export function WorkspaceOrchestration() {
         handleRenameVault={handleRenameVault}
         handleDeleteVault={handleDeleteVault}
         handleMoveVault={handleMoveVault}
-        activeModules={activeModules}
-        adoptPreset={adoptPreset}
         deleteConfirmationDialog={fileDialogs}
         propertyMigrationDialog={propertyMigrationDialog}
-      />
+      />,
     )
   }
 
   const singlePaneId = splitLayout.leaves[0]?.leaf.id ?? "pane-root"
 
   // ── Normal layout ──────────────────────────────────────────────
-  return (
+  return withSettings(
     <WorkspaceNormalLayout
       headerTabs={headerTabs}
       handleTabChange={handleTabChange}
@@ -1671,10 +1676,7 @@ export function WorkspaceOrchestration() {
       handleRenameVault={handleRenameVault}
       handleDeleteVault={handleDeleteVault}
       handleMoveVault={handleMoveVault}
-      activeModules={activeModules}
-      setModuleEnabled={setModuleEnabled}
-      adoptPreset={adoptPreset}
       savePresetAs={savePresetAs}
-    />
+    />,
   )
 }

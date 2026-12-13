@@ -3,6 +3,11 @@ import { useEditorExtensions } from "@/lib/modules/host"
 import { useDocStore } from "../use-doc-store"
 import type { DocumentEditorProps } from "../document-editor"
 import type { HeaderTab } from "../header-tabs"
+import type { EditorViewSession } from "../editor/editor-view-session"
+import {
+  type DocumentEditorRetention,
+  prepareMarkdownEditorEviction,
+} from "./document-editor-retention"
 
 // Keep those libraries out of the startup path until a document is rendered.
 export const DocumentEditor = React.lazy(() =>
@@ -25,7 +30,7 @@ interface CachedDocumentEditorProps {
 }
 
 /**
- * Hidden tabs keep their editor state, but should not rerender when unrelated
+ * Mounted hidden tabs keep their editor state, but should not rerender when unrelated
  * workspace state changes. They receive fresh props as soon as they become
  * visible again.
  */
@@ -156,15 +161,52 @@ const CachedDocumentEditor = React.memo(
 
 export const ConnectedCachedDocumentEditor = React.memo(function ConnectedCachedDocumentEditor({
   editorProps,
+  retention,
+  generation,
+  markdownTab,
+  documentId,
   ...props
-}: CachedDocumentEditorProps) {
-  const documentId = editorProps.document?.id ?? null
+}: CachedDocumentEditorProps & {
+  retention: DocumentEditorRetention
+  generation: number
+  markdownTab: boolean
+  documentId: string
+}) {
+  const [retained, setRetained] = React.useState(false)
+  const [session] = React.useState<EditorViewSession>(() => ({}))
+  const visitedOtherLayer = React.useRef(false)
+  const { visible } = props
+  const evict = React.useCallback(() => {
+    if (!prepareMarkdownEditorEviction(documentId, generation, session)) return false
+    setRetained(false)
+    return true
+  }, [documentId, generation, session])
+
+  React.useLayoutEffect(() => () => retention.remove(evict), [retention, evict])
+  React.useLayoutEffect(() => {
+    if (!markdownTab) return
+    if (visible) {
+      setRetained(true)
+      // Other layers own separate views and save lifecycles. Keep their existing lifetime.
+      if (editorProps.activeLayer && editorProps.activeLayer !== "editor") {
+        visitedOtherLayer.current = true
+        retention.remove(evict)
+      } else if (!visitedOtherLayer.current) {
+        retention.show(evict)
+      }
+    } else {
+      retention.hide(evict)
+    }
+    retention.schedulePrune()
+  }, [editorProps.activeLayer, evict, markdownTab, retention, visible])
+
   const document = useDocStore((state) =>
-    documentId ? (state.openDocs[documentId] ?? null) : null,
+    !markdownTab || retained || visible ? (state.openDocs[documentId] ?? null) : null,
   )
   const connectedProps = React.useMemo(
-    () => ({ ...editorProps, document: document ?? editorProps.document }),
-    [document, editorProps],
+    () => ({ ...editorProps, document: document ?? editorProps.document, viewSession: session }),
+    [document, editorProps, session],
   )
+  if (markdownTab && !visible && !retained) return null
   return <CachedDocumentEditor editorProps={connectedProps} {...props} />
 })

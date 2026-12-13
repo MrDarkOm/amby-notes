@@ -417,7 +417,8 @@ fn a_rename_without_link_rewrites_is_undoable_too() {
 #[test]
 fn undo_of_an_archive_restores_the_note_and_folder() {
     let vault = Vault::new("archive-undo");
-    let body = crlf_note(&id(), "archived content\n");
+    let note_id = id();
+    let body = crlf_note(&note_id, "archived content\n");
     vault.write("Folder/Item.md", &body);
     let context = activate(&vault);
 
@@ -447,6 +448,15 @@ fn undo_of_an_archive_restores_the_note_and_folder() {
 
     undo(&context, folder_record).unwrap();
     assert_eq!(vault.read("Folder/Item.md"), body);
+    let active = context.conn.lock().unwrap();
+    let active = active.as_ref().unwrap();
+    assert_eq!(
+        crate::vault_index::note_id_for_path(active, &vault.0, &vault.path("Folder/Item.md"))
+            .unwrap(),
+        Some(note_id),
+    );
+    let hits = crate::vault_index::search_notes(active, &vault.0, "archived content").unwrap();
+    assert_eq!(hits.len(), 1);
 }
 
 #[test]
@@ -476,4 +486,126 @@ fn undo_of_a_delete_snapshot_restores_the_file() {
     )
     .unwrap();
     assert_eq!(vault.read("Lost.md"), body);
+}
+
+thread_local! {
+    static CREATE_DURING_DELETE_UNDO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(crate) fn create_file_during_delete_undo(path: &std::path::Path) {
+    if CREATE_DURING_DELETE_UNDO.with(|pending| pending.replace(false)) {
+        fs::write(path, b"new file").unwrap();
+    }
+}
+
+#[test]
+fn delete_undo_preserves_a_file_created_after_preflight() {
+    let vault = Vault::new("delete-undo-collision");
+    vault.write(
+        ".amby/workspace.json",
+        br#"{"enabledModules":["supernotes","history"]}"#,
+    );
+    let body = crlf_note(&id(), "deleted note bytes\n");
+    vault.write("Lost.md", &body);
+    let context = activate(&vault);
+    let snapshot_id =
+        crate::history::snapshot_before_delete(&vault.0, &vault.path("Lost.md")).unwrap();
+    fs::remove_file(vault.path("Lost.md")).unwrap();
+
+    CREATE_DURING_DELETE_UNDO.with(|pending| pending.set(true));
+    let result = undo(
+        &context,
+        UndoRecord::DeleteSnapshot {
+            source_path: vault.string("Lost.md"),
+            snapshot_id: snapshot_id.clone(),
+        },
+    );
+
+    assert_eq!(vault.read("Lost.md"), b"new file");
+    assert_eq!(result, Err(StorageErrorCode::UndoItemMoved));
+    assert_eq!(
+        crate::history::read_snapshot_bytes(&vault.0, &snapshot_id).unwrap(),
+        body,
+    );
+}
+
+#[test]
+fn move_undo_refuses_to_collapse_a_bundle_with_an_added_file() {
+    let vault = Vault::new("move-into-note-extra-file");
+    let host = note(&id(), "host\n");
+    let moved = note(&id(), "moved\n");
+    vault.write("Host.md", &host);
+    vault.write("Folder/Moved.md", &moved);
+    vault.write("Linker.md", &note(&id(), "[[Folder/Moved]]\n"));
+    let context = activate(&vault);
+
+    let outcome = move_to(&context, &vault, "Folder/Moved.md", "Host.md");
+    vault.write("Host/attachment.txt", b"added after the move");
+    let links = vault.read("Linker.md");
+    let result = undo(&context, record_of(&outcome));
+
+    assert!(!vault.path("Host.md").exists());
+    assert!(!vault.path("Folder/Moved.md").exists());
+    assert_eq!(vault.read("Host/Host.md"), host);
+    assert_eq!(vault.read("Host/Moved.md"), moved);
+    assert_eq!(vault.read("Host/attachment.txt"), b"added after the move");
+    assert_eq!(vault.read("Linker.md"), links);
+    assert_eq!(result, Err(StorageErrorCode::UndoItemMoved));
+}
+
+#[test]
+fn undo_restores_the_original_spelling_after_a_case_only_rename() {
+    let vault = Vault::new("rename-case");
+    let plain = note(&id(), "plain\n");
+    let grouped = note(&id(), "grouped\n");
+    vault.write("Plan.md", &plain);
+    vault.write("Group/Group.md", &grouped);
+    vault.write("Group/Group.canvas", b"canvas");
+    let context = activate(&vault);
+
+    let renamed = rename(&context, &vault, "Plan.md", "plan");
+    undo(&context, record_of(&renamed)).unwrap();
+
+    let renamed = rename(&context, &vault, "Group/Group.md", "group");
+    undo(&context, record_of(&renamed)).unwrap();
+
+    let names = |relative: &str| {
+        fs::read_dir(vault.path(relative))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+    };
+    assert!(names(".").iter().any(|name| name == "Plan.md"));
+    assert!(names(".").iter().any(|name| name == "Group"));
+    assert!(!names(".")
+        .iter()
+        .any(|name| name == "plan.md" || name == "group"));
+    assert!(names("Group").iter().any(|name| name == "Group.md"));
+    assert!(names("Group").iter().any(|name| name == "Group.canvas"));
+    assert_eq!(vault.read("Plan.md"), plain);
+    assert_eq!(vault.read("Group/Group.md"), grouped);
+    assert_eq!(vault.read("Group/Group.canvas"), b"canvas");
+}
+
+#[test]
+fn undo_refuses_a_distinct_entry_at_the_old_spelling() {
+    let vault = Vault::new("rename-case-collision");
+    vault.write("Plan.md", &note(&id(), "original\n"));
+    // On an insensitive filesystem use a distinct name so both hard links exist.
+    let new_name = if vault.path("plan.md").exists() {
+        "different"
+    } else {
+        "plan"
+    };
+    let context = activate(&vault);
+    let renamed = rename(&context, &vault, "Plan.md", new_name);
+    let new_path = vault.path(&format!("{new_name}.md"));
+    fs::hard_link(&new_path, vault.path("Plan.md")).unwrap();
+
+    assert_eq!(
+        undo(&context, record_of(&renamed)),
+        Err(StorageErrorCode::UndoItemMoved)
+    );
+    assert!(new_path.exists());
+    assert!(vault.path("Plan.md").exists());
 }

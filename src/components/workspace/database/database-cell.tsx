@@ -29,6 +29,8 @@ interface DatabaseCellProps {
   valuesJson: string
   wrap?: boolean
   compact?: boolean
+  /** Compact wrapped text starts flush with the other compact values (side peek). */
+  flush?: boolean
   /** Subtle placeholder shown in empty cells (used in database peek properties). */
   placeholder?: string
   pending: boolean
@@ -46,6 +48,7 @@ export function DatabaseCell({
   valuesJson,
   wrap = false,
   compact = false,
+  flush = false,
   placeholder,
   pending,
   error,
@@ -322,8 +325,9 @@ export function DatabaseCell({
     return (
       <div
         className={cn(
-          "flex min-w-0 items-start justify-start overflow-hidden px-1",
-          compact ? "min-h-8 py-0.5" : "h-full items-stretch",
+          "flex min-w-0 items-start justify-start overflow-hidden",
+          compact && flush ? "min-h-7 px-0" : "px-1",
+          compact ? (flush ? undefined : "min-h-8 py-0.5") : "h-full items-stretch",
         )}
       >
         <textarea
@@ -373,7 +377,7 @@ export function DatabaseCell({
         placeholder={placeholder}
         title={error ?? undefined}
         className={cn(
-          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left outline-hidden placeholder:text-fg-muted/45 focus:cursor-text focus:bg-surface-hover/30 disabled:cursor-default disabled:opacity-60",
+          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left text-ellipsis outline-hidden placeholder:text-fg-muted/45 focus:cursor-text focus:bg-surface-hover/30 disabled:cursor-default disabled:opacity-60",
           compact ? "h-7 px-1.5 text-ui hover:bg-surface-hover/40" : "h-full min-h-8 px-2 text-sm",
           error && noticeTextClass("warning"),
         )}

@@ -401,6 +401,7 @@ export const ptBR = {
       save: "Salvar",
       back: "Voltar no histórico de notas",
       forward: "Avançar no histórico de notas",
+      reopenClosedTab: "Reabrir aba fechada",
     },
     plugins: {
       store: "Explorar",
@@ -610,6 +611,7 @@ export const ptBR = {
       },
     },
     appearance: {
+      experimental: "Experimental",
       theme: "Tema",
       themeStandard: "Padrão",
       themeMode: "Modo do tema",
@@ -890,9 +892,12 @@ export const ptBR = {
       channel: "Canal de atualização",
       channelStable: "Estável",
       channelBeta: "Beta",
+      channelDev: "Desenvolvimento",
       stableChannelHint: "Receber apenas versões estáveis finais",
       betaChannelHint:
         "Receber versões beta e as versões estáveis posteriores. Voltar para o canal estável não faz downgrade; aguarde uma versão final adequada.",
+      devChannelHint:
+        "Receba compilações inacabadas diretamente do desenvolvimento, além de versões beta e estáveis. Essas compilações podem apresentar falhas. Faça primeiro um backup do seu cofre. Voltar para outro canal não instala uma versão anterior.",
       currentVersion: "Versão atual",
       license: "Licença",
       licenses: "Licenças",
@@ -3459,6 +3464,7 @@ export const ptBR = {
   },
   blockPanel: {
     noSettings: "Este bloco não tem configurações",
+    handleLabel: "Menu do bloco",
     bgCallout: "Fundo do destaque",
     textColor: "Cor do texto",
     headingLevel: "Nível do título",
@@ -3724,7 +3730,7 @@ export const ptBR = {
     deleteManyTitle: "Excluir a seleção ({{count}})?",
     deleteConfirm: "Ela vai para a lixeira do sistema e pode ser restaurada.",
     deleteConfirmArchive: "Ela vai para o arquivo morto e pode ser restaurada.",
-    archive: "Arquivo morto",
+    archive: "Arquivar",
     deleteDirtyTitle: "Excluir a nota com alterações não salvas?",
     deleteDirtyConfirm:
       "“{{name}}” tem alterações não salvas. Manter em um rascunho ou excluir sem salvar?",

@@ -24,23 +24,23 @@ style, `glassStyle` (`data-glass-style`: `liquid` default, `frosted`, `clear`). 
 custom property in [tokens/glass.css](../src/themes/tokens/glass.css); one rule set reads them, so a style
 is never a copy of a rule.
 
-| Variable              | liquid                  | frosted                 | clear                  |
-| --------------------- | ----------------------- | ----------------------- | ---------------------- |
-| `--glass-frame-mix`   | 0%                      | 12%                     | 0%                     |
-| `--glass-panel-mix`   | 45%                     | 60%                     | 30%                    |
-| `--glass-overlay-mix` | 78% light / 75% dark    | 80% / 78%               | 65%                    |
-| `--glass-filter`      | blur 12px, saturate 1.8 | blur 30px, saturate 1.1 | blur 8px, saturate 1.1 |
-| `--glass-edge`        | white 70% / 22%         | white 40% / 10%         | white 30% / 10%        |
-| `--glass-ring`        | white 30% / 7%          | none                    | none                   |
-| macOS material        | HudWindow               | HudWindow               | HudWindow              |
-| Windows 11 material   | Acrylic                 | Mica                    | Acrylic                |
+| Variable              | liquid                  | frosted                 | clear                   |
+| --------------------- | ----------------------- | ----------------------- | ----------------------- |
+| `--glass-frame-mix`   | 0%                      | 12%                     | 0%                      |
+| `--glass-panel-mix`   | 45%                     | 60%                     | 30%                     |
+| `--glass-overlay-mix` | 78% light / 75% dark    | 80% / 78%               | 90% / 92%               |
+| `--glass-filter`      | blur 12px, saturate 1.8 | blur 30px, saturate 1.1 | blur 16px, saturate 1.1 |
+| `--glass-edge`        | white 70% / 22%         | white 40% / 10%         | white 30% / 10%         |
+| `--glass-ring`        | white 30% / 7%          | none                    | none                    |
+| macOS material        | HudWindow               | HudWindow               | HudWindow               |
+| Windows 11 material   | Acrylic                 | Mica                    | Acrylic                 |
 
 Level 2 (CSS) turns `--color-surface-overlay` (and the menu and sidebar-rail tokens that follow it)
 translucent below `<body>`, so every floating layer (dialogs, popovers, menus, selects, tooltips, toasts,
 the find bar, the overlay sidebar) is glass without per-component rules; `backdrop-filter`, the top-edge
 highlight and the inner ring come from `--glass-filter`, `--glass-edge` and `--glass-ring`. The editor is
 never blurred. Level 1 (native window material, `data-native-glass`) is applied by `use-window-glass.ts`
-to the main and the standalone settings window on macOS and Windows 11 only: the body paints
+to the main window on macOS and Windows 11 only. The body paints
 `--glass-frame-mix` of the frame colour, and inside `#root` the panel, raised and sunken colours are mixed
 down to `--glass-panel-mix`. Linux keeps an opaque window and CSS glass only. Glass is off by default
 everywhere; it is turned on in Settings → Appearance → Glass.

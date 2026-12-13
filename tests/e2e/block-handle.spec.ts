@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test"
+import { localeResources } from "../../src/locales/resources"
 import {
   liveEditor,
   openInLive,
@@ -183,4 +184,23 @@ test("a block deleted from the grip menu with the mouse only is saved", async ({
   await expect.poll(() => storedMarkdown(page, "Menu")).toBe("## Upper line\n\nTail\n")
   await waitForAutosaveWindow(page)
   expect(await storedMarkdown(page, "Menu")).toBe("## Upper line\n\nTail\n")
+})
+
+test("the block grip has a name and opens the block menu from the keyboard", async ({ page }) => {
+  await seedVault(page, { Note: "Before\n\nTarget\n" })
+  await openInLive(page, "Note")
+  await liveEditor(page).getByText("Target", { exact: true }).hover()
+  const grip = page.getByRole("button", {
+    name: localeResources.ru.translation.blockPanel.handleLabel,
+    exact: true,
+  })
+  await expect(grip).toBeVisible()
+  await grip.focus()
+  await page.keyboard.press("Enter")
+  await expect(page.locator(".amby-block-panel")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.locator(".amby-block-panel")).toHaveCount(0)
+  await grip.focus()
+  await page.keyboard.press("Space")
+  await expect(page.locator(".amby-block-panel")).toBeVisible()
 })

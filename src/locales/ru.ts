@@ -391,6 +391,7 @@ export const ru = {
       save: "Сохранить",
       back: "Назад по истории заметок",
       forward: "Вперёд по истории заметок",
+      reopenClosedTab: "Вернуть закрытую вкладку",
     },
     plugins: {
       store: "Обзор",
@@ -602,6 +603,7 @@ export const ru = {
       },
     },
     appearance: {
+      experimental: "Экспериментально",
       theme: "Тема",
       themeStandard: "Стандартная",
       themeMode: "Режим темы",
@@ -881,9 +883,12 @@ export const ru = {
       channel: "Канал обновлений",
       channelStable: "Стабильный",
       channelBeta: "Бета",
+      channelDev: "Разработка",
       stableChannelHint: "Получать только финальные стабильные версии",
       betaChannelHint:
         "Получать бета-версии и последующие финальные версии. При возврате на стабильный канал откат не устанавливается: дождитесь подходящей финальной версии.",
+      devChannelHint:
+        "Получайте незавершённые сборки прямо из разработки, а также бета-версии и стабильные выпуски. Сборки могут работать со сбоями. Сначала сделайте резервную копию хранилища. При возврате на другой канал отката не будет.",
       currentVersion: "Текущая версия",
       license: "Лицензия",
       licenses: "Лицензии",
@@ -1921,7 +1926,7 @@ export const ru = {
       folder: "Папки",
       database: "Базы",
       canvas: "Холсты",
-      sketch: "Рисунки",
+      sketch: "Наброски",
       tag: "Теги",
     },
     tagsHeading: "По тегам",
@@ -3418,6 +3423,7 @@ export const ru = {
   },
   blockPanel: {
     noSettings: "Нет настроек для этого блока",
+    handleLabel: "Меню блока",
     bgCallout: "Фон callout",
     textColor: "Цвет текста",
     headingLevel: "Уровень заголовка",
@@ -3549,7 +3555,7 @@ export const ru = {
     filterNotes: "Заметки",
     filterDatabases: "Базы данных",
     filterCanvases: "Холсты",
-    filterSketches: "Рисунки",
+    filterSketches: "Наброски",
     filterReset: "Показать все",
     sortNameAsc: "Имя: А → Я",
     sortNameDesc: "Имя: Я → А",
@@ -3852,7 +3858,7 @@ export const ru = {
     standard: {
       title: "Стандартный",
       description:
-        "Теги, избранное, ссылки и граф, базы данных, история версий, шаблоны, рисунки и ИИ.",
+        "Теги, избранное, ссылки и граф, базы данных, история версий, шаблоны, наброски и ИИ.",
     },
     writer: {
       title: "Писатель",

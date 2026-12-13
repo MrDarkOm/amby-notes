@@ -60,7 +60,13 @@ export function BlockInsertPanel({
   const [typedQuery, setQuery] = React.useState("")
   const typesInNote = source === "slash"
   const query = typesInNote ? (slashQuery ?? "") : typedQuery
-  const [active, setActive] = React.useState(0)
+  const [active, setActiveRow] = React.useState(0)
+  // The keys read and move the choice here: the next key can come before the list is redrawn.
+  const activeRef = React.useRef(0)
+  const setActive = React.useCallback((index: number) => {
+    activeRef.current = index
+    setActiveRow(index)
+  }, [])
   const [urlValue, setUrlValue] = React.useState("")
   const [urlPurpose, setUrlPurpose] = React.useState<UrlPurpose>("image")
   const searchRef = React.useRef<HTMLInputElement>(null)
@@ -104,9 +110,10 @@ export function BlockInsertPanel({
     if (typesInNote && mode === "list" && query.trim() && filtered.length === 0) onClose()
   }, [filtered.length, mode, onClose, query, typesInNote])
 
-  React.useEffect(() => {
+  // Before the new list is painted, so that a late reset cannot undo a key pressed on it.
+  React.useLayoutEffect(() => {
     setActive(0)
-  }, [query, mode])
+  }, [query, mode, setActive])
 
   // The arrows can move the choice below the fold of the list. Hovering must not
   // scroll it: the row would slide from under the pointer just before the click. The row
@@ -215,23 +222,24 @@ export function BlockInsertPanel({
         return true
       }
       if (isEnterKey(event) || event.key === "Tab") {
-        const item = filtered[active]
+        const item = filtered[activeRef.current]
         if (item) choose(item)
         return true
       }
       if (event.key === "ArrowDown") {
         movedByKeyRef.current = true
-        if (filtered.length > 0) setActive((a) => (a + 1) % filtered.length)
+        if (filtered.length > 0) setActive((activeRef.current + 1) % filtered.length)
         return true
       }
       if (event.key === "ArrowUp") {
         movedByKeyRef.current = true
-        if (filtered.length > 0) setActive((a) => (a - 1 + filtered.length) % filtered.length)
+        if (filtered.length > 0)
+          setActive((activeRef.current - 1 + filtered.length) % filtered.length)
         return true
       }
       return false
     },
-    [active, choose, filtered, mode, onClose],
+    [choose, filtered, mode, onClose, setActive],
   )
 
   function onListKeyDown(e: React.KeyboardEvent<HTMLInputElement | HTMLDivElement>) {

@@ -31,16 +31,11 @@ struct VerifyCleanReply {
     clean: bool,
 }
 
-/// Asks every live editing window (all windows except `settings`) whether it has zero unsaved
+/// Asks every live editing window whether it has zero unsaved
 /// editor/layer buffers while `mutation_gate` is already held. Editing windows answer from in-memory
 /// state without acquiring `mutation_gate`, so no deadlock is possible.
 fn verify_editing_windows_clean(app: &tauri::AppHandle) -> Result<(), StartOverRefusal> {
-    let mut expected: HashSet<String> = app
-        .webview_windows()
-        .keys()
-        .filter(|label| label.as_str() != "settings")
-        .cloned()
-        .collect();
+    let mut expected: HashSet<String> = app.webview_windows().into_keys().collect();
     if expected.is_empty() {
         return Ok(());
     }

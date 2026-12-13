@@ -77,6 +77,17 @@ describe("which written paths concern the properties", () => {
 })
 
 describe("rereading the open notes", () => {
+  it("limits a known note write to the affected note ID and its aliases", async () => {
+    put("a")
+    put("alias")
+    put("b")
+    useDocStore.getState().patchDoc("alias", { noteId: "a" })
+    await rereadOpenNoteProperties("/vault", generation, { noteIds: ["a", "a"] })
+    expect(storage.getNoteProperties).toHaveBeenCalledExactlyOnceWith("/vault", "a")
+    expect(useDocStore.getState().openDocs.alias.noteProperties).toEqual(fresh)
+    expect(useDocStore.getState().openDocs.b.noteProperties).toEqual(before)
+  })
+
   it("reads the properties of every open note that has them and patches the panel", async () => {
     put("a")
     put("b")

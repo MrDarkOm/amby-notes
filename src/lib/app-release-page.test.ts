@@ -19,6 +19,12 @@ describe("the release page of a version", () => {
     )
   })
 
+  it("links a Dev build to its own release tag", () => {
+    expect(releasePageUrl("0.1.11-dev.1")).toBe(
+      "https://github.com/MrDarkOm/amby-notes/releases/tag/v0.1.11-dev.1",
+    )
+  })
+
   it("falls back to the list of releases for anything that is not a version", () => {
     for (const odd of ["", "../../evil", "0.1.9?x=1", "latest"]) {
       expect(releasePageUrl(odd)).toBe("https://github.com/MrDarkOm/amby-notes/releases")

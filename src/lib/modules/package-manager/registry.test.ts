@@ -436,7 +436,7 @@ describe("plugin registry cache, snapshot, and resolution", () => {
   })
 
   it.each(["getItem", "setItem"] as const)(
-    "uses the Workshop catalog offline on beta.2 when cache %s fails",
+    "uses the Workshop catalog offline on beta.4 when cache %s fails",
     async (operation) => {
       vi.spyOn(localStorage, operation).mockImplementation(() => {
         throw new Error("cache access denied")
@@ -448,16 +448,16 @@ describe("plugin registry cache, snapshot, and resolution", () => {
       vi.stubGlobal("fetch", fetchMock)
 
       const installation = await installCatalogModule("amby.creative", {
-        appVersion: "0.1.10-beta.2",
+        appVersion: "0.1.10-beta.4",
         fetchRegistry: unavailable,
         fetchManifest: unavailable,
         fetchVersions: unavailable,
       })
 
-      expect(installation.targetVersion).toBe("0.1.10")
+      expect(installation.targetVersion).toBe("0.0.1")
       expect(installation.result).toMatchObject({ success: false, errorCode: "STAGING_FAILED" })
       expect(fetchMock).toHaveBeenCalledWith(
-        "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.1.10/amby.creative-0.1.10.amby-pkg",
+        "https://github.com/MrDarkOm/AmbyNotes-CreativeWorkshop/releases/download/0.0.1/amby.creative-0.0.1.amby-pkg",
       )
     },
   )

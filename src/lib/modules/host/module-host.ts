@@ -801,6 +801,8 @@ export class ModuleHost {
       if (styleCss) {
         injectModuleStyle(canonicalId, styleCss)
       }
+      // Only consecutive failures count: a working activation clears earlier ones.
+      this.quarantine.releaseFromQuarantine(canonicalId)
       this.activeModules.add(canonicalId)
       this.activeContexts.set(canonicalId, context)
       this.injectPluginTokens(canonicalId)

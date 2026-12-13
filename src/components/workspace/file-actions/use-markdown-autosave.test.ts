@@ -35,7 +35,7 @@ describe("useMarkdownAutosave", () => {
     })
   })
 
-  it("publishes a successful save revision before slow property loading completes", async () => {
+  it("completes a successful save and publishes its revision while properties are still loading", async () => {
     const doc: Document = {
       id: "note-1",
       title: "Note",
@@ -77,10 +77,15 @@ describe("useMarkdownAutosave", () => {
       saving = result.current.autosave.flush(result.current.autosaveKey(doc.id))
     })
     await vi.waitFor(() => expect(useDocStore.getState().openDocs[doc.id].revision).toBe("after"))
-    expect(result.current.autosave.inspect(result.current.autosaveKey(doc.id))?.inFlight).toBe(true)
+    await vi.waitFor(() =>
+      expect(result.current.autosave.inspect(result.current.autosaveKey(doc.id))?.inFlight).toBe(
+        false,
+      ),
+    )
+    expect(useDocStore.getState().unsavedFileIds.has(doc.id)).toBe(false)
     act(() => result.current.handleContentChange(doc.id, "newer unsaved text"))
     expect(useDocStore.getState().unsavedFileIds.has(doc.id)).toBe(true)
-    // Finish only the first save, leaving the newer edit queued.
+    // Let the first save's property read return while a newer body is queued.
     result.current.autosave.pause(result.current.autosaveKey(doc.id))
     await act(async () => {
       finishProperties()

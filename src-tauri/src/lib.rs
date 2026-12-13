@@ -14,6 +14,7 @@ mod page_info;
 mod path_grants;
 pub mod plugin_development;
 mod plugin_zip;
+mod release_identity;
 mod shadow_check;
 mod start_over;
 mod state;
@@ -140,6 +141,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .disable_serde_phases()
         .commands(tauri_specta::collect_commands![
             updater::app_release_version,
+            cli_open::dev_updates_launch_enabled,
             updater::check_app_update,
             cli_open::take_cli_open,
             commands::vault::load_vault,
@@ -451,7 +453,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            cli_open::enqueue(app, args.into_iter().skip(1).map(std::ffi::OsString::from));
+            cli_open::handle_launch(app, args.into_iter().skip(1).map(std::ffi::OsString::from));
             if let Err(error) = show_and_focus_main_window(app) {
                 tracing::warn!(event = "restore_window_failed", error = %error);
             }
@@ -464,6 +466,7 @@ pub fn run() {
         .manage(plugin_development::DevelopmentPluginState::default())
         .manage(path_grants::PathGrants::default())
         .manage(cli_open::PendingCliOpens::default())
+        .manage(cli_open::DevUpdatesLaunch::default())
         .manage(ai::AiStreamState::default())
         .manage(ai::proposals::ProposalStore::default())
         .manage(ai::codex::launch::LoginSlot::default())
@@ -477,7 +480,8 @@ pub fn run() {
         .on_window_event(remember_window_dropped_paths)
         .on_webview_event(remember_dropped_paths)
         .setup(|app| {
-            cli_open::enqueue(app.handle(), std::env::args_os().skip(1));
+            cli_open::handle_launch(app.handle(), std::env::args_os().skip(1));
+            state::install_settings_requests(app.handle());
             let debug = logging::global_runtime();
             debug.set_app(app.handle().clone());
             // Merely remember the path; the opt-in writer creates files only

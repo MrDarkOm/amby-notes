@@ -3,11 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import i18n from "@/lib/i18n"
 import { chooseOption, selectedText } from "@/lib/test-utils/amby-select"
+import type { UpdateChannelPref } from "../app-config"
 import { UpdateSettings } from "./settings-updates"
 
 const settings = vi.hoisted(() => ({
-  updates: { autoUpdate: true, channel: "stable" as "stable" | "beta" },
+  updates: { autoUpdate: true, channel: "stable" as UpdateChannelPref },
   setPrefs: vi.fn(),
+  devChannel: false,
+}))
+
+const launch = vi.hoisted(() => ({ enabled: false }))
+vi.mock("@/lib/use-dev-updates-launch", () => ({
+  useDevUpdatesLaunch: () => launch.enabled,
 }))
 
 const updater = vi.hoisted(() => ({
@@ -18,7 +25,11 @@ const updater = vi.hoisted(() => ({
 
 vi.mock("@/components/workspace/use-settings-store", () => ({
   useSettingsStore: (select: (state: unknown) => unknown) =>
-    select({ prefs: { updates: settings.updates }, setPrefs: settings.setPrefs }),
+    select({
+      prefs: { updates: settings.updates },
+      setPrefs: settings.setPrefs,
+      devChannel: settings.devChannel,
+    }),
 }))
 
 vi.mock("@/lib/app-updater", () => ({
@@ -48,6 +59,8 @@ function channelSelect() {
 beforeEach(async () => {
   await i18n.changeLanguage("ru")
   settings.updates = { autoUpdate: true, channel: "stable" }
+  settings.devChannel = false
+  launch.enabled = false
   settings.setPrefs.mockReset()
   settings.setPrefs.mockImplementation(async (patch: { updates?: typeof settings.updates }) => {
     if (patch.updates) settings.updates = { ...settings.updates, ...patch.updates }
@@ -85,6 +98,48 @@ describe("update channel preference", () => {
       }),
     )
     expect(settings.updates).toEqual({ autoUpdate: true, channel: "beta" })
+  })
+
+  it("hides Dev by default", async () => {
+    await i18n.changeLanguage("en")
+    render(<UpdateSettings />)
+    fireEvent.click(screen.getByRole("combobox", { name: "Update channel" }))
+    await screen.findByRole("option", { name: "Stable" })
+    expect(screen.queryByRole("option", { name: "Dev" })).toBeNull()
+  })
+
+  it("offers Dev when Amby was launched with the flag", async () => {
+    await i18n.changeLanguage("en")
+    launch.enabled = true
+    render(<UpdateSettings />)
+    fireEvent.click(screen.getByRole("combobox", { name: "Update channel" }))
+    expect(await screen.findByRole("option", { name: "Dev" })).toBeTruthy()
+  })
+
+  it("shows the saved Dev channel and hides it after switching away", async () => {
+    await i18n.changeLanguage("en")
+    settings.updates = { autoUpdate: true, channel: "dev" }
+    render(<UpdateSettings />)
+    expect(selectedText("Update channel")).toBe("Dev")
+    await chooseOption("Update channel", "Stable")
+    fireEvent.click(screen.getByRole("combobox", { name: "Update channel" }))
+    await screen.findByRole("option", { name: "Stable" })
+    expect(screen.queryByRole("option", { name: "Dev" })).toBeNull()
+    expect(screen.queryByText(/back up your vault first/i)).toBeNull()
+  })
+
+  it("shows the Dev warning, persists the choice, and checks the Dev channel", async () => {
+    await i18n.changeLanguage("en")
+    settings.devChannel = true
+    render(<UpdateSettings />)
+    await chooseOption("Update channel", "Dev")
+
+    expect(selectedText("Update channel")).toBe("Dev")
+    expect(screen.getByText(/back up your vault first/i)).toBeTruthy()
+    expect(screen.getByText(/switching back does not downgrade/i)).toBeTruthy()
+    await waitFor(() => expect(settings.updates).toEqual({ autoUpdate: true, channel: "dev" }))
+    fireEvent.click(screen.getByRole("button", { name: "Check now" }))
+    expect(updater.check).toHaveBeenLastCalledWith("dev")
   })
 
   it("preserves the selected channel when automatic updates are toggled", async () => {

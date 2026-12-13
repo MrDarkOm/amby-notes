@@ -71,6 +71,15 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     vi.restoreAllMocks()
   })
 
+  it("persists Settings geometry across unrelated preference saves", async () => {
+    const geometry = { x: 105, y: 52, width: 900, height: 600, maximized: true }
+    await saveSettingsPatch({ settingsWindowGeometry: geometry })
+    await saveSettingsPatch({ prefs: { ...DEFAULT_PREFS, language: "en" } })
+    const saved = await loadSettings()
+    expect(saved.settingsWindowGeometry).toEqual(geometry)
+    expect(saved.prefs.language).toBe("en")
+  })
+
   it("round-trips collapsed tree IDs without requiring an existing session migration", async () => {
     const session = await loadSession("/test/vault")
     expect(session.closedTreeIds ?? []).toEqual([])
@@ -222,6 +231,28 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     expect(saved.prefs.shortcuts.futureShortcut).toBe("Mod+K")
     expect(saved.prefs.density).toBe("compact")
   })
+
+  it("preserves the manual Dev channel opt-in through repeated settings saves", async () => {
+    const key = "amby:g:" + SETTINGS_FILE
+    store.set(key, JSON.stringify({ devChannel: true }))
+    expect((await loadSettings()).devChannel).toBe(true)
+
+    await saveSettingsPatch({ defaultTheme: "dark" })
+    await saveSettingsPatch({ prefs: { ...(await loadSettings()).prefs, density: "compact" } })
+    await saveSettingsPatch({ experimental: { databasesV1: false } })
+    expect(JSON.parse(store.get(key)!).devChannel).toBe(true)
+  })
+
+  it.each([undefined, false, "true", 1, { enabled: true }])(
+    "only recognizes a top-level boolean true Dev channel opt-in (%j)",
+    async (devChannel) => {
+      const key = "amby:g:" + SETTINGS_FILE
+      store.set(key, JSON.stringify({ devChannel, prefs: { devChannel: true } }))
+      expect((await loadSettings()).devChannel).not.toBe(true)
+      await saveSettingsPatch({ defaultTheme: "dark" })
+      expect(JSON.parse(store.get(key)!).devChannel).toEqual(devChannel)
+    },
+  )
 
   const connectionsOf = (id: string, enabled = true) => ({
     version: 1,
@@ -433,12 +464,10 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     })
   })
 
-  it("preserves a valid beta update channel", () => {
-    expect(
-      normalizeAppPreferences({ updates: { autoUpdate: false, channel: "beta" } }).updates,
-    ).toEqual({
+  it.each(["beta", "dev"])("preserves a valid %s update channel", (channel) => {
+    expect(normalizeAppPreferences({ updates: { autoUpdate: false, channel } }).updates).toEqual({
       autoUpdate: false,
-      channel: "beta",
+      channel,
     })
   })
 
