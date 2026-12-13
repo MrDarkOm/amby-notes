@@ -78,7 +78,7 @@ pub fn check_old_version_on_open(conn: &Connection, vault: &Path) {
         }
         Err(error) => {
             // The warning stays; the owner can answer it with «Понятно» (see `legacy`).
-            tracing::warn!(event = "old_version_check_on_open_failed", %error);
+            tracing::warn!(event = "property.old_version_check_on_open_failed", %error);
         }
     }
 }
