@@ -1,6 +1,6 @@
-# Amby 0.1.10 — December 10, 2026
+# Amby 0.1.10 — December 13, 2026
 
-A first-launch wizard, a plugin store, 11 new interface languages and a refreshed look. The Task board, the command line and the AI tools also do much more.
+A first-launch wizard, a plugin store, 11 new interface languages and a refreshed look. Amby is also faster and lighter with large vaults, and the Task board, the command line and the AI tools do much more.
 
 ## Highlights
 
@@ -8,6 +8,7 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **First launch.** Pick a language, a starting set (Minimal, Standard or Writer), a theme and an accent.
 - **New look.** Calmer colours, a theme editor and optional glass styles.
 - **11 new languages.** German, Spanish, French, Italian, Polish, Portuguese (Brazil), Turkish, Ukrainian, Japanese, Chinese and Korean.
+- **Faster with large vaults.** Database search, saving long notes and opening a vault take less time, and many open tabs use far less memory.
 
 > **Before you update.** The Creative Workshop is now a plugin: if it shows **Needs download** in Settings → Plugins, select **Download**. Your Workshop files stay in the vault. Custom themes move to a new format once, with a backup.
 
@@ -33,8 +34,9 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 
 - **One frame** for the panels and editor, dock tabs joined to their panels, and the same buttons, menus and fields everywhere.
 - **File panel:** bookmarks and files in one scroll area, sections you can reorder or hide, and one menu for sorting and filtering.
-- **Middle-click** opens files, links, tags and search results in a new tab.
-- **Settings:** a theme editor with 18 primary colours, glass styles (off by default), and Start over to reset the app without touching your vaults.
+- **Middle-click** opens files, links, tags and search results in a new tab, and `Cmd+Shift+T` (`Ctrl+Shift+T` on Windows and Linux) reopens a closed tab with its history.
+- **Settings** opens inside the main window: drag it, resize it from any edge or maximize it, and it remembers where it was. Search finds every setting by name or description, even with a typo.
+- **Settings also has** a theme editor with 18 primary colours, glass styles (off by default, marked Experimental), and Start over to reset the app without touching your vaults.
 - **Default widths** for notes and for databases in Settings → Interface; About shows the version next to Updates.
 - **Quieter tooltips:** a label shown in full no longer repeats itself, and tooltips on wide rows appear by the pointer.
 
@@ -48,11 +50,13 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 ## Fixes
 
 - **Windows:** `Ctrl+P` and shortcuts work on any keyboard layout, saves retry when a file is briefly locked, the Recycle Bin is checked before deleting, and high-DPI screens are sharper.
-- **Undo** removes a card you just added and can undo moves, renames, restores and deletions.
+- **Saving:** changes made with the mouse alone always reach the file, and the slash menu inserts the block you picked even when Enter follows at once.
+- **Undo** removes a card you just added and can undo moves, renames (also letter case only), restores and deletions; it never overwrites a file that appeared in the same place since.
 - **Vaults:** switching vaults releases the previous one, so the command line no longer reports it busy.
-- **Notes:** deleting an open note no longer asks about changes that are already saved.
-- **Plugin store:** installing the Creative Workshop works in packaged builds, and the retired sync module no longer shows up as a third-party plugin.
-- **Look:** no seam between the active tab or dock and its panel, solid switches under glass, and long drop-down lists scroll in small windows.
+- **Notes:** deleting an open note no longer asks about changes that are already saved, and a required Status can no longer be cleared.
+- **Plugins:** the Creative Workshop downloads even when the plugin registry is unreachable, simultaneous installs no longer lose a change, and a plugin is turned off only after three failed starts in a row.
+- **Command line and MCP:** section edits leave headings inside comments and code examples alone, files starting with a BOM work, and previewing a version restore writes nothing.
+- **Look:** no seam between the active tab or dock and its panel, solid switches under glass, long drop-down lists scroll in small windows, and secondary text is easier to read in Catppuccin Light and Gruvbox Light.
 - **Glass:** dark glass on macOS follows the theme and keeps the desktop's tint instead of turning grey over a bright background; submenus open on hover again, and floating cards no longer show the content through.
 - **Emoji picker:** no extra dark panel, a visible scrollbar and search fields like everywhere else.
 - **Settings backups** of a damaged settings file go to the right vault.
@@ -66,4 +70,5 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Releases** start with a download table and one-line terminal installers for macOS, Linux and Windows.
 - **Plugin API** `@amby/plugin-api` v1 with testing helpers, scoped CSS, translations and the shared Tailwind preset. The Workshop and the plugin registry live in their own repositories.
 - **CLI and MCP** JSON stays at schema version 1; MCP can create Task boards and views and preview database changes.
-- **Design system** on Tailwind CSS 4.3 with semantic tokens and theme format 2.
+- **Design system** on Tailwind CSS 4.3 with semantic tokens and theme format 2; tests check the text contrast of every built-in theme.
+- **Section edits** in `amby-core` use `pulldown-cmark`; dev builds have their own opt-in update channel.
