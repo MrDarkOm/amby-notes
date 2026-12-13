@@ -44,6 +44,9 @@
 - English calls the feature "Sketch" and Russian «Набросок» everywhere; the Archive button is a verb in every language.
 - First launch: two-line theme labels are centred.
 - Settings: each section opens at the top instead of keeping the previous section's scroll position.
+- The browser graph resolves links much faster in large vaults.
+- The workspace loads with less JavaScript. Settings, plugin browsing, and the log viewer load when opened.
+- Settings opens inside the main window instead of a separate one. Drag it by its title, resize it from the edges, maximize it; it remembers its size and position.
 
 ### For developers
 
@@ -51,3 +54,5 @@
 - New tests check the text contrast of every built-in theme and Tailwind spacing values that emit no CSS.
 - Dev tags use the package version on dev. The Dev update option requires an opt-in or an existing Dev selection.
 - Promotion waits for frozen beta to receive its final tag. Beta carries its own code maps and agent instructions.
+- Database benchmarks generate valid select and multi-select values and verify property-search matches.
+- The debug health module is no longer part of the startup bundle.
