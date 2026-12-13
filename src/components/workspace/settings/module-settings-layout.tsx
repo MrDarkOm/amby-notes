@@ -67,18 +67,21 @@ export function ModuleSettingsLayout({
   details: ReactNode
 }) {
   return (
-    <div className="grid min-h-0 flex-1 lg:grid-cols-[220px_minmax(0,1fr)]">
+    // The list column is pinned on the left at a fixed width, whatever the window size. Its
+    // placement is set inline so that stylesheets a plugin brings cannot move it.
+    <div className="min-h-0 flex-1" style={{ display: "flex", flexDirection: "row" }}>
       <aside
         className={cn(
-          "border-b border-line p-2 lg:border-b-0 lg:border-r",
+          "border-r border-line p-2",
           footer ? "flex min-h-0 flex-col overflow-y-auto" : "overflow-y-auto",
         )}
+        style={{ order: 0, flex: "0 0 220px", width: 220 }}
       >
         {controls}
         {footer ? <div className="min-h-12 flex-1 overflow-y-auto">{list}</div> : list}
         {footer}
       </aside>
-      <section className="flex min-h-0 min-w-0 flex-col">
+      <section className="flex min-h-0 min-w-0 flex-col" style={{ order: 1, flex: "1 1 0%" }}>
         <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:block!">
           <div className="px-4 pb-6 pt-4 sm:px-5">{details}</div>
         </ScrollArea>
@@ -121,7 +124,7 @@ export function ModuleSettingsList({
   const { t } = useTranslation()
   const enabled = new Set(activeModules.map(toShortModuleId))
   return (
-    <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
+    <div className="grid gap-1">
       {entries.map((module) => {
         const label = itemLabel ? itemLabel(module) : t(module.labelKey)
         const badge = itemBadge?.(module) ?? null
