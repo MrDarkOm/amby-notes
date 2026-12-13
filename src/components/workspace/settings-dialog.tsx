@@ -271,7 +271,7 @@ export function SettingsDialog({
         data-glass-frame=""
         className="min-h-0 flex-1 flex-row gap-0 bg-surface"
       >
-        <TabsList className="h-auto w-14 shrink-0 flex-col overflow-y-auto items-stretch justify-start gap-1 rounded-none bg-transparent p-2 sm:w-60 sm:p-3">
+        <TabsList className="h-auto w-14 shrink-0 flex-col overflow-y-auto items-stretch justify-start gap-1 rounded-none bg-transparent p-2 pt-0 sm:w-60 sm:p-3 sm:pt-0">
           {saveError && (
             <p role="alert" className="mb-2 hidden px-2 text-2xs text-danger sm:block">
               {saveError}
@@ -293,7 +293,7 @@ export function SettingsDialog({
         <div
           ref={sectionPanelRef}
           className={cn(
-            "settings-section-panel m-3 ml-0 min-w-0 flex-1 rounded-xl border border-line bg-panel-bg shadow-1",
+            "settings-section-panel m-3 mt-0 ml-0 min-w-0 flex-1 rounded-xl border border-line bg-panel-bg shadow-1",
             (activeSection === "modules" || activeSection === "plugins") && !query.trim()
               ? "flex flex-col overflow-hidden p-0"
               : "overflow-y-auto px-4 py-5 sm:px-7",
