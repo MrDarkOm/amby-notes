@@ -398,6 +398,7 @@ export const pl = {
       save: "Zapisz",
       back: "Wstecz w historii notatek",
       forward: "Dalej w historii notatek",
+      reopenClosedTab: "Przywróć zamkniętą kartę",
     },
     plugins: {
       store: "Przeglądaj",

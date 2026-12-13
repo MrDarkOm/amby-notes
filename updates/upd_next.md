@@ -1,5 +1,6 @@
 # Amby — Next version
 
+- Reopen a closed tab with Cmd+Shift+T on macOS or Ctrl+Shift+T elsewhere. The tab keeps its Back and Forward history, and you can change the shortcut in Settings.
 - Settings → Appearance marks glass as Experimental.
 
 ### Data safety

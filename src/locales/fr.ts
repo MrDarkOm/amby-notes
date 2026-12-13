@@ -406,6 +406,7 @@ export const fr = {
       save: "Enregistrer",
       back: "Précédent dans l’historique des notes",
       forward: "Suivant dans l’historique des notes",
+      reopenClosedTab: "Rouvrir l’onglet fermé",
     },
     plugins: {
       store: "Parcourir",

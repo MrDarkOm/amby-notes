@@ -57,9 +57,9 @@ Interface help: [help-modal.tsx](help-modal.tsx) composes the modal map;
 [help-shortcuts.tsx](help-shortcuts.tsx) reads configured bindings. Anchors are `data-help-target`;
 visuals live in [help.css](../../themes/areas/help.css).
 
-A tab's history is a list of ids: notes, `__graph__` (`GRAPH_TAB_FILE_ID`) and plugin virtual tabs such as `creative:<projectId>` or
-`creative:<projectId>#<sectionId>` (resolved by the plugin's `tabKinds` contribution). A step within a page, such as a workshop section, goes through `openItem(target, false, { inPlace: true })`
-so it never jumps to another tab; Back and Forward need no file for the graph or a workshop page.
+Tab history holds file IDs, `__graph__`, and virtual IDs resolved by `tabKinds` (e.g. `creative:<projectId>#<sectionId>`).
+Use `openItem(target, false, { inPlace: true })` for steps within a tab. The tabs store keeps 20 user-closed tabs
+per window until the vault changes. Tab actions share the [session restore file check](workspace-mutations.ts).
 Link graph: [lazy store](use-link-graph-store.ts).
 Dialogs: [store](use-overlays-store.ts), shown by [workspace-overlays.tsx](orchestration/workspace-overlays.tsx). Tab strips read the unsaved mark themselves ([connected-tab-bars.tsx](orchestration/connected-tab-bars.tsx)). The root takes the active document through [use-active-document.ts](orchestration/use-active-document.ts) (identity, path, default layer; never the text), and the pane renderers read buffers from the doc store when they run, not from a prop.
 

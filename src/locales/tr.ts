@@ -394,6 +394,7 @@ export const tr = {
       save: "Kaydet",
       back: "Not geçmişinde geri",
       forward: "Not geçmişinde ileri",
+      reopenClosedTab: "Kapalı sekmeyi yeniden aç",
     },
     plugins: {
       store: "Göz at",

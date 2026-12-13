@@ -391,6 +391,7 @@ export const ru = {
       save: "Сохранить",
       back: "Назад по истории заметок",
       forward: "Вперёд по истории заметок",
+      reopenClosedTab: "Вернуть закрытую вкладку",
     },
     plugins: {
       store: "Обзор",

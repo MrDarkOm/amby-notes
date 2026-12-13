@@ -396,6 +396,7 @@ export const ja = {
       save: "保存",
       back: "ノート履歴を戻る",
       forward: "ノート履歴を進む",
+      reopenClosedTab: "閉じたタブを再度開く",
     },
     plugins: {
       store: "参照",

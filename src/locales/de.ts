@@ -405,6 +405,7 @@ export const de = {
       save: "Speichern",
       back: "Zurück im Notizverlauf",
       forward: "Vor im Notizverlauf",
+      reopenClosedTab: "Geschlossenen Tab wieder öffnen",
     },
     plugins: {
       store: "Durchsuchen",

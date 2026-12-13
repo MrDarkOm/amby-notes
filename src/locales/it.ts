@@ -399,6 +399,7 @@ export const it = {
       save: "Salva",
       back: "Indietro nella cronologia delle note",
       forward: "Avanti nella cronologia delle note",
+      reopenClosedTab: "Riapri scheda chiusa",
     },
     plugins: {
       store: "Sfoglia",

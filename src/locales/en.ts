@@ -389,6 +389,7 @@ export const en = {
       save: "Save",
       back: "Back in note history",
       forward: "Forward in note history",
+      reopenClosedTab: "Reopen closed tab",
     },
     plugins: {
       store: "Browse",

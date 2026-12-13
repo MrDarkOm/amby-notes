@@ -406,6 +406,7 @@ export const es = {
       save: "Guardar",
       back: "Atrás en el historial de notas",
       forward: "Adelante en el historial de notas",
+      reopenClosedTab: "Reabrir pestaña cerrada",
     },
     plugins: {
       store: "Explorar",

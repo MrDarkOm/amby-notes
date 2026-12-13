@@ -6,8 +6,9 @@ import {
   type Tab,
   type TabTarget,
 } from "./use-tabs-store"
-import { findPaneLeafByTabKey } from "./split-tree"
 import { findTabTreeItem, treeItemTabTarget } from "./tab-target"
+import { projectBundleFolders } from "./tree/bundle-folders"
+import { collectRestorableTabFileIds, hasRestorableTabFile } from "./workspace-mutations"
 import type { TreeItem } from "./sidebar-tree"
 import { flushEditorSerializations } from "./tiptap/editor-serialization-lifecycle"
 import { logger } from "@/lib/logger"
@@ -46,7 +47,8 @@ export function useTabActions({
   navigateToFile,
   onTabUsageChanged,
 }: UseTabActionsParams) {
-  const { setTabs, setActiveTabKey, splitPane } = useTabsStore.getState()
+  const { setTabs, setActiveTabKey, splitPane, closeTab, closeAllTabs, reopenClosedTab } =
+    useTabsStore.getState()
 
   /** A history entry is a file of the tree, a built-in virtual page (graph), or a plugin tab. */
   function historyTarget(fileId: string): TabTarget | null {
@@ -144,7 +146,6 @@ export function useTabActions({
     flushEditorSerializations()
     const state = useTabsStore.getState()
     const closingTab = state.tabs.find((t) => t.key === key)
-    const leaf = findPaneLeafByTabKey(state.rootPane, key)
     logger.info("tab.close", {
       key,
       title: closingTab?.title,
@@ -154,25 +155,39 @@ export function useTabActions({
     // Keep a pending autosave alive when a tab closes. The open document buffer
     // remains available until the queued write finishes, and cancelling here
     // could discard the last edit made just before closing the tab.
-    const remaining = state.tabs.filter((t) => t.key !== key)
-    setTabs(remaining)
-    if (state.activeTabKey === key) {
-      const remainingInLeaf = leaf
-        ? leaf.tabKeys.filter((k) => k !== key)
-        : remaining.map((t) => t.key)
-      const nextKey =
-        remainingInLeaf[remainingInLeaf.length - 1] ?? remaining[remaining.length - 1]?.key ?? ""
-      setActiveTabKey(nextKey)
-    }
+    closeTab(key)
     onTabUsageChanged?.()
   }
 
   function handleCloseAllTabs() {
     flushEditorSerializations()
     logger.info("tab.close_all", { count: tabs.length })
-    setTabs([])
-    setActiveTabKey("")
+    closeAllTabs()
     onTabUsageChanged?.()
+  }
+
+  function handleReopenClosedTab() {
+    if (useTabsStore.getState().recentlyClosed.length === 0) return
+    flushEditorSerializations()
+    let fileIds: Set<string> | undefined
+    const restored = reopenClosedTab(({ kind, fileId }) => {
+      if (kind === "graph") return fileId === GRAPH_TAB_FILE_ID
+      const contribution = moduleHost.tabKinds.get(kind)
+      if (contribution?.isVirtual) return true
+      if (
+        !contribution &&
+        kind !== "document" &&
+        kind !== "folder" &&
+        kind !== "canvas" &&
+        kind !== "sketch" &&
+        kind !== "database"
+      ) {
+        return false
+      }
+      fileIds ??= collectRestorableTabFileIds(treeItems, projectBundleFolders(treeItems))
+      return hasRestorableTabFile(fileId, fileIds, kind)
+    })
+    if (restored) onTabUsageChanged?.()
   }
 
   return {
@@ -183,5 +198,6 @@ export function useTabActions({
     handleSplitDown,
     handleTabClose,
     handleCloseAllTabs,
+    handleReopenClosedTab,
   }
 }

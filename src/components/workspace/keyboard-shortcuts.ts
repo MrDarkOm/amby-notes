@@ -44,6 +44,11 @@ export const SHORTCUT_DEFINITIONS = [
     labelKey: "settings.shortcuts.forward",
     defaultBinding: "Mod+BracketRight",
   },
+  {
+    id: "reopenClosedTab",
+    labelKey: "settings.shortcuts.reopenClosedTab",
+    defaultBinding: "Mod+Shift+T",
+  },
 ] as const
 
 export type ShortcutActionId = (typeof SHORTCUT_DEFINITIONS)[number]["id"]

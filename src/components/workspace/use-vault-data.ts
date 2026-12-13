@@ -23,10 +23,13 @@ import { confirmations } from "@/lib/confirmations"
 import { useAppNoticesStore } from "./notices/use-app-notices-store"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { answerFlushRequests } from "@/lib/flush-all-windows"
-import { applySessionRemap, reconcileTreeBackedTabTitles } from "./workspace-mutations"
+import {
+  applySessionRemap,
+  collectRestorableTabFileIds,
+  reconcileTreeBackedTabTitles,
+} from "./workspace-mutations"
 import {
   flattenFileItems,
-  flattenTree,
   findTreeItem,
   applyIconOverrides,
   newTabKey,
@@ -370,8 +373,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       const tree = loaded.tree
       const pathToId = loaded.sync.pathToId ?? {}
       const sessionTree = projectBundleFolders(tree)
-      const allIds = flattenTree(sessionTree)
-      for (const fileId of flattenTree(tree)) allIds.add(fileId)
+      const allIds = collectRestorableTabFileIds(tree, sessionTree)
 
       // Activation succeeded. Only now detach the old generation and clear
       // process-local data that must never cross vault boundaries.

@@ -388,6 +388,7 @@ export const ko = {
       save: "저장",
       back: "노트 기록에서 뒤로",
       forward: "노트 기록에서 앞으로",
+      reopenClosedTab: "닫은 탭 다시 열기",
     },
     plugins: {
       store: "찾아보기",

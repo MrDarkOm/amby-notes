@@ -973,6 +973,7 @@ export function WorkspaceOrchestration() {
     handleTabChange,
     handleTabClose,
     handleCloseAllTabs,
+    handleReopenClosedTab,
     handleSplitRight,
     handleSplitDown,
   } = useTabActions({
@@ -1073,6 +1074,11 @@ export function WorkspaceOrchestration() {
       } else if (matchesShortcut(event, shortcuts.forward)) {
         event.preventDefault()
         handleForward()
+      } else if (matchesShortcut(event, shortcuts.reopenClosedTab)) {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+        if (useVaultStore.getState().switching) return
+        event.preventDefault()
+        handleReopenClosedTab()
       } else if (matchesShortcut(event, "Mod+P")) {
         // Printing is removed from Amby; prevent the host WebView from opening a browser print dialog even if quickOpen is rebound.
         event.preventDefault()
@@ -1085,6 +1091,7 @@ export function WorkspaceOrchestration() {
     handleForward,
     handleManualSave,
     handleNewFileIn,
+    handleReopenClosedTab,
     openSettings,
     shortcuts,
     toggleSidebar,

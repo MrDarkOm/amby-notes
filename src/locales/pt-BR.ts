@@ -401,6 +401,7 @@ export const ptBR = {
       save: "Salvar",
       back: "Voltar no histórico de notas",
       forward: "Avançar no histórico de notas",
+      reopenClosedTab: "Reabrir aba fechada",
     },
     plugins: {
       store: "Explorar",

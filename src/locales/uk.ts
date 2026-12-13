@@ -394,6 +394,7 @@ export const uk = {
       save: "Зберегти",
       back: "Назад в історії нотаток",
       forward: "Уперед в історії нотаток",
+      reopenClosedTab: "Відкрити закриту вкладку знову",
     },
     plugins: {
       store: "Огляд",

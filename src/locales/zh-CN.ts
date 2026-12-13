@@ -375,6 +375,7 @@ export const zhCN = {
       save: "保存",
       back: "笔记历史后退",
       forward: "笔记历史前进",
+      reopenClosedTab: "重新打开已关闭的标签页",
     },
     plugins: {
       store: "浏览",
