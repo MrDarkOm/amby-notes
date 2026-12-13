@@ -8,10 +8,18 @@ import {
   clampSettingsWindow,
   resizeSettingsWindow,
   type SettingsResizeEdge,
+  type SettingsViewport,
 } from "./settings-window-geometry"
+import { detectWindowControlsSide } from "../header-tabs"
 
 const EDGES: SettingsResizeEdge[] = ["n", "s", "w", "e", "nw", "ne", "sw", "se"]
-const viewportSize = () => ({ width: window.innerWidth, height: window.innerHeight })
+// The app's top bar height: on macOS the native traffic lights are drawn over it.
+const MACOS_TITLE_BAR_HEIGHT = 44
+const viewportSize = (): SettingsViewport => ({
+  width: window.innerWidth,
+  height: window.innerHeight,
+  top: detectWindowControlsSide() === "left" ? MACOS_TITLE_BAR_HEIGHT : 0,
+})
 type SettingsRectangle = ReturnType<typeof clampSettingsWindow>
 
 interface Gesture {
@@ -26,18 +34,23 @@ export function SettingsWindowFrame({
   open,
   onOpenChange,
   searchInputRef,
+  toolbar,
   children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   searchInputRef: React.RefObject<HTMLInputElement | null>
+  /** Shown in the middle of the title bar, where a title would be. */
+  toolbar?: React.ReactNode
   children: React.ReactNode
 }) {
   const { t } = useTranslation()
   const geometry = useSettingsStore((s) => s.settingsWindowGeometry)
   const saveGeometry = useSettingsStore((s) => s.setSettingsWindowGeometry)
   const gesture = React.useRef<Gesture | null>(null)
-  const [preview, setPreview] = React.useState<SettingsRectangle | null>(null)
+  const frame = React.useRef<HTMLDivElement | null>(null)
+  const pendingFrame = React.useRef(0)
+  const [animating, setAnimating] = React.useState(false)
   const [viewport, setViewport] = React.useState(viewportSize)
   React.useLayoutEffect(() => {
     if (!open) return
@@ -49,9 +62,28 @@ export function SettingsWindowFrame({
   React.useEffect(() => {
     if (open) return
     gesture.current = null
-    setPreview(null)
+    cancelAnimationFrame(pendingFrame.current)
   }, [open])
-  const rect = clampSettingsWindow(preview ?? geometry, viewport, geometry.maximized)
+  React.useEffect(() => () => cancelAnimationFrame(pendingFrame.current), [])
+  React.useEffect(() => {
+    if (!animating) return
+    const done = window.setTimeout(() => setAnimating(false), 400)
+    return () => window.clearTimeout(done)
+  }, [animating])
+  const rect = clampSettingsWindow(geometry, viewport, geometry.maximized)
+
+  // A drag or resize moves the frame directly, frame by frame, without rendering Settings again.
+  function paint(next: SettingsRectangle) {
+    cancelAnimationFrame(pendingFrame.current)
+    pendingFrame.current = requestAnimationFrame(() => {
+      const element = frame.current
+      if (!element) return
+      element.style.left = `${next.x}px`
+      element.style.top = `${next.y}px`
+      element.style.width = `${next.width}px`
+      element.style.height = `${next.height}px`
+    })
+  }
 
   function persist(next: typeof geometry) {
     // The global settings writer reports failures in the Settings notice.
@@ -60,8 +92,9 @@ export function SettingsWindowFrame({
 
   function start(event: React.PointerEvent<HTMLElement>, edge?: SettingsResizeEdge) {
     if (event.button !== 0 || !event.isPrimary || geometry.maximized) return
-    if (event.target instanceof Element && event.target.closest("button")) return
+    if (event.target instanceof Element && event.target.closest("button, input")) return
     event.preventDefault()
+    setAnimating(false)
     event.currentTarget.setPointerCapture(event.pointerId)
     gesture.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, rect, edge }
   }
@@ -82,12 +115,13 @@ export function SettingsWindowFrame({
   }
 
   function cancel() {
+    if (gesture.current) paint(gesture.current.rect)
     gesture.current = null
-    setPreview(null)
   }
 
   function toggleMaximize() {
     cancel()
+    setAnimating(true)
     persist({ ...geometry, maximized: !geometry.maximized })
   }
 
@@ -108,9 +142,10 @@ export function SettingsWindowFrame({
           event.preventDefault()
           searchInputRef.current.focus()
         }}
+        ref={frame}
         onPointerMove={(event) => {
           const next = position(event)
-          if (next) setPreview(next)
+          if (next) paint(next)
         }}
         onPointerUp={(event) => {
           const next = position(event)
@@ -118,31 +153,33 @@ export function SettingsWindowFrame({
             gesture.current &&
             (event.clientX !== gesture.current.x || event.clientY !== gesture.current.y)
           if (!next) return
-          cancel()
-          if (moved) persist({ ...next, maximized: false })
+          gesture.current = null
+          if (moved) {
+            paint(next)
+            persist({ ...next, maximized: false })
+          }
         }}
         onLostPointerCapture={cancel}
         onPointerCancel={cancel}
+        data-animating={animating || undefined}
         className="settings-window-frame flex max-w-none flex-col gap-0 overflow-hidden rounded-xl border-line bg-surface p-0 shadow-4 sm:max-w-none"
         style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
       >
         <header
           data-settings-titlebar=""
-          className="relative flex h-11 shrink-0 touch-none select-none items-center justify-center border-b border-line"
+          className="flex shrink-0 touch-none select-none items-center gap-2 px-3 pt-3"
           onPointerDown={(event) => start(event)}
           onDoubleClick={(event) => {
-            if (!(event.target as Element).closest("button")) toggleMaximize()
+            if (!(event.target as Element).closest("button, input")) toggleMaximize()
           }}
         >
-          <DialogTitle className="pointer-events-none text-ui font-medium text-fg">
-            {t("settings.window.title")}
-          </DialogTitle>
-          <div className="absolute right-0 top-0 flex h-full items-center">
+          <DialogTitle className="sr-only">{t("settings.window.title")}</DialogTitle>
+          {toolbar}
+          {/* The buttons end at the content panel's right edge, below them. */}
+          <div className="ml-auto flex items-center gap-1">
             <IconButton
-              size="icon-lg"
               label={t(geometry.maximized ? "settings.window.restore" : "settings.window.maximize")}
               onClick={toggleMaximize}
-              className="h-full w-12 rounded-none"
             >
               {geometry.maximized ? (
                 <Minimize className="size-4" />
@@ -152,9 +189,8 @@ export function SettingsWindowFrame({
             </IconButton>
             <DialogClose asChild>
               <IconButton
-                size="icon-lg"
                 label={t("settings.window.close")}
-                className="h-full w-12 rounded-none hover:bg-danger hover:text-fg-on-danger"
+                className="hover:bg-danger hover:text-fg-on-danger"
               >
                 <X className="size-4" />
               </IconButton>

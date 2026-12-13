@@ -49,20 +49,30 @@ export function normalizeSettingsWindowGeometry(value: unknown): SettingsWindowG
   }
 }
 
-function windowBounds(viewport: Size) {
+/**
+ * The area Settings may occupy. `top` keeps it below a strip the window draws over the page, such
+ * as the macOS traffic lights, so they never sit on top of the Settings controls.
+ */
+export interface SettingsViewport extends Size {
+  top?: number
+}
+
+function windowBounds(viewport: SettingsViewport) {
+  const top = Math.max(0, Math.min(viewport.top ?? 0, viewport.height - 1))
+  const available = viewport.height - top
   const x = Math.min(MARGIN, Math.max(0, Math.floor((viewport.width - 1) / 2)))
-  const y = Math.min(MARGIN, Math.max(0, Math.floor((viewport.height - 1) / 2)))
+  const y = Math.min(MARGIN, Math.max(0, Math.floor((available - 1) / 2)))
   return {
     x,
-    y,
+    y: top + y,
     width: Math.max(1, viewport.width - 2 * x),
-    height: Math.max(1, viewport.height - 2 * y),
+    height: Math.max(1, available - 2 * y),
   }
 }
 
 export function clampSettingsWindow(
   rect: Size & { x: number | null; y: number | null },
-  viewport: Size,
+  viewport: SettingsViewport,
   maximized = false,
 ): Rectangle {
   const bounds = windowBounds(viewport)
@@ -76,7 +86,7 @@ export function clampSettingsWindow(
       bounds.x + bounds.width - width,
     ),
     y: clamp(
-      rect.y ?? Math.round((viewport.height - height) / 2),
+      rect.y ?? Math.round(bounds.y + (bounds.height - height) / 2),
       bounds.y,
       bounds.y + bounds.height - height,
     ),
@@ -90,7 +100,7 @@ export function resizeSettingsWindow(
   edge: SettingsResizeEdge,
   dx: number,
   dy: number,
-  viewport: Size,
+  viewport: SettingsViewport,
 ): Rectangle {
   const rect = clampSettingsWindow(start, viewport)
   const bounds = windowBounds(viewport)

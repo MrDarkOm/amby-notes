@@ -247,7 +247,24 @@ export function SettingsDialog({
   }, [query, t])
 
   return (
-    <SettingsWindowFrame open={open} onOpenChange={onOpenChange} searchInputRef={searchInputRef}>
+    <SettingsWindowFrame
+      open={open}
+      onOpenChange={onOpenChange}
+      searchInputRef={searchInputRef}
+      toolbar={
+        <div className="relative w-54 max-w-full">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
+          <Input
+            ref={searchInputRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("settings.search.placeholder")}
+            aria-label={t("settings.search.placeholder")}
+            className="amby-inset-icon-input h-8 min-w-0 bg-surface pl-8 text-xs dark:bg-surface"
+          />
+        </div>
+      }
+    >
       <Tabs
         value={activeSection}
         onValueChange={(value) => setActiveSection(value as SettingsSectionId)}
@@ -255,17 +272,6 @@ export function SettingsDialog({
         className="min-h-0 flex-1 flex-row gap-0 bg-surface"
       >
         <TabsList className="h-auto w-14 shrink-0 flex-col overflow-y-auto items-stretch justify-start gap-1 rounded-none bg-transparent p-2 sm:w-60 sm:p-3">
-          <div className="relative mb-2 hidden w-full sm:block">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
-            <Input
-              ref={searchInputRef}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("settings.search.placeholder")}
-              aria-label={t("settings.search.placeholder")}
-              className="amby-inset-icon-input h-8 min-w-0 bg-surface pl-8 text-xs dark:bg-surface"
-            />
-          </div>
           {saveError && (
             <p role="alert" className="mb-2 hidden px-2 text-2xs text-danger sm:block">
               {saveError}

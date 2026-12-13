@@ -64,4 +64,23 @@ describe("Settings window geometry", () => {
       normalizeSettingsWindowGeometry({ width: NaN, height: -12, x: Infinity, maximized: "true" }),
     ).toEqual(DEFAULT_SETTINGS_WINDOW_GEOMETRY)
   })
+
+  it("stays below a top strip such as the macOS traffic lights", () => {
+    const viewport = { width: 1440, height: 900, top: 44 }
+    expect(clampSettingsWindow({ x: 0, y: 0, width: 700, height: 550 }, viewport, true)).toEqual({
+      x: 8,
+      y: 52,
+      width: 1424,
+      height: 840,
+    })
+    expect(clampSettingsWindow({ x: 0, y: 0, width: 700, height: 550 }, viewport)).toEqual({
+      x: 8,
+      y: 52,
+      width: 700,
+      height: 550,
+    })
+    expect(
+      resizeSettingsWindow({ x: 8, y: 52, width: 700, height: 550 }, "n", 0, -40, viewport),
+    ).toMatchObject({ y: 52, height: 550 })
+  })
 })

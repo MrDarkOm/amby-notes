@@ -46,7 +46,7 @@
 - Settings: each section opens at the top instead of keeping the previous section's scroll position.
 - The browser graph resolves links much faster in large vaults.
 - The workspace loads with less JavaScript. Settings, plugin browsing, and the log viewer load when opened.
-- Settings opens inside the main window instead of a separate one. Drag it by its title, resize it from the edges, maximize it; it remembers its size and position.
+- Settings opens inside the main window instead of a separate one. Drag it by its top bar, resize it from the edges, maximize it; it remembers its size and position. The search field sits in the top bar, and on macOS Settings stays clear of the window buttons.
 
 ### For developers
 
