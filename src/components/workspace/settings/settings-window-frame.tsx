@@ -91,7 +91,9 @@ export function SettingsWindowFrame({
   }
 
   function start(event: React.PointerEvent<HTMLElement>, edge?: SettingsResizeEdge) {
-    if (event.button !== 0 || !event.isPrimary || geometry.maximized) return
+    // A maximized window can still be resized from its edges, which restores it at the new size;
+    // only moving it by the top bar waits for a restore.
+    if (event.button !== 0 || !event.isPrimary || (geometry.maximized && !edge)) return
     if (event.target instanceof Element && event.target.closest("button, input")) return
     event.preventDefault()
     setAnimating(false)
@@ -198,15 +200,14 @@ export function SettingsWindowFrame({
           </div>
         </header>
         {children}
-        {!geometry.maximized &&
-          EDGES.map((edge) => (
-            <span
-              key={edge}
-              data-settings-resize={edge}
-              aria-hidden="true"
-              onPointerDown={(event) => start(event, edge)}
-            />
-          ))}
+        {EDGES.map((edge) => (
+          <span
+            key={edge}
+            data-settings-resize={edge}
+            aria-hidden="true"
+            onPointerDown={(event) => start(event, edge)}
+          />
+        ))}
       </DialogContent>
     </Dialog>
   )

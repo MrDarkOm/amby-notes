@@ -100,3 +100,23 @@ test("a Settings navigation target and search land on their sections and changes
   await page.getByRole("option", { name: settings.appearance.compact, exact: true }).click()
   await expect(page.locator("html")).toHaveAttribute("data-density", "compact")
 })
+
+test("a maximized Settings window can be resized from its edges", async ({ page }) => {
+  await seedVault(page, { Draft: "# Settings resize\n" })
+  await page.keyboard.press("ControlOrMeta+,")
+  const dialog = page.getByRole("dialog", { name: settings.window.title })
+  await dialog.getByRole("button", { name: settings.window.maximize }).click()
+  const restore = dialog.getByRole("button", { name: settings.window.restore })
+  await expect(restore).toBeVisible()
+  await expect.poll(async () => (await dialog.boundingBox())?.x).toBe(8)
+  const maximized = (await dialog.boundingBox())!
+
+  await drag(page, dialog.locator('[data-settings-resize="se"]'), -120, -90)
+
+  await expect(dialog.getByRole("button", { name: settings.window.maximize })).toBeVisible()
+  const resized = (await dialog.boundingBox())!
+  expect(resized.x).toBeCloseTo(maximized.x, 0)
+  expect(resized.y).toBeCloseTo(maximized.y, 0)
+  expect(resized.width).toBeCloseTo(maximized.width - 120, 0)
+  expect(resized.height).toBeCloseTo(maximized.height - 90, 0)
+})
