@@ -13,6 +13,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { SourceEditor } from "../source-editor"
+import type { EditorViewSession } from "./editor-view-session"
 import { TiptapEditor } from "../tiptap/TiptapEditor"
 import { useScrollbarCompensation } from "./use-scrollbar-compensation"
 import { ModuleRequiredFallback } from "./module-required-fallback"
@@ -96,6 +97,7 @@ export interface DocumentBodyProps {
   scrollPositionKey?: string
   scrollPosition?: number
   onScrollPositionChange?: (position: number) => void
+  viewSession?: EditorViewSession
   viewModeMenuOpen: boolean
   onViewModeMenuOpenChange: (open: boolean) => void
   /** The strip of the notices of the note; it is drawn by the floating bar, peeking out from behind it. */
@@ -172,6 +174,7 @@ export function DocumentBody({
   scrollPositionKey,
   scrollPosition,
   onScrollPositionChange,
+  viewSession,
   viewModeMenuOpen,
   onViewModeMenuOpenChange,
   notices,
@@ -339,6 +342,7 @@ export function DocumentBody({
         onTagClick={onTagClick}
         onWikiLinkClick={onWikiLinkClick}
         editorRef={editorRef}
+        viewSession={viewSession}
         placeholder={t("editor.placeholder")}
         selection={editorSelection}
         onSelectionChange={onEditorSelectionChange}
@@ -353,6 +357,7 @@ export function DocumentBody({
         onContentDirty={onContentDirty}
         onContentClean={onContentClean}
         editorRef={editorRef}
+        viewSession={viewSession}
         editable={viewMode === "live" && !isLocked}
         isReadOnly={viewMode === "read"}
         onTagClick={onTagClick}

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Compartment, EditorState } from "@codemirror/state"
+import { Compartment, EditorState, Text } from "@codemirror/state"
 import {
   Decoration,
   type DecorationSet,
@@ -16,6 +16,7 @@ import {
 import {
   defaultKeymap,
   history,
+  historyField,
   historyKeymap,
   indentLess,
   insertTab,
@@ -37,6 +38,7 @@ import { docToNormalizedMarkdown } from "./tiptap/markdown-serializer"
 import { getMarkdownParser } from "./tiptap/markdown-parser"
 import { missingHeadingNodes } from "./tiptap/missing-headings"
 import { useEditorExtensions } from "@/lib/modules/host"
+import type { EditorViewSession } from "./editor/editor-view-session"
 
 interface SourceEditorProps {
   value: string
@@ -49,6 +51,7 @@ interface SourceEditorProps {
   onSelectionChange?: (selection: MarkdownSelection) => void
   editable?: boolean
   onLocalEdit?: () => void
+  viewSession?: EditorViewSession
 }
 
 // Theme-aware source editor. The values intentionally come from the shared
@@ -222,7 +225,9 @@ export function SourceEditor({
   onSelectionChange,
   editable = true,
   onLocalEdit,
+  viewSession,
 }: SourceEditorProps) {
+  const [savedView] = React.useState(() => viewSession?.saved)
   const editorExtensionContributions = useEditorExtensions()
   const pluginCodeMirrorExtensions = React.useMemo(
     () =>
@@ -240,7 +245,7 @@ export function SourceEditor({
   const onLocalEditRef = React.useRef(onLocalEdit)
   const callbacksRef = React.useRef({ onTagClick, onWikiLinkClick })
   const selectionRef = React.useRef<MarkdownSelection | null>(null)
-  const pendingChangeRef = React.useRef<string | null>(null)
+  const pendingChangeRef = React.useRef<Text | null>(null)
   const publishTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const publishMaxTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingSinceRef = React.useRef<number | null>(null)
@@ -267,16 +272,18 @@ export function SourceEditor({
     publishTimerRef.current = null
     publishMaxTimerRef.current = null
     pendingSinceRef.current = null
-    const next = pendingChangeRef.current
+    const pending = pendingChangeRef.current
     pendingChangeRef.current = null
-    if (next !== null && next !== valueRef.current) {
+    if (pending === null) return
+    const next = pending.toString()
+    if (next !== valueRef.current) {
       valueRef.current = next
       onChangeRef.current(next)
     }
   }, [])
 
   const scheduleChange = React.useCallback(
-    (next: string) => {
+    (next: Text) => {
       pendingChangeRef.current = next
       pendingSinceRef.current ??= Date.now()
       if (!publishTimerRef.current) {
@@ -331,71 +338,108 @@ export function SourceEditor({
       },
     })
 
+    const config = {
+      extensions: [
+        history(),
+        // The editor draws the cursor and the selection itself. The native caret of the
+        // desktop webview (WebKit) left a second, frozen bar behind on an empty line
+        // after a character was typed and removed there.
+        drawSelection(),
+        // Tab types a tab character (or indents the selected lines), Shift+Tab outdents.
+        // Ctrl+M (Alt+Shift+M on macOS) hands Tab back to the browser for keyboard navigation.
+        keymap.of([
+          // Find in note first: Mod-F opens the panel, Escape closes it.
+          ...searchKeymap,
+          ...defaultKeymap,
+          { key: "Tab", run: insertTab },
+          { key: "Shift-Tab", run: indentLess },
+          ...historyKeymap,
+        ]),
+        search({ top: true }),
+        EditorState.phrases.of(searchPhrases()),
+        indentUnit.of("\t"),
+        markdown(),
+        editableCompartment.of(editableExtension(editable)),
+        pluginExtensionsCompartment.of(pluginCodeMirrorExtensions),
+        syntaxHighlighting(markdownHighlight),
+        theme,
+        tokenDecorations,
+        clickHandler,
+        EditorView.lineWrapping,
+        // Not a Tab stop: Tab moves between the app's buttons and never lands in the text,
+        // where it would type a tab. The text is entered by a click or from the title (Enter).
+        EditorView.contentAttributes.of({ tabindex: "-1" }),
+        cmPlaceholder(placeholder ?? ""),
+        EditorView.updateListener.of((update) => {
+          if (update.selectionSet) {
+            const range = update.state.selection.main
+            selectionRef.current = { from: range.from, to: range.to }
+            onSelectionChangeRef.current?.(selectionRef.current)
+          }
+          if (!update.docChanged || applyingExternalValueRef.current) return
+          onLocalEditRef.current?.()
+          scheduleChange(update.state.doc)
+        }),
+        EditorView.domEventHandlers({
+          blur() {
+            flushChange()
+            return false
+          },
+        }),
+      ],
+    }
+    const initialSelection = normalizeMarkdownSelection(selection, value)
+    const savedSource = savedView?.kind === "source" ? savedView : undefined
+    const anchor = savedSource?.anchor ?? initialSelection?.from ?? 0
+    const head = savedSource?.head ?? initialSelection?.to ?? 0
+    const state = (() => {
+      if (savedSource?.value === value) {
+        return EditorState.fromJSON(
+          {
+            doc: value,
+            selection: { ranges: [{ anchor, head }], main: 0 },
+            history: savedSource.history,
+          },
+          config,
+          { history: historyField },
+        )
+      }
+      const doc = Text.of(value.split(/\r\n?|\n/u))
+      return EditorState.create({
+        ...config,
+        doc,
+        selection: { anchor: Math.min(anchor, doc.length), head: Math.min(head, doc.length) },
+      })
+    })()
     const view = new EditorView({
       parent,
-      state: EditorState.create({
-        doc: value,
-        selection: (() => {
-          const initialSelection = normalizeMarkdownSelection(selection, value)
-          return initialSelection
-            ? { anchor: initialSelection.from, head: initialSelection.to }
-            : undefined
-        })(),
-        extensions: [
-          history(),
-          // The editor draws the cursor and the selection itself. The native caret of the
-          // desktop webview (WebKit) left a second, frozen bar behind on an empty line
-          // after a character was typed and removed there.
-          drawSelection(),
-          // Tab types a tab character (or indents the selected lines), Shift+Tab outdents.
-          // Ctrl+M (Alt+Shift+M on macOS) hands Tab back to the browser for keyboard navigation.
-          keymap.of([
-            // Find in note first: Mod-F opens the panel, Escape closes it.
-            ...searchKeymap,
-            ...defaultKeymap,
-            { key: "Tab", run: insertTab },
-            { key: "Shift-Tab", run: indentLess },
-            ...historyKeymap,
-          ]),
-          search({ top: true }),
-          EditorState.phrases.of(searchPhrases()),
-          indentUnit.of("\t"),
-          markdown(),
-          editableCompartment.of(editableExtension(editable)),
-          pluginExtensionsCompartment.of(pluginCodeMirrorExtensions),
-          syntaxHighlighting(markdownHighlight),
-          theme,
-          tokenDecorations,
-          clickHandler,
-          EditorView.lineWrapping,
-          // Not a Tab stop: Tab moves between the app's buttons and never lands in the text,
-          // where it would type a tab. The text is entered by a click or from the title (Enter).
-          EditorView.contentAttributes.of({ tabindex: "-1" }),
-          cmPlaceholder(placeholder ?? ""),
-          EditorView.updateListener.of((update) => {
-            if (update.selectionSet) {
-              const range = update.state.selection.main
-              selectionRef.current = { from: range.from, to: range.to }
-              onSelectionChangeRef.current?.(selectionRef.current)
-            }
-            if (!update.docChanged) return
-            const next = update.state.doc.toString()
-            if (applyingExternalValueRef.current) return
-            onLocalEditRef.current?.()
-            scheduleChange(next)
-          }),
-          EditorView.domEventHandlers({
-            blur() {
-              flushChange()
-              return false
-            },
-          }),
-        ],
-      }),
+      state,
     })
     viewRef.current = view
+    const range = view.state.selection.main
+    selectionRef.current = { from: range.from, to: range.to }
+
+    const mounted: NonNullable<EditorViewSession["mounted"]> = {
+      flush: () => {
+        if (view.composing) return false
+        flushChange()
+        return true
+      },
+      capture: () => ({
+        kind: "source",
+        value: valueRef.current,
+        anchor: view.state.selection.main.anchor,
+        head: view.state.selection.main.head,
+        history: view.state.toJSON({ history: historyField }).history,
+      }),
+    }
+    if (viewSession) {
+      viewSession.mounted = mounted
+      if (viewSession.saved === savedView) delete viewSession.saved
+    }
 
     return () => {
+      if (viewSession?.mounted === mounted) delete viewSession.mounted
       flushChange()
       view.destroy()
       viewRef.current = null

@@ -36,6 +36,16 @@ not through the property panel commands) for the active note. The "Whole note / 
 
 Content changes flow into the [save lifecycle](../autosave/MAP.md), not direct I/O.
 The dossier frame can append missing headings through `EditorHandle.appendMissingHeadings`.
+[Source](../source-editor.tsx) holds the latest CodeMirror `Text` until publication or a
+lifecycle flush. The dirty signal still reaches autosave immediately.
+
+[Mounted document views](../orchestration/document-editor-retention.ts) share a window-wide
+cache of four hidden Markdown editors. The cache flushes an editor before evicting it and
+keeps dirty, saving, conflicted and composing editors mounted. [Tab view snapshots](editor-view-session.ts)
+retain Source selection and history when the text still matches and the caret in Live Preview.
+The tab's saved scroll offset is reapplied on remount. Tabs that have shown another layer
+and Live Preview notes with legacy database blocks keep their existing view lifetime.
+
 [Live](../tiptap/note-pages.ts) and [Source](../source-editor.tsx) check the current editor
 buffer on click, then publish the edit through their usual undo and autosave paths.
 Use the existing document buffer for views of the same note. See database

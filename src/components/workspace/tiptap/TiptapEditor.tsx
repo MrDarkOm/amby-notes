@@ -36,6 +36,7 @@ import { collectPictures, type LightboxPicture } from "./image-gallery"
 import { CROP_IMAGE_EVENT, OPEN_IMAGE_VIEWER_EVENT } from "./image-commands"
 import { attachmentKind, localFileKind } from "./attachment-kind"
 import { TextSelection } from "@tiptap/pm/state"
+import type { EditorViewSession } from "../editor/editor-view-session"
 import { selectEndOfNote } from "./line-after-block"
 import { nearestLinePos } from "./nearest-line"
 import { useGapSelection } from "./use-gap-selection"
@@ -83,6 +84,7 @@ interface TiptapEditorProps {
   isReadOnly?: boolean
   onContentDirty?: () => void
   onContentClean?: () => void
+  viewSession?: EditorViewSession
 }
 
 interface MenuState {
@@ -172,7 +174,9 @@ export function TiptapEditor({
   isReadOnly = false,
   onContentDirty,
   onContentClean,
+  viewSession,
 }: TiptapEditorProps) {
+  const [savedView] = React.useState(() => viewSession?.saved)
   const serialization = useEditorSerialization({
     value,
     noteId,
@@ -237,6 +241,14 @@ export function TiptapEditor({
 
   const pointerSelectingRef = React.useRef(false)
   const selectionSettleTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const blurTimerRef = React.useRef<number | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      if (selectionSettleTimerRef.current !== null) clearTimeout(selectionSettleTimerRef.current)
+      if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current)
+    }
+  }, [])
 
   const closeMenu = React.useCallback(() => {
     if (selectionSettleTimerRef.current) {
@@ -362,7 +374,9 @@ export function TiptapEditor({
     onBlur: ({ editor }) => {
       serialization.flush(editor)
       setInlineUnlink(null)
-      window.setTimeout(() => {
+      if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current)
+      blurTimerRef.current = window.setTimeout(() => {
+        blurTimerRef.current = null
         // Don't close if focus moved into the floating bubble toolbar (e.g. an
         // input field for tag / link / wikilink panels).
         const floatingMenu = document.querySelector(".amby-floating-menu")
@@ -568,13 +582,57 @@ export function TiptapEditor({
   React.useEffect(() => {
     if (!editor || editor.isDestroyed || restoredSelectionRef.current) return
     restoredSelectionRef.current = true
+    if (viewSession && viewSession.saved === savedView) delete viewSession.saved
+    if (savedView?.kind === "live") {
+      const { doc } = editor.state
+      const restored = TextSelection.between(
+        doc.resolve(Math.min(savedView.anchor, doc.content.size)),
+        doc.resolve(Math.min(savedView.head, doc.content.size)),
+      )
+      revealNotePageAt(editor, restored.from)
+      editor.view.dispatch(editor.state.tr.setSelection(restored).setMeta("addToHistory", false))
+      return
+    }
     const mapped = markdownSelectionToDocSelection(editor.state.doc, value, selection)
     if (!mapped) return
     revealNotePageAt(editor, mapped.from)
     editor.commands.setTextSelection(mapped)
-  }, [editor, selection, value])
+  }, [editor, savedView, selection, value, viewSession])
 
   useEditorSerializationLifecycle(editor, serialization)
+
+  React.useEffect(() => {
+    if (!viewSession || !editor || editor.isDestroyed) return
+    const mounted: NonNullable<EditorViewSession["mounted"]> = {
+      flush: () => {
+        if (editor.isDestroyed || editor.view.composing) return false
+        serialization.flush(editor)
+        // Legacy database blocks have their own debounced write in their NodeView.
+        // That write has no workspace lifecycle participant.
+        let legacyDatabase = false
+        editor.state.doc.descendants((node) => {
+          if (
+            node.type.name === "ambyBlock" &&
+            node.attrs.blockType === "db" &&
+            !String(node.attrs.blockId).trimStart().startsWith("{")
+          ) {
+            legacyDatabase = true
+          }
+          return !legacyDatabase
+        })
+        return !legacyDatabase
+      },
+      capture: () => ({
+        kind: "live",
+        anchor: editor.state.selection.anchor,
+        head: editor.state.selection.head,
+      }),
+    }
+    viewSession.mounted = mounted
+    return () => {
+      if (viewSession.mounted === mounted) delete viewSession.mounted
+    }
+  }, [editor, serialization, viewSession])
 
   // Toggle Live <-> Read in place without re-instantiating the editor.
   React.useEffect(() => {
@@ -591,6 +649,7 @@ export function TiptapEditor({
   // it selected must stay selected. Also defers the floating selection toolbar until pointerup.
   const pressRef = React.useRef<{ x: number; y: number } | null>(null)
   React.useEffect(() => {
+    let frame = 0
     const onPress = (event: PointerEvent) => {
       pressRef.current = { x: event.clientX, y: event.clientY }
       const target = event.target instanceof HTMLElement ? event.target : null
@@ -603,7 +662,8 @@ export function TiptapEditor({
     const onRelease = () => {
       if (!pointerSelectingRef.current) return
       pointerSelectingRef.current = false
-      requestAnimationFrame(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
         if (!editor || editor.isDestroyed || !editor.isEditable) return
         if (suppressSelectionMenuRef.current) return
         if (!editor.state.selection.empty) {
@@ -615,6 +675,7 @@ export function TiptapEditor({
     window.addEventListener("pointerup", onRelease, true)
     window.addEventListener("pointercancel", onRelease, true)
     return () => {
+      cancelAnimationFrame(frame)
       document.removeEventListener("pointerdown", onPress, true)
       window.removeEventListener("pointerup", onRelease, true)
       window.removeEventListener("pointercancel", onRelease, true)

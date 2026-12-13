@@ -5,6 +5,9 @@
 - Saving a long note with many code blocks takes less time.
 - Text search in large databases returns results faster.
 - Opening a vault no longer reads every note an extra time before loading the index.
+- Typing in large notes in Source mode uses less memory between saves.
+- Keeping many Markdown tabs open uses less memory. Returning to a tab restores its scroll position and caret.
+- Autosaves finish without waiting for the properties panel to refresh. A change that touches only some notes refreshes only their properties panels.
 
 ### Data safety
 

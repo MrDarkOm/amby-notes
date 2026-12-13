@@ -29,6 +29,7 @@ import { editorSurfaceLeases, type EditorSurface } from "../database/peek/editor
 import { WorkspaceSurfacePortalContext } from "./workspace-surface-context"
 import type { ContentWidth } from "../app-config"
 import { readNotePagesFlag } from "../tiptap/note-pages"
+import type { EditorViewSession } from "./editor-view-session"
 
 export interface Document {
   id: string
@@ -144,6 +145,7 @@ export interface DocumentEditorProps {
   scrollPosition?: number
   onScrollPositionChange?: (position: number) => void
   onCloseTab?: () => void
+  viewSession?: EditorViewSession
 }
 
 export function DocumentEditor({
@@ -237,6 +239,7 @@ export function DocumentEditor({
   afterTitle,
   scrollPositionKey,
   scrollPosition,
+  viewSession,
   onScrollPositionChange,
   onCloseTab,
 }: DocumentEditorProps) {
@@ -609,6 +612,7 @@ export function DocumentEditor({
       editorSelection={editorSelection}
       onEditorSelectionChange={handleEditorSelectionChange}
       editorRef={editorRef}
+      viewSession={viewSession}
       scrollPositionKey={scrollPositionKey}
       scrollPosition={scrollPosition}
       onScrollPositionChange={onScrollPositionChange}

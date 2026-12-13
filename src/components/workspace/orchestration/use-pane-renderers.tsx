@@ -43,6 +43,7 @@ import { showInFileManager } from "../show-in-file-manager"
 import { flushEditorSerializations } from "../tiptap/editor-serialization-lifecycle"
 import { usePaneEditorProps } from "./use-pane-editor-props"
 import { useOverlaysStore } from "../use-overlays-store"
+import { useDocumentEditorRetention } from "./use-document-editor-retention"
 
 interface UsePaneRenderersParams {
   treeItemById: Map<string, TreeItem>
@@ -263,6 +264,7 @@ export function usePaneRenderers({
   refreshLinkGraph,
 }: UsePaneRenderersParams) {
   const { t } = useTranslation()
+  const { retention, generation } = useDocumentEditorRetention()
   useTabKindsVersion()
   const creativeFailed = useIsModuleFailed("amby.creative")
   const { paneEditorProps } = usePaneEditorProps({
@@ -409,9 +411,7 @@ export function usePaneRenderers({
       )
     }
 
-    // Keep every open document editor mounted and only toggle the visible pane.
-    // Tiptap/CodeMirror then retain their parsed state and scroll offset when a
-    // user returns to a tab instead of rebuilding a large document from Markdown.
+    // Keep the tab wrappers in place. The window's LRU owns the mounted Markdown views.
     return (
       <div className="relative flex min-h-0 min-w-0 flex-1">
         {paneDocTabs.map((tab) => {
@@ -544,8 +544,10 @@ export function usePaneRenderers({
             editorPropsCacheRef.current.set(cacheKey, {
               props,
               signature,
-              wasVisible: visible || cached?.wasVisible === true,
+              wasVisible: visible,
             })
+          } else if (cached) {
+            cached.wasVisible = visible
           }
           return (
             <div
@@ -559,9 +561,13 @@ export function usePaneRenderers({
             >
               <SurfaceSuspense scope="document">
                 <ConnectedCachedDocumentEditor
-                  key={cacheKey}
+                  key={`${generation}:${cacheKey}`}
                   editorProps={props}
                   visible={visible}
+                  retention={retention}
+                  generation={generation}
+                  markdownTab={tab.kind === "document" && !isCanvasOrSketch}
+                  documentId={tab.fileId}
                   isFocusMode={isFocusMode}
                   hideNavigation={!showNav}
                   focusTabs={primary && visible ? headerTabs : []}

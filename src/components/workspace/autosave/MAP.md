@@ -20,6 +20,8 @@ Property edits increment a per-note revision before their optimistic update; old
 not replace that state. Publishing metadata never replaces dirty body text or its external-edit revision.
 Pending property writes participate in the close/switch save barrier; new property
 intents are blocked while `useVaultStore.switching` changes the backend context.
+After a body save, the revision is published immediately and the affected note's property
+refresh can complete independently of the save queue and recovery cleanup.
 
 [use-vault-data.ts](../use-vault-data.ts) closes the active workspace with `loadVault(null)`:
 flush autosaves and persist its session before clearing buffers and returning to the start screen.
@@ -57,6 +59,9 @@ an in-flight save, external mutation and a vault/tab transition for relevant cha
 A rename or move can rewrite inbound links in other files. Rust sends `amby:files-changed` with the vault generation and actual rewritten paths; `use-vault-data.ts` queues it through the same clean-buffer reload / dirty-buffer conflict path as external changes, including in the originating window.
 
 `amby:files-changed` also reports structural file actions, file saves in other windows, and snapshot/archive restores. Events carry the vault generation, and file saves identify the originating window. Database writes emit `amby:database-written` with affected note IDs and created paths; these enter the same reconciliation path. `amby:properties-written` rereads open properties with the property-version guard.
+[Property rereads](../orchestration/reread-note-properties.ts) deduplicate each note ID in a watcher
+batch. Sync notifications target the changed BLAKE3 property groups and use a vault-wide reread
+when the shared layout or a legacy properties file changes.
 
 Confirmed sync deletions (`sync-remote-deleted`, scoped by vault) also enter this queue: an OS
 watcher event is not required to retain the open text, pause saving and show its deletion card.
