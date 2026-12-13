@@ -1,6 +1,6 @@
 # Amby — Next version
 
-- Reopen a closed tab with Cmd+Shift+T on macOS or Ctrl+Shift+T elsewhere. The tab keeps its Back and Forward history, and you can change the shortcut in Settings.
+- Reopen a closed tab with Cmd+Shift+T on macOS or Ctrl+Shift+T elsewhere. The tab keeps its Back and Forward history, and you can change the shortcut in Settings. A note restored from the trash in the meantime opens with its text.
 - Settings → Appearance marks glass as Experimental.
 - Saving a long note with many code blocks takes less time.
 - Text search in large databases returns results faster.

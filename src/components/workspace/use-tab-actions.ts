@@ -187,7 +187,20 @@ export function useTabActions({
       fileIds ??= collectRestorableTabFileIds(treeItems, projectBundleFolders(treeItems))
       return hasRestorableTabFile(fileId, fileIds, kind)
     })
-    if (restored) onTabUsageChanged?.()
+    if (!restored) return
+    // A note dropped from memory meanwhile (deleted, then restored from the trash) is read again,
+    // as a history step does, so the reopened tab does not stay empty.
+    const reopened = useTabsStore
+      .getState()
+      .tabs.find((tab) => tab.key === useTabsStore.getState().activeTabKey)
+    if (
+      reopened &&
+      reopened.kind === "document" &&
+      !useDocStore.getState().openDocs[reopened.fileId]
+    ) {
+      void navigateToFile(reopened.fileId).catch(() => {})
+    }
+    onTabUsageChanged?.()
   }
 
   return {

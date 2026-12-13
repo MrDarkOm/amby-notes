@@ -401,6 +401,16 @@ describe("reopening closed tabs", () => {
     navigateToFile.mockClear()
   })
 
+  it("reads a reopened note that is no longer in memory", () => {
+    open("one")
+    const key = state().activeTabKey
+    useActions().handleTabClose(key)
+    useActions().handleReopenClosedTab()
+
+    expect(active()?.fileId).toBe("one")
+    expect(navigateToFile).toHaveBeenCalledWith("one")
+  })
+
   it("reopens a single tab at its original pane and index with back and forward history", async () => {
     open("one")
     const originalPane = state().activePaneId
