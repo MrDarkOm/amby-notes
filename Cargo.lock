@@ -61,7 +61,7 @@ dependencies = [
 
 [[package]]
 name = "amby-cli"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "amby-core",
  "base64 0.22.1",
@@ -105,7 +105,7 @@ dependencies = [
 
 [[package]]
 name = "amby-notes"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "amby-core",
  "amby-sync-client",
