@@ -361,6 +361,11 @@ export function SettingsDialog({
   const [query, setQuery] = React.useState("")
   const [maximized, setMaximized] = React.useState(false)
   const [useInlineFallback, setUseInlineFallback] = React.useState(false)
+  const sectionPanelRef = React.useRef<HTMLDivElement>(null)
+  // All sections share one scrolling panel, so a new section starts at the top.
+  React.useLayoutEffect(() => {
+    sectionPanelRef.current?.scrollTo({ top: 0 })
+  }, [activeSection])
   React.useEffect(() => {
     if (!navigationTarget) return
     setActiveSection(navigationTarget.section)
@@ -624,6 +629,7 @@ export function SettingsDialog({
         </TabsList>
 
         <div
+          ref={sectionPanelRef}
           className={cn(
             "settings-section-panel m-3 ml-0 min-w-0 flex-1 rounded-xl border border-line bg-panel-bg shadow-1",
             (activeSection === "modules" || activeSection === "plugins") && !query.trim()

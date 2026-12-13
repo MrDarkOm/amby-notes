@@ -37,6 +37,7 @@
 - The block grip has an accessible name and opens the block menu with Enter or Space.
 - English calls the feature "Sketch" and Russian «Набросок» everywhere; the Archive button is a verb in every language.
 - First launch: two-line theme labels are centred.
+- Settings: each section opens at the top instead of keeping the previous section's scroll position.
 
 ### For developers
 

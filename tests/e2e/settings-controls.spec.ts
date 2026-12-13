@@ -31,3 +31,23 @@ for (const language of ["de", "ru", "fr", "pl"] as const) {
     expect(Number(await input.inputValue())).toBeGreaterThan(before)
   })
 }
+
+test("each settings section opens scrolled to the top", async ({ page }) => {
+  const t = (await loadLocale("en")) as typeof import("../../src/locales/en").en
+  await page.setViewportSize({ width: 1024, height: 400 })
+  await page.addInitScript(() =>
+    localStorage.setItem("amby:g:settings.json", JSON.stringify({ prefs: { language: "en" } })),
+  )
+  await seedVault(page, { Note: "Text\n" })
+  await page.goto("/?ambyView=settings")
+  const panel = page.locator(".settings-section-panel")
+  await page.getByRole("tab", { name: t.settings.tabs.appearance, exact: true }).click()
+  await expect
+    .poll(() => panel.evaluate((el) => el.scrollHeight - el.clientHeight))
+    .toBeGreaterThan(100)
+  await panel.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  expect(await panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(100)
+
+  await page.getByRole("tab", { name: t.settings.tabs.general, exact: true }).click()
+  await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0)
+})
