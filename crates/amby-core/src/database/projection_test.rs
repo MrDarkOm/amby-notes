@@ -425,9 +425,20 @@ fn database_fixture_benchmark_reports_rebuild_and_query_timings() {
     for term in ["Алекс", "Unicode", "Character 000500"] {
         let mut search_request = request.clone();
         search_request.search = Some(term.to_owned());
-        search_count += query_database(&connection, &search_request)
+        let matches = query_database(&connection, &search_request)
             .unwrap()
             .total_count;
+        if term == "Unicode" {
+            assert!(
+                result.total_count > 0,
+                "fixture should contain database rows"
+            );
+            assert_eq!(
+                matches, result.total_count,
+                "every fixture row should match its Description property"
+            );
+        }
+        search_count += matches;
     }
     let search_ms = search_start.elapsed().as_secs_f64() * 1000.0;
     println!(

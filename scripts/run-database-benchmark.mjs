@@ -34,8 +34,8 @@ try {
     "cargo",
     [
       "test",
-      "--manifest-path",
-      "src-tauri/Cargo.toml",
+      "--package",
+      "amby-core",
       "database::projection::tests::database_fixture_benchmark_reports_rebuild_and_query_timings",
       "--",
       "--ignored",

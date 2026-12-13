@@ -219,9 +219,13 @@ for (let index = 0; index < size; index += 1) {
     },
     [propertyIds[4]]: { type: "select", optionId: optionIds[index % optionIds.length] },
     [propertyIds[5]]: { type: "multiSelect", optionIds: selectedOptions },
+    [propertyIds[6]]: { type: "select", optionId: optionIds[index % optionIds.length] },
+    [propertyIds[7]]: { type: "multiSelect", optionIds: selectedOptions },
+    [propertyIds[8]]: { type: "select", optionId: optionIds[index % optionIds.length] },
+    [propertyIds[9]]: { type: "multiSelect", optionIds: selectedOptions },
     [propertyIds[10]]: { type: "relation", targetNoteIds: [idFor(index % size)] },
   }
-  for (const propertyId of propertyIds.slice(6, 10).concat(propertyIds.slice(11))) {
+  for (const propertyId of propertyIds.slice(11)) {
     values[propertyId] = { type: "text", value: index % 5 === 0 ? "Value " + index : "" }
   }
   const note =
