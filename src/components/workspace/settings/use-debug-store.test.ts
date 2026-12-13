@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { LogEntry } from "@/lib/logger"
 
 const mocks = vi.hoisted(() => ({
+  healthLoaded: vi.fn(),
   entries: [] as LogEntry[],
   history: [] as LogEntry[],
   historyWait: null as Promise<LogEntry[]> | null,
@@ -60,18 +61,21 @@ vi.mock("@/lib/logger", () => ({
   }),
 }))
 
-vi.mock("@/lib/debug/health", () => ({
-  collectDebugHealth: vi.fn(async () => ({
-    runtime: "browser",
-    generatedAt: "2026-09-27T10:00:00.000Z",
-    documents: { open: 0, dirty: 0, conflicts: 0, source: 0, livePreview: 0 },
-    autosave: { participants: 0, scheduled: 0, inFlight: 0, paused: 0, dirty: 0, errors: 0 },
-    recovery: { pending: 0, failed: 0 },
-    modules: { enabled: 0, safeMode: false },
-    backend: null,
-    editorReasons: {},
-  })),
-}))
+vi.mock("@/lib/debug/health", () => {
+  mocks.healthLoaded()
+  return {
+    collectDebugHealth: vi.fn(async () => ({
+      runtime: "browser",
+      generatedAt: "2026-09-27T10:00:00.000Z",
+      documents: { open: 0, dirty: 0, conflicts: 0, source: 0, livePreview: 0 },
+      autosave: { participants: 0, scheduled: 0, inFlight: 0, paused: 0, dirty: 0, errors: 0 },
+      recovery: { pending: 0, failed: 0 },
+      modules: { enabled: 0, safeMode: false },
+      backend: null,
+      editorReasons: {},
+    })),
+  }
+})
 
 vi.mock("../use-settings-store", () => ({
   useSettingsStore: {
@@ -137,6 +141,13 @@ describe("debug store", () => {
     useDebugStore.getState().stopRecording()
     vi.runOnlyPendingTimers()
     vi.useRealTimers()
+  })
+
+  it("loads the health collector when diagnostics first hydrate", async () => {
+    expect(mocks.healthLoaded).not.toHaveBeenCalled()
+    await useDebugStore.getState().hydrate()
+    expect(mocks.healthLoaded).toHaveBeenCalledOnce()
+    expect(useDebugStore.getState().health?.runtime).toBe("browser")
   })
 
   it("retains loaded history when live events arrive and freezes only the display", async () => {
