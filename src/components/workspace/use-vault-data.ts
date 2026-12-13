@@ -936,6 +936,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
           }
         }
 
+        const noteIdsToReread = new Set<string>()
         for (const change of changes) {
           if (!isCurrent()) return
           for (const [id, doc] of Object.entries(useDocStore.getState().openDocs)) {
@@ -1020,12 +1021,18 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
                 })
                 markSaved(id)
                 // The header changed with the text, so the panel reads the properties again (З65).
-                void rereadOpenNoteProperties(vault, useVaultStore.getState().generation, [id])
+                noteIdsToReread.add(noteIdToRead)
               }
             } catch (err) {
               logger.warn("watcher.open_document_reload_failed", { errorType: errorType(err) })
             }
           }
+        }
+
+        if (noteIdsToReread.size > 0) {
+          void rereadOpenNoteProperties(vault, useVaultStore.getState().generation, {
+            noteIds: [...noteIdsToReread],
+          })
         }
 
         if (onExternalChangeRef.current) {
