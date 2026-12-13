@@ -169,7 +169,7 @@ export function SettingsWindowFrame({
       >
         <header
           data-settings-titlebar=""
-          className="flex shrink-0 touch-none select-none items-center gap-2 px-3 pt-3"
+          className="flex h-11 shrink-0 touch-none select-none items-center gap-2 px-3"
           onPointerDown={(event) => start(event)}
           onDoubleClick={(event) => {
             if (!(event.target as Element).closest("button, input")) toggleMaximize()
