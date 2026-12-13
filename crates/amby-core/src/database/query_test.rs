@@ -134,6 +134,139 @@ fn property(conn: &Connection, kind: &str, values: &[Option<JsonValue>]) {
     }
 }
 
+#[test]
+fn temporary_search_preserves_literal_matches_paging_and_board_counts() {
+    let conn = connection();
+    conn.execute(
+        "UPDATE notes SET title = 'Cyrillic Акт 100%_\\' WHERE title IN ('Alpha', 'Beta')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE db_members SET title_sort_key = ?1 WHERE note_id IN (SELECT id FROM notes WHERE title LIKE 'Cyrillic%')",
+        ["cyrillic акт 100%_\\".as_bytes()],
+    )
+    .unwrap();
+    let ids = [
+        "01J00000000000000000000001",
+        "01J00000000000000000000002",
+        "01J00000000000000000000003",
+    ];
+    let database = "01J00000000000000000000000";
+    for (db, id, prop, text) in [
+        (database, ids[0], "text", "100%_\\ duplicate match"),
+        (
+            database,
+            ids[2],
+            "text",
+            "Property needle Акт 100%_\\ O'Reilly",
+        ),
+        (database, ids[2], "url", "Second 100%_\\ hit"),
+        ("other-database", ids[1], "text", "Property needle"),
+        (database, "nonmember", "text", "Property needle"),
+    ] {
+        conn.execute(
+            "INSERT INTO db_values_fts VALUES (?1, ?2, ?3, ?4)",
+            params![db, id, prop, text],
+        )
+        .unwrap();
+    }
+
+    let mut request = request(
+        None,
+        DatabasePageRequest {
+            limit: 1,
+            cursor: None,
+        },
+    );
+    for (search, expected) in [
+        ("  cYRILLIC  ", &ids[..2]),
+        ("Акт", &ids[..]),
+        ("акт", &ids[..0]),
+        ("100%_\\", &ids[..]),
+        ("%", &ids[..]),
+        ("_", &ids[..]),
+        ("\\", &ids[..]),
+        ("ty NEED", &ids[2..]),
+        ("O'Reilly", &ids[2..]),
+        ("   ", &ids[..]),
+        ("100%_\\x", &ids[..0]),
+    ] {
+        request.search = Some(search.to_owned());
+        request.page.cursor = None;
+        let mut actual = Vec::new();
+        loop {
+            let result = query_database(&conn, &request).unwrap();
+            assert_eq!(result.total_count, expected.len() as u64, "{search}");
+            assert!(result.rows.len() <= 1, "{search}");
+            actual.extend(result.rows.into_iter().map(|row| row.note_id));
+            request.page.cursor = result.next_cursor;
+            if request.page.cursor.is_none() {
+                break;
+            }
+            assert!(actual.len() < expected.len(), "extra cursor for {search}");
+        }
+        assert_eq!(actual, expected, "{search}");
+    }
+
+    property(
+        &conn,
+        "text",
+        &[
+            Some(serde_json::json!({"value": "Lane A"})),
+            Some(serde_json::json!({"value": "Lane B"})),
+            Some(serde_json::json!({"value": "Lane A"})),
+        ],
+    );
+    let field = DatabaseFieldRef::Property {
+        property_id: "text".to_owned(),
+    };
+    request.search = Some("100%_\\".to_owned());
+    let groups = aggregate_database(
+        &conn,
+        &DatabaseAggregateRequest {
+            expected_generation: 1,
+            database_id: database.to_owned(),
+            source: request.source.clone(),
+            category: Some(field.clone()),
+            measure: None,
+            aggregation: "count".to_owned(),
+            search: request.search.clone(),
+            limit: 1,
+            context_page_id: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(groups.total_count, 3);
+    assert_eq!(groups.groups.len(), 1);
+    assert_eq!(groups.groups[0].key, "Lane A");
+    assert_eq!(groups.groups[0].count, 2);
+
+    request.filter = Some(DatabaseFilterNode::Condition {
+        field: field.clone(),
+        operator: "equals".to_owned(),
+        value: Some(serde_json::json!("Lane A").to_string()),
+    });
+    request.sorts = Some(vec![DatabaseSortSpec {
+        field,
+        direction: "desc".to_owned(),
+        nulls: "last".to_owned(),
+    }]);
+    let first = query_database(&conn, &request).unwrap();
+    assert_eq!(first.total_count, 2);
+    assert_eq!(first.rows[0].note_id, ids[0]);
+    request.page.cursor = Some(first.next_cursor.unwrap());
+    let second = query_database(&conn, &request).unwrap();
+    assert_eq!(second.total_count, 2);
+    assert_eq!(second.rows[0].note_id, ids[2]);
+    assert!(second.next_cursor.is_none());
+    request.search = Some("needle".to_owned());
+    assert_eq!(
+        query_database(&conn, &request).unwrap_err().code,
+        "staleCursor"
+    );
+}
+
 fn sorted_request(kind: &str, direction: &str, nulls: &str) -> DatabaseQueryRequest {
     let mut request = request(
         None,
