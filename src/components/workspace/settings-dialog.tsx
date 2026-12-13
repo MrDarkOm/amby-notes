@@ -77,6 +77,7 @@ import {
   DebugSettings,
 } from "./settings"
 import { useSettingsSaveError } from "./settings/settings-save-errors"
+import { buildSettingsSearchEntries, searchSettings } from "./settings/settings-search-index"
 import { SettingsWindowFrame } from "./settings/settings-window-frame"
 import { SmoothSlider } from "./settings/smooth-slider"
 import { FONT_SIZE, fontScaleOf } from "@/themes/preferences"
@@ -156,42 +157,11 @@ export function SettingsDialog({
   }, [open])
 
   const searchResults = React.useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase()
-    if (!normalized) return []
-    const entries: Array<{
-      section: SettingsSectionId
-      label: string
-      description: string
-      targetId?: string
-    }> = [
+    if (!query.trim()) return []
+    const entries = [
+      ...buildSettingsSearchEntries(t, (key) => i18n.exists(key)),
       {
-        section: "general",
-        label: t("settings.groups.startup"),
-        description: `${t("settings.startup.reopenLastVault")} · ${t("settings.startup.restoreSession")}`,
-      },
-      { section: "sync", label: t("backups.title"), description: t("backups.intro") },
-      {
-        section: "about",
-        label: t("settings.tabs.about"),
-        description: `${t("settings.updates.currentVersion")} · ${t("settings.updates.license")} · ${t("settings.updates.licenses")}`,
-      },
-      {
-        section: "general",
-        label: t("settings.groups.commandLine"),
-        description: `${t("settings.cliPath.label")} · PATH · MCP · Claude Code · Codex · Cursor`,
-      },
-      {
-        section: "about",
-        label: t("settings.groups.updates"),
-        description: `${t("settings.updates.autoUpdate")} · ${t("settings.updates.check")} · ${t("settings.updates.channel")}`,
-      },
-      {
-        section: "general",
-        label: t("settings.groups.workspace"),
-        description: t("settings.general.confirmFileDelete"),
-      },
-      {
-        section: "general",
+        section: "general" as const,
         label: t("settings.appearance.language"),
         description: [
           t("settings.appearance.russian"),
@@ -200,39 +170,14 @@ export function SettingsDialog({
         ].join(" · "),
       },
       {
-        section: "general",
-        label: t("settings.groups.data"),
-        description: `${t("settings.data.location")} · ${t("settings.data.reset")}`,
+        section: "general" as const,
+        label: t("settings.groups.commandLine"),
+        description: "PATH · MCP · Claude Code · Codex · Cursor",
       },
       {
-        section: "about",
-        label: t("settings.debug.groupTitle"),
-        description: `${t("settings.debug.enabled")} · ${t("settings.debug.logLevel")} · ${t("settings.debug.logToFile")} · ${t("settings.debug.viewLogs")}`,
-      },
-      {
-        section: "appearance",
-        label: t("settings.appearance.themeLibrary"),
-        description: `${t("settings.appearance.theme")} · ${t("settings.appearance.themeMode")} · ${t("settings.appearance.importTheme")} · ${t("settings.appearance.accent")} · ${t("settings.appearance.rainbowTree")} · ${t("settings.appearance.treeGuides")}`,
-      },
-      {
-        section: "interface",
-        label: t("settings.groups.interface"),
-        description: `${t("settings.appearance.density")} · ${t("settings.interface.noteWidth")} · ${t("settings.interface.databaseWidth")} · ${t("settings.interface.tooltipDelay")}`,
-      },
-      {
-        section: "editor",
-        label: t("settings.tabs.editor"),
-        description: `${t("settings.editor.defaultViewMode")} · ${t("settings.editor.autosave")} · ${t("settings.editor.notePages")}`,
-      },
-      {
-        section: "shortcuts",
+        section: "shortcuts" as const,
         label: t("settings.tabs.shortcuts"),
         description: SHORTCUT_DEFINITIONS.map(({ labelKey }) => t(labelKey)).join(" · "),
-      },
-      {
-        section: "sync" as const,
-        label: t("sync.title"),
-        description: `${t("sync.wizard.server.address")} · ${t("sync.wizard.choice.create")} · ${t("sync.recovery.title")} · ${t("sync.connected.devices")}`,
       },
       ...MODULE_REGISTRY.map((module) => ({
         section: module.plugin ? ("plugins" as const) : ("modules" as const),
@@ -241,9 +186,7 @@ export function SettingsDialog({
         targetId: module.id,
       })),
     ]
-    return entries.filter(({ label, description }) =>
-      `${label} ${description}`.toLocaleLowerCase().includes(normalized),
-    )
+    return searchSettings(entries, query)
   }, [query, t])
 
   return (

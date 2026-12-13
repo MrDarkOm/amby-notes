@@ -91,7 +91,8 @@ test("a Settings navigation target and search land on their sections and changes
   await dialog
     .getByRole("textbox", { name: settings.search.placeholder })
     .fill(settings.tabs.interface)
-  await dialog.getByRole("button").filter({ hasText: settings.tabs.interface }).click()
+  // Several settings mention the interface; the group of that name comes first.
+  await dialog.getByRole("button").filter({ hasText: settings.tabs.interface }).first().click()
   await expect(dialog.getByRole("tab", { name: settings.tabs.interface })).toHaveAttribute(
     "aria-selected",
     "true",

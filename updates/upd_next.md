@@ -47,6 +47,7 @@
 - The browser graph resolves links much faster in large vaults.
 - The workspace loads with less JavaScript. Settings, plugin browsing, and the log viewer load when opened.
 - Settings opens inside the main window instead of a separate one. Drag it by its top bar, resize it from the edges, maximize it; it remembers its size and position. The search field sits in the top bar, and on macOS Settings stays clear of the window buttons.
+- Settings search finds every setting by its name or its description, forgives a mistyped letter in longer words, and lists name matches first.
 
 ### For developers
 
