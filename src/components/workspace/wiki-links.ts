@@ -58,6 +58,18 @@ function collectFileItems(items: TreeItem[]): TreeItem[] {
   return files
 }
 
+function wikiLinkKeys(item: TreeItem, normalizedVault: string): [string, string] {
+  const id = (item.path ?? item.id).replace(/\\/g, "/")
+  const relativePath =
+    normalizedVault && id.startsWith(normalizedVault + "/")
+      ? id.slice(normalizedVault.length + 1)
+      : (id.split("/").pop() ?? id)
+  return [
+    normalizeLookup(item.name.replace(/\.md$/i, "")),
+    normalizeLookup(relativePath.replace(/\.md$/i, "")),
+  ]
+}
+
 export function findWikiLinkItem(
   items: TreeItem[],
   target: string,
@@ -70,18 +82,7 @@ export function findWikiLinkItem(
   function walk(list: TreeItem[]): TreeItem | null {
     for (const item of list) {
       if (item.type === "file") {
-        const id = (item.path ?? item.id).replace(/\\/g, "/")
-        const relativePath =
-          normalizedVault && id.startsWith(normalizedVault + "/")
-            ? id.slice(normalizedVault.length + 1)
-            : (id.split("/").pop() ?? id)
-        const pathWithoutExt = relativePath.replace(/\.md$/i, "")
-        if (
-          normalizeLookup(item.name.replace(/\.md$/i, "")) === normalizedTarget ||
-          normalizeLookup(pathWithoutExt) === normalizedTarget
-        ) {
-          return item
-        }
+        if (wikiLinkKeys(item, normalizedVault).includes(normalizedTarget)) return item
       }
       if (item.children) {
         const found = walk(item.children)
@@ -102,13 +103,21 @@ export function buildLinkGraph(
   const files = collectFileItems(items)
   const nodes = new Map<string, LinkGraphNode>()
   const edges: LinkGraphEdge[] = []
+  const targets = new Map<string, TreeItem>()
+  const normalizedVault = vault?.replace(/\\/g, "/") ?? ""
 
-  for (const file of files) nodes.set(file.id, { id: file.id, label: file.name })
+  for (const file of files) {
+    nodes.set(file.id, { id: file.id, label: file.name })
+    // The first file in depth-first order wins, whether by name or by path.
+    for (const key of wikiLinkKeys(file, normalizedVault)) {
+      if (key && !targets.has(key)) targets.set(key, file)
+    }
+  }
 
   for (const file of files) {
     const content = contents[file.id] ?? ""
     for (const link of extractWikiLinks(content)) {
-      const targetItem = findWikiLinkItem(items, link.target, vault)
+      const targetItem = targets.get(normalizeLookup(normalizeWikiLinkTarget(link.target)))
       const targetId = targetItem?.id ?? `missing:${normalizeLookup(link.target)}`
       if (!nodes.has(targetId)) {
         nodes.set(targetId, { id: targetId, label: link.target, unresolved: true })

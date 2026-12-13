@@ -107,6 +107,34 @@ describe("findWikiLinkItem", () => {
 })
 
 describe("buildLinkGraph", () => {
+  it("uses the first file in tree order across name and path matches, indexing each file once", () => {
+    let pathReads = 0
+    const first = {
+      ...file("first", "Café"),
+      get path() {
+        pathReads += 1
+        return "C:\\Vault\\Shared\\Café.md"
+      },
+    }
+    const items: TreeItem[] = [
+      { id: "folder", path: "C:\\Vault\\Shared", name: "Café", type: "folder", children: [first] },
+      file("duplicate", "Café", "C:\\Vault\\Later\\Café.md"),
+      file("path-label", "Shared/Café"),
+    ]
+    const graph = buildLinkGraph(
+      items,
+      { duplicate: "[[CAFÉ]] [[Shared\\Café.md|path]] [[Later/Café]] [[Café#Heading]]" },
+      "C:\\Vault",
+    )
+    expect(graph.edges.map(({ target }) => target)).toEqual([
+      "first",
+      "first",
+      "duplicate",
+      "first",
+    ])
+    expect(pathReads).toBe(1)
+  })
+
   it("resolves edges to existing notes and marks missing targets unresolved", () => {
     const items: TreeItem[] = [file("a", "Alpha"), file("b", "Beta")]
     const graph = buildLinkGraph(items, { a: "links to [[Beta]] and [[Ghost]]", b: "" }, null)
