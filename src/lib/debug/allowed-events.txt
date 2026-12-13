@@ -241,7 +241,9 @@ property.delete
 property.migration_failed
 property.mutation_failed
 property.notice_action_failed
+property.old_version_acknowledge_failed
 property.old_version_check_failed
+property.old_version_check_on_open_failed
 property.reorder
 property.reread_failed
 property.take_file_value_failed

@@ -393,7 +393,7 @@ pub fn acknowledge_old_version_edits(
     match check_old_version_edits(conn, vault) {
         Ok(report) => Ok(report),
         Err(error) => {
-            tracing::warn!(event = "old_version_acknowledge_check_failed", %error);
+            tracing::warn!(event = "property.old_version_acknowledge_failed", %error);
             let bytes = fs::read(old_file_path(vault)).map_err(|error| error.to_string())?;
             remember_old_file(vault, &bytes)?;
             Ok(LegacyReport::default())
