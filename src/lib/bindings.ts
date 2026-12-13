@@ -145,6 +145,11 @@ export const commands = {
 	deleteNoteProperty: (noteId: string, name: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_note_property", { noteId, name }, options)),
 	rollbackPropertiesMigration: (migrationId: string, options?: InvokeOptions) => typedError<RollbackView, string>(__TAURI_INVOKE("rollback_properties_migration", { migrationId }, options)),
 	checkOldVersionPropertyEdits: (options?: InvokeOptions) => typedError<OldVersionReport, string>(__TAURI_INVOKE("check_old_version_property_edits", undefined, options)),
+	/**
+	 *  «Понятно» on the card about an old version: the same check, and when it cannot run the
+	 *  current `properties.json` is remembered anyway. Conflicts are returned, never hidden.
+	 */
+	acknowledgeOldVersionProperties: (options?: InvokeOptions) => typedError<OldVersionReport, string>(__TAURI_INVOKE("acknowledge_old_version_properties", undefined, options)),
 	resolveOldVersionPropertyConflict: (noteId: string, keepHere: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("resolve_old_version_property_conflict", { noteId, keepHere }, options)),
 	inspectProperties: (options?: InvokeOptions) => typedError<PropertyInspection, string>(__TAURI_INVOKE("inspect_properties", undefined, options)),
 	listPropertyRebindOffers: (options?: InvokeOptions) => typedError<RebindOfferView[], string>(__TAURI_INVOKE("list_property_rebind_offers", undefined, options)),

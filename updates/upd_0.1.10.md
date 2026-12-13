@@ -60,6 +60,7 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Glass:** dark glass on macOS follows the theme and keeps the desktop's tint instead of turning grey over a bright background; submenus open on hover again, and floating cards no longer show the content through.
 - **Emoji picker:** no extra dark panel, a visible scrollbar and search fields like everywhere else.
 - **Settings backups** of a damaged settings file go to the right vault.
+- **Properties:** the "old version of Amby" card disappears once the check is done and has a "Got it" button, so it no longer stays in a note forever.
 
 ## Security
 

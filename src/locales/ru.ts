@@ -2516,6 +2516,8 @@ export const ru = {
       oldConflict: "Свойства изменены и здесь, и в старой версии Amby.",
       keepHere: "Оставить здешнее",
       takeOld: "Взять из старой версии",
+      oldVersionGotIt: "Понятно",
+      oldVersionChoices: "Нужен выбор у заметок: {{count}}",
     },
     stripLabel: "Уведомления заметки: {{count}}",
     stripExpand: "Показать уведомления",

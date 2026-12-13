@@ -2538,6 +2538,8 @@ export const uk = {
       oldConflict: "Властивості змінено і тут, і в старій версії Amby.",
       keepHere: "Залишити ці",
       takeOld: "Взяти зі старої",
+      oldVersionGotIt: "Зрозуміло",
+      oldVersionChoices: "Потрібен вибір у нотатках: {{count}}",
     },
     stripLabel: "Сповіщення нотатки: {{count}}",
     stripExpand: "Показати сповіщення",

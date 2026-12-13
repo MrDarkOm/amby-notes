@@ -2573,6 +2573,8 @@ export const fr = {
         "Les propriétés ont été modifiées à la fois ici et dans une ancienne version d’Amby.",
       keepHere: "Garder celle-ci",
       takeOld: "Prendre celle de l’ancienne",
+      oldVersionGotIt: "Compris",
+      oldVersionChoices: "Un choix est nécessaire pour des notes : {{count}}",
     },
     stripLabel: "Notifications de la note : {{count}}",
     stripExpand: "Afficher les notifications",

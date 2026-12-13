@@ -2557,6 +2557,8 @@ export const es = {
       oldConflict: "Las propiedades se cambiaron tanto aquí como en un Amby antiguo.",
       keepHere: "Conservar esta",
       takeOld: "Tomar la antigua",
+      oldVersionGotIt: "Entendido",
+      oldVersionChoices: "Hace falta elegir en notas: {{count}}",
     },
     stripLabel: "Avisos de la nota: {{count}}",
     stripExpand: "Mostrar avisos",

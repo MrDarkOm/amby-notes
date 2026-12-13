@@ -224,6 +224,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::properties::delete_note_property,
             commands::properties::rollback_properties_migration,
             commands::properties::check_old_version_property_edits,
+            commands::properties::acknowledge_old_version_properties,
             commands::properties::resolve_old_version_property_conflict,
             commands::properties::inspect_properties,
             commands::properties::list_property_rebind_offers,

@@ -2471,6 +2471,8 @@ export const ko = {
       oldConflict: "속성이 여기와 이전 Amby에서 모두 변경되었습니다.",
       keepHere: "이쪽 유지",
       takeOld: "이전 쪽 사용",
+      oldVersionGotIt: "확인",
+      oldVersionChoices: "선택이 필요한 노트: {{count}}",
     },
     stripLabel: "노트 알림: {{count}}개",
     stripExpand: "알림 표시",

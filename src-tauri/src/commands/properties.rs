@@ -636,6 +636,24 @@ pub fn check_old_version_property_edits(
     })
 }
 
+/// «Понятно» on the card about an old version: the same check, and when it cannot run the
+/// current `properties.json` is remembered anyway. Conflicts are returned, never hidden.
+#[tauri::command]
+#[specta::specta]
+pub fn acknowledge_old_version_properties(
+    app: tauri::AppHandle,
+    db: State<'_, VaultContext>,
+) -> Result<OldVersionReport, String> {
+    let report = with_notified_property_mutation!(db, app, |conn| {
+        legacy::acknowledge_old_version_edits(conn, &conn.root)
+    })?;
+    Ok(OldVersionReport {
+        hint_text: report.hint_text(),
+        transferred: report.transferred,
+        conflicts: report.conflicts.into_iter().map(|c| c.note_id).collect(),
+    })
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn resolve_old_version_property_conflict(

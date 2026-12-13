@@ -2496,6 +2496,8 @@ export const tr = {
       oldConflict: "Özellikler hem burada hem eski bir Amby'de değiştirildi.",
       keepHere: "Bunu koru",
       takeOld: "Eskisinkini al",
+      oldVersionGotIt: "Anladım",
+      oldVersionChoices: "Seçim gereken not sayısı: {{count}}",
     },
     stripLabel: "Not bildirimleri: {{count}}",
     stripExpand: "Bildirimleri göster",
