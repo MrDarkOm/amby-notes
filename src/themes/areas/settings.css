@@ -277,10 +277,3 @@
 .amby-plugin-readme :is(.pl-en, .pl-c1, .pl-v, .pl-e) {
   color: var(--color-warning);
 }
-
-/* Maximize and restore glide between the two frames; a drag or resize follows the pointer directly. */
-.settings-window-frame[data-animating] {
-  transition-property: left, top, width, height;
-  transition-duration: var(--duration-slow);
-  transition-timing-function: var(--ease-emphasized);
-}

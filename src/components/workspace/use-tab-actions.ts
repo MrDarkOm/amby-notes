@@ -198,7 +198,7 @@ export function useTabActions({
       reopened.kind === "document" &&
       !useDocStore.getState().openDocs[reopened.fileId]
     ) {
-      void navigateToFile(reopened.fileId).catch(() => {})
+      void navigateToFile(reopened.fileId)
     }
     onTabUsageChanged?.()
   }

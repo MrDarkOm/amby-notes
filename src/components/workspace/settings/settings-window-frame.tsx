@@ -1,6 +1,8 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Maximize, Minimize, X } from "lucide-react"
+import { animate, type AnimationPlaybackControls } from "motion/react"
+import { motionTransition, motionTransitions } from "@/lib/motion-config"
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { IconButton } from "@/components/ui/icon-button"
 import { useSettingsStore } from "../use-settings-store"
@@ -50,11 +52,17 @@ export function SettingsWindowFrame({
   const gesture = React.useRef<Gesture | null>(null)
   const frame = React.useRef<HTMLDivElement | null>(null)
   const pendingFrame = React.useRef(0)
-  const [animating, setAnimating] = React.useState(false)
+  // Maximize and restore glide from the frame Settings had to the new one (Motion, not CSS).
+  const glideFrom = React.useRef<SettingsRectangle | null>(null)
+  const glide = React.useRef<AnimationPlaybackControls | null>(null)
   const [viewport, setViewport] = React.useState(viewportSize)
   React.useLayoutEffect(() => {
     if (!open) return
-    const resize = () => setViewport(viewportSize())
+    const resize = () => {
+      // The window changed under a glide: the new frame is placed at once instead.
+      glide.current?.stop()
+      setViewport(viewportSize())
+    }
     resize()
     window.addEventListener("resize", resize)
     return () => window.removeEventListener("resize", resize)
@@ -65,12 +73,31 @@ export function SettingsWindowFrame({
     cancelAnimationFrame(pendingFrame.current)
   }, [open])
   React.useEffect(() => () => cancelAnimationFrame(pendingFrame.current), [])
-  React.useEffect(() => {
-    if (!animating) return
-    const done = window.setTimeout(() => setAnimating(false), 400)
-    return () => window.clearTimeout(done)
-  }, [animating])
+  React.useEffect(() => () => glide.current?.stop(), [])
   const rect = clampSettingsWindow(geometry, viewport, geometry.maximized)
+  React.useLayoutEffect(() => {
+    const from = glideFrom.current
+    const element = frame.current
+    glideFrom.current = null
+    if (!from || !element) return
+    glide.current?.stop()
+    // A number tween that writes the frame's box itself: when it ends, the frame's inline style
+    // is plain again, so later renders (a window resize) still place it.
+    const to = rect
+    const at = (progress: number, a: number, b: number) => `${a + (b - a) * progress}px`
+    const place = (progress: number) => {
+      element.style.left = at(progress, from.x, to.x)
+      element.style.top = at(progress, from.y, to.y)
+      element.style.width = at(progress, from.width, to.width)
+      element.style.height = at(progress, from.height, to.height)
+    }
+    place(0)
+    glide.current = animate(0, 1, {
+      ...motionTransition(motionTransitions.slow),
+      onUpdate: place,
+      onComplete: () => place(1),
+    })
+  }, [geometry.maximized]) // eslint-disable-line react-hooks/exhaustive-deps -- runs once per toggle
 
   // A drag or resize moves the frame directly, frame by frame, without rendering Settings again.
   function paint(next: SettingsRectangle) {
@@ -96,7 +123,7 @@ export function SettingsWindowFrame({
     if (event.button !== 0 || !event.isPrimary || (geometry.maximized && !edge)) return
     if (event.target instanceof Element && event.target.closest("button, input")) return
     event.preventDefault()
-    setAnimating(false)
+    glide.current?.stop()
     event.currentTarget.setPointerCapture(event.pointerId)
     gesture.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, rect, edge }
   }
@@ -123,7 +150,8 @@ export function SettingsWindowFrame({
 
   function toggleMaximize() {
     cancel()
-    setAnimating(true)
+    glide.current?.stop()
+    glideFrom.current = rect
     persist({ ...geometry, maximized: !geometry.maximized })
   }
 
@@ -163,7 +191,6 @@ export function SettingsWindowFrame({
         }}
         onLostPointerCapture={cancel}
         onPointerCancel={cancel}
-        data-animating={animating || undefined}
         className="settings-window-frame flex max-w-none flex-col gap-0 overflow-hidden rounded-xl border-line bg-surface p-0 shadow-4 sm:max-w-none"
         style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
       >
