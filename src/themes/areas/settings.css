@@ -98,11 +98,17 @@
   margin-block: 4px;
 }
 
-/* All settings sections share a readable content width, including search and modules. */
+/* Settings sections and search share a readable content width. */
 .settings-section-panel > * {
   width: 100%;
   max-width: 760px;
   margin-inline: auto;
+}
+/* Modules and Plugins are a list beside its details: the list stays on the left edge and the
+   details take the rest of the width. */
+.settings-section-panel > [data-settings-list-detail] {
+  max-width: none;
+  margin-inline: 0;
 }
 
 /* A plugin's README in Settings → Plugins → Browse (rendered by renderPluginReadme). */

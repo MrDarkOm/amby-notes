@@ -707,6 +707,7 @@ export function SettingsDialog({
               <TabsContent
                 value="modules"
                 className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+                data-settings-list-detail=""
               >
                 <ModulesTab
                   activeModules={activeModules}
@@ -719,6 +720,7 @@ export function SettingsDialog({
               <TabsContent
                 value="plugins"
                 className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+                data-settings-list-detail=""
               >
                 <React.Suspense fallback={null}>
                   <PluginsTab

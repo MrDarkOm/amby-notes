@@ -124,7 +124,7 @@ export function ModuleSettingsList({
   const { t } = useTranslation()
   const enabled = new Set(activeModules.map(toShortModuleId))
   return (
-    <div className="grid gap-1">
+    <div className="grid grid-cols-1 gap-1">
       {entries.map((module) => {
         const label = itemLabel ? itemLabel(module) : t(module.labelKey)
         const badge = itemBadge?.(module) ?? null

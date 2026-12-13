@@ -120,3 +120,34 @@ test("a maximized Settings window can be resized from its edges", async ({ page 
   expect(resized.width).toBeCloseTo(maximized.width - 120, 0)
   expect(resized.height).toBeCloseTo(maximized.height - 90, 0)
 })
+
+test("the module and plugin lists stay on the left edge of a wide Settings window", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1500, height: 900 })
+  await seedVault(page, { Draft: "# Settings lists\n" })
+  await page.keyboard.press("ControlOrMeta+,")
+  const dialog = page.getByRole("dialog", { name: settings.window.title })
+  await dialog.getByRole("button", { name: settings.window.maximize }).click()
+  for (const tab of [settings.tabs.modules, settings.tabs.plugins]) {
+    await dialog.getByRole("tab", { name: tab }).click()
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const aside = document.querySelector<HTMLElement>(
+            '[role="dialog"] [data-state="active"] aside',
+          )
+          const panel = aside?.closest(".settings-section-panel")
+          if (!aside || !panel) return null
+          return {
+            offset: Math.round(
+              aside.getBoundingClientRect().left - panel.getBoundingClientRect().left,
+            ),
+            width: Math.round(aside.getBoundingClientRect().width),
+            overflow: aside.scrollWidth > aside.clientWidth,
+          }
+        }),
+      )
+      .toEqual({ offset: 1, width: 220, overflow: false })
+  }
+})
