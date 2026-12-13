@@ -116,7 +116,7 @@ describe("Plugins settings in packaged desktop builds", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
     const store = within(await screen.findByRole("region", { name: "Browse" }))
-    fireEvent.click(store.getByRole("button", { name: "Install" }))
+    fireEvent.click(await store.findByRole("button", { name: "Install" }))
 
     expect(await store.findByRole("button", { name: "Installed" })).toHaveProperty("disabled", true)
     expect(mocks.installCatalogModule).toHaveBeenCalledWith("amby.creative")
@@ -141,7 +141,7 @@ describe("Plugins settings in packaged desktop builds", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Browse" }))
     const store = within(await screen.findByRole("region", { name: "Browse" }))
-    fireEvent.click(store.getByRole("button", { name: "Install" }))
+    fireEvent.click(await store.findByRole("button", { name: "Install" }))
 
     expect(
       await store.findByText(

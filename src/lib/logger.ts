@@ -72,7 +72,7 @@ function getFrontendContext(): { sessionId: string; windowId?: string } {
     nativeWindowLabelResolved = true
     try {
       const label = getCurrentWindow().label
-      if (["main", "settings", "splash"].includes(label)) frontendContext.windowId = label
+      if (["main", "splash"].includes(label)) frontendContext.windowId = label
     } catch {
       // Use the per-window opaque ID if Tauri does not expose a controlled label.
     }

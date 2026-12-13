@@ -124,9 +124,9 @@ fn channels_use_only_fixed_https_sources_and_keep_the_stable_fallback() {
 }
 
 #[test]
-fn only_main_and_settings_windows_can_request_an_installable_update() {
+fn only_the_main_window_can_request_an_installable_update() {
     assert!(is_update_window("main"));
-    assert!(is_update_window("settings"));
+    assert!(!is_update_window("settings"));
     for label in ["note-1", "native-contract", "settings-other", ""] {
         assert!(!is_update_window(label));
     }

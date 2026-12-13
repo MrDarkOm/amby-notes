@@ -126,7 +126,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <SettingsDialog
       open
-      standalone
       vault={null}
       activeModules={[]}
       navigationTarget={{ section: "sync" }}

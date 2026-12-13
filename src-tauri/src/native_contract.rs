@@ -64,6 +64,7 @@ fn run_native_ui(root: std::path::PathBuf) {
         .invoke_handler(crate::specta_builder().invoke_handler())
         .on_menu_event(crate::state::handle_menu_event)
         .setup(move |app| {
+            crate::state::install_settings_requests(app.handle());
             crate::manage_profile_services(app)?;
             crate::cli_structural::start(app.handle());
             #[cfg(target_os = "macos")]

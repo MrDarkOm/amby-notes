@@ -76,9 +76,9 @@ import {
   ownsWorkspacePersistence,
   ownsVaultWatcher,
   planVaultStartup,
+  VAULT_ACTIVATED_EVENT,
   type VaultActivatedPayload,
 } from "./windows/vault-window-lifecycle"
-import { VAULT_ACTIVATED_EVENT } from "./windows/settings-window-vault"
 import { findArchivedCopy, isArchivePath } from "./sync/restore-archived-note"
 import {
   filterLocalTreeWatcherChanges,
@@ -534,8 +534,8 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     return () => document.removeEventListener("visibilitychange", onVisibilityChange)
   }, [])
 
-  // Another window (updates or Start over in the settings window) asks every editing window to
-  // save before the program is replaced or reset (SAVE-04). Updates accept recovery drafts (`safe`),
+  // Updates and Start over from the main window ask every editing window to save (SAVE-04).
+  // Updates accept recovery drafts (`safe`),
   // while Start over requires every edit to reach disk (`flushToDisk`) and re-verifies cleanliness
   // (`isClean`) while Rust holds `mutation_gate`.
   React.useEffect(() => {

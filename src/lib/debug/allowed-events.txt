@@ -221,6 +221,7 @@ notices.journal_unreadable
 notices.journal_write_failed
 notices.restore_failed
 notices.snapshot_lookup_failed
+open_main_settings_failed
 operation.failed
 preset_migration.backup_failed
 preset_migration.blocked
@@ -270,13 +271,11 @@ restored_note_tree_event_failed
 search.notes
 session.document_load_failed
 settings.credential_migration_failed
+settings.open_request_failed
+settings.preferences_broadcast_failed
 settings.save_failed
 settings.start_over_flush_failed
 settings.start_over_relaunch_failed
-settings_window.vault_listen_failed
-settings_window_focus_failed
-settings_window_show_failed
-settings_window_unminimize_failed
 sketch.invalid_serialization
 sketch.load_failed
 sketch.reload_failed

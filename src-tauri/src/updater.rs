@@ -64,7 +64,7 @@ pub(crate) fn endpoints(channel: UpdateChannel) -> Vec<url::Url> {
 }
 
 pub(crate) fn is_update_window(label: &str) -> bool {
-    matches!(label, "main" | "settings")
+    label == crate::state::MAIN_WINDOW_LABEL
 }
 
 fn current_release() -> Result<Version, String> {

@@ -40,7 +40,7 @@ translucent below `<body>`, so every floating layer (dialogs, popovers, menus, s
 the find bar, the overlay sidebar) is glass without per-component rules; `backdrop-filter`, the top-edge
 highlight and the inner ring come from `--glass-filter`, `--glass-edge` and `--glass-ring`. The editor is
 never blurred. Level 1 (native window material, `data-native-glass`) is applied by `use-window-glass.ts`
-to the main and the standalone settings window on macOS and Windows 11 only: the body paints
+to the main window on macOS and Windows 11 only. The body paints
 `--glass-frame-mix` of the frame colour, and inside `#root` the panel, raised and sunken colours are mixed
 down to `--glass-panel-mix`. Linux keeps an opaque window and CSS glass only. Glass is off by default
 everywhere; it is turned on in Settings → Appearance → Glass.

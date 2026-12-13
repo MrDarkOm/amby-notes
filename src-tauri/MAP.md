@@ -19,10 +19,8 @@ commands in `src/commands/` and domain behavior in [amby-core](../crates/amby-co
 write commands (`write_note`, `write_file` in `src-tauri/src/commands/notes.rs`) are `async` and run on
 `spawn_blocking`, never on the main thread; `WriteSequencer` there keeps writes to one note or path in
 IPC arrival order. The main
-window lifecycle (restore/recreate on Dock click or a second launch, closing the
-hidden settings window with it) lives in `src/state.rs`. Its `handle_run_event` is also used by the isolated
-native UI harness in `src/native_contract.rs` so smoke tests exercise the same
-helper-window cleanup and restore path. On Windows both install `webview_accelerators_plugin`
+window lifecycle (restore or recreate on a Dock click, a second launch or a Settings request from a detached note) lives in `src/state.rs`. The isolated
+native UI harness in `src/native_contract.rs` uses the same `handle_run_event` and restore path. On Windows both install `webview_accelerators_plugin`
 (`src/state.rs`) to disable Edge WebView2's built-in browser accelerator keys (`Ctrl+P` print, etc.). On macOS both also install `app_menu`: the default menu with
 Amby's own Quit item (`QUIT_MENU_ID`, Cmd+Q). `request_quit` asks every editing window to close, so
 each saves its edits in its own close handler; the predefined Quit item would end the process without a

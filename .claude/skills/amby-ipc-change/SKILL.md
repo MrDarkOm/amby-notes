@@ -21,7 +21,7 @@ those files, they win.
    reach `bindings.ts` and cannot be called.
 4. **Every window can call every app command.** There is no `src-tauri/permissions/` and no app
    manifest, so the capabilities in `src-tauri/capabilities/` restrict only core and plugin
-   commands. The note and settings windows are not sandboxed for app commands. Each command
+   commands. Detached note windows can also call app commands. Each command
    must therefore validate its own input:
    - vault paths through `paths::guard` (canonical, inside the open vault);
    - external addresses through `parse_web_address` in `commands/external.rs` (http/https only);

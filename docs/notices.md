@@ -154,7 +154,7 @@ The rules on top of it:
   system file or folder picker and keychain requests. It is asked like this: `confirm({ title, description,
 confirmLabel, destructive })` from [confirm.ts](../src/lib/confirm.ts) returns `Promise<boolean>`;
   the dialog is drawn by [ConfirmDialogHost](../src/components/confirm-dialog-host.tsx), which stands in `App` once, so it
-  works in the main window, in the separate settings window, and before a vault is opened. The questions are collected in one place,
+  works from in-app Settings, in detached note windows, and before a vault is opened. The questions are collected in one place,
   [confirmations.ts](../src/lib/confirmations.ts); the texts are in `confirmations.*` of the dictionary.
 - A dialog over another dialog works. Questions go one at a time, in the order asked. `Esc` and a click outside are
   "Cancel" (`confirm()`); `confirmChoice()` distinguishes "closed without an answer" from "no", for a question where "no" does something. If the action is dangerous (`destructive`), the button is highlighted and focus is on "Cancel"; otherwise focus is on the

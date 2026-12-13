@@ -3,9 +3,7 @@ import { getAllWindows, getCurrentWindow } from "@tauri-apps/api/window"
 import { errorType, logger } from "@/lib/logger"
 
 /**
- * Flushing the pending edits of every window at once (SAVE-04). The window that must not lose text
- * is rarely the one that asks: the update or Start over runs in the settings window, while notes
- * live in the main window and in detached note windows.
+ * Flushing the pending edits of the main and detached note windows before an update or Start over (SAVE-04).
  *
  * - `"safe"` mode (updates): accepts edits saved to disk OR persisted in a recovery draft.
  * - `"disk"` mode (Start over): requires every editor in every window to save to disk (a recovery
@@ -17,8 +15,6 @@ const FLUSH_DONE_EVENT = "amby:flush-done"
 const VERIFY_CLEAN_EVENT = "amby:start-over-verify-clean"
 const VERIFY_CLEAN_REPLY_EVENT = "amby:start-over-verify-reply"
 
-/** Windows that never hold edits; the settings window only edits preferences. */
-const NON_EDITING_LABELS = new Set(["settings"])
 const FLUSH_TIMEOUT_MS = 20_000
 
 type FlushMode = "safe" | "disk"
@@ -111,9 +107,7 @@ export async function answerFlushRequests(
 async function flushAll(mode: FlushMode): Promise<boolean> {
   const own = getCurrentWindow().label
   const expected = new Set(
-    (await getAllWindows())
-      .map((window) => window.label)
-      .filter((label) => label !== own && !NON_EDITING_LABELS.has(label)),
+    (await getAllWindows()).map((window) => window.label).filter((label) => label !== own),
   )
   const ownHandler = mode === "disk" ? localDiskFlush : localSafeFlush
   const ownFlush = ownHandler
@@ -121,7 +115,7 @@ async function flushAll(mode: FlushMode): Promise<boolean> {
         // Handler error means edits could not be confirmed saved; return false so caller refuses.
         return false
       })
-    : Promise.resolve(NON_EDITING_LABELS.has(own) || mode === "safe")
+    : Promise.resolve(mode === "safe")
   if (expected.size === 0) return ownFlush
 
   const id = crypto.randomUUID()

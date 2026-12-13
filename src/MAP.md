@@ -3,16 +3,16 @@
 Start here for startup, global providers and shared UI. For feature behavior,
 choose [workspace](components/workspace/MAP.md) instead.
 
-| Owner                                                               | Responsibility                                                    |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| [main.tsx](main.tsx)                                                | React entry, stylesheet and i18n initialization                   |
-| [App.tsx](App.tsx)                                                  | App startup, update gate, welcome wizard gate, workspace mounting |
-| [startup-error-boundary.tsx](components/startup-error-boundary.tsx) | Startup failure UI                                                |
-| [theme-provider.tsx](components/theme-provider.tsx)                 | Theme context                                                     |
-| [Shared UI kit](components/ui/MAP.md)                               | Reusable Radix-style controls, not workspace state                |
-| [workspace map](components/workspace/MAP.md)                        | Documents, navigation, panels, state                              |
-| [services map](lib/MAP.md)                                          | Storage, modules, AI, updater, diagnostics                        |
-| [appearance map](themes/MAP.md)                                     | CSS, themes, icons, localization                                  |
+| Owner                                                               | Responsibility                                                            |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [main.tsx](main.tsx)                                                | React entry, stylesheet and i18n initialization                           |
+| [App.tsx](App.tsx)                                                  | App startup, preferences, update gate, welcome wizard, workspace mounting |
+| [startup-error-boundary.tsx](components/startup-error-boundary.tsx) | Startup failure UI                                                        |
+| [theme-provider.tsx](components/theme-provider.tsx)                 | Theme context                                                             |
+| [Shared UI kit](components/ui/MAP.md)                               | Reusable Radix-style controls, not workspace state                        |
+| [workspace map](components/workspace/MAP.md)                        | Documents, navigation, panels, state                                      |
+| [services map](lib/MAP.md)                                          | Storage, modules, AI, updater, diagnostics                                |
+| [appearance map](themes/MAP.md)                                     | CSS, themes, icons, localization                                          |
 
 After startup gates, [EmojiPickerWarmup](components/workspace/emoji-picker-warmup.tsx)
 uses [the shared lazy loader](lib/emoji/load-picker.ts) at idle to prepare the single retained picker

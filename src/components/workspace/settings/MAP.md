@@ -1,0 +1,6 @@
+# Settings map
+
+- [Settings dialog](../settings-dialog.tsx) loads through the [workspace overlay](../orchestration/workspace-settings-overlay.tsx). The [Plugins tab](settings-plugins.tsx), [plugin browser](settings-plugin-store.tsx) and [log viewer](log-viewer-dialog.tsx) load on demand.
+- [Settings frame](settings-window-frame.tsx) uses the shared modal and the [geometry model](settings-window-geometry.ts). The restore rectangle and maximize state live in global app settings.
+- [Settings navigation](../settings-navigation.ts) defines section and module targets. [The opening hook](../windows/use-open-workspace-settings.ts) accepts requests from the workspace and detached notes.
+- [Settings store](../use-settings-store.ts) hydrates and applies preferences independently of the dialog. [The save-error listener](settings-save-errors.ts) also runs from startup.

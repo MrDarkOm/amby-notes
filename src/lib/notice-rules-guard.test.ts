@@ -85,14 +85,16 @@ describe("no window of the system (docs/notices.md §9, §13)", () => {
   })
 
   it("does not ask the system for permission to show message windows", () => {
-    for (const name of ["default.json", "settings-window.json"]) {
+    for (const name of ["default.json", "note-window.json"]) {
       const capability = readFileSync(join(root, "src-tauri", "capabilities", name), "utf8")
       expect(capability).not.toContain("dialog:allow-message")
       expect(capability).not.toContain("dialog:allow-ask")
       expect(capability).not.toContain("dialog:allow-confirm")
-      // The pickers of a file and a folder are the exception (section 9).
-      expect(capability).toContain("dialog:allow-open")
-      expect(capability).toContain("dialog:allow-save")
+      // The main window owns file and folder pickers (section 9).
+      if (name === "default.json") {
+        expect(capability).toContain("dialog:allow-open")
+        expect(capability).toContain("dialog:allow-save")
+      }
     }
   })
 })
@@ -541,7 +543,6 @@ export const CONSOLE_ERROR_BASELINE: Baseline = {
   "src/components/workspace/graph-tab-view.tsx": 1,
   "src/components/workspace/graph/graph-settings-store.ts": 1,
   "src/components/workspace/orchestration/layer-draft.ts": 1,
-  "src/components/workspace/settings-dialog.tsx": 3,
   "src/components/workspace/settings/settings-modules.tsx": 1,
   "src/components/workspace/use-layers.ts": 11,
   "src/components/workspace/use-presets.ts": 2,

@@ -22,15 +22,18 @@ the rest of the edited file byte-for-byte.
 
 This harness is full React lifecycle evidence, but it does not claim installer,
 code-signing, removable/network-filesystem, or multi-window acceptance.
-The main window uses the production `state::handle_run_event` callback and an
-isolated main-window configuration: closing it destroys the prewarmed settings
-window, and macOS reopen events use the production restore/recreate path. The
-harness does not install the production single-instance plugin.
+The main window uses the production `state::handle_run_event` callback with an
+isolated configuration. macOS reopen events use the production restore and
+recreate path. The harness does not install the production single-instance plugin.
 
-Window smoke: wait for settings to prewarm, close the main window, and verify
-that the test process exits. Reopen the same disposable profile and check a
-local image through the insert menu and clipboard. On Windows, repeat against
-a normal build and verify a second launch after closing and while minimized.
+Window smoke: open Settings from the dock and shortcut. Drag, resize, maximize and
+restore it. Verify the geometry after reopening, the Escape focus return, and
+theme and density changes in the workspace. Try the smallest main window and
+change its size while Settings is open. Close the main window with Settings
+visible and verify that the process exits if there are no detached notes.
+Repeat with a detached note open and request Settings from it with the main
+window minimized and then closed. On Windows, repeat against a normal build
+and verify a second launch after closing and while minimized.
 
 ## Task board
 

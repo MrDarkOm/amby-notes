@@ -71,6 +71,15 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     vi.restoreAllMocks()
   })
 
+  it("persists Settings geometry across unrelated preference saves", async () => {
+    const geometry = { x: 105, y: 52, width: 900, height: 600, maximized: true }
+    await saveSettingsPatch({ settingsWindowGeometry: geometry })
+    await saveSettingsPatch({ prefs: { ...DEFAULT_PREFS, language: "en" } })
+    const saved = await loadSettings()
+    expect(saved.settingsWindowGeometry).toEqual(geometry)
+    expect(saved.prefs.language).toBe("en")
+  })
+
   it("round-trips collapsed tree IDs without requiring an existing session migration", async () => {
     const session = await loadSession("/test/vault")
     expect(session.closedTreeIds ?? []).toEqual([])

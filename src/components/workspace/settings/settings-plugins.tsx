@@ -1,5 +1,15 @@
 import { PluginRoot } from "@/lib/modules/host/plugin-root"
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType } from "react"
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react"
 import { useTranslation } from "react-i18next"
 import {
   ArrowLeft,
@@ -69,8 +79,13 @@ import { NoticeLine } from "../notices/notice-line"
 import { useSettingsStore } from "../use-settings-store"
 import { ModuleMessage, ModuleSettingsLayout, ModuleSettingsList } from "./module-settings-layout"
 import { AddCommunityPluginDialog } from "./settings-community-plugin-dialog"
-import { PluginStoreBrowser, type StoreItem, type StoreItemAction } from "./settings-plugin-store"
+import type { StoreItem, StoreItemAction } from "./settings-plugin-store"
 import { installPluginPackage } from "@/lib/modules/package-manager/install-plugin-package"
+import type { ChangeModuleEnabled } from "../settings-navigation"
+
+const PluginStoreBrowser = lazy(() =>
+  import("./settings-plugin-store").then((module) => ({ default: module.PluginStoreBrowser })),
+)
 
 const PLUGINS = MODULE_REGISTRY.filter((module) => module.plugin)
 
@@ -101,12 +116,6 @@ function communityModuleDef(entry: { id: string; name?: string; description?: st
     manifest: { permissions: [] },
   }
 }
-
-export type ChangeModuleEnabled = (
-  id: string,
-  enabled: boolean,
-  rememberInPreset?: boolean,
-) => void | boolean | Promise<void | boolean>
 
 export function PluginsTab({
   activeModules,
@@ -860,31 +869,33 @@ export function PluginsTab({
   if (storeOpen) {
     return (
       <section aria-label={t("settings.plugins.store")} className="flex min-h-0 flex-1 flex-col">
-        <PluginStoreBrowser
-          header={
-            <header className="mb-2 flex h-8 shrink-0 items-center gap-1.5 px-1">
-              <Button
-                type="button"
-                variant="toolbar"
-                size="icon-sm"
-                disabled={busy}
-                aria-label={t("settings.plugins.storeBack")}
-                data-amby-tooltip={t("settings.plugins.storeBack")}
-                onClick={() => setStoreOpen(false)}
-              >
-                <ArrowLeft className="size-4" />
-              </Button>
-              <h2 className="text-sm font-medium text-fg">{t("settings.plugins.store")}</h2>
-            </header>
-          }
-          items={storeItems}
-          communityEmpty={storeCommunityPlugins.length === 0}
-          submitUrl={PLUGIN_REGISTRY_README_URL}
-          onOpenInstalled={(id) => {
-            setStoreOpen(false)
-            onSelectedChange(id)
-          }}
-        />
+        <Suspense fallback={null}>
+          <PluginStoreBrowser
+            header={
+              <header className="mb-2 flex h-8 shrink-0 items-center gap-1.5 px-1">
+                <Button
+                  type="button"
+                  variant="toolbar"
+                  size="icon-sm"
+                  disabled={busy}
+                  aria-label={t("settings.plugins.storeBack")}
+                  data-amby-tooltip={t("settings.plugins.storeBack")}
+                  onClick={() => setStoreOpen(false)}
+                >
+                  <ArrowLeft className="size-4" />
+                </Button>
+                <h2 className="text-sm font-medium text-fg">{t("settings.plugins.store")}</h2>
+              </header>
+            }
+            items={storeItems}
+            communityEmpty={storeCommunityPlugins.length === 0}
+            submitUrl={PLUGIN_REGISTRY_README_URL}
+            onOpenInstalled={(id) => {
+              setStoreOpen(false)
+              onSelectedChange(id)
+            }}
+          />
+        </Suspense>
         {storeError && <NoticeLine text={storeError} className="border-t border-line px-4 py-2" />}
       </section>
     )

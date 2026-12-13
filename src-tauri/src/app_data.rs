@@ -384,7 +384,7 @@ pub fn delete_vault_meta(
 
 /// A write that names the vault generation it was made for is refused when another vault
 /// (or the same one, reopened) is active now, so a late save cannot land in the wrong `.amby/`.
-/// `None` is for a window that does not know the generation (the settings window); deletion
+/// `None` is for a caller that does not know the vault generation; deletion
 /// never accepts it.
 fn refuse_stale_generation(
     current: impl FnOnce() -> Result<u64, String>,

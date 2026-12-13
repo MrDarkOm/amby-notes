@@ -32,6 +32,12 @@ import { moduleHost } from "@/lib/modules"
 import { compactWindow, isWindowCompact } from "./windows/compact-window"
 import { useWindowGlass } from "./windows/use-window-glass"
 
+import {
+  DEFAULT_SETTINGS_WINDOW_GEOMETRY,
+  normalizeSettingsWindowGeometry,
+  type SettingsWindowGeometry,
+} from "./settings/settings-window-geometry"
+
 interface SettingsStore {
   prefs: AppPreferences
   devChannel: boolean
@@ -39,6 +45,8 @@ interface SettingsStore {
   themes: ThemeDefinition[]
   hydrated: boolean
   lastSaveError: Error | null
+  settingsWindowGeometry: SettingsWindowGeometry
+  setSettingsWindowGeometry: (geometry: SettingsWindowGeometry) => Promise<void>
   hydrate: () => Promise<void>
   /** Shallow-merge a patch into prefs and persist. Nested objects (editor,
    *  startup) must be passed whole by the caller. */
@@ -55,11 +63,12 @@ interface SettingsStore {
 const PREFERENCES_CHANGED_EVENT = "amby:preferences-changed"
 const MAIN_WINDOW_LABEL = "main"
 
+let settingsGeometryWrite = Promise.resolve()
 let windowStateFlusher: (() => Promise<void>) | null = null
 
 /** Flushes the latest native window dimensions before the close lifecycle destroys the window. */
 export async function flushWindowStatePersistence(): Promise<void> {
-  await windowStateFlusher?.()
+  await Promise.all([windowStateFlusher?.(), settingsGeometryWrite])
 }
 
 interface PreferencesChangedPayload {
@@ -74,11 +83,12 @@ function asError(cause: unknown): Error {
 }
 
 function broadcastPreferences(payload: PreferencesChangedPayload): void {
-  if (!isTauri()) return
-  void Promise.allSettled([
-    emitTo<PreferencesChangedPayload>("main", PREFERENCES_CHANGED_EVENT, payload),
-    emitTo<PreferencesChangedPayload>("settings", PREFERENCES_CHANGED_EVENT, payload),
-  ])
+  if (!isTauri() || getCurrentWindow().label === MAIN_WINDOW_LABEL) return
+  void emitTo<PreferencesChangedPayload>("main", PREFERENCES_CHANGED_EVENT, payload).catch(
+    (error) => {
+      logger.warn("settings.preferences_broadcast_failed", { errorType: errorType(error) })
+    },
+  )
 }
 
 export const useSettingsStore = create<SettingsStore>((set, get) => ({
@@ -88,6 +98,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   themes: [],
   hydrated: false,
   lastSaveError: null,
+  settingsWindowGeometry: DEFAULT_SETTINGS_WINDOW_GEOMETRY,
   hydrate: async () => {
     if (get().hydrated) return
     const s = await loadSettings()
@@ -97,11 +108,19 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     moduleHost.setThirdPartyPluginsEnabled(s.prefs.thirdPartyPluginsEnabled)
     set({
       prefs: s.prefs,
+      settingsWindowGeometry: normalizeSettingsWindowGeometry(s.settingsWindowGeometry),
       devChannel: s.devChannel === true,
       experimental: s.experimental,
       themes: s.themeLibrary?.themes ?? [],
       hydrated: true,
     })
+  },
+  setSettingsWindowGeometry: (settingsWindowGeometry) => {
+    set({ settingsWindowGeometry })
+    const write = saveSettingsPatch({ settingsWindowGeometry })
+    // The global settings writer has already reported any failure to the open Settings dialog.
+    settingsGeometryWrite = write.catch(() => {})
+    return write
   },
   setPrefs: async (patch) => {
     // A store that has not read the file yet holds defaults, and writing those back would reset

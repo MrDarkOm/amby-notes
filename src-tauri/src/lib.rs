@@ -481,6 +481,7 @@ pub fn run() {
         .on_webview_event(remember_dropped_paths)
         .setup(|app| {
             cli_open::handle_launch(app.handle(), std::env::args_os().skip(1));
+            state::install_settings_requests(app.handle());
             let debug = logging::global_runtime();
             debug.set_app(app.handle().clone());
             // Merely remember the path; the opt-in writer creates files only

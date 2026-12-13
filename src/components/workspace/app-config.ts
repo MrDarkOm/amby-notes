@@ -1,3 +1,4 @@
+import type { SettingsWindowGeometry } from "./settings/settings-window-geometry"
 //! Domain layer over the tiered storage (`@/lib/storage`): defines what config
 //! lives where and migrates pre-tier `localStorage` data on first read.
 //!
@@ -660,6 +661,8 @@ export function normalizeAppPreferences(
 }
 
 export interface GlobalSettings {
+  /** App-wide restore rectangle for the in-app Settings window. */
+  settingsWindowGeometry?: SettingsWindowGeometry
   /** Manual opt-in beside prefs. Settings saves preserve its original JSON value. */
   readonly devChannel?: true
   schemaVersion: number

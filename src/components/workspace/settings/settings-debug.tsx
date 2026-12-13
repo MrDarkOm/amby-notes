@@ -15,7 +15,7 @@ import {
 import { useSettingsStore } from "../use-settings-store"
 import { type LogLevelPref } from "../app-config"
 import { Row, selectTrigger } from "./settings-common"
-import { LogViewerDialog } from "./log-viewer-dialog"
+import { LazyLogViewerDialog } from "./lazy-log-viewer-dialog"
 import { isTauri, openDebugLogFolder, toggleDebugDevtools } from "@/lib/storage"
 import { DESIGN_REFERENCE_RETURN_KEY } from "@/dev/design-reference-return"
 import { useDebugStore } from "./use-debug-store"
@@ -173,7 +173,7 @@ export function DebugSettings() {
           {actionError ?? status.transportError ?? status.backend?.fileError}
         </div>
       )}
-      <LogViewerDialog open={viewerOpen} onOpenChange={setViewerOpen} />
+      <LazyLogViewerDialog open={viewerOpen} onOpenChange={setViewerOpen} />
     </>
   )
 }

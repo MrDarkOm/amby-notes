@@ -11,19 +11,20 @@ for (const language of ["de", "ru", "fr", "pl"] as const) {
       { language },
     )
     await seedVault(page, { Note: "Text\n" })
-    await page.goto("/?ambyView=settings")
-    await page.getByRole("tab", { name: t.settings.tabs.editor, exact: true }).click()
+    await page.locator('[data-activity-button="settings"]').first().click()
+    const dialog = page.getByRole("dialog", { name: t.settings.window.title })
+    await dialog.getByRole("tab", { name: t.settings.tabs.editor, exact: true }).click()
 
     // The note-pages select shows its whole value, not a truncated one.
-    const value = page.locator('[data-slot="select-value"]').last()
+    const value = dialog.locator('[data-slot="select-value"]').last()
     await expect(value).toHaveText(t.settings.editor.notePagesFlagged)
     const clipped = await value.evaluate((el) => el.scrollWidth - el.clientWidth)
     expect(clipped, "select value is clipped").toBeLessThanOrEqual(0)
-    const trigger = await page.locator('[data-slot="select-trigger"]').last().boundingBox()
+    const trigger = await dialog.locator('[data-slot="select-trigger"]').last().boundingBox()
     expect(trigger!.width).toBeLessThanOrEqual(288)
 
     // No native stepper beside the digits, and the arrow keys still step the value.
-    const input = page.locator('input[type="number"]').first()
+    const input = dialog.locator('input[type="number"]').first()
     expect(await input.evaluate((el) => getComputedStyle(el).appearance)).toBe("textfield")
     const before = Number(await input.inputValue())
     await input.focus()
@@ -39,15 +40,16 @@ test("each settings section opens scrolled to the top", async ({ page }) => {
     localStorage.setItem("amby:g:settings.json", JSON.stringify({ prefs: { language: "en" } })),
   )
   await seedVault(page, { Note: "Text\n" })
-  await page.goto("/?ambyView=settings")
-  const panel = page.locator(".settings-section-panel")
-  await page.getByRole("tab", { name: t.settings.tabs.appearance, exact: true }).click()
+  await page.locator('[data-activity-button="settings"]').first().click()
+  const dialog = page.getByRole("dialog", { name: t.settings.window.title })
+  const panel = dialog.locator(".settings-section-panel")
+  await dialog.getByRole("tab", { name: t.settings.tabs.appearance, exact: true }).click()
   await expect
     .poll(() => panel.evaluate((el) => el.scrollHeight - el.clientHeight))
     .toBeGreaterThan(100)
   await panel.evaluate((el) => el.scrollTo(0, el.scrollHeight))
   expect(await panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(100)
 
-  await page.getByRole("tab", { name: t.settings.tabs.general, exact: true }).click()
+  await dialog.getByRole("tab", { name: t.settings.tabs.general, exact: true }).click()
   await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0)
 })

@@ -1,25 +1,9 @@
 use std::error::Error;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const MAIN_WINDOW_LABEL: &str = "main";
 
-/// Tracks whether the main window was minimized so restoring Amby from the taskbar
-/// or Dock also brings an open settings window back in front of it.
-static MAIN_WAS_MINIMIZED: AtomicBool = AtomicBool::new(false);
-
 pub fn init_logging() {
     crate::logging::init_logging();
-}
-
-/// The settings window (`settings-dialog.tsx`). It is created hidden shortly
-/// after startup and only hides when closed.
-pub const SETTINGS_WINDOW_LABEL: &str = "settings";
-
-/// Windows that serve only the main window and close together with it. A
-/// hidden settings window would otherwise keep the process running with
-/// nothing on screen. Note windows are left alone: they save their own edits.
-pub fn closes_with_main_window(label: &str) -> bool {
-    label == SETTINGS_WINDOW_LABEL
 }
 
 /// The configured main window, used to create it again after it was closed
@@ -32,68 +16,6 @@ pub fn main_window_config(
         .find(|window| window.label == MAIN_WINDOW_LABEL)
 }
 
-/// Whether restoring or focusing the main window should also bring an open
-/// settings window back in front of it.
-pub fn should_raise_settings_on_main_restore(
-    main_was_minimized: bool,
-    main_is_minimized: bool,
-    settings_visible: bool,
-) -> bool {
-    main_was_minimized && !main_is_minimized && settings_visible
-}
-
-/// Brings an already-open (visible) settings window back in front of the main window.
-/// A prewarmed hidden settings window is left untouched.
-pub fn raise_visible_settings_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    use tauri::Manager;
-
-    let Some(settings) = app.get_webview_window(SETTINGS_WINDOW_LABEL) else {
-        return;
-    };
-    if !settings.is_visible().unwrap_or(false) {
-        return;
-    }
-    if settings.is_minimized().unwrap_or(false) {
-        if let Err(error) = settings.unminimize() {
-            tracing::warn!(event = "settings_window_unminimize_failed", error = %error);
-        }
-    }
-    if let Err(error) = settings.show() {
-        tracing::warn!(event = "settings_window_show_failed", error = %error);
-    }
-    if let Err(error) = settings.set_focus() {
-        tracing::warn!(event = "settings_window_focus_failed", error = %error);
-    }
-}
-
-fn sync_settings_on_main_window_event<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-    focused_event: Option<bool>,
-) {
-    use tauri::Manager;
-
-    let Some(main) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
-        return;
-    };
-    let is_minimized = main.is_minimized().unwrap_or(false);
-    if is_minimized {
-        MAIN_WAS_MINIMIZED.store(true, Ordering::SeqCst);
-        return;
-    }
-    let is_focused = focused_event.unwrap_or_else(|| main.is_focused().unwrap_or(false));
-    if !is_focused {
-        return;
-    }
-    let was_minimized = MAIN_WAS_MINIMIZED.swap(false, Ordering::SeqCst);
-    let settings_visible = app
-        .get_webview_window(SETTINGS_WINDOW_LABEL)
-        .and_then(|window| window.is_visible().ok())
-        .unwrap_or(false);
-    if should_raise_settings_on_main_restore(was_minimized, is_minimized, settings_visible) {
-        raise_visible_settings_window(app);
-    }
-}
-
 /// Bring the one application window back to the foreground: restore it when
 /// minimized, show it when hidden and create it again when it was closed. This
 /// is used at initial startup, when the OS forwards another launch request to
@@ -101,9 +23,18 @@ fn sync_settings_on_main_window_event<R: tauri::Runtime>(
 pub fn show_and_focus_main_window<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> Result<(), Box<dyn Error>> {
-    use tauri::Manager;
+    show_main_window(app, None)
+}
 
-    let window = match app.get_webview_window(MAIN_WINDOW_LABEL) {
+fn show_main_window<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    settings_target: Option<&serde_json::Value>,
+) -> Result<(), Box<dyn Error>> {
+    use tauri::{Emitter, Manager};
+
+    let existing = app.get_webview_window(MAIN_WINDOW_LABEL);
+    let already_open = existing.is_some();
+    let window = match existing {
         Some(window) => window,
         None => {
             let config = main_window_config(&app.config().app.windows).ok_or_else(|| {
@@ -113,31 +44,54 @@ pub fn show_and_focus_main_window<R: tauri::Runtime>(
                 )
             })?;
             tracing::info!(event = "main_window_recreated");
-            tauri::WebviewWindowBuilder::from_config(app, config)?.build()?
+            let mut config = config.clone();
+            if let Some(target) = settings_target {
+                let query = url::form_urlencoded::Serializer::new(String::new())
+                    .append_pair("settingsTarget", &target.to_string())
+                    .finish();
+                config.url = tauri::WebviewUrl::App(format!("index.html?{query}").into());
+            }
+            tauri::WebviewWindowBuilder::from_config(app, &config)?.build()?
         }
     };
     if window.is_minimized()? {
         window.unminimize()?;
     }
-    MAIN_WAS_MINIMIZED.store(false, Ordering::SeqCst);
     window.show()?;
     window.set_focus()?;
-    raise_visible_settings_window(app);
+    if already_open {
+        if let Some(target) = settings_target {
+            app.emit_to(
+                tauri::EventTarget::webview_window(MAIN_WINDOW_LABEL),
+                "amby:open-main-settings",
+                target,
+            )?;
+        }
+    }
     Ok(())
 }
 
-/// Close the helper windows of a main window that was just destroyed, so the
-/// process exits when nothing else is open.
-pub fn close_main_window_helpers<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    use tauri::Manager;
+/// A detached note can ask the main window to show the in-app Settings dialog.
+pub fn install_settings_requests<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    use tauri::Listener;
 
-    for (label, window) in app.webview_windows() {
-        if closes_with_main_window(&label) {
-            if let Err(error) = window.destroy() {
-                tracing::warn!(event = "helper_window_close_failed", label = %label, error = %error);
-            }
+    let handle = app.clone();
+    app.listen("amby:request-main-settings", move |event| {
+        if event.payload().len() > 512 {
+            return;
         }
-    }
+        let Ok(target) = serde_json::from_str::<serde_json::Value>(event.payload()) else {
+            return;
+        };
+        let request_handle = handle.clone();
+        if let Err(error) = handle.run_on_main_thread(move || {
+            if let Err(error) = show_main_window(&request_handle, Some(&target)) {
+                tracing::warn!(event = "open_main_settings_failed", error = %error);
+            }
+        }) {
+            tracing::warn!(event = "open_main_settings_failed", error = %error);
+        }
+    });
 }
 
 /// Id of Amby's own Quit item. On macOS it replaces the predefined Quit item: that one sends
@@ -156,11 +110,7 @@ pub enum QuitPlan {
 }
 
 pub fn quit_plan<'a>(labels: impl IntoIterator<Item = &'a str>) -> QuitPlan {
-    let windows: Vec<String> = labels
-        .into_iter()
-        .filter(|label| !closes_with_main_window(label))
-        .map(str::to_owned)
-        .collect();
+    let windows: Vec<String> = labels.into_iter().map(str::to_owned).collect();
     if windows.is_empty() {
         QuitPlan::Exit
     } else {
@@ -275,26 +225,6 @@ pub fn handle_run_event<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, event: 
         tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
             crate::terminate_gate::note_exiting()
         }
-        tauri::RunEvent::WindowEvent {
-            label,
-            event: tauri::WindowEvent::Resized(_),
-            ..
-        } if label == MAIN_WINDOW_LABEL => sync_settings_on_main_window_event(handle, None),
-        tauri::RunEvent::WindowEvent {
-            label,
-            event: tauri::WindowEvent::Focused(focused),
-            ..
-        } if label == MAIN_WINDOW_LABEL => {
-            sync_settings_on_main_window_event(handle, Some(focused))
-        }
-        tauri::RunEvent::WindowEvent {
-            label,
-            event: tauri::WindowEvent::Destroyed,
-            ..
-        } if label == MAIN_WINDOW_LABEL => {
-            MAIN_WAS_MINIMIZED.store(false, Ordering::SeqCst);
-            close_main_window_helpers(handle);
-        }
         _ => {}
     }
 }
@@ -331,16 +261,13 @@ pub fn set_macos_application_icon() {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        closes_with_main_window, main_window_config, quit_plan,
-        should_raise_settings_on_main_restore, QuitPlan, MAIN_WINDOW_LABEL, QUIT_MENU_ID,
-    };
+    use super::{main_window_config, quit_plan, QuitPlan, MAIN_WINDOW_LABEL, QUIT_MENU_ID};
 
     // SAVE-04: Quit (Cmd+Q, the app menu) asks every window to close, so each one saves its edits
     // through its own close handler, instead of terminating the process under them.
     #[test]
     fn quit_asks_every_editing_window_to_close() {
-        let plan = quit_plan(["main", "settings", "note-3f2a"]);
+        let plan = quit_plan(["main", "note-3f2a"]);
         assert_eq!(
             plan,
             QuitPlan::CloseWindows(vec!["main".to_string(), "note-3f2a".to_string()])
@@ -349,7 +276,6 @@ mod tests {
 
     #[test]
     fn quit_with_no_editing_window_exits() {
-        assert_eq!(quit_plan(["settings"]), QuitPlan::Exit);
         assert_eq!(quit_plan(std::iter::empty::<&str>()), QuitPlan::Exit);
     }
 
@@ -373,36 +299,6 @@ mod tests {
 
         assert_ne!(main_window["create"], false);
         assert_eq!(main_window["dataDirectory"], "WebView");
-    }
-
-    #[test]
-    fn the_hidden_settings_window_closes_with_the_main_window() {
-        // A prewarmed, hidden settings window must not keep the process alive
-        // after the main window is closed: the Dock icon would then lead nowhere.
-        assert!(closes_with_main_window("settings"));
-        assert!(!closes_with_main_window(MAIN_WINDOW_LABEL));
-        // Note windows may hold edits still being saved; they close on their own.
-        assert!(!closes_with_main_window("note-3f2a"));
-    }
-
-    #[test]
-    fn the_settings_label_matches_the_frontend() {
-        let source = include_str!("../../src/components/workspace/settings-dialog.tsx");
-        assert!(
-            source.contains(&format!(
-                "const SETTINGS_WINDOW_LABEL = \"{}\"",
-                super::SETTINGS_WINDOW_LABEL
-            )),
-            "settings-dialog.tsx must use the same settings window label"
-        );
-    }
-
-    #[test]
-    fn restoring_minimized_main_window_raises_only_visible_settings() {
-        assert!(should_raise_settings_on_main_restore(true, false, true));
-        assert!(!should_raise_settings_on_main_restore(true, false, false));
-        assert!(!should_raise_settings_on_main_restore(false, false, true));
-        assert!(!should_raise_settings_on_main_restore(true, true, true));
     }
 
     #[test]
