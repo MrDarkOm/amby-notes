@@ -91,6 +91,12 @@ export async function checkOldVersionPropertyEdits(): Promise<OldVersionReport |
   return unwrapCommand<OldVersionReport>(commands.checkOldVersionPropertyEdits())
 }
 
+/** «Понятно» on the old-version card: the same check; the current file is remembered even when the check cannot run. */
+export async function acknowledgeOldVersionProperties(): Promise<OldVersionReport | null> {
+  if (!isTauri()) return null
+  return unwrapCommand<OldVersionReport>(commands.acknowledgeOldVersionProperties())
+}
+
 /** Settles a note changed both here and by an old version: keep the local look or take the old one (З22). */
 export async function resolveOldVersionPropertyConflict(
   noteId: string,

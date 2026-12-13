@@ -2502,6 +2502,8 @@ export const ja = {
       oldConflict: "プロパティが、ここと古い Amby の両方で変更されました。",
       keepHere: "こちらを保持",
       takeOld: "古い方を採用",
+      oldVersionGotIt: "了解",
+      oldVersionChoices: "選択が必要なノート: {{count}}",
     },
     stripLabel: "ノートのお知らせ：{{count}}",
     stripExpand: "お知らせを表示",

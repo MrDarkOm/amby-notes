@@ -2542,6 +2542,8 @@ export const ptBR = {
       oldConflict: "As propriedades foram alteradas aqui e também em um Amby antigo.",
       keepHere: "Manter esta",
       takeOld: "Usar a do antigo",
+      oldVersionGotIt: "Entendi",
+      oldVersionChoices: "É preciso escolher em notas: {{count}}",
     },
     stripLabel: "Avisos da nota: {{count}}",
     stripExpand: "Mostrar avisos",

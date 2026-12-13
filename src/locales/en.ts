@@ -2478,6 +2478,8 @@ export const en = {
       oldConflict: "The properties were changed both here and in an old Amby.",
       keepHere: "Keep this one",
       takeOld: "Take the old one's",
+      oldVersionGotIt: "Got it",
+      oldVersionChoices: "Notes that need a choice: {{count}}",
     },
     stripLabel: "Note notices: {{count}}",
     stripExpand: "Show notices",

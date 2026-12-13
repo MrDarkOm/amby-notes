@@ -2572,6 +2572,8 @@ export const de = {
       oldConflict: "Die Eigenschaften wurden sowohl hier als auch in einem alten Amby geändert.",
       keepHere: "Diese behalten",
       takeOld: "Die alten übernehmen",
+      oldVersionGotIt: "Verstanden",
+      oldVersionChoices: "Eine Auswahl ist nötig bei Notizen: {{count}}",
     },
     stripLabel: "Hinweise zur Notiz: {{count}}",
     stripExpand: "Hinweise anzeigen",

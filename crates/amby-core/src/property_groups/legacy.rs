@@ -382,6 +382,25 @@ pub fn check_old_version_edits(conn: &Connection, vault: &Path) -> Result<Legacy
     Ok(report)
 }
 
+/// «Понятно» on the warning about an old version: runs the check; a conflict is reported and
+/// left for the owner. When the check cannot run (an unreadable old file, a damaged mark) the
+/// current hash is remembered anyway: the check never carries values (З36), so nothing is lost
+/// by the owner's explicit choice. The failure is logged with a code, never shown.
+pub fn acknowledge_old_version_edits(
+    conn: &Connection,
+    vault: &Path,
+) -> Result<LegacyReport, String> {
+    match check_old_version_edits(conn, vault) {
+        Ok(report) => Ok(report),
+        Err(error) => {
+            tracing::warn!(event = "old_version_acknowledge_check_failed", %error);
+            let bytes = fs::read(old_file_path(vault)).map_err(|error| error.to_string())?;
+            remember_old_file(vault, &bytes)?;
+            Ok(LegacyReport::default())
+        }
+    }
+}
+
 /// Settles a conflict of a note by the owner's choice; the mark is refreshed either way.
 pub fn resolve_conflict(
     conn: &Connection,

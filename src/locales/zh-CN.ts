@@ -2380,6 +2380,8 @@ export const zhCN = {
       oldConflict: "属性在此处和旧版 Amby 中都被更改过。",
       keepHere: "保留此处的",
       takeOld: "采用旧版的",
+      oldVersionGotIt: "知道了",
+      oldVersionChoices: "需要选择的笔记：{{count}}",
     },
     stripLabel: "笔记通知：{{count}}",
     stripExpand: "显示通知",

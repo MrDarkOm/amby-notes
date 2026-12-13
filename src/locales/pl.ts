@@ -2549,6 +2549,8 @@ export const pl = {
       oldConflict: "Właściwości zostały zmienione zarówno tutaj, jak i w starej wersji Amby.",
       keepHere: "Zachowaj tę",
       takeOld: "Weź starą",
+      oldVersionGotIt: "Rozumiem",
+      oldVersionChoices: "Potrzebny wybór w notatkach: {{count}}",
     },
     stripLabel: "Powiadomienia notatki: {{count}}",
     stripExpand: "Pokaż powiadomienia",

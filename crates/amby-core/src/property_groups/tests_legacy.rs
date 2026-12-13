@@ -452,3 +452,46 @@ fn nothing_the_properties_module_writes_breaks_the_recovery_of_the_migration_of_
     id_recovery_still_works(&fx);
     assert_eq!(json_files_in_migrations_root(&fx), Vec::<String>::new());
 }
+
+// ----- «Понятно» on the warning about an old version -----
+
+#[test]
+fn acknowledging_with_nothing_in_conflict_clears_the_warning() {
+    let fx = migrated();
+    write_old(
+        &fx,
+        &[(&id(1), vec![old_prop("P1", "Заказчик", "🔥", "Готово")])],
+    );
+    assert!(properties_json_changed(&fx.vault).unwrap());
+    let report = acknowledge_old_version_edits(&fx.conn, &fx.vault).unwrap();
+    assert!(report.conflicts.is_empty());
+    assert!(!properties_json_changed(&fx.vault).unwrap());
+    assert_eq!(sync_screen_warning(&fx.vault).unwrap(), None);
+}
+
+#[test]
+fn acknowledging_with_a_conflict_reports_it_and_keeps_the_warning() {
+    let fx = migrated();
+    set_appearance(&fx.conn, &fx.vault, &id(1), "Заказчик", "⭐", "").unwrap();
+    write_old(
+        &fx,
+        &[(&id(1), vec![old_prop("P1", "Заказчик", "🔥", "Готово")])],
+    );
+    let report = acknowledge_old_version_edits(&fx.conn, &fx.vault).unwrap();
+    assert_eq!(report.conflicts, vec![LegacyConflict { note_id: id(1) }]);
+    assert!(
+        properties_json_changed(&fx.vault).unwrap(),
+        "a conflict is not hidden"
+    );
+}
+
+#[test]
+fn acknowledging_an_unreadable_old_file_remembers_it_anyway() {
+    let fx = migrated();
+    fx.write(".amby/properties.json", "{ not json");
+    assert!(check_old_version_edits(&fx.conn, &fx.vault).is_err());
+    assert!(properties_json_changed(&fx.vault).unwrap());
+    let report = acknowledge_old_version_edits(&fx.conn, &fx.vault).unwrap();
+    assert_eq!(report, LegacyReport::default());
+    assert!(!properties_json_changed(&fx.vault).unwrap());
+}
