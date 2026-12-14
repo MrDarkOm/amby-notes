@@ -1882,6 +1882,10 @@ export const tr = {
     addBookmark: "Yer imlerine ekle",
     closeAll: "Tüm sekmeleri kapat",
     closeTab: "Sekmeyi kapat",
+    missingFolder: {
+      title: "“{{name}}” klasörü bulunamadı",
+      line: "Yeniden adlandırılmış, taşınmış veya silinmiş olabilir.",
+    },
     closeOthers: "Diğer sekmeleri kapat",
     closePane: "Bölmeyi kapat",
     splitRight: "Sağa böl",

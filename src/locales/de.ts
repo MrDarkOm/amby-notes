@@ -1939,6 +1939,10 @@ export const de = {
     addBookmark: "Zu Lesezeichen hinzufügen",
     closeAll: "Alle Tabs schließen",
     closeTab: "Tab schließen",
+    missingFolder: {
+      title: "Ordner „{{name}}“ nicht gefunden",
+      line: "Er wurde möglicherweise umbenannt, verschoben oder gelöscht.",
+    },
     closeOthers: "Andere Tabs schließen",
     closePane: "Bereich schließen",
     splitRight: "Nach rechts teilen",

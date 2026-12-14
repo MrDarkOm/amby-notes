@@ -1869,6 +1869,10 @@ export const ko = {
     addBookmark: "북마크에 추가",
     closeAll: "모든 탭 닫기",
     closeTab: "탭 닫기",
+    missingFolder: {
+      title: "‘{{name}}’ 폴더를 찾을 수 없습니다",
+      line: "이름이 바뀌었거나 이동 또는 삭제되었을 수 있습니다.",
+    },
     closeOthers: "다른 탭 닫기",
     closePane: "창 닫기",
     splitRight: "오른쪽으로 분할",

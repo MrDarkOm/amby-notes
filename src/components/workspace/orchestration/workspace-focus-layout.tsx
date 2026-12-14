@@ -1,3 +1,4 @@
+import { MissingTabTarget } from "../missing-tab-target"
 import type { ActivityButton, PanelId, Side, PanelRenderProps } from "../panel-registry"
 import type { LayoutLeafItem } from "../split-tree"
 import type { ModuleContext } from "../modules"
@@ -50,6 +51,7 @@ interface WorkspaceFocusLayoutProps {
   creativeEnabled: boolean
   renderContributedTab: (targetTab?: Tab | null, paneId?: string) => React.ReactNode
   activeFolder: TreeItem | null
+  activeFolderMissing: boolean
   handleNewFileIn: (
     parentId: string | null,
     inNewTab?: boolean,
@@ -128,6 +130,7 @@ export function WorkspaceFocusLayout({
   creativeEnabled,
   renderContributedTab,
   activeFolder,
+  activeFolderMissing,
   handleNewFileIn,
   handleNewFolderIn,
   handleConvertFolderToNote,
@@ -236,6 +239,8 @@ export function WorkspaceFocusLayout({
           onConvertToNote={handleConvertFolderToNote}
           onIconChange={(icon) => handleSetIcon(activeFolder.id, icon)}
         />
+      ) : activeFolderMissing && activeTab ? (
+        <MissingTabTarget tabKey={activeTab.key} title={activeTab.title} />
       ) : (
         renderCachedTabSurfaces(true)
       )}

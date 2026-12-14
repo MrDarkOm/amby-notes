@@ -1881,6 +1881,10 @@ export const ru = {
     addBookmark: "Добавить в закладки",
     closeAll: "Закрыть все вкладки",
     closeTab: "Закрыть вкладку",
+    missingFolder: {
+      title: "Папка «{{name}}» не найдена",
+      line: "Возможно, её переименовали, перенесли или удалили.",
+    },
     closeOthers: "Закрыть другие вкладки",
     closePane: "Закрыть панель",
     splitRight: "Разделить вправо",

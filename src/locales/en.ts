@@ -1866,6 +1866,10 @@ export const en = {
     addBookmark: "Add to bookmarks",
     closeAll: "Close all tabs",
     closeTab: "Close tab",
+    missingFolder: {
+      title: "Folder “{{name}}” not found",
+      line: "It may have been renamed, moved or deleted.",
+    },
     closeOthers: "Close other tabs",
     closePane: "Close pane",
     splitRight: "Split right",

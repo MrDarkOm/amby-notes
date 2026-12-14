@@ -1912,6 +1912,10 @@ export const ptBR = {
     addBookmark: "Adicionar aos marcadores",
     closeAll: "Fechar todas as abas",
     closeTab: "Fechar aba",
+    missingFolder: {
+      title: "Pasta “{{name}}” não encontrada",
+      line: "Ela pode ter sido renomeada, movida ou excluída.",
+    },
     closeOthers: "Fechar outras abas",
     closePane: "Fechar painel",
     splitRight: "Dividir à direita",

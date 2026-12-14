@@ -1919,6 +1919,10 @@ export const it = {
     addBookmark: "Aggiungi ai segnalibri",
     closeAll: "Chiudi tutte le schede",
     closeTab: "Chiudi scheda",
+    missingFolder: {
+      title: "Cartella «{{name}}» non trovata",
+      line: "Potrebbe essere stata rinominata, spostata o eliminata.",
+    },
     closeOthers: "Chiudi le altre schede",
     closePane: "Chiudi riquadro",
     splitRight: "Dividi a destra",

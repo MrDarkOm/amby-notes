@@ -1792,6 +1792,10 @@ export const zhCN = {
     addBookmark: "添加到书签",
     closeAll: "关闭所有标签页",
     closeTab: "关闭标签页",
+    missingFolder: {
+      title: "找不到文件夹“{{name}}”",
+      line: "它可能已被重命名、移动或删除。",
+    },
     closeOthers: "关闭其他标签页",
     closePane: "关闭窗格",
     splitRight: "向右拆分",

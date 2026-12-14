@@ -1910,6 +1910,10 @@ export const pl = {
     addBookmark: "Dodaj do zakładek",
     closeAll: "Zamknij wszystkie karty",
     closeTab: "Zamknij kartę",
+    missingFolder: {
+      title: "Nie znaleziono folderu „{{name}}”",
+      line: "Mógł zostać przemianowany, przeniesiony lub usunięty.",
+    },
     closeOthers: "Zamknij pozostałe karty",
     closePane: "Zamknij okienko",
     splitRight: "Podziel w prawo",

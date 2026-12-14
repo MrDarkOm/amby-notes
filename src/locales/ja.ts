@@ -1894,6 +1894,10 @@ export const ja = {
     addBookmark: "ブックマークに追加",
     closeAll: "すべてのタブを閉じる",
     closeTab: "タブを閉じる",
+    missingFolder: {
+      title: "フォルダー「{{name}}」が見つかりません",
+      line: "名前が変更されたか、移動または削除された可能性があります。",
+    },
     closeOthers: "ほかのタブを閉じる",
     closePane: "ペインを閉じる",
     splitRight: "右に分割",

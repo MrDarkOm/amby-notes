@@ -1,3 +1,4 @@
+import { MissingTabTarget } from "../missing-tab-target"
 import { findDocumentDatabaseLayer } from "../database/document-database-layer"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import type { DeleteMode } from "../file-actions/use-document-crud"
@@ -351,6 +352,7 @@ export function usePaneRenderers({
   })
   const activeFolder =
     activeTab?.kind === "folder" ? (treeItemById.get(activeTab.fileId) ?? null) : null
+  const activeFolderMissing = activeTab?.kind === "folder" && !activeFolder && treeItemById.size > 0
   const documentTabs = React.useMemo(() => {
     const openDocumentTabs = tabs.filter(
       (tab) =>
@@ -659,10 +661,14 @@ export function usePaneRenderers({
     const leafContributedTab = leafActiveTab
       ? moduleHost.tabKinds.get(leafActiveTab.kind)
       : undefined
+    // A folder tab whose folder is gone once the tree is loaded: say so, not an empty start page.
+    const leafMissingFolder =
+      leafActiveTab?.kind === "folder" && !leafActiveFolder && treeItemById.size > 0
     const leafDocumentsActive =
       leafActiveTab?.kind !== "graph" &&
       leafActiveTab?.kind !== "creative" &&
       !leafContributedTab &&
+      !leafMissingFolder &&
       leafActiveFolder?.type !== "folder"
     const isPaneFocused = leaf.id === activePaneId
     const leafCanGoBack = (leafActiveTab?.historyIndex ?? 0) > 0
@@ -817,6 +823,8 @@ export function usePaneRenderers({
               onConvertToNote={handleConvertFolderToNote}
               onIconChange={(icon) => handleSetIcon(leafActiveFolder.id, icon)}
             />
+          ) : leafMissingFolder && leafActiveTab ? (
+            <MissingTabTarget tabKey={leafActiveTab.key} title={leafActiveTab.title} />
           ) : null}
           <div
             aria-hidden={!leafDocumentsActive}
@@ -832,5 +840,11 @@ export function usePaneRenderers({
       </div>
     )
   }
-  return { renderContributedTab, activeFolder, renderCachedTabSurfaces, renderPaneLeaf }
+  return {
+    renderContributedTab,
+    activeFolder,
+    activeFolderMissing,
+    renderCachedTabSurfaces,
+    renderPaneLeaf,
+  }
 }

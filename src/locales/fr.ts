@@ -1934,6 +1934,10 @@ export const fr = {
     addBookmark: "Ajouter aux signets",
     closeAll: "Fermer tous les onglets",
     closeTab: "Fermer l’onglet",
+    missingFolder: {
+      title: "Dossier « {{name}} » introuvable",
+      line: "Il a peut-être été renommé, déplacé ou supprimé.",
+    },
     closeOthers: "Fermer les autres onglets",
     closePane: "Fermer le volet",
     splitRight: "Diviser à droite",
