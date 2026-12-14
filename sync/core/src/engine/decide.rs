@@ -488,9 +488,15 @@ impl<'a> Decider<'a> {
                 // З64а: two groups of note properties made apart (both vaults migrated before they
                 // met) are merged by notes against an empty base; the copy is the fallback and
                 // keeps that base, so the conflicting notes can be chosen one by one (З17).
-                let merge = kind_of_path(&target).is_some();
+                let is_group = kind_of_path(&target).is_some();
+                let keyed = super::icons_favorites::Kind::from_path(&target).is_some();
+                let merge = is_group || keyed;
                 if merge {
-                    copy.base = Some(EMPTY_GROUP.to_vec());
+                    copy.base = Some(if is_group {
+                        EMPTY_GROUP.to_vec()
+                    } else {
+                        Vec::new()
+                    });
                 }
                 self.overwrite(&target);
                 let rec = srv.record(0);
@@ -950,7 +956,11 @@ impl<'a> Decider<'a> {
     /// Where the server version of a group of note properties would go if it could not be read
     /// while the local one can (З33); `None` for any other file.
     fn group_guard(&mut self, srv: &Srv) -> Option<CopyPlan> {
-        kind_of_path(&srv.path)?;
+        if kind_of_path(&srv.path).is_none()
+            && super::icons_favorites::Kind::from_path(&srv.path).is_none()
+        {
+            return None;
+        }
         self.copy_for(
             &srv.item,
             &self.dest(srv),

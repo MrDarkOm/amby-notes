@@ -29,6 +29,7 @@ mod decide;
 mod feed;
 mod flow;
 pub mod history;
+pub mod icons_favorites;
 pub mod merge;
 pub mod model;
 pub mod names;

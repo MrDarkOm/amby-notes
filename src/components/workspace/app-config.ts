@@ -7,7 +7,7 @@ import type { SettingsWindowGeometry } from "./settings/settings-window-geometry
 //!     settings.json    — panelScope, default theme, global layout
 //!   Per-vault ({vault}/.amby/)
 //!     workspace.json   — workspace theme, custom presets, workspace layout
-//!     session.json     — open tabs/favorites/view-modes/content-widths/database labels/locked/icons
+//!     session.json     — open tabs/view-modes/content-widths/database labels/locked
 
 import {
   globalFileMissing,
@@ -15,8 +15,8 @@ import {
   compareWriteGlobalRaw,
   loadGlobalJSON,
   loadVaultJSON,
+  writeVaultSession,
   saveGlobalJSON,
-  saveVaultJSON,
   settingsRepository,
   vaultFileMissing,
 } from "@/lib/storage"
@@ -1169,7 +1169,6 @@ export interface SessionFile {
   schemaVersion: number
   tabs: { fileId: string; title: string }[]
   activeFileId: string
-  favorites: string[]
   viewModes: Record<string, string>
   /** Per-page primary layer chosen by the user. */
   primaryLayers?: Record<string, string>
@@ -1179,7 +1178,6 @@ export interface SessionFile {
   databaseTitleLabels?: Record<string, string>
   nestedNotesPlacements: Record<string, string>
   locked: string[]
-  icons: Record<string, string>
   /** Optional for sessions saved before tree expansion was persisted. */
   closedTreeIds?: string[]
 }
@@ -1187,8 +1185,7 @@ export interface SessionFile {
 export async function loadSession(vaultPath: string): Promise<SessionFile> {
   const generation = writeGeneration()
   if (await vaultFileMissing(SESSION_FILE)) {
-    // Migrate pre-tier localStorage: per-vault keys (suffixed by the vault path)
-    // plus the formerly-global icons map.
+    // Migrate the remaining device-local preferences from pre-tier localStorage.
     const t = parseLS<{ entries?: { fileId: string; title: string }[]; activeFileId?: string }>(
       `amby:tabs:${vaultPath}`,
       (v): v is { entries?: { fileId: string; title: string }[]; activeFileId?: string } =>
@@ -1198,25 +1195,21 @@ export async function loadSession(vaultPath: string): Promise<SessionFile> {
       schemaVersion: SESSION_SCHEMA_VERSION,
       tabs: Array.isArray(t?.entries) ? t!.entries : [],
       activeFileId: typeof t?.activeFileId === "string" ? t!.activeFileId : "",
-      favorites: parseLS<string[]>(`amby:favorites:${vaultPath}`, Array.isArray) ?? [],
       viewModes: parseLS<Record<string, string>>(`amby:view-modes:${vaultPath}`, isRecord) ?? {},
       primaryLayers: {},
       contentWidths: {},
       databaseTitleLabels: {},
       nestedNotesPlacements: {},
       locked: parseLS<string[]>(`amby:locked:${vaultPath}`, Array.isArray) ?? [],
-      icons: parseLS<Record<string, string>>("amby:icons", isRecord) ?? {},
     }
     const hasAny =
       session.tabs.length ||
-      session.favorites.length ||
       session.locked.length ||
       Object.keys(session.viewModes).length ||
       Object.keys(session.contentWidths ?? {}).length ||
       Object.keys(session.databaseTitleLabels ?? {}).length ||
-      Object.keys(session.nestedNotesPlacements).length ||
-      Object.keys(session.icons).length
-    if (hasAny) await saveVaultJSON(SESSION_FILE, session, generation)
+      Object.keys(session.nestedNotesPlacements).length
+    if (hasAny) await writeVaultSession(JSON.stringify(session, null, 2), generation)
     return session
   }
   const d = await loadVaultJSON<Partial<SessionFile>>(SESSION_FILE, {}, generation)
@@ -1224,37 +1217,26 @@ export async function loadSession(vaultPath: string): Promise<SessionFile> {
     schemaVersion: typeof d.schemaVersion === "number" ? d.schemaVersion : SESSION_SCHEMA_VERSION,
     tabs: Array.isArray(d.tabs) ? d.tabs : [],
     activeFileId: typeof d.activeFileId === "string" ? d.activeFileId : "",
-    favorites: Array.isArray(d.favorites) ? d.favorites : [],
     viewModes: isRecord(d.viewModes) ? d.viewModes : {},
     primaryLayers: isRecord(d.primaryLayers) ? d.primaryLayers : {},
     contentWidths: isRecord(d.contentWidths) ? d.contentWidths : {},
     databaseTitleLabels: isRecord(d.databaseTitleLabels) ? d.databaseTitleLabels : {},
     nestedNotesPlacements: isRecord(d.nestedNotesPlacements) ? d.nestedNotesPlacements : {},
     locked: Array.isArray(d.locked) ? d.locked : [],
-    icons: isRecord(d.icons) ? d.icons : {},
     closedTreeIds: Array.isArray(d.closedTreeIds)
       ? d.closedTreeIds.filter((id): id is string => typeof id === "string")
       : [],
   }
 }
 
-export function saveSession(session: SessionFile): Promise<void> {
+export function saveSession(
+  session: SessionFile & { icons?: unknown; favorites?: unknown },
+): Promise<void> {
   const generation = writeGeneration()
-  const write = async () => {
-    const persisted = await loadVaultJSON<Partial<SessionFile>>(SESSION_FILE, {}, generation)
-    const persistedIcons = isRecord(persisted.icons) ? persisted.icons : {}
-    await saveVaultJSON(
-      SESSION_FILE,
-      {
-        ...session,
-        schemaVersion: SESSION_SCHEMA_VERSION,
-        // Icon choices are durable workspace metadata. A transient empty store
-        // during development HMR must not erase every file emoji.
-        icons: { ...persistedIcons, ...session.icons },
-      },
-      generation,
-    )
-  }
+  const data = { ...session, schemaVersion: SESSION_SCHEMA_VERSION }
+  delete data.icons
+  delete data.favorites
+  const write = () => writeVaultSession(JSON.stringify(data, null, 2), generation)
   const next = sessionWriteChain.then(write, write)
   sessionWriteChain = next.catch((err) => {
     emitSettingsSaveError(SESSION_FILE, err)

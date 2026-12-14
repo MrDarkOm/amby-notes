@@ -41,6 +41,6 @@ export function parseIconValue(value?: string) {
 
 export function isRichIconValue(value?: string) {
   return Boolean(
-    value && (/^data:image\/(?:png|jpeg|webp);base64,/u.test(value) || parseIconValue(value)),
+    value && (/^data:image\/(?:png|jpeg|webp|gif);base64,/u.test(value) || parseIconValue(value)),
   )
 }

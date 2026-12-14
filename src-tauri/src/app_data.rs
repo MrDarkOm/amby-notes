@@ -121,7 +121,7 @@ const APP_DATA_FILES: &[&str] = &[
 ];
 
 /// Names the renderer may use inside `.amby/` (`app-config.ts`, `graph-layout-store.ts`,
-/// `preset-migration.ts`).
+/// `preset-migration.ts`). Synchronized icons and favorites have dedicated Rust commands.
 const VAULT_META_FILES: &[&str] = &[
     "workspace.json",
     "session.json",

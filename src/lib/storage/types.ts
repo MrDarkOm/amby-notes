@@ -369,3 +369,8 @@ export interface CredentialInfo {
 }
 
 export type { TrashPreview } from "../bindings"
+
+export interface IconsFavorites {
+  icons: Record<string, string>
+  favorites: string[]
+}

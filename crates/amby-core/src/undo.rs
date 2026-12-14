@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
-use crate::bundle::{path_string, rollback_move_item, rollback_rename_item};
+use crate::bundle::{path_string, rollback_move_with_metadata, rollback_rename_with_metadata};
 use crate::model::{FsMutationResult, PathChange, RewrittenNote, UndoRecord};
 use crate::storage_error::{StorageError, StorageErrorCode};
 
@@ -263,11 +263,12 @@ pub fn reverse_paths(vault: &Path, record: &UndoRecord) -> Result<FsMutationResu
             primary_path,
             path_changes,
             extra_renames,
+            moved_metadata,
             ..
         } => {
             let original = Path::new(original_path);
             let done = result_with(Some(primary_path.clone()), path_changes.clone());
-            rollback_rename_item(vault, original, &done)?;
+            rollback_rename_with_metadata(vault, original, &done, Some(moved_metadata))?;
             // A database folder's own description was renamed with the folder: it is now inside the
             // folder at its old place, under the new name.
             let old_dir = original;
@@ -295,10 +296,17 @@ pub fn reverse_paths(vault: &Path, record: &UndoRecord) -> Result<FsMutationResu
             target_path,
             primary_path,
             path_changes,
+            moved_metadata,
             ..
         } => {
             let done = result_with(Some(primary_path.clone()), path_changes.clone());
-            rollback_move_item(vault, Path::new(source_path), Path::new(target_path), &done)?;
+            rollback_move_with_metadata(
+                vault,
+                Path::new(source_path),
+                Path::new(target_path),
+                &done,
+                Some(moved_metadata),
+            )?;
             Ok(result_with(
                 Some(source_path.clone()),
                 inverse_changes(path_changes),

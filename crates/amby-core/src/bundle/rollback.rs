@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::Path;
 
+use crate::icons_favorites::{FolderRemap, MovedFolderMetadata};
 use crate::model::FsMutationResult;
 
 use super::path_ops::{file_name, file_stem, rename_path_case_safe};
@@ -10,6 +11,15 @@ pub fn rollback_rename_item(
     vault: &Path,
     original_path: &Path,
     result: &FsMutationResult,
+) -> Result<(), String> {
+    rollback_rename_with_metadata(vault, original_path, result, None)
+}
+
+pub fn rollback_rename_with_metadata(
+    vault: &Path,
+    original_path: &Path,
+    result: &FsMutationResult,
+    moved: Option<&MovedFolderMetadata>,
 ) -> Result<(), String> {
     let current = result
         .primary_path
@@ -22,18 +32,24 @@ pub fn rollback_rename_item(
         let new_dir = current
             .parent()
             .ok_or("Renamed bundle note has no parent")?;
-        for change in &result.path_changes {
-            let previous = Path::new(&change.old_path);
-            let renamed = Path::new(&change.new_path);
-            if previous.parent() == Some(old_dir) && renamed.parent() == Some(new_dir) {
-                let old_name = previous.file_name().ok_or("Bundle file has no name")?;
-                let new_name = renamed.file_name().ok_or("Bundle file has no name")?;
-                if old_name != new_name {
-                    rename_path_case_safe(renamed, &new_dir.join(old_name))?;
+        let metadata = FolderRemap::prepare_selected(vault, new_dir, old_dir, moved)?;
+        metadata.reverse_with(vault, || {
+            for change in &result.path_changes {
+                let previous = Path::new(&change.old_path);
+                let renamed = Path::new(&change.new_path);
+                if previous.parent() == Some(old_dir) && renamed.parent() == Some(new_dir) {
+                    let old_name = previous.file_name().ok_or("Bundle file has no name")?;
+                    let new_name = renamed.file_name().ok_or("Bundle file has no name")?;
+                    if old_name != new_name {
+                        rename_path_case_safe(renamed, &new_dir.join(old_name))?;
+                    }
                 }
             }
-        }
-        rename_path_case_safe(new_dir, old_dir)
+            rename_path_case_safe(new_dir, old_dir)
+        })
+    } else if current.is_dir() {
+        let metadata = FolderRemap::prepare_selected(vault, current, original_path, moved)?;
+        metadata.reverse_with(vault, || rename_path_case_safe(current, original_path))
     } else {
         rename_path_case_safe(current, original_path)
     }
@@ -63,6 +79,16 @@ pub fn rollback_move_item(
     original_target: &Path,
     result: &FsMutationResult,
 ) -> Result<(), String> {
+    rollback_move_with_metadata(vault, original_source, original_target, result, None)
+}
+
+pub fn rollback_move_with_metadata(
+    vault: &Path,
+    original_source: &Path,
+    original_target: &Path,
+    result: &FsMutationResult,
+    moved: Option<&MovedFolderMetadata>,
+) -> Result<(), String> {
     let source_root = if is_bundle_main_path_in(vault, original_source) {
         original_source
             .parent()
@@ -90,8 +116,16 @@ pub fn rollback_move_item(
         original_target.to_path_buf()
     };
     let moved_root = target_dir.join(file_name(&source_root)?);
-    crate::atomic_fs::rename_no_replace(&moved_root, &source_root)
-        .map_err(|error| error.to_string())?;
+    let move_back = || {
+        crate::atomic_fs::rename_no_replace(&moved_root, &source_root)
+            .map_err(|error| error.to_string())
+    };
+    if moved_root.is_dir() {
+        let metadata = FolderRemap::prepare_selected(vault, &moved_root, &source_root, moved)?;
+        metadata.reverse_with(vault, move_back)?;
+    } else {
+        move_back()?;
+    }
 
     // A standalone target was temporarily made into a bundle for the move.
     if converted_target.is_some() {

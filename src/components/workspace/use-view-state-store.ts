@@ -1,5 +1,8 @@
 import { create } from "zustand"
-import { logger } from "@/lib/logger"
+import { errorType, logger } from "@/lib/logger"
+import { isTauri, loadIconsFavorites, setVaultFavorite, setVaultIcon } from "@/lib/storage"
+import { useAppNoticesStore } from "./notices/use-app-notices-store"
+import { useVaultStore } from "./use-vault-store"
 import type { DocumentViewMode } from "./document-editor"
 import type { ContentWidth } from "./app-config"
 import type { NoteLayers } from "@/lib/storage"
@@ -78,19 +81,16 @@ interface ViewStateStore {
   // ── Bulk operations ─────────────────────────────────────────────────────────
 
   /**
-   * After a filesystem mutation, remove entries for deleted file ids from every
-   * map/set. Also remap collapsed tree IDs that use paths (folders and web
-   * notes); desktop note IDs remain stable across renames and moves.
+   * Prune device-local view preferences after a filesystem mutation and remap
+   * collapsed tree IDs that use paths (folders and web notes).
    */
   applyMutation: (deletedIds: string[], remapPath?: (path: string) => string) => void
 
   /**
-   * Replace the entire view state from a restored session. Called by `loadVault`
+   * Restore the device-local view state from a session. Called by `loadVault`
    * after `applySessionRemap` has already filtered + remapped the persisted ids.
    */
   hydrateFromSession: (data: {
-    icons: Record<string, string>
-    favorites: string[]
     viewModes: Record<string, string>
     primaryLayers?: Record<string, string>
     contentWidths?: Record<string, string>
@@ -107,7 +107,7 @@ interface ViewStateStore {
  * `applyMutationResult` can fan out to both stores with the same deletedIds.
  */
 function createViewStateStore() {
-  return create<ViewStateStore>((set) => ({
+  return create<ViewStateStore>((set, get) => ({
     closedTreeIds: new Set(),
     toggleTreeItem: (id) =>
       set((s) => {
@@ -153,19 +153,19 @@ function createViewStateStore() {
     primaryLayers: {},
     linkedLayersByDoc: {},
 
-    toggleFavorite: (id) =>
-      set((s) => {
-        const next = new Set(s.favorites)
-        const isFav = !next.has(id)
-        if (next.has(id)) next.delete(id)
-        else next.add(id)
-        logger.info("file.toggle_favorite", { fileId: id, favorited: isFav })
-        return { favorites: next }
-      }),
+    toggleFavorite: (id) => {
+      const favorites = new Set(get().favorites)
+      const favorited = !favorites.delete(id)
+      if (favorited) favorites.add(id)
+      set({ favorites })
+      logger.info("file.toggle_favorite", { fileId: id, favorited })
+      persistMetadata("favorites", (generation) => setVaultFavorite(id, favorited, generation))
+    },
 
     setIcon: (id, icon) => {
-      logger.info("file.set_icon", { fileId: id, icon })
-      return set((s) => ({ iconOverrides: { ...s.iconOverrides, [id]: icon } }))
+      logger.info("file.set_icon", { fileId: id })
+      set((state) => ({ iconOverrides: { ...state.iconOverrides, [id]: icon } }))
+      persistMetadata("icons", (generation) => setVaultIcon(id, icon, generation))
     },
 
     setViewMode: (id, mode) => {
@@ -209,7 +209,8 @@ function createViewStateStore() {
     setLinkedLayers: (id, layers) =>
       set((s) => ({ linkedLayersByDoc: { ...s.linkedLayersByDoc, [id]: layers } })),
 
-    applyMutation: (deletedIds, remapPath = (path) => path) =>
+    applyMutation: (deletedIds, remapPath = (path) => path) => {
+      if (!isTauri()) void refreshIconsFavorites()
       set((s) => {
         const deleted = new Set(deletedIds)
         const isDeleted = (id: string) => {
@@ -227,15 +228,8 @@ function createViewStateStore() {
           )
         }
 
-        const favorites = new Set<string>()
-        for (const id of s.favorites) if (!deleted.has(id)) favorites.add(id)
-
         const lockedFileIds = new Set<string>()
         for (const id of s.lockedFileIds) if (!isDeleted(id)) lockedFileIds.add(id)
-
-        const iconOverrides: Record<string, string> = {}
-        for (const [id, icon] of Object.entries(s.iconOverrides))
-          if (!isDeleted(id)) iconOverrides[id] = icon
 
         const activeLayers: Record<string, EditorLayer> = {}
         for (const [id, layer] of Object.entries(s.activeLayers))
@@ -265,9 +259,7 @@ function createViewStateStore() {
 
         return {
           closedTreeIds,
-          favorites,
           lockedFileIds,
-          iconOverrides,
           activeLayers,
           primaryLayers,
           viewModes,
@@ -275,11 +267,10 @@ function createViewStateStore() {
           databaseTitleLabels,
           nestedNotesPlacements,
         }
-      }),
+      })
+    },
 
     hydrateFromSession: ({
-      icons,
-      favorites,
       viewModes,
       primaryLayers = {},
       contentWidths = {},
@@ -288,8 +279,6 @@ function createViewStateStore() {
       lockedFileIds,
       closedTreeIds = [],
     }: {
-      icons: Record<string, string>
-      favorites: string[]
       viewModes: Record<string, string>
       primaryLayers?: Record<string, string>
       contentWidths?: Record<string, string>
@@ -300,8 +289,6 @@ function createViewStateStore() {
     }) =>
       set({
         closedTreeIds: new Set(closedTreeIds),
-        iconOverrides: icons,
-        favorites: new Set(favorites),
         viewModes: viewModes as Record<string, DocumentViewMode>,
         primaryLayers: Object.fromEntries(
           Object.entries(primaryLayers).filter((entry): entry is [string, EditorLayer] =>
@@ -373,4 +360,87 @@ if (import.meta.env.DEV) {
     })
   }
   viewStateGlobal.__ambyViewStateStore = useViewStateStore
+}
+
+let metadataQueue = Promise.resolve()
+let editRevision = 0
+
+function queueMetadata(operation: () => Promise<void>): Promise<void> {
+  const next = metadataQueue.then(operation)
+  metadataQueue = next.catch((error) => {
+    logger.error("icons_favorites.queue_failed", { errorType: errorType(error) })
+  })
+  return metadataQueue
+}
+
+export function flushIconsFavorites(): Promise<void> {
+  return metadataQueue
+}
+
+function currentScope() {
+  const { vault, backendGeneration } = useVaultStore.getState()
+  if (!vault || backendGeneration === null) return null
+  return {
+    generation: backendGeneration,
+    isCurrent: () => {
+      const current = useVaultStore.getState()
+      return current.vault === vault && current.backendGeneration === backendGeneration
+    },
+  }
+}
+
+function reportMetadataFailure(id: string, operation: "load" | "save", error: unknown) {
+  logger.warn("icons_favorites.operation_failed", { operation, errorType: errorType(error) })
+  useAppNoticesStore.getState().post({
+    id,
+    level: "warning",
+    titleKey: "notices.app.workspaceMetadata.title",
+    lineKey:
+      operation === "load"
+        ? "notices.app.workspaceMetadata.loadFailed"
+        : "notices.app.workspaceMetadata.saveFailed",
+  })
+}
+
+export function refreshIconsFavorites(): Promise<void> {
+  const scope = currentScope()
+  if (!scope) return Promise.resolve()
+  const revision = editRevision
+  const notice = "icons-favorites-load"
+  return queueMetadata(async () => {
+    if (!scope.isCurrent() || revision !== editRevision) return
+    try {
+      const data = await loadIconsFavorites(scope.generation)
+      if (!scope.isCurrent() || revision !== editRevision) return
+      useViewStateStore.setState({
+        iconOverrides: data.icons,
+        favorites: new Set(data.favorites),
+      })
+      useAppNoticesStore.getState().dismiss(notice)
+    } catch (error) {
+      if (scope.isCurrent()) reportMetadataFailure(notice, "load", error)
+    }
+  })
+}
+
+function persistMetadata(
+  file: "favorites" | "icons",
+  write: (generation: number) => Promise<void>,
+) {
+  const scope = currentScope()
+  if (!scope) return
+  const revision = ++editRevision
+  const notice = `${file}-save`
+  void queueMetadata(async () => {
+    if (!scope.isCurrent()) return
+    try {
+      await write(scope.generation)
+      if (scope.isCurrent()) useAppNoticesStore.getState().dismiss(notice)
+    } catch (error) {
+      if (scope.isCurrent()) reportMetadataFailure(notice, "save", error)
+    }
+    // A native watcher reloads external changes. This also settles optimistic
+    // edits when a write did not publish or when the browser has no watcher.
+    if (scope.isCurrent() && revision === editRevision) void refreshIconsFavorites()
+  })
 }

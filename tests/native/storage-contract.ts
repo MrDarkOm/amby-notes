@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event"
 import { loadGlobalJSON, saveGlobalJSON, takeCliOpen } from "../../src/lib/storage"
 import { PLUGIN_REGISTRY_CACHE_FILE } from "../../src/lib/modules/package-manager/registry"
 import { DesktopAdapter } from "../../src/lib/storage/desktop-adapter"
@@ -66,6 +67,62 @@ try {
             throw new Error("Completed theme migration rewrote settings")
         } finally {
           await adapter.writeGlobalRaw(SETTINGS_FILE, previous ?? "{}")
+        }
+      },
+    },
+    {
+      name: "Native icon and favorite IPC uses portable keys and notifies the webview on folder rename",
+      async run() {
+        const { vaultPath, generation } = await adapter.loadActiveVaultData()
+        const original = '{"icons":{"legacy":"📓"},"favorites":[],"future":90071992547409931234}\n'
+        const sessionPath = joinStoragePath(vaultPath, ".amby/session.json")
+        await adapter.writeFile(sessionPath, original)
+        if ((await adapter.loadIconsFavorites(generation)).icons.legacy !== "📓") {
+          throw new Error("The native legacy session did not migrate")
+        }
+        const backupPath = joinStoragePath(
+          vaultPath,
+          ".amby/migrations/icons-favorites-v1/backup.json",
+        )
+        if ((await adapter.readFile(backupPath)) !== original)
+          throw new Error("Session backup differs")
+        await adapter.writeVaultSession('{"activeFileId":"local"}', generation)
+        const session = await adapter.readVaultRaw("session.json")
+        if (session?.trim() !== '{"activeFileId":"local","future":90071992547409931234}') {
+          throw new Error("A regular session write did not preserve the cleaned session")
+        }
+        const folder = await adapter.createFolder(vaultPath, "Old")
+        await adapter.setVaultIcon(`folder:${folder}`, "🌿", generation)
+        await adapter.setVaultFavorite(`folder:${folder}`, true, generation)
+        const iconsPath = joinStoragePath(vaultPath, ".amby/icons.jsonl")
+        const raw = await adapter.readFile(iconsPath)
+        if (!raw.includes('{"id":"folder:Old","icon":"🌿"}\n'))
+          throw new Error("Non-portable icon row")
+
+        await adapter.startVaultWatcher(vaultPath)
+        let changed = false
+        const unsubscribe = await listen<number>("amby:icons-favorites-changed", ({ payload }) => {
+          if (payload === generation) changed = true
+        })
+        try {
+          const result = await adapter.renameItem(vaultPath, folder, "New")
+          const key = `folder:${result.primaryPath}`
+          for (let attempt = 0; attempt < 100 && !changed; attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 25))
+          }
+          if (!changed) throw new Error("The native metadata watcher did not notify the webview")
+          const metadata = await adapter.loadIconsFavorites(generation)
+          if (metadata.icons[key] !== "🌿" || metadata.favorites.join() !== key) {
+            throw new Error("The renamed folder's metadata differs")
+          }
+          const rejected = await adapter.setVaultFavorite(key, false, generation + 1).then(
+            () => false,
+            () => true,
+          )
+          if (!rejected) throw new Error("A stale vault generation was accepted")
+        } finally {
+          unsubscribe()
+          await adapter.stopVaultWatcher()
         }
       },
     },

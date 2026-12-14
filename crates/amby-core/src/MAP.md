@@ -54,3 +54,5 @@ Service tests live beside the code. Run `cargo test --locked -p amby-core` to ru
 them independently or `npm run rust:test` to also run the desktop tests and export
 IPC bindings. [LockExt](lock_util.rs) recovers poisoned locks only where partially
 completed work is harmless.
+
+[Icons and favorites](icons_favorites/mod.rs) own the synchronized JSONL sidecars, image files, and legacy session migration. Folder moves and renames carry their keys through the bundle and structural operations.

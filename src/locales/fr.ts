@@ -2357,6 +2357,13 @@ export const fr = {
         title: "Impossible de fermer le coffre",
         line: "Vos notes sont intactes. Réessayez.",
       },
+      workspaceMetadata: {
+        title: "Icônes et favoris",
+        loadFailed:
+          "Impossible de charger les icônes et les favoris. Rouvrez ce carnet pour réessayer.",
+        saveFailed:
+          "Impossible d’enregistrer la modification. Vérifiez les droits d’écriture du carnet et réessayez.",
+      },
       recoveryNotices: {
         title: "Opérations inachevées trouvées : {{count}}",
         line: "Les données sont conservées et rien n’a été supprimé : il n’y a rien à faire. Les détails sont dans le journal de débogage.",

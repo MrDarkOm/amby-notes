@@ -21,6 +21,8 @@ import {
 import {
   isTauri,
   loadActiveVaultData,
+  loadIconsFavorites,
+  setVaultFavorite,
   loadVaultData,
   readNote,
   listArchive,
@@ -42,6 +44,8 @@ vi.mock("@/lib/storage", async (importOriginal) => ({
   isTauri: vi.fn(() => false),
   loadVaultData: vi.fn(),
   loadActiveVaultData: vi.fn(),
+  loadIconsFavorites: vi.fn(async () => ({ icons: {}, favorites: [] })),
+  setVaultFavorite: vi.fn(async () => {}),
   readFile: vi.fn(async () => ""),
   readNote: vi.fn(),
   listArchive: vi.fn(async () => []),
@@ -96,9 +100,7 @@ beforeEach(() => {
   useVaultStore.setState(useVaultStore.getInitialState())
   useDocStore.getState().clearDocs()
   useTabsStore.setState({ tabs: [], activeTabKey: "" })
-  useViewStateStore
-    .getState()
-    .hydrateFromSession({ icons: {}, favorites: [], viewModes: {}, lockedFileIds: [] })
+  useViewStateStore.getState().hydrateFromSession({ viewModes: {}, lockedFileIds: [] })
   useSettingsStore.setState({ ...useSettingsStore.getInitialState(), hydrated: true })
   vi.mocked(loadWorkspaces).mockResolvedValue({
     schemaVersion: 1,
@@ -109,9 +111,7 @@ beforeEach(() => {
     schemaVersion: 1,
     tabs: [],
     activeFileId: "",
-    favorites: [],
     locked: [],
-    icons: {},
     viewModes: {},
     nestedNotesPlacements: {},
   })
@@ -491,9 +491,8 @@ describe("vault tree component lifecycle", () => {
     expect(loadActiveVaultData).toHaveBeenCalledTimes(1)
 
     act(() => useViewStateStore.getState().toggleFavorite("note"))
-    await waitFor(() =>
-      expect(saveSession).toHaveBeenCalledWith(expect.objectContaining({ favorites: ["note"] })),
-    )
+    await waitFor(() => expect(setVaultFavorite).toHaveBeenCalledWith("note", true, 7))
+    expect(saveSession).not.toHaveBeenCalled()
   })
 
   it("reloads the existing desktop vault without reactivating it or restoring a session", async () => {
@@ -578,9 +577,7 @@ describe("note window session isolation", () => {
       { fileId: "note", title: "Note" },
     ],
     activeFileId: "other",
-    favorites: ["note"],
     locked: ["note"],
-    icons: { note: "📓" },
     viewModes: { note: "source" },
     nestedNotesPlacements: {},
     closedTreeIds: ["folder"],
@@ -591,6 +588,7 @@ describe("note window session isolation", () => {
   ]
 
   beforeEach(() => {
+    vi.mocked(loadIconsFavorites).mockResolvedValue({ icons: { note: "📓" }, favorites: ["note"] })
     vi.mocked(loadSession).mockResolvedValue(session)
     vi.mocked(loadActiveVaultData).mockResolvedValue({ ...loaded, tree: windowTree })
     vi.mocked(loadVaultData).mockResolvedValue({ ...loaded, tree: windowTree })

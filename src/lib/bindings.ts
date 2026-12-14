@@ -332,6 +332,11 @@ export const commands = {
 	compareWriteAppData: (rel: string, expected: string | null, contents: string, options?: InvokeOptions) => typedError<boolean, string>(__TAURI_INVOKE("compare_write_app_data", { rel, expected, contents }, options)),
 	readVaultMeta: (rel: string, options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("read_vault_meta", { rel }, options)),
 	writeVaultMeta: (rel: string, contents: string, expectedGeneration: number | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("write_vault_meta", { rel, contents, expectedGeneration }, options)),
+	loadIconsFavorites: (expectedGeneration: number, options?: InvokeOptions) => typedError<IconsFavorites, string>(__TAURI_INVOKE("load_icons_favorites", { expectedGeneration }, options)),
+	setVaultIcon: (id: string, icon: string, expectedGeneration: number, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_vault_icon", { id, icon, expectedGeneration }, options)),
+	setVaultFavorite: (id: string, favorited: boolean, expectedGeneration: number, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_vault_favorite", { id, favorited, expectedGeneration }, options)),
+	/**  Save the renderer's device-local session while preserving unknown values. */
+	writeVaultSession: (contents: string, expectedGeneration: number | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("write_vault_session", { contents, expectedGeneration }, options)),
 	compareWriteWorkspaceConfig: (expected: string | null, contents: string, expectedGeneration: number | null, options?: InvokeOptions) => typedError<boolean, string>(__TAURI_INVOKE("compare_write_workspace_config", { expected, contents, expectedGeneration }, options)),
 	deleteVaultMeta: (rel: string, expectedGeneration: number | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_vault_meta", { rel, expectedGeneration }, options)),
 	storeAiCredential: (credentialId: string, secret: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("store_ai_credential", { credentialId, secret }, options)),
@@ -1860,6 +1865,11 @@ export type HistoryStats = {
 	sizeBytes: number,
 };
 
+export type IconsFavorites = {
+	icons: { [key in string]: string },
+	favorites: string[],
+};
+
 export type IdMigrationFile = {
 	path: string,
 	backupPath: string,
@@ -2157,6 +2167,12 @@ export type MoveTextPageRequest = {
 	newParentNoteId?: string | null,
 	orderKey: string,
 	expectedRevision: string,
+};
+
+/**  Destination keys changed by a folder move, used to undo only those rows. */
+export type MovedFolderMetadata = {
+	icons: string[],
+	favorites: string[],
 };
 
 export type MovedTextPage = {
@@ -3391,7 +3407,7 @@ originalPath: string;
 /**  Where the rename left it. */
 primaryPath: string; pathChanges: PathChange[]; 
 /**  Files beside the notes that the rename renamed too (a database folder's own description). */
-extraRenames: PathChange[]; rewritten: RewrittenNote[] } | { kind: "move"; sourcePath: string; targetPath: string; primaryPath: string; pathChanges: PathChange[]; rewritten: RewrittenNote[] } | { kind: "merge"; 
+extraRenames: PathChange[]; rewritten: RewrittenNote[]; movedMetadata?: MovedFolderMetadata } | { kind: "move"; sourcePath: string; targetPath: string; primaryPath: string; pathChanges: PathChange[]; rewritten: RewrittenNote[]; movedMetadata?: MovedFolderMetadata } | { kind: "merge"; 
 /**  The note the other was merged into, with its text from before the merge. */
 target: RewrittenNote; 
 /**  Where the merged note was; it waits in the archive under `archive_id`. */

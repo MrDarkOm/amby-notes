@@ -180,6 +180,17 @@ fn relocate(
         rename.then_some(destination),
         &mut steps,
     )?;
+    if from.is_dir() {
+        for change in
+            crate::icons_favorites::plan_remap(root, &from, &to).map_err(|_| "mutationConflict")?
+        {
+            steps.push(Step::WorkspaceMetadata {
+                path: change.relative,
+                before: change.before,
+                after: change.after,
+            });
+        }
+    }
     Ok((
         outcome(
             relative(root, &from)?,

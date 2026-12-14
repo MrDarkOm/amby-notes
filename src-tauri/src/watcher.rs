@@ -67,6 +67,16 @@ pub fn notify_published_files(
     }
 }
 
+pub(crate) fn emit_icons_favorites_changed(app: &tauri::AppHandle, generation: u64) {
+    use tauri::Emitter;
+    let _ = app.emit("amby:icons-favorites-changed", generation);
+}
+
+fn is_icons_favorites_path(vault: &Path, path: &Path) -> bool {
+    path.strip_prefix(vault)
+        .is_ok_and(amby_core::icons_favorites::is_watched_path)
+}
+
 /// Emit one watcher change and its database/project classifications together.
 /// During a sync batch the caller invokes this only after the batch is released.
 pub fn emit_external_change(
@@ -79,6 +89,12 @@ pub fn emit_external_change(
     let path = Path::new(&change.path);
     if !path.starts_with(vault) {
         return;
+    }
+    if is_icons_favorites_path(vault, path) || path == vault.join(".amby") || path == vault {
+        emit_icons_favorites_changed(app, generation);
+        if path != vault {
+            return;
+        }
     }
     if let Some(database_change) = crate::database::events::classify_path(vault, path, generation) {
         let summary = crate::database::events::coalesce(std::iter::once(database_change.clone()));
@@ -159,7 +175,9 @@ pub fn queue_external_changes(
                     .iter()
                     .filter(|path| {
                         path.starts_with(vault)
-                            && !path.components().any(|c| c.as_os_str() == ".amby")
+                            && (is_icons_favorites_path(vault, path)
+                                || *path == &vault.join(".amby")
+                                || !path.components().any(|c| c.as_os_str() == ".amby"))
                             && !is_amby_temporary_file(path)
                             && !reconcile_self_write(own_writes, path, kind, generation)
                     })
@@ -179,7 +197,10 @@ pub fn queue_external_changes(
     };
     index_changes
         .lock_or_recover()
-        .extend(changes.iter().map(|change| PathBuf::from(&change.path)));
+        .extend(changes.iter().filter_map(|change| {
+            let path = PathBuf::from(&change.path);
+            (!is_icons_favorites_path(vault, &path) && path != vault.join(".amby")).then_some(path)
+        }));
     changes
 }
 
@@ -278,6 +299,32 @@ mod event_batch_tests {
             path: path.into(),
             generation: 1,
         }
+    }
+
+    #[test]
+    fn sidecar_and_image_replacements_invalidate_workspace_metadata_without_indexing() {
+        let vault = Path::new("/vault");
+        let tracker = SelfWriteTracker::new();
+        let event = notify::Event::new(notify::EventKind::Modify(notify::event::ModifyKind::Name(
+            notify::event::RenameMode::Both,
+        )))
+        .add_path(vault.join(".amby/.icons.jsonl.amby-tmp-1"))
+        .add_path(vault.join(".amby/icons.jsonl"))
+        .add_path(vault.join(".amby/icon-images/icon.png"))
+        .add_path(vault.join(".amby/session.json"));
+        let index = Mutex::new(HashSet::new());
+        let changes = queue_external_changes(Ok(event), vault, &tracker.own_writes, 1, &index);
+        assert_eq!(
+            changes
+                .iter()
+                .map(|change| change.path.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "/vault/.amby/icons.jsonl",
+                "/vault/.amby/icon-images/icon.png"
+            ]
+        );
+        assert!(index.lock_or_recover().is_empty());
     }
 
     #[test]

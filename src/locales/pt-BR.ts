@@ -2332,6 +2332,13 @@ export const ptBR = {
         title: "Não foi possível fechar o cofre",
         line: "Suas notas não foram alteradas. Tente novamente.",
       },
+      workspaceMetadata: {
+        title: "Ícones e favoritos",
+        loadFailed:
+          "Não foi possível carregar os ícones e favoritos. Reabra este caderno para tentar novamente.",
+        saveFailed:
+          "Não foi possível salvar a alteração. Verifique as permissões de escrita do caderno e tente novamente.",
+      },
       recoveryNotices: {
         title: "Operações inacabadas encontradas: {{count}}",
         line: "Os dados foram mantidos e nada foi excluído — não há nada a fazer. Os detalhes estão no log de depuração.",

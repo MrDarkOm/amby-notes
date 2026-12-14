@@ -34,11 +34,9 @@ function session(overrides: Partial<SessionFile> = {}): SessionFile {
     schemaVersion: 1,
     tabs: [],
     activeFileId: "",
-    favorites: [],
     viewModes: {},
     nestedNotesPlacements: {},
     locked: [],
-    icons: {},
     ...overrides,
   }
 }
@@ -613,31 +611,6 @@ describe("remapStoredId", () => {
 describe("applySessionRemap", () => {
   const allIds = new Set(["a", "b", "c"])
 
-  it("remaps icon keys and keeps all icons regardless of allIds", () => {
-    const { icons } = applySessionRemap(
-      session({ icons: { oldA: "🌟", gone: "🔥" } }),
-      { oldA: "a" },
-      allIds,
-      true,
-    )
-    expect(icons["a"]).toBe("🌟")
-    // "gone" → still "gone" (not in pathToId), not filtered even though not in allIds
-    expect(icons["gone"]).toBe("🔥")
-  })
-
-  it("remaps and filters favorites", () => {
-    const { favorites } = applySessionRemap(
-      session({ favorites: ["oldA", "b", "deleted"] }),
-      { oldA: "a" },
-      allIds,
-      true,
-    )
-    expect(favorites).toContain("a")
-    expect(favorites).toContain("b")
-    expect(favorites).not.toContain("deleted")
-    expect(favorites).not.toContain("oldA")
-  })
-
   it("remaps and filters locked ids", () => {
     const { lockedFileIds } = applySessionRemap(
       session({ locked: ["oldA", "gone"] }),
@@ -739,8 +712,6 @@ describe("applySessionRemap", () => {
 
   it("handles an empty session with identity pathToId", () => {
     const result = applySessionRemap(session(), {}, new Set(), true)
-    expect(result.icons).toEqual({})
-    expect(result.favorites).toEqual([])
     expect(result.viewModes).toEqual({})
     expect(result.contentWidths).toEqual({})
     expect(result.databaseTitleLabels).toEqual({})

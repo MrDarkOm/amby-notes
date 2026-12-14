@@ -92,9 +92,7 @@ beforeEach(() => {
   useVaultStore.setState(useVaultStore.getInitialState())
   useDocStore.getState().clearDocs()
   useTabsStore.setState({ tabs: [], activeTabKey: "" })
-  useViewStateStore
-    .getState()
-    .hydrateFromSession({ icons: {}, favorites: [], viewModes: {}, lockedFileIds: [] })
+  useViewStateStore.getState().hydrateFromSession({ viewModes: {}, lockedFileIds: [] })
   useSettingsStore.setState({ ...useSettingsStore.getInitialState(), hydrated: true })
   vi.mocked(loadWorkspaces).mockResolvedValue({
     schemaVersion: 1,
@@ -105,9 +103,7 @@ beforeEach(() => {
     schemaVersion: 1,
     tabs: [],
     activeFileId: "",
-    favorites: [],
     locked: [],
-    icons: {},
     viewModes: {},
     nestedNotesPlacements: {},
   })

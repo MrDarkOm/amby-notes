@@ -170,6 +170,15 @@ history_autoprune_failed
 history_delete_snapshot_failed
 history_move_failed
 i18n.locale_load_failed
+icons_favorites.listen_failed
+icons_favorites.operation_failed
+icons_favorites.queue_failed
+icons_favorites_command_failed
+icons_favorites_image_unreadable
+icons_favorites_malformed_line
+icons_favorites_migration_failed
+icons_favorites_migration_key_skipped
+icons_favorites_remap_rollback_failed
 index.load
 index.rebuild
 index.refresh

@@ -3,18 +3,20 @@
 /// The folders of `.amby/` whose files are synchronised (Р4, З14, Г24, К1); the rest of `.amby/` is
 /// not (SYNC-10). The one list: [`is_excluded_path`] keeps them, and the walk of the application
 /// (`vault_fs.rs`) enters them and nothing else.
-pub const AMBY_SYNCED_FOLDERS: [&str; 5] = [
+pub const AMBY_SYNCED_FOLDERS: [&str; 6] = [
     "blocks",
     "property-backups",
     "conflicts",
     "properties",
     "archive",
+    "icon-images",
 ];
 
 /// Is this path excluded from synchronisation without a word (Р4, Д11)? `.git` at any depth;
 /// `.obsidian/` and `.trash/` at the root; everything in `.amby/` except `properties.json`,
 /// `properties/` (the groups of note properties, З14), `blocks/`, `graph-layout.json`,
-/// `property-backups/`, `conflicts/` (Г24) and `archive/` with its `.meta/` records (К1, К8); temporary files
+/// `property-backups/`, `conflicts/` (Г24), `archive/` with its `.meta/` records (К1, К8),
+/// and `icons.jsonl`, `favorites.jsonl`, and `icon-images/`; temporary files
 /// `.<name>.amby-tmp-*`; system litter (`.DS_Store`, `._*`, `Thumbs.db`, `desktop.ini`) at any
 /// depth. `path` is relative, `/` separators.
 pub fn is_excluded_path(path: &str) -> bool {
@@ -31,7 +33,9 @@ pub fn is_excluded_path(path: &str) -> bool {
         ".amby" => {
             let kept = match segments.get(1) {
                 None => false,
-                Some(&("properties.json" | "graph-layout.json")) => segments.len() == 2,
+                Some(
+                    &("properties.json" | "graph-layout.json" | "icons.jsonl" | "favorites.jsonl"),
+                ) => segments.len() == 2,
                 Some(folder) if AMBY_SYNCED_FOLDERS.contains(folder) => true,
                 Some(_) => false,
             };

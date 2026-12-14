@@ -183,6 +183,8 @@ pub enum UndoRecord {
         /// Files beside the notes that the rename renamed too (a database folder's own description).
         extra_renames: Vec<PathChange>,
         rewritten: Vec<RewrittenNote>,
+        #[serde(default)]
+        moved_metadata: crate::icons_favorites::MovedFolderMetadata,
     },
     #[serde(rename_all = "camelCase")]
     Move {
@@ -191,6 +193,8 @@ pub enum UndoRecord {
         primary_path: String,
         path_changes: Vec<PathChange>,
         rewritten: Vec<RewrittenNote>,
+        #[serde(default)]
+        moved_metadata: crate::icons_favorites::MovedFolderMetadata,
     },
     #[serde(rename_all = "camelCase")]
     Merge {

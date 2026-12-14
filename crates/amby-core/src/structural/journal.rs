@@ -36,6 +36,11 @@ pub(super) enum Step {
         before: Option<String>,
         after: Option<String>,
     },
+    WorkspaceMetadata {
+        path: String,
+        before: Vec<u8>,
+        after: Vec<u8>,
+    },
     History {
         changes: Vec<(String, String)>,
     },
@@ -72,7 +77,15 @@ fn packed(journal: &Journal) -> Result<Vec<u8>, String> {
 }
 
 pub(super) fn start(root: &Path, steps: Vec<Step>) -> Result<(), &'static str> {
-    let journal = Journal { version: 1, steps };
+    let version = if steps
+        .iter()
+        .any(|step| matches!(step, Step::WorkspaceMetadata { .. }))
+    {
+        2
+    } else {
+        1
+    };
+    let journal = Journal { version, steps };
     let destination = path(root).map_err(|_| "accessDenied")?;
     validate(&journal).map_err(|_| "invalidArguments")?;
     let bytes = packed(&journal).map_err(|_| "operationTooLarge")?;
@@ -188,7 +201,7 @@ fn record_path(path: &str) -> bool {
 }
 
 fn validate(journal: &Journal) -> Result<(), String> {
-    if journal.version != 1 {
+    if !matches!(journal.version, 1 | 2) {
         return Err("Unsupported or invalid structural journal".into());
     }
     for step in &journal.steps {
@@ -218,6 +231,15 @@ fn validate(journal: &Journal) -> Result<(), String> {
                 before,
                 after,
             } => record_path(path) && (before.is_some() != after.is_some()),
+            Step::WorkspaceMetadata {
+                path,
+                before,
+                after,
+            } => {
+                journal.version == 2
+                    && matches!(path.as_str(), ".amby/icons.jsonl" | ".amby/favorites.jsonl")
+                    && before != after
+            }
             Step::History { changes } => changes
                 .iter()
                 .all(|(old, new)| visible(old) && visible(new)),
@@ -309,6 +331,17 @@ fn apply(root: &Path, step: &Step) -> Result<(), String> {
                 fs::remove_file(&path).map_err(|error| error.to_string())?;
                 durable::sync_directory(path.parent().ok_or("Missing archive record parent")?)
             }
+        }
+        Step::WorkspaceMetadata {
+            path,
+            before,
+            after,
+        } => {
+            let path = guarded(root, path)?;
+            if crate::icons_favorites::read_optional(&path)?.as_deref() == Some(after) {
+                return sync_path_parents(root, &path);
+            }
+            crate::icons_favorites::replace_checked(&path, Some(before), after)
         }
         Step::History { changes } => {
             let changes = changes

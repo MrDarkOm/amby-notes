@@ -2190,6 +2190,11 @@ export const zhCN = {
         title: "无法关闭库",
         line: "你的笔记未受影响。请重试。",
       },
+      workspaceMetadata: {
+        title: "图标和收藏",
+        loadFailed: "无法加载图标和收藏。请重新打开此笔记本后重试。",
+        saveFailed: "无法保存更改。请确认笔记本可写后重试。",
+      },
       recoveryNotices: {
         title: "发现未完成的操作：{{count}}",
         line: "数据已保留，没有删除任何内容，无需你做任何事。详情见调试日志。",

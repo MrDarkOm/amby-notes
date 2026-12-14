@@ -5,6 +5,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::crypto::primitives::blake3_hash;
 use crate::crypto::random::Random;
 
+use super::icons_favorites;
 use super::merge::{is_mergeable_path, MERGE_MAX_BYTES};
 use super::model::ItemRecord;
 use super::props_groups::{check_group, kind_of_path, PROPS_MERGE_MAX_BYTES};
@@ -79,7 +80,9 @@ impl Random for FixedRandom {
 /// Is the file at `path` one that may be merged and so keeps a base: a note (Г5) or a group of
 /// note properties (З52, З53)?
 pub(super) fn is_merge_path(path: &str) -> bool {
-    is_mergeable_path(path) || kind_of_path(path).is_some()
+    is_mergeable_path(path)
+        || kind_of_path(path).is_some()
+        || icons_favorites::Kind::from_path(path).is_some()
 }
 
 /// The largest version of the file at `path` that is merged: 1 MiB for a note (Г5), 16 000 000
@@ -97,6 +100,9 @@ pub(super) fn merge_limit(path: &str) -> usize {
 pub(super) fn base_eligible(path: &str, bytes: &[u8]) -> bool {
     if let Some(kind) = kind_of_path(path) {
         return check_group(kind, bytes).is_ok();
+    }
+    if let Some(kind) = icons_favorites::Kind::from_path(path) {
+        return icons_favorites::is_mergeable(kind, bytes);
     }
     is_mergeable_path(path)
         && bytes.len() <= MERGE_MAX_BYTES

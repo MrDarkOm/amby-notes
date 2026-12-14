@@ -2279,6 +2279,12 @@ export const en = {
         title: "Could not close the vault",
         line: "Your notes are untouched. Try again.",
       },
+      workspaceMetadata: {
+        title: "Icons and favorites",
+        loadFailed: "Could not load icons and favorites. Reopen this notebook to retry.",
+        saveFailed:
+          "Could not save your change. Check that the notebook is writable and try again.",
+      },
       recoveryNotices: {
         title: "Unfinished operations found: {{count}}",
         line: "The data is kept and nothing was deleted — there is nothing to do. Details are in the debug log.",

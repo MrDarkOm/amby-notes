@@ -160,8 +160,6 @@ export function applySessionRemap(
   allIds: Set<string>,
   restoreSession: boolean,
 ): {
-  icons: Record<string, string>
-  favorites: string[]
   viewModes: Record<string, string>
   primaryLayers: Record<string, string>
   contentWidths: Record<string, string>
@@ -176,14 +174,7 @@ export function applySessionRemap(
     return pathToId[id] ?? id
   }
 
-  // Icons: remap keys, keep all (no allIds filter — user may re-add the file).
-  const icons: Record<string, string> = {}
-  for (const [id, icon] of Object.entries(session.icons)) {
-    icons[remap(id)] = icon
-  }
-
-  // Favorites / locked: remap + filter to existing ids.
-  const favorites = session.favorites.map(remap).filter((id) => allIds.has(id))
+  // Locked files: remap and filter to existing ids.
   // A workshop page is not a file of the tree: its read mode is kept under `creative:<project>`.
   const lockedFileIds = session.locked
     .map(remap)
@@ -232,8 +223,6 @@ export function applySessionRemap(
   const activeFileId = remap(session.activeFileId)
 
   return {
-    icons,
-    favorites,
     viewModes,
     primaryLayers,
     contentWidths,

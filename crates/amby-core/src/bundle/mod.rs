@@ -15,7 +15,9 @@ pub use assets::{
     IMAGE_EXTS, MAX_ATTACHMENT_FILE_SIZE, MAX_PASTED_BYTES,
 };
 pub(crate) use execute::render_manifest_name;
-pub use execute::{move_item_impl, rename_item_impl};
+pub use execute::{
+    move_item_impl, move_item_recording_metadata, rename_item_impl, rename_item_recording_metadata,
+};
 pub use layers::{
     attach_canvas_impl, attach_sketch_impl, create_canvas_impl, create_layer_impl,
     create_sketch_impl, delete_layer_impl, unlink_layer_impl,
@@ -31,7 +33,10 @@ pub(crate) use path_ops::{ensure_rename_target_available, same_filesystem_entry}
 pub use path_ops::{file_stem, path_string, validate_item_name};
 pub use planning::{preview_move_item, preview_rename_item};
 pub(crate) use rollback::converted_move_target;
-pub use rollback::{rollback_move_item, rollback_rename_item};
+pub use rollback::{
+    rollback_move_item, rollback_move_with_metadata, rollback_rename_item,
+    rollback_rename_with_metadata,
+};
 pub use scan::is_bundle_main_note;
 
 #[cfg(test)]

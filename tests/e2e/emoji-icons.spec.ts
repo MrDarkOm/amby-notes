@@ -4,6 +4,33 @@ import { SUPPORTED_LANGUAGES, localeResources } from "../../src/locales/resource
 
 const original = "> [!NOTE] 👩🏽‍💻\n> Body.\n\nOrdinary 👍🏽 🇫🇮 text.\n"
 
+test("custom icons and favorites survive a browser reload", async ({ page }) => {
+  await seedVault(page, { Emoji: original })
+  await openInLive(page, "Emoji")
+  const labels = localeResources.ru.translation
+  const row = page.getByRole("treeitem").filter({ hasText: "Emoji" }).first()
+  await row.click({ button: "right" })
+  await page.getByRole("menuitem", { name: labels.tree.addBookmark, exact: true }).click()
+  await page.getByRole("button", { name: labels.docEditor.changeIcon, exact: true }).click()
+  const picker = page.locator(".amby-emoji-picker-panel [data-amby-emoji-picker]")
+  await picker.locator('input[type="search"]').fill("Finland")
+  await picker.getByRole("button", { name: "🇫🇮", exact: true }).click()
+
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        JSON.parse(localStorage.getItem("amby:vmeta:icons-favorites.json") ?? "{}"),
+      ),
+    )
+    .toMatchObject({ icons: { "web-vault/Emoji.md": "🇫🇮" }, favorites: ["web-vault/Emoji.md"] })
+  await page.reload()
+  await expect(row.locator('img[src*="emoji_u1f1eb_1f1ee"]')).toBeVisible()
+  await row.click({ button: "right" })
+  await expect(
+    page.getByRole("menuitem", { name: labels.tree.removeBookmark, exact: true }),
+  ).toBeVisible()
+})
+
 test("Emoji and Icons search fields share the same focused appearance", async ({ page }) => {
   await seedVault(page, { Emoji: original })
   await openInLive(page, "Emoji")

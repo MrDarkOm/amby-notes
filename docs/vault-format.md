@@ -141,6 +141,10 @@ test holds the two together.
 | `property-ops/`            | no           | journal of unfinished edits of this device                             |
 | `blocks/`                  | yes          | per-note UI sidecars                                                   |
 | `graph-layout.json`        | yes          | user state                                                             |
+| `icons.jsonl`              | yes          | custom icons for notes, folders and database elements                  |
+| `favorites.jsonl`          | yes          | favorite items in display order                                        |
+| `icon-images/`             | yes          | content-addressed image icons                                          |
+| `session.json`             | no           | tabs and view state of this device                                     |
 | `property-backups/`        | yes          | immutable backups of removed properties                                |
 | `conflicts/`               | yes          | second versions of conflicts, listed and resolved from any device      |
 | `notes.db`, `-wal`, `-shm` | no           | rebuildable index                                                      |
@@ -164,6 +168,36 @@ writes of the application, so the watcher reports them like changes made by anot
 
 The directory is application metadata, not an Obsidian configuration directory.
 Amby must not change `.obsidian` settings or plugin data.
+
+### Icons and favorites
+
+`favorites.jsonl` has one `{"id":"<key>"}` per line. Line order is the display order.
+`icons.jsonl` has one `{"id":"<key>","icon":"<value>"}` per line, sorted by key.
+New rows are UTF-8 with LF endings and a final newline. Rust writes replacements atomically
+and retains unknown rows and fields verbatim. It logs broken rows and keeps their bytes.
+
+Notes use their `amby-id`. Folder keys use `folder:<vault-relative path>` with `/` separators.
+Database property and view keys keep their existing prefixes and IDs. Folder moves and renames
+update keys for the folder and its descendants. Archiving and deleting items leave their rows
+available for a restore.
+
+An icon value is an emoji, a named `amby-icon:` value, or an `amby-image:<hash>.<ext>`
+reference. The corresponding `icon-images/<hash>.<ext>` holds the image bytes and uses
+the lowercase BLAKE3 digest of those bytes. The supported extensions are `png`, `jpeg`,
+`webp`, and `gif`. An image that arrives after its row is displayed when its file appears.
+Unreferenced image files are retained.
+
+The one-time local migration records `in_progress`, `failed`, or `completed` in
+`migrations/icons-favorites-v1/outcome.json`. Its `backup.json` preserves the exact original
+session bytes when a session exists. Retries reuse that backup. Existing sidecars keep their
+icons and favorite order, with missing icons and local favorites appended by key or order as
+appropriate. The migration drops and logs folder keys outside the vault. After saving and
+re-reading both sidecars, it atomically removes the two legacy fields from `session.json`,
+preserving all other values, then marks completion. A failed preflight or sidecar write
+leaves the session intact. To roll back for an older Amby build, close Amby and restore the
+backup as `.amby/session.json`. The current build continues to use the synchronized sidecars.
+[Sync merge rules](sync-format.md#7-workspace-metadata-merges) describe how concurrent changes
+are reconciled.
 
 ## Frontmatter `amby-id`
 

@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use crate::icons_favorites::{FolderRemap, MovedFolderMetadata};
 use crate::model::{FsMutationResult, PathChange};
 
 use super::notes::{ensure_bundle_path, resolve_item_root, rollback_bundle_promotion};
@@ -50,6 +51,15 @@ pub fn rename_item_impl(
     path: &Path,
     new_name: &str,
 ) -> Result<FsMutationResult, String> {
+    rename_item_recording_metadata(vault, path, new_name, &mut MovedFolderMetadata::default())
+}
+
+pub fn rename_item_recording_metadata(
+    vault: &Path,
+    path: &Path,
+    new_name: &str,
+    moved_metadata: &mut MovedFolderMetadata,
+) -> Result<FsMutationResult, String> {
     let trimmed = super::path_ops::validate_item_name("item", new_name)?;
     if is_vault_root(vault, path) {
         return Err("The vault itself cannot be renamed".to_string());
@@ -91,6 +101,7 @@ pub fn rename_item_impl(
             ensure_rename_target_available(old_path, new_path)?;
         }
 
+        let metadata = FolderRemap::prepare(vault, bundle_dir, &new_dir)?;
         rename_path_case_safe(bundle_dir, &new_dir)?;
 
         let mut renamed_inside_new_dir = Vec::new();
@@ -120,6 +131,15 @@ pub fn rename_item_impl(
             }
             renamed_inside_new_dir.push((renamed, current));
         }
+
+        *moved_metadata = match metadata.publish(vault) {
+            Ok(moved) => moved,
+            Err(error) => {
+                rollback_partial_bundle_rename(&new_dir, bundle_dir, &renamed_inside_new_dir)
+                    .map_err(|rollback| format!("{error}; folder rollback failed: {rollback}"))?;
+                return Err(error);
+            }
+        };
 
         // A same-stem JSON file may belong to another app. Preserve its bytes
         // while moving it with the group; only the legacy manifest was already
@@ -175,7 +195,16 @@ pub fn rename_item_impl(
         ensure_rename_target_available(path, &new_path)?;
         let old_markdown_paths = collect_refactor_paths(path)?;
         let path_changes = path_changes_for_prefix(&old_markdown_paths, path, &new_path);
+        let metadata = FolderRemap::prepare(vault, path, &new_path)?;
         rename_path_case_safe(path, &new_path)?;
+        *moved_metadata = match metadata.publish(vault) {
+            Ok(moved) => moved,
+            Err(error) => {
+                rename_path_case_safe(&new_path, path)
+                    .map_err(|rollback| format!("{error}; folder rollback failed: {rollback}"))?;
+                return Err(error);
+            }
+        };
         let old_name = file_name(path).unwrap_or_default();
         let old_named_json = new_path.join(format!("{old_name}.json"));
         let new_named_json = new_path.join(format!("{trimmed}.json"));
@@ -219,6 +248,20 @@ pub fn move_item_impl(
     source_path: &Path,
     target_path: &Path,
 ) -> Result<FsMutationResult, String> {
+    move_item_recording_metadata(
+        vault,
+        source_path,
+        target_path,
+        &mut MovedFolderMetadata::default(),
+    )
+}
+
+pub fn move_item_recording_metadata(
+    vault: &Path,
+    source_path: &Path,
+    target_path: &Path,
+    moved_metadata: &mut MovedFolderMetadata,
+) -> Result<FsMutationResult, String> {
     let target_dir = if target_path.is_file() {
         let promoted_target = !is_bundle_main_note(target_path);
         let (main_note, mut target_changes) = ensure_bundle_path(target_path)?;
@@ -226,7 +269,7 @@ pub fn move_item_impl(
             .parent()
             .ok_or_else(|| format!("Bundle note has no parent: {}", path_string(&main_note)))?
             .to_path_buf();
-        let mut result = match move_item_to_dir(vault, source_path, &dir) {
+        let mut result = match move_item_to_dir(vault, source_path, &dir, moved_metadata) {
             Ok(result) => result,
             Err(error) => {
                 if promoted_target {
@@ -246,13 +289,14 @@ pub fn move_item_impl(
         target_path.to_path_buf()
     };
 
-    move_item_to_dir(vault, source_path, &target_dir)
+    move_item_to_dir(vault, source_path, &target_dir, moved_metadata)
 }
 
 fn move_item_to_dir(
     vault: &Path,
     source_path: &Path,
     target_dir: &Path,
+    moved_metadata: &mut MovedFolderMetadata,
 ) -> Result<FsMutationResult, String> {
     if !target_dir.is_dir() {
         return Err(format!(
@@ -283,9 +327,24 @@ fn move_item_to_dir(
 
     let markdown_paths = collect_refactor_paths(&source_root)?;
     let path_changes = path_changes_for_prefix(&markdown_paths, &source_root, &destination);
+    let metadata = source_root
+        .is_dir()
+        .then(|| FolderRemap::prepare(vault, &source_root, &destination))
+        .transpose()?;
+    let bundle_main = is_bundle_main_note_in(vault, source_path);
     crate::atomic_fs::rename_no_replace(&source_root, &destination).map_err(|e| e.to_string())?;
+    if let Some(metadata) = metadata {
+        *moved_metadata = match metadata.publish(vault) {
+            Ok(moved) => moved,
+            Err(error) => {
+                crate::atomic_fs::rename_no_replace(&destination, &source_root)
+                    .map_err(|rollback| format!("{error}; folder rollback failed: {rollback}"))?;
+                return Err(error);
+            }
+        };
+    }
 
-    let primary_path = if is_bundle_main_note_in(vault, source_path) {
+    let primary_path = if bundle_main {
         let stem = file_stem(source_path)?;
         let ext = source_path
             .extension()

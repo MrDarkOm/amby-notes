@@ -7,7 +7,8 @@ import { useVaultStore } from "./use-vault-store"
 import { deduplicateVaultRecords, reconcileVaultRecord } from "./vault-records"
 import { useDocStore } from "./use-doc-store"
 import { useTabsStore, type Tab } from "./use-tabs-store"
-import { useViewStateStore } from "./use-view-state-store"
+import { flushIconsFavorites, useViewStateStore } from "./use-view-state-store"
+import { useIconsFavorites } from "./use-icons-favorites"
 import { flushWindowStatePersistence, useSettingsStore } from "./use-settings-store"
 import {
   loadSession,
@@ -125,6 +126,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
   const ownsPersistence = ownsWorkspacePersistence(desktop, windowLabel) && !launchFileId
   const vault = useVaultStore((s) => s.vault)
   const backendGeneration = useVaultStore((s) => s.backendGeneration)
+  useIconsFavorites(vault, backendGeneration, desktop)
   const vaults = useVaultStore((s) => s.vaults)
   const { setVault, setVaults, setBackendGeneration } = useVaultStore.getState()
 
@@ -135,7 +137,6 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
   // For the session persist effect we need reactive reads.
   const tabs = useTabsStore((s) => s.tabs)
   const activeTabKey = useTabsStore((s) => s.activeTabKey)
-  const favorites = useViewStateStore((s) => s.favorites)
   const viewModes = useViewStateStore((s) => s.viewModes)
   const contentWidths = useViewStateStore((s) => s.contentWidths ?? EMPTY_SESSION_MAP)
   const databaseTitleLabels = useViewStateStore((s) => s.databaseTitleLabels ?? EMPTY_SESSION_MAP)
@@ -320,17 +321,16 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
             schemaVersion: SESSION_SCHEMA_VERSION,
             tabs: documents.map((tab) => ({ fileId: tab.fileId, title: tab.title })),
             activeFileId: active?.fileId ?? documents[0]?.fileId ?? "",
-            favorites: [...viewState.favorites],
             viewModes: viewState.viewModes,
             primaryLayers: viewState.primaryLayers,
             contentWidths: viewState.contentWidths,
             databaseTitleLabels: viewState.databaseTitleLabels,
             nestedNotesPlacements: viewState.nestedNotesPlacements,
             locked: [...viewState.lockedFileIds],
-            icons: viewState.iconOverrides,
             closedTreeIds: [...viewState.closedTreeIds],
           })
         }
+        await flushIconsFavorites()
         sessionHydratedRef.current = false
         cancelAutosaveGeneration(oldGeneration)
         clearDocs()
@@ -339,6 +339,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
         setTreeItems([])
         useLinkGraphStore.getState().reset()
         setBackendGeneration(null)
+        useViewStateStore.setState({ iconOverrides: {}, favorites: new Set() })
         setVault(null)
         return
       }
@@ -367,6 +368,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
           await applyIdMigration(path)
         }
       }
+      await flushIconsFavorites()
       const loaded = activateBackend ? await loadVaultData(path!) : await loadActiveVaultData()
       if (switchRef.current.requestId !== requestId) return
       const activePath = loaded.vaultPath
@@ -381,6 +383,9 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       clearDocs()
       setTabs([])
       setActiveTabKey("")
+      if (currentVault !== activePath) {
+        useViewStateStore.setState({ iconOverrides: {}, favorites: new Set() })
+      }
       setVault(activePath)
       setBackendGeneration(loaded.generation)
       const recoveryNotices = (loaded.sync.warnings ?? []).filter((warning) =>
@@ -412,7 +417,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       if (switchRef.current.requestId !== requestId) return
 
       // Only the main workspace restores its tabs. Note windows still share
-      // icons, favorites and other vault view settings from the session.
+      // the device-local view settings from the session.
       const restoreSession =
         ownsPersistence && useSettingsStore.getState().prefs.startup.restoreSession
       for (const { fileId } of session.tabs) {
@@ -421,8 +426,6 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       const remapped = applySessionRemap(session, pathToId, allIds, restoreSession)
 
       hydrateFromSession({
-        icons: remapped.icons,
-        favorites: remapped.favorites,
         viewModes: remapped.viewModes,
         primaryLayers: remapped.primaryLayers,
         contentWidths: remapped.contentWidths,
@@ -574,14 +577,12 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
             schemaVersion: SESSION_SCHEMA_VERSION,
             tabs: documents.map((tab) => ({ fileId: tab.fileId, title: tab.title })),
             activeFileId: active?.fileId ?? documents[0]?.fileId ?? "",
-            favorites: [...viewState.favorites],
             viewModes: viewState.viewModes,
             primaryLayers: viewState.primaryLayers,
             contentWidths: viewState.contentWidths,
             databaseTitleLabels: viewState.databaseTitleLabels,
             nestedNotesPlacements: viewState.nestedNotesPlacements,
             locked: [...viewState.lockedFileIds],
-            icons: viewState.iconOverrides,
             closedTreeIds: [...viewState.closedTreeIds],
           })
         } catch (error) {
@@ -624,6 +625,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
             closing = false
             return
           }
+          await flushIconsFavorites()
           await flushWindowStatePersistence()
         } catch (error) {
           logger.warn("window_close.autosave_flush_failed", { errorType: errorType(error) })
@@ -689,7 +691,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     // from re-running on every keystroke.
   }, [treeItems, vault, linkGraphRequest, linkGraphNeeded])
 
-  // Debounced session persistence (tabs + favorites + view-modes + content widths + database labels + locked + icons).
+  // Debounced persistence for tabs and device-local view settings.
   // Gated on sessionHydratedRef so loadVault's hydration doesn't echo back.
   // The folded folders are read when saving, not subscribed to: folding one must not re-render
   // the whole workspace. Their own subscription below saves them through the same writer.
@@ -704,14 +706,12 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
         schemaVersion: SESSION_SCHEMA_VERSION,
         tabs: entries,
         activeFileId: active?.fileId ?? entries[0]?.fileId ?? "",
-        favorites: [...favorites],
         viewModes,
         primaryLayers,
         contentWidths,
         databaseTitleLabels,
         nestedNotesPlacements,
         locked: [...lockedFileIds],
-        icons: iconOverrides,
         closedTreeIds: [...useViewStateStore.getState().closedTreeIds],
       })
     saveSessionRef.current = save
@@ -724,14 +724,12 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     vault,
     tabs,
     activeTabKey,
-    favorites,
     viewModes,
     primaryLayers,
     contentWidths,
     databaseTitleLabels,
     nestedNotesPlacements,
     lockedFileIds,
-    iconOverrides,
     ownsPersistence,
   ])
   React.useEffect(() => {

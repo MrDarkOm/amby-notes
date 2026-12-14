@@ -2293,6 +2293,13 @@ export const tr = {
         title: "Kasa kapatılamadı",
         line: "Notlarınıza dokunulmadı. Yeniden deneyin.",
       },
+      workspaceMetadata: {
+        title: "Simgeler ve favoriler",
+        loadFailed:
+          "Simgeler ve favoriler yüklenemedi. Yeniden denemek için not defterini tekrar açın.",
+        saveFailed:
+          "Değişiklik kaydedilemedi. Not defterine yazma iznini kontrol edip tekrar deneyin.",
+      },
       recoveryNotices: {
         title: "Yarım kalan işlemler bulundu: {{count}}",
         line: "Veriler saklanıyor ve hiçbir şey silinmedi — yapılacak bir şey yok. Ayrıntılar hata ayıklama günlüğünde.",

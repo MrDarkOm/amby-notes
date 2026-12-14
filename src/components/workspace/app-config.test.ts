@@ -562,7 +562,9 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     await saveSession(session)
     const loaded = await loadSession("/test/vault")
     expect(loaded.tabs).toHaveLength(1)
-    expect(loaded.icons["note-1"]).toBe("📝")
+    const raw = await settingsRepository.readVaultRaw(SESSION_FILE)
+    expect(JSON.parse(raw ?? "{}")).not.toHaveProperty("icons")
+    expect(JSON.parse(raw ?? "{}")).not.toHaveProperty("favorites")
 
     // Now fail subsequent session save
     vi.stubGlobal("localStorage", {

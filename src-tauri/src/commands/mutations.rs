@@ -14,6 +14,7 @@ use crate::system_recycle_bin;
 use crate::vault_context::VaultContext;
 use crate::vault_index;
 use crate::watcher::{self, PathFingerprint, WatcherState};
+use amby_core::icons_favorites::MovedFolderMetadata;
 use amby_core::vault_tools::modules::{Module, Modules};
 
 pub fn mutation_paths(result: &FsMutationResult) -> Vec<PathBuf> {
@@ -1163,27 +1164,38 @@ pub(crate) fn move_item_inner(
         &target_path,
         &preview.path_changes,
     )?;
-    let result = match move_item_impl(&vault, &source_path, &target_path) {
-        Ok(result) => {
-            watcher_state
-                .self_writes
-                .confirm_prepared_write(&prepared_move);
-            result
-        }
-        Err(error) => {
-            watcher_state
-                .self_writes
-                .cancel_prepared_write(&prepared_move);
-            return Err(error);
-        }
-    };
+    let mut moved_metadata = MovedFolderMetadata::default();
+    let result =
+        match move_item_recording_metadata(&vault, &source_path, &target_path, &mut moved_metadata)
+        {
+            Ok(result) => {
+                watcher_state
+                    .self_writes
+                    .confirm_prepared_write(&prepared_move);
+                result
+            }
+            Err(error) => {
+                watcher_state
+                    .self_writes
+                    .cancel_prepared_write(&prepared_move);
+                return Err(error);
+            }
+        };
     let recorded = apply_rewrites_or_roll_back(
         watcher_state,
         &prepared_move,
         &vault_root,
         &plan,
         "move",
-        || rollback_move_item(&vault, &source_path, &target_path, &result),
+        || {
+            rollback_move_with_metadata(
+                &vault,
+                &source_path,
+                &target_path,
+                &result,
+                Some(&moved_metadata),
+            )
+        },
     )?;
     let rewritten = recorded.iter().map(|note| note.path.clone()).collect();
     // Every move can be undone exactly: the notes whose links it rewrote get their bytes back
@@ -1195,6 +1207,7 @@ pub(crate) fn move_item_inner(
         primary_path: result.primary_path.clone().unwrap_or_default(),
         path_changes: result.path_changes.clone(),
         rewritten: rewritten_notes(recorded),
+        moved_metadata,
     });
     // Move paths were registered before their rename. Link-refactor paths are
     // currently produced by the rewrite plan after the move and retain their
@@ -1658,7 +1671,13 @@ pub(crate) fn rename_item_inner(
         .map(|dir| keep_descriptions(&vault, dir, renamed_folder))
         .unwrap_or_default();
     let prepared_rename = prepare_path_changes(watcher_state, &preview.path_changes);
-    let mut result = match rename_item_impl(&vault, &operation_path, &new_name) {
+    let mut moved_metadata = MovedFolderMetadata::default();
+    let mut result = match rename_item_recording_metadata(
+        &vault,
+        &operation_path,
+        &new_name,
+        &mut moved_metadata,
+    ) {
         Ok(result) => {
             watcher_state
                 .self_writes
@@ -1678,7 +1697,7 @@ pub(crate) fn rename_item_inner(
         &vault_root,
         &plan,
         "rename",
-        || rollback_rename_item(&vault, &operation_path, &result),
+        || rollback_rename_with_metadata(&vault, &operation_path, &result, Some(&moved_metadata)),
     )?;
     let mut rewritten: Vec<PathBuf> = recorded.iter().map(|note| note.path.clone()).collect();
     let mut undo_notes = rewritten_notes(recorded);
@@ -1725,6 +1744,7 @@ pub(crate) fn rename_item_inner(
         path_changes: result.path_changes.clone(),
         extra_renames,
         rewritten: undo_notes,
+        moved_metadata,
     });
     if operation_path != path {
         result.primary_path = result

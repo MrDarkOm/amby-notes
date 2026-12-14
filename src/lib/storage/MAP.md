@@ -1,7 +1,6 @@
 # Storage boundary map
 
-All frontend vault I/O enters through [../storage.ts](../storage.ts) (facade) and
-[index.ts](index.ts). Components must not introduce direct desktop filesystem I/O.
+Frontend I/O uses [storage.ts](../storage.ts) and [index.ts](index.ts). Icons and favorites use dedicated IPC and a localStorage fallback.
 
 | Concern                                      | Owner                                                                                                                                                                                                                                          |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,4 +1,5 @@
 import type {
+  IconsFavorites,
   CredentialInfo,
   CustomProperty,
   FileMetadata,
@@ -189,6 +190,10 @@ export interface StoragePort extends DatabasePort, ProjectPort, NoteModulesPort,
   readGlobalRaw(file: string): Promise<string | null>
   writeGlobalRaw(file: string, contents: string): Promise<void>
   compareWriteGlobalRaw(file: string, expected: string | null, contents: string): Promise<boolean>
+  loadIconsFavorites(expectedGeneration: number): Promise<IconsFavorites>
+  setVaultIcon(id: string, icon: string, expectedGeneration: number): Promise<void>
+  setVaultFavorite(id: string, favorited: boolean, expectedGeneration: number): Promise<void>
+  writeVaultSession(contents: string, expectedGeneration: number | null): Promise<void>
   readVaultRaw(rel: string): Promise<string | null>
   compareWriteWorkspaceConfig(
     expected: string | null,

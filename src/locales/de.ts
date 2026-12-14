@@ -2361,6 +2361,13 @@ export const de = {
         title: "Der Vault konnte nicht geschlossen werden",
         line: "Ihre Notizen sind unberührt. Versuchen Sie es erneut.",
       },
+      workspaceMetadata: {
+        title: "Symbole und Favoriten",
+        loadFailed:
+          "Symbole und Favoriten konnten nicht geladen werden. Öffne das Notizbuch erneut.",
+        saveFailed:
+          "Die Änderung konnte nicht gespeichert werden. Prüfe die Schreibrechte des Notizbuchs und versuche es erneut.",
+      },
       recoveryNotices: {
         title: "Unterbrochene Vorgänge gefunden: {{count}}",
         line: "Die Daten sind erhalten und nichts wurde gelöscht – Sie müssen nichts tun. Details stehen im Debug-Protokoll.",

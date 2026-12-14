@@ -123,6 +123,9 @@ fn execute_with_scope(
         .transpose()
         .map_err(|_| "unavailable")?;
     ensure_clean_for_text_edit(root)?;
+    if !dry_run && matches!(operation, Operation::Rename { .. } | Operation::Move { .. }) {
+        crate::icons_favorites::migrate_under_lock(root).map_err(|_| "unavailable")?;
+    }
     let (mut outcome, steps) = plan::prepare(root, operation)?;
     if let Some(scope) = scope {
         // Tool output includes the affected-path list. Keep it within the

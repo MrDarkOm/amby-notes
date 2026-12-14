@@ -17,7 +17,7 @@ export function IconValue({
   fallback?: React.ReactNode
   className?: string
 }) {
-  if (value && /^data:image\/(?:png|jpeg|webp);base64,/u.test(value)) {
+  if (value && /^data:image\/(?:png|jpeg|webp|gif);base64,/u.test(value)) {
     return (
       <img
         src={value}

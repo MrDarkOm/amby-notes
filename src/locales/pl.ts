@@ -2334,6 +2334,12 @@ export const pl = {
         title: "Nie udało się zamknąć sejfu",
         line: "Twoje notatki są nietknięte. Spróbuj ponownie.",
       },
+      workspaceMetadata: {
+        title: "Ikony i ulubione",
+        loadFailed: "Nie udało się wczytać ikon i ulubionych. Otwórz ponownie ten notatnik.",
+        saveFailed:
+          "Nie udało się zapisać zmiany. Sprawdź uprawnienia do zapisu w notatniku i spróbuj ponownie.",
+      },
       recoveryNotices: {
         title: "Znaleziono niedokończone operacje: {{count}}",
         line: "Dane są zachowane i nic nie zostało usunięte — nie musisz nic robić. Szczegóły są w logu debugowania.",

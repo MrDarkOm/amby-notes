@@ -2347,6 +2347,12 @@ export const es = {
         title: "No se pudo cerrar la bóveda",
         line: "Tus notas no se han tocado. Inténtalo de nuevo.",
       },
+      workspaceMetadata: {
+        title: "Iconos y favoritos",
+        loadFailed: "No se pudieron cargar los iconos y favoritos. Vuelve a abrir el cuaderno.",
+        saveFailed:
+          "No se pudo guardar el cambio. Comprueba los permisos de escritura del cuaderno e inténtalo de nuevo.",
+      },
       recoveryNotices: {
         title: "Se encontraron operaciones sin terminar: {{count}}",
         line: "Los datos se conservan y no se eliminó nada: no hay nada que hacer. Los detalles están en el registro de depuración.",

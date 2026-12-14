@@ -904,3 +904,23 @@ Rules every client must follow:
    states to show the person, not as errors to retry blindly; treat `429`, `503` and `507
 server_storage_full` as "retry later", honouring `Retry-After`.
 7. Never put a token in a URL, never log tokens, keys or codes, and never follow a redirect to `http://`.
+
+## 7. Workspace metadata merges
+
+The [vault format](vault-format.md#icons-and-favorites) defines the synchronized
+`.amby/icons.jsonl`, `.amby/favorites.jsonl` and `.amby/icon-images/` paths. The
+sidecars use the base and conflict sets from the [sync merge appendix](sync-plan.md#appendix-г-conflicts-v2)
+and admit versions up to 1 MiB. Independently created sidecars merge against an empty base.
+
+- **Icons.** Merge rows by `id`. A change on one side wins, and equal changes are kept
+  once. A divergent edit of one key gives a whole-file conflict with both versions available.
+- **Favorites.** Keep surviving base IDs in base order. Removing a base ID on either side
+  removes it. Add each new ID once before the next surviving base ID from its source, or at
+  the end when none follows it. At a shared position, place local additions before remote
+  additions, preserving their source order. Divergent edits to the same row's extra fields
+  give a whole-file conflict.
+- **Unreadable rows.** Invalid JSON, unsupported row shapes, or duplicate IDs make the file
+  ineligible for automatic merge. The conflict path retains the file versions, and a readable
+  local sidecar stays in place if the incoming sidecar is unreadable.
+- **Image bytes.** Icons point to immutable, content-addressed files. The engine transfers
+  those files with its usual binary-file rules.

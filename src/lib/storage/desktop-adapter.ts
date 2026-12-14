@@ -109,6 +109,7 @@ import type {
   DatabaseHistoryStatus,
 } from "./database-types"
 import type {
+  IconsFavorites,
   CredentialInfo,
   CustomProperty,
   FileMetadata,
@@ -1273,6 +1274,26 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(
       commands.compareWriteWorkspaceConfig(expected, contents, expectedGeneration),
     )
+  }
+
+  async loadIconsFavorites(expectedGeneration: number): Promise<IconsFavorites> {
+    return unwrapCommand(commands.loadIconsFavorites(expectedGeneration))
+  }
+
+  async setVaultIcon(id: string, icon: string, expectedGeneration: number): Promise<void> {
+    await unwrapCommand(commands.setVaultIcon(id, icon, expectedGeneration))
+  }
+
+  async setVaultFavorite(
+    id: string,
+    favorited: boolean,
+    expectedGeneration: number,
+  ): Promise<void> {
+    await unwrapCommand(commands.setVaultFavorite(id, favorited, expectedGeneration))
+  }
+
+  async writeVaultSession(contents: string, expectedGeneration: number | null): Promise<void> {
+    await unwrapCommand(commands.writeVaultSession(contents, expectedGeneration))
   }
 
   async readVaultRaw(rel: string): Promise<string | null> {

@@ -11,6 +11,7 @@ use crate::crypto::header::ItemKind;
 use super::classify::Lc;
 use super::conflict_set::{encode_meta, set_paths, SetMeta};
 use super::flow::{Flow, Res};
+use super::icons_favorites;
 use super::merge::{merge_text, MergeOutcome};
 use super::model::{
     ConflictRecord, CycleReport, Direction, ItemError, ItemErrorKind, PlannedChange, PlannedKind,
@@ -463,11 +464,15 @@ impl Engine {
         let limit = merge_limit(note_path);
         let wants_base = is_merge_path(note_path) && srv.size <= limit as u64;
         let group = kind_of_path(note_path);
+        let keyed = icons_favorites::Kind::from_path(note_path);
 
         let mut server_bytes: Option<Vec<u8>> = None;
         let mut merged: Option<Vec<u8>> = None;
         // З33, З52: a group is looked at as a whole before anything is written.
-        if let (Some(kind), Some(local), true) = (group, &local_bytes, wants_base) {
+        if let (Some(local), true) = (
+            &local_bytes,
+            wants_base && (group.is_some() || keyed.is_some()),
+        ) {
             let server = match self.download_bytes(srv) {
                 Ok(bytes) => bytes,
                 Err(Failed::Item(kind)) => {
@@ -479,7 +484,12 @@ impl Engine {
             };
             // An unreadable incoming group never replaces a readable local one: the local file
             // stays on the path and the incoming one goes to a conflict set (Ж26, З33).
-            if check_group(kind, &server).is_err() && check_group(kind, local).is_ok() {
+            let readable = |bytes: &[u8]| match (group, keyed) {
+                (Some(kind), _) => check_group(kind, bytes).is_ok(),
+                (_, Some(kind)) => icons_favorites::is_mergeable(kind, bytes),
+                _ => false,
+            };
+            if !readable(&server) && readable(local) {
                 if let Some(mut copy) = put.copy.clone().or_else(|| put.guard.clone()) {
                     copy.other_hash = hash_of(&server);
                     copy.other_size = server.len() as u64;
@@ -521,10 +531,16 @@ impl Engine {
                             GroupMergeOutcome::Clean(bytes) => Some(bytes),
                             _ => None,
                         },
-                        None => match merge_text(base, local, &server) {
-                            MergeOutcome::Clean(bytes) => Some(bytes),
-                            _ => None,
-                        },
+                        None => {
+                            let outcome = match keyed {
+                                Some(kind) => icons_favorites::merge(kind, base, local, &server),
+                                None => merge_text(base, local, &server),
+                            };
+                            match outcome {
+                                MergeOutcome::Clean(bytes) => Some(bytes),
+                                _ => None,
+                            }
+                        }
                     };
                     server_bytes = Some(server);
                 }

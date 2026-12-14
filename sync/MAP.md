@@ -205,3 +205,5 @@ space ends with `HubEvent::SpaceRemoved`), `client::SyncClient::delete_space`, a
 `SyncRuntime::delete_space` (stops the session, saves the switch off, then DELETE; a `404`/`405` counts
 only when the space list proves the id absent). Contract: delete only the server copy; all local user
 files remain. Test batch and coverage: [report](../docs/road/target/sync-delete-space-tests.md).
+
+[Icons and favorites](core/src/engine/icons_favorites.rs) use a keyed merge and keep an engine base. Divergent icon edits use the whole-file conflict path.

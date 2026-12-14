@@ -7,6 +7,7 @@ pub mod database_row_history;
 pub mod debug;
 pub mod external;
 pub mod history;
+pub mod icons_favorites;
 pub mod import_files;
 pub mod mcp_clients;
 pub mod modules;

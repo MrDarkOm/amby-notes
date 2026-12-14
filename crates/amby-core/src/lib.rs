@@ -11,6 +11,7 @@ pub mod database;
 pub mod desktop_launch;
 pub mod frontmatter;
 pub mod history;
+pub mod icons_favorites;
 pub mod index;
 pub mod lock_util;
 pub mod mcp;

@@ -2340,6 +2340,12 @@ export const it = {
         title: "Impossibile chiudere il vault",
         line: "Le tue note non sono state toccate. Riprova.",
       },
+      workspaceMetadata: {
+        title: "Icone e preferiti",
+        loadFailed: "Impossibile caricare icone e preferiti. Riapri il taccuino per riprovare.",
+        saveFailed:
+          "Impossibile salvare la modifica. Verifica i permessi di scrittura del taccuino e riprova.",
+      },
       recoveryNotices: {
         title: "Operazioni incomplete trovate: {{count}}",
         line: "I dati sono conservati e non è stato eliminato nulla: non c'è nulla da fare. I dettagli sono nel log di debug.",

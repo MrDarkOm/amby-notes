@@ -198,6 +198,7 @@ fn undo_paths(
             path_changes,
             extra_renames,
             rewritten,
+            ..
         } => {
             confined(vault, original_path)?;
             confined(vault, primary_path)?;
@@ -223,6 +224,7 @@ fn undo_paths(
             primary_path,
             path_changes,
             rewritten,
+            ..
         } => {
             let source = confined(vault, source_path)?;
             confined(vault, target_path)?;

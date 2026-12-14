@@ -25,6 +25,7 @@ import {
 import { searchWebNotes } from "./web-search"
 import { withWebStorage } from "./web-storage-error"
 import type {
+  IconsFavorites,
   CredentialInfo,
   CustomProperty,
   FileMetadata,
@@ -1302,6 +1303,9 @@ export class WebAdapterCore implements StoragePort {
       return { ...updated, name: newName }
     })
     webSaveTree(nextTree)
+    withWebStorage(() =>
+      metadataStorage.remapIconsFavorites(WEB_VAULT, oldPrefix, newPrefix, pathChanges),
+    )
 
     return {
       primaryId: folder ? `folder:${newPrefix}` : primaryPath,
@@ -1379,6 +1383,12 @@ export class WebAdapterCore implements StoragePort {
     }
     const nextTree = webAddChild(removed.tree, targetParentId, moved)
     webSaveTree(nextTree)
+    withWebStorage(() =>
+      metadataStorage.remapIconsFavorites(WEB_VAULT, sourceRoot, newRoot, [
+        ...pathChanges,
+        ...sourceChanges,
+      ]),
+    )
 
     return {
       primaryId: sourceFolder ? `folder:${newRoot}` : primaryPath,
@@ -1867,6 +1877,38 @@ export class WebAdapterCore implements StoragePort {
       if (metadataStorage.readVault("workspace.json") !== expected) return false
       metadataStorage.writeVault("workspace.json", contents)
       return true
+    })
+  }
+
+  async loadIconsFavorites(_expectedGeneration: number): Promise<IconsFavorites> {
+    return withWebStorage(() => metadataStorage.loadIconsFavorites(WEB_VAULT))
+  }
+
+  async setVaultIcon(id: string, icon: string, _expectedGeneration: number): Promise<void> {
+    withWebStorage(() => {
+      const current = metadataStorage.loadIconsFavorites(WEB_VAULT)
+      metadataStorage.saveIconsFavorites({ ...current, icons: { ...current.icons, [id]: icon } })
+    })
+  }
+
+  async setVaultFavorite(
+    id: string,
+    favorited: boolean,
+    _expectedGeneration: number,
+  ): Promise<void> {
+    withWebStorage(() => {
+      const current = metadataStorage.loadIconsFavorites(WEB_VAULT)
+      const favorites = new Set(current.favorites)
+      if (favorited) favorites.add(id)
+      else favorites.delete(id)
+      metadataStorage.saveIconsFavorites({ ...current, favorites: [...favorites] })
+    })
+  }
+
+  async writeVaultSession(contents: string, _expectedGeneration: number | null): Promise<void> {
+    withWebStorage(() => {
+      metadataStorage.loadIconsFavorites(WEB_VAULT)
+      metadataStorage.writeVault("session.json", contents)
     })
   }
 
