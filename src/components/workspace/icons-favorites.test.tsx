@@ -68,3 +68,15 @@ it("sends individual icon and favorite edits to storage", async () => {
     ])
   })
 })
+
+it("rereads icons and favorites after the app renames or moves an item", async () => {
+  // Rust rewrites folder keys inside the rename itself; the watcher event is not guaranteed.
+  load.mockResolvedValue({ icons: { "folder:/v/New": "🌿" }, favorites: ["note"] })
+  useViewStateStore.setState({ iconOverrides: { "folder:/v/Old": "🌿" } })
+  useViewStateStore.getState().applyMutation([], (path) => path.replace("/v/Old", "/v/New"))
+  await waitFor(() => {
+    expect(load).toHaveBeenCalledWith(7)
+    expect(useViewStateStore.getState().iconOverrides).toEqual({ "folder:/v/New": "🌿" })
+    expect([...useViewStateStore.getState().favorites]).toEqual(["note"])
+  })
+})

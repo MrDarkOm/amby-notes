@@ -1,6 +1,6 @@
 import { create } from "zustand"
 import { errorType, logger } from "@/lib/logger"
-import { isTauri, loadIconsFavorites, setVaultFavorite, setVaultIcon } from "@/lib/storage"
+import { loadIconsFavorites, setVaultFavorite, setVaultIcon } from "@/lib/storage"
 import { useAppNoticesStore } from "./notices/use-app-notices-store"
 import { useVaultStore } from "./use-vault-store"
 import type { DocumentViewMode } from "./document-editor"
@@ -210,7 +210,9 @@ function createViewStateStore() {
       set((s) => ({ linkedLayersByDoc: { ...s.linkedLayersByDoc, [id]: layers } })),
 
     applyMutation: (deletedIds, remapPath = (path) => path) => {
-      if (!isTauri()) void refreshIconsFavorites()
+      // Rust already rewrote moved folder keys; reread them instead of waiting for the watcher,
+      // whose event for the app's own sidecar write is not guaranteed.
+      void refreshIconsFavorites()
       set((s) => {
         const deleted = new Set(deletedIds)
         const isDeleted = (id: string) => {
