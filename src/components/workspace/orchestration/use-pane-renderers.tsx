@@ -821,6 +821,7 @@ export function usePaneRenderers({
               onNewNote={handleNewFileIn}
               onNewFolder={handleNewFolderIn}
               onConvertToNote={handleConvertFolderToNote}
+              onRename={handleRenameFile}
               onIconChange={(icon) => handleSetIcon(leafActiveFolder.id, icon)}
             />
           ) : leafMissingFolder && leafActiveTab ? (

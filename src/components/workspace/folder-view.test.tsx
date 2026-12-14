@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest"
-import { cleanup, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import "@/lib/i18n"
 import { FolderView } from "./folder-view"
 import type { TreeItem } from "./sidebar-tree"
@@ -36,5 +36,45 @@ describe("folder view cards", () => {
     expect(kind("Buy")).toBe("База данных")
     expect(kind("Draw")).toBe("Набросок")
     expect(kind("Board")).toBe("Canvas")
+  })
+})
+
+describe("folder view title", () => {
+  const folder = {
+    id: "folder:/v/Языки",
+    path: "/v/Языки",
+    name: "Языки",
+    type: "folder",
+    children: [],
+  } as TreeItem
+  const view = (onRename: (id: string, name: string) => Promise<never> | Promise<unknown>) =>
+    render(
+      <FolderView
+        folder={folder}
+        onOpenItem={() => {}}
+        onNewNote={() => {}}
+        onNewFolder={() => {}}
+        onIconChange={() => {}}
+        onRename={onRename as never}
+      />,
+    )
+
+  it("renames the folder when a new name is typed and Enter is pressed", async () => {
+    const onRename = vi.fn(async () => ({ status: "renamed" as const }))
+    view(onRename)
+    const field = screen.getByRole("textbox", { name: "Языки" })
+    fireEvent.change(field, { target: { value: "Языки2" } })
+    fireEvent.keyDown(field, { key: "Enter" })
+    await waitFor(() => expect(onRename).toHaveBeenCalledWith("folder:/v/Языки", "Языки2"))
+  })
+
+  it("keeps the typed name and says why when the name is refused", async () => {
+    const onRename = vi.fn(async () => ({ status: "failed" as const, text: "Имя занято" }))
+    view(onRename)
+    const field = screen.getByRole("textbox", { name: "Языки" })
+    fireEvent.change(field, { target: { value: "Daily" } })
+    fireEvent.keyDown(field, { key: "Enter" })
+    expect(await screen.findByTestId("rename-hint")).toHaveProperty("textContent", "Имя занято")
+    expect((field as HTMLInputElement).value).toBe("Daily")
   })
 })

@@ -1,3 +1,4 @@
+import type { RenameOutcome } from "../file-actions/rename-outcome"
 import { MissingTabTarget } from "../missing-tab-target"
 import type { ActivityButton, PanelId, Side, PanelRenderProps } from "../panel-registry"
 import type { LayoutLeafItem } from "../split-tree"
@@ -52,6 +53,7 @@ interface WorkspaceFocusLayoutProps {
   renderContributedTab: (targetTab?: Tab | null, paneId?: string) => React.ReactNode
   activeFolder: TreeItem | null
   activeFolderMissing: boolean
+  handleRenameFile: (id: string, newName: string) => Promise<RenameOutcome>
   handleNewFileIn: (
     parentId: string | null,
     inNewTab?: boolean,
@@ -131,6 +133,7 @@ export function WorkspaceFocusLayout({
   renderContributedTab,
   activeFolder,
   activeFolderMissing,
+  handleRenameFile,
   handleNewFileIn,
   handleNewFolderIn,
   handleConvertFolderToNote,
@@ -237,6 +240,7 @@ export function WorkspaceFocusLayout({
           onNewNote={handleNewFileIn}
           onNewFolder={handleNewFolderIn}
           onConvertToNote={handleConvertFolderToNote}
+          onRename={handleRenameFile}
           onIconChange={(icon) => handleSetIcon(activeFolder.id, icon)}
         />
       ) : activeFolderMissing && activeTab ? (

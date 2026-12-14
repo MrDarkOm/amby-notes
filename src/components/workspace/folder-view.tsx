@@ -15,6 +15,9 @@ import type { TreeItem } from "./sidebar-tree"
 import { countFolderContents } from "./folder-view-utils"
 import { EmojiPickerPanel } from "./tiptap/EmojiPickerPanel"
 import { TreeItemIcon } from "./tree/tree-icons"
+import { RenameHint } from "./notices/rename-hint"
+import { isEnterKey } from "@/lib/keyboard"
+import { renameFailureText, type RenameOutcome } from "./file-actions/rename-outcome"
 
 interface FolderViewProps {
   folder: TreeItem
@@ -26,6 +29,8 @@ interface FolderViewProps {
   /** Focus mode has no gap under the panel. */
   isFocusMode?: boolean
   onIconChange: (icon: string) => void
+  /** Renames the folder from its title, as the tree does. */
+  onRename?: (id: string, newName: string) => Promise<RenameOutcome>
 }
 
 /** What each card is, under its name; any other kind of file reads as a note. */
@@ -65,6 +70,7 @@ export function FolderView({
   onNewFolder,
   onConvertToNote,
   onIconChange,
+  onRename,
   isFocusMode,
 }: FolderViewProps) {
   const { t, i18n } = useTranslation()
@@ -144,9 +150,11 @@ export function FolderView({
                   </div>
                 )}
               </div>
-              <h1 className="truncate text-3xl font-semibold tracking-tight text-fg">
-                {folder.name}
-              </h1>
+              <FolderTitle
+                key={folder.id}
+                name={folder.name}
+                onRename={onRename ? (name) => onRename(folder.id, name) : undefined}
+              />
               <p className="mt-2 text-sm text-fg-muted">
                 {t("folderView.summary", { notes: counts.notes, folders: counts.folders })}
               </p>
@@ -259,6 +267,84 @@ export function FolderView({
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** The folder's name; typing a new one renames the folder, and a refused name says why under it. */
+function FolderTitle({
+  name,
+  onRename,
+}: {
+  name: string
+  onRename?: (name: string) => Promise<RenameOutcome>
+}) {
+  const [value, setValue] = React.useState(name)
+  const [refused, setRefused] = React.useState<{ name: string; text: string } | null>(null)
+  const busy = React.useRef(false)
+  React.useEffect(() => setValue(name), [name])
+
+  if (!onRename) {
+    return (
+      <h1 className="w-fit max-w-full truncate text-3xl font-semibold tracking-tight text-fg">
+        {name}
+      </h1>
+    )
+  }
+
+  async function commit(): Promise<boolean> {
+    const trimmed = value.trim()
+    if (busy.current) return false
+    if (!trimmed || trimmed === name || trimmed === refused?.name) {
+      setValue(name)
+      setRefused(null)
+      return true
+    }
+    busy.current = true
+    try {
+      const text = renameFailureText(await onRename!(trimmed))
+      if (text) {
+        setRefused({ name: trimmed, text })
+        return false
+      }
+      setRefused(null)
+      return true
+    } finally {
+      busy.current = false
+    }
+  }
+
+  const hint = refused && value.trim() === refused.name ? refused.text : null
+  return (
+    <div className="relative">
+      <input
+        value={value}
+        aria-label={name}
+        aria-invalid={hint ? true : undefined}
+        aria-describedby={hint ? "folder-title-rename-hint" : undefined}
+        onChange={(event) => setValue(event.target.value)}
+        onBlur={() => void commit()}
+        onKeyDown={(event) => {
+          if (isEnterKey(event)) {
+            event.preventDefault()
+            const input = event.currentTarget
+            void commit().then((closed) => closed && input.blur())
+          }
+          if (event.key === "Escape") {
+            setValue(name)
+            setRefused(null)
+            event.currentTarget.blur()
+          }
+        }}
+        className="w-full min-w-0 cursor-text truncate border-0 bg-transparent p-0 text-3xl font-semibold tracking-tight text-fg outline-hidden"
+      />
+      {hint && (
+        <RenameHint
+          id="folder-title-rename-hint"
+          text={hint}
+          className="absolute left-0 top-full z-10 mt-1 max-w-full"
+        />
+      )}
     </div>
   )
 }

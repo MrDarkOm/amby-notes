@@ -1597,6 +1597,7 @@ export function WorkspaceOrchestration() {
         renderContributedTab={renderContributedTab}
         activeFolder={activeFolder}
         activeFolderMissing={activeFolderMissing}
+        handleRenameFile={handleRenameFile}
         handleNewFileIn={handleNewFileIn}
         handleNewFolderIn={handleNewFolderIn}
         handleConvertFolderToNote={supernotesEnabled ? handleConvertFolderToNote : undefined}
