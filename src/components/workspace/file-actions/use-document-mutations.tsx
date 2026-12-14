@@ -242,7 +242,21 @@ export function useDocumentMutations({
           useVaultStore.getState().generation,
           path,
         )
-        const result = await renameItem(vault ?? "", path, newName)
+        const renamed = await renameItem(vault ?? "", path, newName)
+        // A folder rename reports the files it moved, not the folder: add it, as a move does, so
+        // its tab, icon and other folder-keyed state follow it.
+        const result =
+          item.type === "folder" &&
+          renamed.primaryPath &&
+          !renamed.pathChanges.some((change) => change.oldPath === path)
+            ? {
+                ...renamed,
+                pathChanges: [
+                  ...renamed.pathChanges,
+                  { oldPath: path, newPath: renamed.primaryPath },
+                ],
+              }
+            : renamed
         newPathOf = (oldPath) => pathAfterMutation(result, oldPath)
         handleApplyMutation(result)
         // A page that databases list changed its title: their lists read it again.
