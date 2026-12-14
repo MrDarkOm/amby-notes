@@ -96,3 +96,25 @@ fn migration_merges_extracts_and_retries_from_an_exact_backup() {
     assert_eq!(cleaned["unknown"], session["unknown"]);
     assert_eq!(cleaned["activeFileId"], session["activeFileId"]);
 }
+
+#[test]
+fn an_unreadable_legacy_image_does_not_stop_the_migration() {
+    let vault = Vault::new();
+    let original = serde_json::json!({
+        "icons": { "bad": "data:image/svg+xml;base64,PHN2Zy8+", "good": "🌿" },
+        "favorites": ["good"],
+        "activeFileId": "good"
+    })
+    .to_string();
+    vault.put("session.json", &original);
+    let loaded = metadata::load(&vault.0).unwrap();
+    assert_eq!(loaded.icons.len(), 1);
+    assert_eq!(loaded.icons["good"], "🌿");
+    assert_eq!(loaded.favorites, ["good"]);
+    let journal = "migrations/icons-favorites-v1";
+    assert!(vault
+        .get(&format!("{journal}/outcome.json"))
+        .contains("completed"));
+    // The skipped image is kept byte for byte in the backup.
+    assert_eq!(vault.get(&format!("{journal}/backup.json")), original);
+}

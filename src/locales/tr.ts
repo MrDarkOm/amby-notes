@@ -2295,10 +2295,8 @@ export const tr = {
       },
       workspaceMetadata: {
         title: "Simgeler ve favoriler",
-        loadFailed:
-          "Simgeler ve favoriler yüklenemedi. Yeniden denemek için not defterini tekrar açın.",
-        saveFailed:
-          "Değişiklik kaydedilemedi. Not defterine yazma iznini kontrol edip tekrar deneyin.",
+        loadFailed: "Simgeler ve favoriler yüklenemedi. Yeniden denemek için kasayı tekrar açın.",
+        saveFailed: "Değişiklik kaydedilemedi. Kasaya yazma iznini kontrol edip tekrar deneyin.",
       },
       recoveryNotices: {
         title: "Yarım kalan işlemler bulundu: {{count}}",

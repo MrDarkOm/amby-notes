@@ -2335,9 +2335,9 @@ export const ptBR = {
       workspaceMetadata: {
         title: "Ícones e favoritos",
         loadFailed:
-          "Não foi possível carregar os ícones e favoritos. Reabra este caderno para tentar novamente.",
+          "Não foi possível carregar os ícones e favoritos. Reabra este cofre para tentar novamente.",
         saveFailed:
-          "Não foi possível salvar a alteração. Verifique as permissões de escrita do caderno e tente novamente.",
+          "Não foi possível salvar a alteração. Verifique as permissões de escrita do cofre e tente novamente.",
       },
       recoveryNotices: {
         title: "Operações inacabadas encontradas: {{count}}",

@@ -191,7 +191,8 @@ The one-time local migration records `in_progress`, `failed`, or `completed` in
 `migrations/icons-favorites-v1/outcome.json`. Its `backup.json` preserves the exact original
 session bytes when a session exists. Retries reuse that backup. Existing sidecars keep their
 icons and favorite order, with missing icons and local favorites appended by key or order as
-appropriate. The migration drops and logs folder keys outside the vault. After saving and
+appropriate. The migration drops and logs folder keys outside the vault, and skips and logs a legacy
+image it cannot read (its bytes stay in the backup). After saving and
 re-reading both sidecars, it atomically removes the two legacy fields from `session.json`,
 preserving all other values, then marks completion. A failed preflight or sidecar write
 leaves the session intact. To roll back for an older Amby build, close Amby and restore the

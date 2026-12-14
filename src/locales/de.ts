@@ -2364,9 +2364,9 @@ export const de = {
       workspaceMetadata: {
         title: "Symbole und Favoriten",
         loadFailed:
-          "Symbole und Favoriten konnten nicht geladen werden. Öffne das Notizbuch erneut.",
+          "Symbole und Favoriten konnten nicht geladen werden. Öffnen Sie den Vault erneut.",
         saveFailed:
-          "Die Änderung konnte nicht gespeichert werden. Prüfe die Schreibrechte des Notizbuchs und versuche es erneut.",
+          "Die Änderung konnte nicht gespeichert werden. Prüfen Sie, ob der Vault beschreibbar ist, und versuchen Sie es erneut.",
       },
       recoveryNotices: {
         title: "Unterbrochene Vorgänge gefunden: {{count}}",

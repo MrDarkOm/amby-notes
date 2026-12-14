@@ -2349,9 +2349,9 @@ export const es = {
       },
       workspaceMetadata: {
         title: "Iconos y favoritos",
-        loadFailed: "No se pudieron cargar los iconos y favoritos. Vuelve a abrir el cuaderno.",
+        loadFailed: "No se pudieron cargar los iconos y favoritos. Vuelve a abrir la bóveda.",
         saveFailed:
-          "No se pudo guardar el cambio. Comprueba los permisos de escritura del cuaderno e inténtalo de nuevo.",
+          "No se pudo guardar el cambio. Comprueba los permisos de escritura de la bóveda e inténtalo de nuevo.",
       },
       recoveryNotices: {
         title: "Se encontraron operaciones sin terminar: {{count}}",

@@ -2360,9 +2360,9 @@ export const fr = {
       workspaceMetadata: {
         title: "Icônes et favoris",
         loadFailed:
-          "Impossible de charger les icônes et les favoris. Rouvrez ce carnet pour réessayer.",
+          "Impossible de charger les icônes et les favoris. Rouvrez ce coffre pour réessayer.",
         saveFailed:
-          "Impossible d’enregistrer la modification. Vérifiez les droits d’écriture du carnet et réessayez.",
+          "Impossible d’enregistrer la modification. Vérifiez les droits d’écriture du coffre et réessayez.",
       },
       recoveryNotices: {
         title: "Opérations inachevées trouvées : {{count}}",

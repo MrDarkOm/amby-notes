@@ -2342,9 +2342,9 @@ export const it = {
       },
       workspaceMetadata: {
         title: "Icone e preferiti",
-        loadFailed: "Impossibile caricare icone e preferiti. Riapri il taccuino per riprovare.",
+        loadFailed: "Impossibile caricare icone e preferiti. Riapri il vault per riprovare.",
         saveFailed:
-          "Impossibile salvare la modifica. Verifica i permessi di scrittura del taccuino e riprova.",
+          "Impossibile salvare la modifica. Verifica i permessi di scrittura del vault e riprova.",
       },
       recoveryNotices: {
         title: "Operazioni incomplete trovate: {{count}}",

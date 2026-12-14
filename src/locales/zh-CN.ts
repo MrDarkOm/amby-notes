@@ -2192,8 +2192,8 @@ export const zhCN = {
       },
       workspaceMetadata: {
         title: "图标和收藏",
-        loadFailed: "无法加载图标和收藏。请重新打开此笔记本后重试。",
-        saveFailed: "无法保存更改。请确认笔记本可写后重试。",
+        loadFailed: "无法加载图标和收藏。请重新打开此库后重试。",
+        saveFailed: "无法保存更改。请确认库可写后重试。",
       },
       recoveryNotices: {
         title: "发现未完成的操作：{{count}}",

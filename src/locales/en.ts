@@ -2281,9 +2281,8 @@ export const en = {
       },
       workspaceMetadata: {
         title: "Icons and favorites",
-        loadFailed: "Could not load icons and favorites. Reopen this notebook to retry.",
-        saveFailed:
-          "Could not save your change. Check that the notebook is writable and try again.",
+        loadFailed: "Could not load icons and favorites. Reopen this vault to retry.",
+        saveFailed: "Could not save your change. Check that the vault is writable and try again.",
       },
       recoveryNotices: {
         title: "Unfinished operations found: {{count}}",

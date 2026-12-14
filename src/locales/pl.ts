@@ -2336,9 +2336,9 @@ export const pl = {
       },
       workspaceMetadata: {
         title: "Ikony i ulubione",
-        loadFailed: "Nie udało się wczytać ikon i ulubionych. Otwórz ponownie ten notatnik.",
+        loadFailed: "Nie udało się wczytać ikon i ulubionych. Otwórz ponownie ten sejf.",
         saveFailed:
-          "Nie udało się zapisać zmiany. Sprawdź uprawnienia do zapisu w notatniku i spróbuj ponownie.",
+          "Nie udało się zapisać zmiany. Sprawdź uprawnienia do zapisu w sejfie i spróbuj ponownie.",
       },
       recoveryNotices: {
         title: "Znaleziono niedokończone operacje: {{count}}",

@@ -126,7 +126,15 @@ fn migrate(root: &Path) -> Result<(), String> {
     for (id, icon) in legacy.icons {
         if let Some(id) = legacy_key(root, &id) {
             if !icons.rows.iter().any(|row| row.id == id) {
-                icons.set_icon(&id, &images::store(root, &icon)?)?;
+                // One unreadable legacy image must not stop the whole migration: the vault would
+                // then lose every icon, every favorite and its session saves. Its bytes stay in
+                // `backup.json`.
+                match images::store(root, &icon) {
+                    Ok(icon) => icons.set_icon(&id, &icon)?,
+                    Err(error) => {
+                        tracing::warn!(event = "icons_favorites_migration_icon_skipped", %error);
+                    }
+                }
             }
         }
     }
