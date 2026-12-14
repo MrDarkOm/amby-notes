@@ -174,6 +174,27 @@ describe("handleRenameFile reports how the rename ended", () => {
     vi.mocked(confirm).mockReset().mockResolvedValue(true)
   })
 
+  it("adds the renamed folder itself to the path changes, so its open tab follows it", async () => {
+    renameItem.mockResolvedValue({
+      primaryId: null,
+      primaryPath: "/v/Языки2",
+      pathChanges: [{ oldPath: "/v/A/Идея.md", newPath: "/v/Языки2/Идея.md" }],
+      deletedPaths: [],
+    })
+    const { hook, handleApplyMutation } = setup()
+    await act(async () => {
+      await hook.result.current.handleRenameFile("/v/A", "Языки2")
+    })
+    expect(handleApplyMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pathChanges: [
+          { oldPath: "/v/A/Идея.md", newPath: "/v/Языки2/Идея.md" },
+          { oldPath: "/v/A", newPath: "/v/Языки2" },
+        ],
+      }),
+    )
+  })
+
   it("says 'renamed' when the file was renamed", async () => {
     const { hook } = setup()
     let outcome: unknown
