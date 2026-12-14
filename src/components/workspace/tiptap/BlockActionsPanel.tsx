@@ -100,6 +100,36 @@ interface Props {
   onClose: () => void
 }
 
+type SubmenuSlot = {
+  open: string | null
+  setOpen: React.Dispatch<React.SetStateAction<string | null>>
+}
+
+/** The panel's submenus share one slot, so opening one closes whichever was open. */
+const PanelSubmenuContext = React.createContext<SubmenuSlot | null>(null)
+
+type SetSubmenuOpen = (next: boolean | ((open: boolean) => boolean)) => void
+
+/** The slot's next value when submenu `key` is opened, closed or toggled. */
+function slotAfter(current: string | null, key: string, next: Parameters<SetSubmenuOpen>[0]) {
+  const was = current === key
+  const want = typeof next === "function" ? next(was) : next
+  if (want) return key
+  return was ? null : current
+}
+
+function usePanelSubmenu(key: string): [boolean, SetSubmenuOpen] {
+  const shared = React.useContext(PanelSubmenuContext)
+  const [ownOpen, setOwnOpen] = React.useState<string | null>(null)
+  const open = shared ? shared.open : ownOpen
+  const setOpen = shared ? shared.setOpen : setOwnOpen
+  const set = React.useCallback<SetSubmenuOpen>(
+    (next) => setOpen((current) => slotAfter(current, key, next)),
+    [key, setOpen],
+  )
+  return [open === key, set]
+}
+
 export function BlockActionsPanel({
   editor,
   nodePos,
@@ -115,7 +145,14 @@ export function BlockActionsPanel({
   onClose,
 }: Props) {
   const [query, setQuery] = React.useState("")
-  const [turnIntoOpen, setTurnIntoOpen] = React.useState(false)
+  const [openSubmenu, setOpenSubmenu] = React.useState<string | null>(null)
+  const submenuSlot = React.useMemo(
+    () => ({ open: openSubmenu, setOpen: setOpenSubmenu }),
+    [openSubmenu],
+  )
+  const turnIntoOpen = openSubmenu === "turnInto"
+  const setTurnIntoOpen: SetSubmenuOpen = (next) =>
+    setOpenSubmenu((current) => slotAfter(current, "turnInto", next))
   const [turnIntoAnchor, setTurnIntoAnchor] = React.useState<AnchorRect | null>(null)
   const { t } = useTranslation()
   const turnIntoBtnRef = React.useRef<HTMLButtonElement>(null)
@@ -371,84 +408,88 @@ export function BlockActionsPanel({
         />
       </div>
 
-      <div className="amby-block-panel-body">
-        {turnIntoVisible && (
-          <MotionRowButton
-            ref={turnIntoBtnRef}
-            type="button"
-            className="amby-block-row"
-            onClick={() => {
-              const rect = turnIntoBtnRef.current?.getBoundingClientRect()
-              if (rect) {
-                setTurnIntoAnchor({
-                  left: rect.right + 4,
-                  top: rect.top,
-                  right: rect.right + 4,
-                  // A zero-height side anchor aligns the submenu's first row
-                  // with this row instead of opening underneath it.
-                  bottom: rect.top - 4,
-                  width: 0,
-                  height: 0,
-                })
-              }
-              setTurnIntoOpen((v) => !v)
-            }}
-          >
-            <ChevronRight className="amby-block-row-icon" />
-            <span className="amby-block-row-label">{t("blockPanel.turnInto")}</span>
-            <span className="amby-block-row-hint">▸</span>
-          </MotionRowButton>
-        )}
-        {(hasContext || splitVisible) && (
-          <div className="amby-block-context-zone">
-            {hasContext && (
-              <>
-                {isCallout && (
-                  <CalloutContext editor={editor} nodePos={nodePos} matches={matches} />
-                )}
-                {nodeType === "heading" && (
-                  <HeadingContext editor={editor} nodePos={nodePos} matches={matches} />
-                )}
-                {pictureAt !== null && (
-                  <ImageContext
-                    editor={editor}
-                    pos={pictureAt}
-                    matches={matches}
-                    onClose={onClose}
-                  />
-                )}
-                {nodeType === "codeBlock" && (
-                  <CodeBlockContext editor={editor} nodePos={nodePos} matches={matches} />
-                )}
-                {isListItem && <ListContext editor={editor} nodePos={nodePos} matches={matches} />}
-              </>
-            )}
-            {splitVisible && (
-              <MotionRowButton
-                type="button"
-                className="amby-block-row"
-                onClick={() => {
-                  const split = splitParagraphIntoBlocks(editor.state, nodePos)
-                  if (!split) return
-                  editor.view.dispatch(split)
-                  editor.commands.focus()
-                  onClose()
-                }}
-              >
-                <Rows3 className="amby-block-row-icon" />
-                <span className="amby-block-row-label">{t("blockPanel.splitBlocks")}</span>
-              </MotionRowButton>
-            )}
-          </div>
-        )}
-        {!hasContext &&
-          !splitVisible &&
-          !turnIntoVisible &&
-          matches(t("blockPanel.duplicate")) === false &&
-          matches(t("blockPanel.delete")) === false && (
-            <div className="amby-block-panel-empty">{t("blockPanel.noSettings")}</div>
+      <PanelSubmenuContext.Provider value={submenuSlot}>
+        <div className="amby-block-panel-body">
+          {turnIntoVisible && (
+            <MotionRowButton
+              ref={turnIntoBtnRef}
+              type="button"
+              className="amby-block-row"
+              onClick={() => {
+                const rect = turnIntoBtnRef.current?.getBoundingClientRect()
+                if (rect) {
+                  setTurnIntoAnchor({
+                    left: rect.right + 4,
+                    top: rect.top,
+                    right: rect.right + 4,
+                    // A zero-height side anchor aligns the submenu's first row
+                    // with this row instead of opening underneath it.
+                    bottom: rect.top - 4,
+                    width: 0,
+                    height: 0,
+                  })
+                }
+                setTurnIntoOpen((v) => !v)
+              }}
+            >
+              <ChevronRight className="amby-block-row-icon" />
+              <span className="amby-block-row-label">{t("blockPanel.turnInto")}</span>
+              <span className="amby-block-row-hint">▸</span>
+            </MotionRowButton>
           )}
-      </div>
+          {(hasContext || splitVisible) && (
+            <div className="amby-block-context-zone">
+              {hasContext && (
+                <>
+                  {isCallout && (
+                    <CalloutContext editor={editor} nodePos={nodePos} matches={matches} />
+                  )}
+                  {nodeType === "heading" && (
+                    <HeadingContext editor={editor} nodePos={nodePos} matches={matches} />
+                  )}
+                  {pictureAt !== null && (
+                    <ImageContext
+                      editor={editor}
+                      pos={pictureAt}
+                      matches={matches}
+                      onClose={onClose}
+                    />
+                  )}
+                  {nodeType === "codeBlock" && (
+                    <CodeBlockContext editor={editor} nodePos={nodePos} matches={matches} />
+                  )}
+                  {isListItem && (
+                    <ListContext editor={editor} nodePos={nodePos} matches={matches} />
+                  )}
+                </>
+              )}
+              {splitVisible && (
+                <MotionRowButton
+                  type="button"
+                  className="amby-block-row"
+                  onClick={() => {
+                    const split = splitParagraphIntoBlocks(editor.state, nodePos)
+                    if (!split) return
+                    editor.view.dispatch(split)
+                    editor.commands.focus()
+                    onClose()
+                  }}
+                >
+                  <Rows3 className="amby-block-row-icon" />
+                  <span className="amby-block-row-label">{t("blockPanel.splitBlocks")}</span>
+                </MotionRowButton>
+              )}
+            </div>
+          )}
+          {!hasContext &&
+            !splitVisible &&
+            !turnIntoVisible &&
+            matches(t("blockPanel.duplicate")) === false &&
+            matches(t("blockPanel.delete")) === false && (
+              <div className="amby-block-panel-empty">{t("blockPanel.noSettings")}</div>
+            )}
+        </div>
+      </PanelSubmenuContext.Provider>
 
       <div className="amby-block-panel-footer">
         {matches(t("blockPanel.copyLink")) && (
@@ -565,7 +606,7 @@ function CalloutContext({
 }) {
   const { t } = useTranslation()
   const node = editor.state.doc.nodeAt(nodePos)
-  const [emojiOpen, setEmojiOpen] = React.useState(false)
+  const [emojiOpen, setEmojiOpen] = usePanelSubmenu("calloutEmoji")
   const [emojiAnchor, setEmojiAnchor] = React.useState<AnchorRect | null>(null)
   const emojiButtonRef = React.useRef<HTMLButtonElement>(null)
   const emojiPickerRef = React.useRef<HTMLDivElement>(null)
@@ -840,10 +881,15 @@ function ImageContext({
   const hasCustomSize = Boolean(node?.attrs.width || node?.attrs.height)
   const [caption, setCaption] = React.useState(String(node?.attrs.title ?? ""))
   const [alt, setAlt] = React.useState(String(node?.attrs.alt ?? ""))
-  const [flyout, setFlyout] = React.useState<{
-    kind: "align" | "details"
-    anchor: AnchorRect
-  } | null>(null)
+  const [alignOpen, setAlignOpen] = usePanelSubmenu("imageAlign")
+  const [detailsOpen, setDetailsOpen] = usePanelSubmenu("imageDetails")
+  const [flyoutAnchor, setFlyoutAnchor] = React.useState<AnchorRect | null>(null)
+  const flyoutKind = alignOpen ? "align" : detailsOpen ? "details" : null
+  const flyout = flyoutKind && flyoutAnchor ? { kind: flyoutKind, anchor: flyoutAnchor } : null
+  const closeFlyout = () => {
+    setAlignOpen(false)
+    setDetailsOpen(false)
+  }
   const flyoutRef = React.useRef<HTMLDivElement>(null)
   const flyoutStyle = useSmartPlacement(flyout?.anchor ?? null, flyoutRef)
   const canReplace = canEditImageFiles(editor)
@@ -851,7 +897,7 @@ function ImageContext({
   React.useEffect(() => {
     setCaption(String(node?.attrs.title ?? ""))
     setAlt(String(node?.attrs.alt ?? ""))
-    setFlyout(null)
+    closeFlyout()
     // intentionally re-run when another picture is shown
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos])
@@ -862,21 +908,16 @@ function ImageContext({
   /** Opens (or closes) a submenu to the right of the row that was pressed. */
   function toggleFlyout(kind: "align" | "details", row: HTMLElement) {
     const rect = row.getBoundingClientRect()
-    setFlyout((current) =>
-      current?.kind === kind
-        ? null
-        : {
-            kind,
-            anchor: {
-              left: rect.right + 4,
-              top: rect.top,
-              right: rect.right + 4,
-              bottom: rect.top - 4,
-              width: 0,
-              height: 0,
-            },
-          },
-    )
+    setFlyoutAnchor({
+      left: rect.right + 4,
+      top: rect.top,
+      right: rect.right + 4,
+      bottom: rect.top - 4,
+      width: 0,
+      height: 0,
+    })
+    const setOpen = kind === "align" ? setAlignOpen : setDetailsOpen
+    setOpen((open) => !open)
   }
 
   const actions = [
@@ -1013,7 +1054,7 @@ function ImageContext({
                   onClick={() => {
                     // Left is how a picture stands anyway: it is written as no alignment.
                     patch({ align: id === "left" ? null : id })
-                    setFlyout(null)
+                    closeFlyout()
                   }}
                 >
                   <Icon className="amby-block-row-icon" />
@@ -1036,7 +1077,7 @@ function ImageContext({
                       e.preventDefault()
                       patch({ title: caption.trim() || null })
                     }
-                    if (e.key === "Escape") setFlyout(null)
+                    if (e.key === "Escape") closeFlyout()
                   }}
                   placeholder={t("editorToolbar.imageCaptionPlaceholder")}
                 />
@@ -1052,7 +1093,7 @@ function ImageContext({
                       e.preventDefault()
                       patch({ alt: alt || null })
                     }
-                    if (e.key === "Escape") setFlyout(null)
+                    if (e.key === "Escape") closeFlyout()
                   }}
                   placeholder={t("blockPanel.imagePlaceholder")}
                 />

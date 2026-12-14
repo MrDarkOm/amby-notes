@@ -30,6 +30,7 @@
       .amby-emoji-picker-panel,
       [class*="bg-surface-overlay"]:not([data-slot="command"], .size-2),
       .amby-block-panel,
+      .amby-turn-into-menu,
       .amby-sidebar-overlay-surface
     ) {
     -webkit-backdrop-filter: var(--glass-filter);
@@ -49,6 +50,7 @@
       [data-slot="dropdown-menu-content"],
       [data-slot="select-content"],
       .amby-block-panel,
+      .amby-turn-into-menu,
       .amby-sidebar-overlay-surface
     ) {
     --color-surface: color-mix(
