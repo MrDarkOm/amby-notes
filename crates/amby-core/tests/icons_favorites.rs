@@ -39,7 +39,7 @@ fn edits_keep_unknown_fields_and_opaque_lines() {
 #[test]
 fn migration_merges_extracts_and_retries_from_an_exact_backup() {
     let vault = Vault::new();
-    let folder = format!("folder:{}/Work/Child", vault.0.display());
+    let folder = format!("folder:{}", vault.0.join("Work").join("Child").display());
     let image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==";
     let session = serde_json::json!({
         "icons": { (&folder): image, "same": "local", "folder:/outside": "🍎" },

@@ -317,27 +317,30 @@ function FolderTitle({
   const hint = refused && value.trim() === refused.name ? refused.text : null
   return (
     <div className="relative">
-      <input
-        value={value}
-        aria-label={name}
-        aria-invalid={hint ? true : undefined}
-        aria-describedby={hint ? "folder-title-rename-hint" : undefined}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={() => void commit()}
-        onKeyDown={(event) => {
-          if (isEnterKey(event)) {
-            event.preventDefault()
-            const input = event.currentTarget
-            void commit().then((closed) => closed && input.blur())
-          }
-          if (event.key === "Escape") {
-            setValue(name)
-            setRefused(null)
-            event.currentTarget.blur()
-          }
-        }}
-        className="w-full min-w-0 cursor-text truncate border-0 bg-transparent p-0 text-3xl font-semibold tracking-tight text-fg outline-hidden"
-      />
+      {/* Still the page's heading, so screen readers and page outlines find the folder's name. */}
+      <h1 aria-label={name} className="m-0">
+        <input
+          value={value}
+          aria-label={name}
+          aria-invalid={hint ? true : undefined}
+          aria-describedby={hint ? "folder-title-rename-hint" : undefined}
+          onChange={(event) => setValue(event.target.value)}
+          onBlur={() => void commit()}
+          onKeyDown={(event) => {
+            if (isEnterKey(event)) {
+              event.preventDefault()
+              const input = event.currentTarget
+              void commit().then((closed) => closed && input.blur())
+            }
+            if (event.key === "Escape") {
+              setValue(name)
+              setRefused(null)
+              event.currentTarget.blur()
+            }
+          }}
+          className="w-full min-w-0 cursor-text truncate border-0 bg-transparent p-0 text-3xl font-semibold tracking-tight text-fg outline-hidden"
+        />
+      </h1>
       {hint && (
         <RenameHint
           id="folder-title-rename-hint"

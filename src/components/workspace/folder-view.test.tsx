@@ -68,6 +68,11 @@ describe("folder view title", () => {
     await waitFor(() => expect(onRename).toHaveBeenCalledWith("folder:/v/Языки", "Языки2"))
   })
 
+  it("stays the page heading under the folder's name", () => {
+    view(vi.fn())
+    expect(screen.getByRole("heading", { level: 1, name: "Языки" })).toBeTruthy()
+  })
+
   it("keeps the typed name and says why when the name is refused", async () => {
     const onRename = vi.fn(async () => ({ status: "failed" as const, text: "Имя занято" }))
     view(onRename)
