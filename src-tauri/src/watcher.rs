@@ -320,8 +320,8 @@ mod event_batch_tests {
                 .map(|change| change.path.as_str())
                 .collect::<Vec<_>>(),
             [
-                "/vault/.amby/icons.jsonl",
-                "/vault/.amby/icon-images/icon.png"
+                vault.join(".amby/icons.jsonl").to_string_lossy(),
+                vault.join(".amby/icon-images/icon.png").to_string_lossy()
             ]
         );
         assert!(index.lock_or_recover().is_empty());
