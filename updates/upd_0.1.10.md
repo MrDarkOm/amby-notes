@@ -61,6 +61,7 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Emoji picker:** no extra dark panel, a visible scrollbar and search fields like everywhere else.
 - **Settings backups** of a damaged settings file go to the right vault.
 - **Properties:** the "old version of Amby" card disappears once the check is done and has a "Got it" button, so it no longer stays in a note forever.
+- **Tabs:** an open folder tab follows its folder when you rename the folder, instead of showing an empty page.
 
 ## Security
 
