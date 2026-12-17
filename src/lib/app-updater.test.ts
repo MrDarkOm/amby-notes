@@ -4,6 +4,7 @@ import { calculateDownloadPercent } from "./app-updater"
 
 const native = vi.hoisted(() => ({
   isTauri: vi.fn(() => true),
+  isMobileShell: vi.fn(() => false),
   getCurrentWindow: vi.fn(() => ({ label: "main" })),
   getBundleType: vi.fn(),
   check: vi.fn(),
@@ -19,6 +20,15 @@ vi.mock("@/lib/flush-all-windows", () => ({ flushEditingWindows: native.flushEdi
 vi.mock("@/lib/storage", () => ({
   isTauri: native.isTauri,
 }))
+vi.mock("@/lib/platform", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/platform")>()
+  return {
+    isMobileShell: () => {
+      const override = native.isMobileShell()
+      return override === undefined ? actual.isMobileShell() : override
+    },
+  }
+})
 // The updater never asks a question: an update is installed on the person's own command.
 vi.mock("@/lib/confirm", () => ({ confirm: native.confirm }))
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: native.getCurrentWindow }))
@@ -51,6 +61,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.stubEnv("DEV", false)
   native.isTauri.mockReturnValue(true)
+  native.isMobileShell.mockReturnValue(false)
   native.getCurrentWindow.mockReturnValue({ label: "main" })
   native.getBundleType.mockResolvedValue("nsis")
   native.check.mockResolvedValue(null)
@@ -58,7 +69,10 @@ beforeEach(() => {
   native.flushEditingWindows.mockResolvedValue(true)
 })
 
-afterEach(() => vi.unstubAllEnvs())
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
 
 function availableUpdate() {
   return {
@@ -255,6 +269,34 @@ describe("silent startup updates", () => {
     const { runAutomaticAppUpdate } = await import("./app-updater")
     expect(await runAutomaticAppUpdate()).toBe("ready")
     expect(native.check).not.toHaveBeenCalled()
+  })
+
+  it("skips a mobile shell: no check, no window or bundle probe, no warning, no journal entry", async () => {
+    native.isMobileShell.mockReturnValue(true)
+    const { runAutomaticAppUpdate } = await import("./app-updater")
+    expect(await runAutomaticAppUpdate()).toBe("ready")
+    expect(native.check).not.toHaveBeenCalled()
+    expect(native.getBundleType).not.toHaveBeenCalled()
+    expect(native.warn).not.toHaveBeenCalled()
+    const { useNoticeJournalStore } = await import("@/lib/notices/use-notice-journal-store")
+    expect(useNoticeJournalStore.getState().entries).toHaveLength(0)
+  })
+
+  it("reports updater unavailable with a mobile UA and available with a desktop UA in Tauri", async () => {
+    native.isMobileShell.mockReturnValue(undefined as unknown as boolean)
+    const { isAppUpdaterAvailable } = await import("./app-updater")
+
+    vi.stubGlobal("navigator", {
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 14; sdk_gphone64_arm64 Build/UE1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/133.0.0.0 Mobile Safari/537.36",
+    })
+    expect(isAppUpdaterAvailable()).toBe(false)
+
+    vi.stubGlobal("navigator", {
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+    })
+    expect(isAppUpdaterAvailable()).toBe(true)
   })
 
   it("skips development so installed releases never replace the dev executable", async () => {

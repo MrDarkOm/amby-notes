@@ -928,3 +928,520 @@ fn an_active_sort_overrides_the_manual_order_without_dropping_it() {
         vec!["Alpha", "Beta", "Gamma"]
     );
 }
+
+struct DisposableVault(std::path::PathBuf);
+
+impl DisposableVault {
+    fn new(prefix: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("{prefix}-{}", ulid::Ulid::generate()));
+        std::fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+impl Drop for DisposableVault {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+const PROJECTS_DB_ID: &str = "01J00000000000000000000010";
+const TASKS_DB_ID: &str = "01J00000000000000000000020";
+const PROJECT_TASKS_PROP_ID: &str = "01J00000000000000000000030";
+const TASK_PROJECT_PROP_ID: &str = "01J00000000000000000000040";
+const PROJECT_ONE_WAY_PROP_ID: &str = "01J00000000000000000000050";
+const PROJECT_A_ID: &str = "01J00000000000000000000101";
+const PROJECT_B_ID: &str = "01J00000000000000000000102";
+const TASK_1_ID: &str = "01J00000000000000000000201";
+const TASK_2_ID: &str = "01J00000000000000000000202";
+const TASK_MISSING_ID: &str = "01J00000000000000000000203";
+
+// Use identical property definitions for the projected and file-backed fixtures.
+fn project_relations() -> [(&'static str, &'static str, JsonValue); 2] {
+    [
+        (
+            PROJECTS_DB_ID,
+            "Projects",
+            serde_json::json!({
+                "type": "relation", "id": PROJECT_TASKS_PROP_ID, "name": "Tasks",
+                "pageVisibility": "alwaysShow", "yamlBinding": {"key": "tasks", "direction": "twoWay"},
+                "config": {"targetDatabaseId": TASKS_DB_ID, "maxItems": null, "inversePropertyId": TASK_PROJECT_PROP_ID}
+            }),
+        ),
+        (
+            TASKS_DB_ID,
+            "Tasks",
+            serde_json::json!({
+                "type": "relation", "id": TASK_PROJECT_PROP_ID, "name": "Project",
+                "pageVisibility": "alwaysShow", "yamlBinding": {"key": "project", "direction": "twoWay"},
+                "config": {"targetDatabaseId": PROJECTS_DB_ID, "maxItems": 1, "inversePropertyId": PROJECT_TASKS_PROP_ID}
+            }),
+        ),
+    ]
+}
+
+fn two_way_relation_connection() -> Connection {
+    let conn = Connection::open_in_memory().unwrap();
+    init_schema(&conn).unwrap();
+    for (db_id, name, property) in project_relations() {
+        conn.execute(
+            "INSERT INTO db_databases (database_id, container_path, name, locked, format_version, manifest_revision, projection_state) VALUES (?1, ?2, ?2, 0, 1, 'manifest', 'healthy')",
+            params![db_id, name],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO db_properties (database_id, property_id, position, name, property_type, page_visibility, config_json) VALUES (?1, ?2, 0, ?3, 'relation', 'alwaysShow', ?4)",
+            params![db_id, property["id"].as_str().unwrap(), property["name"].as_str().unwrap(), property["config"].to_string()],
+        ).unwrap();
+    }
+    for (db_id, note_id, title) in [
+        (PROJECTS_DB_ID, PROJECT_A_ID, "Project A"),
+        (PROJECTS_DB_ID, PROJECT_B_ID, "Project B"),
+        (TASKS_DB_ID, TASK_1_ID, "Task 1"),
+        (TASKS_DB_ID, TASK_2_ID, "Task 2"),
+        (TASKS_DB_ID, TASK_MISSING_ID, "Task Missing"),
+    ] {
+        conn.execute(
+            "INSERT INTO notes (id, path, title, mtime, size, content, word_count, created_at, updated_at) VALUES (?1, ?2, ?3, 0, 0, '', 0, 0, 0)",
+            params![note_id, format!("{title}.md"), title],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO db_members (database_id, note_id, relative_path, category_path, depth, title_sort_key) VALUES (?1, ?2, ?3, '[]', 0, ?4)",
+            params![
+                db_id,
+                note_id,
+                format!("{title}.md"),
+                title.to_lowercase().into_bytes()
+            ],
+        )
+        .unwrap();
+    }
+    conn.execute(
+        "INSERT INTO index_metadata (key, value) VALUES ('database_projection_epoch', '01J00000000000000000000009'), ('database_projection_seq', '0')",
+        [],
+    )
+    .unwrap();
+    conn
+}
+
+fn db_request(database_id: &str, filter: Option<DatabaseFilterNode>) -> DatabaseQueryRequest {
+    DatabaseQueryRequest {
+        database_id: database_id.to_owned(),
+        ..request(
+            filter,
+            DatabasePageRequest {
+                limit: 20,
+                cursor: None,
+            },
+        )
+    }
+}
+
+fn row_relation_targets(
+    result: &DatabaseQueryResult,
+    note_id: &str,
+    property_id: &str,
+) -> Option<Vec<String>> {
+    let row = result.rows.iter().find(|row| row.note_id == note_id)?;
+    let values: JsonValue = serde_json::from_str(&row.values_json).unwrap();
+    let targets = values.get(property_id)?.get("targetNoteIds")?.as_array()?;
+    Some(
+        targets
+            .iter()
+            .map(|item| item.as_str().unwrap().to_owned())
+            .collect(),
+    )
+}
+
+#[test]
+fn reciprocal_relation_reads_pin_ordering_missing_filter_one_way_none_and_empty_page() {
+    let conn = two_way_relation_connection();
+    // Insert Task 1 with position 2 and Task 2 with position 0, plus a missing edge at position 1.
+    // Reciprocal ordering must follow `ORDER BY position` (Task 2 before Task 1) and skip `missing`.
+    for (source_note_id, position, target_state) in [
+        (TASK_1_ID, 2_i64, "resolved"),
+        (TASK_MISSING_ID, 1_i64, "missing"),
+        (TASK_2_ID, 0_i64, "resolved"),
+    ] {
+        conn.execute(
+            "INSERT INTO db_relation_edges (source_database_id, source_note_id, property_id, target_note_id, position, target_state) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                TASKS_DB_ID,
+                source_note_id,
+                TASK_PROJECT_PROP_ID,
+                PROJECT_A_ID,
+                position,
+                target_state
+            ],
+        )
+        .unwrap();
+    }
+    // Also add a valid one-way relation property without inversePropertyId.
+    conn.execute(
+        "INSERT INTO db_properties (database_id, property_id, position, name, property_type, page_visibility, config_json) VALUES (?1, ?2, 1, 'Reference', 'relation', 'alwaysShow', ?3)",
+        params![
+            PROJECTS_DB_ID,
+            PROJECT_ONE_WAY_PROP_ID,
+            serde_json::json!({
+                "targetDatabaseId": TASKS_DB_ID,
+                "maxItems": null,
+                "inversePropertyId": null
+            })
+            .to_string(),
+        ],
+    )
+    .unwrap();
+
+    let result = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap();
+    assert_eq!(result.rows.len(), 2);
+    assert_eq!(
+        row_relation_targets(&result, PROJECT_A_ID, PROJECT_TASKS_PROP_ID),
+        Some(vec![TASK_2_ID.to_owned(), TASK_1_ID.to_owned()])
+    );
+    // Project B has no reciprocal edges; the one-way property adds no reciprocal entries either.
+    assert_eq!(
+        row_relation_targets(&result, PROJECT_B_ID, PROJECT_TASKS_PROP_ID),
+        None
+    );
+    assert_eq!(
+        row_relation_targets(&result, PROJECT_A_ID, PROJECT_ONE_WAY_PROP_ID),
+        None
+    );
+
+    // A mirrored value keeps its order. Append only missing reciprocal targets.
+    conn.execute(
+        "INSERT INTO db_values (database_id, note_id, property_id, value_type, canonical_json, source_revision) VALUES (?1, ?2, ?3, 'relation', ?4, 'record')",
+        params![PROJECTS_DB_ID, PROJECT_A_ID, PROJECT_TASKS_PROP_ID,
+            serde_json::json!({"type": "relation", "targetNoteIds": [TASK_1_ID]}).to_string()],
+    ).unwrap();
+    let merged = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap();
+    assert_eq!(
+        row_relation_targets(&merged, PROJECT_A_ID, PROJECT_TASKS_PROP_ID),
+        Some(vec![TASK_1_ID.to_owned(), TASK_2_ID.to_owned()])
+    );
+
+    // Empty result page succeeds without issuing an empty IN() clause.
+    let empty_filter = DatabaseFilterNode::Condition {
+        field: DatabaseFieldRef::System {
+            field: "title".to_owned(),
+        },
+        operator: "equals".to_owned(),
+        value: Some(serde_json::json!("No Such Project").to_string()),
+    };
+    let empty = query_database(&conn, &db_request(PROJECTS_DB_ID, Some(empty_filter))).unwrap();
+    assert!(empty.rows.is_empty());
+    assert_eq!(empty.total_count, 0);
+
+    // A database with no relation properties at all succeeds cleanly.
+    let plain_conn = connection();
+    let plain =
+        query_database(&plain_conn, &db_request("01J00000000000000000000000", None)).unwrap();
+    assert_eq!(plain.rows.len(), 3);
+}
+
+#[test]
+fn reciprocal_relation_projection_failures_surface_and_recover_without_mutating_durable_files() {
+    use crate::database::failure::FailureReason;
+    use crate::database::projection::rebuild_database_projection;
+    use crate::index::{open_connection, sync_vault};
+
+    let vault = DisposableVault::new("amby-f3-reciprocal");
+    let projects_dir = vault.path().join("Projects");
+    let tasks_dir = vault.path().join("Tasks");
+    std::fs::create_dir_all(&projects_dir).unwrap();
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+
+    let projects_manifest = projects_dir.join("Projects.json");
+    let tasks_manifest = tasks_dir.join("Tasks.json");
+    let project_note = projects_dir.join("Project A.md");
+    let task_note = tasks_dir.join("Task 1.md");
+
+    for (database_id, name, property) in project_relations() {
+        let manifest = serde_json::json!({
+            "format": "amby-database",
+            "formatVersion": 2,
+            "databaseId": database_id,
+            "name": name,
+            "locked": false,
+            "membership": { "kind": "filesystem-descendants", "recursive": true },
+            "properties": [property],
+            "viewOrder": [],
+            "defaultViewId": null,
+            "templateOrder": [],
+            "defaultTemplateId": null
+        });
+        std::fs::write(
+            vault.path().join(name).join(format!("{name}.json")),
+            serde_json::to_vec_pretty(&manifest).unwrap(),
+        )
+        .unwrap();
+    }
+    // Project A has no stored forward list; its reciprocal relation comes from Task 1's edge.
+    std::fs::write(
+        &project_note,
+        format!("---\namby-id: {PROJECT_A_ID}\n---\n# Project A\n"),
+    )
+    .unwrap();
+    std::fs::write(
+        &task_note,
+        format!("---\namby-id: {TASK_1_ID}\nproject:\n  - {PROJECT_A_ID}\n---\n# Task 1\n"),
+    )
+    .unwrap();
+
+    let durable_paths = [
+        &projects_manifest,
+        &tasks_manifest,
+        &project_note,
+        &task_note,
+    ];
+    let before_bytes: Vec<Vec<u8>> = durable_paths
+        .iter()
+        .map(|path| std::fs::read(path).unwrap())
+        .collect();
+
+    let conn = open_connection(vault.path()).unwrap();
+    sync_vault(&conn, vault.path()).unwrap();
+    rebuild_database_projection(&conn, vault.path()).unwrap();
+
+    // Baseline healthy read succeeds and resolves Task 1 on Project A.
+    let healthy = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap();
+    assert_eq!(
+        row_relation_targets(&healthy, PROJECT_A_ID, PROJECT_TASKS_PROP_ID),
+        Some(vec![TASK_1_ID.to_owned()])
+    );
+
+    // Deterministic projection failure: edge table becomes unavailable.
+    conn.execute("DROP TABLE db_relation_edges", []).unwrap();
+    let failure = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap_err();
+    assert_eq!(failure.code, "queryFailed");
+    assert_eq!(failure.reason(), FailureReason::Failed);
+    let ipc_error: DatabaseError = failure.into();
+    assert!(matches!(
+        ipc_error,
+        DatabaseError::Failed {
+            ref code,
+            reason: FailureReason::Failed,
+            ..
+        } if code == "queryFailed"
+    ));
+
+    // Durable files must remain byte-for-byte untouched.
+    let after_bytes: Vec<Vec<u8>> = durable_paths
+        .iter()
+        .map(|path| std::fs::read(path).unwrap())
+        .collect();
+    assert_eq!(after_bytes, before_bytes);
+
+    // Projection recovery restores the schema and rebuilds from durable files; reload succeeds.
+    init_schema(&conn).unwrap();
+    rebuild_database_projection(&conn, vault.path()).unwrap();
+    let recovered = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap();
+    assert_eq!(
+        row_relation_targets(&recovered, PROJECT_A_ID, PROJECT_TASKS_PROP_ID),
+        Some(vec![TASK_1_ID.to_owned()])
+    );
+}
+
+#[test]
+fn reciprocal_relation_failure_does_not_return_partial_relation_on_prepare_or_iteration_errors() {
+    // 1. Unavailable edge table when row already has a partial value in db_values must fail, not return partial.
+    let conn = two_way_relation_connection();
+    conn.execute(
+        "INSERT INTO db_values (database_id, note_id, property_id, value_type, canonical_json, source_revision) VALUES (?1, ?2, ?3, 'relation', ?4, 'record')",
+        params![
+            PROJECTS_DB_ID,
+            PROJECT_A_ID,
+            PROJECT_TASKS_PROP_ID,
+            serde_json::json!({ "type": "relation", "targetNoteIds": [TASK_1_ID] }).to_string(),
+        ],
+    )
+    .unwrap();
+    conn.execute("DROP TABLE db_relation_edges", []).unwrap();
+    let err = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap_err();
+    assert_eq!(err.code, "queryFailed");
+    assert!(err.message.contains("db_relation_edges"), "{}", err.message);
+
+    // 2. Unavailable db_properties table on an unfiltered default-sorted query must fail.
+    let conn = two_way_relation_connection();
+    conn.execute("DROP TABLE db_properties", []).unwrap();
+    let err = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap_err();
+    assert_eq!(err.code, "queryFailed");
+    assert!(err.message.contains("db_properties"), "{}", err.message);
+
+    // 3. Mid-iteration error on db_relation_edges (1st row succeeds, 2nd row raises runtime SQLite error)
+    // must fail instead of returning a partial relation with only the 1st row.
+    let conn = two_way_relation_connection();
+    conn.execute("DROP TABLE db_relation_edges", []).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE edge_backing (
+            property_id TEXT NOT NULL,
+            target_note_id TEXT NOT NULL,
+            source_note_id TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            target_state TEXT NOT NULL,
+            guard_json TEXT NOT NULL
+        );
+        CREATE VIEW db_relation_edges AS
+            SELECT
+                property_id,
+                target_note_id,
+                CASE WHEN json(guard_json) IS NOT NULL THEN source_note_id END AS source_note_id,
+                position,
+                target_state
+            FROM edge_backing;",
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO edge_backing VALUES (?1, ?2, ?3, 0, 'resolved', '{}')",
+        params![TASK_PROJECT_PROP_ID, PROJECT_A_ID, TASK_1_ID],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO edge_backing VALUES (?1, ?2, ?3, 1, 'resolved', '{malformed')",
+        params![TASK_PROJECT_PROP_ID, PROJECT_A_ID, TASK_2_ID],
+    )
+    .unwrap();
+    let err = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap_err();
+    assert_eq!(err.code, "queryFailed");
+    assert!(err.message.contains("malformed JSON"), "{}", err.message);
+
+    // 4. Mid-iteration error on db_properties must also fail.
+    let conn = two_way_relation_connection();
+    conn.execute("DROP TABLE db_properties", []).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE prop_backing (
+            database_id TEXT NOT NULL,
+            property_id TEXT NOT NULL,
+            property_type TEXT NOT NULL,
+            config_json TEXT NOT NULL,
+            guard_json TEXT NOT NULL
+        );
+        CREATE VIEW db_properties AS
+            SELECT
+                database_id,
+                property_id,
+                property_type,
+                CASE WHEN json(guard_json) IS NOT NULL THEN config_json END AS config_json
+            FROM prop_backing;",
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO prop_backing VALUES (?1, ?2, 'relation', '{}', '{}')",
+        params![PROJECTS_DB_ID, PROJECT_ONE_WAY_PROP_ID],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO prop_backing VALUES (?1, ?2, 'relation', '{}', '{malformed')",
+        params![PROJECTS_DB_ID, PROJECT_TASKS_PROP_ID],
+    )
+    .unwrap();
+    let err = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap_err();
+    assert_eq!(err.code, "queryFailed");
+    assert!(err.message.contains("malformed JSON"), "{}", err.message);
+}
+
+#[test]
+fn reciprocal_relation_malformed_row_values_fail() {
+    // 1. Non-TEXT (BLOB) source_note_id in db_relation_edges fails decoding instead of unwrap_or_default().
+    let conn = two_way_relation_connection();
+    conn.execute("PRAGMA foreign_keys = OFF", []).unwrap();
+    conn.execute(
+        "INSERT INTO db_relation_edges (source_database_id, source_note_id, property_id, target_note_id, position, target_state) VALUES (?1, X'DEADBEEF', ?2, ?3, 0, 'resolved')",
+        params![TASKS_DB_ID, TASK_PROJECT_PROP_ID, PROJECT_A_ID],
+    )
+    .unwrap();
+    let err = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap_err();
+    assert_eq!(err.code, "queryFailed");
+
+    // 2. Empty string source_note_id in db_relation_edges fails instead of being silently dropped.
+    let conn = two_way_relation_connection();
+    conn.execute("PRAGMA foreign_keys = OFF", []).unwrap();
+    conn.execute(
+        "INSERT INTO db_relation_edges (source_database_id, source_note_id, property_id, target_note_id, position, target_state) VALUES (?1, '', ?2, ?3, 0, 'resolved')",
+        params![TASKS_DB_ID, TASK_PROJECT_PROP_ID, PROJECT_A_ID],
+    )
+    .unwrap();
+    let err = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap_err();
+    assert_eq!(err.code, "queryFailed");
+
+    // 3. Non-TEXT (BLOB) config_json in db_properties fails decoding instead of being skipped.
+    let conn = two_way_relation_connection();
+    conn.execute(
+        "UPDATE db_properties SET config_json = X'DEADBEEF' WHERE database_id = ?1 AND property_id = ?2",
+        params![PROJECTS_DB_ID, PROJECT_TASKS_PROP_ID],
+    )
+    .unwrap();
+    let err = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap_err();
+    assert_eq!(err.code, "queryFailed");
+
+    // 4. Malformed existing relation value in db_values when merging a reciprocal edge must fail.
+    let conn = two_way_relation_connection();
+    conn.execute(
+        "INSERT INTO db_values (database_id, note_id, property_id, value_type, canonical_json, source_revision) VALUES (?1, ?2, ?3, 'relation', '{\"type\":\"relation\",\"targetNoteIds\":\"bad\"}', 'record')",
+        params![PROJECTS_DB_ID, PROJECT_A_ID, PROJECT_TASKS_PROP_ID],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO db_relation_edges (source_database_id, source_note_id, property_id, target_note_id, position, target_state) VALUES (?1, ?2, ?3, ?4, 0, 'resolved')",
+        params![TASKS_DB_ID, TASK_1_ID, TASK_PROJECT_PROP_ID, PROJECT_A_ID],
+    )
+    .unwrap();
+    let err = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap_err();
+    assert_eq!(err.code, "queryFailed");
+}
+
+#[test]
+fn reciprocal_relation_malformed_config_fails_while_optional_absence_stays_valid() {
+    use crate::database::failure::FailureReason;
+
+    // Valid optional absence cases (absent key, explicit null).
+    for valid_config in [
+        "{}",
+        r#"{"targetDatabaseId":"01J00000000000000000000020","maxItems":null}"#,
+        r#"{"targetDatabaseId":"01J00000000000000000000020","maxItems":null,"inversePropertyId":null}"#,
+    ] {
+        let conn = two_way_relation_connection();
+        conn.execute(
+            "UPDATE db_properties SET config_json = ?1 WHERE database_id = ?2 AND property_id = ?3",
+            params![valid_config, PROJECTS_DB_ID, PROJECT_TASKS_PROP_ID],
+        )
+        .unwrap();
+        let result = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap();
+        assert_eq!(result.rows.len(), 2, "valid config: {valid_config}");
+    }
+
+    // Malformed relation configurations violate docs/database-format.md and must fail.
+    for malformed_config in [
+        "{not-json",
+        "[]",
+        "null",
+        "42",
+        r#"{"targetDatabaseId":"01J00000000000000000000020","inversePropertyId":123}"#,
+        r#"{"targetDatabaseId":"01J00000000000000000000020","inversePropertyId":true}"#,
+        r#"{"targetDatabaseId":"01J00000000000000000000020","inversePropertyId":[]}"#,
+        r#"{"targetDatabaseId":"01J00000000000000000000020","inversePropertyId":""}"#,
+        r#"{"targetDatabaseId":"01J00000000000000000000020","inversePropertyId":"   "}"#,
+    ] {
+        let conn = two_way_relation_connection();
+        conn.execute(
+            "UPDATE db_properties SET config_json = ?1 WHERE database_id = ?2 AND property_id = ?3",
+            params![malformed_config, PROJECTS_DB_ID, PROJECT_TASKS_PROP_ID],
+        )
+        .unwrap();
+        let err = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap_err();
+        assert_eq!(
+            err.code, "invalidRelationConfig",
+            "malformed config: {malformed_config}"
+        );
+        assert_eq!(
+            err.reason(),
+            FailureReason::RelationInvalid,
+            "malformed config: {malformed_config}"
+        );
+    }
+}

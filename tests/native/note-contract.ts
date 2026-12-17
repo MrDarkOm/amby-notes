@@ -1,3 +1,9 @@
+import {
+  parseSketch,
+  serializeSketchWithTemplate,
+  sketchTemplateOf,
+  validateAndSerializeSketch,
+} from "../../src/lib/sketch-format"
 import { listen } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { FileRevisionConflictError, NoteRevisionConflictError } from "../../src/lib/storage/types"
@@ -708,6 +714,50 @@ export const nativeNoteCases: Array<{
       check(
         (await adapter.readFile(restored.primaryPath!)) === original,
         "Restored bytes are intact",
+      )
+    },
+  },
+  {
+    name: "Obsidian drawing edits preserve Markdown, BOM and CRLF and reject stale revisions",
+    async run({ adapter, vaultPath }) {
+      const path = joinStoragePath(vaultPath, "Board.excalidraw.md")
+      const prefix = "\uFEFF---\nexcalidraw-plugin: parsed\n---\nBefore\n## Drawing\n```json\n"
+      const suffix = "\n```\nAfter\n"
+      const original = prefix + '{"type":"excalidraw","version":2,"elements":[]}' + suffix
+      const first = await adapter.writeFile(path, original.replace(/\n/g, "\r\n"), "")
+      const loaded = validateAndSerializeSketch(await adapter.readFile(path))
+      check(loaded === original, "The wrapper is intact after newline normalization")
+      const sketch = parseSketch(loaded)
+      const edited = serializeSketchWithTemplate(
+        {
+          elements: [{ id: "box", type: "rectangle" }],
+          appState: sketch.appState,
+          files: sketch.files,
+        },
+        sketchTemplateOf(sketch, undefined, loaded),
+      )
+      check(edited.startsWith(prefix) && edited.endsWith(suffix), "Only the drawing changed")
+      const revision = await adapter.writeFile(path, edited, first)
+      const bytes = new TextEncoder().encode(edited.replace(/\n/g, "\r\n"))
+      const digest = await crypto.subtle.digest("SHA-256", bytes)
+      const expected = Array.from(new Uint8Array(digest), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("")
+      check(revision === expected, "The raw file retains its BOM and CRLF")
+      let conflict: unknown
+      try {
+        await adapter.writeFile(path, original, first)
+      } catch (error) {
+        conflict = error
+      }
+      check(
+        conflict instanceof FileRevisionConflictError,
+        "A stale drawing cannot replace the edit",
+      )
+      check((await adapter.getFileRevision(path)) === expected, "The bytes on disk match the edit")
+      check(
+        parseSketch(await adapter.readFile(path)).elements[0]?.id === "box",
+        "The drawing reopens",
       )
     },
   },

@@ -15,6 +15,13 @@ export function escapeHtml(s: string): string {
 export function renderCardHtml(text: string): string {
   if (!text || !text.trim()) return ""
   let html = md.render(text)
+  // Support safe <center>...</center> (and unclosed <center> on a line) used in Obsidian Canvas cards
+  html = html.replace(
+    /&lt;center&gt;([\s\S]*?)&lt;\/center&gt;/gi,
+    '<div class="text-center">$1</div>',
+  )
+  html = html.replace(/<p>&lt;center&gt;([\s\S]*?)<\/p>/gi, '<p class="text-center">$1</p>')
+  html = html.replace(/&lt;br\s*\/?&gt;/gi, "<br />")
   // [[target|alias]] → clickable wikilink
   html = html.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, target: string, alias?: string) => {
     const t = target.trim()

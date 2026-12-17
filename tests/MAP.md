@@ -93,3 +93,17 @@ and the updater capability boundary in the isolated native contract runner.
 [native/ai-contract.ts](native/ai-contract.ts) checks conversation save, stale
 revisions, archive restore and per-vault consent across real IPC and reactivation.
 Its read-only streaming turn uses the disposable [native fake provider](../src-tauri/src/native_contract_ai.rs).
+
+## Native sync and startup measurements
+
+[Two-device sync](native/sync-vault.tsx) uses [elapsed deadlines and upload events](native/sync-wait.ts).
+Run [clock and pass tests](native/sync-wait.test.ts) before `npm run test:native:sync-vault`.
+The peer must see the actual files and the watcher notifications.
+
+Run `npm run build -- --manifest` then `node scripts/measure-startup.mjs dist` for static
+and deferred JS and CSS. [Graph tests](../scripts/measure-startup.test.mjs) run with Node's test runner.
+On macOS, `node scripts/measure-native-startup.mjs 5` compares the default and automatic chunking
+builds, alternating order with a new disposable UI profile per launch. The
+[probe](native/startup-probe.mjs) runs only in the instrumented build. Keep the system awake,
+close unrelated heavy jobs, and serialize with other native builds. Measurements and raw samples
+stay under `target/startup-*`. Do not distribute those binaries.

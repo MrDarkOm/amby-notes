@@ -37,6 +37,7 @@
 @import "./components/density.css";
 @import "./areas/window-chrome.css";
 @import "./areas/settings.css";
+@import "./areas/canvas.css";
 @import "./areas/sketch.css";
 @import "./areas/debug.css";
 @import "./areas/graph.css";
@@ -51,6 +52,9 @@
 
 @source "../../index.html";
 @source "..";
+/* Generated icon data, not class usage. */
+@source not "../components/workspace/icons/lucide-names.ts";
+@source not "../components/workspace/icons/lucide-catalog-data.ts";
 
 @layer components {
   [data-amby-plugin-root],

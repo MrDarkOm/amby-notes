@@ -76,7 +76,6 @@ pub async fn restore_vault_backup(
     backup_id: String,
     operation_id: String,
 ) -> Result<Option<RestoredBackup>, SyncError> {
-    use tauri_plugin_dialog::DialogExt;
     let context = app.state::<VaultContext>();
     let vault = scoped(&context, expected_generation)?;
     // Verify before asking where to write. A bad backup must never offer a restore.
@@ -85,11 +84,10 @@ pub async fn restore_vault_backup(
     tauri::async_runtime::spawn_blocking(move || restore::verify(&check_vault, &check_id))
         .await
         .map_err(|_| SyncError::new("backup_failed"))??;
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog().file().pick_folder(move |path| {
-        let _ = tx.send(path);
-    });
-    let Some(parent) = rx.await.map_err(|_| SyncError::new("backup_failed"))? else {
+    let Some(parent) = super::pick_folder(&app)
+        .await
+        .map_err(|_| SyncError::new("backup_failed"))?
+    else {
         return Ok(None);
     };
     if scoped(&context, expected_generation)? != vault {

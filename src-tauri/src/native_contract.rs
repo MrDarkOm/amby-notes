@@ -30,7 +30,7 @@ fn contract_page() -> &'static str {
 fn run_native_ui(root: std::path::PathBuf) {
     let root = root.canonicalize().expect("existing native UI test root");
     assert_eq!(
-        fs::read_to_string(root.join(".native-ui-profile")).unwrap(),
+        fs::read_to_string(root.join(".native-ui-profile")).expect("read native UI profile marker"),
         "amby-native-ui-v1",
         "Only a profile created by the native UI runner may be used"
     );
@@ -64,6 +64,15 @@ fn run_native_ui(root: std::path::PathBuf) {
         .invoke_handler(crate::specta_builder().invoke_handler())
         .on_menu_event(crate::state::handle_menu_event)
         .setup(move |app| {
+            // Only the isolated UI runner consumes timing events from the test fixture.
+            if std::env::var_os("AMBY_NATIVE_TIMING").is_some() {
+                use tauri::Listener;
+                app.listen("amby:startup-sample", |event| {
+                    if event.payload().len() <= 1024 {
+                        println!("AMBY_STARTUP={}", event.payload());
+                    }
+                });
+            }
             crate::state::install_settings_requests(app.handle());
             crate::manage_profile_services(app)?;
             crate::cli_structural::start(app.handle());
@@ -86,7 +95,11 @@ fn run_native_ui(root: std::path::PathBuf) {
 
 // The real CLI runs outside the webview and writes directly to the disposable
 // scenario vault. The marker is created only after the native watcher is ready.
-fn spawn_cli_write_probe(root: std::path::PathBuf, binary: std::ffi::OsString) {
+fn spawn_cli_write_probe(
+    app: tauri::AppHandle,
+    root: std::path::PathBuf,
+    binary: std::ffi::OsString,
+) {
     std::thread::spawn(move || {
         use std::io::Write;
         use std::process::{Command, Stdio};
@@ -101,21 +114,42 @@ fn spawn_cli_write_probe(root: std::path::PathBuf, binary: std::ffi::OsString) {
                 .find(|path| path.join(".amby/cli-native-ready").is_file());
             if let Some(vault) = vault {
                 let result = (|| -> std::io::Result<()> {
-                    let mut child = Command::new(&binary)
-                        .arg("--vault")
-                        .arg(&vault)
-                        .args(["append", "CLI external.md"])
-                        .stdin(Stdio::piped())
-                        .stdout(Stdio::null())
-                        .spawn()?;
-                    child
-                        .stdin
-                        .take()
-                        .ok_or_else(|| std::io::Error::other("missing CLI stdin"))?
-                        .write_all(b"external CLI edit\n")?;
-                    if !child.wait()?.success() {
-                        return Err(std::io::Error::other("CLI append failed"));
-                    }
+                    // Exercise the real watcher and sync release path before the WebView
+                    // acknowledges the append. A direct CLI notification cannot pass this probe.
+                    use crate::sync::{app_hooks::AppHooks, vault_fs::FsHooks};
+                    let batch = app.state::<crate::watcher::WatcherState>().batch.clone();
+                    let hooks = AppHooks::new(app.clone(), batch.clone());
+                    let watched = vault.canonicalize()?.join("CLI external.md");
+                    hooks.batch_begin();
+                    let append = (|| -> std::io::Result<()> {
+                        let mut child = Command::new(&binary)
+                            .arg("--vault")
+                            .arg(&vault)
+                            .args(["append", "CLI external.md"])
+                            .stdin(Stdio::piped())
+                            .stdout(Stdio::null())
+                            .spawn()?;
+                        child
+                            .stdin
+                            .take()
+                            .ok_or_else(|| std::io::Error::other("missing CLI stdin"))?
+                            .write_all(b"external CLI edit\n")?;
+                        if !child.wait()?.success() {
+                            return Err(std::io::Error::other("CLI append failed"));
+                        }
+                        let timeout = Instant::now() + Duration::from_secs(5);
+                        while !batch.holds_path(&watched) {
+                            if Instant::now() >= timeout {
+                                return Err(std::io::Error::other(
+                                    "Watcher missed the batched CLI append",
+                                ));
+                            }
+                            std::thread::sleep(Duration::from_millis(20));
+                        }
+                        Ok(())
+                    })();
+                    hooks.batch_end();
+                    append?;
                     let ready = vault.join(".amby/cli-native-structural-ready");
                     while !ready.is_file() && Instant::now() < deadline {
                         std::thread::sleep(Duration::from_millis(25));
@@ -626,8 +660,8 @@ pub fn run_native_contract() {
                 .map_err(std::io::Error::other)?;
             let initialization = format!(
                 "window.__AMBY_NATIVE_TEST_ROOT__ = {}; window.__AMBY_NATIVE_AI_URL__ = {}; window.__AMBY_NATIVE_SYNC__ = {};",
-                serde_json::to_string(&setup_root.to_string_lossy()).unwrap(),
-                serde_json::to_string(&fake_ai_url).unwrap(),
+                serde_json::to_string(&setup_root.to_string_lossy())?,
+                serde_json::to_string(&fake_ai_url)?,
                 // Where the sync check finds its server and the one-time codes (env, never a file).
                 serde_json::json!({
                     "url": std::env::var("AMBY_NATIVE_SYNC_URL").ok(),
@@ -652,7 +686,7 @@ pub fn run_native_contract() {
             if contract_page() == "tests/native/index.html" {
                 crate::cli_structural::start(app.handle());
                 if let Some(binary) = std::env::var_os("AMBY_NATIVE_CLI_BIN") {
-                    spawn_cli_write_probe(setup_root.clone(), binary);
+                    spawn_cli_write_probe(app.handle().clone(), setup_root.clone(), binary);
                 }
                 let name = "Command line note.md";
                 fs::write(setup_root.join(name), "# Command line note")?;

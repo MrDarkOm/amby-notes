@@ -71,6 +71,13 @@ impl SecretStore for MemorySecrets {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct KeyringStore;
 
+/// The key store of the regular profile: `keyring` on desktop, the Android Keystore on Android
+/// (keyring v3 has no Android backend and would silently keep secrets in memory only).
+#[cfg(not(target_os = "android"))]
+pub type SystemSecrets = KeyringStore;
+#[cfg(target_os = "android")]
+pub type SystemSecrets = super::secrets_android::AndroidKeystoreSecrets;
+
 impl SecretStore for KeyringStore {
     fn get(&self, name: &str) -> Result<Option<String>, SecretError> {
         match crate::keychain_access::sync_access(|| {
@@ -858,5 +865,34 @@ mod profile_tests {
         normal.set(SECRET_ACCOUNT_KEY, "normal-key").unwrap();
         normal.delete(SECRET_ACCOUNT_KEY).unwrap();
         assert_eq!(*system.0.lock().unwrap(), ["read", "write", "delete"]);
+    }
+}
+
+#[cfg(test)]
+mod store_contract_tests {
+    use super::{MemorySecrets, SecretStore};
+
+    /// What every store, including the Android Keystore one, must do. The Android store cannot run
+    /// on the host; its behaviour is proved on an emulator against this same sequence.
+    fn contract(store: &dyn SecretStore) {
+        assert_eq!(store.get("c").unwrap(), None, "a missing entry is None");
+        store.delete("c").unwrap();
+        store.set("c", "one").unwrap();
+        assert_eq!(store.get("c").unwrap().as_deref(), Some("one"));
+        store.set("c", "two \u{1F512}\n\"quoted\"").unwrap();
+        assert_eq!(
+            store.get("c").unwrap().as_deref(),
+            Some("two \u{1F512}\n\"quoted\"")
+        );
+        store.set("other", "x").unwrap();
+        store.delete("c").unwrap();
+        assert_eq!(store.get("c").unwrap(), None);
+        assert_eq!(store.get("other").unwrap().as_deref(), Some("x"));
+        store.delete("c").unwrap();
+    }
+
+    #[test]
+    fn the_memory_store_meets_the_contract() {
+        contract(&MemorySecrets::default());
     }
 }

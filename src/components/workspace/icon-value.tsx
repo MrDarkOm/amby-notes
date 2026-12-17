@@ -5,8 +5,59 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import { userColorStyle } from "@/themes/user-color-style"
 import { EmojiGlyph } from "@/components/ui/emoji-glyph"
-import { parseIconValue } from "./icon-values"
+import { getLoadedIcon, getLoadedIconCatalog, loadIconCatalog, parseIconValue } from "./icon-values"
 import { KNOWN_ICONS } from "./tree/tree-types"
+
+function LazyLucideIcon({
+  name,
+  color,
+  className,
+}: {
+  name: string
+  color: string
+  className?: string
+}) {
+  const [, setReady] = React.useState(() => getLoadedIconCatalog() !== null)
+  const Icon = getLoadedIcon(name)
+
+  React.useEffect(() => {
+    if (getLoadedIcon(name)) return
+    let active = true
+    void loadIconCatalog()
+      .then(() => {
+        if (active) setReady(true)
+      })
+      .catch(() => {
+        // Keep the same-size placeholder if the catalog chunk cannot load.
+      })
+    return () => {
+      active = false
+    }
+  }, [name])
+
+  if (Icon) {
+    return (
+      <Icon
+        aria-hidden="true"
+        className={cn("size-5", className)}
+        style={userColorStyle({ color })}
+        data-amby-icon-color={color ? color.toLowerCase() : undefined}
+      />
+    )
+  }
+
+  // Same-size empty SVG placeholder until the single catalog chunk resolves.
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={cn("size-5", className)}
+      style={userColorStyle({ color })}
+      data-amby-icon-color={color ? color.toLowerCase() : undefined}
+      data-amby-icon-pending={name}
+    />
+  )
+}
 
 export function IconValue({
   value,
@@ -29,15 +80,7 @@ export function IconValue({
   }
   const parsed = parseIconValue(value)
   if (parsed) {
-    const { Icon, color } = parsed
-    return (
-      <Icon
-        aria-hidden="true"
-        className={cn("size-5", className)}
-        style={userColorStyle({ color })}
-        data-amby-icon-color={color ? color.toLowerCase() : undefined}
-      />
-    )
+    return <LazyLucideIcon name={parsed.name} color={parsed.color} className={className} />
   }
   if (value && KNOWN_ICONS.has(value)) {
     return <>{fallback}</>

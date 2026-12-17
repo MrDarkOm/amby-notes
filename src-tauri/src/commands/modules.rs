@@ -201,14 +201,8 @@ pub async fn pick_development_plugin(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
 ) -> Result<Option<crate::plugin_development::DevelopmentPluginSelection>, PluginPackageError> {
-    use tauri_plugin_dialog::DialogExt;
-
     let picker_error = |detail: String| PluginPackageError::new("INVALID_ARCHIVE", detail);
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog().file().pick_folder(move |path| {
-        let _ = tx.send(path);
-    });
-    let Some(path) = rx.await.map_err(|error| picker_error(error.to_string()))? else {
+    let Some(path) = super::pick_folder(&app).await.map_err(picker_error)? else {
         return Ok(None);
     };
     let path = path

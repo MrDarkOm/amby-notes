@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ImagePlus, Search, Trash2, Upload, type LucideIcon } from "lucide-react"
+import { ImagePlus, Search, Trash2, Upload } from "lucide-react"
 import { useTheme } from "next-themes"
 import { userColorStyle } from "@/themes/user-color-style"
 import { useTranslation } from "react-i18next"
@@ -15,7 +15,13 @@ import { errorType, logger } from "@/lib/logger"
 import { emojiPickerI18n } from "@/lib/emoji/picker-i18n"
 import { ICON_PICKER_COLORS } from "@/themes/palettes"
 import { IconValue } from "@/components/workspace/icon-value"
-import { makeIconValue, PICKER_ICONS } from "@/components/workspace/icon-values"
+import {
+  getLoadedIconCatalog,
+  loadIconCatalog,
+  makeIconValue,
+  PICKER_ICON_NAMES,
+  type IconCatalog,
+} from "@/components/workspace/icon-values"
 import { CLOSE_BLOCK_MENUS_EVENT, CLOSE_EDITOR_MENUS_EVENT } from "./floating-menu-events"
 
 interface EmojiData {
@@ -59,14 +65,15 @@ const CROP_SIZE = 160
 const ICON_GRID_COLUMNS = 8
 
 interface IconGridProps {
-  icons: Array<[string, LucideIcon]>
+  iconNames: readonly string[]
+  iconCatalog: IconCatalog | null
   iconColor: string
   onSelect: (name: string) => void
 }
 
-function IconGrid({ icons, iconColor, onSelect }: IconGridProps) {
+function IconGrid({ iconNames, iconCatalog, iconColor, onSelect }: IconGridProps) {
   const scrollRef = React.useRef<HTMLDivElement>(null)
-  const rowCount = Math.ceil(icons.length / ICON_GRID_COLUMNS)
+  const rowCount = Math.ceil(iconNames.length / ICON_GRID_COLUMNS)
   const virtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => scrollRef.current,
@@ -79,7 +86,7 @@ function IconGrid({ icons, iconColor, onSelect }: IconGridProps) {
       <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((virtualRow) => {
           const start = virtualRow.index * ICON_GRID_COLUMNS
-          const rowIcons = icons.slice(start, start + ICON_GRID_COLUMNS)
+          const rowIcons = iconNames.slice(start, start + ICON_GRID_COLUMNS)
           return (
             <div
               key={virtualRow.key}
@@ -88,22 +95,35 @@ function IconGrid({ icons, iconColor, onSelect }: IconGridProps) {
               className="absolute inset-x-0 top-0 grid grid-cols-8 gap-1"
               style={{ transform: `translateY(${Math.round(virtualRow.start)}px)` }}
             >
-              {rowIcons.map(([name, Icon]) => (
-                <IconButton
-                  size="icon-xs"
-                  key={name}
-                  type="button"
-                  label={name}
-                  className="aspect-square size-auto w-full rounded-md"
-                  onClick={() => onSelect(name)}
-                >
-                  <Icon
-                    className="size-5"
-                    data-amby-icon-color={iconColor ? iconColor.toLowerCase() : undefined}
-                    style={userColorStyle({ color: iconColor })}
-                  />
-                </IconButton>
-              ))}
+              {rowIcons.map((name) => {
+                const Icon = iconCatalog?.get(name)
+                return (
+                  <IconButton
+                    size="icon-xs"
+                    key={name}
+                    type="button"
+                    label={name}
+                    className="aspect-square size-auto w-full rounded-md"
+                    onClick={() => onSelect(name)}
+                  >
+                    {Icon ? (
+                      <Icon
+                        className="size-5"
+                        data-amby-icon-color={iconColor ? iconColor.toLowerCase() : undefined}
+                        style={userColorStyle({ color: iconColor })}
+                      />
+                    ) : (
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        className="size-5"
+                        data-amby-icon-color={iconColor ? iconColor.toLowerCase() : undefined}
+                        style={userColorStyle({ color: iconColor })}
+                      />
+                    )}
+                  </IconButton>
+                )
+              })}
             </div>
           )
         })}
@@ -325,8 +345,26 @@ export function EmojiPickerPanel({
     onSelect({ native: value })
   }
 
+  const [iconCatalog, setIconCatalog] = React.useState<IconCatalog | null>(() =>
+    getLoadedIconCatalog(),
+  )
+  React.useEffect(() => {
+    if (!visitedTabs.has("icons") || iconCatalog) return
+    let active = true
+    void loadIconCatalog()
+      .then((catalog) => {
+        if (active) setIconCatalog(catalog)
+      })
+      .catch(() => {
+        // Keep the placeholder tiles if the catalog chunk cannot load.
+      })
+    return () => {
+      active = false
+    }
+  }, [visitedTabs, iconCatalog])
+
   const visibleIcons = React.useMemo(
-    () => PICKER_ICONS.filter(([name]) => name.includes(iconFilter.trim().toLowerCase())),
+    () => PICKER_ICON_NAMES.filter((name) => name.includes(iconFilter.trim().toLowerCase())),
     [iconFilter],
   )
   const selectIcon = React.useCallback(
@@ -460,7 +498,12 @@ export function EmojiPickerPanel({
               </div>
             )}
           </div>
-          <IconGrid icons={visibleIcons} iconColor={iconColor} onSelect={selectIcon} />
+          <IconGrid
+            iconNames={visibleIcons}
+            iconCatalog={iconCatalog}
+            iconColor={iconColor}
+            onSelect={selectIcon}
+          />
         </div>
       )}
 

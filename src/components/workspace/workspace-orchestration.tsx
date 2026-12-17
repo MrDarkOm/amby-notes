@@ -1,5 +1,6 @@
 "use client"
 
+import { isSketchPath } from "@/lib/sketch-format"
 import { visibleDocumentLayer } from "./layer-documents"
 import { projectBundleFolders } from "./tree/bundle-folders"
 
@@ -728,7 +729,7 @@ export function WorkspaceOrchestration() {
       if (!vault) return
       const document = useDocStore.getState().openDocs[fileId]
       if (!document?.externallyDeleted) return
-      if (fileId.endsWith(".canvas") || fileId.endsWith(".excalidraw")) return
+      if (fileId.endsWith(".canvas") || isSketchPath(fileId) || isSketchPath(document.path)) return
       // К15: the tab of a database holds the text of its note; "Вернуть" writes that note back.
       const isDatabase = fileId.startsWith("database:")
       if (isDatabase && !document.noteId) return

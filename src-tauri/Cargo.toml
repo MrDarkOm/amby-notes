@@ -28,7 +28,6 @@ native-contract = []
 amby-core = { path = "../crates/amby-core" }
 tauri = { version = "2", features = ["macos-private-api", "protocol-asset", "devtools"] }
 tauri-plugin-dialog = "2"
-tauri-plugin-single-instance = "2"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 tauri-plugin-process = "2"
 tracing = "0.1"
@@ -42,7 +41,6 @@ url = "2"
 base64 = "0.22"
 regex = "1"
 reqwest = { version = "0.13", features = ["json", "rustls", "stream", "webpki-roots"], default-features = false }
-rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
 futures-util = "0.3"
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
 ulid = "3"
@@ -65,6 +63,16 @@ zxcvbn = "3"
 zeroize = "1"
 hex = "0.4"
 unicode-normalization = "0.1"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = "2"
+rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
+
+# Android has no keyring v3 backend (it would silently use mock storage): the sync secrets live in
+# an Android Keystore-encrypted SharedPreferences file instead (sync/secrets_android.rs).
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = "2.0.0"
+keyring-core = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "3.7"

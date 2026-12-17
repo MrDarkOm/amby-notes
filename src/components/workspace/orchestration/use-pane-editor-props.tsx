@@ -22,7 +22,7 @@ import { DatabaseWorkspace, LazyEditorFallback } from "./lazy-surfaces"
 import { createFallbackDocument } from "./fallback-document"
 import { databaseContentWidthKey, EMPTY_LAYERS } from "./workspace-constants"
 import { CANONICAL_EMPTY_CANVAS } from "@/lib/canvas-format"
-import { defaultSketchJson } from "@/lib/sketch-format"
+import { defaultSketchJson, isSketchPath } from "@/lib/sketch-format"
 import { useDocStore, type Document } from "../use-doc-store"
 import { hasUnsavedAutosave } from "../autosave/autosave-lifecycle"
 import { useVaultStore } from "../use-vault-store"
@@ -514,14 +514,14 @@ export function usePaneEditorProps({
           })(doc.path.endsWith(".canvas") ? doc.path : canvasLayerPath(doc.path))
         : (_json: string) => {},
       sketchValue: doc
-        ? (openSketches[doc.path.endsWith(".excalidraw") ? doc.path : sketchLayerPath(doc.path)] ??
+        ? (openSketches[isSketchPath(doc.path) ? doc.path : sketchLayerPath(doc.path)] ??
           openSketches[doc.path] ??
           defaultSketchJson())
         : defaultSketchJson(),
       onSketchChange: doc
         ? ((savePath) => (json: string) => {
             handleSketchSave(savePath, json)
-          })(doc.path.endsWith(".excalidraw") ? doc.path : sketchLayerPath(doc.path))
+          })(isSketchPath(doc.path) ? doc.path : sketchLayerPath(doc.path))
         : (_json: string) => {},
       canvasEnabled,
       sketchEnabled,
@@ -692,14 +692,12 @@ export function usePaneEditorProps({
                     },
                     sketchValue:
                       openSketches[
-                        peekDoc.path.endsWith(".excalidraw")
-                          ? peekDoc.path
-                          : sketchLayerPath(peekDoc.path)
+                        isSketchPath(peekDoc.path) ? peekDoc.path : sketchLayerPath(peekDoc.path)
                       ] ??
                       openSketches[peekDoc.path] ??
                       defaultSketchJson(),
                     onSketchChange: (json: string) => {
-                      const savePath = peekDoc.path.endsWith(".excalidraw")
+                      const savePath = isSketchPath(peekDoc.path)
                         ? peekDoc.path
                         : sketchLayerPath(peekDoc.path)
                       handleSketchSave(savePath, json)

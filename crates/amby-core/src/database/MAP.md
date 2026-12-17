@@ -10,7 +10,7 @@ Owns database files, queries and projections. See [commands/database.rs](../../.
 - **Rows (create, duplicate) and attachments** — [rows.rs](rows.rs), [assets.rs](assets.rs)
 - **Saved view operations** — [views.rs](views.rs)
 - **SQLite projection / incremental publication** — [projection.rs](projection.rs)
-- **Query compilation / aggregation** — [query.rs](query.rs)
+- **Queries, reciprocal reads and aggregation** — [query.rs](query.rs)
 - **Filter operator registry** — [filter_operators.rs](filter_operators.rs)
 - **Formula evaluation** — [formula.rs](formula.rs)
 - **Rollup aggregation registry / config** — [rollup.rs](rollup.rs), [rollup_config.rs](rollup_config.rs)

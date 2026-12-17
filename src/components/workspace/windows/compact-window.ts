@@ -1,5 +1,6 @@
 import { getCurrentWindow, type Window } from "@tauri-apps/api/window"
 import { LogicalSize } from "@tauri-apps/api/dpi"
+import { isMobileShell } from "@/lib/platform"
 import { isTauri } from "@/lib/storage"
 import { errorType, logger } from "@/lib/logger"
 import type { WindowPreferences } from "../app-config"
@@ -21,7 +22,8 @@ export function isWindowCompact(): boolean {
 }
 
 function mainWindow() {
-  if (!isTauri()) return null
+  // A mobile shell has one full-screen window: the desktop window calls do not apply there.
+  if (!isTauri() || isMobileShell()) return null
   const win = getCurrentWindow()
   return win.label === MAIN_WINDOW_LABEL ? win : null
 }

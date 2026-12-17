@@ -1,3 +1,4 @@
+import { isSketchPath } from "@/lib/sketch-format"
 import { projectBundleFolders } from "./tree/bundle-folders"
 import { treeItemTabTarget } from "./tab-target"
 import { dispatchArchiveChanged } from "./use-archive-tree-refresh"
@@ -834,9 +835,9 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
             // revision tracker can report the conflict.
             if (
               id.endsWith(".canvas") ||
-              id.endsWith(".excalidraw") ||
+              isSketchPath(id) ||
               doc.path.endsWith(".canvas") ||
-              doc.path.endsWith(".excalidraw")
+              isSketchPath(doc.path)
             )
               continue
             // A database tab holds the text of its note as well, so it is a note like any other

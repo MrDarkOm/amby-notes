@@ -96,7 +96,7 @@ pub async fn check_app_update(
     channel: UpdateChannel,
     timeout_ms: u64,
 ) -> Result<Option<AppUpdateInfo>, String> {
-    if !is_update_window(webview.label()) {
+    if cfg!(mobile) || !is_update_window(webview.label()) {
         return Err("unsupported_window".into());
     }
     let budget = Duration::from_millis(timeout_ms.clamp(100, 30_000));

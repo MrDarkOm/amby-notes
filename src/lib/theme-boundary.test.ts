@@ -142,6 +142,17 @@ describe("theme boundary", () => {
         { base: resolve(REPO_ROOT, "src"), pattern: "**/*.test.{ts,tsx}", negated: true },
         { base: resolve(REPO_ROOT, "src/themes"), pattern: "v1-token-map.ts", negated: true },
         { base: resolve(REPO_ROOT, "src/themes"), pattern: "index.ts", negated: true },
+        // Mirror index.css: generated icon data, not class usage.
+        {
+          base: resolve(REPO_ROOT, "src/components/workspace/icons"),
+          pattern: "lucide-names.ts",
+          negated: true,
+        },
+        {
+          base: resolve(REPO_ROOT, "src/components/workspace/icons"),
+          pattern: "lucide-catalog-data.ts",
+          negated: true,
+        },
       ],
     })
     const candidates = scanner

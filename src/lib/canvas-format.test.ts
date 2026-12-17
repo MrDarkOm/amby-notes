@@ -1,6 +1,7 @@
-import { NodeChangeset } from "@xyflow/react"
+import { MarkerType, NodeChangeset } from "@xyflow/react"
 import { describe, expect, it } from "vitest"
 import {
+  arrowMarker,
   fromReactFlow,
   nodeRect,
   parseCanvas,
@@ -150,5 +151,161 @@ describe("canvas round trip keeps what it does not understand (CRE-02)", () => {
       width: 420,
       height: 260,
     })
+  })
+
+  it("round-trips text node formatting fields without adding them to unstyled nodes", () => {
+    const file = parseCanvas(
+      JSON.stringify({
+        nodes: [
+          {
+            id: "styled",
+            type: "text",
+            x: 10,
+            y: 20,
+            width: 240,
+            height: 120,
+            text: "Centered bold",
+            color: "4",
+            textAlign: "center",
+            verticalAlign: "middle",
+            fontWeight: "bold",
+            textColor: "1",
+          },
+          {
+            id: "plain",
+            type: "text",
+            x: 300,
+            y: 20,
+            width: 240,
+            height: 120,
+            text: "Plain",
+          },
+        ],
+        edges: [],
+      }),
+    )
+
+    const flow = toReactFlow(file)
+    const out = fromReactFlow(flow.nodes, flow.edges)
+
+    expect(out.nodes[0]).toMatchObject({
+      id: "styled",
+      type: "text",
+      color: "4",
+      textAlign: "center",
+      verticalAlign: "middle",
+      fontWeight: "bold",
+      textColor: "1",
+    })
+    expect("textAlign" in out.nodes[1]).toBe(false)
+    expect("verticalAlign" in out.nodes[1]).toBe(false)
+    expect("fontWeight" in out.nodes[1]).toBe(false)
+    expect("textColor" in out.nodes[1]).toBe(false)
+  })
+
+  it("reads and syncs Obsidian Advanced Canvas styleAttributes on nodes and edges", () => {
+    const file = parseCanvas(
+      JSON.stringify({
+        nodes: [
+          {
+            id: "n1",
+            type: "text",
+            x: 0,
+            y: 0,
+            width: 200,
+            height: 80,
+            text: "Centered",
+            styleAttributes: { textAlign: "center", shape: "parallelogram", customAttr: "keep" },
+          },
+          {
+            id: "n2",
+            type: "text",
+            x: 300,
+            y: 0,
+            width: 200,
+            height: 80,
+            text: "Target",
+          },
+        ],
+        edges: [
+          {
+            id: "e1",
+            fromNode: "n1",
+            toNode: "n2",
+            styleAttributes: {
+              pathfindingMethod: "square",
+              path: "short-dashed",
+              arrow: "outlined-diamond",
+            },
+          },
+          {
+            id: "e2",
+            fromNode: "n2",
+            toNode: "n1",
+            styleAttributes: {
+              pathfindingMethod: "direct",
+              path: "dotted",
+              arrow: "thin-triangle",
+            },
+          },
+        ],
+      }),
+    )
+
+    const flow = toReactFlow(file)
+    expect(flow.nodes[0].data).toMatchObject({
+      textAlign: "center",
+      shape: "parallelogram",
+    })
+    expect(flow.edges[0].data).toMatchObject({
+      pathStyle: "smoothstep",
+      lineStyle: "dashed",
+      arrowStyle: "diamond-outline",
+    })
+    expect(flow.edges[1].data).toMatchObject({
+      pathStyle: "straight",
+      lineStyle: "dotted",
+      arrowStyle: "chevron",
+    })
+
+    const out = fromReactFlow(flow.nodes, flow.edges)
+    expect(out.nodes[0]).toMatchObject({
+      styleAttributes: { textAlign: "center", shape: "parallelogram", customAttr: "keep" },
+    })
+    expect(out.edges[0]).toMatchObject({
+      styleAttributes: {
+        pathfindingMethod: "square",
+        path: "short-dashed",
+        arrow: "outlined-diamond",
+      },
+    })
+  })
+
+  it("produces arrowclosed edge markers matching MarkerType.ArrowClosed", () => {
+    const marker = arrowMarker("arrow", "#336699")
+    expect(marker).toEqual({
+      type: "arrowclosed",
+      color: "#336699",
+      width: 18,
+      height: 18,
+    })
+    expect(marker?.type).toBe(MarkerType.ArrowClosed)
+    expect(arrowMarker("none", "#336699")).toBeUndefined()
+
+    const flow = toReactFlow(
+      parseCanvas(
+        JSON.stringify({
+          nodes: [],
+          edges: [{ id: "e1", fromNode: "a", toNode: "b", color: "#336699" }],
+        }),
+      ),
+    )
+    expect(flow.edges[0].markerEnd).toEqual({
+      type: MarkerType.ArrowClosed,
+      color: "#336699",
+      width: 18,
+      height: 18,
+    })
+    expect(flow.edges[0].markerStart).toBeUndefined()
   })
 })

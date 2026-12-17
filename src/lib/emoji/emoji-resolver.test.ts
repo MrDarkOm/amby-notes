@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import manifest from "./manifest.json"
 import provenance from "../../../public/emoji/noto/provenance.json"
 import licenses from "./licenses.json"
 import { leadingEmoji, pickerEmojiUrl, resolveEmoji } from "./emoji-resolver"
+import { loadEmojiPicker } from "./load-picker"
 import { notoPickerData } from "./picker-data"
 
 const examples = [
@@ -88,5 +89,66 @@ describe("local Noto emoji", () => {
     expect(pickerEmojiUrl("google", "not-a-sequence")).toMatch(/^data:image\/svg\+xml,/u)
     expect(pickerEmojiUrl("google", "10ffff")).toMatch(/^data:image\/svg\+xml,/u)
     expect(pickerEmojiUrl("google", "d800")).toMatch(/^data:image\/svg\+xml,/u)
+  })
+
+  it("resolves regional flag aliases to their canonical local Noto SVG files", () => {
+    const flagAliases: Array<[string, string]> = [
+      ["🇧🇻", "emoji_u1f1f3_1f1f4.svg"],
+      ["🇨🇵", "emoji_u1f1eb_1f1f7.svg"],
+      ["🇩🇬", "emoji_u1f1ee_1f1f4.svg"],
+      ["🇪🇦", "emoji_u1f1ea_1f1f8.svg"],
+      ["🇭🇲", "emoji_u1f1e6_1f1fa.svg"],
+      ["🇲🇫", "emoji_u1f1eb_1f1f7.svg"],
+      ["🇸🇯", "emoji_u1f1f3_1f1f4.svg"],
+      ["🇺🇲", "emoji_u1f1fa_1f1f8.svg"],
+    ]
+    for (const [flag, canonicalFile] of flagAliases) {
+      expect(resolveEmoji(flag)).toContain(`/emoji/noto/${canonicalFile}?v=`)
+      expect(leadingEmoji(`${flag} Region`)).toBe(flag)
+    }
+  })
+
+  it("loads picker runtime and search vocabulary offline on first open without network", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch")
+    try {
+      const [ruRuntime, ruLocales] = await loadEmojiPicker("ru")
+      expect(typeof ruRuntime.warmEmojiPicker).toBe("function")
+      expect(ruLocales).toHaveLength(1)
+      expect(ruLocales[0].locale).toBe("ru")
+      expect(Object.keys(ruLocales[0].keywords).length).toBeGreaterThan(3000)
+
+      const [, enLocales] = await loadEmojiPicker("en")
+      expect(enLocales).toHaveLength(0)
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
+
+  it("matches the full manifest.json reference URL for every sequence and rejects unsupported variants", () => {
+    const versionSuffix = `?v=${manifest.release}-${manifest.assetVersion}`
+    const sequences = manifest.sequences as Record<string, string | null>
+
+    for (const [sequence, file] of Object.entries(sequences)) {
+      const expected = file ? `/emoji/noto/${file}${versionSuffix}` : null
+      expect(resolveEmoji(sequence), `URL mismatch for ${sequence}`).toBe(expected)
+    }
+
+    // Unsupported sequences and non-manifest FE0F variants must still resolve to null.
+    for (const unsupported of [
+      "😀\uFE0F",
+      "👍🏽\uFE0F",
+      "👩🏽‍🚀‍🦄",
+      "☀︎",
+      "1",
+      "#",
+      "__proto__",
+      "constructor",
+      "",
+    ]) {
+      if (!Object.prototype.hasOwnProperty.call(sequences, unsupported)) {
+        expect(resolveEmoji(unsupported), `unexpected hit for ${unsupported}`).toBeNull()
+      }
+    }
   })
 })

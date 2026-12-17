@@ -60,4 +60,36 @@ describe("the code block", () => {
     expect(after?.querySelector(".amby-code-block-language")?.textContent).toBe("ts")
     expect(docToMarkdown(target.state.doc)).toContain("```ts\nconst answer = 42\n```")
   })
+
+  it("skips auto-highlighting unknown/unspecified languages and oversized code blocks", () => {
+    const payload = "N4IgZg9gdlCmBcBtAjABgA".repeat(4000) // ~88 KB
+    const md = [
+      "```compressed-json",
+      payload,
+      "```",
+      "",
+      "```",
+      "const notHighlightedWithoutLanguage = 1",
+      "```",
+      "",
+      "```json",
+      `{"data":"${"x".repeat(70_000)}"}`,
+      "```",
+    ].join("\n")
+
+    const start = performance.now()
+    const target = mount(md)
+    const elapsedMs = performance.now() - start
+
+    const blocks = target.view.dom.querySelectorAll(".amby-code-block")
+    expect(blocks).toHaveLength(3)
+    expect(blocks[0].querySelector(".amby-code-block-language")?.textContent).toBe(
+      "compressed-json",
+    )
+    expect(blocks[0].querySelector("[class*='hljs-']")).toBeNull()
+    expect(blocks[1].querySelector("[class*='hljs-']")).toBeNull()
+    expect(blocks[2].querySelector("[class*='hljs-']")).toBeNull()
+    expect(elapsedMs).toBeLessThan(1000)
+    expect(docToMarkdown(target.state.doc)).toBe(md)
+  })
 })

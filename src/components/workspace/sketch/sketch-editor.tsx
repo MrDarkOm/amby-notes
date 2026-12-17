@@ -135,6 +135,39 @@ interface ExcalidrawImperativeAPI {
   refresh: () => void
 }
 
+function computeElementsSignature(elements: readonly Record<string, unknown>[]): string {
+  // Fast FNV-1a-style hash over element identity and version metadata so pan/zoom/hover frames
+  // skip JSON serialization entirely even with thousands of elements on screen.
+  let h1 = 2166136261
+  let h2 = 2166136261
+  for (let i = 0; i < elements.length; i++) {
+    const el = elements[i]
+    const id = typeof el.id === "string" ? el.id : ""
+    const version = typeof el.version === "number" ? el.version : -1
+    const nonce = typeof el.versionNonce === "number" ? el.versionNonce : -1
+    const deleted = el.isDeleted ? 1 : 0
+    for (let j = 0; j < id.length; j++) {
+      h1 = Math.imul(h1 ^ id.charCodeAt(j), 16777619)
+    }
+    h1 = Math.imul(h1 ^ version, 16777619)
+    h2 = Math.imul(h2 ^ nonce, 16777619)
+    h2 = Math.imul(h2 ^ deleted, 16777619)
+  }
+  return `${elements.length}:${h1 >>> 0}:${h2 >>> 0}`
+}
+
+function computeSceneSignature(
+  elements: readonly Record<string, unknown>[],
+  appState: Record<string, unknown>,
+  files: Record<string, unknown>,
+): string {
+  const bg = String(appState.viewBackgroundColor ?? "")
+  const gridSize = String(appState.gridSize ?? "")
+  const gridStep = String(appState.gridStep ?? "")
+  const fileKeys = files ? Object.keys(files).length : 0
+  return `${computeElementsSignature(elements)}|${bg}|${gridSize}|${gridStep}|${fileKeys}`
+}
+
 export function SketchEditor({
   value,
   onChange,
@@ -189,14 +222,31 @@ export function SketchEditor({
 
   // Align with canonical serialization initially so mount events don't mark as dirty
   const [initialSketch] = React.useState(() => parseSketch(value))
-  const [initialCanonicalJson] = React.useState(() => serializeSketch(initialSketch))
-  const lastInternalJsonRef = React.useRef(initialCanonicalJson)
   // The file's own top-level fields and stored background, merged back on every save.
-  const sketchTemplateRef = React.useRef(sketchTemplateOf(initialSketch, EXCALIDRAW_DEFAULT_BG))
+  const sketchTemplateRef = React.useRef(
+    sketchTemplateOf(initialSketch, EXCALIDRAW_DEFAULT_BG, value),
+  )
+  const [initialCanonicalJson] = React.useState(() =>
+    sketchTemplateRef.current.obsidianEnvelope ? value : serializeSketch(initialSketch),
+  )
+  const lastInternalJsonRef = React.useRef(initialCanonicalJson)
   const isInitialMountRef = React.useRef(true)
   const isExternalSyncRef = React.useRef(false)
   const userInteractedRef = React.useRef(false)
   const isUserDirtyRef = React.useRef(false)
+  const lastSceneSigRef = React.useRef<string | null>(null)
+  const lastElementsRef = React.useRef<readonly Record<string, unknown>[] | null>(null)
+  const lastFilesRef = React.useRef<Record<string, unknown> | null>(null)
+  const lastBgRef = React.useRef<unknown>(undefined)
+  const lastGridSizeRef = React.useRef<unknown>(undefined)
+  const lastGridStepRef = React.useRef<unknown>(undefined)
+  const pendingSceneRef = React.useRef<{
+    elements: readonly Record<string, unknown>[]
+    appState: Record<string, unknown>
+    files: Record<string, unknown>
+  } | null>(null)
+  const persistTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const persistMaxTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const onChangeRef = React.useRef(onChange)
   onChangeRef.current = onChange
   const onLocalEditRef = React.useRef(onLocalEdit)
@@ -204,7 +254,9 @@ export function SketchEditor({
 
   const initialData = React.useMemo(() => {
     const parsed = retryKey === 0 ? initialSketch : parseSketch(value)
-    if (retryKey !== 0) sketchTemplateRef.current = sketchTemplateOf(parsed, EXCALIDRAW_DEFAULT_BG)
+    if (retryKey !== 0) {
+      sketchTemplateRef.current = sketchTemplateOf(parsed, EXCALIDRAW_DEFAULT_BG, value)
+    }
     const { collaborators: _c, followedBy: _f, ...safeAppState } = parsed.appState
     return {
       elements: parsed.elements,
@@ -228,15 +280,20 @@ export function SketchEditor({
   React.useEffect(() => {
     const api = excalidrawAPIRef.current
     if (!api) return
-    const canonicalValue = serializeSketch(parseSketch(value))
+    if (value === lastInternalJsonRef.current) return
+    const parsed = parseSketch(value)
+    const nextTemplate = sketchTemplateOf(parsed, EXCALIDRAW_DEFAULT_BG, value)
+    const canonicalValue = nextTemplate.obsidianEnvelope ? value : serializeSketch(parsed)
     if (canonicalValue === lastInternalJsonRef.current) return
 
     isExternalSyncRef.current = true
     userInteractedRef.current = false
     isUserDirtyRef.current = false
+    lastSceneSigRef.current = null
+    lastElementsRef.current = null
+    lastFilesRef.current = null
     lastInternalJsonRef.current = canonicalValue
-    const parsed = parseSketch(value)
-    sketchTemplateRef.current = sketchTemplateOf(parsed, EXCALIDRAW_DEFAULT_BG)
+    sketchTemplateRef.current = nextTemplate
     const { collaborators: _c, followedBy: _f, ...safeAppState } = parsed.appState
     api.updateScene({
       elements: parsed.elements,
@@ -266,13 +323,27 @@ export function SketchEditor({
     })
   }, [isLocked, isApiReady])
 
+  const clearPersistTimers = React.useCallback(() => {
+    if (persistTimerRef.current) {
+      clearTimeout(persistTimerRef.current)
+      persistTimerRef.current = null
+    }
+    if (persistMaxTimerRef.current) {
+      clearTimeout(persistMaxTimerRef.current)
+      persistMaxTimerRef.current = null
+    }
+  }, [])
+
   const flushSketch = React.useCallback(() => {
+    clearPersistTimers()
     if (!isUserDirtyRef.current) return
     const api = excalidrawAPIRef.current
-    if (!api) return
-    const elements = api.getSceneElements()
-    const appState = api.getAppState()
-    const files = api.getFiles()
+    const pending = pendingSceneRef.current
+    const elements = api ? api.getSceneElements() : pending?.elements
+    const appState = api ? api.getAppState() : pending?.appState
+    const files = api ? api.getFiles() : pending?.files
+    if (!elements || !appState || !files) return
+    pendingSceneRef.current = null
     const serialized = serializeSketchWithTemplate(
       {
         elements: elements as readonly Record<string, unknown>[],
@@ -281,12 +352,29 @@ export function SketchEditor({
       },
       sketchTemplateRef.current,
     )
+    isUserDirtyRef.current = false
     if (serialized !== lastInternalJsonRef.current) {
       lastInternalJsonRef.current = serialized
-      isUserDirtyRef.current = false
       onChangeRef.current(serialized)
     }
-  }, [])
+  }, [clearPersistTimers])
+
+  const scheduleSketchPublish = React.useCallback(
+    (delayMs = 400) => {
+      if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
+      persistTimerRef.current = setTimeout(() => {
+        persistTimerRef.current = null
+        flushSketch()
+      }, delayMs)
+      if (!persistMaxTimerRef.current) {
+        persistMaxTimerRef.current = setTimeout(() => {
+          persistMaxTimerRef.current = null
+          flushSketch()
+        }, 1500)
+      }
+    },
+    [flushSketch],
+  )
 
   React.useEffect(() => registerEditorSerialization({ flush: flushSketch }), [flushSketch])
   React.useEffect(() => () => flushSketch(), [flushSketch])
@@ -295,38 +383,11 @@ export function SketchEditor({
 
   const handleChange: NonNullable<ExcalidrawProps["onChange"]> = React.useCallback(
     (elements, appState, files) => {
-      const serialized = serializeSketchWithTemplate(
-        {
-          elements: elements as readonly Record<string, unknown>[],
-          appState: appState as unknown as Record<string, unknown>,
-          files: files as unknown as Record<string, unknown>,
-        },
-        sketchTemplateRef.current,
-      )
+      const elementsArr = elements as readonly Record<string, unknown>[]
+      const appStateObj = appState as unknown as Record<string, unknown>
+      const filesObj = files as unknown as Record<string, unknown>
 
-      if (isInitialMountRef.current) {
-        isInitialMountRef.current = false
-        lastInternalJsonRef.current = serialized
-        return
-      }
-
-      if (isExternalSyncRef.current) {
-        lastInternalJsonRef.current = serialized
-        return
-      }
-
-      if (!userInteractedRef.current) {
-        lastInternalJsonRef.current = serialized
-        return
-      }
-
-      if (serialized !== lastInternalJsonRef.current) {
-        lastInternalJsonRef.current = serialized
-        isUserDirtyRef.current = true
-        onChangeRef.current(serialized)
-        onLocalEditRef.current?.()
-      }
-
+      // Always keep lightweight toolbar/sidebar UI state in sync (cheap O(1) checks)
       const newIsLibraryOpen = Boolean(appState.openSidebar?.name === "default")
       setIsLibraryOpen((prev) => (prev === newIsLibraryOpen ? prev : newIsLibraryOpen))
 
@@ -341,9 +402,59 @@ export function SketchEditor({
         }
       }
 
+      // O(1) fast-path: during pan, zoom, hover, or cursor movement, elements/files references
+      // and persisted appState fields are identical — bail out immediately without hashing or JSON.stringify.
+      if (
+        !isInitialMountRef.current &&
+        elementsArr === lastElementsRef.current &&
+        filesObj === lastFilesRef.current &&
+        appStateObj.viewBackgroundColor === lastBgRef.current &&
+        appStateObj.gridSize === lastGridSizeRef.current &&
+        appStateObj.gridStep === lastGridStepRef.current
+      ) {
+        return
+      }
+
+      lastElementsRef.current = elementsArr
+      lastFilesRef.current = filesObj
+      lastBgRef.current = appStateObj.viewBackgroundColor
+      lastGridSizeRef.current = appStateObj.gridSize
+      lastGridStepRef.current = appStateObj.gridStep
+
+      const sig = computeSceneSignature(elementsArr, appStateObj, filesObj)
+
+      if (isInitialMountRef.current) {
+        isInitialMountRef.current = false
+        lastSceneSigRef.current = sig
+        return
+      }
+
+      if (isExternalSyncRef.current) {
+        lastSceneSigRef.current = sig
+        return
+      }
+
+      if (!userInteractedRef.current) {
+        lastSceneSigRef.current = sig
+        return
+      }
+
+      if (sig === lastSceneSigRef.current) {
+        return
+      }
+
+      lastSceneSigRef.current = sig
+      pendingSceneRef.current = {
+        elements: elementsArr,
+        appState: appStateObj,
+        files: filesObj,
+      }
+      isUserDirtyRef.current = true
+      onLocalEditRef.current?.()
+      scheduleSketchPublish(400)
       syncHistoryState()
     },
-    [syncHistoryState],
+    [scheduleSketchPublish, syncHistoryState],
   )
 
   const isDark = resolvedTheme === "dark" || theme === "dark"
@@ -731,8 +842,32 @@ export function SketchEditor({
       }
     }
 
-    const observer = new MutationObserver(() => {
-      enhanceHyperlinkContainer()
+    let hyperlinkRaf: number | null = null
+    const scheduleEnhance = () => {
+      if (hyperlinkRaf !== null) return
+      hyperlinkRaf = requestAnimationFrame(() => {
+        hyperlinkRaf = null
+        enhanceHyperlinkContainer()
+      })
+    }
+
+    const observer = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.target instanceof HTMLElement && m.target.closest(".excalidraw-hyperlinkContainer")) {
+          scheduleEnhance()
+          return
+        }
+        for (const node of m.addedNodes) {
+          if (
+            node instanceof HTMLElement &&
+            (node.classList.contains("excalidraw-hyperlinkContainer") ||
+              node.querySelector(".excalidraw-hyperlinkContainer"))
+          ) {
+            scheduleEnhance()
+            return
+          }
+        }
+      }
     })
 
     observer.observe(container, { childList: true, subtree: true })
@@ -740,6 +875,7 @@ export function SketchEditor({
 
     return () => {
       observer.disconnect()
+      if (hyperlinkRaf !== null) cancelAnimationFrame(hyperlinkRaf)
     }
   }, [t])
 
@@ -772,6 +908,125 @@ export function SketchEditor({
     return () => {
       ro.disconnect()
       if (refreshFrame !== null) cancelAnimationFrame(refreshFrame)
+    }
+  }, [])
+
+  // macOS WKWebView trackpad pinch-zoom optimization:
+  // Excalidraw's built-in `onGestureChange` (Safari/WebKit) omits `shouldCacheIgnoreZoom: true`,
+  // causing it to invalidate and re-rasterize every Rough.js element on every 60-120Hz pinch frame.
+  // Intercepting `gesture*` on the container lets us keep element bitmaps cached during the pinch
+  // and re-rasterize crisply once the gesture settles.
+  React.useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    interface WebKitGestureEvent extends UIEvent {
+      scale: number
+      clientX: number
+      clientY: number
+    }
+
+    let initialZoom: number | null = null
+    let pendingScale = 1
+    let pendingX = 0
+    let pendingY = 0
+    let gestureRaf: number | null = null
+    let settleTimer: ReturnType<typeof setTimeout> | null = null
+
+    const clearSettle = () => {
+      if (settleTimer) {
+        clearTimeout(settleTimer)
+        settleTimer = null
+      }
+    }
+
+    const scheduleSettle = () => {
+      clearSettle()
+      settleTimer = setTimeout(() => {
+        settleTimer = null
+        excalidrawAPIRef.current?.updateScene({
+          appState: { shouldCacheIgnoreZoom: false },
+          commitToHistory: false,
+        })
+      }, 150)
+    }
+
+    const applyGestureZoom = () => {
+      gestureRaf = null
+      const api = excalidrawAPIRef.current
+      if (!api || initialZoom === null) return
+      const appState = api.getAppState()
+      const currentZoom = Number((appState.zoom as { value?: number })?.value ?? 1)
+      const nextZoom = Math.min(30, Math.max(0.1, initialZoom * pendingScale))
+      const offsetLeft = Number(appState.offsetLeft ?? 0)
+      const offsetTop = Number(appState.offsetTop ?? 0)
+      const scrollX = Number(appState.scrollX ?? 0)
+      const scrollY = Number(appState.scrollY ?? 0)
+      const appLayerX = pendingX - offsetLeft
+      const appLayerY = pendingY - offsetTop
+      const baseScrollX = scrollX + (appLayerX - appLayerX / currentZoom)
+      const baseScrollY = scrollY + (appLayerY - appLayerY / currentZoom)
+      const nextScrollX = baseScrollX - (appLayerX - appLayerX / nextZoom)
+      const nextScrollY = baseScrollY - (appLayerY - appLayerY / nextZoom)
+
+      api.updateScene({
+        appState: {
+          zoom: { value: nextZoom },
+          scrollX: nextScrollX,
+          scrollY: nextScrollY,
+          shouldCacheIgnoreZoom: true,
+        },
+        commitToHistory: false,
+      })
+      scheduleSettle()
+    }
+
+    const onGestureStart = (rawEvent: Event) => {
+      const api = excalidrawAPIRef.current
+      if (!api) return
+      const e = rawEvent as WebKitGestureEvent
+      e.preventDefault()
+      e.stopPropagation()
+      clearSettle()
+      const appState = api.getAppState()
+      initialZoom = Number((appState.zoom as { value?: number })?.value ?? 1)
+      pendingScale = e.scale || 1
+      pendingX = e.clientX
+      pendingY = e.clientY
+    }
+
+    const onGestureChange = (rawEvent: Event) => {
+      if (initialZoom === null) return
+      const e = rawEvent as WebKitGestureEvent
+      e.preventDefault()
+      e.stopPropagation()
+      pendingScale = e.scale || 1
+      pendingX = e.clientX
+      pendingY = e.clientY
+      if (gestureRaf === null) {
+        gestureRaf = requestAnimationFrame(applyGestureZoom)
+      }
+    }
+
+    const onGestureEnd = (rawEvent: Event) => {
+      if (initialZoom === null) return
+      const e = rawEvent as WebKitGestureEvent
+      e.preventDefault()
+      e.stopPropagation()
+      initialZoom = null
+      scheduleSettle()
+    }
+
+    container.addEventListener("gesturestart", onGestureStart, { passive: false })
+    container.addEventListener("gesturechange", onGestureChange, { passive: false })
+    container.addEventListener("gestureend", onGestureEnd, { passive: false })
+
+    return () => {
+      container.removeEventListener("gesturestart", onGestureStart)
+      container.removeEventListener("gesturechange", onGestureChange)
+      container.removeEventListener("gestureend", onGestureEnd)
+      if (gestureRaf !== null) cancelAnimationFrame(gestureRaf)
+      clearSettle()
     }
   }, [])
 
@@ -877,7 +1132,7 @@ export function SketchEditor({
                   label={t("sketch.tools")}
                   data-testid="sketch-collapsed-tools-trigger"
                   className={cn(
-                    "gap-1.5 rounded-xl border border-line/80 bg-surface-raised/90 px-2.5 text-fg shadow-2 backdrop-blur-md select-none",
+                    "gap-1.5 rounded-xl border border-line/80 bg-surface-raised/95 px-2.5 text-fg shadow-2 select-none",
                     isToolsOpen && "bg-surface-hover text-fg font-medium",
                     "w-auto",
                   )}
@@ -920,7 +1175,7 @@ export function SketchEditor({
               onSelectShape={handleSelectShape}
               onAddTextCard={handleAddTextCard}
               onAddNoteCard={handleAddNoteCard}
-              className="rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md"
+              className="rounded-xl border border-line/80 bg-surface-raised/95 p-1 shadow-2"
             />
           )}
         </div>
@@ -934,7 +1189,7 @@ export function SketchEditor({
             type="button"
             label={t("sketch.showLibrary")}
             onClick={handleToggleLibrary}
-            className="rounded-xl border border-line/80 bg-surface-raised/90 text-fg shadow-2 backdrop-blur-md"
+            className="rounded-xl border border-line/80 bg-surface-raised/95 text-fg shadow-2"
           >
             <Library className="size-4" />
           </IconButton>
@@ -943,7 +1198,7 @@ export function SketchEditor({
 
       {/* Area Controls (Identical to Canvas Toolbar) */}
       <div className="absolute bottom-3 right-3 z-10 flex items-center select-none">
-        <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
+        <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1 shadow-2">
           <ToolbarButton title={t("canvas.zoomOut")} onClick={handleZoomOut}>
             <ZoomOut className="size-3.5" />
           </ToolbarButton>

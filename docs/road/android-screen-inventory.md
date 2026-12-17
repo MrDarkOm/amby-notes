@@ -1,0 +1,97 @@
+# Android screen inventory
+
+Review draft for 0.1.11 · 16 December 2026 · desktop reference `b2e844ae`
+
+This inventory follows the 14 December revision of [the mobile plan](mobile.md).
+It proposes navigation for review before drawing the light and dark mockups.
+A second approval covers the clickable prototype before anyone builds the mobile shell.
+The browser is the design and testing environment. Android is the delivery target.
+
+## Decisions for the owner
+
+| Decision                  | Options to compare                                            | What changes on screen                                                          |
+| ------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Enter editing             | Tap text or use an explicit Edit action                       | Cursor placement, link taps and the first keyboard transition                   |
+| First capture destination | Inbox or daily note                                           | New note versus append, destination label and missing daily note handling       |
+| Features beyond notes     | Read-only database lists and cards, optionally tasks or graph | Home shortcuts, search results and unsupported-item actions                     |
+| Vault location            | App storage first or shared folder support from launch        | First-run choices, permissions and recovery when the folder becomes unavailable |
+| Attachments               | Download all or fetch when opened                             | Initial download estimate, offline placeholders and storage controls            |
+
+No option here selects a storage policy. The shared folder option needs a separate
+filesystem feasibility check. A missing attachment must remain distinguishable from a
+file that has never been downloaded.
+
+### Owner decisions · 2026-12-16
+
+The owner approved the navigation and screen map below as the basis for the mockups.
+The mockups still pass their own approval before any mobile shell code.
+
+- **Enter editing:** tap the text. A link tap follows the link and a scroll never places
+  the cursor. Reading mode sits in the note menu.
+- **First capture destination:** a new note in an Inbox folder, never an append to the
+  daily note. Each capture is its own file, so it cannot conflict with a desktop edit.
+- **Features beyond notes:** read-only database lists and cards. Canvas, Sketch and
+  Workshop items show the desktop-only card.
+- **Vault location:** app-private storage first. A shared folder remains a later,
+  separate experiment. The W5 emulator smoke passed index, save, watcher, conflict and
+  recovery checks in app-private storage.
+- **Attachments:** images download automatically and other files when opened.
+  Show a not-yet-downloaded file differently from a missing one.
+
+## Navigation
+
+Home, Notes, Capture (+), Search and More sit at the bottom. Capture opens over
+the current view and returns there. Retain each tab's path and scroll position.
+Back dismisses the keyboard, then the active menu or sheet, then the current
+screen. Restore focus to the control that opened a sheet. A note reached from
+search returns to the same results. Show a short path in folders with a way to
+read the entire path. Hide the bar while reading and reveal it from the header.
+
+Keep the sync state visible as text plus an icon. Distinguish pending changes,
+offline work and conflicts. Opening a local note must work without the server.
+Rescan on foreground entry. Trigger sync on open, resume and explicit refresh.
+Use the desktop [save rules](../../src/components/workspace/autosave/MAP.md)
+for drafts, serialized writes and external edits. Follow [notice rules](../notices.md)
+for localized messages and a single announcement.
+
+## Screen map
+
+The links identify desktop behavior to inspect. They do not imply that a desktop
+component can be mounted unchanged on a phone.
+
+| Surface and entry     | Main action and return                                                                                                            | State to show in the prototype                                                               | Existing behavior                                                                                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First launch          | Create a local vault or choose server and sign in. Back returns one step.                                                         | Offline local creation, bad credentials, recovery code verification and interrupted download | [Session](../../src/components/workspace/vault/use-vault-session.ts), [wizard](../../src/components/workspace/sync/connect-wizard.tsx)             |
+| Home                  | Open daily, recent, pinned or favorite notes. Return to the same group.                                                           | Empty vault with a first-note action, pending uploads                                        | [Favorites](../../src/components/workspace/use-icons-favorites.ts)                                                                                 |
+| Notes and folder      | Enter a folder or open a note. Long press opens rename, move, favorite and trash actions.                                         | Empty folder, name collision and unavailable location                                        | [Folders](../../src/components/workspace/folder-view.tsx), [tree](../../src/components/workspace/tree/tree-row.tsx)                                |
+| Read and edit         | Read full width, follow links, enter editing by the approved gesture. Back hides the keyboard before leaving.                     | Draft pending, save failed, external edit while dirty, source-only content                   | [Editor](../../src/components/workspace/editor/MAP.md), [Markdown](../markdown-compatibility.md)                                                   |
+| Capture               | Focus the editor, display the destination, allow a folder choice and attach a photo. Return after save.                           | No destination, unavailable attachment and unsaved draft on cancellation                     | [Storage](../../src/lib/storage/MAP.md)                                                                                                            |
+| Search                | Focus the field, filter by folder or tag, open a result and restore the query on return.                                          | No recent searches, no matches and partial indexing                                          | [Search](../../src/components/workspace/search-modal.tsx)                                                                                          |
+| Note details          | Open properties, outline, backlinks or history from the note menu. Close back to the same block.                                  | Simple property fields, unsupported values preserved, empty history and restore preview      | [Panels](../../src/components/workspace/MAP.md), [history](../../src/components/workspace/panels/history-panel.tsx)                                |
+| Notices               | Open the note's cards from its header or app-wide notices from More.                                                              | One actionable card per cause, including recovery and remote changes                         | [Note cards](../../src/components/workspace/note-notices/note-notices.tsx), [centre](../../src/components/workspace/notices/use-notices-centre.ts) |
+| Conflict              | Stack versions vertically. Select one or both for each block, review the result, then finish.                                     | Unresolved choices survive inspection. Back leaves the conflict unresolved.                  | [Comparison](../../src/components/workspace/sync/compare/block-compare.ts)                                                                         |
+| Sync and devices      | Inspect pending work, refresh, manage the connection or disconnect the phone while keeping files.                                 | Offline, paused, quota, recovery and conflict states                                         | [Sync settings](../../src/components/workspace/sync/sync-settings.tsx), [port](../../src/lib/sync/sync-port.ts)                                    |
+| More                  | Open appearance, text size, capture preferences, sync, trash or About. Restore from trash to the original location when possible. | Empty trash, restoration collision, unavailable options                                      | [Settings](../../src/components/workspace/settings-dialog.tsx), [archive](../../src/components/workspace/panels/archive-panel.tsx)                 |
+| Database, if approved | Browse lists and cards, open a record and return to the same position.                                                            | No records, unavailable projection and retry without an incomplete relation list             | [Query lifecycle](../../src/components/workspace/database/use-database-query.ts)                                                                   |
+| Desktop-only content  | Offer a copyable link for a canvas, sketch or workshop item. Back returns to the list.                                            | Explain availability without enabling edits or conversion.                                   | [Module capabilities](../../src/lib/modules/MAP.md)                                                                                                |
+
+## Interaction checks for the mockups
+
+- A scroll never places the cursor. Keep the active line above the keyboard and
+  formatting strip. Move slash commands and wiki suggestions into reachable sheets.
+  Keep Source under the note menu.
+- Stack columns visually without rewriting the file. Limit horizontal scrolling
+  to wide blocks. Give every drag operation a menu equivalent.
+- Check 44 × 44 minimum touch targets, 8 units between adjacent targets and
+  16 px minimum input text. Test large type, focus order, TalkBack labels,
+  reduced motion and both themes. Do not rely on color to signal sync failure.
+- Review the notice trigger and conflict wording against the current desktop
+  behavior. Use neutral version names when authorship cannot be established.
+
+## Proposed review sequence
+
+Start with ten frames in both themes. Walk through first launch, Home, folder,
+note, keyboard editing, capture, search, note details, conflict and sync. Show
+notices and interrupted work as alternate states of these frames. Verify Back,
+resume and an offline edit in the clickable prototype before implementing A1.
+The Android emulator and phone checks remain open until A2 can boot.

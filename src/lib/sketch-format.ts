@@ -1,5 +1,88 @@
 // ── Excalidraw file format schema and serialization helpers ──────────────────
-// Conforms to Excalidraw v2 schema.
+// Conforms to Excalidraw v2 schema, and also supports Obsidian Excalidraw's
+// `.excalidraw.md` Markdown wrapper (`compressed-json` and `json` fences).
+
+import { compressToBase64, decompressFromBase64 } from "./lz-string-base64"
+
+export function isSketchPath(path: string | null | undefined): boolean {
+  if (!path) return false
+  return path.endsWith(".excalidraw") || path.endsWith(".excalidraw.md")
+}
+
+export interface ObsidianExcalidrawEnvelope {
+  prefix: string
+  suffix: string
+  encoding: "compressed-json" | "json"
+  eol: "\r\n" | "\n"
+}
+
+const OBSIDIAN_FENCE_RE = /```(compressed-json|json)(\r?\n)([\s\S]*?)(\r?\n)```/
+
+/**
+ * Extracts the drawing code block from an Obsidian `.excalidraw.md` file while
+ * preserving the exact surrounding Markdown (frontmatter, text elements, comments).
+ */
+export function extractObsidianExcalidrawBlock(
+  raw: string,
+): { envelope: ObsidianExcalidrawEnvelope; payload: string } | null {
+  const trimmed = raw.replace(/^\uFEFF/u, "").trimStart()
+  if (trimmed.startsWith("{")) return null
+
+  const drawingHeadingIdx = raw.search(/^##\s+Drawing\s*$/m)
+  const searchStart = drawingHeadingIdx >= 0 ? drawingHeadingIdx : 0
+  const slice = raw.slice(searchStart)
+  const match = OBSIDIAN_FENCE_RE.exec(slice)
+  if (!match) return null
+
+  const encoding = match[1] as "compressed-json" | "json"
+  // Outside a `## Drawing` heading, only accept plain `json` if the file declares excalidraw-plugin
+  if (drawingHeadingIdx < 0 && encoding === "json" && !raw.includes("excalidraw-plugin")) {
+    return null
+  }
+
+  const fenceOpenLen = 3 + match[1].length + match[2].length
+  const payloadStart = searchStart + match.index + fenceOpenLen
+  const payloadEnd = payloadStart + match[3].length
+  const eol: "\r\n" | "\n" = raw.includes("\r\n") ? "\r\n" : "\n"
+
+  return {
+    payload: match[3],
+    envelope: {
+      prefix: raw.slice(0, payloadStart),
+      suffix: raw.slice(payloadEnd),
+      encoding,
+      eol,
+    },
+  }
+}
+
+function decodeObsidianPayload(
+  payload: string,
+  encoding: "compressed-json" | "json",
+): string | null {
+  if (encoding === "compressed-json") {
+    const cleaned = payload.replace(/\s+/g, "")
+    if (!cleaned) return null
+    return decompressFromBase64(cleaned)
+  }
+  return payload
+}
+
+function encodeObsidianPayload(
+  json: string,
+  encoding: "compressed-json" | "json",
+  eol: "\r\n" | "\n",
+): string {
+  if (encoding === "compressed-json") {
+    const compressed = compressToBase64(json)
+    const chunks: string[] = []
+    for (let i = 0; i < compressed.length; i += 256) {
+      chunks.push(compressed.slice(i, i + 256))
+    }
+    return chunks.join(eol)
+  }
+  return json.trimEnd()
+}
 
 export interface ExcalidrawFile {
   type: "excalidraw"
@@ -125,13 +208,21 @@ function sanitizeAppState(
 }
 
 /**
- * Tolerant parser for Excalidraw JSON.
+ * Tolerant parser for Excalidraw JSON and Obsidian `.excalidraw.md` files.
  * Returns a valid Excalidraw document even if the input is empty or malformed.
  */
 export function parseSketch(json: string | null | undefined): ExcalidrawFile {
   if (!json || !json.trim()) return createDefaultSketch()
   try {
-    const data = JSON.parse(json) as Partial<ExcalidrawFile> & Record<string, unknown>
+    let rawJson = json
+    const obsidian = extractObsidianExcalidrawBlock(json)
+    if (obsidian) {
+      const decoded = decodeObsidianPayload(obsidian.payload, obsidian.envelope.encoding)
+      if (!decoded) return createDefaultSketch()
+      rawJson = decoded
+    }
+    const data = JSON.parse(rawJson.replace(/^\uFEFF/u, "")) as Partial<ExcalidrawFile> &
+      Record<string, unknown>
     if (!data || typeof data !== "object" || Array.isArray(data)) {
       return createDefaultSketch()
     }
@@ -176,10 +267,20 @@ export function parseSketch(json: string | null | undefined): ExcalidrawFile {
  * Carries unknown top-level fields through untouched for format preservation.
  */
 export function validateAndSerializeSketch(json: string): string {
+  const obsidian = extractObsidianExcalidrawBlock(json)
+  let rawJson = json
+  if (obsidian) {
+    const decoded = decodeObsidianPayload(obsidian.payload, obsidian.envelope.encoding)
+    if (!decoded) {
+      throw new Error("Obsidian Excalidraw compressed-json payload could not be decompressed")
+    }
+    rawJson = decoded
+  }
+
   let data: unknown
   try {
     // A byte order mark is not JSON. The file write puts the BOM back from the file on disk.
-    data = JSON.parse(json.replace(/^\uFEFF/u, ""))
+    data = JSON.parse(rawJson.replace(/^\uFEFF/u, ""))
   } catch {
     throw new Error("Sketch content must be valid JSON")
   }
@@ -203,6 +304,11 @@ export function validateAndSerializeSketch(json: string): string {
     (typeof file.files !== "object" || Array.isArray(file.files) || file.files === null)
   ) {
     throw new Error("Sketch files must be an object")
+  }
+
+  // Preserve Obsidian `.excalidraw.md` Markdown wrapper verbatim once the inner JSON is validated.
+  if (obsidian) {
+    return json
   }
 
   const elements = file.elements ?? []
@@ -282,6 +388,8 @@ export interface SketchTemplate {
   backgroundShownAsTransparent: boolean
   /** The background stored in the file; written back while it is shown as `transparent`. */
   storedBackground: unknown
+  /** Present when the source file is an Obsidian `.excalidraw.md` Markdown wrapper. */
+  obsidianEnvelope?: ObsidianExcalidrawEnvelope
 }
 
 /** The editor shows the default white background as transparent so the theme background shows. */
@@ -290,13 +398,16 @@ const SKETCH_DISPLAY_TRANSPARENT = "transparent"
 export function sketchTemplateOf(
   sketch: ExcalidrawFile,
   defaultBackground: string = "#ffffff",
+  rawSource?: string,
 ): SketchTemplate {
   const { elements: _e, appState: _a, files: _f, ...extras } = sketch
   const stored = sketch.appState.viewBackgroundColor
+  const obsidian = rawSource ? extractObsidianExcalidrawBlock(rawSource) : null
   return {
     extras,
     storedBackground: stored,
     backgroundShownAsTransparent: !stored || stored === defaultBackground,
+    ...(obsidian ? { obsidianEnvelope: obsidian.envelope } : {}),
   }
 }
 
@@ -328,7 +439,13 @@ export function serializeSketchWithTemplate(
       template.backgroundShownAsTransparent = false
     }
   }
-  return serializeSketch({ ...template.extras, ...data, appState })
+  const json = serializeSketch({ ...template.extras, ...data, appState })
+  if (template.obsidianEnvelope) {
+    const { prefix, suffix, encoding, eol } = template.obsidianEnvelope
+    const encoded = encodeObsidianPayload(json, encoding, eol)
+    return `${prefix}${encoded}${suffix}`
+  }
+  return json
 }
 
 /**

@@ -1,17 +1,34 @@
-import manifest from "./manifest.json"
+import {
+  EMOJI_FILENAME_OVERRIDES,
+  EMOJI_MAX_SEQUENCE_LENGTH,
+  EMOJI_SEQUENCE_SET,
+  NOTO_ASSET_VERSION,
+  NOTO_RELEASE,
+} from "./emoji-lookup-data"
 
-export const NOTO_RELEASE = manifest.release
+export { NOTO_RELEASE }
 
-const sequences: Readonly<Record<string, string | null>> = manifest.sequences
-const maxLength = Math.max(...Object.keys(sequences).map((value) => value.length))
-const hasSequence = (value: string) => Object.prototype.hasOwnProperty.call(sequences, value)
 const continuation = /^(?:[\uFE0E\uFE0F]|[\u{1F3FB}-\u{1F3FF}]|[\u{E0020}-\u{E007F}])/u
 
-/** Only the lookup is canonicalized by the generated manifest; input is never rewritten. */
+function deriveNotoFilename(value: string): string {
+  const parts: string[] = []
+  for (const char of value) {
+    const codePoint = char.codePointAt(0)
+    if (codePoint !== undefined && codePoint !== 0xfe0f) {
+      parts.push(codePoint.toString(16).padStart(4, "0"))
+    }
+  }
+  return `emoji_u${parts.join("_")}.svg`
+}
+
+/** Only the lookup is canonicalized by the generated table; input is never rewritten. */
 export function resolveEmoji(value: string): string | null {
-  const file = hasSequence(value) ? sequences[value] : null
+  if (!EMOJI_SEQUENCE_SET.has(value)) return null
+  const file = Object.prototype.hasOwnProperty.call(EMOJI_FILENAME_OVERRIDES, value)
+    ? EMOJI_FILENAME_OVERRIDES[value]
+    : deriveNotoFilename(value)
   return file
-    ? `${import.meta.env.BASE_URL}emoji/noto/${file}?v=${NOTO_RELEASE}-${manifest.assetVersion}`
+    ? `${import.meta.env.BASE_URL}emoji/noto/${file}?v=${NOTO_RELEASE}-${NOTO_ASSET_VERSION}`
     : null
 }
 
@@ -19,9 +36,9 @@ export function resolveEmoji(value: string): string | null {
 export function leadingEmoji(text: string): string | undefined {
   let end = 0
   let found = 0
-  for (const point of text.slice(0, maxLength)) {
+  for (const point of text.slice(0, EMOJI_MAX_SEQUENCE_LENGTH)) {
     end += point.length
-    if (hasSequence(text.slice(0, end))) found = end
+    if (EMOJI_SEQUENCE_SET.has(text.slice(0, end))) found = end
   }
   if (!found) return undefined
 

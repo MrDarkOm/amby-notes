@@ -10,8 +10,13 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  AlignVerticalJustifyStart,
   ArrowDownToLine,
   ArrowUpToLine,
+  Baseline,
+  Bold,
   Cable,
   Copy,
   FileText,
@@ -29,6 +34,7 @@ import {
   Palette,
   Redo2,
   Settings2,
+  Shapes,
   StickyNote,
   Tag,
   Trash2,
@@ -40,7 +46,17 @@ import {
 
 import { BackgroundVariant } from "@xyflow/react"
 import { cn } from "@/lib/utils"
-import { PRESET_COLOR_KEYS, colorToCss } from "@/lib/canvas-format"
+import {
+  PRESET_COLOR_KEYS,
+  colorToCss,
+  type CanvasEdgeArrowStyle,
+  type CanvasEdgeLineStyle,
+  type CanvasEdgePathStyle,
+  type CanvasFontWeight,
+  type CanvasNodeShape,
+  type CanvasTextAlign,
+  type CanvasVerticalAlign,
+} from "@/lib/canvas-format"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,8 +68,156 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Switch } from "@/components/ui/switch"
 import type { AlignmentType, DistributionAxis } from "./canvas-alignment"
 
-export function ColorSwatches({ onPick }: { onPick: (key: string | undefined) => void }) {
+const NODE_SHAPES: readonly CanvasNodeShape[] = [
+  "rectangle",
+  "pill",
+  "diamond",
+  "parallelogram",
+  "circle",
+  "predefined-process",
+  "document",
+  "database",
+]
+
+function NodeShapeIcon({ shape }: { shape: CanvasNodeShape }) {
+  return (
+    <svg className="size-4" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5">
+      {shape === "pill" ? (
+        <rect x="2.5" y="5" width="13" height="8" rx="4" />
+      ) : shape === "diamond" ? (
+        <polygon points="9,3 15,9 9,15 3,9" strokeLinejoin="round" />
+      ) : shape === "parallelogram" ? (
+        <polygon points="5,5 15.5,5 13,13 2.5,13" strokeLinejoin="round" />
+      ) : shape === "circle" ? (
+        <circle cx="9" cy="9" r="5.5" />
+      ) : shape === "predefined-process" ? (
+        <>
+          <rect x="2.5" y="4.5" width="13" height="9" rx="1.5" />
+          <line x1="5.5" y1="4.5" x2="5.5" y2="13.5" />
+          <line x1="12.5" y1="4.5" x2="12.5" y2="13.5" />
+        </>
+      ) : shape === "document" ? (
+        <path d="M3 4.5h12v7.5q-3-1.8-6 0t-6 0z" strokeLinejoin="round" />
+      ) : shape === "database" ? (
+        <>
+          <ellipse cx="9" cy="5.5" rx="5.5" ry="2" />
+          <path d="M3.5 5.5v7c0 1.1 2.46 2 5.5 2s5.5-.9 5.5-2v-7" />
+        </>
+      ) : (
+        <rect x="2.5" y="5" width="13" height="8" rx="1.5" />
+      )}
+    </svg>
+  )
+}
+
+const EDGE_LINE_STYLES: readonly CanvasEdgeLineStyle[] = [
+  "solid",
+  "dotted",
+  "dashed",
+  "long-dashed",
+]
+
+const EDGE_PATH_STYLES: readonly CanvasEdgePathStyle[] = [
+  "bezier",
+  "straight",
+  "step",
+  "smoothstep",
+]
+
+const EDGE_ARROW_STYLES: readonly CanvasEdgeArrowStyle[] = [
+  "triangle",
+  "triangle-outline",
+  "chevron",
+  "diamond",
+  "diamond-outline",
+  "circle",
+  "circle-outline",
+  "bar",
+]
+
+function EdgeLineStyleIcon({ style }: { style: CanvasEdgeLineStyle }) {
+  const dash =
+    style === "dotted"
+      ? "1.4 2.4"
+      : style === "dashed"
+        ? "3.5 2.4"
+        : style === "long-dashed"
+          ? "6 2.8"
+          : undefined
+  return (
+    <svg className="size-4" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6">
+      <path
+        d="M3.5 5h7.5a2 2 0 0 1 0 4h-4a2 2 0 0 0 0 4h7.5"
+        strokeDasharray={dash}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function EdgePathStyleIcon({ style }: { style: CanvasEdgePathStyle }) {
+  return (
+    <svg className="size-4" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6">
+      {style === "straight" ? (
+        <line x1="3.5" y1="14.5" x2="14.5" y2="3.5" strokeLinecap="round" />
+      ) : style === "step" ? (
+        <path d="M5 4v5h8v5" strokeLinecap="square" strokeLinejoin="miter" />
+      ) : style === "smoothstep" ? (
+        <path
+          d="M3.5 5.5 7 4l4 1.5L14.5 4v8.5L11 14l-4-1.5-3.5 1.5V5.5ZM7 4v8.5M11 5.5V14"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : (
+        <path
+          d="M11 4.5H6.5a2.25 2.25 0 0 0 0 4.5h5a2.25 2.25 0 0 1 0 4.5H7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+    </svg>
+  )
+}
+
+function EdgeArrowStyleIcon({ style }: { style: CanvasEdgeArrowStyle }) {
+  return (
+    <svg className="size-4" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6">
+      {style === "triangle" ? (
+        <polygon points="5,4 14,9 5,14" fill="currentColor" stroke="none" />
+      ) : style === "triangle-outline" ? (
+        <polygon points="5,4 14,9 5,14" strokeLinejoin="round" />
+      ) : style === "chevron" ? (
+        <polyline points="5.5,4 12.5,9 5.5,14" strokeLinecap="round" strokeLinejoin="round" />
+      ) : style === "diamond" ? (
+        <polygon points="9,3.5 14.5,9 9,14.5 3.5,9" fill="currentColor" stroke="none" />
+      ) : style === "diamond-outline" ? (
+        <polygon points="9,4 14,9 9,14 4,9" strokeLinejoin="round" />
+      ) : style === "circle" ? (
+        <circle cx="9" cy="9" r="4.5" fill="currentColor" stroke="none" />
+      ) : style === "circle-outline" ? (
+        <circle cx="9" cy="9" r="4.2" />
+      ) : (
+        <line x1="9" y1="4" x2="9" y2="14" strokeLinecap="round" />
+      )}
+    </svg>
+  )
+}
+
+export function ColorSwatches({
+  onPick,
+  variant = "card",
+}: {
+  onPick: (key: string | undefined) => void
+  variant?: "card" | "text" | "edge"
+}) {
   const { t } = useTranslation()
+  const resetSwatchClass =
+    variant === "text"
+      ? "bg-fg border-fg/40"
+      : variant === "edge"
+        ? "bg-fg-muted border-fg/40"
+        : "bg-surface-raised border-fg/50"
   return (
     <div className="flex items-center gap-1.5 px-2 py-1">
       <IconButton
@@ -62,7 +226,7 @@ export function ColorSwatches({ onPick }: { onPick: (key: string | undefined) =>
         type="button"
         label={t("canvas.reset")}
         onClick={() => onPick(undefined)}
-        className="rounded-full border border-line bg-transparent hover:scale-110 size-4"
+        className={cn("rounded-full border hover:scale-110 size-4", resetSwatchClass)}
       />
       {PRESET_COLOR_KEYS.map((key) => (
         <IconButton
@@ -104,9 +268,9 @@ export function MenuItem({
       type="button"
       onClick={onClick}
       className={cn(
-        "gap-2 px-2.5 py-1.5 text-xs",
+        "w-full gap-2 rounded-lg px-2.5 py-1.5 text-xs",
         danger ? "text-danger hover:text-danger" : "text-fg",
-        "h-auto min-w-0 shrink text-left whitespace-normal ",
+        "h-auto min-w-0 shrink text-left whitespace-normal",
       )}
     >
       {children}
@@ -442,8 +606,20 @@ export type CanvasBottomControlsProps = CanvasAreaControlsProps
 export const CanvasBottomControls = CanvasAreaControls
 
 export interface CanvasSelectionBarProps {
+  anchor?: { x: number; y: number; popoverSide: "top" | "bottom" } | null
   selectedNodeCount: number
+  selectedTextNodeCount?: number
   selectedEdgeCount: number
+  textAlign?: CanvasTextAlign
+  verticalAlign?: CanvasVerticalAlign
+  fontWeight?: CanvasFontWeight
+  textColor?: string
+  nodeShape?: CanvasNodeShape
+  onSetNodeShape?: (shape: CanvasNodeShape) => void
+  onSetTextAlign?: (align: CanvasTextAlign) => void
+  onSetVerticalAlign?: (align: CanvasVerticalAlign) => void
+  onToggleBold?: () => void
+  onSetTextColor?: (color?: string) => void
   onSetColor: (color?: string) => void
   onGroupSelection: () => void
   onAlign: (type: AlignmentType) => void
@@ -455,13 +631,32 @@ export interface CanvasSelectionBarProps {
   // For edge:
   edgeId?: string
   edgeLabel?: string
+  edgeArrowMode?: "to" | "both" | "none"
+  edgePathStyle?: CanvasEdgePathStyle
+  edgeLineStyle?: CanvasEdgeLineStyle
+  edgeArrowStyle?: CanvasEdgeArrowStyle
+  onSetEdgePathStyle?: (style: CanvasEdgePathStyle) => void
+  onSetEdgeLineStyle?: (style: CanvasEdgeLineStyle) => void
+  onSetEdgeArrowStyle?: (style: CanvasEdgeArrowStyle) => void
   onEditEdgeLabel?: () => void
   onCycleArrows?: (mode: "to" | "both" | "none") => void
 }
 
 export function CanvasSelectionBar({
+  anchor,
   selectedNodeCount,
+  selectedTextNodeCount = 0,
   selectedEdgeCount,
+  textAlign = "left",
+  verticalAlign = "top",
+  fontWeight = "normal",
+  textColor,
+  nodeShape = "rectangle",
+  onSetNodeShape,
+  onSetTextAlign,
+  onSetVerticalAlign,
+  onToggleBold,
+  onSetTextColor,
   onSetColor,
   onGroupSelection,
   onAlign,
@@ -470,6 +665,13 @@ export function CanvasSelectionBar({
   onBringToFront,
   onSendToBack,
   onDelete,
+  edgeArrowMode = "to",
+  edgePathStyle = "bezier",
+  edgeLineStyle = "solid",
+  edgeArrowStyle = "triangle",
+  onSetEdgePathStyle,
+  onSetEdgeLineStyle,
+  onSetEdgeArrowStyle,
   onEditEdgeLabel,
   onCycleArrows,
 }: CanvasSelectionBarProps) {
@@ -477,8 +679,17 @@ export function CanvasSelectionBar({
 
   if (selectedNodeCount === 0 && selectedEdgeCount === 0) return null
 
+  const resolvedTextColor = colorToCss(textColor)
+  const popoverSide = anchor?.popoverSide ?? "top"
+
   return (
-    <div className="absolute bottom-14 left-4 z-20 flex items-center gap-1.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1.5 shadow-4 backdrop-blur-md">
+    <div
+      className={cn(
+        "absolute z-20 flex items-center gap-1.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1.5 shadow-4 backdrop-blur-md",
+        !anchor && "bottom-14 left-4",
+      )}
+      style={anchor ? { left: anchor.x, top: anchor.y, transform: "translateX(-50%)" } : undefined}
+    >
       {/* Node selection tools */}
       {selectedNodeCount > 0 ? (
         <>
@@ -493,10 +704,158 @@ export function CanvasSelectionBar({
                 <Palette className="size-3.5" />
               </IconButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="p-1">
-              <ColorSwatches onPick={onSetColor} />
+            <DropdownMenuContent side={popoverSide} sideOffset={8} className="p-1">
+              <ColorSwatches onPick={onSetColor} variant="card" />
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {selectedTextNodeCount > 0 &&
+          onToggleBold &&
+          onSetTextAlign &&
+          onSetVerticalAlign &&
+          onSetTextColor ? (
+            <>
+              <div className="mx-0.5 h-4 w-px bg-line/80" />
+
+              <ToolbarButton
+                title={t("canvas.textBold")}
+                active={fontWeight === "bold"}
+                onClick={onToggleBold}
+              >
+                <Bold className="size-3.5" />
+              </ToolbarButton>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton
+                    size="icon-compact"
+                    type="button"
+                    label={t("canvas.textColor")}
+                    className="rounded-lg text-fg"
+                    style={
+                      resolvedTextColor ? userColorStyle({ color: resolvedTextColor }) : undefined
+                    }
+                  >
+                    <Baseline className="size-3.5" />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side={popoverSide} sideOffset={8} className="p-1">
+                  <ColorSwatches onPick={onSetTextColor} variant="text" />
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <Popover>
+                <PopoverTrigger asChild>
+                  <IconButton
+                    size="icon-compact"
+                    type="button"
+                    label={t("canvas.textPosition")}
+                    className="rounded-lg text-fg"
+                  >
+                    {textAlign === "center" ? (
+                      <AlignCenter className="size-3.5" />
+                    ) : textAlign === "right" ? (
+                      <AlignRight className="size-3.5" />
+                    ) : (
+                      <AlignLeft className="size-3.5" />
+                    )}
+                  </IconButton>
+                </PopoverTrigger>
+                <PopoverContent
+                  side={popoverSide}
+                  align="start"
+                  sideOffset={8}
+                  className="w-auto rounded-xl border border-line/80 bg-surface-overlay/95 p-2 text-fg shadow-3 backdrop-blur-md"
+                >
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center gap-1">
+                      <ToolbarButton
+                        title={t("canvas.alignLeft")}
+                        active={textAlign === "left"}
+                        onClick={() => onSetTextAlign("left")}
+                      >
+                        <AlignLeft className="size-3.5" />
+                      </ToolbarButton>
+                      <ToolbarButton
+                        title={t("canvas.alignCenter")}
+                        active={textAlign === "center"}
+                        onClick={() => onSetTextAlign("center")}
+                      >
+                        <AlignCenter className="size-3.5" />
+                      </ToolbarButton>
+                      <ToolbarButton
+                        title={t("canvas.alignRight")}
+                        active={textAlign === "right"}
+                        onClick={() => onSetTextAlign("right")}
+                      >
+                        <AlignRight className="size-3.5" />
+                      </ToolbarButton>
+                    </div>
+                    <div className="h-px bg-line/60" />
+                    <div className="flex items-center gap-1">
+                      <ToolbarButton
+                        title={t("canvas.alignTop")}
+                        active={verticalAlign === "top"}
+                        onClick={() => onSetVerticalAlign("top")}
+                      >
+                        <AlignVerticalJustifyStart className="size-3.5" />
+                      </ToolbarButton>
+                      <ToolbarButton
+                        title={t("canvas.alignMiddle")}
+                        active={verticalAlign === "middle"}
+                        onClick={() => onSetVerticalAlign("middle")}
+                      >
+                        <AlignVerticalJustifyCenter className="size-3.5" />
+                      </ToolbarButton>
+                      <ToolbarButton
+                        title={t("canvas.alignBottom")}
+                        active={verticalAlign === "bottom"}
+                        onClick={() => onSetVerticalAlign("bottom")}
+                      >
+                        <AlignVerticalJustifyEnd className="size-3.5" />
+                      </ToolbarButton>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
+
+              {onSetNodeShape ? (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <IconButton
+                      size="icon-compact"
+                      type="button"
+                      label={t("canvas.nodeShape")}
+                      className="rounded-lg text-fg"
+                    >
+                      <Shapes className="size-3.5" />
+                    </IconButton>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    side={popoverSide}
+                    align="center"
+                    sideOffset={8}
+                    className="w-auto rounded-xl border border-line/80 bg-surface-overlay/95 p-1.5 text-fg shadow-3 backdrop-blur-md"
+                  >
+                    <div className="flex items-center gap-1">
+                      {NODE_SHAPES.map((sh) => (
+                        <ToolbarButton
+                          key={sh}
+                          title={t("canvas.nodeShape")}
+                          active={nodeShape === sh}
+                          onClick={() => onSetNodeShape(sh)}
+                        >
+                          <NodeShapeIcon shape={sh} />
+                        </ToolbarButton>
+                      ))}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              ) : null}
+
+              <div className="mx-0.5 h-4 w-px bg-line/80" />
+            </>
+          ) : null}
 
           {selectedNodeCount >= 2 ? (
             <>
@@ -516,7 +875,7 @@ export function CanvasSelectionBar({
                     <AlignCenter className="size-3.5" />
                   </IconButton>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-44 text-xs">
+                <DropdownMenuContent side={popoverSide} sideOffset={8} className="w-44 text-xs">
                   <DropdownMenuItem onClick={() => onAlign("left")}>
                     <AlignLeft className="mr-2 size-3.5" />
                     {t("canvas.alignLeft")}
@@ -582,20 +941,169 @@ export function CanvasSelectionBar({
                 <Palette className="size-3.5" />
               </IconButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="p-1">
-              <ColorSwatches onPick={onSetColor} />
+            <DropdownMenuContent side={popoverSide} sideOffset={8} className="p-1">
+              <ColorSwatches onPick={onSetColor} variant="edge" />
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <ToolbarButton title={t("canvas.arrowRight")} onClick={() => onCycleArrows?.("to")}>
-            <MoveRight className="size-3.5" />
-          </ToolbarButton>
-          <ToolbarButton title={t("canvas.arrowBoth")} onClick={() => onCycleArrows?.("both")}>
-            <MoveHorizontal className="size-3.5" />
-          </ToolbarButton>
-          <ToolbarButton title={t("canvas.noArrows")} onClick={() => onCycleArrows?.("none")}>
-            <Minus className="size-3.5" />
-          </ToolbarButton>
+          <Popover>
+            <PopoverTrigger asChild>
+              <IconButton
+                size="icon-compact"
+                type="button"
+                label={
+                  edgeArrowMode === "both"
+                    ? t("canvas.arrowBoth")
+                    : edgeArrowMode === "none"
+                      ? t("canvas.noArrows")
+                      : t("canvas.arrowRight")
+                }
+                className="rounded-lg text-fg"
+              >
+                {edgeArrowMode === "both" ? (
+                  <MoveHorizontal className="size-3.5" />
+                ) : edgeArrowMode === "none" ? (
+                  <Minus className="size-3.5" />
+                ) : (
+                  <MoveRight className="size-3.5" />
+                )}
+              </IconButton>
+            </PopoverTrigger>
+            <PopoverContent
+              side={popoverSide}
+              align="center"
+              sideOffset={8}
+              className="w-auto rounded-xl border border-line/80 bg-surface-overlay/95 p-1.5 text-fg shadow-3 backdrop-blur-md"
+            >
+              <div className="flex items-center gap-1">
+                <ToolbarButton
+                  title={t("canvas.arrowRight")}
+                  active={edgeArrowMode === "to"}
+                  onClick={() => onCycleArrows?.("to")}
+                >
+                  <MoveRight className="size-3.5" />
+                </ToolbarButton>
+                <ToolbarButton
+                  title={t("canvas.arrowBoth")}
+                  active={edgeArrowMode === "both"}
+                  onClick={() => onCycleArrows?.("both")}
+                >
+                  <MoveHorizontal className="size-3.5" />
+                </ToolbarButton>
+                <ToolbarButton
+                  title={t("canvas.noArrows")}
+                  active={edgeArrowMode === "none"}
+                  onClick={() => onCycleArrows?.("none")}
+                >
+                  <Minus className="size-3.5" />
+                </ToolbarButton>
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {onSetEdgeLineStyle ? (
+            <Popover>
+              <PopoverTrigger asChild>
+                <IconButton
+                  size="icon-compact"
+                  type="button"
+                  label={t("canvas.edgeLineStyle")}
+                  className="rounded-lg text-fg"
+                >
+                  <EdgeLineStyleIcon style={edgeLineStyle} />
+                </IconButton>
+              </PopoverTrigger>
+              <PopoverContent
+                side="top"
+                align="center"
+                sideOffset={8}
+                className="w-auto rounded-xl border border-line/80 bg-surface-overlay/95 p-1.5 text-fg shadow-3 backdrop-blur-md"
+              >
+                <div className="flex items-center gap-1">
+                  {EDGE_LINE_STYLES.map((st) => (
+                    <ToolbarButton
+                      key={st}
+                      title={t("canvas.edgeLineStyle")}
+                      active={edgeLineStyle === st}
+                      onClick={() => onSetEdgeLineStyle(st)}
+                    >
+                      <EdgeLineStyleIcon style={st} />
+                    </ToolbarButton>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+          ) : null}
+
+          {onSetEdgeArrowStyle ? (
+            <Popover>
+              <PopoverTrigger asChild>
+                <IconButton
+                  size="icon-compact"
+                  type="button"
+                  label={t("canvas.edgeArrowStyle")}
+                  className="rounded-lg text-fg"
+                >
+                  <EdgeArrowStyleIcon
+                    style={edgeArrowStyle === "triangle" ? "triangle-outline" : edgeArrowStyle}
+                  />
+                </IconButton>
+              </PopoverTrigger>
+              <PopoverContent
+                side="top"
+                align="center"
+                sideOffset={8}
+                className="w-auto rounded-xl border border-line/80 bg-surface-overlay/95 p-1.5 text-fg shadow-3 backdrop-blur-md"
+              >
+                <div className="flex items-center gap-1">
+                  {EDGE_ARROW_STYLES.map((st) => (
+                    <ToolbarButton
+                      key={st}
+                      title={t("canvas.edgeArrowStyle")}
+                      active={edgeArrowStyle === st}
+                      onClick={() => onSetEdgeArrowStyle(st)}
+                    >
+                      <EdgeArrowStyleIcon style={st} />
+                    </ToolbarButton>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+          ) : null}
+
+          {onSetEdgePathStyle ? (
+            <Popover>
+              <PopoverTrigger asChild>
+                <IconButton
+                  size="icon-compact"
+                  type="button"
+                  label={t("canvas.edgePathStyle")}
+                  className="rounded-lg text-fg"
+                >
+                  <EdgePathStyleIcon style={edgePathStyle} />
+                </IconButton>
+              </PopoverTrigger>
+              <PopoverContent
+                side="top"
+                align="center"
+                sideOffset={8}
+                className="w-auto rounded-xl border border-line/80 bg-surface-overlay/95 p-1.5 text-fg shadow-3 backdrop-blur-md"
+              >
+                <div className="flex items-center gap-1">
+                  {EDGE_PATH_STYLES.map((st) => (
+                    <ToolbarButton
+                      key={st}
+                      title={t("canvas.edgePathStyle")}
+                      active={edgePathStyle === st}
+                      onClick={() => onSetEdgePathStyle(st)}
+                    >
+                      <EdgePathStyleIcon style={st} />
+                    </ToolbarButton>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+          ) : null}
 
           {onEditEdgeLabel ? (
             <ToolbarButton title={t("canvas.editLabel")} onClick={onEditEdgeLabel}>
@@ -625,7 +1133,11 @@ export function CanvasContextMenu({
   onSendToBack,
   onSetNodeColor,
   onRemoveNode,
+  targetEdgeData,
   onCycleArrows,
+  onSetEdgeLineStyle,
+  onSetEdgePathStyle,
+  onSetEdgeArrowStyle,
   onSetEdgeColor,
   onRemoveEdge,
   onAutoLayout,
@@ -640,13 +1152,33 @@ export function CanvasContextMenu({
   onSendToBack: (id: string) => void
   onSetNodeColor: (id: string, color?: string) => void
   onRemoveNode: (id: string) => void
+  targetEdgeData?: {
+    toEnd?: "none" | "arrow"
+    fromEnd?: "none" | "arrow"
+    pathStyle?: CanvasEdgePathStyle
+    lineStyle?: CanvasEdgeLineStyle
+    arrowStyle?: CanvasEdgeArrowStyle
+  }
   onCycleArrows: (id: string, mode: "to" | "both" | "none") => void
+  onSetEdgeLineStyle?: (id: string, style: CanvasEdgeLineStyle) => void
+  onSetEdgePathStyle?: (id: string, style: CanvasEdgePathStyle) => void
+  onSetEdgeArrowStyle?: (id: string, style: CanvasEdgeArrowStyle) => void
   onSetEdgeColor: (id: string, color?: string) => void
   onRemoveEdge: (id: string) => void
   onAutoLayout?: () => void
 }) {
   const { t } = useTranslation()
   if (!menu) return null
+
+  const activeArrowMode: "to" | "both" | "none" =
+    targetEdgeData?.toEnd === "arrow" && targetEdgeData?.fromEnd === "arrow"
+      ? "both"
+      : targetEdgeData?.toEnd === "none" && targetEdgeData?.fromEnd === "none"
+        ? "none"
+        : "to"
+  const activeLineStyle: CanvasEdgeLineStyle = targetEdgeData?.lineStyle ?? "solid"
+  const activePathStyle: CanvasEdgePathStyle = targetEdgeData?.pathStyle ?? "bezier"
+  const activeArrowStyle: CanvasEdgeArrowStyle = targetEdgeData?.arrowStyle ?? "triangle"
 
   return (
     <>
@@ -660,7 +1192,7 @@ export function CanvasContextMenu({
         }}
       />
       <div
-        className="fixed z-30 min-w-[190px] overflow-hidden rounded-xl border border-line bg-surface-raised py-1 shadow-4 backdrop-blur-md"
+        className="fixed z-30 min-w-[216px] overflow-hidden rounded-xl border border-line/80 bg-surface-overlay/95 p-1.5 shadow-4 backdrop-blur-md"
         style={{ left: menu.x, top: menu.y }}
       >
         {menu.kind === "pane" ? (
@@ -705,7 +1237,7 @@ export function CanvasContextMenu({
             ) : null}
             {onAutoLayout ? (
               <>
-                <div className="my-1 border-t border-line" />
+                <div className="my-1 border-t border-line/60" />
                 <MenuItem
                   onClick={() => {
                     onAutoLayout()
@@ -747,8 +1279,9 @@ export function CanvasContextMenu({
               <ArrowDownToLine className="size-3.5 text-fg-muted" />
               {t("canvas.sendToBack")}
             </MenuItem>
-            <div className="flex items-center gap-1 border-t border-line px-1 pt-1 text-fg-muted">
-              <Palette className="ml-1.5 size-3.5" />
+            <div className="my-1 border-t border-line/60" />
+            <div className="flex items-center gap-1 px-1.5 py-1 text-fg-muted">
+              <Palette className="ml-1 size-3.5 shrink-0" />
               <ColorSwatches
                 onPick={(c) => {
                   onSetNodeColor(menu.targetId!, c)
@@ -756,7 +1289,7 @@ export function CanvasContextMenu({
                 }}
               />
             </div>
-            <div className="border-t border-line" />
+            <div className="my-1 border-t border-line/60" />
             <MenuItem
               danger
               onClick={() => {
@@ -770,43 +1303,119 @@ export function CanvasContextMenu({
           </>
         ) : menu.kind === "edge" && menu.targetId ? (
           <>
-            <MenuItem
-              onClick={() => {
-                onCycleArrows(menu.targetId!, "to")
-                onClose()
-              }}
-            >
-              <MoveRight className="size-3.5 text-fg-muted" />
-              {t("canvas.arrowRight")}
-            </MenuItem>
-            <MenuItem
-              onClick={() => {
-                onCycleArrows(menu.targetId!, "both")
-                onClose()
-              }}
-            >
-              <MoveHorizontal className="size-3.5 text-fg-muted" />
-              {t("canvas.arrowBoth")}
-            </MenuItem>
-            <MenuItem
-              onClick={() => {
-                onCycleArrows(menu.targetId!, "none")
-                onClose()
-              }}
-            >
-              <Minus className="size-3.5 text-fg-muted" />
-              {t("canvas.noArrows")}
-            </MenuItem>
-            <div className="flex items-center gap-1 border-t border-line px-1 pt-1 text-fg-muted">
-              <Palette className="ml-1.5 size-3.5" />
+            <div className="flex items-center justify-between gap-2 px-2 py-1">
+              <span className="text-xs text-fg-muted">
+                {t("canvas.arrowRight").replace(/\s*→$/, "")}
+              </span>
+              <div className="flex items-center gap-0.5">
+                <ToolbarButton
+                  title={t("canvas.arrowRight")}
+                  active={activeArrowMode === "to"}
+                  onClick={() => {
+                    onCycleArrows(menu.targetId!, "to")
+                    onClose()
+                  }}
+                >
+                  <MoveRight className="size-3.5" />
+                </ToolbarButton>
+                <ToolbarButton
+                  title={t("canvas.arrowBoth")}
+                  active={activeArrowMode === "both"}
+                  onClick={() => {
+                    onCycleArrows(menu.targetId!, "both")
+                    onClose()
+                  }}
+                >
+                  <MoveHorizontal className="size-3.5" />
+                </ToolbarButton>
+                <ToolbarButton
+                  title={t("canvas.noArrows")}
+                  active={activeArrowMode === "none"}
+                  onClick={() => {
+                    onCycleArrows(menu.targetId!, "none")
+                    onClose()
+                  }}
+                >
+                  <Minus className="size-3.5" />
+                </ToolbarButton>
+              </div>
+            </div>
+
+            {onSetEdgeLineStyle ? (
+              <div className="flex items-center justify-between gap-2 px-2 py-1">
+                <span className="text-xs text-fg-muted">{t("canvas.edgeLineStyle")}</span>
+                <div className="flex items-center gap-0.5">
+                  {EDGE_LINE_STYLES.map((st) => (
+                    <ToolbarButton
+                      key={st}
+                      title={t("canvas.edgeLineStyle")}
+                      active={activeLineStyle === st}
+                      onClick={() => {
+                        onSetEdgeLineStyle(menu.targetId!, st)
+                        onClose()
+                      }}
+                    >
+                      <EdgeLineStyleIcon style={st} />
+                    </ToolbarButton>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {onSetEdgeArrowStyle ? (
+              <div className="flex flex-col gap-1 px-2 py-1">
+                <span className="text-xs text-fg-muted">{t("canvas.edgeArrowStyle")}</span>
+                <div className="grid grid-cols-4 gap-0.5">
+                  {EDGE_ARROW_STYLES.map((st) => (
+                    <ToolbarButton
+                      key={st}
+                      title={t("canvas.edgeArrowStyle")}
+                      active={activeArrowStyle === st}
+                      onClick={() => {
+                        onSetEdgeArrowStyle(menu.targetId!, st)
+                        onClose()
+                      }}
+                    >
+                      <EdgeArrowStyleIcon style={st} />
+                    </ToolbarButton>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {onSetEdgePathStyle ? (
+              <div className="flex items-center justify-between gap-2 px-2 py-1">
+                <span className="text-xs text-fg-muted">{t("canvas.edgePathStyle")}</span>
+                <div className="flex items-center gap-0.5">
+                  {EDGE_PATH_STYLES.map((st) => (
+                    <ToolbarButton
+                      key={st}
+                      title={t("canvas.edgePathStyle")}
+                      active={activePathStyle === st}
+                      onClick={() => {
+                        onSetEdgePathStyle(menu.targetId!, st)
+                        onClose()
+                      }}
+                    >
+                      <EdgePathStyleIcon style={st} />
+                    </ToolbarButton>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="my-1 border-t border-line/60" />
+            <div className="flex items-center gap-1 px-1.5 py-1 text-fg-muted">
+              <Palette className="ml-1 size-3.5 shrink-0" />
               <ColorSwatches
+                variant="edge"
                 onPick={(c) => {
                   onSetEdgeColor(menu.targetId!, c)
                   onClose()
                 }}
               />
             </div>
-            <div className="border-t border-line" />
+            <div className="my-1 border-t border-line/60" />
             <MenuItem
               danger
               onClick={() => {

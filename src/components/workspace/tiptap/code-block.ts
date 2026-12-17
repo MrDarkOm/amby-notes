@@ -10,7 +10,27 @@ import { renderMermaid } from "./rendered-source"
 // The colours are decorations and the bar and the diagram are outside the document, so
 // nothing of this reaches the file.
 
-const lowlight = createLowlight(common)
+const baseLowlight = createLowlight(common)
+const MAX_HIGHLIGHT_CHARS = 64_000
+const EMPTY_HIGHLIGHT = { type: "root" as const, children: [] }
+
+// Unknown/unspecified languages (e.g. Obsidian Excalidraw's `compressed-json` fences) must not
+// trigger highlightAuto across all ~37 grammars, and very large blocks skip highlighting so the
+// editor stays responsive when opening or editing them.
+const lowlight = {
+  ...baseLowlight,
+  listLanguages: () => baseLowlight.listLanguages(),
+  registered: (aliasOrName: string) => baseLowlight.registered(aliasOrName),
+  highlight: (
+    language: string,
+    value: string,
+    options?: Parameters<typeof baseLowlight.highlight>[2],
+  ) =>
+    value.length > MAX_HIGHLIGHT_CHARS
+      ? EMPTY_HIGHLIGHT
+      : baseLowlight.highlight(language, value, options),
+  highlightAuto: () => EMPTY_HIGHLIGHT,
+}
 
 const COPIED_MS = 1500
 const DIAGRAM_DELAY_MS = 350

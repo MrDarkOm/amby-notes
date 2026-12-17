@@ -2,6 +2,7 @@
 // unit-tested without React or Tauri imports.
 
 import i18n from "@/lib/i18n"
+import { isSketchPath } from "@/lib/sketch-format"
 import type { NoteLayers } from "@/lib/storage"
 import type { TreeItem } from "./sidebar-tree"
 
@@ -101,9 +102,9 @@ export function isSuperSketchItem(item: Pick<TreeItem, "path" | "type">): boolea
 /** Resolve physical layers even when a primary-layer preference changed the displayed row type. */
 export function treeItemLayers(item: TreeItem, cached?: NoteLayers): NoteLayers {
   const path = item.path.toLowerCase()
-  const note = path.endsWith(".md")
+  const sketch = isSketchPath(path)
+  const note = !sketch && path.endsWith(".md")
   const canvas = path.endsWith(".canvas")
-  const sketch = path.endsWith(".excalidraw")
   const members = item.bundleMembers ?? []
   const fallback = item.bundleMembers ? undefined : cached
   return {
@@ -149,7 +150,7 @@ export function canvasLayerPath(notePath: string): string {
 
 /** Path of a note's sketch layer sidecar file (<dir>/<stem>.excalidraw). */
 export function sketchLayerPath(notePath: string): string {
-  if (notePath.endsWith(".excalidraw")) return notePath
+  if (isSketchPath(notePath)) return notePath
   if (isContainerPath(notePath)) {
     const stem = wsPathBase(notePath)
     return `${notePath}/${stem}.excalidraw`

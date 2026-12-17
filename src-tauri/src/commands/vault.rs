@@ -55,21 +55,37 @@ fn trusted_vault_folder(
 #[tauri::command]
 #[specta::specta]
 pub async fn open_vault(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    use tauri_plugin_dialog::DialogExt;
-    use tokio::sync::oneshot;
-
-    let (tx, rx) = oneshot::channel();
-    app.dialog().file().pick_folder(move |path| {
-        let _ = tx.send(path);
-    });
-    let result = rx.await.map_err(|e| e.to_string())?;
-    let Some(path) = result else {
-        return Ok(None);
-    };
-    if let Ok(real) = path.clone().into_path() {
+    #[cfg(mobile)]
+    {
+        // No folder picker on mobile: the one app-private vault is granted like a picked folder.
+        let real = super::mobile_vault::ensure_mobile_vault(&mobile_vault_base(&app)?)?;
         app.state::<PathGrants>().grant_folder(&real);
+        Ok(Some(real.to_string_lossy().into_owned()))
     }
-    Ok(Some(path.to_string()))
+    #[cfg(not(mobile))]
+    {
+        let Some(path) = super::pick_folder(&app).await? else {
+            return Ok(None);
+        };
+        if let Ok(real) = path.clone().into_path() {
+            app.state::<PathGrants>().grant_folder(&real);
+        }
+        Ok(Some(path.to_string()))
+    }
+}
+
+/// Android keeps the vault in `no_backup/`, which Auto Backup and device transfer never read:
+/// the vault is plaintext and must not reach a cloud backup. It stays app-private, survives
+/// updates and goes away with the app.
+#[cfg(mobile)]
+fn mobile_vault_base(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    Ok(app
+        .path()
+        .local_data_dir()
+        .map_err(|error| error.to_string())?
+        .join("no_backup")
+        .join("Amby")
+        .join("vaults"))
 }
 
 #[tauri::command]

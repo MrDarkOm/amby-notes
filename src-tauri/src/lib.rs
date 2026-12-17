@@ -114,7 +114,7 @@ pub(crate) fn manage_profile_services(app: &tauri::App) -> Result<(), String> {
     // Pre-sync copies of vaults live in app data, never beside a vault.
     sync::backup::set_home(root.join("backups"));
     let secrets = sync::secrets::for_profile(isolated, || {
-        sync::secrets::BundledSecrets::new(sync::secrets::KeyringStore)
+        sync::secrets::BundledSecrets::new(sync::secrets::SystemSecrets::default())
     });
     let connection: Arc<dyn sync::connection::ConnectionStore> = Arc::new(
         sync::connection::FileConnectionStore::new(root.join(sync::connection::CONNECTION_FILE)),
@@ -453,16 +453,18 @@ pub fn run() {
         )
         .ok();
 
-    let result = tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
+    let result = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    #[cfg(desktop)]
+    let result = result
         .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            cli_open::handle_launch(app, args.into_iter().skip(1).map(std::ffi::OsString::from));
-            if let Err(error) = show_and_focus_main_window(app) {
-                tracing::warn!(event = "restore_window_failed", error = %error);
-            }
-        }));
+        .plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(desktop)]
+    let result = result.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        cli_open::handle_launch(app, args.into_iter().skip(1).map(std::ffi::OsString::from));
+        if let Err(error) = show_and_focus_main_window(app) {
+            tracing::warn!(event = "restore_window_failed", error = %error);
+        }
+    }));
     #[cfg(target_os = "windows")]
     let result = result.plugin(state::webview_accelerators_plugin());
     let result = result
@@ -480,11 +482,14 @@ pub fn run() {
         .manage(database::mutation_state::DatabaseMutationState::default())
         .manage(database::history::DatabaseHistoryState::default())
         .manage(DebugState(logging::global_runtime()))
-        .invoke_handler(builder.invoke_handler())
-        .on_menu_event(handle_menu_event)
+        .invoke_handler(builder.invoke_handler());
+    #[cfg(desktop)]
+    let result = result.on_menu_event(handle_menu_event);
+    let result = result
         .on_window_event(remember_window_dropped_paths)
         .on_webview_event(remember_dropped_paths)
         .setup(|app| {
+            #[cfg(desktop)]
             cli_open::handle_launch(app.handle(), std::env::args_os().skip(1));
             state::install_settings_requests(app.handle());
             let debug = logging::global_runtime();
@@ -505,8 +510,10 @@ pub fn run() {
             }
 
             manage_profile_services(app)?;
+            #[cfg(desktop)]
             plugin_development::refresh_watchers(app.handle());
 
+            #[cfg(desktop)]
             cli_structural::start(app.handle());
 
             #[cfg(target_os = "macos")]

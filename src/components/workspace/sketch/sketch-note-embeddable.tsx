@@ -15,7 +15,11 @@ export interface SketchNoteEmbeddableProps {
   onOpenNote?: (file: string) => void
 }
 
-export function SketchNoteEmbeddable({ notePath, vault, onOpenNote }: SketchNoteEmbeddableProps) {
+export const SketchNoteEmbeddable = React.memo(function SketchNoteEmbeddable({
+  notePath,
+  vault,
+  onOpenNote,
+}: SketchNoteEmbeddableProps) {
   const { t } = useTranslation()
   const title = notePath ? pathStem(notePath) : ""
 
@@ -118,4 +122,4 @@ export function SketchNoteEmbeddable({ notePath, vault, onOpenNote }: SketchNote
       </div>
     </div>
   )
-}
+})

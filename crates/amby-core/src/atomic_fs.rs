@@ -15,6 +15,8 @@ thread_local! {
     static FORCE_HARD_LINK_UNSUPPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static FAIL_NO_REPLACE_FALLBACK_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static CREATE_TARGET_AT_PUBLISH: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
+    static FAIL_STAGED_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static CREATE_TARGET_BEFORE_STAGED_RENAME: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Flush the containing directory after publishing a rename. On Unix this
@@ -155,6 +157,13 @@ fn hard_link_is_unsupported(error: &std::io::Error) -> bool {
     if matches!(error.kind(), std::io::ErrorKind::Unsupported) {
         return true;
     }
+    // Android can deny hard links even in a writable directory. Only the
+    // link error enables this retry. The exclusive create still has to pass
+    // normal access checks and must preserve the prepared source for sync.
+    #[cfg(target_os = "android")]
+    if error.raw_os_error() == Some(libc::EACCES) {
+        return true;
+    }
     // exFAT/FAT and network filesystems commonly report one of these native
     // errors instead of ErrorKind::Unsupported. The fallback remains safe
     // because it reserves the destination with create_new rather than rename.
@@ -199,6 +208,73 @@ fn fallback_copy_temp_new(source: &Path, target: &Path) -> Result<(), AtomicCrea
     result
 }
 
+/// Whole-or-nothing no-replace publish for filesystems that refuse hard links
+/// (Android denies them with EACCES even in app-private storage). The prepared
+/// `source` is copied into a NEW unique staging sibling of `target`
+/// (`create_new`, never an existing name) and synced; then one exclusive rename
+/// (`RENAME_NOREPLACE`) publishes it. A process kill mid-copy leaves only the
+/// recognisable `.amby-tmp-*` staging file, never a truncated file at the final
+/// name, and a competing target is never replaced. `source` is left untouched
+/// for the sync layer. Callers sync the parent directory afterwards, as for a
+/// hard-link publish. Compiled on every unix target so host tests exercise it;
+/// only Android selects it in [`publish_prepared_no_replace`].
+#[cfg(unix)]
+#[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+fn publish_via_staged_rename(source: &Path, target: &Path) -> Result<(), AtomicCreateError> {
+    let parent = target.parent().ok_or_else(|| {
+        AtomicCreateError::Other(format!("Path has no parent: {}", target.display()))
+    })?;
+    let name = target.file_name().unwrap_or_default().to_string_lossy();
+    let staging = temp_sibling(parent, &name);
+    let staged = (|| -> Result<(), AtomicCreateError> {
+        let mut reader = fs::File::open(source).map_err(atomic_create_error)?;
+        let mut writer = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&staging)
+            .map_err(atomic_create_error)?;
+        #[cfg(test)]
+        if FAIL_STAGED_COPY.with(|fail| fail.get()) {
+            let mut first = [0u8; 1];
+            let read = reader.read(&mut first).map_err(atomic_create_error)?;
+            writer
+                .write_all(&first[..read])
+                .map_err(atomic_create_error)?;
+            return Err(AtomicCreateError::Other(
+                "injected staged copy failure".to_string(),
+            ));
+        }
+        std::io::copy(&mut reader, &mut writer).map_err(atomic_create_error)?;
+        writer.sync_all().map_err(atomic_create_error)
+    })();
+    if let Err(error) = staged {
+        let _ = fs::remove_file(&staging);
+        return Err(error);
+    }
+    #[cfg(test)]
+    if let Some(content) =
+        CREATE_TARGET_BEFORE_STAGED_RENAME.with(|pending| pending.borrow_mut().take())
+    {
+        if let Err(error) = fs::write(target, content) {
+            let _ = fs::remove_file(&staging);
+            return Err(atomic_create_error(error));
+        }
+    }
+    match rename_no_replace_strict(&staging, target) {
+        Ok(()) => Ok(()),
+        Err(error) if rename_flag_is_unsupported(&error) => {
+            // No exclusive rename here: the last resort is the create_new
+            // reservation copy, which still never replaces a competitor.
+            let _ = fs::remove_file(&staging);
+            fallback_copy_temp_new(source, target)
+        }
+        Err(error) => {
+            let _ = fs::remove_file(&staging);
+            Err(atomic_create_error(error))
+        }
+    }
+}
+
 /// Publish a fully prepared sibling file without replacing an existing target.
 /// Hard links give an all-or-nothing publish where supported. Filesystems that
 /// reject them use a create_new reservation plus streamed, synced copy; the
@@ -213,6 +289,11 @@ pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), Ato
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             Err(AtomicCreateError::AlreadyExists)
         }
+        // Android: stage then exclusive-rename, so a kill never leaves a
+        // truncated file at the final name. Desktop keeps the reservation copy.
+        #[cfg(target_os = "android")]
+        Err(error) if hard_link_is_unsupported(&error) => publish_via_staged_rename(temp, target),
+        #[cfg(not(target_os = "android"))]
         Err(error) if hard_link_is_unsupported(&error) => fallback_copy_temp_new(temp, target),
         Err(error) => Err(atomic_create_error(error)),
     }
@@ -221,7 +302,8 @@ pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), Ato
 /// Rename `from` to `to` and fail with `AlreadyExists` instead of replacing a
 /// file or directory that is already at `to`, even one that appeared a moment
 /// ago. The check and the rename are one operation in the kernel
-/// (`renameat2(RENAME_NOREPLACE)` on Linux, `renamex_np(RENAME_EXCL)` on macOS,
+/// (`renameat2(RENAME_NOREPLACE)` on Linux and Android,
+/// `renamex_np(RENAME_EXCL)` on macOS,
 /// `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` on Windows). A filesystem
 /// that does not support the flag falls back to "look, then rename", which is
 /// the best a plain `rename` can do there.
@@ -263,7 +345,7 @@ fn c_path(path: &Path) -> std::io::Result<std::ffi::CString> {
         .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     let (from, to) = (c_path(from)?, c_path(to)?);
     // SAFETY: both pointers are valid NUL-terminated strings for the whole call.
@@ -324,7 +406,12 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     })
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    windows
+)))]
 fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     if fs::symlink_metadata(to).is_ok() {
         return Err(std::io::ErrorKind::AlreadyExists.into());
