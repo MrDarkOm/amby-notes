@@ -21,15 +21,14 @@
   // ── Prototype Data ────────────────────────────────────────────────────────
   const FRAMES = [
     { id: "first-launch", num: "01", label: "Первый запуск" },
-    { id: "files", num: "02", label: "Файлы (старт)" },
+    { id: "files", num: "02", label: "Файлы" },
     { id: "note", num: "03", label: "Заметка: чтение и правка" },
     { id: "panel-left", num: "04", label: "Левая панель" },
     { id: "panel-right", num: "05", label: "Правая панель" },
-    { id: "capture", num: "06", label: "Быстрая запись" },
-    { id: "search", num: "07", label: "Поиск" },
-    { id: "conflict", num: "08", label: "Конфликт версий" },
-    { id: "sync-sheet", num: "09", label: "Синхронизация и события" },
-    { id: "settings", num: "10", label: "Настройки" },
+    { id: "search", num: "06", label: "Поиск" },
+    { id: "conflict", num: "07", label: "Конфликт версий" },
+    { id: "sync-sheet", num: "08", label: "Синхронизация и события" },
+    { id: "settings", num: "09", label: "Настройки" },
     { id: "database", num: "А", label: "База данных (просмотр)" },
     { id: "graph", num: "Б", label: "Граф (полный экран)" },
     { id: "desktop-only", num: "В", label: "Только на компьютере" },
@@ -288,7 +287,8 @@
     width: 390,
     textSize: "normal", // normal | large | xlarge
     mode: "normal", // normal | empty | offline | pending | save-failed | conflict
-    screen: "files", // start screen is the notes/files list
+    startScreen: "last-note", // last-note | files
+    screen: "note", // default start screen opens the last note
     historyBack: [],
     historyForward: [],
     firstLaunchStep: "choose", // choose | server | signin
@@ -297,6 +297,8 @@
     showFullPath: false,
     currentNoteId: "plan-0111",
     editing: false,
+    editingTitle: false,
+    newNoteCounter: 0,
     readingMode: false,
     sourceMode: false,
     activeParaIndex: 2,
@@ -328,10 +330,6 @@
     // Overlays (Back priority: keyboard -> dialog -> sectionMenu -> sectionList -> sheet -> panel -> screen history)
     sheet: null, // null | { type, tab?, title? }
     dialog: null, // null | { title, desc, confirmLabel, destructive, onConfirm }
-    captureDraft: { text: "", folder: "Входящие", photoAttached: false },
-    capturePickingFolder: false,
-    inboxCount: 3,
-    trashItems: [{ id: "old-draft", title: "Черновик встречи", origin: "Проекты / Android", deleted: "Вчера" }],
     conflictBlocks: [
       {
         id: "b1",
@@ -381,6 +379,7 @@
     state.currentNoteId = snap.currentNoteId;
     if (snap.folderPath) state.folderPath = [...snap.folderPath];
     state.editing = false;
+    state.editingTitle = false;
     state.islandHidden = false;
     state.sheet = null;
     state.dialog = null;
@@ -401,13 +400,13 @@
     state.screen = nextScreen;
     if (opts.noteId) state.currentNoteId = opts.noteId;
     state.editing = Boolean(opts.editing);
+    state.editingTitle = Boolean(opts.editingTitle);
     state.islandHidden = false;
     state.sheet = opts.sheet || null;
     state.dialog = null;
     state.openPanel = null;
     state.sectionListOpen = false;
     state.sectionMenu = null;
-    state.capturePickingFolder = false;
     render();
   }
 
@@ -424,13 +423,11 @@
     state.sheet = sheet;
     state.sectionListOpen = false;
     state.sectionMenu = null;
-    if (sheet?.type !== "capture") state.capturePickingFolder = false;
     render();
   }
 
   function closeSheet() {
     state.sheet = null;
-    state.capturePickingFolder = false;
     render();
     if (state.lastFocusSelector) {
       const el = document.querySelector(state.lastFocusSelector);
@@ -444,6 +441,7 @@
     state.sectionListOpen = false;
     state.sectionMenu = null;
     state.editing = false;
+    state.editingTitle = false;
     render();
   }
 
@@ -458,6 +456,7 @@
     // 1. Dismiss keyboard first
     if (state.editing) {
       state.editing = false;
+      state.editingTitle = false;
       render();
       return;
     }
@@ -479,43 +478,23 @@
       render();
       return;
     }
-    // 5. Dismiss sheet (folder picker -> capture form -> unsaved draft check -> close)
+    // 5. Dismiss sheet
     if (state.sheet) {
-      if (state.sheet.type === "capture" && state.capturePickingFolder) {
-        state.capturePickingFolder = false;
-        render();
-        return;
-      }
-      if (state.sheet.type === "capture" && state.captureDraft.text.trim()) {
-        state.dialog = {
-          title: "Закрыть без сохранения?",
-          desc: "Текст в быстрой записи не сохранён и будет потерян.",
-          confirmLabel: "Закрыть",
-          destructive: true,
-          onConfirm: () => {
-            state.captureDraft = { text: "", folder: state.captureDraft.folder, photoAttached: false };
-            state.dialog = null;
-            closeSheet();
-          },
-        };
-        render();
-        return;
-      }
       closeSheet();
       return;
     }
-    // 5. Dismiss side panel
+    // 6. Dismiss side panel
     if (state.openPanel) {
       closePanel();
       return;
     }
-    // 6. First-launch sub-steps
+    // 7. First-launch sub-steps
     if (state.screen === "first-launch" && state.firstLaunchStep !== "choose") {
       state.firstLaunchStep = state.firstLaunchStep === "signin" ? "server" : "choose";
       render();
       return;
     }
-    // 7. Conflict review returns to block choices; leaving conflict keeps it unresolved
+    // 8. Conflict review returns to block choices; leaving conflict keeps it unresolved
     if (state.screen === "conflict" && state.conflictReview) {
       state.conflictReview = false;
       render();
@@ -524,7 +503,7 @@
     if (state.screen === "conflict") {
       showToast("Конфликт остался нерешённым — обе версии сохранены");
     }
-    // 8. Pop screen history
+    // 9. Pop screen history
     if (state.historyBack.length > 0) {
       state.historyForward.push(snapshotScreen());
       const prev = state.historyBack.pop();
@@ -532,9 +511,10 @@
       render();
       return;
     }
-    // Fallback to start screen (files)
-    if (state.screen !== "files") {
-      state.screen = "files";
+    // Fallback to configured start screen
+    const fallback = state.startScreen === "last-note" ? "note" : "files";
+    if (state.screen !== fallback) {
+      state.screen = fallback;
       state.islandHidden = false;
       render();
     }
@@ -599,11 +579,8 @@
     const hasNotif = state.mode !== "empty";
     return `
       <div class="header-right-cluster">
-        <button type="button" class="touch-btn header-sync-btn ${info.cls}" id="btn-header-sync" data-action="open-sync-details" aria-label="Синхронизация: ${esc(info.text)}">
+        <button type="button" class="touch-btn header-sync-btn ${info.cls}" id="btn-header-sync" data-action="open-sync-details" aria-label="Синхронизация и события: ${esc(info.text)}">
           ${icon(info.icon)}
-        </button>
-        <button type="button" class="touch-btn header-notif-btn" id="btn-header-notif" data-action="open-sync-details" aria-label="Уведомления и детали синхронизации">
-          ${icon("bell", "icon-sm")}
           ${hasNotif ? `<span class="notif-dot ${info.dotLevel}" aria-hidden="true"></span>` : ""}
         </button>
       </div>`;
@@ -858,7 +835,7 @@
           ${icon("folder", "icon-lg")}
           <strong style="color:var(--color-fg);">Хранилище пока пусто</strong>
           <p style="margin:0;font-size:14px;">Нажмите «+» на островке, чтобы создать заметку.</p>
-          <button type="button" class="touch-btn touch-btn-primary" data-action="open-capture">
+          <button type="button" class="touch-btn touch-btn-primary" data-action="create-new-note">
             ${icon("plus", "icon-sm")} Создать первую заметку
           </button>
         </div>`;
@@ -975,12 +952,11 @@
           <section>
             <div class="section-head">
               <p class="section-label">Заметки и папки</p>
-              <span class="badge">Входящие: ${state.inboxCount}</span>
             </div>
             ${renderFilesListItems(false)}
           </section>
           <p class="row-meta" style="white-space:normal;">
-            Свайп от левого края открывает разделы (Файлы, Избранное, Теги, Граф); от правого — Оглавление, Ссылки и Свойства.
+            Свайп от левого края открывает Файлы, Теги, Избранное, Базы данных, Архив и Граф; от правого — Свойства, Ссылки, Вложения и История.
           </p>
         </div>`,
     };
@@ -1021,21 +997,22 @@
         : "";
 
     const readingBanner = state.readingMode
-      ? `<div class="badge" style="align-self:flex-start;">${icon("book-open", "icon-sm")} Режим чтения (переключается в «⋮»)</div>`
+      ? `<div class="badge" style="align-self:flex-start;">${icon("book-open", "icon-sm")} Режим чтения (переключается в меню)</div>`
       : "";
 
     const paragraphsHtml = state.sourceMode
-      ? `<div class="note-code-block"># ${esc(note.title)}\n\n${note.paragraphs.map((p) => esc(p)).join("\n\n")}</div>`
+      ? `<div class="note-code-block"># ${esc(note.title || "Без названия")}\n\n${note.paragraphs.map((p) => esc(p)).join("\n\n")}</div>`
       : note.paragraphs
           .map((p, idx) => {
-            if (state.editing && idx === state.activeParaIndex) {
+            if (state.editing && !state.editingTitle && idx === state.activeParaIndex) {
               return `<textarea class="note-editor-input" id="active-note-editor" aria-label="Редактируемый абзац">${esc(p)}</textarea>`;
             }
             const html = esc(p).replace(
               /\[\[([^\]]+)\]\]/g,
               `<button type="button" class="note-link" data-action="follow-wikilink" data-target="$1">$1</button>`,
             );
-            return `<p class="note-p ${!state.readingMode ? "editable-hint" : ""}" data-action="tap-paragraph" data-index="${idx}">${html}</p>`;
+            const displayHtml = html || `<span style="color:var(--color-fg-subtle);">Нажмите, чтобы начать писать…</span>`;
+            return `<p class="note-p ${!state.readingMode ? "editable-hint" : ""}" data-action="tap-paragraph" data-index="${idx}">${displayHtml}</p>`;
           })
           .join("");
 
@@ -1085,18 +1062,21 @@
     const editorBarHtml = state.editing
       ? `
         <div class="format-strip" role="toolbar" aria-label="Панель форматирования">
-          <button type="button" class="touch-btn" data-action="fmt" data-fmt="undo" aria-label="Отменить">${icon("undo-2", "icon-sm")}</button>
-          <button type="button" class="touch-btn" data-action="fmt" data-fmt="redo" aria-label="Повторить">${icon("redo-2", "icon-sm")}</button>
-          <button type="button" class="touch-btn" data-action="open-slash-sheet" aria-label="Вставить блок (/)"><strong style="font-size:15px;">/</strong></button>
-          <button type="button" class="touch-btn" data-action="fmt" data-fmt="h2" aria-label="Заголовок">${icon("heading-2", "icon-sm")}</button>
-          <button type="button" class="touch-btn" data-action="fmt" data-fmt="list" aria-label="Список">${icon("list", "icon-sm")}</button>
-          <button type="button" class="touch-btn" data-action="fmt" data-fmt="todo" aria-label="Задача">${icon("list-todo", "icon-sm")}</button>
-          <button type="button" class="touch-btn" data-action="fmt" data-fmt="bold" aria-label="Жирный">${icon("bold", "icon-sm")}</button>
-          <button type="button" class="touch-btn" data-action="open-wikilink-sheet" aria-label="Ссылка на заметку"><strong>[[</strong></button>
-          <button type="button" class="touch-btn" data-action="fmt" data-fmt="photo" aria-label="Фото">${icon("image-plus", "icon-sm")}</button>
-          <button type="button" class="touch-btn" data-action="fmt" data-fmt="outdent" aria-label="Уменьшить отступ">${icon("list-indent-decrease", "icon-sm")}</button>
-          <button type="button" class="touch-btn" data-action="fmt" data-fmt="indent" aria-label="Увеличить отступ">${icon("list-indent-increase", "icon-sm")}</button>
-          <button type="button" class="touch-btn" data-action="hide-keyboard" aria-label="Скрыть клавиатуру">${icon("keyboard-off", "icon-sm")}</button>
+          <div class="format-strip-scroll">
+            <button type="button" class="touch-btn" data-action="note-undo" aria-label="Отменить">${icon("undo-2", "icon-sm")}</button>
+            <button type="button" class="touch-btn" data-action="fmt" data-fmt="bold" aria-label="Жирный">${icon("bold", "icon-sm")}</button>
+            <button type="button" class="touch-btn" data-action="fmt" data-fmt="list" aria-label="Список">${icon("list", "icon-sm")}</button>
+            <button type="button" class="touch-btn" data-action="fmt" data-fmt="todo" aria-label="Задача">${icon("list-todo", "icon-sm")}</button>
+            <button type="button" class="touch-btn" data-action="open-wikilink-sheet" aria-label="Ссылка">${icon("link-2", "icon-sm")}</button>
+            <button type="button" class="touch-btn" data-action="fmt" data-fmt="photo" aria-label="Фото">${icon("image-plus", "icon-sm")}</button>
+            <button type="button" class="touch-btn" data-action="fmt" data-fmt="h2" aria-label="Заголовок">${icon("heading-2", "icon-sm")}</button>
+            <button type="button" class="touch-btn" data-action="open-slash-sheet" aria-label="Вставить блок (/)"><strong style="font-size:15px;">/</strong></button>
+            <button type="button" class="touch-btn" data-action="fmt" data-fmt="indent" aria-label="Отступ">${icon("list-indent-increase", "icon-sm")}</button>
+            <button type="button" class="touch-btn" data-action="note-redo" aria-label="Повторить">${icon("redo-2", "icon-sm")}</button>
+          </div>
+          <div class="format-strip-pin">
+            <button type="button" class="touch-btn" data-action="hide-keyboard" aria-label="Скрыть клавиатуру">${icon("keyboard-off", "icon-sm")}</button>
+          </div>
         </div>
         <div class="kb-panel" aria-label="Экранная клавиатура">
           <div class="kb-row">${"йцукенгшщзх".split("").map((k) => `<button type="button" class="kb-key" data-action="kb-key" data-key="${k}" aria-label="${k}">${k}</button>`).join("")}</div>
@@ -1109,16 +1089,20 @@
         </div>`
       : "";
 
+    const titleHtml =
+      state.editing && state.editingTitle
+        ? `<input id="active-note-title" class="note-title-input" type="text" value="${esc(note.title)}" placeholder="Без названия" aria-label="Заголовок заметки" />`
+        : `<h1 class="note-h1" data-action="edit-note-title">${esc(note.title || "Без названия")}</h1>`;
+
     return {
       header: `
         <header class="app-header">
           ${renderHeaderHistory()}
           <button type="button" class="header-title-wrap" style="background:none;border:none;text-align:left;cursor:pointer;min-height:44px;justify-content:center;" data-action="toggle-island" aria-label="Показать или скрыть нижнюю панель навигации">
-            <h2 class="header-title">${esc(note.title)}</h2>
+            <h2 class="header-title">${esc(note.title || "Без названия")}</h2>
             <span class="row-meta">${esc(note.folder)}</span>
           </button>
           ${renderHeaderSyncAndNotif()}
-          <button type="button" class="touch-btn" id="btn-note-menu" data-action="open-note-menu" aria-label="Меню заметки">${icon("ellipsis-vertical")}</button>
         </header>`,
       body: `
         <div class="screen-body ${state.editing ? "no-island-pad" : ""}" id="note-scroll">
@@ -1126,7 +1110,7 @@
           ${conflictCard}
           ${readingBanner}
           <article class="note-surface">
-            <h1 class="note-h1">${esc(note.title)}</h1>
+            ${titleHtml}
             ${paragraphsHtml}
             ${attachmentsHtml}
           </article>
@@ -1320,21 +1304,18 @@
           </section>
 
           <section>
-            <p class="section-label">Хранилище и запись</p>
+            <p class="section-label">Запуск и хранилище</p>
+            <div class="card card-pad" style="display:flex;flex-direction:column;gap:10px;margin-bottom:10px;">
+              <span style="font-size:15px;">При запуске открывать</span>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="chip-btn" data-action="set-start-screen" data-start="last-note" aria-pressed="${state.startScreen === "last-note"}">Последнюю заметку</button>
+                <button type="button" class="chip-btn" data-action="set-start-screen" data-start="files" aria-pressed="${state.startScreen === "files"}">Список файлов</button>
+              </div>
+            </div>
             <div class="card">
               <button type="button" class="list-row" data-action="open-sync-details">
                 ${icon("cloud-check")}
                 <span class="row-main"><span class="row-title">Синхронизация и устройства</span><span class="row-meta">${esc(syncStatusInfo().text)}</span></span>
-                ${icon("chevron-right", "icon-sm")}
-              </button>
-              <button type="button" class="list-row" data-action="open-capture">
-                ${icon("inbox")}
-                <span class="row-main"><span class="row-title">Быстрая запись</span><span class="row-meta">Папка по умолчанию: ${esc(state.captureDraft.folder)}</span></span>
-                ${icon("chevron-right", "icon-sm")}
-              </button>
-              <button type="button" class="list-row" id="btn-open-trash" data-action="open-trash-sheet">
-                ${icon("trash")}
-                <span class="row-main"><span class="row-title">Корзина</span><span class="row-meta">${state.trashItems.length ? `Заметок: ${state.trashItems.length}` : "Пусто"}</span></span>
                 ${icon("chevron-right", "icon-sm")}
               </button>
             </div>
@@ -1964,13 +1945,18 @@
     const s = state.sheet;
     let title = "";
     let body = "";
+    let footer = "";
 
     if (s.type === "create-menu") {
       title = "Создать";
       body = `
         <div class="card">
           <button type="button" class="list-row" data-action="create-new-note">
-            ${icon("file-text")}<span class="row-main"><span class="row-title">Новая заметка</span><span class="row-meta">Быстрая запись в «${esc(state.captureDraft.folder)}»</span></span>
+            ${icon("file-text")}<span class="row-main"><span class="row-title">Новая заметка</span><span class="row-meta">Пустая заметка в редакторе</span></span>
+          </button>
+          <button type="button" class="list-row" data-action="open-template-sheet">
+            ${icon("layout-grid")}<span class="row-main"><span class="row-title">Заметка из шаблона…</span><span class="row-meta">Встреча, проект или обзор недели</span></span>
+            ${icon("chevron-right", "icon-sm")}
           </button>
           <button type="button" class="list-row" data-action="create-new-folder">
             ${icon("folder-plus")}<span class="row-main"><span class="row-title">Новая папка</span><span class="row-meta">Создать в текущем разделе</span></span>
@@ -1978,126 +1964,109 @@
           <button type="button" class="list-row" data-action="create-daily-note">
             ${icon("calendar-days")}<span class="row-main"><span class="row-title">Дневная заметка</span><span class="row-meta">Открыть 17 декабря 2026</span></span>
           </button>
-          <button type="button" class="list-row" data-action="create-photo-note">
-            ${icon("camera")}<span class="row-main"><span class="row-title">Фото в заметку</span><span class="row-meta">Снимок с подписью в «${esc(state.captureDraft.folder)}»</span></span>
+        </div>`;
+    } else if (s.type === "template-picker") {
+      title = "Заметка из шаблона";
+      body = `
+        <div class="card">
+          <button type="button" class="list-row" data-action="create-from-template" data-tpl="meeting">
+            ${icon("file-text")}<span class="row-main"><span class="row-title">Встреча</span><span class="row-meta">Участники, повестка, итоги</span></span>
+          </button>
+          <button type="button" class="list-row" data-action="create-from-template" data-tpl="project">
+            ${icon("file-text")}<span class="row-main"><span class="row-title">Проект</span><span class="row-meta">Цель, этапы, открытые вопросы</span></span>
+          </button>
+          <button type="button" class="list-row" data-action="create-from-template" data-tpl="weekly">
+            ${icon("file-text")}<span class="row-main"><span class="row-title">Еженедельный обзор</span><span class="row-meta">Сделано, фокус, заметки</span></span>
           </button>
         </div>`;
     } else if (s.type === "app-menu") {
       title = "Меню";
-      body = `
-        <div class="card">
-          <button type="button" class="list-row" data-action="go-settings">
-            ${icon("settings")}<span class="row-main"><span class="row-title">Настройки</span><span class="row-meta">Тема, размер текста, хранилище</span></span>
-            ${icon("chevron-right", "icon-sm")}
-          </button>
-          <button type="button" class="list-row" data-action="open-sync-details">
-            ${icon("cloud-check")}<span class="row-main"><span class="row-title">Синхронизация</span><span class="row-meta">${esc(syncStatusInfo().text)}</span></span>
-            ${icon("chevron-right", "icon-sm")}
-          </button>
-          <button type="button" class="list-row" data-action="open-trash-sheet">
-            ${icon("trash")}<span class="row-main"><span class="row-title">Корзина</span><span class="row-meta">${state.trashItems.length ? `Заметок: ${state.trashItems.length}` : "Пусто"}</span></span>
-            ${icon("chevron-right", "icon-sm")}
-          </button>
-          <button type="button" class="list-row" data-action="open-help-sheet">
-            ${icon("circle-help")}<span class="row-main"><span class="row-title">Справка и о программе</span><span class="row-meta">Amby Notes · 0.1.11</span></span>
-            ${icon("chevron-right", "icon-sm")}
-          </button>
-        </div>`;
-    } else if (s.type === "capture") {
-      if (state.capturePickingFolder) {
-        title = "Выбор папки";
+      const info = syncStatusInfo();
+      if (state.screen === "note") {
+        const note = NOTES[state.currentNoteId] || NOTES["plan-0111"];
         body = `
           <div class="card">
-            ${FOLDERS.map(
-              (f) => `<button type="button" class="list-row" data-action="pick-capture-folder" data-folder="${esc(f.name)}">
-                ${icon(f.name === "Входящие" ? "inbox" : "folder", "icon-sm")}
-                <span class="row-main"><span class="row-title">${esc(f.name)}</span><span class="row-meta">${esc(f.desc)} · ${f.count}</span></span>
-                ${state.captureDraft.folder === f.name ? icon("check", "icon-sm") : ""}
-              </button>`,
-            ).join("")}
+            <button type="button" class="list-row" data-action="toggle-reading-mode">
+              ${icon("book-open")}<span class="row-main"><span class="row-title">${state.readingMode ? "Режим правки" : "Режим чтения"}</span><span class="row-meta">${state.readingMode ? "Разрешить редактирование заметки" : "Отключает случайный вход в правку"}</span></span>
+            </button>
+            <button type="button" class="list-row" data-action="toggle-source-mode">
+              ${icon("code-xml")}<span class="row-main"><span class="row-title">${state.sourceMode ? "Обычный вид" : "Исходный код"}</span><span class="row-meta">Просмотр Markdown без форматирования</span></span>
+            </button>
+            <button type="button" class="list-row" data-action="toggle-note-favorite">
+              ${icon("star")}<span class="row-main"><span class="row-title">${note.favorite ? "Убрать из избранного" : "Закрепить в избранном"}</span></span>
+            </button>
+            <button type="button" class="list-row" data-action="rename-note">
+              ${icon("type")}<span class="row-main"><span class="row-title">Переименовать</span></span>
+            </button>
+            <button type="button" class="list-row" data-action="item-act" data-msg="Выберите папку назначения">
+              ${icon("folder")}<span class="row-main"><span class="row-title">Переместить</span></span>
+            </button>
+            <button type="button" class="list-row" data-action="item-act" data-msg="Заметка готова к отправке">
+              ${icon("share-2")}<span class="row-main"><span class="row-title">Поделиться</span></span>
+            </button>
+            <button type="button" class="list-row" data-action="open-right-section" data-section="history">
+              ${icon("clock-arrow-left")}<span class="row-main"><span class="row-title">Версии</span><span class="row-meta">История изменений заметки</span></span>
+              ${icon("chevron-right", "icon-sm")}
+            </button>
+            <button type="button" class="list-row" data-action="archive-note">
+              ${icon("archive")}<span class="row-main"><span class="row-title">В архив</span><span class="row-meta">Переместить в раздел «Архив»</span></span>
+            </button>
+          </div>`;
+      } else if (state.screen === "files") {
+        body = `
+          <div class="card">
+            <button type="button" class="list-row" data-action="open-left-files">
+              ${icon("folder")}<span class="row-main"><span class="row-title">Дерево файлов</span><span class="row-meta">Открыть левую панель</span></span>
+              ${icon("chevron-right", "icon-sm")}
+            </button>
+            <button type="button" class="list-row" data-action="open-tree-filter-sheet">
+              ${icon("sliders-horizontal")}<span class="row-main"><span class="row-title">Сортировка и фильтр дерева</span></span>
+              ${icon("chevron-right", "icon-sm")}
+            </button>
+          </div>`;
+      } else if (state.screen === "search") {
+        body = `
+          <div class="card">
+            <button type="button" class="list-row" data-action="clear-search">
+              ${icon("rotate-ccw")}<span class="row-main"><span class="row-title">Сбросить поиск</span></span>
+            </button>
+          </div>`;
+      } else if (state.screen === "database") {
+        body = `
+          <div class="card">
+            <button type="button" class="list-row" data-action="toggle-db-view">
+              ${icon("layout-grid")}<span class="row-main"><span class="row-title">${state.dbView === "list" ? "Вид: карточки" : "Вид: список"}</span></span>
+            </button>
           </div>`;
       } else {
-        title = "Быстрая запись";
-        body = `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="chip-btn" data-action="open-capture-folders" aria-label="Выбрать папку назначения: ${esc(state.captureDraft.folder)}">
-              ${icon("folder", "icon-sm")} <span>В папку: <strong>${esc(state.captureDraft.folder)}</strong></span> ${icon("chevron-down", "icon-sm")}
-            </button>
-            <span class="row-meta">Новая заметка</span>
-          </div>
-          <textarea class="textarea-input" id="capture-textarea" placeholder="Запишите мысль — она сохранится отдельным файлом в «${esc(state.captureDraft.folder)}»…" aria-label="Текст быстрой записи">${esc(state.captureDraft.text)}</textarea>
-          ${
-            state.captureDraft.photoAttached
-              ? `<div class="attachment-card">${icon("image-plus")}<span class="row-main"><span class="row-title">Фото_20261217.jpg</span><span class="row-meta">Прикреплено · 1,1 МБ</span></span><button type="button" class="touch-btn" data-action="toggle-capture-photo" aria-label="Убрать фото">${icon("x", "icon-sm")}</button></div>`
-              : ""
-          }
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <button type="button" class="touch-btn touch-btn-secondary" data-action="toggle-capture-photo">
-              ${icon("camera", "icon-sm")} ${state.captureDraft.photoAttached ? "Убрать фото" : "Прикрепить фото"}
-            </button>
-            <button type="button" class="touch-btn touch-btn-primary" data-action="save-capture">Сохранить</button>
-          </div>`;
+        body = `<p class="row-meta" style="margin:4px 2px;white-space:normal;">Настройки, синхронизация и справка закреплены внизу.</p>`;
       }
+
+      const hasNotif = state.mode !== "empty";
+      footer = `
+        <div class="sheet-footer-icons" role="toolbar" aria-label="Приложение">
+          <button type="button" class="sheet-footer-icon-btn" data-action="go-settings" aria-label="Настройки" title="Настройки">
+            ${icon("settings")}
+          </button>
+          <button type="button" class="sheet-footer-icon-btn" data-action="open-sync-details" aria-label="Синхронизация: ${esc(info.text)}" title="Синхронизация">
+            ${icon(info.icon)}
+            ${hasNotif ? `<span class="notif-dot ${info.dotLevel}" aria-hidden="true"></span>` : ""}
+          </button>
+          <button type="button" class="sheet-footer-icon-btn" data-action="open-help-sheet" aria-label="Справка и о программе" title="Справка">
+            ${icon("circle-help")}
+          </button>
+        </div>`;
     } else if (s.type === "sync-details") {
       title = "Синхронизация и события";
       body = renderSyncDetailsContent();
-    } else if (s.type === "note-menu") {
-      title = "Действия с заметкой";
-      body = `
-        <div class="card">
-          <button type="button" class="list-row" data-action="toggle-reading-mode">
-            ${icon("book-open")}<span class="row-main"><span class="row-title">${state.readingMode ? "Выключить режим чтения" : "Режим чтения"}</span><span class="row-meta">Отключает случайный вход в правку</span></span>
-          </button>
-          <button type="button" class="list-row" data-action="open-right-section" data-section="properties">
-            ${icon("sliders-horizontal")}<span class="row-main"><span class="row-title">Свойства</span><span class="row-meta">Открыть в боковой панели</span></span>
-          </button>
-          <button type="button" class="list-row" data-action="open-right-section" data-section="links">
-            ${icon("link-2")}<span class="row-main"><span class="row-title">Ссылки</span><span class="row-meta">Исходящие и входящие ссылки</span></span>
-          </button>
-          <button type="button" class="list-row" data-action="open-right-section" data-section="attachments">
-            ${icon("paperclip")}<span class="row-main"><span class="row-title">Вложения</span><span class="row-meta">Файлы и изображения заметки</span></span>
-          </button>
-          <button type="button" class="list-row" data-action="open-right-section" data-section="history">
-            ${icon("clock-arrow-left")}<span class="row-main"><span class="row-title">История</span><span class="row-meta">Версии заметки</span></span>
-          </button>
-          <button type="button" class="list-row" data-action="toggle-source-mode">
-            ${icon("code-xml")}<span class="row-main"><span class="row-title">${state.sourceMode ? "Обычный вид" : "Исходный Markdown"}</span><span class="row-meta">Просмотр без форматирования</span></span>
-          </button>
-        </div>`;
-    } else if (s.type === "history") {
-      title = "История версий";
-      body = `<div class="card">
-        <div class="list-row">
-          <span class="row-main"><span class="row-title">Сегодня, 14:20</span><span class="row-meta">Текущая версия</span></span>
-          <span class="badge">Сейчас</span>
-        </div>
-        <div class="list-row">
-          <span class="row-main"><span class="row-title">Сегодня, 11:04</span><span class="row-meta">Перед синхронизацией</span></span>
-          <button type="button" class="touch-btn touch-btn-secondary" data-action="restore-version">Вернуть</button>
-        </div>
-      </div>`;
     } else if (s.type === "item-actions") {
       title = s.title || "Действия";
       body = `<div class="card">
         <button type="button" class="list-row" data-action="item-act" data-msg="Переименование открыто">${icon("type", "icon-sm")}<span class="row-title">Переименовать</span></button>
         <button type="button" class="list-row" data-action="item-act" data-msg="Выберите папку назначения">${icon("folder", "icon-sm")}<span class="row-title">Переместить</span></button>
         <button type="button" class="list-row" data-action="item-act" data-msg="Добавлено в избранное">${icon("star", "icon-sm")}<span class="row-title">В избранное</span></button>
-        <button type="button" class="list-row" style="color:var(--color-danger-fg);" data-action="item-act" data-msg="Заметка перемещена в корзину">${icon("trash", "icon-sm")}<span class="row-title">Убрать в корзину</span></button>
+        <button type="button" class="list-row" data-action="item-act" data-msg="Заметка перемещена в архив">${icon("archive", "icon-sm")}<span class="row-title">В архив</span></button>
       </div>`;
-    } else if (s.type === "trash") {
-      title = "Корзина";
-      body = state.trashItems.length
-        ? `<div class="card">
-            ${state.trashItems
-              .map(
-                (t) => `<div class="list-row">
-                  <span class="row-main"><span class="row-title">${esc(t.title)}</span><span class="row-meta">Из: ${esc(t.origin)} · ${esc(t.deleted)}</span></span>
-                  <button type="button" class="touch-btn touch-btn-secondary" data-action="restore-trash" data-id="${t.id}">Вернуть</button>
-                </div>`,
-              )
-              .join("")}
-          </div>`
-        : `<div class="empty-box">${icon("trash", "icon-lg")}<span>Корзина пуста</span></div>`;
     } else if (s.type === "help-about") {
       title = "Справка и о программе";
       body = `
@@ -2211,6 +2180,7 @@
             <button type="button" class="touch-btn" data-action="close-sheet" aria-label="Закрыть">${icon("x", "icon-sm")}</button>
           </div>
           <div class="sheet-body">${body}</div>
+          ${footer}
         </div>
       </div>`;
   }
@@ -2233,18 +2203,39 @@
 
   function renderFloatingIsland(hideIsland) {
     if (hideIsland) return "";
-    const hiddenCls = state.screen === "note" && state.islandHidden ? "island-hidden" : "";
+    const isNote = state.screen === "note";
+    const iconsOnly = isNote && state.width <= 360;
+    const hiddenCls = isNote && state.islandHidden ? "island-hidden" : "";
+    const islandCls = [
+      "floating-island",
+      isNote ? "island-note" : "",
+      iconsOnly ? "island-icons-only" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const undoRedoHtml = isNote
+      ? `
+          <button type="button" class="island-btn island-btn-icon" id="btn-island-undo" data-action="note-undo" aria-label="Отменить" title="Отменить">
+            ${icon("undo-2", "icon-sm")}
+          </button>
+          <button type="button" class="island-btn island-btn-icon" id="btn-island-redo" data-action="note-redo" aria-label="Повторить" title="Повторить">
+            ${icon("redo-2", "icon-sm")}
+          </button>`
+      : "";
+
     return `
       <div class="island-wrap ${hiddenCls}" id="island-wrap">
-        <nav class="floating-island" aria-label="Нижняя навигация">
-          <button type="button" class="island-btn" id="btn-island-search" data-action="go-search" aria-current="${state.screen === "search" ? "page" : "false"}" aria-label="Поиск">
-            ${icon("search", "icon-sm")}<span>Поиск</span>
+        <nav class="${islandCls}" aria-label="Нижняя навигация">
+          ${undoRedoHtml}
+          <button type="button" class="island-btn" id="btn-island-search" data-action="go-search" aria-current="${state.screen === "search" ? "page" : "false"}" aria-label="Поиск" title="Поиск">
+            ${icon("search", "icon-sm")}${iconsOnly ? "" : "<span>Поиск</span>"}
           </button>
-          <button type="button" class="island-btn island-btn-create" id="btn-island-create" data-action="open-create-menu" aria-label="Создать">
+          <button type="button" class="island-btn island-btn-create" id="btn-island-create" data-action="open-create-menu" aria-label="Создать" title="Создать">
             ${icon("plus")}
           </button>
-          <button type="button" class="island-btn" id="btn-island-menu" data-action="open-app-menu" aria-current="${state.screen === "settings" ? "page" : "false"}" aria-label="Меню">
-            ${icon("menu", "icon-sm")}<span>Меню</span>
+          <button type="button" class="island-btn" id="btn-island-menu" data-action="open-app-menu" aria-current="${state.screen === "settings" ? "page" : "false"}" aria-label="Меню" title="Меню">
+            ${icon("settings-2", "icon-sm")}${iconsOnly ? "" : "<span>Меню</span>"}
           </button>
         </nav>
       </div>`;
@@ -2303,15 +2294,13 @@
     // Update frame index
     const nav = document.getElementById("frame-nav");
     const activeFrameId =
-      state.sheet?.type === "capture"
-        ? "capture"
-        : state.sheet?.type === "sync-details"
-          ? "sync-sheet"
-          : state.openPanel === "left"
-            ? "panel-left"
-            : state.openPanel === "right"
-              ? "panel-right"
-              : state.screen;
+      state.sheet?.type === "sync-details"
+        ? "sync-sheet"
+        : state.openPanel === "left"
+          ? "panel-left"
+          : state.openPanel === "right"
+            ? "panel-right"
+            : state.screen;
 
     nav.innerHTML = FRAMES.map(
       (f) => `<button type="button" class="frame-nav-btn" data-jump="${f.id}" aria-current="${activeFrameId === f.id ? "page" : "false"}">
@@ -2361,16 +2350,16 @@
 
     bindNoteScroll();
 
-    // Focus editor or capture input when opened
-    if (state.editing) {
+    // Focus title or editor when editing
+    if (state.editing && state.editingTitle) {
+      const ti = document.getElementById("active-note-title");
+      if (ti) ti.focus();
+    } else if (state.editing) {
       const ed = document.getElementById("active-note-editor");
       if (ed) {
         ed.focus();
         ed.scrollIntoView({ block: "nearest" });
       }
-    } else if (state.sheet?.type === "capture" && !state.capturePickingFolder) {
-      const ta = document.getElementById("capture-textarea");
-      if (ta) ta.focus();
     }
   }
 
@@ -2483,14 +2472,8 @@
     const jump = e.target.closest("[data-jump]");
     if (jump) {
       const id = jump.dataset.jump;
-      if (id === "capture") {
-        if (state.screen === "first-launch") state.screen = "files";
-        state.capturePickingFolder = false;
-        openSheet({ type: "capture" }, "#btn-island-create");
-        return;
-      }
       if (id === "sync-sheet") {
-        if (state.screen === "first-launch") state.screen = "files";
+        if (state.screen === "first-launch") state.screen = state.startScreen === "last-note" ? "note" : "files";
         openSheet({ type: "sync-details" }, "#btn-header-sync");
         return;
       }
@@ -2526,6 +2509,12 @@
     if (e.target.closest("#btn-theme-dark")) { state.theme = "dark"; render(); return; }
     if (e.target.closest("#btn-w-390")) { state.width = 390; render(); return; }
     if (e.target.closest("#btn-w-360")) { state.width = 360; render(); return; }
+    if (e.target.closest("#btn-restart-app")) {
+      const target = state.startScreen === "last-note" ? "note" : "files";
+      navigate(target, { resetStack: true });
+      showToast(target === "note" ? "Запуск: последняя заметка" : "Запуск: список файлов");
+      return;
+    }
     if (e.target.closest("#btn-android-back")) { handleBack(); return; }
     if (e.target.closest("#btn-toggle-left-panel")) {
       if (state.openPanel === "left") closePanel();
@@ -2559,14 +2548,57 @@
       case "open-create-menu": openSheet({ type: "create-menu" }, "#btn-island-create"); break;
       case "open-app-menu": openSheet({ type: "app-menu" }, "#btn-island-menu"); break;
       case "open-sync-details": openSheet({ type: "sync-details" }, "#btn-header-sync"); break;
-      case "open-capture":
-        state.capturePickingFolder = false;
-        openSheet({ type: "capture" }, "#btn-island-create");
+      case "create-new-note": {
+        state.newNoteCounter += 1;
+        const noteId = `new-note-${state.newNoteCounter}`;
+        NOTES[noteId] = {
+          id: noteId,
+          title: "",
+          folder: "Входящие",
+          updated: "Только что",
+          favorite: false,
+          pinned: false,
+          tags: [],
+          headings: [],
+          paragraphs: [""],
+          attachments: [],
+        };
+        state.activeParaIndex = 0;
+        state.readingMode = false;
+        state.sourceMode = false;
+        navigate("note", { noteId, editing: true, editingTitle: true });
         break;
-      case "create-new-note":
-        state.capturePickingFolder = false;
-        openSheet({ type: "capture" }, "#btn-island-create");
+      }
+      case "open-template-sheet":
+        openSheet({ type: "template-picker" }, "#btn-island-create");
         break;
+      case "create-from-template": {
+        const templates = {
+          meeting: { title: "Встреча · 17 декабря", paragraphs: ["Участники: ", "Повестка: ", "Итоги и задачи: "] },
+          project: { title: "Новый проект", paragraphs: ["Цель: ", "Этапы: ", "Открытые вопросы: "] },
+          weekly: { title: "Обзор недели", paragraphs: ["Сделано: ", "Фокус следующей недели: ", "Заметки: "] },
+        };
+        const tpl = templates[actEl.dataset.tpl] || templates.meeting;
+        state.newNoteCounter += 1;
+        const noteId = `tpl-note-${state.newNoteCounter}`;
+        NOTES[noteId] = {
+          id: noteId,
+          title: tpl.title,
+          folder: "Входящие",
+          updated: "Только что",
+          favorite: false,
+          pinned: false,
+          tags: [],
+          headings: [tpl.title],
+          paragraphs: [...tpl.paragraphs],
+          attachments: [],
+        };
+        state.activeParaIndex = 0;
+        state.readingMode = false;
+        state.sourceMode = false;
+        navigate("note", { noteId, editing: true, editingTitle: false });
+        break;
+      }
       case "create-new-folder":
         closeSheet();
         showToast("Папка «Новая папка» создана");
@@ -2575,11 +2607,6 @@
         state.sheet = null;
         navigate("note", { noteId: "daily-16" });
         break;
-      case "create-photo-note":
-        state.captureDraft.photoAttached = true;
-        state.capturePickingFolder = false;
-        openSheet({ type: "capture" }, "#btn-island-create");
-        break;
       case "open-note": navigate("note", { noteId: actEl.dataset.note }); break;
       case "open-database": navigate("database"); break;
       case "open-graph": navigate("graph"); break;
@@ -2587,8 +2614,48 @@
       case "go-conflict": state.conflictReview = false; navigate("conflict"); break;
       case "toggle-full-path": state.showFullPath = !state.showFullPath; render(); break;
       case "toggle-island": state.islandHidden = !state.islandHidden; render(); break;
-      case "open-note-menu": openSheet({ type: "note-menu" }, "#btn-note-menu"); break;
-      case "open-history-sheet": openSheet({ type: "history" }, "#btn-note-menu"); break;
+      case "note-undo": showToast("Изменение отменено"); break;
+      case "note-redo": showToast("Изменение возвращено"); break;
+      case "toggle-note-favorite": {
+        const note = NOTES[state.currentNoteId];
+        if (note) {
+          note.favorite = !note.favorite;
+          closeSheet();
+          showToast(note.favorite ? "Добавлено в избранное" : "Убрано из избранного");
+        }
+        break;
+      }
+      case "rename-note":
+        state.sheet = null;
+        state.readingMode = false;
+        state.editing = true;
+        state.editingTitle = true;
+        render();
+        break;
+      case "edit-note-title":
+        if (state.readingMode) return;
+        state.editing = true;
+        state.editingTitle = true;
+        render();
+        break;
+      case "archive-note":
+        closeSheet();
+        showToast("Заметка перемещена в архив");
+        break;
+      case "open-left-files":
+        state.sheet = null;
+        state.activeLeftSection = "files";
+        openPanel("left");
+        break;
+      case "clear-search":
+        state.searchQuery = "";
+        state.searchFilter = "all";
+        closeSheet();
+        break;
+      case "toggle-db-view":
+        state.dbView = state.dbView === "list" ? "cards" : "list";
+        closeSheet();
+        break;
       case "open-right-section": {
         const sec = actEl.dataset.section;
         state.sheet = null;
@@ -2691,12 +2758,11 @@
         showToast(`Фильтр по тегу #${actEl.dataset.tag}`);
         break;
       case "open-item-actions": openSheet({ type: "item-actions", title: actEl.dataset.title }, `#${actEl.id}`); break;
-      case "open-trash-sheet": openSheet({ type: "trash" }, "#btn-island-menu"); break;
       case "open-help-sheet": openSheet({ type: "help-about" }, "#btn-island-menu"); break;
       case "open-slash-sheet": openSheet({ type: "slash" }); break;
       case "open-wikilink-sheet": openSheet({ type: "wikilink" }); break;
-      case "toggle-reading-mode": state.readingMode = !state.readingMode; state.editing = false; closeSheet(); break;
-      case "toggle-source-mode": state.sourceMode = !state.sourceMode; state.editing = false; closeSheet(); break;
+      case "toggle-reading-mode": state.readingMode = !state.readingMode; state.editing = false; state.editingTitle = false; closeSheet(); break;
+      case "toggle-source-mode": state.sourceMode = !state.sourceMode; state.editing = false; state.editingTitle = false; closeSheet(); break;
       case "follow-wikilink":
         e.stopPropagation();
         navigate("note", { noteId: "offline-checklist" });
@@ -2705,12 +2771,16 @@
         if (state.readingMode) return;
         state.activeParaIndex = Number(actEl.dataset.index);
         state.editing = true;
+        state.editingTitle = false;
         render();
         break;
-      case "hide-keyboard": state.editing = false; render(); break;
+      case "hide-keyboard": state.editing = false; state.editingTitle = false; render(); break;
       case "kb-key": {
         const note = NOTES[state.currentNoteId];
-        if (note) note.paragraphs[state.activeParaIndex] += actEl.dataset.key;
+        if (note) {
+          if (state.editingTitle) note.title += actEl.dataset.key;
+          else note.paragraphs[state.activeParaIndex] += actEl.dataset.key;
+        }
         render();
         break;
       }
@@ -2731,24 +2801,6 @@
         break;
       }
       case "retry-save": state.mode = "normal"; showToast("Заметка сохранена"); break;
-      case "open-capture-folders":
-        state.capturePickingFolder = true;
-        render();
-        break;
-      case "pick-capture-folder":
-        state.captureDraft.folder = actEl.dataset.folder;
-        state.capturePickingFolder = false;
-        render();
-        break;
-      case "toggle-capture-photo": state.captureDraft.photoAttached = !state.captureDraft.photoAttached; render(); break;
-      case "save-capture": {
-        const savedFolder = state.captureDraft.folder;
-        state.inboxCount += 1;
-        state.captureDraft = { text: "", folder: savedFolder, photoAttached: false };
-        closeSheet();
-        showToast(`Сохранено в «${savedFolder}»`);
-        break;
-      }
       case "set-search": state.searchQuery = actEl.dataset.q; render(); break;
       case "search-filter": state.searchFilter = actEl.dataset.filter; render(); break;
       case "db-view": state.dbView = actEl.dataset.view; render(); break;
@@ -2787,10 +2839,7 @@
       case "dialog-confirm": if (state.dialog?.onConfirm) state.dialog.onConfirm(); break;
       case "set-theme": state.theme = actEl.dataset.theme; render(); break;
       case "set-text-size": state.textSize = actEl.dataset.size; render(); break;
-      case "restore-trash":
-        state.trashItems = state.trashItems.filter((t) => t.id !== actEl.dataset.id);
-        showToast("Заметка возвращена в «Проекты / Android»");
-        break;
+      case "set-start-screen": state.startScreen = actEl.dataset.start; render(); break;
       case "restore-version": closeSheet(); showToast("Версия восстановлена · предыдущая в истории"); break;
       case "item-act": closeSheet(); showToast(actEl.dataset.msg); break;
       case "fl-create-local": navigate("files", { resetStack: true }); showToast("Локальное хранилище создано"); break;
@@ -2819,8 +2868,13 @@
         inp.focus();
         inp.setSelectionRange(inp.value.length, inp.value.length);
       }
-    } else if (e.target.id === "capture-textarea") {
-      state.captureDraft.text = e.target.value;
+    } else if (e.target.id === "active-note-title") {
+      const note = NOTES[state.currentNoteId];
+      if (note) {
+        note.title = e.target.value;
+        const hdr = document.querySelector(".app-header .header-title");
+        if (hdr) hdr.textContent = note.title || "Без названия";
+      }
     } else if (e.target.id === "active-note-editor") {
       const note = NOTES[state.currentNoteId];
       if (note) note.paragraphs[state.activeParaIndex] = e.target.value;
@@ -2830,6 +2884,13 @@
   document.addEventListener("keydown", (e) => {
     const tag = e.target?.tagName;
     const isTyping = tag === "INPUT" || tag === "TEXTAREA";
+
+    if (e.key === "Enter" && e.target?.id === "active-note-title") {
+      e.preventDefault();
+      state.editingTitle = false;
+      render();
+      return;
+    }
 
     if (e.key === "Escape" || (e.altKey && e.key === "ArrowLeft")) {
       e.preventDefault();

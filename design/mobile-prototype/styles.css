@@ -505,11 +505,6 @@ html.dark .phone-bezel {
   color: var(--color-danger-fg);
 }
 
-.header-notif-btn {
-  position: relative;
-  color: var(--color-fg-muted);
-}
-
 .notif-dot {
   position: absolute;
   top: 9px;
@@ -821,12 +816,52 @@ html.dark .phone-bezel {
 .format-strip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  overflow-x: auto;
+  padding: 4px 6px;
   background: var(--color-surface);
   border-top: 1px solid var(--color-line);
   flex-shrink: 0;
+  gap: 4px;
+}
+
+.format-strip-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.format-strip-pin {
+  flex-shrink: 0;
+  padding-left: 4px;
+  border-left: 1px solid var(--color-line);
+  display: inline-flex;
+  align-items: center;
+}
+
+.note-title-input {
+  width: 100%;
+  border: none;
+  border-bottom: 1.5px solid var(--color-line);
+  background: transparent;
+  color: var(--color-fg);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  padding: 2px 0 6px;
+  margin: 0;
+  outline: none;
+}
+
+.note-title-input:focus {
+  border-bottom-color: var(--color-accent);
+}
+
+.note-title-input::placeholder {
+  color: var(--color-fg-subtle);
+  font-weight: 600;
 }
 
 .kb-panel {
@@ -896,7 +931,7 @@ html.dark .phone-bezel {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 6px 8px;
   border-radius: 999px;
   background: var(--color-surface-overlay);
@@ -904,6 +939,12 @@ html.dark .phone-bezel {
   box-shadow:
     0 10px 28px rgba(15, 23, 42, 0.16),
     0 2px 6px rgba(15, 23, 42, 0.08);
+  max-width: 100%;
+}
+
+.floating-island.island-note {
+  gap: 4px;
+  padding: 6px 6px;
 }
 
 html.dark .floating-island {
@@ -913,9 +954,9 @@ html.dark .floating-island {
 }
 
 .island-btn {
-  min-width: 72px;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -926,7 +967,29 @@ html.dark .floating-island {
   gap: 6px;
   font-size: 13px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
+  flex-shrink: 0;
+}
+
+.floating-island.island-note .island-btn {
+  padding: 0 10px;
+}
+
+.island-btn.island-btn-icon,
+.floating-island.island-icons-only .island-btn {
+  min-width: 44px;
+  padding: 0 10px;
+}
+
+.island-btn:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+.island-btn:disabled:hover {
+  background: transparent;
+  color: var(--color-fg-muted);
 }
 
 .island-btn:hover {
@@ -941,11 +1004,16 @@ html.dark .floating-island {
 }
 
 .island-btn-create {
-  min-width: 52px;
-  padding: 0 16px;
+  min-width: 48px;
+  padding: 0 14px;
   background: var(--color-accent);
   color: var(--color-fg-on-accent);
   font-weight: 600;
+}
+
+.floating-island.island-icons-only .island-btn-create {
+  min-width: 48px;
+  padding: 0 12px;
 }
 
 .island-btn-create:hover {
@@ -1647,6 +1715,37 @@ html.dark .section-list-popover {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.sheet-footer-icons {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 8px;
+  padding: 8px 16px 14px;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.sheet-footer-icon-btn {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: transparent;
+  color: var(--color-fg-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+}
+
+.sheet-footer-icon-btn:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-fg);
 }
 
 .dialog-backdrop {
