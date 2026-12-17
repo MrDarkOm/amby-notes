@@ -323,6 +323,9 @@ pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String
     // the watcher and the synchronisation look at it. A failure leaves everything in place (the
     // journal resumes it at the next opening) and does not stop the vault from opening.
     crate::archive_migration::run_when_opening(root);
+    // Stale atomic-write staging files from a crash are moved (never deleted) into
+    // `.amby/recovery/staging/`; a failure never stops the vault from opening.
+    let _ = crate::staging_recovery::recover_stale_staging(root);
 
     // Activation only consumes the migration journal check. The index load
     // scans and reconciles notes after recovery has finished.

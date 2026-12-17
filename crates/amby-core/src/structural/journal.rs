@@ -60,6 +60,24 @@ pub(super) fn present(root: &Path) -> Result<bool, String> {
     present_path(&path(root)?)
 }
 
+pub(super) fn mentions(root: &Path, relative: &str) -> bool {
+    let plain = RELATIVE
+        .split('/')
+        .fold(root.to_path_buf(), |acc, part| acc.join(part));
+    if matches!(fs::symlink_metadata(&plain), Err(error) if error.kind() == std::io::ErrorKind::NotFound)
+    {
+        return false;
+    }
+    let Ok(path) = path(root) else {
+        return true;
+    };
+    match read_text(&path) {
+        Ok(None) => false,
+        Ok(Some(text)) => text.contains(relative),
+        Err(_) => true,
+    }
+}
+
 fn present_path(path: &Path) -> Result<bool, String> {
     match fs::symlink_metadata(path) {
         Ok(_) => Ok(true),

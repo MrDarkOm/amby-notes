@@ -63,6 +63,12 @@ pub fn recover(root: &Path) -> Result<bool, &'static str> {
     Ok(pending)
 }
 
+/// True when the pending structural journal names `relative`, or cannot be read
+/// (then it is treated as naming everything). The journal owns those files.
+pub(crate) fn journal_mentions(root: &Path, relative: &str) -> bool {
+    journal::mentions(root, relative)
+}
+
 /// Check for a structural journal without opening a lock or resuming recovery.
 pub fn recovery_pending(root: &Path) -> Result<bool, &'static str> {
     journal::present(root).map_err(|_| "recoveryRequired")
