@@ -29,6 +29,7 @@ pub mod property_template;
 pub mod recovery;
 pub mod recycle_bin;
 pub mod self_write;
+pub mod staging_recovery;
 pub mod storage_error;
 pub mod structural;
 pub mod system_recycle_bin;
