@@ -30,6 +30,67 @@ pub trait SecretStore: Send + Sync {
     fn set(&self, name: &str, value: &str) -> Result<(), SecretError>;
     /// Removes `name`; a missing entry is not an error.
     fn delete(&self, name: &str) -> Result<(), SecretError>;
+    /// Like [`get`](Self::get) but says why a read failed: an entry that exists and can never be
+    /// decrypted or decoded is `Corrupt`; anything that may pass (locked or busy store, I/O) is
+    /// `Unavailable`. A store that cannot tell reports every failure as `Unavailable`.
+    fn get_checked(&self, name: &str) -> Result<Option<String>, SecretFault> {
+        self.get(name).map_err(|_| SecretFault::Unavailable)
+    }
+}
+
+/// Why a stored secret could not be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SecretFault {
+    /// The entry exists but is permanently unreadable (lost key, bad ciphertext, bad payload). A new
+    /// sign-in may replace it and a sign-out may remove it: nothing readable is lost.
+    Corrupt,
+    /// The store failed or was denied; the secret may still be readable later, so nothing is
+    /// replaced or removed.
+    Unavailable,
+}
+
+/// The failure kinds of a keyring-core store, mirrored so the mapping below is platform
+/// independent (the Android crates compile for Android only).
+#[cfg(any(target_os = "android", test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KeyringFailure {
+    NoEntry,
+    BadEncoding,
+    BadDataFormat,
+    BadStoreFormat,
+    NoStorageAccess,
+    PlatformFailure,
+    Other,
+}
+
+/// What a keyring-core failure means for a secret.
+#[cfg(any(target_os = "android", test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FailureVerdict {
+    /// There is no entry.
+    Absent,
+    /// The entry exists and is permanently unreadable.
+    Corrupt,
+    /// May be transient; never overwrite or delete.
+    Unavailable,
+}
+
+/// Maps a keyring-core failure to a verdict. Only errors that prove the stored data itself cannot
+/// be decoded are corrupt: undecryptable ciphertext or payload (`BadDataFormat`, `BadEncoding`)
+/// and a store whose Keystore key is gone or whose config is unreadable (`BadStoreFormat`).
+/// `PlatformFailure` (JNI/Keystore exceptions, which cannot be told apart from a Keystore that is
+/// temporarily unavailable) and `NoStorageAccess` stay unavailable.
+#[cfg(any(target_os = "android", test))]
+pub(crate) fn classify_failure(failure: KeyringFailure) -> FailureVerdict {
+    match failure {
+        KeyringFailure::NoEntry => FailureVerdict::Absent,
+        KeyringFailure::BadEncoding
+        | KeyringFailure::BadDataFormat
+        | KeyringFailure::BadStoreFormat => FailureVerdict::Corrupt,
+        KeyringFailure::NoStorageAccess
+        | KeyringFailure::PlatformFailure
+        | KeyringFailure::Other => FailureVerdict::Unavailable,
+    }
 }
 
 /// Use process-local secrets for an isolated app-data root. The system store is
@@ -154,6 +215,16 @@ impl<S: SecretStore> SecretStore for CachedSecrets<S> {
         Ok(value)
     }
 
+    fn get_checked(&self, name: &str) -> Result<Option<String>, SecretFault> {
+        let mut memory = self.memory();
+        if let Some(known) = memory.get(name) {
+            return Ok(known.as_deref().cloned());
+        }
+        let value = self.inner.get_checked(name)?;
+        memory.insert(name.to_string(), value.clone().map(Zeroizing::new));
+        Ok(value)
+    }
+
     fn set(&self, name: &str, value: &str) -> Result<(), SecretError> {
         let mut memory = self.memory();
         memory.remove(name);
@@ -209,8 +280,17 @@ const BUNDLE_VERSION: u32 = 1;
 enum LoadError {
     /// The key store failed or was denied; nothing is known.
     Unavailable,
-    /// The new entry cannot be understood and there is no old data to fall back on.
+    /// The entry cannot be understood or decrypted and there is no old data to fall back on.
     Corrupt,
+}
+
+impl From<SecretFault> for LoadError {
+    fn from(fault: SecretFault) -> Self {
+        match fault {
+            SecretFault::Corrupt => Self::Corrupt,
+            SecretFault::Unavailable => Self::Unavailable,
+        }
+    }
 }
 
 impl Bundle {
@@ -260,10 +340,16 @@ impl<S: SecretStore> BundledSecrets<S> {
         }
     }
 
-    fn read_old(&self) -> Result<Bundle, SecretError> {
+    fn read_old(&self) -> Result<Bundle, SecretFault> {
         Ok(Bundle {
-            account_key: self.inner.get(SECRET_ACCOUNT_KEY)?.map(Zeroizing::new),
-            device_token: self.inner.get(SECRET_DEVICE_TOKEN)?.map(Zeroizing::new),
+            account_key: self
+                .inner
+                .get_checked(SECRET_ACCOUNT_KEY)?
+                .map(Zeroizing::new),
+            device_token: self
+                .inner
+                .get_checked(SECRET_DEVICE_TOKEN)?
+                .map(Zeroizing::new),
         })
     }
 
@@ -282,12 +368,12 @@ impl<S: SecretStore> BundledSecrets<S> {
     }
 
     fn load(&self) -> Result<Bundle, LoadError> {
-        match self.inner.get(SECRET_BUNDLE) {
-            Err(_) => Err(LoadError::Unavailable),
+        match self.inner.get_checked(SECRET_BUNDLE) {
+            Err(fault) => Err(LoadError::from(fault)),
             Ok(Some(raw)) => match Bundle::parse(&raw) {
                 Some(bundle) => Ok(bundle),
                 None => {
-                    let old = self.read_old().map_err(|_| LoadError::Unavailable)?;
+                    let old = self.read_old().map_err(LoadError::from)?;
                     if old.is_empty() {
                         Err(LoadError::Corrupt)
                     } else {
@@ -296,7 +382,7 @@ impl<S: SecretStore> BundledSecrets<S> {
                 }
             },
             Ok(None) => {
-                let old = self.read_old().map_err(|_| LoadError::Unavailable)?;
+                let old = self.read_old().map_err(LoadError::from)?;
                 if !old.is_empty() && self.write(&old).is_ok() {
                     // Only a verified new entry lets the old ones go; a failure here is harmless.
                     let _ = self.inner.delete(SECRET_ACCOUNT_KEY);
@@ -460,7 +546,7 @@ mod cached_tests {
 
 #[cfg(test)]
 mod bundled_tests {
-    use super::{BundledSecrets, SecretError, SecretStore};
+    use super::{BundledSecrets, SecretError, SecretFault, SecretStore};
     use std::collections::{HashMap, HashSet};
     use std::sync::{Arc, Mutex};
 
@@ -477,14 +563,29 @@ mod bundled_tests {
         fail_get: Mutex<HashSet<String>>,
         fail_set: Mutex<HashSet<String>>,
         fail_delete: Mutex<HashSet<String>>,
+        /// `get` fails for good; the failure is reported as corrupt, and `set` or `delete` of the
+        /// name clears it (the entry was replaced or removed).
+        corrupt: Mutex<HashSet<String>>,
         /// `set` reports success but stores nothing.
         lie_set: Mutex<HashSet<String>>,
     }
 
     impl SecretStore for Arc<Fake> {
+        fn get_checked(&self, name: &str) -> Result<Option<String>, SecretFault> {
+            self.reads.lock().unwrap().push(name.into());
+            if self.corrupt.lock().unwrap().contains(name) {
+                return Err(SecretFault::Corrupt);
+            }
+            if self.fail_get.lock().unwrap().contains(name) {
+                return Err(SecretFault::Unavailable);
+            }
+            Ok(self.values.lock().unwrap().get(name).cloned())
+        }
         fn get(&self, name: &str) -> Result<Option<String>, SecretError> {
             self.reads.lock().unwrap().push(name.into());
-            if self.fail_get.lock().unwrap().contains(name) {
+            if self.corrupt.lock().unwrap().contains(name)
+                || self.fail_get.lock().unwrap().contains(name)
+            {
                 return Err(SecretError);
             }
             Ok(self.values.lock().unwrap().get(name).cloned())
@@ -496,6 +597,7 @@ mod bundled_tests {
             if self.lie_set.lock().unwrap().contains(name) {
                 return Ok(());
             }
+            self.corrupt.lock().unwrap().remove(name);
             self.values
                 .lock()
                 .unwrap()
@@ -507,6 +609,7 @@ mod bundled_tests {
             if self.fail_delete.lock().unwrap().contains(name) {
                 return Err(SecretError);
             }
+            self.corrupt.lock().unwrap().remove(name);
             self.values.lock().unwrap().remove(name);
             Ok(())
         }
@@ -728,6 +831,80 @@ mod bundled_tests {
         secrets.delete(AK).unwrap();
         secrets.delete(TOKEN).unwrap();
         assert!(fake.names().is_empty());
+    }
+
+    #[test]
+    fn an_undecryptable_entry_is_replaced_by_signing_in_again() {
+        let (fake, secrets) = fresh();
+        fake.put(BUNDLE, "ciphertext");
+        fake.failing(&fake.corrupt, BUNDLE);
+        assert!(secrets.get(AK).is_err());
+        secrets.set(AK, "ak2").unwrap();
+        secrets.set(TOKEN, "tok2").unwrap();
+        let next = BundledSecrets::new(fake.clone());
+        assert_eq!(next.get(AK).unwrap().as_deref(), Some("ak2"));
+        assert_eq!(next.get(TOKEN).unwrap().as_deref(), Some("tok2"));
+    }
+
+    #[test]
+    fn an_undecryptable_entry_is_removed_by_signing_out() {
+        let (fake, secrets) = fresh();
+        fake.put(BUNDLE, "ciphertext");
+        fake.failing(&fake.corrupt, BUNDLE);
+        secrets.delete(AK).unwrap();
+        secrets.delete(TOKEN).unwrap();
+        assert!(fake.names().is_empty());
+        assert_eq!(secrets.get(AK).unwrap(), None);
+    }
+
+    #[test]
+    fn an_undecryptable_old_entry_without_a_new_one_can_be_replaced() {
+        let (fake, secrets) = fresh();
+        fake.put(AK, "ciphertext");
+        fake.failing(&fake.corrupt, AK);
+        secrets.set(AK, "ak2").unwrap();
+        let next = BundledSecrets::new(fake.clone());
+        assert_eq!(next.get(AK).unwrap().as_deref(), Some("ak2"));
+    }
+
+    #[test]
+    fn an_unavailable_store_is_never_overwritten_or_cleared() {
+        let (fake, secrets) = fresh();
+        fake.put(BUNDLE, &bundle_json(Some("ak1"), Some("tok1")));
+        fake.failing(&fake.fail_get, BUNDLE);
+        assert!(secrets.set(AK, "ak2").is_err());
+        assert!(secrets.delete(AK).is_err());
+        assert!(secrets.delete(TOKEN).is_err());
+        assert!(fake.deletes.lock().unwrap().is_empty());
+        assert_eq!(
+            fake.raw(BUNDLE).as_deref(),
+            Some(bundle_json(Some("ak1"), Some("tok1")).as_str())
+        );
+        fake.fail_get.lock().unwrap().clear();
+        assert_eq!(secrets.get(AK).unwrap().as_deref(), Some("ak1"));
+    }
+
+    #[test]
+    fn no_entry_is_the_normal_path() {
+        let (fake, secrets) = fresh();
+        secrets.set(AK, "ak1").unwrap();
+        assert_eq!(secrets.get(AK).unwrap().as_deref(), Some("ak1"));
+        secrets.delete(AK).unwrap();
+        assert!(fake.names().is_empty());
+    }
+
+    #[test]
+    fn only_proof_of_undecodable_data_is_corrupt() {
+        use super::{classify_failure, FailureVerdict as V, KeyringFailure as K};
+        assert_eq!(classify_failure(K::NoEntry), V::Absent);
+        // lost Keystore key, bad tag or padding, bad IV, bad payload
+        assert_eq!(classify_failure(K::BadDataFormat), V::Corrupt);
+        assert_eq!(classify_failure(K::BadEncoding), V::Corrupt);
+        assert_eq!(classify_failure(K::BadStoreFormat), V::Corrupt);
+        // a Keystore or I/O failure may be transient: never overwrite on a guess
+        assert_eq!(classify_failure(K::PlatformFailure), V::Unavailable);
+        assert_eq!(classify_failure(K::NoStorageAccess), V::Unavailable);
+        assert_eq!(classify_failure(K::Other), V::Unavailable);
     }
 
     #[test]
