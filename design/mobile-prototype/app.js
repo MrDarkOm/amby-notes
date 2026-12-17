@@ -27,8 +27,9 @@
     { id: "panel-right", num: "05", label: "Правая панель" },
     { id: "search", num: "06", label: "Поиск" },
     { id: "conflict", num: "07", label: "Конфликт версий" },
-    { id: "sync-sheet", num: "08", label: "Синхронизация и события" },
+    { id: "sync-status", num: "08", label: "Состояние и уведомления" },
     { id: "settings", num: "09", label: "Настройки" },
+    { id: "sync-settings", num: "10", label: "Синхронизация (настройки)" },
     { id: "database", num: "А", label: "База данных (просмотр)" },
     { id: "graph", num: "Б", label: "Граф (полный экран)" },
     { id: "desktop-only", num: "В", label: "Только на компьютере" },
@@ -330,26 +331,78 @@
     // Overlays (Back priority: keyboard -> dialog -> sectionMenu -> sectionList -> sheet -> panel -> screen history)
     sheet: null, // null | { type, tab?, title? }
     dialog: null, // null | { title, desc, confirmLabel, destructive, onConfirm }
-    conflictBlocks: [
-      {
-        id: "b1",
-        mine: "Захват (+) создаёт новую заметку в папке «Входящие».",
-        other: "Захват (+) добавляет строку в дневную заметку и помечает временем.",
-        choice: "mine",
-      },
-      {
-        id: "b2",
-        mine: "Изображения загружаются автоматически, остальные файлы — при открытии.",
-        other: "Изображения загружаются автоматически; файлы больше 5 МБ — при открытии.",
-        choice: null,
-      },
-    ],
+    syncConfigured: true,
+    conflicts: [],
+    activeConflictId: null,
     conflictReview: false,
     syncPaused: false,
     syncQuotaWarn: false,
     toast: null,
     lastFocusSelector: null,
   };
+
+  const INITIAL_CONFLICTS = [
+    {
+      id: "c-plan",
+      noteId: "plan-0111",
+      title: "План релиза 0.1.11",
+      blocks: [
+        {
+          id: "b1",
+          mine: "Захват (+) создаёт новую заметку в папке «Входящие».",
+          other: "Захват (+) добавляет строку в дневную заметку и помечает временем.",
+          choice: "mine",
+        },
+        {
+          id: "b2",
+          mine: "Изображения загружаются автоматически, остальные файлы — при открытии.",
+          other: "Изображения загружаются автоматически; файлы больше 5 МБ — при открытии.",
+          choice: null,
+        },
+      ],
+    },
+    {
+      id: "c-offline",
+      noteId: "offline-checklist",
+      title: "Чек-лист офлайн-режима",
+      blocks: [
+        {
+          id: "c2-b1",
+          mine: "Изображения загружаются автоматически, остальные вложения — по нажатию.",
+          other: "Все вложения загружаются по Wi-Fi, в мобильной сети — по нажатию.",
+          choice: null,
+        },
+      ],
+    },
+  ];
+
+  function cloneConflict(c) {
+    return { ...c, blocks: c.blocks.map((b) => ({ ...b })) };
+  }
+
+  function setConflictCount(n) {
+    const count = Math.max(0, Math.min(2, Number(n) || 0));
+    state.conflicts = INITIAL_CONFLICTS.slice(0, count).map(cloneConflict);
+    if (count === 0) {
+      state.activeConflictId = null;
+      if (state.mode === "conflict") state.mode = "normal";
+      if (state.sheet?.type === "conflicts-list") state.sheet = null;
+    } else if (state.activeConflictId && !state.conflicts.some((c) => c.id === state.activeConflictId)) {
+      state.activeConflictId = state.conflicts[0].id;
+    }
+  }
+
+  function getActiveConflict() {
+    if (state.activeConflictId) {
+      const found = state.conflicts.find((c) => c.id === state.activeConflictId);
+      if (found) return found;
+    }
+    if (state.conflicts.length > 0) {
+      state.activeConflictId = state.conflicts[0].id;
+      return state.conflicts[0];
+    }
+    return cloneConflict(INITIAL_CONFLICTS[0]);
+  }
 
   let toastTimer = null;
   function showToast(text) {
@@ -403,6 +456,34 @@
     state.editingTitle = Boolean(opts.editingTitle);
     state.islandHidden = false;
     state.sheet = opts.sheet || null;
+    state.dialog = null;
+    state.openPanel = null;
+    state.sectionListOpen = false;
+    state.sectionMenu = null;
+    render();
+  }
+
+  function openSyncSettings() {
+    if (state.screen === "sync-settings") {
+      state.sheet = null;
+      state.openPanel = null;
+      render();
+      return;
+    }
+    if (state.screen === "settings") {
+      navigate("sync-settings");
+      return;
+    }
+    if (state.screen !== "first-launch") {
+      state.historyBack.push(snapshotScreen());
+    }
+    state.historyBack.push({ ...snapshotScreen(), screen: "settings" });
+    state.historyForward = [];
+    state.screen = "sync-settings";
+    state.editing = false;
+    state.editingTitle = false;
+    state.islandHidden = false;
+    state.sheet = null;
     state.dialog = null;
     state.openPanel = null;
     state.sectionListOpen = false;
@@ -544,8 +625,9 @@
 
   // ── Sync Icon & Notification Indicator (Header Right, no text pill) ──────
   function syncStatusInfo() {
-    if (state.mode === "conflict") {
-      return { cls: "state-conflict", icon: "triangle-alert", text: "Конфликт · 1", dotLevel: "level-decision" };
+    if (state.conflicts.length > 0 || state.mode === "conflict") {
+      const n = Math.max(1, state.conflicts.length);
+      return { cls: "state-conflict", icon: "triangle-alert", text: `Конфликт · ${n}`, dotLevel: "level-decision" };
     }
     if (state.mode === "save-failed") {
       return { cls: "state-danger", icon: "octagon-alert", text: "Ошибка записи", dotLevel: "level-danger" };
@@ -562,6 +644,15 @@
     return { cls: "", icon: "cloud-check", text: "Синхронизировано", dotLevel: "" };
   }
 
+  function syncStateOneLine() {
+    if (state.conflicts.length > 0 || state.mode === "conflict") return "Конфликт версий · требуется выбор";
+    if (state.mode === "save-failed") return "Ошибка записи · черновик в памяти";
+    if (state.mode === "offline") return "Нет сети — изменения сохранены на устройстве";
+    if (state.mode === "pending") return "Синхронизация…";
+    if (state.syncPaused) return "Синхронизация на паузе";
+    return "Синхронизировано · 2 мин назад";
+  }
+
   function renderHeaderHistory(allowBackOverride = false) {
     const canBack = allowBackOverride || state.historyBack.length > 0;
     const canForward = state.historyForward.length > 0;
@@ -575,11 +666,29 @@
   }
 
   function renderHeaderSyncAndNotif() {
+    if (!state.syncConfigured) {
+      const hasEvents = state.mode !== "empty" || state.conflicts.length > 0;
+      const dotLevel =
+        state.conflicts.length > 0
+          ? "level-decision"
+          : state.mode === "save-failed"
+            ? "level-danger"
+            : state.mode === "offline"
+              ? "level-warning"
+              : "";
+      return `
+        <div class="header-right-cluster">
+          <button type="button" class="touch-btn header-sync-btn" id="btn-header-sync" data-action="open-sync-status" aria-label="Уведомления">
+            ${icon("bell")}
+            ${hasEvents ? `<span class="notif-dot ${dotLevel}" aria-hidden="true"></span>` : ""}
+          </button>
+        </div>`;
+    }
     const info = syncStatusInfo();
-    const hasNotif = state.mode !== "empty";
+    const hasNotif = state.mode !== "empty" || state.conflicts.length > 0;
     return `
       <div class="header-right-cluster">
-        <button type="button" class="touch-btn header-sync-btn ${info.cls}" id="btn-header-sync" data-action="open-sync-details" aria-label="Синхронизация и события: ${esc(info.text)}">
+        <button type="button" class="touch-btn header-sync-btn ${info.cls}" id="btn-header-sync" data-action="open-sync-status" aria-label="Состояние и уведомления: ${esc(info.text)}">
           ${icon(info.icon)}
           ${hasNotif ? `<span class="notif-dot ${info.dotLevel}" aria-hidden="true"></span>` : ""}
         </button>
@@ -617,115 +726,191 @@
       </div>`;
   }
 
-  // ── Reusable Sync Details Content (used in Sync/Notifications sheet) ─────
-  function renderSyncDetailsContent() {
+  // ── Compact Sync Status & Notifications Sheet Content ────────────────────
+  function renderSyncStatusSheetContent() {
     const info = syncStatusInfo();
-    const quotaPct = state.syncQuotaWarn ? 92 : 28;
-    const noticeBlock =
-      state.mode === "conflict"
-        ? `<div class="notice-card level-decision" role="status">
+    const oneLine = syncStateOneLine();
+
+    const events = [];
+    if (state.conflicts.length > 0) {
+      for (const c of state.conflicts) {
+        events.push(`
+          <div class="notice-card level-decision" role="status">
             <div class="notice-top">
               <span class="notice-icon level-decision">${icon("triangle-alert", "icon-sm")}</span>
               <div>
-                <p class="notice-title">Конфликт в «План релиза 0.1.11»</p>
+                <p class="notice-title">Конфликт в «${esc(c.title)}»</p>
                 <p class="notice-desc">Обе версии сохранены. Выберите нужные блоки.</p>
               </div>
             </div>
             <div class="notice-actions">
-              <button type="button" class="touch-btn touch-btn-primary" data-action="go-conflict">Сравнить</button>
+              <button type="button" class="touch-btn touch-btn-primary" data-action="go-conflict" data-conflict-id="${c.id}">Сравнить</button>
             </div>
-          </div>`
-        : state.mode === "save-failed"
-          ? `<div class="notice-card level-danger" role="alert">
-              <div class="notice-top">
-                <span class="notice-icon level-danger">${icon("octagon-alert", "icon-sm")}</span>
-                <div>
-                  <p class="notice-title">Ошибка записи черновика</p>
-                  <p class="notice-desc">Текст сохраняется в памяти, повторите попытку.</p>
-                </div>
-              </div>
-              <div class="notice-actions">
-                <button type="button" class="touch-btn touch-btn-primary" data-action="retry-save">Сохранить снова</button>
-              </div>
-            </div>`
-          : `<div class="notice-card level-info">
-              <div class="notice-top">
-                <span class="notice-icon level-info">${icon("info", "icon-sm")}</span>
-                <div>
-                  <p class="notice-title">Правки с двух устройств объединены</p>
-                  <p class="notice-desc">«Чек-лист офлайн-режима» · Предыдущая версия сохранена в истории.</p>
-                </div>
-              </div>
-            </div>`;
+          </div>`);
+      }
+    }
+    if (state.mode === "save-failed") {
+      events.push(`
+        <div class="notice-card level-danger" role="alert">
+          <div class="notice-top">
+            <span class="notice-icon level-danger">${icon("octagon-alert", "icon-sm")}</span>
+            <div>
+              <p class="notice-title">Ошибка записи черновика</p>
+              <p class="notice-desc">Текст сохраняется в памяти, повторите попытку.</p>
+            </div>
+          </div>
+          <div class="notice-actions">
+            <button type="button" class="touch-btn touch-btn-primary" data-action="retry-save">Сохранить снова</button>
+          </div>
+        </div>`);
+    } else if (state.mode === "offline" && state.syncConfigured) {
+      events.push(`
+        <div class="notice-card level-warning" role="status">
+          <div class="notice-top">
+            <span class="notice-icon level-warning">${icon("cloud-off", "icon-sm")}</span>
+            <div>
+              <p class="notice-title">Нет подключения к сети</p>
+              <p class="notice-desc">Правки сохраняются локально и отправятся автоматически при появлении сети.</p>
+            </div>
+          </div>
+        </div>`);
+    } else if (state.mode === "pending" && state.syncConfigured) {
+      events.push(`
+        <div class="notice-card level-info" role="status">
+          <div class="notice-top">
+            <span class="notice-icon level-info">${icon("cloud-upload", "icon-sm")}</span>
+            <div>
+              <p class="notice-title">Ожидают отправки: 2 заметки</p>
+              <p class="notice-desc">«План релиза 0.1.11» и «17 декабря 2026».</p>
+            </div>
+          </div>
+        </div>`);
+    }
+
+    if (state.mode !== "empty") {
+      events.push(`
+        <div class="notice-card level-info">
+          <div class="notice-top">
+            <span class="notice-icon level-info">${icon("info", "icon-sm")}</span>
+            <div>
+              <p class="notice-title">${state.syncConfigured ? "Правки с двух устройств объединены" : "Резервная копия сохранена"}</p>
+              <p class="notice-desc">${state.syncConfigured ? "«Чек-лист офлайн-режима» · Предыдущая версия сохранена в истории." : "«План релиза 0.1.11» · Локальный снимок в истории версий."}</p>
+            </div>
+          </div>
+        </div>`);
+    }
+
+    const eventsHtml = events.length
+      ? events.join("")
+      : `<div class="card empty-box" style="padding:20px 14px;">
+          ${icon("circle-check", "icon-lg")}
+          <span>Новых уведомлений нет</span>
+        </div>`;
+
+    if (!state.syncConfigured) {
+      return `
+        <section style="display:flex;flex-direction:column;gap:8px;">
+          ${eventsHtml}
+        </section>`;
+    }
 
     return `
-      <section>
-        <p class="section-label">Уведомления</p>
-        ${noticeBlock}
-      </section>
-
-      <div class="card card-pad" style="display:flex;flex-direction:column;gap:12px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div style="display:flex;align-items:center;gap:8px;font-weight:600;">
-            ${icon(info.icon)}<span>${esc(info.text)}</span>
-          </div>
-          <button type="button" class="touch-btn touch-btn-secondary" data-action="sync-refresh">
-            ${icon("refresh-cw", "icon-sm")} Обновить
-          </button>
+      <div class="sync-status-row">
+        <div class="sync-status-main ${info.cls}">
+          ${icon(info.icon)}
+          <span class="sync-status-text">${esc(oneLine)}</span>
         </div>
-        <p class="row-meta" style="white-space:normal;">
-          Сервер Amby · Последняя проверка 2 мин назад. Заметки шифруются на телефоне.
-        </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="chip-btn" data-action="toggle-sync-pause" aria-pressed="${state.syncPaused}">
-            ${icon("pause", "icon-sm")} ${state.syncPaused ? "Возобновить" : "Пауза"}
-          </button>
-          <button type="button" class="chip-btn" data-action="toggle-quota-warn" aria-pressed="${state.syncQuotaWarn}">
-            Лимит места (${quotaPct}%)
-          </button>
-        </div>
+        <button type="button" class="touch-btn touch-btn-secondary" id="btn-sync-more" data-action="go-sync-settings">
+          Подробнее
+        </button>
       </div>
 
-      <div class="card card-pad" style="display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;justify-content:space-between;font-size:14px;">
-          <span>Место на сервере</span>
-          <strong>${state.syncQuotaWarn ? "920 МБ из 1 ГБ" : "280 МБ из 1 ГБ"}</strong>
-        </div>
-        <div class="progress-track"><div class="progress-fill" style="width:${quotaPct}%;${state.syncQuotaWarn ? "background:var(--color-warning);" : ""}"></div></div>
-        ${
-          state.syncQuotaWarn
-            ? `<p class="row-meta" style="color:var(--color-warning-fg);white-space:normal;">Место почти закончилось. Локальные правки сохраняются на телефоне.</p>`
-            : ""
-        }
-      </div>
+      <section style="display:flex;flex-direction:column;gap:8px;">
+        <p class="section-label">Уведомления и события</p>
+        ${eventsHtml}
+      </section>`;
+  }
 
-      <section>
-        <p class="section-label">Вложения на телефоне</p>
-        <div class="card card-pad">
-          <div class="row-title">Изображения — автоматически</div>
-          <p class="row-meta" style="white-space:normal;margin-top:4px;">
-            Остальные файлы (PDF, архивы) загружаются при открытии.
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <p class="section-label">Устройства</p>
-        <div class="card">
-          <div class="list-row" style="cursor:default;">
-            ${icon("smartphone")}
-            <span class="row-main"><span class="row-title">Pixel 9 · Этот телефон</span><span class="row-meta">Активно сейчас</span></span>
+  // ── Settings → Sync Screen ───────────────────────────────────────────────
+  function renderSyncSettings() {
+    const info = syncStatusInfo();
+    const quotaPct = state.syncQuotaWarn ? 92 : 28;
+    return {
+      header: `
+        <header class="app-header">
+          ${renderHeaderHistory(true)}
+          <div class="header-title-wrap">
+            <h2 class="header-title">Синхронизация</h2>
+            <span class="row-meta">Настройки</span>
           </div>
-          <div class="list-row" style="cursor:default;">
-            ${icon("laptop")}
-            <span class="row-main"><span class="row-title">MacBook Pro</span><span class="row-meta">Синхронизировано 18 мин назад</span></span>
+          ${renderHeaderSyncAndNotif()}
+        </header>`,
+      body: `
+        <div class="screen-body">
+          <div class="card card-pad" style="display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;font-weight:600;">
+                ${icon(info.icon)}<span>${esc(info.text)}</span>
+              </div>
+              <button type="button" class="touch-btn touch-btn-secondary" data-action="sync-refresh">
+                ${icon("refresh-cw", "icon-sm")} Обновить
+              </button>
+            </div>
+            <p class="row-meta" style="white-space:normal;">
+              Сервер Amby · Последняя проверка 2 мин назад. Заметки шифруются на телефоне.
+            </p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="chip-btn" data-action="toggle-sync-pause" aria-pressed="${state.syncPaused}">
+                ${icon("pause", "icon-sm")} ${state.syncPaused ? "Возобновить" : "Пауза"}
+              </button>
+              <button type="button" class="chip-btn" data-action="toggle-quota-warn" aria-pressed="${state.syncQuotaWarn}">
+                Лимит места (${quotaPct}%)
+              </button>
+            </div>
           </div>
-        </div>
-      </section>
 
-      <button type="button" class="touch-btn touch-btn-danger" style="width:100%;min-height:48px;" data-action="ask-disconnect">
-        ${icon("log-out", "icon-sm")} Отключить этот телефон
-      </button>`;
+          <div class="card card-pad" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;font-size:14px;">
+              <span>Место на сервере</span>
+              <strong>${state.syncQuotaWarn ? "920 МБ из 1 ГБ" : "280 МБ из 1 ГБ"}</strong>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${quotaPct}%;${state.syncQuotaWarn ? "background:var(--color-warning);" : ""}"></div></div>
+            ${
+              state.syncQuotaWarn
+                ? `<p class="row-meta" style="color:var(--color-warning-fg);white-space:normal;">Место почти закончилось. Локальные правки сохраняются на телефоне.</p>`
+                : ""
+            }
+          </div>
+
+          <section>
+            <p class="section-label">Вложения на телефоне</p>
+            <div class="card card-pad">
+              <div class="row-title">Изображения — автоматически</div>
+              <p class="row-meta" style="white-space:normal;margin-top:4px;">
+                Остальные файлы (PDF, архивы) загружаются при открытии.
+              </p>
+            </div>
+          </section>
+
+          <section>
+            <p class="section-label">Устройства</p>
+            <div class="card">
+              <div class="list-row" style="cursor:default;">
+                ${icon("smartphone")}
+                <span class="row-main"><span class="row-title">Pixel 9 · Этот телефон</span><span class="row-meta">Активно сейчас</span></span>
+              </div>
+              <div class="list-row" style="cursor:default;">
+                ${icon("laptop")}
+                <span class="row-main"><span class="row-title">MacBook Pro</span><span class="row-meta">Синхронизировано 18 мин назад</span></span>
+              </div>
+            </div>
+          </section>
+
+          <button type="button" class="touch-btn touch-btn-danger" style="width:100%;min-height:48px;" data-action="ask-disconnect">
+            ${icon("log-out", "icon-sm")} Отключить этот телефон
+          </button>
+        </div>`,
+    };
   }
 
   // ── Screen Renderers ──────────────────────────────────────────────────────
@@ -906,33 +1091,20 @@
     const fullPath = state.folderPath.join(" / ");
 
     const noticeHtml =
-      state.mode === "conflict"
-        ? `<div class="notice-card level-decision" role="status">
+      state.mode === "pending" && state.syncConfigured
+        ? `<div class="notice-card level-info" role="status">
             <div class="notice-top">
-              <span class="notice-icon level-decision">${icon("triangle-alert", "icon-sm")}</span>
+              <span class="notice-icon level-info">${icon("cloud-upload", "icon-sm")}</span>
               <div>
-                <p class="notice-title">Заметка «План релиза 0.1.11» изменена на двух устройствах</p>
-                <p class="notice-desc">Обе версии сохранены. Выберите нужные блоки.</p>
+                <p class="notice-title">Ожидают отправки: 2 заметки</p>
+                <p class="notice-desc">Все изменения сохранены на телефоне.</p>
               </div>
             </div>
             <div class="notice-actions">
-              <button type="button" class="touch-btn touch-btn-primary" data-action="go-conflict">Сравнить</button>
+              <button type="button" class="touch-btn touch-btn-secondary" data-action="go-sync-settings">Детали синхронизации</button>
             </div>
           </div>`
-        : state.mode === "pending"
-          ? `<div class="notice-card level-info" role="status">
-              <div class="notice-top">
-                <span class="notice-icon level-info">${icon("cloud-upload", "icon-sm")}</span>
-                <div>
-                  <p class="notice-title">Ожидают отправки: 2 заметки</p>
-                  <p class="notice-desc">Все изменения сохранены на телефоне.</p>
-                </div>
-              </div>
-              <div class="notice-actions">
-                <button type="button" class="touch-btn touch-btn-secondary" data-action="open-sync-details">Детали синхронизации</button>
-              </div>
-            </div>`
-          : "";
+        : "";
 
     return {
       header: `
@@ -976,22 +1148,6 @@
             </div>
             <div class="notice-actions">
               <button type="button" class="touch-btn touch-btn-primary" data-action="retry-save">Сохранить снова</button>
-            </div>
-          </div>`
-        : "";
-
-    const conflictCard =
-      state.mode === "conflict"
-        ? `<div class="notice-card level-decision" role="status">
-            <div class="notice-top">
-              <span class="notice-icon level-decision">${icon("triangle-alert", "icon-sm")}</span>
-              <div>
-                <p class="notice-title">Заметка «${esc(note.title)}» изменена на двух устройствах</p>
-                <p class="notice-desc">Обе версии сохранены. Выберите нужные блоки.</p>
-              </div>
-            </div>
-            <div class="notice-actions">
-              <button type="button" class="touch-btn touch-btn-primary" data-action="go-conflict">Сравнить</button>
             </div>
           </div>`
         : "";
@@ -1098,7 +1254,7 @@
       header: `
         <header class="app-header">
           ${renderHeaderHistory()}
-          <button type="button" class="header-title-wrap" style="background:none;border:none;text-align:left;cursor:pointer;min-height:44px;justify-content:center;" data-action="toggle-island" aria-label="Показать или скрыть нижнюю панель навигации">
+          <button type="button" class="header-title-wrap" style="background:none;border:none;text-align:left;cursor:pointer;min-height:44px;justify-content:center;" data-action="toggle-island" aria-label="Показать или скрыть островки навигации">
             <h2 class="header-title">${esc(note.title || "Без названия")}</h2>
             <span class="row-meta">${esc(note.folder)}</span>
           </button>
@@ -1107,7 +1263,6 @@
       body: `
         <div class="screen-body ${state.editing ? "no-island-pad" : ""}" id="note-scroll">
           ${saveFailedCard}
-          ${conflictCard}
           ${readingBanner}
           <article class="note-surface">
             ${titleHtml}
@@ -1205,13 +1360,15 @@
   }
 
   function renderConflict() {
-    const resolvedCount = state.conflictBlocks.filter((b) => b.choice !== null).length;
-    const allResolved = resolvedCount === state.conflictBlocks.length;
+    const conflict = getActiveConflict();
+    const blocks = conflict.blocks;
+    const resolvedCount = blocks.filter((b) => b.choice !== null).length;
+    const allResolved = resolvedCount === blocks.length;
 
     const bodyHtml = state.conflictReview
       ? `<div class="card card-pad" style="display:flex;flex-direction:column;gap:12px;">
           <p class="section-label" style="margin:0;">Итоговый текст заметки</p>
-          ${state.conflictBlocks
+          ${blocks
             .map((b) => {
               const txt =
                 b.choice === "mine"
@@ -1230,12 +1387,12 @@
           <div class="notice-top">
             <span class="notice-icon level-decision">${icon("triangle-alert", "icon-sm")}</span>
             <div>
-              <p class="notice-title">План релиза 0.1.11 · Конфликт версий</p>
-              <p class="notice-desc">Выбрано ${resolvedCount} из ${state.conflictBlocks.length}. «Назад» оставит конфликт нерешённым.</p>
+              <p class="notice-title">${esc(conflict.title)} · Конфликт версий</p>
+              <p class="notice-desc">Выбрано ${resolvedCount} из ${blocks.length}. «Назад» оставит конфликт нерешённым.</p>
             </div>
           </div>
         </div>
-        ${state.conflictBlocks
+        ${blocks
           .map(
             (b, i) => `
           <div class="conflict-block">
@@ -1257,7 +1414,7 @@
           )
           .join("")}
         <button type="button" class="touch-btn touch-btn-primary" style="width:100%;min-height:48px;${!allResolved ? "opacity:0.55;" : ""}" data-action="review-conflict" ${!allResolved ? "disabled" : ""}>
-          Проверить итог (${resolvedCount}/${state.conflictBlocks.length})
+          Проверить итог (${resolvedCount}/${blocks.length})
         </button>`;
 
     return {
@@ -1313,7 +1470,7 @@
               </div>
             </div>
             <div class="card">
-              <button type="button" class="list-row" data-action="open-sync-details">
+              <button type="button" class="list-row" data-action="go-sync-settings">
                 ${icon("cloud-check")}
                 <span class="row-main"><span class="row-title">Синхронизация и устройства</span><span class="row-meta">${esc(syncStatusInfo().text)}</span></span>
                 ${icon("chevron-right", "icon-sm")}
@@ -1568,6 +1725,35 @@
       </div>`;
   }
 
+  function renderPanelTopSearch(sectionId) {
+    if (!sectionId) return "";
+    if (sectionId === "files") {
+      const filterBtn = `
+        <button type="button" class="panel-search-btn ${isTreeFilterActive() ? "is-active" : ""}" data-action="open-tree-filter-sheet" aria-label="Сортировка, фильтр и вид дерева" title="Сортировка, фильтр и вид дерева">
+          ${icon("sliders-horizontal", "icon-sm")}
+        </button>`;
+      return renderPanelSearchRow("files", "Поиск файлов", filterBtn);
+    }
+    if (sectionId === "tags") {
+      const sortBtn = `
+        <button type="button" class="panel-search-btn ${state.tagsSort === "name" ? "is-active" : ""}" data-action="open-tags-sort-sheet" aria-label="Порядок тегов" title="Порядок тегов">
+          ${icon("arrow-up-down", "icon-sm")}
+        </button>`;
+      return renderPanelSearchRow("tags", "Поиск тегов", sortBtn);
+    }
+    const placeholders = {
+      favorites: "Поиск в избранном",
+      databases: "Поиск баз данных",
+      archive: "Найти заметку в архиве…",
+      graph: "Поиск в графе",
+      properties: "Поиск свойств",
+      links: "Поиск ссылок",
+      attachments: "Поиск вложений",
+      history: "Дата или событие…",
+    };
+    return renderPanelSearchRow(sectionId, placeholders[sectionId] || "Поиск…");
+  }
+
   function renderPanelSectionContent(sectionId) {
     const note = NOTES[state.currentNoteId] || NOTES["plan-0111"];
     const q = (state.sectionSearch[sectionId] || "").trim().toLowerCase();
@@ -1581,19 +1767,8 @@
     }
 
     if (sectionId === "files") {
-      const vaultHeader = `
-        <button type="button" class="panel-vault-header" data-action="open-vault-sheet" aria-label="Выбрать хранилище: Amby">
-          <span class="panel-vault-title">Amby ${icon("chevron-down", "icon-sm")}</span>
-          <span class="panel-vault-meta">${esc(vaultCountsText())}</span>
-        </button>`;
-      const filterBtn = `
-        <button type="button" class="panel-search-btn ${isTreeFilterActive() ? "is-active" : ""}" data-action="open-tree-filter-sheet" aria-label="Сортировка, фильтр и вид дерева" title="Сортировка, фильтр и вид дерева">
-          ${icon("sliders-horizontal", "icon-sm")}
-        </button>`;
-      const searchRow = renderPanelSearchRow("files", "Поиск файлов", filterBtn);
-
       if (state.mode === "empty") {
-        return `${vaultHeader}${searchRow}
+        return `
           <div class="empty-box">
             ${icon("folder", "icon-lg")}
             <strong style="color:var(--color-fg);">Хранилище пусто</strong>
@@ -1602,25 +1777,18 @@
       }
 
       const filteredTree = filterTreeNodes(FILE_TREE, q);
-      const treeHtml = filteredTree.length
+      return filteredTree.length
         ? `<div class="tree-list" role="tree" aria-label="Файлы хранилища">
             ${renderFileTreeNodes(filteredTree, 0)}
           </div>`
         : `<div class="empty-box">${icon("search", "icon-lg")}<span>Ничего не найдено</span></div>`;
-
-      return `${vaultHeader}${searchRow}${treeHtml}`;
     }
 
     if (sectionId === "tags") {
-      const sortBtn = `
-        <button type="button" class="panel-search-btn ${state.tagsSort === "name" ? "is-active" : ""}" data-action="open-tags-sort-sheet" aria-label="Порядок тегов" title="Порядок тегов">
-          ${icon("arrow-up-down", "icon-sm")}
-        </button>`;
-      const searchRow = renderPanelSearchRow("tags", "Поиск тегов", sortBtn);
       const list = TAGS_DATA.filter((t) => !q || t.name.toLowerCase().includes(q)).sort((a, b) =>
         state.tagsSort === "name" ? a.name.localeCompare(b.name, "ru") : b.count - a.count,
       );
-      const body = list.length
+      return list.length
         ? `<div class="card">
             ${list
               .map(
@@ -1633,15 +1801,13 @@
               .join("")}
           </div>`
         : `<div class="empty-box">${icon("hash", "icon-lg")}<span>Теги не найдены</span></div>`;
-      return `${searchRow}${body}`;
     }
 
     if (sectionId === "favorites") {
-      const searchRow = renderPanelSearchRow("favorites", "Поиск в избранном");
       const favs = Object.values(NOTES).filter(
         (n) => n.favorite && (!q || n.title.toLowerCase().includes(q) || n.folder.toLowerCase().includes(q)),
       );
-      const body = favs.length
+      return favs.length
         ? `<div class="card">
             ${favs
               .map(
@@ -1653,15 +1819,13 @@
               .join("")}
           </div>`
         : `<div class="empty-box">${icon("star", "icon-lg")}<span>Ничего не найдено</span></div>`;
-      return `${searchRow}${body}`;
     }
 
     if (sectionId === "databases") {
-      const searchRow = renderPanelSearchRow("databases", "Поиск баз данных");
       const dbs = DATABASES_LIST.filter(
         (d) => !q || d.title.toLowerCase().includes(q) || d.folder.toLowerCase().includes(q),
       );
-      const body = dbs.length
+      return dbs.length
         ? `<div class="card">
             ${dbs
               .map(
@@ -1674,15 +1838,13 @@
               .join("")}
           </div>`
         : `<div class="empty-box">${icon("table-2", "icon-lg")}<span>Базы данных не найдены</span></div>`;
-      return `${searchRow}${body}`;
     }
 
     if (sectionId === "archive") {
-      const searchRow = renderPanelSearchRow("archive", "Найти заметку в архиве…");
       const items = ARCHIVE_NOTES.filter(
         (a) => !q || a.title.toLowerCase().includes(q) || a.archivedAt.toLowerCase().includes(q),
       );
-      const body = items.length
+      return items.length
         ? `<div class="card">
             ${items
               .map(
@@ -1694,12 +1856,10 @@
               .join("")}
           </div>`
         : `<div class="empty-box">${icon("archive", "icon-lg")}<span>В архиве ничего не найдено</span></div>`;
-      return `${searchRow}${body}`;
     }
 
     if (sectionId === "graph") {
-      const searchRow = renderPanelSearchRow("graph", "Поиск в графе");
-      return `${searchRow}
+      return `
         ${renderGraphSvg(false, q)}
         <button type="button" class="touch-btn touch-btn-primary" style="width:100%;min-height:46px;" data-action="open-graph">
           ${icon("share-2", "icon-sm")} Открыть граф
@@ -1707,7 +1867,6 @@
     }
 
     if (sectionId === "properties") {
-      const searchRow = renderPanelSearchRow("properties", "Поиск свойств");
       const props = [
         {
           key: "Статус",
@@ -1743,16 +1902,14 @@
         },
       ].filter((p) => !q || p.key.toLowerCase().includes(q) || p.val.toLowerCase().includes(q));
 
-      const body = props.length
+      return props.length
         ? `<div class="card card-pad" style="display:flex;flex-direction:column;gap:10px;">
             ${props.map((p) => p.html).join("")}
           </div>`
         : `<div class="empty-box">${icon("sliders-horizontal", "icon-lg")}<span>Свойства не найдены</span></div>`;
-      return `${searchRow}${body}`;
     }
 
     if (sectionId === "links") {
-      const searchRow = renderPanelSearchRow("links", "Поиск ссылок");
       const outgoing = [
         { id: "offline-checklist", title: "Чек-лист офлайн-режима", meta: "Проекты / Android" },
         { id: "daily-16", title: "17 декабря 2026", meta: "Дневник" },
@@ -1782,14 +1939,13 @@
               .join("")}
           </div>`
         : `<div class="empty-box">${icon("link-2", "icon-lg")}<span>Ссылки не найдены</span></div>`;
-      return `${searchRow}${toggle}${body}`;
+      return `${toggle}${body}`;
     }
 
     if (sectionId === "attachments") {
-      const searchRow = renderPanelSearchRow("attachments", "Поиск вложений");
       const rawAtts = note.attachments && note.attachments.length ? note.attachments : NOTES["plan-0111"].attachments;
       const atts = rawAtts.filter((a) => !q || a.name.toLowerCase().includes(q));
-      const body = atts.length
+      return atts.length
         ? `<div style="display:flex;flex-direction:column;gap:8px;">
             ${atts
               .map((a) => {
@@ -1828,15 +1984,13 @@
               .join("")}
           </div>`
         : `<div class="empty-box">${icon("paperclip", "icon-lg")}<span>Вложения не найдены</span></div>`;
-      return `${searchRow}${body}`;
     }
 
     // history
-    const searchRow = renderPanelSearchRow("history", "Дата или событие…");
     const versions = NOTE_HISTORY.filter(
       (v) => !q || v.time.toLowerCase().includes(q) || v.event.toLowerCase().includes(q),
     );
-    const body = versions.length
+    return versions.length
       ? `<div class="card">
           ${versions
             .map(
@@ -1852,7 +2006,6 @@
             .join("")}
         </div>`
       : `<div class="empty-box">${icon("clock-arrow-left", "icon-lg")}<span>Версии не найдены</span></div>`;
-    return `${searchRow}${body}`;
   }
 
   function renderSidePanel() {
@@ -1915,13 +2068,26 @@
           })()
         : "";
 
+    const topSearchHtml = renderPanelTopSearch(activeId);
+    const vaultPinnedHtml =
+      activeId === "files"
+        ? `<div class="panel-vault-pinned">
+            <button type="button" class="panel-vault-header" data-action="open-vault-sheet" aria-label="Выбрать хранилище: Amby">
+              <span class="panel-vault-title">Amby ${icon("chevron-down", "icon-sm")}</span>
+              <span class="panel-vault-meta">${esc(vaultCountsText())}</span>
+            </button>
+          </div>`
+        : "";
+
     return `
       <div class="panel-backdrop side-${side}" data-action="panel-backdrop-close" role="dialog" aria-modal="true" aria-label="${side === "left" ? "Левая боковая панель" : "Правая боковая панель"}">
         <aside class="side-panel side-${side}" data-stop="true">
+          ${topSearchHtml ? `<div class="panel-top-search">${topSearchHtml}</div>` : ""}
           <div class="side-panel-body">
             ${renderPanelSectionContent(activeId)}
           </div>
           <div class="panel-bottom">
+            ${vaultPinnedHtml}
             <div class="panel-switcher-wrap">
               ${sectionListPopover}
               ${movePopover}
@@ -2048,7 +2214,7 @@
           <button type="button" class="sheet-footer-icon-btn" data-action="go-settings" aria-label="Настройки" title="Настройки">
             ${icon("settings")}
           </button>
-          <button type="button" class="sheet-footer-icon-btn" data-action="open-sync-details" aria-label="Синхронизация: ${esc(info.text)}" title="Синхронизация">
+          <button type="button" class="sheet-footer-icon-btn" data-action="go-sync-settings" aria-label="Синхронизация (настройки): ${esc(info.text)}" title="Синхронизация">
             ${icon(info.icon)}
             ${hasNotif ? `<span class="notif-dot ${info.dotLevel}" aria-hidden="true"></span>` : ""}
           </button>
@@ -2056,9 +2222,35 @@
             ${icon("circle-help")}
           </button>
         </div>`;
-    } else if (s.type === "sync-details") {
-      title = "Синхронизация и события";
-      body = renderSyncDetailsContent();
+    } else if (s.type === "sync-status") {
+      title = state.syncConfigured ? "Состояние и уведомления" : "Уведомления";
+      body = renderSyncStatusSheetContent();
+    } else if (s.type === "conflicts-list") {
+      title =
+        state.conflicts.length === 1
+          ? "Конфликт версий"
+          : `Конфликты версий (${state.conflicts.length})`;
+      body = state.conflicts.length
+        ? `<div class="card">
+            ${state.conflicts
+              .map(
+                (c) => `<div class="conflict-sheet-row">
+                  <div class="conflict-sheet-info">
+                    <span class="row-title">${esc(c.title)}</span>
+                    <span class="row-meta">Изменена на двух устройствах</span>
+                    <span class="conflict-sheet-hint">Обе версии сохранены</span>
+                  </div>
+                  <button type="button" class="touch-btn touch-btn-primary" data-action="go-conflict" data-conflict-id="${c.id}">
+                    Сравнить
+                  </button>
+                </div>`,
+              )
+              .join("")}
+          </div>`
+        : `<div class="card empty-box" style="padding:20px 14px;">
+            ${icon("circle-check", "icon-lg")}
+            <span>Конфликтов нет</span>
+          </div>`;
     } else if (s.type === "item-actions") {
       title = s.title || "Действия";
       body = `<div class="card">
@@ -2205,7 +2397,7 @@
     if (hideIsland) return "";
     const isNote = state.screen === "note";
     const iconsOnly = isNote && state.width <= 360;
-    const hiddenCls = isNote && state.islandHidden ? "island-hidden" : "";
+    const hiddenCls = state.islandHidden ? "island-hidden" : "";
     const islandCls = [
       "floating-island",
       isNote ? "island-note" : "",
@@ -2224,8 +2416,29 @@
           </button>`
       : "";
 
+    const conflictIslandHtml =
+      state.conflicts.length > 0
+        ? (() => {
+            const label =
+              state.conflicts.length === 1
+                ? `Конфликт: «${esc(state.conflicts[0].title)}»`
+                : pluralRu(state.conflicts.length, "конфликт", "конфликта", "конфликтов");
+            return `
+              <div class="conflict-island" id="conflict-island" role="status" aria-label="${label}">
+                <div class="conflict-island-main">
+                  <span class="conflict-island-icon">${icon("triangle-alert", "icon-sm")}</span>
+                  <span class="conflict-island-text">${label}</span>
+                </div>
+                <button type="button" class="conflict-island-btn" id="btn-conflict-expand" data-action="open-conflicts-sheet">
+                  Развернуть
+                </button>
+              </div>`;
+          })()
+        : "";
+
     return `
       <div class="island-wrap ${hiddenCls}" id="island-wrap">
+        ${conflictIslandHtml}
         <nav class="${islandCls}" aria-label="Нижняя навигация">
           ${undoRedoHtml}
           <button type="button" class="island-btn" id="btn-island-search" data-action="go-search" aria-current="${state.screen === "search" ? "page" : "false"}" aria-label="Поиск" title="Поиск">
@@ -2234,34 +2447,37 @@
           <button type="button" class="island-btn island-btn-create" id="btn-island-create" data-action="open-create-menu" aria-label="Создать" title="Создать">
             ${icon("plus")}
           </button>
-          <button type="button" class="island-btn" id="btn-island-menu" data-action="open-app-menu" aria-current="${state.screen === "settings" ? "page" : "false"}" aria-label="Меню" title="Меню">
+          <button type="button" class="island-btn" id="btn-island-menu" data-action="open-app-menu" aria-current="${state.screen === "settings" || state.screen === "sync-settings" ? "page" : "false"}" aria-label="Меню" title="Меню">
             ${icon("settings-2", "icon-sm")}${iconsOnly ? "" : "<span>Меню</span>"}
           </button>
         </nav>
       </div>`;
   }
 
-  // ── Note Scroll Auto-Hide Binding ─────────────────────────────────────────
-  function bindNoteScroll() {
-    const scroller = document.getElementById("note-scroll");
+  // ── Screen Scroll Auto-Hide Binding (Top & Bottom Islands) ────────────────
+  function bindScreenScroll() {
+    const scroller = document.querySelector("#phone .screen-body");
     if (!scroller) return;
     let lastTop = scroller.scrollTop;
     scroller.addEventListener(
       "scroll",
       () => {
-        if (state.editing) return;
+        if (state.editing || state.screen === "first-launch") return;
         const cur = scroller.scrollTop;
-        const wrap = document.getElementById("island-wrap");
-        if (!wrap) return;
+        const headerWrap = document.getElementById("header-island-wrap");
+        const bottomWrap = document.getElementById("island-wrap");
+        if (!headerWrap && !bottomWrap) return;
         if (cur > lastTop + 8 && cur > 24) {
           if (!state.islandHidden) {
             state.islandHidden = true;
-            wrap.classList.add("island-hidden");
+            if (headerWrap) headerWrap.classList.add("island-hidden");
+            if (bottomWrap) bottomWrap.classList.add("island-hidden");
           }
         } else if (cur < lastTop - 8 || cur <= 16) {
           if (state.islandHidden) {
             state.islandHidden = false;
-            wrap.classList.remove("island-hidden");
+            if (headerWrap) headerWrap.classList.remove("island-hidden");
+            if (bottomWrap) bottomWrap.classList.remove("island-hidden");
           }
         }
         lastTop = cur;
@@ -2285,6 +2501,12 @@
     document.querySelectorAll("#state-switcher button").forEach((btn) => {
       btn.setAttribute("aria-pressed", String(btn.dataset.mode === state.mode));
     });
+    document.querySelectorAll("#conflict-switcher button").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(Number(btn.dataset.conflicts) === state.conflicts.length));
+    });
+    document.querySelectorAll("#sync-setup-switcher button").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String((btn.dataset.syncSetup === "on") === state.syncConfigured));
+    });
 
     const leftToggle = document.getElementById("btn-toggle-left-panel");
     const rightToggle = document.getElementById("btn-toggle-right-panel");
@@ -2294,8 +2516,8 @@
     // Update frame index
     const nav = document.getElementById("frame-nav");
     const activeFrameId =
-      state.sheet?.type === "sync-details"
-        ? "sync-sheet"
+      state.sheet?.type === "sync-status"
+        ? "sync-status"
         : state.openPanel === "left"
           ? "panel-left"
           : state.openPanel === "right"
@@ -2316,6 +2538,7 @@
       case "search": screenParts = renderSearch(); break;
       case "conflict": screenParts = renderConflict(); break;
       case "settings": screenParts = renderSettings(); break;
+      case "sync-settings": screenParts = renderSyncSettings(); break;
       case "database": screenParts = renderDatabase(); break;
       case "graph": screenParts = renderGraphScreen(); break;
       case "desktop-only": screenParts = renderDesktopOnly(); break;
@@ -2331,6 +2554,7 @@
       ? `<div class="toast-inline" role="status">${icon("circle-check", "icon-sm")}<span>${esc(state.toast)}</span></div>`
       : "";
 
+    const headerHiddenCls = !state.editing && state.islandHidden ? "island-hidden" : "";
     const phone = document.getElementById("phone");
     phone.innerHTML = `
       <div class="status-bar" aria-hidden="true">
@@ -2338,8 +2562,12 @@
         <span>${state.mode === "offline" ? "Авиарежим" : "5G · 84%"}</span>
       </div>
       ${offlineStrip}
-      ${screenParts.header}
-      ${screenParts.body}
+      <div class="screen-viewport">
+        <div class="header-island-wrap ${headerHiddenCls}" id="header-island-wrap">
+          ${screenParts.header}
+        </div>
+        ${screenParts.body}
+      </div>
       ${renderFloatingIsland(screenParts.hideIsland)}
       <div class="android-nav-bar" aria-hidden="true"><div class="android-pill"></div></div>
       ${renderSidePanel()}
@@ -2348,7 +2576,12 @@
       ${toastHtml}
     `;
 
-    bindNoteScroll();
+    if (state.conflicts.length > 0 && !screenParts.hideIsland) {
+      const sb = phone.querySelector(".screen-body");
+      if (sb) sb.classList.add("has-conflict-island");
+    }
+
+    bindScreenScroll();
 
     // Focus title or editor when editing
     if (state.editing && state.editingTitle) {
@@ -2472,9 +2705,13 @@
     const jump = e.target.closest("[data-jump]");
     if (jump) {
       const id = jump.dataset.jump;
-      if (id === "sync-sheet") {
+      if (id === "sync-status") {
         if (state.screen === "first-launch") state.screen = state.startScreen === "last-note" ? "note" : "files";
-        openSheet({ type: "sync-details" }, "#btn-header-sync");
+        openSheet({ type: "sync-status" }, "#btn-header-sync");
+        return;
+      }
+      if (id === "sync-settings") {
+        openSyncSettings();
         return;
       }
       if (id === "panel-left") {
@@ -2494,13 +2731,41 @@
         navigate("first-launch", { resetStack: true });
         return;
       }
+      if (id === "conflict") {
+        if (state.conflicts.length === 0) setConflictCount(1);
+        state.activeConflictId = state.conflicts[0].id;
+        state.conflictReview = false;
+        navigate("conflict");
+        return;
+      }
       navigate(id);
       return;
     }
 
     const modeBtn = e.target.closest("#state-switcher [data-mode]");
     if (modeBtn) {
-      state.mode = modeBtn.dataset.mode;
+      const nextMode = modeBtn.dataset.mode;
+      const prevMode = state.mode;
+      state.mode = nextMode;
+      if (nextMode === "conflict" && state.conflicts.length === 0) {
+        setConflictCount(1);
+      } else if (prevMode === "conflict" && nextMode !== "conflict") {
+        setConflictCount(0);
+      }
+      render();
+      return;
+    }
+
+    const conflictBtn = e.target.closest("#conflict-switcher [data-conflicts]");
+    if (conflictBtn) {
+      setConflictCount(Number(conflictBtn.dataset.conflicts));
+      render();
+      return;
+    }
+
+    const syncSetupBtn = e.target.closest("#sync-setup-switcher [data-sync-setup]");
+    if (syncSetupBtn) {
+      state.syncConfigured = syncSetupBtn.dataset.syncSetup === "on";
       render();
       return;
     }
@@ -2545,9 +2810,11 @@
       case "panel-backdrop-close": closePanel(); break;
       case "go-search": navigate("search"); break;
       case "go-settings": state.sheet = null; navigate("settings"); break;
+      case "go-sync-settings": openSyncSettings(); break;
       case "open-create-menu": openSheet({ type: "create-menu" }, "#btn-island-create"); break;
       case "open-app-menu": openSheet({ type: "app-menu" }, "#btn-island-menu"); break;
-      case "open-sync-details": openSheet({ type: "sync-details" }, "#btn-header-sync"); break;
+      case "open-sync-status": openSheet({ type: "sync-status" }, "#btn-header-sync"); break;
+      case "open-conflicts-sheet": openSheet({ type: "conflicts-list" }, "#btn-conflict-expand"); break;
       case "create-new-note": {
         state.newNoteCounter += 1;
         const noteId = `new-note-${state.newNoteCounter}`;
@@ -2611,7 +2878,18 @@
       case "open-database": navigate("database"); break;
       case "open-graph": navigate("graph"); break;
       case "open-desktop-only": state.copiedLink = false; navigate("desktop-only"); break;
-      case "go-conflict": state.conflictReview = false; navigate("conflict"); break;
+      case "go-conflict": {
+        const cid = actEl.dataset.conflictId;
+        if (cid) {
+          state.activeConflictId = cid;
+        } else {
+          if (state.conflicts.length === 0) setConflictCount(1);
+          state.activeConflictId = state.conflicts[0].id;
+        }
+        state.conflictReview = false;
+        navigate("conflict");
+        break;
+      }
       case "toggle-full-path": state.showFullPath = !state.showFullPath; render(); break;
       case "toggle-island": state.islandHidden = !state.islandHidden; render(); break;
       case "note-undo": showToast("Изменение отменено"); break;
@@ -2806,18 +3084,25 @@
       case "db-view": state.dbView = actEl.dataset.view; render(); break;
       case "copy-desktop-link": state.copiedLink = true; render(); break;
       case "pick-conflict": {
-        const blk = state.conflictBlocks.find((b) => b.id === actEl.dataset.block);
+        const active = getActiveConflict();
+        const blk = active.blocks.find((b) => b.id === actEl.dataset.block);
         if (blk) blk.choice = actEl.dataset.choice;
         render();
         break;
       }
       case "review-conflict": state.conflictReview = true; render(); break;
-      case "finish-conflict":
-        state.mode = "normal";
+      case "finish-conflict": {
+        const active = getActiveConflict();
+        state.conflicts = state.conflicts.filter((c) => c.id !== active.id);
+        state.activeConflictId = null;
         state.conflictReview = false;
-        navigate("note", { noteId: "plan-0111", resetStack: true });
+        if (state.conflicts.length === 0 && state.mode === "conflict") {
+          state.mode = "normal";
+        }
+        navigate("note", { noteId: active.noteId || "plan-0111", resetStack: true });
         showToast("Конфликт решён · предыдущая версия в истории");
         break;
+      }
       case "sync-refresh": showToast(state.mode === "offline" ? "Нет сети — отправка отложена" : "Синхронизация выполнена"); break;
       case "toggle-sync-pause": state.syncPaused = !state.syncPaused; render(); break;
       case "toggle-quota-warn": state.syncQuotaWarn = !state.syncQuotaWarn; render(); break;
