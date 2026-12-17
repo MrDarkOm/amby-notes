@@ -46,8 +46,6 @@ rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
 ulid = "3"
 walkdir = "2"
 notify = "8"
-# keyring 3 has no default backend; without these features it silently uses mock storage.
-keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
 specta = { version = "=2.0.0-rc.28", features = ["derive", "serde_json"] }
 specta-typescript = "0.0.15"
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
@@ -68,8 +66,13 @@ unicode-normalization = "0.1"
 tauri-plugin-single-instance = "2"
 rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
 
-# Android has no keyring v3 backend (it would silently use mock storage): the sync secrets live in
-# an Android Keystore-encrypted SharedPreferences file instead (sync/secrets_android.rs).
+# keyring 3 has no default backend; without these features it silently uses mock storage. It is
+# desktop-only: Android has no keyring v3 backend, so it must not even compile there.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
+
+# The sync secrets and the AI keys live in Android Keystore-encrypted SharedPreferences files
+# instead (sync/secrets_android.rs, credentials.rs).
 [target.'cfg(target_os = "android")'.dependencies]
 android-native-keyring-store = "2.0.0"
 keyring-core = "1"

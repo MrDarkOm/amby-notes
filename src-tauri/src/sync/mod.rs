@@ -24,7 +24,7 @@ pub mod remote;
 pub mod runtime;
 pub mod secrets;
 #[cfg(target_os = "android")]
-mod secrets_android;
+pub(crate) mod secrets_android;
 pub mod server_history;
 pub mod service;
 pub mod session;

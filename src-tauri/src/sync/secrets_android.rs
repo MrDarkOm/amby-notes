@@ -16,17 +16,35 @@ use keyring_core::{Entry, Error};
 
 use super::secrets::{SecretError, SecretStore, KEYRING_SERVICE};
 
-/// The store name; its SharedPreferences file and its Keystore alias are `keyring-amby-secrets`.
+/// The sync store name; its SharedPreferences file and its Keystore alias are `keyring-amby-secrets`.
 const STORE_NAME: &str = "amby-secrets";
 
 /// The Android Keystore secret store. The store is opened on first use (the Android context is set
 /// up by tao when the activity is created) and an open failure is not remembered, so it is retried.
-#[derive(Default)]
 pub struct AndroidKeystoreSecrets {
+    store_name: &'static str,
+    service: &'static str,
     store: Mutex<Option<Arc<Store>>>,
 }
 
+impl Default for AndroidKeystoreSecrets {
+    /// The sync secrets store.
+    fn default() -> Self {
+        Self::new(STORE_NAME, KEYRING_SERVICE)
+    }
+}
+
 impl AndroidKeystoreSecrets {
+    /// A store with its own SharedPreferences file and Keystore alias (`keyring-<store_name>`),
+    /// so two stores never share a namespace.
+    pub fn new(store_name: &'static str, service: &'static str) -> Self {
+        Self {
+            store_name,
+            service,
+            store: Mutex::new(None),
+        }
+    }
+
     fn entry(&self, name: &str) -> Result<Entry, SecretError> {
         let mut slot = self.store.lock().map_err(|_| SecretError)?;
         let store = match slot.as_ref() {
@@ -34,7 +52,7 @@ impl AndroidKeystoreSecrets {
             None => {
                 // `ndk-context` panics when the context was never initialised.
                 let opened = catch_unwind(AssertUnwindSafe(|| {
-                    Store::new_with_configuration(&HashMap::from([("name", STORE_NAME)]))
+                    Store::new_with_configuration(&HashMap::from([("name", self.store_name)]))
                 }))
                 .map_err(|_| SecretError)?
                 .map_err(|_| SecretError)?;
@@ -44,7 +62,7 @@ impl AndroidKeystoreSecrets {
         };
         drop(slot);
         store
-            .build(KEYRING_SERVICE, name, None)
+            .build(self.service, name, None)
             .map_err(|_| SecretError)
     }
 }

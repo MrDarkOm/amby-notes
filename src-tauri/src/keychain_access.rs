@@ -1,6 +1,7 @@
 //! Serialize OS key store access: macOS's interaction switch is process-wide. Background
 //! sync must never open a password dialog, and must not suppress an AI credential prompt.
 
+#[cfg(not(target_os = "android"))]
 pub fn access<T>(
     interactive: bool,
     action: impl FnOnce() -> keyring::Result<T>,
@@ -37,6 +38,7 @@ thread_local! {
     static SYNC_INTERACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+#[cfg(not(target_os = "android"))]
 pub fn sync_access<T>(action: impl FnOnce() -> keyring::Result<T>) -> keyring::Result<T> {
     access(SYNC_INTERACTIVE.get(), action)
 }
