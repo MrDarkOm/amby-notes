@@ -391,6 +391,7 @@
     readingMode: false,
     sourceMode: false,
     activeParaIndex: 2,
+    noteHistory: {}, // { [noteId]: { undo: Snap[], redo: Snap[] } }
     islandHidden: false,
     searchQuery: "офлайн",
     searchFilter: "all", // all | folder | tag
@@ -527,6 +528,148 @@
     if (state.openTabs.length < 2 && state.sheet?.type === "tabs-list") {
       closeSheet();
       return;
+    }
+    render();
+  }
+
+  let lastEditCoalesce = { key: null, at: 0 };
+
+  function getNoteHistory(noteId = state.currentNoteId) {
+    const id = noteId || state.currentNoteId;
+    if (!state.noteHistory[id]) {
+      state.noteHistory[id] = { undo: [], redo: [] };
+    }
+    return state.noteHistory[id];
+  }
+
+  function snapshotNote(note) {
+    return {
+      title: note.title,
+      paragraphs: [...note.paragraphs],
+    };
+  }
+
+  function applyNoteSnapshot(note, snap) {
+    note.title = snap.title;
+    note.paragraphs = [...snap.paragraphs];
+    if (state.activeParaIndex >= note.paragraphs.length) {
+      state.activeParaIndex = Math.max(0, note.paragraphs.length - 1);
+    }
+  }
+
+  function recordNoteEdit(noteId = state.currentNoteId, opts = {}) {
+    const note = NOTES[noteId];
+    if (!note) return;
+    const hist = getNoteHistory(noteId);
+    const now = Date.now();
+    const key = opts.coalesceKey || null;
+    if (
+      key &&
+      lastEditCoalesce.key === `${noteId}:${key}` &&
+      now - lastEditCoalesce.at < 500 &&
+      hist.undo.length > 0
+    ) {
+      lastEditCoalesce.at = now;
+      hist.redo = [];
+      return;
+    }
+    hist.undo.push(snapshotNote(note));
+    if (hist.undo.length > 50) hist.undo.shift();
+    hist.redo = [];
+    lastEditCoalesce = key ? { key: `${noteId}:${key}`, at: now } : { key: null, at: 0 };
+  }
+
+  function performNoteUndo() {
+    const note = NOTES[state.currentNoteId];
+    if (!note) return;
+    const hist = getNoteHistory(note.id);
+    if (hist.undo.length === 0) return;
+    lastEditCoalesce = { key: null, at: 0 };
+    hist.redo.push(snapshotNote(note));
+    applyNoteSnapshot(note, hist.undo.pop());
+    render();
+    showToast("Изменение отменено");
+  }
+
+  function performNoteRedo() {
+    const note = NOTES[state.currentNoteId];
+    if (!note) return;
+    const hist = getNoteHistory(note.id);
+    if (hist.redo.length === 0) return;
+    lastEditCoalesce = { key: null, at: 0 };
+    hist.undo.push(snapshotNote(note));
+    applyNoteSnapshot(note, hist.redo.pop());
+    render();
+    showToast("Изменение возвращено");
+  }
+
+  function applyFormatAction(fmt) {
+    const note = NOTES[state.currentNoteId];
+    if (!note) return;
+    const idx = Math.min(state.activeParaIndex, Math.max(0, note.paragraphs.length - 1));
+    const current = note.paragraphs[idx] || "";
+    recordNoteEdit(note.id);
+    switch (fmt) {
+      case "bold":
+        note.paragraphs[idx] = current ? `${current} **важно**` : "**жирный**";
+        break;
+      case "list":
+        note.paragraphs[idx] = current.startsWith("- ") ? current : `- ${current}`;
+        break;
+      case "todo":
+        note.paragraphs[idx] = current.startsWith("- [ ] ") ? current : `- [ ] ${current}`;
+        break;
+      case "photo":
+        note.paragraphs[idx] = current ? `${current} ![Фото](photo.jpg)` : "![Фото](photo.jpg)";
+        break;
+      case "h2":
+        note.paragraphs[idx] = current.startsWith("## ") ? current : `## ${current}`;
+        break;
+      case "indent":
+        note.paragraphs[idx] = `  ${current}`;
+        break;
+      default:
+        note.paragraphs[idx] = current;
+        break;
+    }
+    render();
+    showToast("Форматирование применено");
+  }
+
+  function setUndoPreset(preset) {
+    const note = NOTES[state.currentNoteId];
+    if (!note) return;
+    const hist = getNoteHistory(note.id);
+    lastEditCoalesce = { key: null, at: 0 };
+    if (preset === "none") {
+      hist.undo = [];
+      hist.redo = [];
+    } else if (preset === "undo") {
+      const prevSnap = snapshotNote(note);
+      if (prevSnap.paragraphs.length > 0) {
+        prevSnap.paragraphs[0] = prevSnap.paragraphs[0].replace(/ \(правка\)$/, "");
+      }
+      hist.undo = [prevSnap];
+      hist.redo = [];
+    } else if (preset === "both") {
+      const prevSnap = snapshotNote(note);
+      const nextSnap = snapshotNote(note);
+      if (nextSnap.paragraphs.length > 0) {
+        nextSnap.paragraphs[0] = `${nextSnap.paragraphs[0]} (повтор)`;
+      }
+      hist.undo = [prevSnap];
+      hist.redo = [nextSnap];
+    }
+    if (state.screen !== "note") {
+      state.screen = "note";
+      state.openPanel = null;
+      state.sheet = null;
+      state.editing = false;
+      state.editingTitle = false;
+      state.islandHidden = false;
+    } else if (state.editing) {
+      state.editing = false;
+      state.editingTitle = false;
     }
     render();
   }
@@ -1468,11 +1611,12 @@
         </div>`
       : "";
 
+    const noteHist = getNoteHistory(note.id);
     const editorBarHtml = state.editing
       ? `
         <div class="format-strip" role="toolbar" aria-label="Панель форматирования">
           <div class="format-strip-scroll">
-            <button type="button" class="touch-btn" data-action="note-undo" aria-label="Отменить">${icon("undo-2", "icon-sm")}</button>
+            <button type="button" class="touch-btn" id="btn-format-undo" data-action="note-undo" aria-label="Отменить" ${noteHist.undo.length === 0 ? "disabled" : ""}>${icon("undo-2", "icon-sm")}</button>
             <button type="button" class="touch-btn" data-action="fmt" data-fmt="bold" aria-label="Жирный">${icon("bold", "icon-sm")}</button>
             <button type="button" class="touch-btn" data-action="fmt" data-fmt="list" aria-label="Список">${icon("list", "icon-sm")}</button>
             <button type="button" class="touch-btn" data-action="fmt" data-fmt="todo" aria-label="Задача">${icon("list-todo", "icon-sm")}</button>
@@ -1481,7 +1625,7 @@
             <button type="button" class="touch-btn" data-action="fmt" data-fmt="h2" aria-label="Заголовок">${icon("heading-2", "icon-sm")}</button>
             <button type="button" class="touch-btn" data-action="open-slash-sheet" aria-label="Вставить блок (/)"><strong style="font-size:15px;">/</strong></button>
             <button type="button" class="touch-btn" data-action="fmt" data-fmt="indent" aria-label="Отступ">${icon("list-indent-increase", "icon-sm")}</button>
-            <button type="button" class="touch-btn" data-action="note-redo" aria-label="Повторить">${icon("redo-2", "icon-sm")}</button>
+            <button type="button" class="touch-btn" id="btn-format-redo" data-action="note-redo" aria-label="Повторить" ${noteHist.redo.length === 0 ? "disabled" : ""}>${icon("redo-2", "icon-sm")}</button>
           </div>
           <div class="format-strip-pin">
             <button type="button" class="touch-btn" data-action="hide-keyboard" aria-label="Скрыть клавиатуру">${icon("keyboard-off", "icon-sm")}</button>
@@ -2725,6 +2869,14 @@
       <div class="island-wrap" id="island-wrap">
         <div id="conflict-island-slot" class="conflict-island-slot"></div>
         <div class="bottom-islands-row" id="bottom-islands-row">
+          <div class="undo-island-wrap is-hidden" id="undo-island-wrap" role="group" aria-label="Отмена и повтор">
+            <button type="button" class="undo-island-btn" id="btn-island-undo" data-action="note-undo" aria-label="Отменить" title="Отменить">
+              ${icon("undo-2", "icon-sm")}
+            </button>
+            <button type="button" class="undo-island-btn" id="btn-island-redo" data-action="note-redo" aria-label="Повторить" title="Повторить">
+              ${icon("redo-2", "icon-sm")}
+            </button>
+          </div>
           <nav class="floating-island" id="floating-island" aria-label="Нижняя навигация"></nav>
           <div class="tabs-bubble-wrap" id="tabs-bubble-wrap">
             <button type="button" class="tabs-bubble-btn" id="btn-tabs-bubble" data-action="open-tabs-sheet" aria-label="Открытые вкладки">
@@ -2740,6 +2892,10 @@
       <div id="toast-layer"></div>
     `;
     shellMounted = true;
+    const stripScroll = document.getElementById("tab-strip-scroll");
+    if (stripScroll) {
+      stripScroll.addEventListener("scroll", updateTabStripFades, { passive: true });
+    }
   }
 
   function updateHeaderIslands(screenParts) {
@@ -2759,10 +2915,12 @@
 
     const canBack = Boolean(screenParts.allowBack) || state.historyBack.length > 0;
     const canForward = state.historyForward.length > 0;
-    const showNav = canBack || canForward;
+    const navCount = (canBack ? 1 : 0) + (canForward ? 1 : 0);
 
-    navIsland.classList.toggle("is-hidden", !showNav);
-    navIsland.setAttribute("aria-hidden", String(!showNav || state.pathExpanded));
+    navIsland.classList.toggle("is-hidden", navCount === 0);
+    navIsland.classList.toggle("count-1", navCount === 1);
+    navIsland.classList.toggle("count-2", navCount === 2);
+    navIsland.setAttribute("aria-hidden", String(navCount === 0 || state.pathExpanded));
 
     backBtn.classList.toggle("is-visible", canBack);
     backBtn.tabIndex = canBack && !state.pathExpanded ? 0 : -1;
@@ -2825,6 +2983,16 @@
     notifIsland.innerHTML = showNotif ? renderHeaderSyncAndNotif() : "";
     const syncBtn = notifIsland.querySelector("button");
     if (syncBtn) syncBtn.tabIndex = showNotif && !state.pathExpanded ? 0 : -1;
+  }
+
+  function updateTabStripFades() {
+    const scrollEl = document.getElementById("tab-strip-scroll");
+    if (!scrollEl) return;
+    const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
+    const canLeft = maxScroll > 2 && scrollEl.scrollLeft > 1;
+    const canRight = maxScroll > 2 && scrollEl.scrollLeft < maxScroll - 1;
+    scrollEl.classList.toggle("fade-left", canLeft);
+    scrollEl.classList.toggle("fade-right", canRight);
   }
 
   function updateTabStrip() {
@@ -2896,10 +3064,12 @@
             block: "nearest",
             behavior: prefersReducedMotion() ? "auto" : "smooth",
           });
+          updateTabStripFades();
         });
       }
     }
     lastActiveTabId = state.screen === "note" ? state.currentNoteId : null;
+    requestAnimationFrame(updateTabStripFades);
 
     // Long-press / context menu for a tab chip
     if (showStrip && state.tabChipMenu && NOTES[state.tabChipMenu.noteId]) {
@@ -2922,6 +3092,9 @@
   function updateBottomIslands(hideIsland) {
     const wrap = document.getElementById("island-wrap");
     const conflictSlot = document.getElementById("conflict-island-slot");
+    const undoWrap = document.getElementById("undo-island-wrap");
+    const undoBtn = document.getElementById("btn-island-undo");
+    const redoBtn = document.getElementById("btn-island-redo");
     const island = document.getElementById("floating-island");
     const tabsWrap = document.getElementById("tabs-bubble-wrap");
     const tabsBtn = document.getElementById("btn-tabs-bubble");
@@ -2932,30 +3105,36 @@
     if (hideIsland) return;
 
     const isNote = state.screen === "note";
+    const hist = isNote ? getNoteHistory(state.currentNoteId) : { undo: [], redo: [] };
+    const canUndo = isNote && hist.undo.length > 0;
+    const canRedo = isNote && hist.redo.length > 0;
+    const undoCount = (canUndo ? 1 : 0) + (canRedo ? 1 : 0);
+    const showUndoIsland = undoCount > 0;
     const showTabsBubble = state.openTabs.length >= 2;
-    // Account for Undo/Redo in a note AND the tabs bubble at 360 px: drop text labels to icons only
-    const iconsOnly = state.width <= 360 && (isNote || showTabsBubble);
+    // At 360 px stay icons-only; also drop text labels at 390 px when both Undo/Redo and tabs bubble are visible
+    const iconsOnly = state.width <= 360 || (showUndoIsland && showTabsBubble);
+
+    undoWrap.classList.toggle("is-hidden", !showUndoIsland);
+    undoWrap.classList.toggle("count-1", undoCount === 1);
+    undoWrap.classList.toggle("count-2", undoCount === 2);
+    undoWrap.setAttribute("aria-hidden", String(!showUndoIsland));
+
+    undoBtn.classList.toggle("is-visible", canUndo);
+    undoBtn.tabIndex = canUndo ? 0 : -1;
+    undoBtn.setAttribute("aria-hidden", String(!canUndo));
+
+    redoBtn.classList.toggle("is-visible", canRedo);
+    redoBtn.tabIndex = canRedo ? 0 : -1;
+    redoBtn.setAttribute("aria-hidden", String(!canRedo));
 
     island.className = [
       "floating-island",
-      isNote ? "island-note" : "",
       iconsOnly ? "island-icons-only" : "",
     ]
       .filter(Boolean)
       .join(" ");
 
-    const undoRedoHtml = isNote
-      ? `
-          <button type="button" class="island-btn island-btn-icon" id="btn-island-undo" data-action="note-undo" aria-label="Отменить" title="Отменить">
-            ${icon("undo-2", "icon-sm")}
-          </button>
-          <button type="button" class="island-btn island-btn-icon" id="btn-island-redo" data-action="note-redo" aria-label="Повторить" title="Повторить">
-            ${icon("redo-2", "icon-sm")}
-          </button>`
-      : "";
-
     island.innerHTML = `
-      ${undoRedoHtml}
       <button type="button" class="island-btn" id="btn-island-search" data-action="go-search" aria-current="${state.screen === "search" ? "page" : "false"}" aria-label="Поиск" title="Поиск">
         ${icon("search", "icon-sm")}${iconsOnly ? "" : "<span>Поиск</span>"}
       </button>
@@ -3145,6 +3324,20 @@
     });
     document.querySelectorAll("#tabs-preset-switcher button").forEach((btn) => {
       btn.setAttribute("aria-pressed", String(Number(btn.dataset.tabsPreset) === state.openTabs.length));
+    });
+    const activeNoteHist = getNoteHistory(state.currentNoteId);
+    const canUndoActive = activeNoteHist.undo.length > 0;
+    const canRedoActive = activeNoteHist.redo.length > 0;
+    const undoPresetState =
+      canUndoActive && canRedoActive
+        ? "both"
+        : canUndoActive
+          ? "undo"
+          : !canUndoActive && !canRedoActive
+            ? "none"
+            : "redo";
+    document.querySelectorAll("#undo-preset-switcher button").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.undoPreset === undoPresetState));
     });
 
     const leftToggle = document.getElementById("btn-toggle-left-panel");
@@ -3551,6 +3744,12 @@
       return;
     }
 
+    const undoPresetBtn = e.target.closest("#undo-preset-switcher [data-undo-preset]");
+    if (undoPresetBtn) {
+      setUndoPreset(undoPresetBtn.dataset.undoPreset);
+      return;
+    }
+
     if (e.target.closest("#btn-theme-light")) { state.theme = "light"; render(); return; }
     if (e.target.closest("#btn-theme-dark")) { state.theme = "dark"; render(); return; }
     if (e.target.closest("#btn-w-390")) { state.width = 390; render(); return; }
@@ -3732,8 +3931,8 @@
         break;
       }
       case "toggle-island": state.islandHidden = !state.islandHidden; render(); break;
-      case "note-undo": showToast("Изменение отменено"); break;
-      case "note-redo": showToast("Изменение возвращено"); break;
+      case "note-undo": performNoteUndo(); break;
+      case "note-redo": performNoteRedo(); break;
       case "toggle-note-favorite": {
         const note = NOTES[state.currentNoteId];
         if (note) {
@@ -3896,6 +4095,7 @@
       case "kb-key": {
         const note = NOTES[state.currentNoteId];
         if (note) {
+          recordNoteEdit(note.id);
           if (state.editingTitle) note.title += actEl.dataset.key;
           else note.paragraphs[state.activeParaIndex] += actEl.dataset.key;
         }
@@ -3904,12 +4104,15 @@
       }
       case "insert-block": {
         const note = NOTES[state.currentNoteId];
-        if (note) note.paragraphs[state.activeParaIndex] += ` ${actEl.dataset.text}`;
+        if (note) {
+          recordNoteEdit(note.id);
+          note.paragraphs[state.activeParaIndex] += ` ${actEl.dataset.text}`;
+        }
         state.sheet = null;
         render();
         break;
       }
-      case "fmt": showToast("Форматирование применено"); break;
+      case "fmt": applyFormatAction(actEl.dataset.fmt); break;
       case "download-attachment": {
         const note = NOTES[state.currentNoteId];
         const list = note?.attachments?.length ? note.attachments : NOTES["plan-0111"].attachments;
@@ -3996,15 +4199,27 @@
     } else if (e.target.id === "active-note-title") {
       const note = NOTES[state.currentNoteId];
       if (note) {
+        recordNoteEdit(note.id, { coalesceKey: "title" });
         note.title = e.target.value;
         const hdr = document.getElementById("header-title-text");
         if (hdr) hdr.textContent = note.title || "Без названия";
         const chipLabel = document.querySelector(`.tab-chip[data-tab-id="${note.id}"] .tab-chip-label`);
         if (chipLabel) chipLabel.textContent = note.title || "Без названия";
+        const fUndo = document.getElementById("btn-format-undo");
+        const fRedo = document.getElementById("btn-format-redo");
+        if (fUndo) fUndo.disabled = false;
+        if (fRedo) fRedo.disabled = true;
       }
     } else if (e.target.id === "active-note-editor") {
       const note = NOTES[state.currentNoteId];
-      if (note) note.paragraphs[state.activeParaIndex] = e.target.value;
+      if (note) {
+        recordNoteEdit(note.id, { coalesceKey: `para-${state.activeParaIndex}` });
+        note.paragraphs[state.activeParaIndex] = e.target.value;
+        const fUndo = document.getElementById("btn-format-undo");
+        const fRedo = document.getElementById("btn-format-redo");
+        if (fUndo) fUndo.disabled = false;
+        if (fRedo) fRedo.disabled = true;
+      }
     }
   });
 

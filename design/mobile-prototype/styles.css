@@ -421,6 +421,8 @@ html.dark .phone-bezel {
   width: 100%;
   display: flex;
   align-items: center;
+  position: relative;
+  z-index: 2;
   pointer-events: none;
 }
 
@@ -446,18 +448,21 @@ html.dark .header-island {
   border-radius: var(--radius-pill);
 }
 
-/* Left navigation island (Back / Forward) */
+/* Left navigation island (Back / Forward) — dynamic sizing: 0 -> hidden, 1 -> circle, 2 -> pill */
 .header-nav-island {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   padding: 3px;
   flex-shrink: 0;
   overflow: hidden;
-  max-width: 104px;
-  margin-right: 8px;
-  opacity: 1;
-  transform: translateX(0);
+  width: 0;
+  max-width: 0;
+  margin-right: 0;
+  opacity: 0;
+  transform: translateX(-10px);
   transition:
+    width var(--dur-std) var(--ease-out),
     max-width var(--dur-std) var(--ease-out),
     margin-right var(--dur-std) var(--ease-out),
     padding var(--dur-std) var(--ease-out),
@@ -466,19 +471,37 @@ html.dark .header-island {
     border-color var(--dur-fast) var(--ease-out);
 }
 
+.header-nav-island.count-1 {
+  width: 52px;
+  max-width: 52px;
+  margin-right: 8px;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.header-nav-island.count-2 {
+  width: 96px;
+  max-width: 96px;
+  margin-right: 8px;
+  opacity: 1;
+  transform: translateX(0);
+}
+
 .header-nav-island.is-hidden,
 .header-islands-row.path-expanded .header-nav-island {
+  width: 0;
   max-width: 0;
   margin-right: 0;
   padding-left: 0;
   padding-right: 0;
   border-width: 0;
+  box-shadow: none;
   opacity: 0;
   transform: translateX(-10px);
   pointer-events: none;
 }
 
-.header-nav-btn {
+.header-nav-island .header-nav-btn {
   border-radius: var(--radius-pill);
   overflow: hidden;
   flex-shrink: 0;
@@ -486,6 +509,7 @@ html.dark .header-island {
   max-width: 0;
   width: 0;
   min-height: 44px;
+  height: 44px;
   padding: 0;
   opacity: 0;
   transform: scale(0.86);
@@ -498,10 +522,11 @@ html.dark .header-island {
     transform var(--dur-fast) var(--ease-out);
 }
 
-.header-nav-btn.is-visible {
+.header-nav-island .header-nav-btn.is-visible {
   min-width: 44px;
   max-width: 44px;
   width: 44px;
+  padding: 0;
   opacity: 1;
   transform: scale(1);
   pointer-events: auto;
@@ -697,6 +722,7 @@ html.dark .header-island {
   flex-direction: column;
   align-items: center;
   position: relative;
+  z-index: 1;
   max-height: 0;
   margin-top: 0;
   opacity: 0;
@@ -711,7 +737,7 @@ html.dark .header-island {
 }
 
 .tab-strip-wrap.is-visible {
-  max-height: 54px;
+  max-height: 44px;
   margin-top: 6px;
   opacity: 1;
   transform: translateY(0);
@@ -729,7 +755,7 @@ html.dark .header-island {
     0 6px 18px rgba(15, 23, 42, 0.1),
     0 1px 4px rgba(15, 23, 42, 0.05);
   padding: 2px 3px;
-  overflow: hidden;
+  overflow: visible;
   transition: width var(--dur-std) var(--ease-out);
 }
 
@@ -743,11 +769,43 @@ html.dark .tab-strip-island {
   display: flex;
   align-items: center;
   gap: 2px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  margin-top: -8px;
+  margin-bottom: -8px;
+  border-radius: var(--radius-pill);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
+}
+
+.tab-strip-scroll.fade-left {
+  mask-image: linear-gradient(to right, transparent 0, #000 22px, #000 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22px, #000 100%);
+}
+
+.tab-strip-scroll.fade-right {
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+}
+
+.tab-strip-scroll.fade-left.fade-right {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent 100%
+  );
 }
 
 .tab-strip-scroll::-webkit-scrollbar {
@@ -766,27 +824,30 @@ html.dark .tab-strip-island {
     opacity: 1;
     transform: scale(1);
     max-width: 148px;
-    padding-left: 12px;
-    padding-right: 12px;
+    padding-left: 11px;
+    padding-right: 11px;
   }
 }
 
 .tab-chip {
-  min-height: 44px;
+  position: relative;
+  height: 28px;
+  min-height: 28px;
   max-width: 148px;
-  padding: 0 12px;
+  padding: 0 11px;
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-fg-muted);
   font-size: 13px;
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  overflow: hidden;
+  overflow: visible;
   user-select: none;
   -webkit-user-select: none;
   transition:
@@ -798,7 +859,19 @@ html.dark .tab-strip-island {
     transform var(--dur-fast) var(--ease-out);
 }
 
+/* Invisible 44px touch target extending 8px above and below the 28px visible chip */
+.tab-chip::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  bottom: -8px;
+}
+
 .tab-chip-label {
+  display: block;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -817,10 +890,12 @@ html.dark .tab-strip-island {
 }
 
 .tab-chip.is-entering {
+  overflow: hidden;
   animation: tabChipIn var(--dur-std) var(--ease-out) both;
 }
 
 .tab-chip.is-leaving {
+  overflow: hidden;
   max-width: 0 !important;
   padding-left: 0 !important;
   padding-right: 0 !important;
@@ -1015,7 +1090,7 @@ html.dark .tab-strip-island {
 }
 
 .screen-body.has-tab-strip {
-  padding-top: 128px;
+  padding-top: 114px;
 }
 
 @keyframes fadeSlideUp {
@@ -1429,7 +1504,9 @@ html.dark .tab-strip-island {
 
 .island-wrap.island-hidden .floating-island,
 .island-wrap.island-hidden .conflict-island,
-.island-wrap.island-hidden .tabs-bubble-btn {
+.island-wrap.island-hidden .tabs-bubble-btn,
+.island-wrap.island-hidden .undo-island-wrap,
+.island-wrap.island-hidden .undo-island-btn {
   pointer-events: none;
 }
 
@@ -1450,6 +1527,121 @@ html.dark .tab-strip-island {
   justify-content: center;
   max-width: 100%;
   pointer-events: none;
+}
+
+/* Dynamic Undo / Redo island (note screen only): 0 -> hidden, 1 -> circle, 2 -> pill */
+.undo-island-wrap {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+  min-height: 56px;
+  padding: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-overlay);
+  border: 1px solid var(--color-line-strong);
+  box-shadow:
+    0 10px 28px rgba(15, 23, 42, 0.16),
+    0 2px 6px rgba(15, 23, 42, 0.08);
+  flex-shrink: 0;
+  overflow: hidden;
+  width: 0;
+  max-width: 0;
+  margin-right: 0;
+  opacity: 0;
+  transform: scale(0.86);
+  transition:
+    width var(--dur-std) var(--ease-out),
+    max-width var(--dur-std) var(--ease-out),
+    margin-right var(--dur-std) var(--ease-out),
+    padding var(--dur-std) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-std) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+html.dark .undo-island-wrap {
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.56),
+    0 2px 6px rgba(0, 0, 0, 0.34);
+}
+
+.undo-island-wrap.count-1 {
+  width: 56px;
+  max-width: 56px;
+  margin-right: 8px;
+  opacity: 1;
+  transform: scale(1);
+}
+
+.undo-island-wrap.count-2 {
+  width: 100px;
+  max-width: 100px;
+  margin-right: 8px;
+  opacity: 1;
+  transform: scale(1);
+}
+
+.undo-island-wrap.is-hidden {
+  width: 0;
+  max-width: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+  border-width: 0;
+  box-shadow: none;
+  opacity: 0;
+  transform: scale(0.86);
+  pointer-events: none;
+}
+
+.undo-island-btn {
+  min-width: 0;
+  max-width: 0;
+  width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-fg-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  opacity: 0;
+  transform: scale(0.82);
+  pointer-events: none;
+  cursor: pointer;
+  transition:
+    width var(--dur-std) var(--ease-out),
+    min-width var(--dur-std) var(--ease-out),
+    max-width var(--dur-std) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.undo-island-btn.is-visible {
+  min-width: 44px;
+  max-width: 44px;
+  width: 44px;
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.undo-island-btn:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-fg);
+}
+
+.undo-island-btn:active {
+  transform: scale(0.94);
 }
 
 .tabs-bubble-wrap {
@@ -1622,7 +1814,9 @@ html.dark .conflict-island {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px;
+  height: 56px;
+  min-height: 56px;
+  padding: 5px 8px;
   border-radius: 999px;
   background: var(--color-surface-overlay);
   border: 1px solid var(--color-line-strong);
@@ -1632,8 +1826,8 @@ html.dark .conflict-island {
   max-width: 100%;
 }
 
-.floating-island.island-note {
-  gap: 2px;
+.floating-island.island-icons-only {
+  gap: 4px;
   padding: 5px 6px;
 }
 
