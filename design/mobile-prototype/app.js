@@ -533,6 +533,273 @@
   }
 
   let lastEditCoalesce = { key: null, at: 0 };
+  let pendingCaret = null; // null | { paraIndex, offset } | { start, end }
+  let lastBodySelection = { start: { paraIndex: 0, offset: 0 }, end: { paraIndex: 0, offset: 0 } };
+  let bodyTapTrack = null;
+  let lastBodyTapMoved = false;
+  let lastBodyTapAt = 0;
+  let lastNoteScrollAt = 0;
+
+  function resolveWikilinkTarget(targetLabel) {
+    if (targetLabel) {
+      const match = Object.values(NOTES).find((n) => n.title === targetLabel);
+      if (match) return match.id;
+    }
+    return "offline-checklist";
+  }
+
+  function getCaretFromPoint(x, y) {
+    if (typeof document.caretPositionFromPoint === "function") {
+      const pos = document.caretPositionFromPoint(x, y);
+      if (pos && pos.offsetNode) {
+        return { node: pos.offsetNode, offset: pos.offset };
+      }
+    }
+    if (typeof document.caretRangeFromPoint === "function") {
+      const range = document.caretRangeFromPoint(x, y);
+      if (range && range.startContainer) {
+        return { node: range.startContainer, offset: range.startOffset };
+      }
+    }
+    return null;
+  }
+
+  function getBodyBlocks(editorEl) {
+    if (!editorEl) return [];
+    return Array.from(editorEl.children).filter((el) => el.nodeType === 1);
+  }
+
+  function domPointToLogical(editorEl, node, offset) {
+    const blocks = getBodyBlocks(editorEl);
+    if (blocks.length === 0) return { paraIndex: 0, offset: 0 };
+    if (node === editorEl) {
+      const idx = Math.max(0, Math.min(offset, blocks.length - 1));
+      return { paraIndex: idx, offset: offset >= blocks.length ? (blocks[idx].textContent || "").length : 0 };
+    }
+    let cur = node;
+    while (cur && cur.parentNode !== editorEl) {
+      cur = cur.parentNode;
+    }
+    const paraIndex = cur ? blocks.indexOf(cur) : -1;
+    if (paraIndex < 0) return null;
+    const paraEl = blocks[paraIndex];
+    try {
+      const range = document.createRange();
+      range.setStart(paraEl, 0);
+      range.setEnd(node, offset);
+      return { paraIndex, offset: range.toString().length };
+    } catch {
+      return { paraIndex, offset: (paraEl.textContent || "").length };
+    }
+  }
+
+  function getPointCaretInBody(editorEl, clientX, clientY) {
+    const blocks = getBodyBlocks(editorEl);
+    if (blocks.length === 0) return { paraIndex: 0, offset: 0 };
+    const pt = getCaretFromPoint(clientX, clientY);
+    if (pt && editorEl.contains(pt.node)) {
+      const logical = domPointToLogical(editorEl, pt.node, pt.offset);
+      if (logical) return logical;
+    }
+    // Fallback when tapping in gaps or empty space below the last paragraph
+    let bestIdx = blocks.length - 1;
+    for (let i = 0; i < blocks.length; i += 1) {
+      const r = blocks[i].getBoundingClientRect();
+      if (clientY <= r.bottom + 6) {
+        bestIdx = i;
+        break;
+      }
+    }
+    const targetRect = blocks[bestIdx].getBoundingClientRect();
+    const atStart = clientX < targetRect.left + 8;
+    return {
+      paraIndex: bestIdx,
+      offset: atStart ? 0 : (blocks[bestIdx].textContent || "").length,
+    };
+  }
+
+  function getBodySelection(editorEl) {
+    if (!editorEl) return null;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    const range = sel.getRangeAt(0);
+    if (!editorEl.contains(range.startContainer) || !editorEl.contains(range.endContainer)) return null;
+    const start = domPointToLogical(editorEl, range.startContainer, range.startOffset);
+    const end = domPointToLogical(editorEl, range.endContainer, range.endOffset);
+    if (!start || !end) return null;
+    return { start, end, collapsed: range.collapsed, text: range.toString() };
+  }
+
+  function resolveLogicalPointInBlock(paraEl, charOffset) {
+    const walker = document.createTreeWalker(paraEl, NodeFilter.SHOW_TEXT);
+    let remaining = Math.max(0, charOffset);
+    let lastTextNode = null;
+    let cur;
+    while ((cur = walker.nextNode())) {
+      lastTextNode = cur;
+      const len = cur.nodeValue.length;
+      if (remaining <= len) {
+        return { node: cur, offset: remaining };
+      }
+      remaining -= len;
+    }
+    if (lastTextNode) {
+      return { node: lastTextNode, offset: lastTextNode.nodeValue.length };
+    }
+    return { node: paraEl, offset: 0 };
+  }
+
+  function setSelectionInBody(editorEl, startPos, endPos = startPos) {
+    if (!editorEl) return false;
+    const blocks = getBodyBlocks(editorEl);
+    if (blocks.length === 0) return false;
+    const sIdx = Math.max(0, Math.min(startPos.paraIndex, blocks.length - 1));
+    const eIdx = Math.max(0, Math.min(endPos.paraIndex, blocks.length - 1));
+    const s = resolveLogicalPointInBlock(blocks[sIdx], startPos.offset);
+    const e = resolveLogicalPointInBlock(blocks[eIdx], endPos.offset);
+    const range = document.createRange();
+    range.setStart(s.node, s.offset);
+    range.setEnd(e.node, e.offset);
+    const sel = window.getSelection();
+    if (!sel) return false;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return true;
+  }
+
+  function scrollCaretIntoView(editorEl) {
+    const scroller = document.getElementById("note-scroll");
+    if (!scroller || !editorEl) return;
+    const sel = window.getSelection();
+    let caretRect = null;
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      if (editorEl.contains(range.startContainer)) {
+        const rects = range.getClientRects();
+        if (rects.length > 0 && rects[0].height > 0) {
+          caretRect = rects[0];
+        } else {
+          const br = range.getBoundingClientRect();
+          if (br && br.height > 0) {
+            caretRect = br;
+          } else {
+            const blocks = getBodyBlocks(editorEl);
+            const logical = domPointToLogical(editorEl, range.startContainer, range.startOffset);
+            if (logical && blocks[logical.paraIndex]) {
+              caretRect = blocks[logical.paraIndex].getBoundingClientRect();
+            }
+          }
+        }
+      }
+    }
+    if (!caretRect) return;
+    const scrollerRect = scroller.getBoundingClientRect();
+    const topSafe = scrollerRect.top + (scroller.classList.contains("has-tab-strip") ? 108 : 68);
+    const bottomSafe = scrollerRect.bottom - 16;
+    if (caretRect.bottom > bottomSafe) {
+      scroller.scrollTop += caretRect.bottom - bottomSafe;
+    } else if (caretRect.top < topSafe) {
+      scroller.scrollTop -= topSafe - caretRect.top;
+    }
+  }
+
+  function serializeParagraphEl(el) {
+    let out = "";
+    for (const child of el.childNodes) {
+      if (child.nodeType === 3) {
+        out += child.nodeValue;
+      } else if (child.nodeType === 1) {
+        if (child.classList?.contains("note-link")) {
+          const txt = child.textContent || "";
+          if (txt) out += `[[${txt}]]`;
+        } else if (child.tagName === "BR") {
+          // Ignore browser filler <br> in empty paragraphs
+        } else {
+          out += serializeParagraphEl(child);
+        }
+      }
+    }
+    return out;
+  }
+
+  function extractParagraphsFromEditor(editorEl) {
+    const paras = [];
+    for (const child of editorEl.childNodes) {
+      if (child.nodeType === 1) {
+        paras.push(serializeParagraphEl(child));
+      } else if (child.nodeType === 3 && child.nodeValue) {
+        paras.push(child.nodeValue);
+      }
+    }
+    return paras.length > 0 ? paras : [""];
+  }
+
+  function updateToolbarHistoryButtons(noteId = state.currentNoteId) {
+    const hist = getNoteHistory(noteId);
+    const fUndo = document.getElementById("btn-format-undo");
+    const fRedo = document.getElementById("btn-format-redo");
+    if (fUndo) fUndo.disabled = hist.undo.length === 0;
+    if (fRedo) fRedo.disabled = hist.redo.length === 0;
+  }
+
+  function syncBodyEditorToNote(editorEl, note, opts = {}) {
+    if (!editorEl || !note) return;
+    recordNoteEdit(note.id, opts);
+    note.paragraphs = extractParagraphsFromEditor(editorEl);
+    const blocks = getBodyBlocks(editorEl);
+    const isSingleEmpty = blocks.length === 1 && !note.paragraphs[0];
+    blocks.forEach((b, idx) => {
+      b.dataset.paraIndex = String(idx);
+      const emptyPlaceholder = isSingleEmpty && idx === 0;
+      b.classList.toggle("is-empty", emptyPlaceholder);
+      if (emptyPlaceholder) b.dataset.placeholder = "Нажмите, чтобы начать писать…";
+      else b.removeAttribute("data-placeholder");
+    });
+    const selInfo = getBodySelection(editorEl);
+    if (selInfo) {
+      lastBodySelection = { start: selInfo.start, end: selInfo.end };
+      state.activeParaIndex = selInfo.start.paraIndex;
+    }
+    updateToolbarHistoryButtons(note.id);
+  }
+
+  function insertTextAtBodyCaret(text, opts = {}) {
+    const note = NOTES[state.currentNoteId];
+    const editorEl = document.getElementById("note-body-editor");
+    if (!note || !editorEl) return;
+    let selInfo = getBodySelection(editorEl);
+    if (!selInfo) {
+      editorEl.focus({ preventScroll: true });
+      setSelectionInBody(editorEl, lastBodySelection.start, lastBodySelection.end);
+      selInfo = getBodySelection(editorEl);
+    }
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (!editorEl.contains(range.startContainer)) return;
+    recordNoteEdit(note.id, opts);
+    range.deleteContents();
+    const textNode = document.createTextNode(text);
+    range.insertNode(textNode);
+    range.setStartAfter(textNode);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    note.paragraphs = extractParagraphsFromEditor(editorEl);
+    const blocks = getBodyBlocks(editorEl);
+    blocks.forEach((b, idx) => {
+      b.dataset.paraIndex = String(idx);
+      b.classList.remove("is-empty");
+      b.removeAttribute("data-placeholder");
+    });
+    const nextSel = getBodySelection(editorEl);
+    if (nextSel) {
+      lastBodySelection = { start: nextSel.start, end: nextSel.end };
+      state.activeParaIndex = nextSel.start.paraIndex;
+    }
+    updateToolbarHistoryButtons(note.id);
+    scrollCaretIntoView(editorEl);
+  }
 
   function getNoteHistory(noteId = state.currentNoteId) {
     const id = noteId || state.currentNoteId;
@@ -546,13 +813,20 @@
     return {
       title: note.title,
       paragraphs: [...note.paragraphs],
+      caret: lastBodySelection?.start
+        ? { paraIndex: lastBodySelection.start.paraIndex, offset: lastBodySelection.start.offset }
+        : { paraIndex: state.activeParaIndex || 0, offset: 0 },
     };
   }
 
   function applyNoteSnapshot(note, snap) {
     note.title = snap.title;
     note.paragraphs = [...snap.paragraphs];
-    if (state.activeParaIndex >= note.paragraphs.length) {
+    if (snap.caret) {
+      const pIdx = Math.max(0, Math.min(snap.caret.paraIndex, Math.max(0, note.paragraphs.length - 1)));
+      state.activeParaIndex = pIdx;
+      pendingCaret = { paraIndex: pIdx, offset: snap.caret.offset };
+    } else if (state.activeParaIndex >= note.paragraphs.length) {
       state.activeParaIndex = Math.max(0, note.paragraphs.length - 1);
     }
   }
@@ -606,32 +880,59 @@
   function applyFormatAction(fmt) {
     const note = NOTES[state.currentNoteId];
     if (!note) return;
-    const idx = Math.min(state.activeParaIndex, Math.max(0, note.paragraphs.length - 1));
+    const editorEl = document.getElementById("note-body-editor");
+    const selInfo = (editorEl && getBodySelection(editorEl)) || lastBodySelection;
+    const idx = Math.max(0, Math.min(selInfo?.start?.paraIndex ?? state.activeParaIndex, Math.max(0, note.paragraphs.length - 1)));
+    const caretOffset = selInfo?.start?.offset ?? (note.paragraphs[idx] || "").length;
+
+    if (fmt === "bold") {
+      if (selInfo && !selInfo.collapsed && selInfo.text) {
+        insertTextAtBodyCaret(`**${selInfo.text}**`);
+        showToast("Форматирование применено");
+        return;
+      }
+      const snippet = note.paragraphs[idx] ? "**важно**" : "**жирный**";
+      insertTextAtBodyCaret(snippet);
+      showToast("Форматирование применено");
+      return;
+    }
+    if (fmt === "photo") {
+      insertTextAtBodyCaret("![Фото](photo.jpg)");
+      showToast("Форматирование применено");
+      return;
+    }
+
     const current = note.paragraphs[idx] || "";
     recordNoteEdit(note.id);
+    let nextOffset = caretOffset;
     switch (fmt) {
-      case "bold":
-        note.paragraphs[idx] = current ? `${current} **важно**` : "**жирный**";
-        break;
       case "list":
-        note.paragraphs[idx] = current.startsWith("- ") ? current : `- ${current}`;
+        if (!current.startsWith("- ")) {
+          note.paragraphs[idx] = `- ${current}`;
+          nextOffset += 2;
+        }
         break;
       case "todo":
-        note.paragraphs[idx] = current.startsWith("- [ ] ") ? current : `- [ ] ${current}`;
-        break;
-      case "photo":
-        note.paragraphs[idx] = current ? `${current} ![Фото](photo.jpg)` : "![Фото](photo.jpg)";
+        if (!current.startsWith("- [ ] ")) {
+          note.paragraphs[idx] = `- [ ] ${current}`;
+          nextOffset += 6;
+        }
         break;
       case "h2":
-        note.paragraphs[idx] = current.startsWith("## ") ? current : `## ${current}`;
+        if (!current.startsWith("## ")) {
+          note.paragraphs[idx] = `## ${current}`;
+          nextOffset += 3;
+        }
         break;
       case "indent":
         note.paragraphs[idx] = `  ${current}`;
+        nextOffset += 2;
         break;
       default:
-        note.paragraphs[idx] = current;
         break;
     }
+    state.activeParaIndex = idx;
+    pendingCaret = { paraIndex: idx, offset: nextOffset };
     render();
     showToast("Форматирование применено");
   }
@@ -1552,21 +1853,22 @@
       ? `<div class="badge" style="align-self:flex-start;">${icon("book-open", "icon-sm")} Режим чтения (переключается в меню)</div>`
       : "";
 
+    const isBodyEditable = state.editing && !state.editingTitle && !state.readingMode;
     const paragraphsHtml = state.sourceMode
       ? `<div class="note-code-block"># ${esc(note.title || "Без названия")}\n\n${note.paragraphs.map((p) => esc(p)).join("\n\n")}</div>`
-      : note.paragraphs
+      : `<div class="note-body-editor${state.readingMode ? " is-reading-mode" : ""}" id="note-body-editor" contenteditable="${isBodyEditable ? "true" : "false"}" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Текст заметки">${note.paragraphs
           .map((p, idx) => {
-            if (state.editing && !state.editingTitle && idx === state.activeParaIndex) {
-              return `<textarea class="note-editor-input" id="active-note-editor" aria-label="Редактируемый абзац">${esc(p)}</textarea>`;
-            }
             const html = esc(p).replace(
               /\[\[([^\]]+)\]\]/g,
-              `<button type="button" class="note-link" data-action="follow-wikilink" data-target="$1">$1</button>`,
+              `<span class="note-link" data-link-target="$1" role="link">$1</span>`,
             );
-            const displayHtml = html || `<span style="color:var(--color-fg-subtle);">Нажмите, чтобы начать писать…</span>`;
-            return `<p class="note-p ${!state.readingMode ? "editable-hint" : ""}" data-action="tap-paragraph" data-index="${idx}">${displayHtml}</p>`;
+            const isSingleEmpty = note.paragraphs.length === 1 && !p;
+            if (!p) {
+              return `<p class="note-p${isSingleEmpty ? " is-empty" : ""}" data-para-index="${idx}"${isSingleEmpty ? ` data-placeholder="Нажмите, чтобы начать писать…"` : ""}><br></p>`;
+            }
+            return `<p class="note-p" data-para-index="${idx}">${html}</p>`;
           })
-          .join("");
+          .join("")}</div>`;
 
     const attachmentsHtml = note.attachments.length
       ? `<div style="display:flex;flex-direction:column;gap:10px;margin-top:4px;">
@@ -3275,6 +3577,16 @@
     scroller.addEventListener(
       "scroll",
       () => {
+        if (scroller.id === "note-scroll") {
+          lastNoteScrollAt = Date.now();
+          if (bodyTapTrack) {
+            bodyTapTrack.moved = true;
+            if (longPressTimer) {
+              clearTimeout(longPressTimer);
+              longPressTimer = null;
+            }
+          }
+        }
         if (state.editing || state.screen === "first-launch") return;
         const cur = scroller.scrollTop;
         const headerWrap = document.getElementById("header-island-wrap");
@@ -3428,15 +3740,30 @@
     renderDialogLayer();
     renderToastLayer();
 
-    // Focus title or editor when editing
+    // Focus title or continuous note body when editing
     if (state.editing && state.editingTitle) {
       const ti = document.getElementById("active-note-title");
       if (ti) ti.focus();
-    } else if (state.editing) {
-      const ed = document.getElementById("active-note-editor");
+    } else if (state.editing && !state.readingMode && !state.sourceMode) {
+      const ed = document.getElementById("note-body-editor");
       if (ed) {
-        ed.focus();
-        ed.scrollIntoView({ block: "nearest" });
+        const note = NOTES[state.currentNoteId];
+        const fallbackIdx = Math.max(0, Math.min(state.activeParaIndex || 0, Math.max(0, (note?.paragraphs?.length || 1) - 1)));
+        const fallbackOffset = (note?.paragraphs?.[fallbackIdx] || "").length;
+        const target = pendingCaret || { paraIndex: fallbackIdx, offset: fallbackOffset };
+        pendingCaret = null;
+        ed.focus({ preventScroll: true });
+        if (target.start && target.end) {
+          setSelectionInBody(ed, target.start, target.end);
+        } else {
+          setSelectionInBody(ed, target, target);
+        }
+        const curSel = getBodySelection(ed);
+        if (curSel) {
+          lastBodySelection = { start: curSel.start, end: curSel.end };
+          state.activeParaIndex = curSel.start.paraIndex;
+        }
+        scrollCaretIntoView(ed);
       }
     }
   }
@@ -3447,7 +3774,54 @@
   let longPressTimer = null;
   let longPressFiredAt = 0;
 
+  // Keep editor focus & caret intact when tapping toolbar or simulated keyboard buttons
+  document.addEventListener("mousedown", (e) => {
+    if (e.target.closest(".format-strip button") || e.target.closest(".kb-panel button")) {
+      e.preventDefault();
+    }
+  });
+
+  document.addEventListener("selectionchange", () => {
+    if (!state.editing || state.editingTitle) return;
+    const ed = document.getElementById("note-body-editor");
+    if (!ed) return;
+    const selInfo = getBodySelection(ed);
+    if (selInfo) {
+      lastBodySelection = { start: selInfo.start, end: selInfo.end };
+      state.activeParaIndex = selInfo.start.paraIndex;
+    }
+  });
+
   document.addEventListener("pointerdown", (e) => {
+    // Track tap vs scroll on the continuous note body (and long-press on inline links)
+    const bodyEditor = e.target.closest("#note-body-editor");
+    if (bodyEditor) {
+      const scroller = document.getElementById("note-scroll");
+      const linkEl = e.target.closest(".note-link");
+      bodyTapTrack = {
+        x0: e.clientX,
+        y0: e.clientY,
+        scrollTop0: scroller ? scroller.scrollTop : 0,
+        moved: false,
+        linkEl,
+      };
+      if (linkEl && !state.readingMode) {
+        clearTimeout(longPressTimer);
+        const lpX = e.clientX;
+        const lpY = e.clientY;
+        longPressTimer = setTimeout(() => {
+          longPressFiredAt = Date.now();
+          const ed = document.getElementById("note-body-editor");
+          if (!ed || state.readingMode) return;
+          pendingCaret = getPointCaretInBody(ed, lpX, lpY);
+          state.activeParaIndex = pendingCaret.paraIndex;
+          state.editing = true;
+          state.editingTitle = false;
+          render();
+        }, 450);
+      }
+    }
+
     // Long-press (~500 ms) on a tab chip
     const tabChip = e.target.closest(".tab-chip");
     if (tabChip) {
@@ -3507,6 +3881,19 @@
   });
 
   document.addEventListener("pointermove", (e) => {
+    if (bodyTapTrack) {
+      const scroller = document.getElementById("note-scroll");
+      const movedDist = Math.hypot(e.clientX - bodyTapTrack.x0, e.clientY - bodyTapTrack.y0);
+      const scrolledDist = scroller ? Math.abs(scroller.scrollTop - bodyTapTrack.scrollTop0) : 0;
+      if (movedDist > 8 || scrolledDist > 3) {
+        bodyTapTrack.moved = true;
+        if (longPressTimer) {
+          clearTimeout(longPressTimer);
+          longPressTimer = null;
+        }
+      }
+    }
+
     if (longPressTimer) {
       if (Math.abs(e.movementX) > 6 || Math.abs(e.movementY) > 6) {
         clearTimeout(longPressTimer);
@@ -3585,6 +3972,11 @@
   });
 
   function clearPointerState() {
+    if (bodyTapTrack) {
+      lastBodyTapMoved = bodyTapTrack.moved;
+      lastBodyTapAt = Date.now();
+      bodyTapTrack = null;
+    }
     if (longPressTimer) {
       clearTimeout(longPressTimer);
       longPressTimer = null;
@@ -3643,6 +4035,52 @@
 
   // ── Event Delegation ──────────────────────────────────────────────────────
   document.addEventListener("click", (e) => {
+    // Continuous note body tap-to-type & link handling
+    const bodyEditor = e.target.closest("#note-body-editor");
+    if (bodyEditor) {
+      if (Date.now() - longPressFiredAt < 350) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      const wasScroll =
+        (Date.now() - lastBodyTapAt < 400 && lastBodyTapMoved) ||
+        Date.now() - lastNoteScrollAt < 180;
+      if (wasScroll) {
+        return;
+      }
+      const linkEl = e.target.closest(".note-link");
+      if (linkEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        navigate("note", { noteId: resolveWikilinkTarget(linkEl.dataset.linkTarget) });
+        return;
+      }
+      if (!state.readingMode) {
+        if (!state.editing || state.editingTitle) {
+          const note = NOTES[state.currentNoteId];
+          const fallbackIdx = Math.max(0, Math.min(state.activeParaIndex || 0, Math.max(0, (note?.paragraphs?.length || 1) - 1)));
+          const fallbackOffset = (note?.paragraphs?.[fallbackIdx] || "").length;
+          pendingCaret =
+            e.clientX === 0 && e.clientY === 0
+              ? { paraIndex: fallbackIdx, offset: fallbackOffset }
+              : getPointCaretInBody(bodyEditor, e.clientX, e.clientY);
+          state.activeParaIndex = pendingCaret.paraIndex;
+          state.editing = true;
+          state.editingTitle = false;
+          render();
+        } else {
+          const selInfo = getBodySelection(bodyEditor);
+          if (selInfo) {
+            lastBodySelection = { start: selInfo.start, end: selInfo.end };
+            state.activeParaIndex = selInfo.start.paraIndex;
+          }
+          scrollCaretIntoView(bodyEditor);
+        }
+      }
+      return;
+    }
+
     if ((e.target.closest(".section-list-item") || e.target.closest(".tab-chip")) && Date.now() - longPressFiredAt < 350) {
       e.preventDefault();
       e.stopPropagation();
@@ -4087,31 +4525,60 @@
       case "toggle-source-mode": state.sourceMode = !state.sourceMode; state.editing = false; state.editingTitle = false; closeSheet(); break;
       case "follow-wikilink":
         e.stopPropagation();
-        navigate("note", { noteId: "offline-checklist" });
+        navigate("note", { noteId: resolveWikilinkTarget(actEl.dataset.target) });
         break;
-      case "tap-paragraph":
-        if (state.readingMode) return;
-        state.activeParaIndex = Number(actEl.dataset.index);
-        state.editing = true;
+      case "hide-keyboard":
+        state.editing = false;
         state.editingTitle = false;
-        render();
-        break;
-      case "hide-keyboard": state.editing = false; state.editingTitle = false; render(); break;
-      case "kb-key": {
-        const note = NOTES[state.currentNoteId];
-        if (note) {
-          recordNoteEdit(note.id);
-          if (state.editingTitle) note.title += actEl.dataset.key;
-          else note.paragraphs[state.activeParaIndex] += actEl.dataset.key;
+        if (document.activeElement && typeof document.activeElement.blur === "function") {
+          document.activeElement.blur();
         }
         render();
+        break;
+      case "kb-key": {
+        const note = NOTES[state.currentNoteId];
+        if (!note) break;
+        const key = actEl.dataset.key || "";
+        if (state.editingTitle) {
+          const ti = document.getElementById("active-note-title");
+          recordNoteEdit(note.id, { coalesceKey: "title" });
+          if (ti) {
+            const start = ti.selectionStart ?? ti.value.length;
+            const end = ti.selectionEnd ?? start;
+            note.title = ti.value.slice(0, start) + key + ti.value.slice(end);
+            ti.value = note.title;
+            ti.focus();
+            ti.setSelectionRange(start + key.length, start + key.length);
+            const hdr = document.getElementById("header-title-text");
+            if (hdr) hdr.textContent = note.title || "Без названия";
+            const chipLabel = document.querySelector(`.tab-chip[data-tab-id="${note.id}"] .tab-chip-label`);
+            if (chipLabel) chipLabel.textContent = note.title || "Без названия";
+            updateToolbarHistoryButtons(note.id);
+          } else {
+            note.title += key;
+            render();
+          }
+        } else {
+          insertTextAtBodyCaret(key, { coalesceKey: "body" });
+        }
         break;
       }
       case "insert-block": {
         const note = NOTES[state.currentNoteId];
         if (note) {
+          const text = actEl.dataset.text || "";
+          const idx = Math.max(0, Math.min(lastBodySelection?.start?.paraIndex ?? state.activeParaIndex, Math.max(0, note.paragraphs.length - 1)));
+          const offset = Math.max(0, Math.min(lastBodySelection?.start?.offset ?? (note.paragraphs[idx] || "").length, (note.paragraphs[idx] || "").length));
           recordNoteEdit(note.id);
-          note.paragraphs[state.activeParaIndex] += ` ${actEl.dataset.text}`;
+          const cur = note.paragraphs[idx] || "";
+          if (/^(## |- \[ \] |- )$/.test(text)) {
+            note.paragraphs[idx] = cur.startsWith(text) ? cur : `${text}${cur}`;
+            pendingCaret = { paraIndex: idx, offset: cur.startsWith(text) ? offset : offset + text.length };
+          } else {
+            note.paragraphs[idx] = cur.slice(0, offset) + text + cur.slice(offset);
+            pendingCaret = { paraIndex: idx, offset: offset + text.length };
+          }
+          state.activeParaIndex = idx;
         }
         state.sheet = null;
         render();
@@ -4215,26 +4682,38 @@
         if (fUndo) fUndo.disabled = false;
         if (fRedo) fRedo.disabled = true;
       }
-    } else if (e.target.id === "active-note-editor") {
+    } else if (e.target.id === "note-body-editor") {
       const note = NOTES[state.currentNoteId];
       if (note) {
-        recordNoteEdit(note.id, { coalesceKey: `para-${state.activeParaIndex}` });
-        note.paragraphs[state.activeParaIndex] = e.target.value;
-        const fUndo = document.getElementById("btn-format-undo");
-        const fRedo = document.getElementById("btn-format-redo");
-        if (fUndo) fUndo.disabled = false;
-        if (fRedo) fRedo.disabled = true;
+        syncBodyEditorToNote(e.target, note, { coalesceKey: "body" });
+        scrollCaretIntoView(e.target);
       }
     }
   });
 
   document.addEventListener("keydown", (e) => {
     const tag = e.target?.tagName;
-    const isTyping = tag === "INPUT" || tag === "TEXTAREA";
+    const isContentEditable = Boolean(e.target?.isContentEditable);
+    const isTyping = tag === "INPUT" || tag === "TEXTAREA" || isContentEditable;
+
+    if (isContentEditable && e.target?.id === "note-body-editor" && (e.metaKey || e.ctrlKey)) {
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        e.preventDefault();
+        performNoteUndo();
+        return;
+      }
+      if ((k === "z" && e.shiftKey) || k === "y") {
+        e.preventDefault();
+        performNoteRedo();
+        return;
+      }
+    }
 
     if (e.key === "Enter" && e.target?.id === "active-note-title") {
       e.preventDefault();
       state.editingTitle = false;
+      pendingCaret = { paraIndex: 0, offset: 0 };
       render();
       return;
     }
