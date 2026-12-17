@@ -91,6 +91,7 @@ fn the_key_store_service_is_the_documented_one() {
     assert_ne!(SECRET_ACCOUNT_KEY, SECRET_DEVICE_TOKEN);
 }
 
+#[cfg(not(target_os = "android"))]
 #[test]
 fn native_key_store_backend_is_configured() {
     // as in `credentials.rs`: without the platform feature keyring silently uses mock storage
@@ -106,6 +107,7 @@ fn native_key_store_backend_is_configured() {
         .is::<keyring::windows::WinCredential>());
 }
 
+#[cfg(not(target_os = "android"))]
 #[test]
 #[ignore = "writes and removes one uniquely named synthetic entry in the real system key store"]
 fn the_system_key_store_round_trip() {

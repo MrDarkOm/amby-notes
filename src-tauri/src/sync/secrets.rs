@@ -67,7 +67,8 @@ impl SecretStore for MemorySecrets {
     }
 }
 
-/// The system key store (`keyring`).
+/// The system key store (`keyring`); desktop only, as keyring v3 is not built for Android.
+#[cfg(not(target_os = "android"))]
 #[derive(Debug, Default, Clone, Copy)]
 pub struct KeyringStore;
 
@@ -78,6 +79,7 @@ pub type SystemSecrets = KeyringStore;
 #[cfg(target_os = "android")]
 pub type SystemSecrets = super::secrets_android::AndroidKeystoreSecrets;
 
+#[cfg(not(target_os = "android"))]
 impl SecretStore for KeyringStore {
     fn get(&self, name: &str) -> Result<Option<String>, SecretError> {
         match crate::keychain_access::sync_access(|| {
@@ -869,12 +871,12 @@ mod profile_tests {
 }
 
 #[cfg(test)]
-mod store_contract_tests {
+pub(crate) mod store_contract_tests {
     use super::{MemorySecrets, SecretStore};
 
     /// What every store, including the Android Keystore one, must do. The Android store cannot run
     /// on the host; its behaviour is proved on an emulator against this same sequence.
-    fn contract(store: &dyn SecretStore) {
+    pub(crate) fn contract(store: &dyn SecretStore) {
         assert_eq!(store.get("c").unwrap(), None, "a missing entry is None");
         store.delete("c").unwrap();
         store.set("c", "one").unwrap();
