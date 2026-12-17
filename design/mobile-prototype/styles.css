@@ -1492,6 +1492,11 @@ html.dark .tab-strip-island {
     opacity var(--dur-std) var(--ease-out);
 }
 
+.island-wrap.is-narrow {
+  left: 8px;
+  right: 8px;
+}
+
 .island-wrap.is-absent {
   display: none;
 }
@@ -1504,6 +1509,7 @@ html.dark .tab-strip-island {
 
 .island-wrap.island-hidden .floating-island,
 .island-wrap.island-hidden .conflict-island,
+.island-wrap.island-hidden .tabs-bubble-wrap,
 .island-wrap.island-hidden .tabs-bubble-btn,
 .island-wrap.island-hidden .undo-island-wrap,
 .island-wrap.island-hidden .undo-island-btn {
@@ -1522,15 +1528,18 @@ html.dark .tab-strip-island {
 }
 
 .bottom-islands-row {
-  display: flex;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  max-width: 100%;
+  column-gap: 8px;
   pointer-events: none;
 }
 
-/* Dynamic Undo / Redo island (note screen only): 0 -> hidden, 1 -> circle, 2 -> pill */
+/* Dynamic Undo / Redo island (note screen only): anchored to left of centre island, grows leftward */
 .undo-island-wrap {
+  grid-column: 1;
+  justify-self: end;
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
@@ -1548,17 +1557,16 @@ html.dark .tab-strip-island {
   overflow: hidden;
   width: 0;
   max-width: 0;
-  margin-right: 0;
   opacity: 0;
-  transform: scale(0.86);
+  transform-origin: right center;
+  transform: scale(0.86) translateX(8px);
   transition:
     width var(--dur-std) var(--ease-out),
     max-width var(--dur-std) var(--ease-out),
-    margin-right var(--dur-std) var(--ease-out),
     padding var(--dur-std) var(--ease-out),
-    opacity var(--dur-fast) var(--ease-out),
+    opacity var(--dur-std) var(--ease-out),
     transform var(--dur-std) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
+    border-color var(--dur-std) var(--ease-out);
 }
 
 html.dark .undo-island-wrap {
@@ -1570,29 +1578,34 @@ html.dark .undo-island-wrap {
 .undo-island-wrap.count-1 {
   width: 56px;
   max-width: 56px;
-  margin-right: 8px;
+  padding: 5px;
   opacity: 1;
-  transform: scale(1);
+  transform: scale(1) translateX(0);
 }
 
 .undo-island-wrap.count-2 {
-  width: 100px;
-  max-width: 100px;
-  margin-right: 8px;
+  width: 98px;
+  max-width: 98px;
+  padding: 5px 4px;
   opacity: 1;
-  transform: scale(1);
+  transform: scale(1) translateX(0);
+}
+
+.island-wrap.is-narrow .undo-island-wrap.count-2 {
+  width: 88px;
+  max-width: 88px;
+  padding: 5px 3px;
 }
 
 .undo-island-wrap.is-hidden {
   width: 0;
   max-width: 0;
-  margin-right: 0;
   padding-left: 0;
   padding-right: 0;
   border-width: 0;
   box-shadow: none;
   opacity: 0;
-  transform: scale(0.86);
+  transform: scale(0.86) translateX(8px);
   pointer-events: none;
 }
 
@@ -1620,8 +1633,8 @@ html.dark .undo-island-wrap {
     width var(--dur-std) var(--ease-out),
     min-width var(--dur-std) var(--ease-out),
     max-width var(--dur-std) var(--ease-out),
-    opacity var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-std) var(--ease-out),
+    transform var(--dur-std) var(--ease-out),
     background var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
 }
@@ -1635,6 +1648,12 @@ html.dark .undo-island-wrap {
   pointer-events: auto;
 }
 
+.island-wrap.is-narrow .undo-island-wrap.count-2 .undo-island-btn.is-visible {
+  min-width: 40px;
+  max-width: 40px;
+  width: 40px;
+}
+
 .undo-island-btn:hover {
   background: var(--color-surface-hover);
   color: var(--color-fg);
@@ -1645,32 +1664,30 @@ html.dark .undo-island-wrap {
 }
 
 .tabs-bubble-wrap {
+  grid-column: 3;
+  justify-self: start;
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   flex-shrink: 0;
-  overflow: hidden;
   pointer-events: none;
-  max-width: 0;
-  margin-left: 0;
   opacity: 0;
-  transform: scale(0.88);
+  transform-origin: left center;
+  transform: scale(0.86) translateX(-8px);
   transition:
-    max-width var(--dur-std) var(--ease-out),
-    margin-left var(--dur-std) var(--ease-out),
-    opacity var(--dur-fast) var(--ease-out),
+    opacity var(--dur-std) var(--ease-out),
     transform var(--dur-std) var(--ease-out);
 }
 
 .tabs-bubble-wrap.is-visible {
-  max-width: 96px;
-  margin-left: 8px;
   opacity: 1;
-  transform: scale(1);
+  transform: scale(1) translateX(0);
   pointer-events: auto;
 }
 
 .tabs-bubble-btn {
   min-width: 50px;
+  max-width: 100%;
   min-height: 56px;
   padding: 0 12px;
   border-radius: var(--radius-pill);
@@ -1693,6 +1710,11 @@ html.dark .undo-island-wrap {
     background var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out),
     transform var(--dur-fast) var(--ease-out);
+}
+
+.island-wrap.is-narrow .tabs-bubble-btn {
+  min-width: 46px;
+  padding: 0 10px;
 }
 
 html.dark .tabs-bubble-btn {
@@ -1810,25 +1832,36 @@ html.dark .conflict-island {
 }
 
 .floating-island {
+  grid-column: 2;
+  justify-self: center;
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 2px;
+  width: 226px;
+  min-width: 226px;
+  max-width: 226px;
   height: 56px;
   min-height: 56px;
-  padding: 5px 8px;
+  padding: 5px;
   border-radius: 999px;
   background: var(--color-surface-overlay);
   border: 1px solid var(--color-line-strong);
   box-shadow:
     0 10px 28px rgba(15, 23, 42, 0.16),
     0 2px 6px rgba(15, 23, 42, 0.08);
-  max-width: 100%;
+  flex-shrink: 0;
+  transition:
+    width var(--dur-std) var(--ease-out),
+    min-width var(--dur-std) var(--ease-out),
+    max-width var(--dur-std) var(--ease-out);
 }
 
-.floating-island.island-icons-only {
-  gap: 4px;
-  padding: 5px 6px;
+.floating-island.island-compact {
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
 }
 
 html.dark .floating-island {
@@ -1838,9 +1871,11 @@ html.dark .floating-island {
 }
 
 .island-btn {
-  min-width: 44px;
+  width: 82px;
+  min-width: 82px;
+  height: 44px;
   min-height: 44px;
-  padding: 0 11px;
+  padding: 0;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -1852,21 +1887,37 @@ html.dark .floating-island {
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
+  overflow: hidden;
   cursor: pointer;
   flex-shrink: 0;
   transition:
+    width var(--dur-std) var(--ease-out),
+    min-width var(--dur-std) var(--ease-out),
+    gap var(--dur-std) var(--ease-out),
     background var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
 }
 
-.floating-island.island-note .island-btn {
-  padding: 0 8px;
+.floating-island.island-compact .island-btn:not(.island-btn-create) {
+  width: 44px;
+  min-width: 44px;
+  gap: 0;
 }
 
-.island-btn.island-btn-icon,
-.floating-island.island-icons-only .island-btn {
-  min-width: 44px;
-  padding: 0 8px;
+.island-btn-label {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 48px;
+  opacity: 1;
+  transition:
+    max-width var(--dur-std) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.floating-island.island-compact .island-btn-label {
+  max-width: 0;
+  opacity: 0;
 }
 
 .island-btn:disabled {
@@ -1891,16 +1942,12 @@ html.dark .floating-island {
 }
 
 .island-btn-create {
-  min-width: 48px;
-  padding: 0 14px;
+  width: 46px;
+  min-width: 46px;
+  padding: 0;
   background: var(--color-accent);
   color: var(--color-fg-on-accent);
   font-weight: 600;
-}
-
-.floating-island.island-icons-only .island-btn-create {
-  min-width: 48px;
-  padding: 0 12px;
 }
 
 .island-btn-create:hover {

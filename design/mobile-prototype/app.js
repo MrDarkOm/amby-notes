@@ -2877,7 +2877,17 @@
               ${icon("redo-2", "icon-sm")}
             </button>
           </div>
-          <nav class="floating-island" id="floating-island" aria-label="Нижняя навигация"></nav>
+          <nav class="floating-island" id="floating-island" aria-label="Нижняя навигация">
+            <button type="button" class="island-btn" id="btn-island-search" data-action="go-search" aria-current="false" aria-label="Поиск" title="Поиск">
+              ${icon("search", "icon-sm")}<span class="island-btn-label">Поиск</span>
+            </button>
+            <button type="button" class="island-btn island-btn-create" id="btn-island-create" data-action="open-create-menu" aria-label="Создать" title="Создать">
+              ${icon("plus")}
+            </button>
+            <button type="button" class="island-btn" id="btn-island-menu" data-action="open-app-menu" aria-current="false" aria-label="Меню" title="Меню">
+              ${icon("settings-2", "icon-sm")}<span class="island-btn-label">Меню</span>
+            </button>
+          </nav>
           <div class="tabs-bubble-wrap" id="tabs-bubble-wrap">
             <button type="button" class="tabs-bubble-btn" id="btn-tabs-bubble" data-action="open-tabs-sheet" aria-label="Открытые вкладки">
               ${icon("copy", "icon-sm")}<span id="tabs-bubble-count">3</span>
@@ -3096,12 +3106,15 @@
     const undoBtn = document.getElementById("btn-island-undo");
     const redoBtn = document.getElementById("btn-island-redo");
     const island = document.getElementById("floating-island");
+    const searchBtn = document.getElementById("btn-island-search");
+    const menuBtn = document.getElementById("btn-island-menu");
     const tabsWrap = document.getElementById("tabs-bubble-wrap");
     const tabsBtn = document.getElementById("btn-tabs-bubble");
     const tabsCountEl = document.getElementById("tabs-bubble-count");
 
     wrap.classList.toggle("is-absent", Boolean(hideIsland));
     wrap.classList.toggle("island-hidden", !hideIsland && state.islandHidden);
+    wrap.classList.toggle("is-narrow", state.width <= 360);
     if (hideIsland) return;
 
     const isNote = state.screen === "note";
@@ -3111,8 +3124,11 @@
     const undoCount = (canUndo ? 1 : 0) + (canRedo ? 1 : 0);
     const showUndoIsland = undoCount > 0;
     const showTabsBubble = state.openTabs.length >= 2;
-    // At 360 px stay icons-only; also drop text labels at 390 px when both Undo/Redo and tabs bubble are visible
-    const iconsOnly = state.width <= 360 || (showUndoIsland && showTabsBubble);
+    // Show «Поиск»/«Меню» labels when both sides of the centred island have room;
+    // fade out symmetrically around "+" when side islands tighten the available space.
+    const compactIsland = state.width <= 360
+      ? (showUndoIsland || showTabsBubble)
+      : undoCount >= 2;
 
     undoWrap.classList.toggle("is-hidden", !showUndoIsland);
     undoWrap.classList.toggle("count-1", undoCount === 1);
@@ -3127,23 +3143,12 @@
     redoBtn.tabIndex = canRedo ? 0 : -1;
     redoBtn.setAttribute("aria-hidden", String(!canRedo));
 
-    island.className = [
-      "floating-island",
-      iconsOnly ? "island-icons-only" : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
-
-    island.innerHTML = `
-      <button type="button" class="island-btn" id="btn-island-search" data-action="go-search" aria-current="${state.screen === "search" ? "page" : "false"}" aria-label="Поиск" title="Поиск">
-        ${icon("search", "icon-sm")}${iconsOnly ? "" : "<span>Поиск</span>"}
-      </button>
-      <button type="button" class="island-btn island-btn-create" id="btn-island-create" data-action="open-create-menu" aria-label="Создать" title="Создать">
-        ${icon("plus")}
-      </button>
-      <button type="button" class="island-btn" id="btn-island-menu" data-action="open-app-menu" aria-current="${state.screen === "settings" || state.screen === "sync-settings" ? "page" : "false"}" aria-label="Меню" title="Меню">
-        ${icon("settings-2", "icon-sm")}${iconsOnly ? "" : "<span>Меню</span>"}
-      </button>`;
+    island.classList.toggle("island-compact", compactIsland);
+    searchBtn.setAttribute("aria-current", state.screen === "search" ? "page" : "false");
+    menuBtn.setAttribute(
+      "aria-current",
+      state.screen === "settings" || state.screen === "sync-settings" ? "page" : "false",
+    );
 
     tabsWrap.classList.toggle("is-visible", showTabsBubble);
     tabsWrap.setAttribute("aria-hidden", String(!showTabsBubble));
