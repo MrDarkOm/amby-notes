@@ -1,4 +1,4 @@
-/* Amby Notes Mobile Prototype — clickable 10-screen Android phone prototype.
+/* Amby Notes Mobile Prototype — clickable Android phone prototype (new navigation).
  * Zero network requests, zero build step, pure offline JS. */
 (function () {
   "use strict";
@@ -21,17 +21,38 @@
   // ── Prototype Data ────────────────────────────────────────────────────────
   const FRAMES = [
     { id: "first-launch", num: "01", label: "Первый запуск" },
-    { id: "home", num: "02", label: "Главная" },
-    { id: "notes", num: "03", label: "Заметки и папка" },
-    { id: "note", num: "04", label: "Заметка: чтение и правка" },
-    { id: "capture", num: "05", label: "Быстрая запись (+)" },
-    { id: "search", num: "06", label: "Поиск" },
-    { id: "details", num: "07", label: "Детали заметки" },
+    { id: "files", num: "02", label: "Файлы (старт)" },
+    { id: "note", num: "03", label: "Заметка: чтение и правка" },
+    { id: "panel-left", num: "04", label: "Левая панель" },
+    { id: "panel-right", num: "05", label: "Правая панель" },
+    { id: "capture", num: "06", label: "Быстрая запись" },
+    { id: "search", num: "07", label: "Поиск" },
     { id: "conflict", num: "08", label: "Конфликт версий" },
-    { id: "sync", num: "09", label: "Синхронизация" },
-    { id: "more", num: "10", label: "Ещё и настройки" },
+    { id: "sync-sheet", num: "09", label: "Синхронизация и события" },
+    { id: "settings", num: "10", label: "Настройки" },
     { id: "database", num: "А", label: "База данных (просмотр)" },
-    { id: "desktop-only", num: "Б", label: "Только на компьютере" },
+    { id: "graph", num: "Б", label: "Граф (полный экран)" },
+    { id: "desktop-only", num: "В", label: "Только на компьютере" },
+  ];
+
+  const SECTION_META = {
+    files: { id: "files", label: "Файлы", icon: "folder" },
+    favorites: { id: "favorites", label: "Избр.", fullLabel: "Избранное", icon: "star" },
+    tags: { id: "tags", label: "Теги", icon: "hash" },
+    graph: { id: "graph", label: "Граф", icon: "share-2" },
+    outline: { id: "outline", label: "Оглавл.", fullLabel: "Оглавление", icon: "list-tree" },
+    links: { id: "links", label: "Ссылки", icon: "link-2" },
+    properties: { id: "properties", label: "Свойства", icon: "sliders-horizontal" },
+  };
+
+  const FOLDERS = [
+    { name: "Входящие", count: 3, desc: "Новые быстрые записи по умолчанию" },
+    { name: "Проекты", count: 5, desc: "Рабочие проекты" },
+    { name: "Проекты / Android", count: 4, desc: "Мобильное приложение 0.1.11" },
+    { name: "Проекты / Веб", count: 2, desc: "Документация и сайт" },
+    { name: "Дневник", count: 14, desc: "Ежедневные заметки" },
+    { name: "Личное", count: 7, desc: "Идеи и заметки для себя" },
+    { name: "Архив", count: 12, desc: "Завершённые материалы" },
   ];
 
   const NOTES = {
@@ -43,10 +64,14 @@
       favorite: true,
       pinned: true,
       tags: ["#релиз", "#android"],
+      headings: ["План релиза 0.1.11", "Навигация и панели", "Вложения и офлайн-проверка"],
       paragraphs: [
         "Мобильная версия работает как полноценное устройство: заметки хранятся локально в хранилище приложения и открываются без сети.",
         "Связанная заметка: [[Чек-лист офлайн-режима]] — проверьте перед сборкой APK.",
         "При прокрутке курсор не ставится. Нажмите на абзац, чтобы начать правку — активная строка останется над клавиатурой.",
+        "Островок навигации внизу скрывается при прокрутке заметки вниз и возвращается при прокрутке вверх или нажатии на заголовок.",
+        "Боковые панели открываются свайпом от левого или правого края. Внизу каждой панели расположен переключатель разделов: удерживайте кнопку раздела, чтобы перенести его в другую панель.",
+        "Все локальные правки записываются атомарно. При одновременном изменении на компьютере и телефоне обе версии сохраняются до разбора конфликта.",
       ],
       attachments: [
         { id: "img1", kind: "image", name: "Схема навигации.png", size: "420 КБ", state: "ready" },
@@ -62,33 +87,37 @@
       favorite: true,
       pinned: false,
       tags: ["#android"],
+      headings: ["Чек-лист офлайн-режима", "Правила вложений"],
       paragraphs: [
         "1. Создание нового хранилища работает без подключения к интернету.",
         "2. Изображения загружаются автоматически, остальные вложения — по нажатию.",
         "3. Незагруженный файл визуально отличается от отсутствующего.",
+        "4. После восстановления сети ожидающие правки отправляются автоматически без потери локальных черновиков.",
       ],
       attachments: [],
     },
     "daily-16": {
       id: "daily-16",
-      title: "16 декабря 2026",
+      title: "17 декабря 2026",
       folder: "Дневник",
       updated: "Сегодня, 09:15",
       favorite: false,
       pinned: true,
       tags: ["#день"],
+      headings: ["17 декабря 2026", "Задачи на день"],
       paragraphs: [
-        "Утвердить 10 мобильных экранов до начала кода мобильной оболочки.",
-        "Проверить «Назад»: клавиатура → лист/меню → экран.",
+        "Проверить новую навигацию: плавающий островок, кнопки Назад/Вперёд в шапке и свайп боковых панелей.",
+        "Проверить «Назад»: клавиатура → лист → панель → история экранов.",
+        "Проверить перенос раздела между левой и правой панелью долгим нажатием.",
       ],
       attachments: [],
     },
   };
 
   const DATABASE_RECORDS = [
-    { id: "plan-0111", title: "План релиза 0.1.11", status: "В работе", priority: "Высокий", date: "16 дек" },
+    { id: "plan-0111", title: "План релиза 0.1.11", status: "В работе", priority: "Высокий", date: "17 дек" },
     { id: "offline-checklist", title: "Чек-лист офлайн-режима", status: "Готово", priority: "Высокий", date: "15 дек" },
-    { id: "daily-16", title: "Прототип Android A1", status: "На проверке", priority: "Средний", date: "16 дек" },
+    { id: "daily-16", title: "Прототип Android A1", status: "На проверке", priority: "Средний", date: "17 дек" },
   ];
 
   // ── Application State ─────────────────────────────────────────────────────
@@ -97,9 +126,9 @@
     width: 390,
     textSize: "normal", // normal | large | xlarge
     mode: "normal", // normal | empty | offline | pending | save-failed | conflict
-    screen: "home",
-    stack: [], // previous screen snapshots for Back
-    activeTab: "home",
+    screen: "files", // start screen is the notes/files list
+    historyBack: [],
+    historyForward: [],
     firstLaunchStep: "choose", // choose | server | signin
     serverChoice: "amby",
     folderPath: ["Хранилище", "Проекты", "Android"],
@@ -109,16 +138,28 @@
     readingMode: false,
     sourceMode: false,
     activeParaIndex: 2,
-    bottomBarHidden: false,
+    islandHidden: false,
     searchQuery: "офлайн",
     searchFilter: "all", // all | folder | tag
     dbView: "list", // list | cards
-    desktopOnlyItem: { kind: "Холст", title: "Карта архитектуры", link: "amby://vault/Проекты/Карта-архитектуры.canvas" },
+    desktopOnlyItem: {
+      kind: "Холст",
+      title: "Карта архитектуры",
+      link: "amby://vault/Проекты/Карта-архитектуры.canvas",
+    },
     copiedLink: false,
-    // Active overlays (Back dismisses keyboard -> dialog -> sheet -> screen)
-    sheet: null, // null | { type, tab?, payload? }
+    // Side panels
+    openPanel: null, // null | "left" | "right"
+    leftSections: ["files", "favorites", "tags", "graph"],
+    rightSections: ["outline", "links", "properties"],
+    activeLeftSection: "files",
+    activeRightSection: "outline",
+    sectionMenu: null, // null | { sectionId, side }
+    // Overlays (Back priority: keyboard -> dialog -> sectionMenu -> sheet -> panel -> screen history)
+    sheet: null, // null | { type, tab?, title? }
     dialog: null, // null | { title, desc, confirmLabel, destructive, onConfirm }
     captureDraft: { text: "", folder: "Входящие", photoAttached: false },
+    capturePickingFolder: false,
     inboxCount: 3,
     trashItems: [{ id: "old-draft", title: "Черновик встречи", origin: "Проекты / Android", deleted: "Вчера" }],
     conflictBlocks: [
@@ -153,43 +194,89 @@
     }, 2600);
   }
 
-  // ── Navigation & Back Priority (keyboard -> dialog -> sheet -> screen) ───
+  function snapshotScreen() {
+    return {
+      screen: state.screen,
+      searchQuery: state.searchQuery,
+      searchFilter: state.searchFilter,
+      currentNoteId: state.currentNoteId,
+      folderPath: [...state.folderPath],
+    };
+  }
+
+  function applySnapshot(snap) {
+    state.screen = snap.screen;
+    state.searchQuery = snap.searchQuery;
+    state.searchFilter = snap.searchFilter;
+    state.currentNoteId = snap.currentNoteId;
+    if (snap.folderPath) state.folderPath = [...snap.folderPath];
+    state.editing = false;
+    state.islandHidden = false;
+    state.sheet = null;
+    state.dialog = null;
+    state.openPanel = null;
+    state.sectionMenu = null;
+  }
+
+  // ── Navigation & Back/Forward History ─────────────────────────────────────
   function navigate(nextScreen, opts = {}) {
     if (opts.resetStack) {
-      state.stack = [];
-    } else if (state.screen !== nextScreen) {
-      state.stack.push({
-        screen: state.screen,
-        activeTab: state.activeTab,
-        searchQuery: state.searchQuery,
-        searchFilter: state.searchFilter,
-        currentNoteId: state.currentNoteId,
-      });
+      state.historyBack = [];
+      state.historyForward = [];
+    } else if (state.screen !== nextScreen || (opts.noteId && opts.noteId !== state.currentNoteId)) {
+      state.historyBack.push(snapshotScreen());
+      state.historyForward = [];
     }
     state.screen = nextScreen;
-    if (opts.tab) state.activeTab = opts.tab;
     if (opts.noteId) state.currentNoteId = opts.noteId;
     state.editing = Boolean(opts.editing);
-    state.bottomBarHidden = nextScreen === "note";
+    state.islandHidden = false;
     state.sheet = opts.sheet || null;
     state.dialog = null;
+    state.openPanel = null;
+    state.sectionMenu = null;
+    state.capturePickingFolder = false;
+    render();
+  }
+
+  function handleForward() {
+    if (state.historyForward.length === 0) return;
+    state.historyBack.push(snapshotScreen());
+    const next = state.historyForward.pop();
+    applySnapshot(next);
     render();
   }
 
   function openSheet(sheet, triggerSelector = null) {
     state.lastFocusSelector = triggerSelector;
     state.sheet = sheet;
+    state.sectionMenu = null;
+    if (sheet?.type !== "capture") state.capturePickingFolder = false;
     render();
   }
 
   function closeSheet() {
     state.sheet = null;
+    state.capturePickingFolder = false;
     render();
     if (state.lastFocusSelector) {
       const el = document.querySelector(state.lastFocusSelector);
       if (el) el.focus();
       state.lastFocusSelector = null;
     }
+  }
+
+  function openPanel(side) {
+    state.openPanel = side;
+    state.sectionMenu = null;
+    state.editing = false;
+    render();
+  }
+
+  function closePanel() {
+    state.openPanel = null;
+    state.sectionMenu = null;
+    render();
   }
 
   function handleBack() {
@@ -205,8 +292,19 @@
       render();
       return;
     }
-    // 3. Dismiss sheet / menu (with unsaved capture check)
+    // 3. Dismiss section-move popover
+    if (state.sectionMenu) {
+      state.sectionMenu = null;
+      render();
+      return;
+    }
+    // 4. Dismiss sheet (folder picker -> capture form -> unsaved draft check -> close)
     if (state.sheet) {
+      if (state.sheet.type === "capture" && state.capturePickingFolder) {
+        state.capturePickingFolder = false;
+        render();
+        return;
+      }
       if (state.sheet.type === "capture" && state.captureDraft.text.trim()) {
         state.dialog = {
           title: "Закрыть без сохранения?",
@@ -214,7 +312,7 @@
           confirmLabel: "Закрыть",
           destructive: true,
           onConfirm: () => {
-            state.captureDraft = { text: "", folder: "Входящие", photoAttached: false };
+            state.captureDraft = { text: "", folder: state.captureDraft.folder, photoAttached: false };
             state.dialog = null;
             closeSheet();
           },
@@ -225,13 +323,18 @@
       closeSheet();
       return;
     }
-    // 4. First-launch sub-steps
+    // 5. Dismiss side panel
+    if (state.openPanel) {
+      closePanel();
+      return;
+    }
+    // 6. First-launch sub-steps
     if (state.screen === "first-launch" && state.firstLaunchStep !== "choose") {
       state.firstLaunchStep = state.firstLaunchStep === "signin" ? "server" : "choose";
       render();
       return;
     }
-    // 5. Conflict review returns to block choices; leaving conflict keeps it unresolved
+    // 7. Conflict review returns to block choices; leaving conflict keeps it unresolved
     if (state.screen === "conflict" && state.conflictReview) {
       state.conflictReview = false;
       render();
@@ -240,52 +343,224 @@
     if (state.screen === "conflict") {
       showToast("Конфликт остался нерешённым — обе версии сохранены");
     }
-    // 6. Pop screen stack
-    if (state.stack.length > 0) {
-      const prev = state.stack.pop();
-      state.screen = prev.screen;
-      state.activeTab = prev.activeTab;
-      state.searchQuery = prev.searchQuery;
-      state.searchFilter = prev.searchFilter;
-      state.currentNoteId = prev.currentNoteId;
-      state.bottomBarHidden = state.screen === "note";
+    // 8. Pop screen history
+    if (state.historyBack.length > 0) {
+      state.historyForward.push(snapshotScreen());
+      const prev = state.historyBack.pop();
+      applySnapshot(prev);
       render();
       return;
     }
-    // Default fallback to Home
-    if (state.screen !== "home") {
-      state.screen = "home";
-      state.activeTab = "home";
-      state.bottomBarHidden = false;
+    // Fallback to start screen (files)
+    if (state.screen !== "files") {
+      state.screen = "files";
+      state.islandHidden = false;
       render();
     }
   }
 
-  // ── Sync Status Badge (always icon + text, distinguishable without color) ─
-  function syncStatusInfo() {
-    if (state.mode === "conflict") {
-      return { cls: "state-conflict", icon: "triangle-alert", text: "Конфликт · 1" };
+  function moveSection(sectionId, targetSide) {
+    const fromKey = targetSide === "right" ? "leftSections" : "rightSections";
+    const toKey = targetSide === "right" ? "rightSections" : "leftSections";
+    const fromActiveKey = targetSide === "right" ? "activeLeftSection" : "activeRightSection";
+    const toActiveKey = targetSide === "right" ? "activeRightSection" : "activeLeftSection";
+
+    if (!state[fromKey].includes(sectionId)) return;
+    state[fromKey] = state[fromKey].filter((id) => id !== sectionId);
+    if (!state[toKey].includes(sectionId)) {
+      state[toKey] = [...state[toKey], sectionId];
     }
-    if (state.mode === "save-failed") {
-      return { cls: "state-danger", icon: "octagon-alert", text: "Ошибка записи" };
+    if (state[fromActiveKey] === sectionId) {
+      state[fromActiveKey] = state[fromKey][0] || null;
     }
-    if (state.mode === "offline") {
-      return { cls: "state-offline", icon: "cloud-off", text: "Нет сети" };
-    }
-    if (state.mode === "pending") {
-      return { cls: "state-pending", icon: "cloud-upload", text: "Ждут · 2" };
-    }
-    if (state.syncPaused) {
-      return { cls: "state-offline", icon: "pause", text: "На паузе" };
-    }
-    return { cls: "", icon: "cloud-check", text: "Синхр." };
+    state[toActiveKey] = sectionId;
+    state.sectionMenu = null;
+    const meta = SECTION_META[sectionId];
+    const sideName = targetSide === "right" ? "правую" : "левую";
+    showToast(`«${meta.fullLabel || meta.label}» перенесено в ${sideName} панель`);
   }
 
-  function renderSyncPill(id = "btn-sync-pill") {
+  // ── Sync Icon & Notification Indicator (Header Right, no text pill) ──────
+  function syncStatusInfo() {
+    if (state.mode === "conflict") {
+      return { cls: "state-conflict", icon: "triangle-alert", text: "Конфликт · 1", dotLevel: "level-decision" };
+    }
+    if (state.mode === "save-failed") {
+      return { cls: "state-danger", icon: "octagon-alert", text: "Ошибка записи", dotLevel: "level-danger" };
+    }
+    if (state.mode === "offline") {
+      return { cls: "state-offline", icon: "cloud-off", text: "Нет сети", dotLevel: "level-warning" };
+    }
+    if (state.mode === "pending") {
+      return { cls: "state-pending", icon: "cloud-upload", text: "Ждут отправки · 2", dotLevel: "" };
+    }
+    if (state.syncPaused) {
+      return { cls: "state-offline", icon: "pause", text: "Синхронизация на паузе", dotLevel: "level-warning" };
+    }
+    return { cls: "", icon: "cloud-check", text: "Синхронизировано", dotLevel: "" };
+  }
+
+  function renderHeaderHistory(allowBackOverride = false) {
+    const canBack = allowBackOverride || state.historyBack.length > 0;
+    const canForward = state.historyForward.length > 0;
+    return `
+      <button type="button" class="touch-btn" data-action="back" ${canBack ? "" : "disabled"} aria-label="Назад по истории">
+        ${icon("arrow-left", "icon-sm")}
+      </button>
+      <button type="button" class="touch-btn" data-action="forward" ${canForward ? "" : "disabled"} aria-label="Вперёд по истории">
+        ${icon("arrow-right", "icon-sm")}
+      </button>`;
+  }
+
+  function renderHeaderSyncAndNotif() {
     const info = syncStatusInfo();
-    return `<button type="button" class="sync-pill ${info.cls}" id="${id}" data-action="open-sync-sheet" aria-label="Состояние синхронизации: ${info.text}">
-      ${icon(info.icon, "icon-sm")}<span>${info.text}</span>
-    </button>`;
+    const hasNotif = state.mode !== "empty";
+    return `
+      <div class="header-right-cluster">
+        <button type="button" class="touch-btn header-sync-btn ${info.cls}" id="btn-header-sync" data-action="open-sync-details" aria-label="Синхронизация: ${esc(info.text)}">
+          ${icon(info.icon)}
+        </button>
+        <button type="button" class="touch-btn header-notif-btn" id="btn-header-notif" data-action="open-sync-details" aria-label="Уведомления и детали синхронизации">
+          ${icon("bell", "icon-sm")}
+          ${hasNotif ? `<span class="notif-dot ${info.dotLevel}" aria-hidden="true"></span>` : ""}
+        </button>
+      </div>`;
+  }
+
+  // ── Reusable Offline Graph SVG ────────────────────────────────────────────
+  function renderGraphSvg(large = false) {
+    const h = large ? 320 : 190;
+    return `
+      <div class="graph-box">
+        <svg class="graph-svg" viewBox="0 0 280 ${h}" role="img" aria-label="Граф связей между заметками">
+          <line class="graph-edge" x1="140" y1="${large ? 140 : 88}" x2="62" y2="${large ? 72 : 46}" />
+          <line class="graph-edge" x1="140" y1="${large ? 140 : 88}" x2="222" y2="${large ? 80 : 50}" />
+          <line class="graph-edge" x1="140" y1="${large ? 140 : 88}" x2="82" y2="${large ? 236 : 148}" />
+          <line class="graph-edge" x1="140" y1="${large ? 140 : 88}" x2="210" y2="${large ? 228 : 142}" />
+          <line class="graph-edge" x1="62" y1="${large ? 72 : 46}" x2="82" y2="${large ? 236 : 148}" />
+          <circle class="graph-node-active" cx="140" cy="${large ? 140 : 88}" r="11" />
+          <circle class="graph-node" cx="62" cy="${large ? 72 : 46}" r="8" />
+          <circle class="graph-node" cx="222" cy="${large ? 80 : 50}" r="8" />
+          <circle class="graph-node-tag" cx="82" cy="${large ? 236 : 148}" r="7" />
+          <circle class="graph-node-tag" cx="210" cy="${large ? 228 : 142}" r="7" />
+          <text class="graph-label" x="140" y="${large ? 166 : 112}" text-anchor="middle">План 0.1.11</text>
+          <text class="graph-label" x="62" y="${large ? 56 : 32}" text-anchor="middle">Чек-лист</text>
+          <text class="graph-label" x="222" y="${large ? 64 : 36}" text-anchor="middle">17 дек</text>
+          <text class="graph-label" x="82" y="${large ? 258 : 168}" text-anchor="middle">#android</text>
+          <text class="graph-label" x="210" y="${large ? 250 : 162}" text-anchor="middle">#релиз</text>
+        </svg>
+      </div>`;
+  }
+
+  // ── Reusable Sync Details Content (used in Sync/Notifications sheet) ─────
+  function renderSyncDetailsContent() {
+    const info = syncStatusInfo();
+    const quotaPct = state.syncQuotaWarn ? 92 : 28;
+    const noticeBlock =
+      state.mode === "conflict"
+        ? `<div class="notice-card level-decision" role="status">
+            <div class="notice-top">
+              <span class="notice-icon level-decision">${icon("triangle-alert", "icon-sm")}</span>
+              <div>
+                <p class="notice-title">Конфликт в «План релиза 0.1.11»</p>
+                <p class="notice-desc">Обе версии сохранены. Выберите нужные блоки.</p>
+              </div>
+            </div>
+            <div class="notice-actions">
+              <button type="button" class="touch-btn touch-btn-primary" data-action="go-conflict">Сравнить</button>
+            </div>
+          </div>`
+        : state.mode === "save-failed"
+          ? `<div class="notice-card level-danger" role="alert">
+              <div class="notice-top">
+                <span class="notice-icon level-danger">${icon("octagon-alert", "icon-sm")}</span>
+                <div>
+                  <p class="notice-title">Ошибка записи черновика</p>
+                  <p class="notice-desc">Текст сохраняется в памяти, повторите попытку.</p>
+                </div>
+              </div>
+              <div class="notice-actions">
+                <button type="button" class="touch-btn touch-btn-primary" data-action="retry-save">Сохранить снова</button>
+              </div>
+            </div>`
+          : `<div class="notice-card level-info">
+              <div class="notice-top">
+                <span class="notice-icon level-info">${icon("info", "icon-sm")}</span>
+                <div>
+                  <p class="notice-title">Правки с двух устройств объединены</p>
+                  <p class="notice-desc">«Чек-лист офлайн-режима» · Предыдущая версия сохранена в истории.</p>
+                </div>
+              </div>
+            </div>`;
+
+    return `
+      <section>
+        <p class="section-label">Уведомления</p>
+        ${noticeBlock}
+      </section>
+
+      <div class="card card-pad" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;font-weight:600;">
+            ${icon(info.icon)}<span>${esc(info.text)}</span>
+          </div>
+          <button type="button" class="touch-btn touch-btn-secondary" data-action="sync-refresh">
+            ${icon("refresh-cw", "icon-sm")} Обновить
+          </button>
+        </div>
+        <p class="row-meta" style="white-space:normal;">
+          Сервер Amby · Последняя проверка 2 мин назад. Заметки шифруются на телефоне.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="chip-btn" data-action="toggle-sync-pause" aria-pressed="${state.syncPaused}">
+            ${icon("pause", "icon-sm")} ${state.syncPaused ? "Возобновить" : "Пауза"}
+          </button>
+          <button type="button" class="chip-btn" data-action="toggle-quota-warn" aria-pressed="${state.syncQuotaWarn}">
+            Лимит места (${quotaPct}%)
+          </button>
+        </div>
+      </div>
+
+      <div class="card card-pad" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;font-size:14px;">
+          <span>Место на сервере</span>
+          <strong>${state.syncQuotaWarn ? "920 МБ из 1 ГБ" : "280 МБ из 1 ГБ"}</strong>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${quotaPct}%;${state.syncQuotaWarn ? "background:var(--color-warning);" : ""}"></div></div>
+        ${
+          state.syncQuotaWarn
+            ? `<p class="row-meta" style="color:var(--color-warning-fg);white-space:normal;">Место почти закончилось. Локальные правки сохраняются на телефоне.</p>`
+            : ""
+        }
+      </div>
+
+      <section>
+        <p class="section-label">Вложения на телефоне</p>
+        <div class="card card-pad">
+          <div class="row-title">Изображения — автоматически</div>
+          <p class="row-meta" style="white-space:normal;margin-top:4px;">
+            Остальные файлы (PDF, архивы) загружаются при открытии.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <p class="section-label">Устройства</p>
+        <div class="card">
+          <div class="list-row" style="cursor:default;">
+            ${icon("smartphone")}
+            <span class="row-main"><span class="row-title">Pixel 9 · Этот телефон</span><span class="row-meta">Активно сейчас</span></span>
+          </div>
+          <div class="list-row" style="cursor:default;">
+            ${icon("laptop")}
+            <span class="row-main"><span class="row-title">MacBook Pro</span><span class="row-meta">Синхронизировано 18 мин назад</span></span>
+          </div>
+        </div>
+      </section>
+
+      <button type="button" class="touch-btn touch-btn-danger" style="width:100%;min-height:48px;" data-action="ask-disconnect">
+        ${icon("log-out", "icon-sm")} Отключить этот телефон
+      </button>`;
   }
 
   // ── Screen Renderers ──────────────────────────────────────────────────────
@@ -308,7 +583,7 @@
           ${icon("cloud-upload", "icon-sm")} Подключить синхронизацию
         </button>
         <p class="row-meta" style="white-space:normal;text-align:center;">
-          Создание локального хранилища работает полностью офлайн. Синхронизацию можно подключить позже в «Ещё».
+          Создание локального хранилища работает полностью офлайн. Синхронизацию можно подключить позже в меню.
         </p>
       `;
     } else if (state.firstLaunchStep === "server") {
@@ -378,39 +653,92 @@
         <header class="app-header">
           ${
             state.firstLaunchStep !== "choose"
-              ? `<button type="button" class="touch-btn" data-action="back" aria-label="Назад">${icon("chevron-left")}</button>`
+              ? `<button type="button" class="touch-btn" data-action="back" aria-label="Назад">${icon("arrow-left", "icon-sm")}</button>`
               : ""
           }
           <div class="header-title-wrap"><h2 class="header-title">Начало работы</h2></div>
         </header>`,
-      body: `<div class="screen-body">${body}</div>`,
-      hideBar: true,
+      body: `<div class="screen-body no-island-pad">${body}</div>`,
+      hideIsland: true,
     };
   }
 
-  function renderHome() {
+  function renderFilesListItems(compact = false) {
     if (state.mode === "empty") {
-      return {
-        header: `
-          <header class="app-header">
-            <div class="header-title-wrap"><h2 class="header-title">Главная</h2></div>
-            ${renderSyncPill()}
-          </header>`,
-        body: `
-          <div class="screen-body">
-            <div class="card empty-box">
-              ${icon("file-text", "icon-lg")}
-              <strong style="color:var(--color-fg);font-size:16px;">Хранилище пока пусто</strong>
-              <p style="margin:0;font-size:14px;line-height:1.45;">
-                Создайте первую заметку — она сохранится локально в папке «Входящие».
-              </p>
-              <button type="button" class="touch-btn touch-btn-primary" data-action="open-capture">
-                ${icon("plus", "icon-sm")} Создать первую заметку
-              </button>
-            </div>
-          </div>`,
-      };
+      return `
+        <div class="card empty-box">
+          ${icon("folder", "icon-lg")}
+          <strong style="color:var(--color-fg);">Хранилище пока пусто</strong>
+          <p style="margin:0;font-size:14px;">Нажмите «+» на островке, чтобы создать заметку.</p>
+          <button type="button" class="touch-btn touch-btn-primary" data-action="open-capture">
+            ${icon("plus", "icon-sm")} Создать первую заметку
+          </button>
+        </div>`;
     }
+
+    return `
+      <div class="card">
+        <div class="list-row" style="padding-right:4px;">
+          <button type="button" style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:none;text-align:left;cursor:pointer;min-height:44px;padding:0;" data-action="open-note" data-note="plan-0111">
+            ${icon("file-text")}
+            <span class="row-main">
+              <span class="row-title">План релиза 0.1.11</span>
+              <span class="row-meta">Сегодня, 14:20 · 3 вложения</span>
+            </span>
+          </button>
+          <button type="button" class="touch-btn" id="btn-row-menu-1${compact ? "-p" : ""}" data-action="open-item-actions" data-title="План релиза 0.1.11" aria-label="Действия с заметкой План релиза 0.1.11">
+            ${icon("ellipsis-vertical", "icon-sm")}
+          </button>
+        </div>
+        <div class="list-row" style="padding-right:4px;">
+          <button type="button" style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:none;text-align:left;cursor:pointer;min-height:44px;padding:0;" data-action="open-note" data-note="offline-checklist">
+            ${icon("file-text")}
+            <span class="row-main">
+              <span class="row-title">Чек-лист офлайн-режима</span>
+              <span class="row-meta">Вчера, 19:05</span>
+            </span>
+          </button>
+          <button type="button" class="touch-btn" id="btn-row-menu-2${compact ? "-p" : ""}" data-action="open-item-actions" data-title="Чек-лист офлайн-режима" aria-label="Действия с заметкой Чек-лист офлайн-режима">
+            ${icon("ellipsis-vertical", "icon-sm")}
+          </button>
+        </div>
+        <div class="list-row" style="padding-right:4px;">
+          <button type="button" style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:none;text-align:left;cursor:pointer;min-height:44px;padding:0;" data-action="open-note" data-note="daily-16">
+            ${icon("calendar-days")}
+            <span class="row-main">
+              <span class="row-title">17 декабря 2026</span>
+              <span class="row-meta">Дневник · Сегодня, 09:15</span>
+            </span>
+          </button>
+          <button type="button" class="touch-btn" id="btn-row-menu-3${compact ? "-p" : ""}" data-action="open-item-actions" data-title="17 декабря 2026" aria-label="Действия с заметкой 17 декабря 2026">
+            ${icon("ellipsis-vertical", "icon-sm")}
+          </button>
+        </div>
+        <button type="button" class="list-row" data-action="open-database">
+          ${icon("table-2")}
+          <span class="row-main">
+            <span class="row-title">Задачи спринта</span>
+            <span class="row-meta">База данных · 3 записи · только просмотр</span>
+          </span>
+          ${icon("chevron-right", "icon-sm")}
+        </button>
+        <button type="button" class="list-row" data-action="open-desktop-only">
+          ${icon("monitor")}
+          <span class="row-main">
+            <span class="row-title">Карта архитектуры</span>
+            <span class="row-meta">Холст · только на компьютере</span>
+          </span>
+          ${icon("chevron-right", "icon-sm")}
+        </button>
+      </div>`;
+  }
+
+  function renderFilesStart() {
+    const shortPath =
+      state.folderPath.length > 2
+        ? `… / ${state.folderPath[state.folderPath.length - 2]} / ${state.folderPath[state.folderPath.length - 1]}`
+        : state.folderPath.join(" / ");
+    const fullPath = state.folderPath.join(" / ");
 
     const noticeHtml =
       state.mode === "conflict"
@@ -436,7 +764,7 @@
                 </div>
               </div>
               <div class="notice-actions">
-                <button type="button" class="touch-btn touch-btn-secondary" data-action="go-sync">Открыть синхронизацию</button>
+                <button type="button" class="touch-btn touch-btn-secondary" data-action="open-sync-details">Детали синхронизации</button>
               </div>
             </div>`
           : "";
@@ -444,154 +772,29 @@
     return {
       header: `
         <header class="app-header">
-          <div class="header-title-wrap"><h2 class="header-title">Главная</h2></div>
-          ${renderSyncPill()}
+          ${renderHeaderHistory()}
+          <div class="header-title-wrap">
+            <h2 class="header-title">${esc(state.folderPath[state.folderPath.length - 1])}</h2>
+            <button type="button" class="header-path-btn" data-action="toggle-full-path" aria-expanded="${state.showFullPath}" aria-label="Показать полный путь папки">
+              ${esc(state.showFullPath ? fullPath : shortPath)}
+            </button>
+          </div>
+          ${renderHeaderSyncAndNotif()}
         </header>`,
       body: `
         <div class="screen-body">
           ${noticeHtml}
           <section>
-            <div class="section-head"><p class="section-label">Сегодня</p></div>
-            <div class="card">
-              <button type="button" class="list-row" data-action="open-note" data-note="daily-16">
-                ${icon("calendar-days")}
-                <span class="row-main">
-                  <span class="row-title">Дневная заметка · 16 дек</span>
-                  <span class="row-meta">Дневник · Сегодня, 09:15</span>
-                </span>
-                ${icon("chevron-right", "icon-sm")}
-              </button>
-              <button type="button" class="list-row" data-action="go-notes-inbox">
-                ${icon("inbox")}
-                <span class="row-main">
-                  <span class="row-title">Входящие</span>
-                  <span class="row-meta">Сюда попадают новые быстрые записи</span>
-                </span>
-                <span class="badge">${state.inboxCount}</span>
-              </button>
+            <div class="section-head">
+              <p class="section-label">Заметки и папки</p>
+              <span class="badge">Входящие: ${state.inboxCount}</span>
             </div>
+            ${renderFilesListItems(false)}
           </section>
-
-          <section>
-            <div class="section-head"><p class="section-label">Продолжить</p></div>
-            <div class="card">
-              <button type="button" class="list-row" data-action="open-note" data-note="plan-0111">
-                ${icon("file-text")}
-                <span class="row-main">
-                  <span class="row-title">План релиза 0.1.11</span>
-                  <span class="row-meta">Проекты / Android · Сегодня, 14:20</span>
-                </span>
-                ${icon("chevron-right", "icon-sm")}
-              </button>
-              <button type="button" class="list-row" data-action="open-note" data-note="offline-checklist">
-                ${icon("file-text")}
-                <span class="row-main">
-                  <span class="row-title">Чек-лист офлайн-режима</span>
-                  <span class="row-meta">Проекты / Android · Вчера, 19:05</span>
-                </span>
-                ${icon("chevron-right", "icon-sm")}
-              </button>
-            </div>
-          </section>
-
-          <section>
-            <div class="section-head"><p class="section-label">Избранное и базы</p></div>
-            <div class="card">
-              <button type="button" class="list-row" data-action="open-database">
-                ${icon("table-2")}
-                <span class="row-main">
-                  <span class="row-title">Задачи спринта</span>
-                  <span class="row-meta">База данных · только просмотр</span>
-                </span>
-                ${icon("chevron-right", "icon-sm")}
-              </button>
-              <button type="button" class="list-row" data-action="open-desktop-only">
-                ${icon("monitor")}
-                <span class="row-main">
-                  <span class="row-title">Карта архитектуры</span>
-                  <span class="row-meta">Холст · только на компьютере</span>
-                </span>
-                ${icon("chevron-right", "icon-sm")}
-              </button>
-            </div>
-          </section>
+          <p class="row-meta" style="white-space:normal;">
+            Свайп от левого края открывает разделы (Файлы, Избранное, Теги, Граф); от правого — Оглавление, Ссылки и Свойства.
+          </p>
         </div>`,
-    };
-  }
-
-  function renderNotes() {
-    const shortPath =
-      state.folderPath.length > 2
-        ? `… / ${state.folderPath[state.folderPath.length - 2]} / ${state.folderPath[state.folderPath.length - 1]}`
-        : state.folderPath.join(" / ");
-    const fullPath = state.folderPath.join(" / ");
-
-    const emptyHtml = `
-      <div class="card empty-box">
-        ${icon("folder", "icon-lg")}
-        <strong style="color:var(--color-fg);">Папка пуста</strong>
-        <p style="margin:0;font-size:14px;">Нажмите «+» внизу, чтобы создать заметку.</p>
-      </div>`;
-
-    const listHtml = `
-      <div class="card">
-        <div class="list-row" style="padding-right:4px;">
-          <button type="button" style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:none;text-align:left;cursor:pointer;min-height:44px;padding:0;" data-action="open-note" data-note="plan-0111">
-            ${icon("file-text")}
-            <span class="row-main">
-              <span class="row-title">План релиза 0.1.11</span>
-              <span class="row-meta">Сегодня, 14:20 · 3 вложения</span>
-            </span>
-          </button>
-          <button type="button" class="touch-btn" id="btn-row-menu-1" data-action="open-item-actions" data-title="План релиза 0.1.11" aria-label="Действия с заметкой План релиза 0.1.11">
-            ${icon("ellipsis-vertical", "icon-sm")}
-          </button>
-        </div>
-        <div class="list-row" style="padding-right:4px;">
-          <button type="button" style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:none;text-align:left;cursor:pointer;min-height:44px;padding:0;" data-action="open-note" data-note="offline-checklist">
-            ${icon("file-text")}
-            <span class="row-main">
-              <span class="row-title">Чек-лист офлайн-режима</span>
-              <span class="row-meta">Вчера, 19:05</span>
-            </span>
-          </button>
-          <button type="button" class="touch-btn" id="btn-row-menu-2" data-action="open-item-actions" data-title="Чек-лист офлайн-режима" aria-label="Действия с заметкой Чек-лист офлайн-режима">
-            ${icon("ellipsis-vertical", "icon-sm")}
-          </button>
-        </div>
-        <button type="button" class="list-row" data-action="open-database">
-          ${icon("table-2")}
-          <span class="row-main">
-            <span class="row-title">Задачи спринта</span>
-            <span class="row-meta">База данных · 3 записи · только просмотр</span>
-          </span>
-          ${icon("chevron-right", "icon-sm")}
-        </button>
-        <button type="button" class="list-row" data-action="open-desktop-only">
-          ${icon("monitor")}
-          <span class="row-main">
-            <span class="row-title">Карта архитектуры</span>
-            <span class="row-meta">Холст · только на компьютере</span>
-          </span>
-          ${icon("chevron-right", "icon-sm")}
-        </button>
-      </div>
-      <p class="row-meta" style="white-space:normal;">
-        Нажмите «⋮» (или долгое нажатие на телефоне), чтобы переименовать, переместить, добавить в избранное или убрать в корзину.
-      </p>`;
-
-    return {
-      header: `
-        <header class="app-header">
-          <div class="header-title-wrap">
-            <h2 class="header-title">${esc(state.folderPath[state.folderPath.length - 1])}</h2>
-            <button type="button" class="header-path-btn" data-action="toggle-full-path" aria-expanded="${state.showFullPath}">
-              ${esc(state.showFullPath ? fullPath : shortPath)}
-            </button>
-          </div>
-          ${renderSyncPill()}
-        </header>`,
-      body: `<div class="screen-body">${state.mode === "empty" ? emptyHtml : listHtml}</div>`,
     };
   }
 
@@ -640,7 +843,6 @@
             if (state.editing && idx === state.activeParaIndex) {
               return `<textarea class="note-editor-input" id="active-note-editor" aria-label="Редактируемый абзац">${esc(p)}</textarea>`;
             }
-            // Render [[link]] as tappable button that follows link without opening keyboard!
             const html = esc(p).replace(
               /\[\[([^\]]+)\]\]/g,
               `<button type="button" class="note-link" data-action="follow-wikilink" data-target="$1">$1</button>`,
@@ -709,12 +911,12 @@
           <button type="button" class="touch-btn" data-action="hide-keyboard" aria-label="Скрыть клавиатуру">${icon("keyboard-off", "icon-sm")}</button>
         </div>
         <div class="kb-panel" aria-label="Экранная клавиатура">
-          <div class="kb-row">${"йцукенгшщзх".split("").map((k) => `<button type="button" class="kb-key" data-action="kb-key" data-key="${k}">${k}</button>`).join("")}</div>
-          <div class="kb-row">${"фывапролджэ".split("").map((k) => `<button type="button" class="kb-key" data-action="kb-key" data-key="${k}">${k}</button>`).join("")}</div>
-          <div class="kb-row">${"ячсмитьбю".split("").map((k) => `<button type="button" class="kb-key" data-action="kb-key" data-key="${k}">${k}</button>`).join("")}</div>
+          <div class="kb-row">${"йцукенгшщзх".split("").map((k) => `<button type="button" class="kb-key" data-action="kb-key" data-key="${k}" aria-label="${k}">${k}</button>`).join("")}</div>
+          <div class="kb-row">${"фывапролджэ".split("").map((k) => `<button type="button" class="kb-key" data-action="kb-key" data-key="${k}" aria-label="${k}">${k}</button>`).join("")}</div>
+          <div class="kb-row">${"ячсмитьбю".split("").map((k) => `<button type="button" class="kb-key" data-action="kb-key" data-key="${k}" aria-label="${k}">${k}</button>`).join("")}</div>
           <div class="kb-row">
-            <button type="button" class="kb-key kb-key-wide" data-action="kb-key" data-key=" ">Пробел</button>
-            <button type="button" class="kb-key" style="max-width:72px;flex:2;" data-action="hide-keyboard">Готово</button>
+            <button type="button" class="kb-key kb-key-wide" data-action="kb-key" data-key=" " aria-label="Пробел">Пробел</button>
+            <button type="button" class="kb-key" style="max-width:72px;flex:2;" data-action="hide-keyboard" aria-label="Готово">Готово</button>
           </div>
         </div>`
       : "";
@@ -722,16 +924,16 @@
     return {
       header: `
         <header class="app-header">
-          <button type="button" class="touch-btn" data-action="back" aria-label="Назад">${icon("chevron-left")}</button>
-          <div class="header-title-wrap" data-action="toggle-bottom-bar" style="cursor:pointer;">
+          ${renderHeaderHistory()}
+          <button type="button" class="header-title-wrap" style="background:none;border:none;text-align:left;cursor:pointer;min-height:44px;justify-content:center;" data-action="toggle-island" aria-label="Показать или скрыть нижнюю панель навигации">
             <h2 class="header-title">${esc(note.title)}</h2>
-            <span class="row-meta">${esc(note.folder)} · нажмите для панели</span>
-          </div>
-          ${renderSyncPill()}
+            <span class="row-meta">${esc(note.folder)}</span>
+          </button>
+          ${renderHeaderSyncAndNotif()}
           <button type="button" class="touch-btn" id="btn-note-menu" data-action="open-note-menu" aria-label="Меню заметки">${icon("ellipsis-vertical")}</button>
         </header>`,
       body: `
-        <div class="screen-body" id="note-scroll">
+        <div class="screen-body ${state.editing ? "no-island-pad" : ""}" id="note-scroll">
           ${saveFailedCard}
           ${conflictCard}
           ${readingBanner}
@@ -742,15 +944,20 @@
           </article>
         </div>
         ${editorBarHtml}`,
-      hideBar: state.editing || state.bottomBarHidden,
+      hideIsland: state.editing,
     };
   }
 
   function renderSearch() {
     const q = state.searchQuery.trim().toLowerCase();
     const allNotes = Object.values(NOTES);
-    const titleMatches = allNotes.filter((n) => n.title.toLowerCase().includes(q));
-    const textMatches = allNotes.filter(
+    const filtered = allNotes.filter((n) => {
+      if (state.searchFilter === "folder" && !n.folder.includes("Проекты")) return false;
+      if (state.searchFilter === "tag" && !n.tags.includes("#android")) return false;
+      return true;
+    });
+    const titleMatches = filtered.filter((n) => n.title.toLowerCase().includes(q));
+    const textMatches = filtered.filter(
       (n) => !titleMatches.includes(n) && n.paragraphs.some((p) => p.toLowerCase().includes(q)),
     );
 
@@ -808,8 +1015,9 @@
     return {
       header: `
         <header class="app-header">
+          ${renderHeaderHistory()}
           <div class="header-title-wrap"><h2 class="header-title">Поиск</h2></div>
-          ${renderSyncPill()}
+          ${renderHeaderSyncAndNotif()}
         </header>`,
       body: `
         <div class="screen-body">
@@ -883,117 +1091,41 @@
     return {
       header: `
         <header class="app-header">
-          <button type="button" class="touch-btn" data-action="back" aria-label="Назад">${icon("chevron-left")}</button>
+          ${renderHeaderHistory(true)}
           <div class="header-title-wrap"><h2 class="header-title">Сравнение версий</h2></div>
+          ${renderHeaderSyncAndNotif()}
         </header>`,
-      body: `<div class="screen-body">${bodyHtml}</div>`,
-      hideBar: true,
+      body: `<div class="screen-body no-island-pad">${bodyHtml}</div>`,
+      hideIsland: true,
     };
   }
 
-  function renderSync() {
-    const info = syncStatusInfo();
-    const quotaPct = state.syncQuotaWarn ? 92 : 28;
+  function renderSettings() {
     return {
       header: `
         <header class="app-header">
-          <button type="button" class="touch-btn" data-action="back" aria-label="Назад">${icon("chevron-left")}</button>
-          <div class="header-title-wrap"><h2 class="header-title">Синхронизация</h2></div>
-        </header>`,
-      body: `
-        <div class="screen-body">
-          <div class="card card-pad" style="display:flex;flex-direction:column;gap:12px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <div style="display:flex;align-items:center;gap:8px;font-weight:600;">
-                ${icon(info.icon)}<span>${esc(info.text)}</span>
-              </div>
-              <button type="button" class="touch-btn touch-btn-secondary" data-action="sync-refresh">
-                ${icon("refresh-cw", "icon-sm")} Обновить
-              </button>
-            </div>
-            <p class="row-meta" style="white-space:normal;">
-              Сервер Amby · Последняя проверка 2 мин назад. Заметки шифруются на телефоне.
-            </p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="chip-btn" data-action="toggle-sync-pause" aria-pressed="${state.syncPaused}">
-                ${icon("pause", "icon-sm")} ${state.syncPaused ? "Возобновить" : "Пауза"}
-              </button>
-              <button type="button" class="chip-btn" data-action="toggle-quota-warn" aria-pressed="${state.syncQuotaWarn}">
-                Лимит места (${quotaPct}%)
-              </button>
-            </div>
-          </div>
-
-          <div class="card card-pad" style="display:flex;flex-direction:column;gap:8px;">
-            <div style="display:flex;justify-content:space-between;font-size:14px;">
-              <span>Место на сервере</span>
-              <strong>${state.syncQuotaWarn ? "920 МБ из 1 ГБ" : "280 МБ из 1 ГБ"}</strong>
-            </div>
-            <div class="progress-track"><div class="progress-fill" style="width:${quotaPct}%;${state.syncQuotaWarn ? "background:var(--color-warning);" : ""}"></div></div>
-            ${
-              state.syncQuotaWarn
-                ? `<p class="row-meta" style="color:var(--color-warning-fg);white-space:normal;">Место почти закончилось. Локальные правки сохраняются на телефоне.</p>`
-                : ""
-            }
-          </div>
-
-          <section>
-            <p class="section-label">Вложения на телефоне</p>
-            <div class="card card-pad">
-              <div class="row-title">Изображения — автоматически</div>
-              <p class="row-meta" style="white-space:normal;margin-top:4px;">
-                Остальные файлы (PDF, архивы) загружаются при открытии.
-              </p>
-            </div>
-          </section>
-
-          <section>
-            <p class="section-label">Устройства</p>
-            <div class="card">
-              <div class="list-row" style="cursor:default;">
-                ${icon("smartphone")}
-                <span class="row-main"><span class="row-title">Pixel 9 · Этот телефон</span><span class="row-meta">Активно сейчас</span></span>
-              </div>
-              <div class="list-row" style="cursor:default;">
-                ${icon("laptop")}
-                <span class="row-main"><span class="row-title">MacBook Pro</span><span class="row-meta">Синхронизировано 18 мин назад</span></span>
-              </div>
-            </div>
-          </section>
-
-          <button type="button" class="touch-btn touch-btn-danger" style="width:100%;min-height:48px;" data-action="ask-disconnect">
-            ${icon("log-out", "icon-sm")} Отключить этот телефон
-          </button>
-        </div>`,
-      hideBar: true,
-    };
-  }
-
-  function renderMore() {
-    return {
-      header: `
-        <header class="app-header">
-          <div class="header-title-wrap"><h2 class="header-title">Ещё</h2></div>
-          ${renderSyncPill()}
+          ${renderHeaderHistory()}
+          <div class="header-title-wrap"><h2 class="header-title">Настройки</h2></div>
+          ${renderHeaderSyncAndNotif()}
         </header>`,
       body: `
         <div class="screen-body">
           <section>
             <p class="section-label">Внешний вид</p>
             <div class="card card-pad" style="display:flex;flex-direction:column;gap:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span style="font-size:15px;">Тема</span>
                 <div style="display:flex;gap:8px;">
                   <button type="button" class="chip-btn" data-action="set-theme" data-theme="light" aria-pressed="${state.theme === "light"}">${icon("sun", "icon-sm")} Светлая</button>
                   <button type="button" class="chip-btn" data-action="set-theme" data-theme="dark" aria-pressed="${state.theme === "dark"}">${icon("moon", "icon-sm")} Тёмная</button>
                 </div>
               </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span style="font-size:15px;">Размер текста</span>
                 <div style="display:flex;gap:8px;">
-                  <button type="button" class="chip-btn" data-action="set-text-size" data-size="normal" aria-pressed="${state.textSize === "normal"}">17</button>
-                  <button type="button" class="chip-btn" data-action="set-text-size" data-size="large" aria-pressed="${state.textSize === "large"}">19</button>
-                  <button type="button" class="chip-btn" data-action="set-text-size" data-size="xlarge" aria-pressed="${state.textSize === "xlarge"}">21</button>
+                  <button type="button" class="chip-btn" data-action="set-text-size" data-size="normal" aria-pressed="${state.textSize === "normal"}" aria-label="Размер текста 17 пикселей">17</button>
+                  <button type="button" class="chip-btn" data-action="set-text-size" data-size="large" aria-pressed="${state.textSize === "large"}" aria-label="Размер текста 19 пикселей">19</button>
+                  <button type="button" class="chip-btn" data-action="set-text-size" data-size="xlarge" aria-pressed="${state.textSize === "xlarge"}" aria-label="Размер текста 21 пиксель">21</button>
                 </div>
               </div>
             </div>
@@ -1002,7 +1134,7 @@
           <section>
             <p class="section-label">Хранилище и запись</p>
             <div class="card">
-              <button type="button" class="list-row" data-action="go-sync">
+              <button type="button" class="list-row" data-action="open-sync-details">
                 ${icon("cloud-check")}
                 <span class="row-main"><span class="row-title">Синхронизация и устройства</span><span class="row-meta">${esc(syncStatusInfo().text)}</span></span>
                 ${icon("chevron-right", "icon-sm")}
@@ -1010,11 +1142,6 @@
               <button type="button" class="list-row" data-action="open-capture">
                 ${icon("inbox")}
                 <span class="row-main"><span class="row-title">Быстрая запись</span><span class="row-meta">Папка по умолчанию: ${esc(state.captureDraft.folder)}</span></span>
-                ${icon("chevron-right", "icon-sm")}
-              </button>
-              <button type="button" class="list-row" id="btn-open-notices" data-action="open-notices-sheet">
-                ${icon("bell")}
-                <span class="row-main"><span class="row-title">Уведомления</span><span class="row-meta">Журнал и события приложения</span></span>
                 ${icon("chevron-right", "icon-sm")}
               </button>
               <button type="button" class="list-row" id="btn-open-trash" data-action="open-trash-sheet">
@@ -1064,16 +1191,17 @@
     return {
       header: `
         <header class="app-header">
-          <button type="button" class="touch-btn" data-action="back" aria-label="Назад">${icon("chevron-left")}</button>
+          ${renderHeaderHistory()}
           <div class="header-title-wrap">
             <h2 class="header-title">Задачи спринта</h2>
             <span class="row-meta">База данных · только просмотр</span>
           </div>
+          ${renderHeaderSyncAndNotif()}
         </header>`,
       body: `
         <div class="screen-body">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span class="badge">${icon("lock", "icon-sm")} Только просмотр на телефоне</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge">${icon("lock", "icon-sm")} Только просмотр</span>
             <div style="display:flex;gap:8px;">
               <button type="button" class="chip-btn" data-action="db-view" data-view="list" aria-pressed="${state.dbView === "list"}">${icon("list", "icon-sm")} Список</button>
               <button type="button" class="chip-btn" data-action="db-view" data-view="cards" aria-pressed="${state.dbView === "cards"}">${icon("layout-grid", "icon-sm")} Карточки</button>
@@ -1084,16 +1212,49 @@
     };
   }
 
+  function renderGraphScreen() {
+    return {
+      header: `
+        <header class="app-header">
+          ${renderHeaderHistory()}
+          <div class="header-title-wrap">
+            <h2 class="header-title">Граф заметок</h2>
+            <span class="row-meta">5 узлов · офлайн-просмотр</span>
+          </div>
+          ${renderHeaderSyncAndNotif()}
+        </header>`,
+      body: `
+        <div class="screen-body">
+          ${renderGraphSvg(true)}
+          <section>
+            <p class="section-label">Узлы на графе</p>
+            <div class="card">
+              ${Object.values(NOTES)
+                .map(
+                  (n) => `<button type="button" class="list-row" data-action="open-note" data-note="${n.id}">
+                    ${icon("file-text")}
+                    <span class="row-main"><span class="row-title">${esc(n.title)}</span><span class="row-meta">${esc(n.folder)} · ${n.tags.join(" ")}</span></span>
+                    ${icon("chevron-right", "icon-sm")}
+                  </button>`,
+                )
+                .join("")}
+            </div>
+          </section>
+        </div>`,
+    };
+  }
+
   function renderDesktopOnly() {
     const item = state.desktopOnlyItem;
     return {
       header: `
         <header class="app-header">
-          <button type="button" class="touch-btn" data-action="back" aria-label="Назад">${icon("chevron-left")}</button>
+          ${renderHeaderHistory(true)}
           <div class="header-title-wrap"><h2 class="header-title">${esc(item.title)}</h2></div>
+          ${renderHeaderSyncAndNotif()}
         </header>`,
       body: `
-        <div class="screen-body" style="justify-content:center;">
+        <div class="screen-body no-island-pad" style="justify-content:center;">
           <div class="card card-pad" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:24px 18px;">
             ${icon("monitor", "icon-lg")}
             <h3 style="margin:0;font-size:18px;">Открывается на компьютере</h3>
@@ -1109,8 +1270,196 @@
             </button>
           </div>
         </div>`,
-      hideBar: true,
+      hideIsland: true,
     };
+  }
+
+  // ── Side Panels (Left & Right, Section Slider, Long-Press Move) ──────────
+
+  function renderPanelSectionContent(sectionId) {
+    const note = NOTES[state.currentNoteId] || NOTES["plan-0111"];
+    if (!sectionId) {
+      return `<div class="empty-box">
+        ${icon("panel-left", "icon-lg")}
+        <strong style="color:var(--color-fg);">Нет разделов</strong>
+        <p style="margin:0;font-size:13px;">Удерживайте кнопку раздела в другой панели, чтобы перенести его сюда.</p>
+      </div>`;
+    }
+
+    if (sectionId === "files") {
+      return `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span class="section-label">${esc(state.folderPath.join(" / "))}</span>
+          <span class="badge">${state.inboxCount}</span>
+        </div>
+        ${renderFilesListItems(true)}`;
+    }
+
+    if (sectionId === "favorites") {
+      const favs = Object.values(NOTES).filter((n) => n.favorite || n.pinned);
+      return `
+        <p class="section-label">Избранное и закреплённые</p>
+        <div class="card">
+          ${favs
+            .map(
+              (n) => `<button type="button" class="list-row" data-action="open-note" data-note="${n.id}">
+                ${icon(n.favorite ? "star" : "pin", "icon-sm")}
+                <span class="row-main"><span class="row-title">${esc(n.title)}</span><span class="row-meta">${esc(n.folder)}</span></span>
+              </button>`,
+            )
+            .join("")}
+        </div>`;
+    }
+
+    if (sectionId === "tags") {
+      return `
+        <p class="section-label">Теги хранилища</p>
+        <div class="card">
+          <button type="button" class="list-row" data-action="search-by-tag" data-tag="android">
+            ${icon("hash", "icon-sm")}<span class="row-main"><span class="row-title">android</span><span class="row-meta">2 заметки</span></span>
+          </button>
+          <button type="button" class="list-row" data-action="search-by-tag" data-tag="релиз">
+            ${icon("hash", "icon-sm")}<span class="row-main"><span class="row-title">релиз</span><span class="row-meta">1 заметка</span></span>
+          </button>
+          <button type="button" class="list-row" data-action="search-by-tag" data-tag="день">
+            ${icon("hash", "icon-sm")}<span class="row-main"><span class="row-title">день</span><span class="row-meta">1 заметка</span></span>
+          </button>
+        </div>`;
+    }
+
+    if (sectionId === "graph") {
+      return `
+        <p class="section-label">Локальный граф</p>
+        ${renderGraphSvg(false)}
+        <button type="button" class="touch-btn touch-btn-primary" style="width:100%;min-height:46px;" data-action="open-graph">
+          ${icon("share-2", "icon-sm")} Открыть граф
+        </button>`;
+    }
+
+    if (sectionId === "outline") {
+      return `
+        <p class="section-label">Оглавление · ${esc(note.title)}</p>
+        <div class="card">
+          ${(note.headings || [note.title])
+            .map(
+              (h) => `<button type="button" class="list-row" data-action="close-panel">
+                ${icon("heading-2", "icon-sm")}<span class="row-title">${esc(h)}</span>
+              </button>`,
+            )
+            .join("")}
+        </div>`;
+    }
+
+    if (sectionId === "links") {
+      return `
+        <section>
+          <p class="section-label">Исходящие ссылки</p>
+          <div class="card">
+            <button type="button" class="list-row" data-action="open-note" data-note="offline-checklist">
+              ${icon("link-2", "icon-sm")}<span class="row-main"><span class="row-title">Чек-лист офлайн-режима</span><span class="row-meta">Проекты / Android</span></span>
+            </button>
+          </div>
+        </section>
+        <section>
+          <p class="section-label">Обратные ссылки (2)</p>
+          <div class="card">
+            <button type="button" class="list-row" data-action="open-note" data-note="daily-16">
+              ${icon("corner-up-left", "icon-sm")}<span class="row-main"><span class="row-title">17 декабря 2026</span><span class="row-meta">Дневник</span></span>
+            </button>
+            <button type="button" class="list-row" data-action="open-note" data-note="offline-checklist">
+              ${icon("corner-up-left", "icon-sm")}<span class="row-main"><span class="row-title">Чек-лист офлайн-режима</span><span class="row-meta">Проекты / Android</span></span>
+            </button>
+          </div>
+        </section>`;
+    }
+
+    // properties
+    return `
+      <p class="section-label">Свойства · ${esc(note.title)}</p>
+      <div class="card card-pad" style="display:flex;flex-direction:column;gap:10px;">
+        <label style="font-size:13px;color:var(--color-fg-muted);display:flex;flex-direction:column;gap:4px;">Статус
+          <input class="text-input" value="В работе" aria-label="Статус" />
+        </label>
+        <label style="font-size:13px;color:var(--color-fg-muted);display:flex;flex-direction:column;gap:4px;">Дата релиза
+          <input class="text-input" value="2026-12-20" aria-label="Дата релиза" />
+        </label>
+        <div style="display:flex;align-items:center;justify-content:space-between;min-height:44px;">
+          <span style="font-size:15px;">Готово к проверке</span>
+          <input type="checkbox" checked style="width:22px;height:22px;" aria-label="Готово к проверке" />
+        </div>
+        <div class="notice-card level-info">
+          <div class="notice-top">
+            <span class="notice-icon level-info">${icon("info", "icon-sm")}</span>
+            <p class="notice-desc" style="margin:0;">Сложное свойство «формула» сохранено без изменений — редактируется на компьютере.</p>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderSidePanel() {
+    if (!state.openPanel) return "";
+    const side = state.openPanel;
+    const sections = side === "left" ? state.leftSections : state.rightSections;
+    let activeId = side === "left" ? state.activeLeftSection : state.activeRightSection;
+    if (!sections.includes(activeId)) {
+      activeId = sections[0] || null;
+      if (side === "left") state.activeLeftSection = activeId;
+      else state.activeRightSection = activeId;
+    }
+
+    const activeMeta = activeId ? SECTION_META[activeId] : null;
+    const panelTitle = activeMeta ? activeMeta.fullLabel || activeMeta.label : side === "left" ? "Левая панель" : "Правая панель";
+
+    const movePopover =
+      state.sectionMenu && state.sectionMenu.side === side
+        ? (() => {
+            const m = SECTION_META[state.sectionMenu.sectionId];
+            const targetSide = side === "left" ? "right" : "left";
+            const targetLabel =
+              targetSide === "right" ? "Перенести в правую панель" : "Перенести в левую панель";
+            return `
+              <div class="section-move-popover" role="menu" aria-label="Действия с разделом ${esc(m.fullLabel || m.label)}">
+                <div class="section-move-label">Раздел «${esc(m.fullLabel || m.label)}»</div>
+                <button type="button" class="touch-btn touch-btn-secondary" style="width:100%;justify-content:flex-start;" data-action="move-section" data-section="${m.id}" data-target="${targetSide}">
+                  ${icon(targetSide === "right" ? "panel-right" : "panel-left", "icon-sm")} ${targetLabel}
+                </button>
+                <button type="button" class="touch-btn" style="width:100%;justify-content:flex-start;" data-action="close-section-menu">
+                  Отмена
+                </button>
+              </div>`;
+          })()
+        : "";
+
+    return `
+      <div class="panel-backdrop side-${side}" data-action="panel-backdrop-close" role="dialog" aria-modal="true" aria-label="${side === "left" ? "Левая боковая панель" : "Правая боковая панель"}">
+        <aside class="side-panel side-${side}" data-stop="true">
+          <div class="side-panel-header">
+            <h3 class="side-panel-title">${esc(panelTitle)}</h3>
+            <button type="button" class="touch-btn" data-action="close-panel" aria-label="Закрыть панель">${icon("x", "icon-sm")}</button>
+          </div>
+          <div class="side-panel-body">
+            ${renderPanelSectionContent(activeId)}
+          </div>
+          <div class="section-slider-wrap">
+            ${movePopover}
+            <p class="section-slider-hint">Удерживайте раздел (0,5 с), чтобы перенести в другую панель</p>
+            <div class="section-slider" role="tablist" aria-label="Разделы панели">
+              ${
+                sections.length
+                  ? sections
+                      .map((id) => {
+                        const m = SECTION_META[id];
+                        return `<button type="button" class="section-seg-btn" role="tab" aria-selected="${id === activeId}" aria-label="${esc(m.fullLabel || m.label)}" data-action="panel-section" data-side="${side}" data-section="${id}">
+                          ${icon(m.icon, "icon-sm")}<span>${esc(m.label)}</span>
+                        </button>`;
+                      })
+                      .join("")
+                  : `<span class="row-meta" style="padding:10px;text-align:center;width:100%;">Нет разделов</span>`
+              }
+            </div>
+          </div>
+        </aside>
+      </div>`;
   }
 
   // ── Sheets & Dialogs ──────────────────────────────────────────────────────
@@ -1121,27 +1470,82 @@
     let title = "";
     let body = "";
 
-    if (s.type === "capture") {
-      title = "Быстрая запись";
+    if (s.type === "create-menu") {
+      title = "Создать";
       body = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <button type="button" class="chip-btn" data-action="cycle-capture-folder">
-            ${icon("inbox", "icon-sm")} В папку: <strong>${esc(state.captureDraft.folder)}</strong>
+        <div class="card">
+          <button type="button" class="list-row" data-action="create-new-note">
+            ${icon("file-text")}<span class="row-main"><span class="row-title">Новая заметка</span><span class="row-meta">Быстрая запись в «${esc(state.captureDraft.folder)}»</span></span>
           </button>
-          <span class="row-meta">Новая заметка</span>
-        </div>
-        <textarea class="textarea-input" id="capture-textarea" placeholder="Запишите мысль — она сохранится отдельным файлом в «${esc(state.captureDraft.folder)}»…" aria-label="Текст быстрой записи">${esc(state.captureDraft.text)}</textarea>
-        ${
-          state.captureDraft.photoAttached
-            ? `<div class="attachment-card">${icon("image-plus")}<span class="row-main"><span class="row-title">Фото_20261216.jpg</span><span class="row-meta">Прикреплено · 1,1 МБ</span></span><button type="button" class="touch-btn" data-action="toggle-capture-photo" aria-label="Убрать фото">${icon("x", "icon-sm")}</button></div>`
-            : ""
-        }
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <button type="button" class="touch-btn touch-btn-secondary" data-action="toggle-capture-photo">
-            ${icon("camera", "icon-sm")} ${state.captureDraft.photoAttached ? "Убрать фото" : "Прикрепить фото"}
+          <button type="button" class="list-row" data-action="create-new-folder">
+            ${icon("folder-plus")}<span class="row-main"><span class="row-title">Новая папка</span><span class="row-meta">Создать в текущем разделе</span></span>
           </button>
-          <button type="button" class="touch-btn touch-btn-primary" data-action="save-capture">Сохранить</button>
+          <button type="button" class="list-row" data-action="create-daily-note">
+            ${icon("calendar-days")}<span class="row-main"><span class="row-title">Дневная заметка</span><span class="row-meta">Открыть 17 декабря 2026</span></span>
+          </button>
+          <button type="button" class="list-row" data-action="create-photo-note">
+            ${icon("camera")}<span class="row-main"><span class="row-title">Фото в заметку</span><span class="row-meta">Снимок с подписью в «${esc(state.captureDraft.folder)}»</span></span>
+          </button>
         </div>`;
+    } else if (s.type === "app-menu") {
+      title = "Меню";
+      body = `
+        <div class="card">
+          <button type="button" class="list-row" data-action="go-settings">
+            ${icon("settings")}<span class="row-main"><span class="row-title">Настройки</span><span class="row-meta">Тема, размер текста, хранилище</span></span>
+            ${icon("chevron-right", "icon-sm")}
+          </button>
+          <button type="button" class="list-row" data-action="open-sync-details">
+            ${icon("cloud-check")}<span class="row-main"><span class="row-title">Синхронизация</span><span class="row-meta">${esc(syncStatusInfo().text)}</span></span>
+            ${icon("chevron-right", "icon-sm")}
+          </button>
+          <button type="button" class="list-row" data-action="open-trash-sheet">
+            ${icon("trash")}<span class="row-main"><span class="row-title">Корзина</span><span class="row-meta">${state.trashItems.length ? `Заметок: ${state.trashItems.length}` : "Пусто"}</span></span>
+            ${icon("chevron-right", "icon-sm")}
+          </button>
+          <button type="button" class="list-row" data-action="open-help-sheet">
+            ${icon("circle-help")}<span class="row-main"><span class="row-title">Справка и о программе</span><span class="row-meta">Amby Notes · 0.1.11</span></span>
+            ${icon("chevron-right", "icon-sm")}
+          </button>
+        </div>`;
+    } else if (s.type === "capture") {
+      if (state.capturePickingFolder) {
+        title = "Выбор папки";
+        body = `
+          <div class="card">
+            ${FOLDERS.map(
+              (f) => `<button type="button" class="list-row" data-action="pick-capture-folder" data-folder="${esc(f.name)}">
+                ${icon(f.name === "Входящие" ? "inbox" : "folder", "icon-sm")}
+                <span class="row-main"><span class="row-title">${esc(f.name)}</span><span class="row-meta">${esc(f.desc)} · ${f.count}</span></span>
+                ${state.captureDraft.folder === f.name ? icon("check", "icon-sm") : ""}
+              </button>`,
+            ).join("")}
+          </div>`;
+      } else {
+        title = "Быстрая запись";
+        body = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="chip-btn" data-action="open-capture-folders" aria-label="Выбрать папку назначения: ${esc(state.captureDraft.folder)}">
+              ${icon("folder", "icon-sm")} <span>В папку: <strong>${esc(state.captureDraft.folder)}</strong></span> ${icon("chevron-down", "icon-sm")}
+            </button>
+            <span class="row-meta">Новая заметка</span>
+          </div>
+          <textarea class="textarea-input" id="capture-textarea" placeholder="Запишите мысль — она сохранится отдельным файлом в «${esc(state.captureDraft.folder)}»…" aria-label="Текст быстрой записи">${esc(state.captureDraft.text)}</textarea>
+          ${
+            state.captureDraft.photoAttached
+              ? `<div class="attachment-card">${icon("image-plus")}<span class="row-main"><span class="row-title">Фото_20261217.jpg</span><span class="row-meta">Прикреплено · 1,1 МБ</span></span><button type="button" class="touch-btn" data-action="toggle-capture-photo" aria-label="Убрать фото">${icon("x", "icon-sm")}</button></div>`
+              : ""
+          }
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <button type="button" class="touch-btn touch-btn-secondary" data-action="toggle-capture-photo">
+              ${icon("camera", "icon-sm")} ${state.captureDraft.photoAttached ? "Убрать фото" : "Прикрепить фото"}
+            </button>
+            <button type="button" class="touch-btn touch-btn-primary" data-action="save-capture">Сохранить</button>
+          </div>`;
+      }
+    } else if (s.type === "sync-details") {
+      title = "Синхронизация и события";
+      body = renderSyncDetailsContent();
     } else if (s.type === "note-menu") {
       title = "Действия с заметкой";
       body = `
@@ -1149,76 +1553,34 @@
           <button type="button" class="list-row" data-action="toggle-reading-mode">
             ${icon("book-open")}<span class="row-main"><span class="row-title">${state.readingMode ? "Выключить режим чтения" : "Режим чтения"}</span><span class="row-meta">Отключает случайный вход в правку</span></span>
           </button>
-          <button type="button" class="list-row" data-action="open-details-sheet" data-tab="properties">
-            ${icon("sliders-horizontal")}<span class="row-main"><span class="row-title">Свойства</span><span class="row-meta">Поля заголовка заметки</span></span>
+          <button type="button" class="list-row" data-action="open-right-section" data-section="properties">
+            ${icon("sliders-horizontal")}<span class="row-main"><span class="row-title">Свойства</span><span class="row-meta">Открыть в боковой панели</span></span>
           </button>
-          <button type="button" class="list-row" data-action="open-details-sheet" data-tab="outline">
-            ${icon("list-tree")}<span class="row-main"><span class="row-title">Оглавление</span><span class="row-meta">Заголовки внутри заметки</span></span>
+          <button type="button" class="list-row" data-action="open-right-section" data-section="outline">
+            ${icon("list-tree")}<span class="row-main"><span class="row-title">Оглавление</span><span class="row-meta">Открыть в боковой панели</span></span>
           </button>
-          <button type="button" class="list-row" data-action="open-details-sheet" data-tab="backlinks">
-            ${icon("corner-up-left")}<span class="row-main"><span class="row-title">Обратные ссылки</span><span class="row-meta">2 заметки ссылаются сюда</span></span>
+          <button type="button" class="list-row" data-action="open-right-section" data-section="links">
+            ${icon("link-2")}<span class="row-main"><span class="row-title">Ссылки</span><span class="row-meta">Исходящие и обратные ссылки</span></span>
           </button>
-          <button type="button" class="list-row" data-action="open-details-sheet" data-tab="history">
-            ${icon("clock-arrow-left")}<span class="row-main"><span class="row-title">История версий</span><span class="row-meta">3 снимка</span></span>
+          <button type="button" class="list-row" data-action="open-history-sheet">
+            ${icon("clock-arrow-left")}<span class="row-main"><span class="row-title">История версий</span><span class="row-meta">2 снимка</span></span>
           </button>
           <button type="button" class="list-row" data-action="toggle-source-mode">
             ${icon("code-xml")}<span class="row-main"><span class="row-title">${state.sourceMode ? "Обычный вид" : "Исходный Markdown"}</span><span class="row-meta">Просмотр без форматирования</span></span>
           </button>
         </div>`;
-    } else if (s.type === "details") {
-      const tab = s.tab || "properties";
-      title = "Детали заметки";
-      const tabsHtml = `
-        <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">
-          <button type="button" class="chip-btn" data-action="details-tab" data-tab="properties" aria-pressed="${tab === "properties"}">Свойства</button>
-          <button type="button" class="chip-btn" data-action="details-tab" data-tab="outline" aria-pressed="${tab === "outline"}">Оглавление</button>
-          <button type="button" class="chip-btn" data-action="details-tab" data-tab="backlinks" aria-pressed="${tab === "backlinks"}">Ссылки</button>
-          <button type="button" class="chip-btn" data-action="details-tab" data-tab="history" aria-pressed="${tab === "history"}">История</button>
-        </div>`;
-      let panel = "";
-      if (tab === "properties") {
-        panel = `
-          <div class="card card-pad" style="display:flex;flex-direction:column;gap:10px;">
-            <label style="font-size:13px;color:var(--color-fg-muted);display:flex;flex-direction:column;gap:4px;">Статус
-              <input class="text-input" value="В работе" />
-            </label>
-            <label style="font-size:13px;color:var(--color-fg-muted);display:flex;flex-direction:column;gap:4px;">Дата релиза
-              <input class="text-input" value="2026-12-20" />
-            </label>
-            <div style="display:flex;align-items:center;justify-content:space-between;min-height:44px;">
-              <span style="font-size:15px;">Готово к проверке</span>
-              <input type="checkbox" checked style="width:22px;height:22px;" aria-label="Готово к проверке" />
-            </div>
-            <div class="notice-card level-info">
-              <div class="notice-top">
-                <span class="notice-icon level-info">${icon("info", "icon-sm")}</span>
-                <p class="notice-desc" style="margin:0;">Сложное свойство «формула» сохранено без изменений — редактируется на компьютере.</p>
-              </div>
-            </div>
-          </div>`;
-      } else if (tab === "outline") {
-        panel = `<div class="card">
-          <button type="button" class="list-row" data-action="close-sheet"><span class="row-title">План релиза 0.1.11</span></button>
-          <button type="button" class="list-row" data-action="close-sheet"><span class="row-title">Вложения и офлайн-проверка</span></button>
-        </div>`;
-      } else if (tab === "backlinks") {
-        panel = `<div class="card">
-          <button type="button" class="list-row" data-action="open-note" data-note="daily-16">${icon("file-text")}<span class="row-main"><span class="row-title">16 декабря 2026</span><span class="row-meta">Дневник</span></span></button>
-          <button type="button" class="list-row" data-action="open-note" data-note="offline-checklist">${icon("file-text")}<span class="row-main"><span class="row-title">Чек-лист офлайн-режима</span><span class="row-meta">Проекты / Android</span></span></button>
-        </div>`;
-      } else {
-        panel = `<div class="card">
-          <div class="list-row">
-            <span class="row-main"><span class="row-title">Сегодня, 14:20</span><span class="row-meta">Текущая версия</span></span>
-            <span class="badge">Сейчас</span>
-          </div>
-          <div class="list-row">
-            <span class="row-main"><span class="row-title">Сегодня, 11:04</span><span class="row-meta">Перед синхронизацией</span></span>
-            <button type="button" class="touch-btn touch-btn-secondary" data-action="restore-version">Вернуть</button>
-          </div>
-        </div>`;
-      }
-      body = tabsHtml + panel;
+    } else if (s.type === "history") {
+      title = "История версий";
+      body = `<div class="card">
+        <div class="list-row">
+          <span class="row-main"><span class="row-title">Сегодня, 14:20</span><span class="row-meta">Текущая версия</span></span>
+          <span class="badge">Сейчас</span>
+        </div>
+        <div class="list-row">
+          <span class="row-main"><span class="row-title">Сегодня, 11:04</span><span class="row-meta">Перед синхронизацией</span></span>
+          <button type="button" class="touch-btn touch-btn-secondary" data-action="restore-version">Вернуть</button>
+        </div>
+      </div>`;
     } else if (s.type === "item-actions") {
       title = s.title || "Действия";
       body = `<div class="card">
@@ -1227,16 +1589,6 @@
         <button type="button" class="list-row" data-action="item-act" data-msg="Добавлено в избранное">${icon("star", "icon-sm")}<span class="row-title">В избранное</span></button>
         <button type="button" class="list-row" style="color:var(--color-danger-fg);" data-action="item-act" data-msg="Заметка перемещена в корзину">${icon("trash", "icon-sm")}<span class="row-title">Убрать в корзину</span></button>
       </div>`;
-    } else if (s.type === "sync-quick") {
-      const info = syncStatusInfo();
-      title = "Синхронизация";
-      body = `
-        <div style="display:flex;align-items:center;gap:8px;font-weight:600;">${icon(info.icon)}<span>${esc(info.text)}</span></div>
-        <p class="row-meta" style="white-space:normal;">Локальное хранилище работает без сети. При появлении сети изменения отправятся автоматически.</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="touch-btn touch-btn-primary" data-action="sync-refresh">Отправить сейчас</button>
-          <button type="button" class="touch-btn touch-btn-secondary" data-action="go-sync">Все настройки</button>
-        </div>`;
     } else if (s.type === "trash") {
       title = "Корзина";
       body = state.trashItems.length
@@ -1251,17 +1603,20 @@
               .join("")}
           </div>`
         : `<div class="empty-box">${icon("trash", "icon-lg")}<span>Корзина пуста</span></div>`;
-    } else if (s.type === "notices") {
-      title = "Уведомления";
+    } else if (s.type === "help-about") {
+      title = "Справка и о программе";
       body = `
-        <div class="notice-card level-info">
-          <div class="notice-top">
-            <span class="notice-icon level-info">${icon("info", "icon-sm")}</span>
-            <div>
-              <p class="notice-title">Правки с двух устройств объединены</p>
-              <p class="notice-desc">«Чек-лист офлайн-режима» · Предыдущая версия сохранена в истории.</p>
-            </div>
-          </div>
+        <div class="card card-pad" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="row-title">Amby Notes · Android 0.1.11</div>
+          <p class="row-meta" style="white-space:normal;line-height:1.45;">
+            Локальное хранилище Markdown в памяти телефона. Все заметки и вложения открываются без интернета.
+          </p>
+        </div>
+        <div class="card card-pad" style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--color-fg-muted);">
+          <strong style="color:var(--color-fg);">Жесты навигации</strong>
+          <span>• Свайп от левого/правого края — боковые панели</span>
+          <span>• Удержание раздела внизу панели — перенос на другую сторону</span>
+          <span>• Прокрутка заметки вверх или тап по заголовку — вернуть островок</span>
         </div>`;
     } else if (s.type === "slash") {
       title = "Вставить блок";
@@ -1310,26 +1665,52 @@
       </div>`;
   }
 
-  function renderBottomBar(hideBar) {
-    if (hideBar) return "";
+  function renderFloatingIsland(hideIsland) {
+    if (hideIsland) return "";
+    const hiddenCls = state.screen === "note" && state.islandHidden ? "island-hidden" : "";
     return `
-      <nav class="bottom-bar" aria-label="Основная навигация">
-        <button type="button" class="tab-btn" data-action="tab" data-tab="home" aria-current="${state.activeTab === "home" ? "page" : "false"}">
-          ${icon("house", "icon-sm")}<span>Главная</span>
-        </button>
-        <button type="button" class="tab-btn" data-action="tab" data-tab="notes" aria-current="${state.activeTab === "notes" ? "page" : "false"}">
-          ${icon("folder", "icon-sm")}<span>Заметки</span>
-        </button>
-        <button type="button" class="tab-btn tab-btn-capture" id="btn-tab-capture" data-action="open-capture" aria-label="Быстрая запись">
-          ${icon("plus")}
-        </button>
-        <button type="button" class="tab-btn" data-action="tab" data-tab="search" aria-current="${state.activeTab === "search" ? "page" : "false"}">
-          ${icon("search", "icon-sm")}<span>Поиск</span>
-        </button>
-        <button type="button" class="tab-btn" data-action="tab" data-tab="more" aria-current="${state.activeTab === "more" ? "page" : "false"}">
-          ${icon("ellipsis", "icon-sm")}<span>Ещё</span>
-        </button>
-      </nav>`;
+      <div class="island-wrap ${hiddenCls}" id="island-wrap">
+        <nav class="floating-island" aria-label="Нижняя навигация">
+          <button type="button" class="island-btn" id="btn-island-search" data-action="go-search" aria-current="${state.screen === "search" ? "page" : "false"}" aria-label="Поиск">
+            ${icon("search", "icon-sm")}<span>Поиск</span>
+          </button>
+          <button type="button" class="island-btn island-btn-create" id="btn-island-create" data-action="open-create-menu" aria-label="Создать">
+            ${icon("plus")}
+          </button>
+          <button type="button" class="island-btn" id="btn-island-menu" data-action="open-app-menu" aria-current="${state.screen === "settings" ? "page" : "false"}" aria-label="Меню">
+            ${icon("menu", "icon-sm")}<span>Меню</span>
+          </button>
+        </nav>
+      </div>`;
+  }
+
+  // ── Note Scroll Auto-Hide Binding ─────────────────────────────────────────
+  function bindNoteScroll() {
+    const scroller = document.getElementById("note-scroll");
+    if (!scroller) return;
+    let lastTop = scroller.scrollTop;
+    scroller.addEventListener(
+      "scroll",
+      () => {
+        if (state.editing) return;
+        const cur = scroller.scrollTop;
+        const wrap = document.getElementById("island-wrap");
+        if (!wrap) return;
+        if (cur > lastTop + 8 && cur > 24) {
+          if (!state.islandHidden) {
+            state.islandHidden = true;
+            wrap.classList.add("island-hidden");
+          }
+        } else if (cur < lastTop - 8 || cur <= 16) {
+          if (state.islandHidden) {
+            state.islandHidden = false;
+            wrap.classList.remove("island-hidden");
+          }
+        }
+        lastTop = cur;
+      },
+      { passive: true },
+    );
   }
 
   // ── Main Render ───────────────────────────────────────────────────────────
@@ -1348,14 +1729,24 @@
       btn.setAttribute("aria-pressed", String(btn.dataset.mode === state.mode));
     });
 
+    const leftToggle = document.getElementById("btn-toggle-left-panel");
+    const rightToggle = document.getElementById("btn-toggle-right-panel");
+    if (leftToggle) leftToggle.setAttribute("aria-pressed", String(state.openPanel === "left"));
+    if (rightToggle) rightToggle.setAttribute("aria-pressed", String(state.openPanel === "right"));
+
     // Update frame index
     const nav = document.getElementById("frame-nav");
     const activeFrameId =
       state.sheet?.type === "capture"
         ? "capture"
-        : state.sheet?.type === "details"
-          ? "details"
-          : state.screen;
+        : state.sheet?.type === "sync-details"
+          ? "sync-sheet"
+          : state.openPanel === "left"
+            ? "panel-left"
+            : state.openPanel === "right"
+              ? "panel-right"
+              : state.screen;
+
     nav.innerHTML = FRAMES.map(
       (f) => `<button type="button" class="frame-nav-btn" data-jump="${f.id}" aria-current="${activeFrameId === f.id ? "page" : "false"}">
         <span class="frame-num">${f.num}</span><span>${f.label}</span>
@@ -1366,15 +1757,14 @@
     let screenParts;
     switch (state.screen) {
       case "first-launch": screenParts = renderFirstLaunch(); break;
-      case "notes": screenParts = renderNotes(); break;
       case "note": screenParts = renderNote(); break;
       case "search": screenParts = renderSearch(); break;
       case "conflict": screenParts = renderConflict(); break;
-      case "sync": screenParts = renderSync(); break;
-      case "more": screenParts = renderMore(); break;
+      case "settings": screenParts = renderSettings(); break;
       case "database": screenParts = renderDatabase(); break;
+      case "graph": screenParts = renderGraphScreen(); break;
       case "desktop-only": screenParts = renderDesktopOnly(); break;
-      default: screenParts = renderHome();
+      default: screenParts = renderFilesStart();
     }
 
     const offlineStrip =
@@ -1395,12 +1785,15 @@
       ${offlineStrip}
       ${screenParts.header}
       ${screenParts.body}
-      ${renderBottomBar(screenParts.hideBar)}
+      ${renderFloatingIsland(screenParts.hideIsland)}
       <div class="android-nav-bar" aria-hidden="true"><div class="android-pill"></div></div>
+      ${renderSidePanel()}
       ${renderSheet()}
       ${renderDialog()}
       ${toastHtml}
     `;
+
+    bindNoteScroll();
 
     // Focus editor or capture input when opened
     if (state.editing) {
@@ -1409,34 +1802,139 @@
         ed.focus();
         ed.scrollIntoView({ block: "nearest" });
       }
-    } else if (state.sheet?.type === "capture") {
+    } else if (state.sheet?.type === "capture" && !state.capturePickingFolder) {
       const ta = document.getElementById("capture-textarea");
       if (ta) ta.focus();
     }
   }
 
+  // ── Edge Swipe & Long-Press Gestures ──────────────────────────────────────
+  let swipeTrack = null;
+  let longPressTimer = null;
+  let longPressFiredAt = 0;
+
+  document.addEventListener("pointerdown", (e) => {
+    // Long-press (~500 ms) on a side-panel section button
+    const segBtn = e.target.closest(".section-seg-btn");
+    if (segBtn) {
+      clearTimeout(longPressTimer);
+      const sectionId = segBtn.dataset.section;
+      const side = segBtn.dataset.side;
+      longPressTimer = setTimeout(() => {
+        longPressFiredAt = Date.now();
+        state.sectionMenu = { sectionId, side };
+        render();
+      }, 500);
+      return;
+    }
+
+    // Edge swipe inside phone frame
+    const phone = document.getElementById("phone");
+    if (!phone || !phone.contains(e.target)) return;
+    if (state.sheet || state.dialog || state.editing || state.screen === "first-launch") return;
+
+    const rect = phone.getBoundingClientRect();
+    const relX = e.clientX - rect.left;
+    const edgeThreshold = 36;
+
+    if (!state.openPanel) {
+      if (relX <= edgeThreshold) {
+        swipeTrack = { kind: "open-left", x0: e.clientX, y0: e.clientY };
+      } else if (relX >= rect.width - edgeThreshold) {
+        swipeTrack = { kind: "open-right", x0: e.clientX, y0: e.clientY };
+      }
+    } else {
+      swipeTrack = { kind: `close-${state.openPanel}`, x0: e.clientX, y0: e.clientY };
+    }
+  });
+
+  document.addEventListener("pointermove", (e) => {
+    if (longPressTimer) {
+      // Cancel long-press if user starts scrolling horizontally
+      if (Math.abs(e.movementX) > 6 || Math.abs(e.movementY) > 6) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+    }
+    if (!swipeTrack) return;
+    const dx = e.clientX - swipeTrack.x0;
+    const dy = e.clientY - swipeTrack.y0;
+    if (Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx)) {
+      swipeTrack = null;
+      return;
+    }
+    if (swipeTrack.kind === "open-left" && dx > 42) {
+      swipeTrack = null;
+      openPanel("left");
+    } else if (swipeTrack.kind === "open-right" && dx < -42) {
+      swipeTrack = null;
+      openPanel("right");
+    } else if (swipeTrack.kind === "close-left" && dx < -48) {
+      swipeTrack = null;
+      closePanel();
+    } else if (swipeTrack.kind === "close-right" && dx > 48) {
+      swipeTrack = null;
+      closePanel();
+    }
+  });
+
+  function clearPointerState() {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+    swipeTrack = null;
+  }
+
+  document.addEventListener("pointerup", clearPointerState);
+  document.addEventListener("pointercancel", clearPointerState);
+
+  // Desktop convenience: right-click on a section button also opens the move menu
+  document.addEventListener("contextmenu", (e) => {
+    const segBtn = e.target.closest(".section-seg-btn");
+    if (!segBtn) return;
+    e.preventDefault();
+    state.sectionMenu = { sectionId: segBtn.dataset.section, side: segBtn.dataset.side };
+    render();
+  });
+
   // ── Event Delegation ──────────────────────────────────────────────────────
   document.addEventListener("click", (e) => {
+    if (e.target.closest(".section-seg-btn") && Date.now() - longPressFiredAt < 350) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+
     const jump = e.target.closest("[data-jump]");
     if (jump) {
       const id = jump.dataset.jump;
       if (id === "capture") {
-        if (state.screen === "first-launch") state.screen = "home";
-        openSheet({ type: "capture" }, "#btn-tab-capture");
+        if (state.screen === "first-launch") state.screen = "files";
+        state.capturePickingFolder = false;
+        openSheet({ type: "capture" }, "#btn-island-create");
         return;
       }
-      if (id === "details") {
-        navigate("note", { noteId: state.currentNoteId });
-        openSheet({ type: "details", tab: "properties" }, "#btn-note-menu");
+      if (id === "sync-sheet") {
+        if (state.screen === "first-launch") state.screen = "files";
+        openSheet({ type: "sync-details" }, "#btn-header-sync");
+        return;
+      }
+      if (id === "panel-left") {
+        if (state.screen === "first-launch") state.screen = "files";
+        state.sheet = null;
+        openPanel("left");
+        return;
+      }
+      if (id === "panel-right") {
+        if (state.screen === "first-launch") state.screen = "note";
+        state.sheet = null;
+        openPanel("right");
         return;
       }
       if (id === "first-launch") {
         state.firstLaunchStep = "choose";
         navigate("first-launch", { resetStack: true });
-        return;
-      }
-      if (["home", "notes", "search", "more"].includes(id)) {
-        navigate(id, { tab: id, resetStack: true });
         return;
       }
       navigate(id);
@@ -1455,35 +1953,105 @@
     if (e.target.closest("#btn-w-390")) { state.width = 390; render(); return; }
     if (e.target.closest("#btn-w-360")) { state.width = 360; render(); return; }
     if (e.target.closest("#btn-android-back")) { handleBack(); return; }
+    if (e.target.closest("#btn-toggle-left-panel")) {
+      if (state.openPanel === "left") closePanel();
+      else openPanel("left");
+      return;
+    }
+    if (e.target.closest("#btn-toggle-right-panel")) {
+      if (state.openPanel === "right") closePanel();
+      else openPanel("right");
+      return;
+    }
 
     // Inside phone actions
     const actEl = e.target.closest("[data-action]");
     if (!actEl) return;
     const action = actEl.dataset.action;
 
-    if (action === "backdrop-close" && e.target.closest("[data-stop]")) return;
+    if ((action === "backdrop-close" || action === "panel-backdrop-close") && e.target.closest("[data-stop]")) {
+      return;
+    }
 
     switch (action) {
       case "back": handleBack(); break;
+      case "forward": handleForward(); break;
       case "close-sheet":
       case "backdrop-close": handleBack(); break;
-      case "tab": navigate(actEl.dataset.tab, { tab: actEl.dataset.tab, resetStack: true }); break;
-      case "open-capture": openSheet({ type: "capture" }, "#btn-tab-capture"); break;
+      case "close-panel":
+      case "panel-backdrop-close": closePanel(); break;
+      case "go-search": navigate("search"); break;
+      case "go-settings": state.sheet = null; navigate("settings"); break;
+      case "open-create-menu": openSheet({ type: "create-menu" }, "#btn-island-create"); break;
+      case "open-app-menu": openSheet({ type: "app-menu" }, "#btn-island-menu"); break;
+      case "open-sync-details": openSheet({ type: "sync-details" }, "#btn-header-sync"); break;
+      case "open-capture":
+        state.capturePickingFolder = false;
+        openSheet({ type: "capture" }, "#btn-island-create");
+        break;
+      case "create-new-note":
+        state.capturePickingFolder = false;
+        openSheet({ type: "capture" }, "#btn-island-create");
+        break;
+      case "create-new-folder":
+        closeSheet();
+        showToast("Папка «Новая папка» создана");
+        break;
+      case "create-daily-note":
+        state.sheet = null;
+        navigate("note", { noteId: "daily-16" });
+        break;
+      case "create-photo-note":
+        state.captureDraft.photoAttached = true;
+        state.capturePickingFolder = false;
+        openSheet({ type: "capture" }, "#btn-island-create");
+        break;
       case "open-note": navigate("note", { noteId: actEl.dataset.note }); break;
       case "open-database": navigate("database"); break;
+      case "open-graph": navigate("graph"); break;
       case "open-desktop-only": state.copiedLink = false; navigate("desktop-only"); break;
       case "go-conflict": state.conflictReview = false; navigate("conflict"); break;
-      case "go-sync": state.sheet = null; navigate("sync"); break;
-      case "go-notes-inbox": state.folderPath = ["Хранилище", "Входящие"]; navigate("notes", { tab: "notes", resetStack: true }); break;
       case "toggle-full-path": state.showFullPath = !state.showFullPath; render(); break;
-      case "toggle-bottom-bar": state.bottomBarHidden = !state.bottomBarHidden; render(); break;
-      case "open-sync-sheet": openSheet({ type: "sync-quick" }, "#btn-sync-pill"); break;
+      case "toggle-island": state.islandHidden = !state.islandHidden; render(); break;
       case "open-note-menu": openSheet({ type: "note-menu" }, "#btn-note-menu"); break;
-      case "open-details-sheet": openSheet({ type: "details", tab: actEl.dataset.tab || "properties" }, "#btn-note-menu"); break;
-      case "details-tab": state.sheet = { type: "details", tab: actEl.dataset.tab }; render(); break;
+      case "open-history-sheet": openSheet({ type: "history" }, "#btn-note-menu"); break;
+      case "open-right-section": {
+        const sec = actEl.dataset.section;
+        state.sheet = null;
+        if (state.leftSections.includes(sec)) {
+          state.activeLeftSection = sec;
+          openPanel("left");
+        } else {
+          state.activeRightSection = sec;
+          openPanel("right");
+        }
+        break;
+      }
+      case "panel-section": {
+        const side = actEl.dataset.side;
+        const sec = actEl.dataset.section;
+        if (side === "left") state.activeLeftSection = sec;
+        else state.activeRightSection = sec;
+        state.sectionMenu = null;
+        render();
+        break;
+      }
+      case "move-section":
+        moveSection(actEl.dataset.section, actEl.dataset.target);
+        break;
+      case "close-section-menu":
+        state.sectionMenu = null;
+        render();
+        break;
+      case "search-by-tag":
+        state.searchQuery = "";
+        state.searchFilter = actEl.dataset.tag === "android" ? "tag" : "all";
+        navigate("search");
+        showToast(`Фильтр по тегу #${actEl.dataset.tag}`);
+        break;
       case "open-item-actions": openSheet({ type: "item-actions", title: actEl.dataset.title }, `#${actEl.id}`); break;
-      case "open-trash-sheet": openSheet({ type: "trash" }, "#btn-open-trash"); break;
-      case "open-notices-sheet": openSheet({ type: "notices" }, "#btn-open-notices"); break;
+      case "open-trash-sheet": openSheet({ type: "trash" }, "#btn-island-menu"); break;
+      case "open-help-sheet": openSheet({ type: "help-about" }, "#btn-island-menu"); break;
       case "open-slash-sheet": openSheet({ type: "slash" }); break;
       case "open-wikilink-sheet": openSheet({ type: "wikilink" }); break;
       case "toggle-reading-mode": state.readingMode = !state.readingMode; state.editing = false; closeSheet(); break;
@@ -1521,20 +2089,24 @@
         break;
       }
       case "retry-save": state.mode = "normal"; showToast("Заметка сохранена"); break;
-      case "cycle-capture-folder": {
-        const list = ["Входящие", "Проекты / Android", "Дневник"];
-        const next = list[(list.indexOf(state.captureDraft.folder) + 1) % list.length];
-        state.captureDraft.folder = next;
+      case "open-capture-folders":
+        state.capturePickingFolder = true;
         render();
         break;
-      }
-      case "toggle-capture-photo": state.captureDraft.photoAttached = !state.captureDraft.photoAttached; render(); break;
-      case "save-capture":
-        state.inboxCount += 1;
-        state.captureDraft = { text: "", folder: state.captureDraft.folder, photoAttached: false };
-        closeSheet();
-        showToast(`Сохранено в «${state.captureDraft.folder}»`);
+      case "pick-capture-folder":
+        state.captureDraft.folder = actEl.dataset.folder;
+        state.capturePickingFolder = false;
+        render();
         break;
+      case "toggle-capture-photo": state.captureDraft.photoAttached = !state.captureDraft.photoAttached; render(); break;
+      case "save-capture": {
+        const savedFolder = state.captureDraft.folder;
+        state.inboxCount += 1;
+        state.captureDraft = { text: "", folder: savedFolder, photoAttached: false };
+        closeSheet();
+        showToast(`Сохранено в «${savedFolder}»`);
+        break;
+      }
       case "set-search": state.searchQuery = actEl.dataset.q; render(); break;
       case "search-filter": state.searchFilter = actEl.dataset.filter; render(); break;
       case "db-view": state.dbView = actEl.dataset.view; render(); break;
@@ -1579,11 +2151,11 @@
         break;
       case "restore-version": closeSheet(); showToast("Версия восстановлена · предыдущая в истории"); break;
       case "item-act": closeSheet(); showToast(actEl.dataset.msg); break;
-      case "fl-create-local": navigate("home", { tab: "home", resetStack: true }); showToast("Локальное хранилище создано"); break;
+      case "fl-create-local": navigate("files", { resetStack: true }); showToast("Локальное хранилище создано"); break;
       case "fl-connect": state.firstLaunchStep = "server"; render(); break;
       case "fl-pick-server": state.serverChoice = actEl.dataset.server; render(); break;
       case "fl-to-signin": state.firstLaunchStep = "signin"; render(); break;
-      case "fl-finish-signin": navigate("home", { tab: "home", resetStack: true }); showToast("Хранилище подключено"); break;
+      case "fl-finish-signin": navigate("files", { resetStack: true }); showToast("Хранилище подключено"); break;
     }
   });
 
@@ -1592,7 +2164,10 @@
       state.searchQuery = e.target.value;
       render();
       const inp = document.getElementById("search-input");
-      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }
     } else if (e.target.id === "capture-textarea") {
       state.captureDraft.text = e.target.value;
     } else if (e.target.id === "active-note-editor") {
@@ -1602,9 +2177,29 @@
   });
 
   document.addEventListener("keydown", (e) => {
+    const tag = e.target?.tagName;
+    const isTyping = tag === "INPUT" || tag === "TEXTAREA";
+
     if (e.key === "Escape" || (e.altKey && e.key === "ArrowLeft")) {
       e.preventDefault();
       handleBack();
+      return;
+    }
+    if (e.altKey && e.key === "ArrowRight") {
+      e.preventDefault();
+      handleForward();
+      return;
+    }
+    if (!isTyping && e.key === "[") {
+      e.preventDefault();
+      if (state.openPanel === "left") closePanel();
+      else openPanel("left");
+      return;
+    }
+    if (!isTyping && e.key === "]") {
+      e.preventDefault();
+      if (state.openPanel === "right") closePanel();
+      else openPanel("right");
     }
   });
 
