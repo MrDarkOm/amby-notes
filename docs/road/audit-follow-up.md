@@ -94,17 +94,17 @@ configuration change: decide in W6 with a native build and a modal scroll check 
 
 ### Resume W6 · Opus coordination handoff
 
-**Where to resume.** The integration worktree `/private/tmp/ambyw1/integration` is authoritative: it holds every
-W1–W5 source change, this plan and the combined changelog. The Android worktree `/private/tmp/ambyw3/android`
-carries the same Android sources plus the untracked `src-tauri/gen/android/` project, the SDK, emulator, scripts and
-evidence under `target/w4` and `target/w5`; its own changelog is a subset. The prototype is in
-`/private/tmp/ambyw5/m2/design/mobile-prototype/`. All three are uncommitted at b2e844ae. Before work, check that
-the trees are intact (the three-day `/tmp` cleaner) and restore from
-`~/Codding/amby-worktree-backups/w5-2026-12-17/` if not. Refresh that copy at the end of each window.
+**Where to resume.** Since 2026-12-17 all W1–W5 work is committed on the local branch `android-0.1.11`
+(from dev at b2e844ae; not pushed, not merged): sources, this plan, the combined changelog, the generated
+`src-tauri/gen/android/` project and `design/mobile-prototype/`. Its one worktree is
+`~/Codding/amby-worktrees/android-0.1.11`, outside `/tmp`. Its ignored `target/` holds the SDK, emulator and
+scripts (`target/w4`, relocatable through `$PWD`), Android evidence (`target/w5`) and the earlier integration and
+prototype evidence (`target/integration-w1-w5`, `target/m2-w5`). The `/tmp` worktrees were removed after their
+content was verified in the branch.
 
-**First check.** In the integration tree run typecheck, `cargo fmt --all --check`, the focused Rust tests
-(`amby-core atomic_fs`, `amby-notes` `sync::secrets mobile_vault updater state`) and `npm run docs:check`. In the
-Android tree source `target/w4/env.sh` and rebuild with `target/w5/s1/build.sh`; it can pick the release APK
+**First check.** In the worktree run typecheck, `cargo fmt --all --check`, the focused Rust tests
+(`amby-core atomic_fs`, `amby-notes` `sync::secrets mobile_vault updater state`) and `npm run docs:check`. Then
+source `target/w4/env.sh` and rebuild with `target/w5/s1/build.sh`; it can pick the release APK
 first, so sign the fresh debug APK. Unset `RUSTUP_HOME` for host Clippy. Use only the isolated emulator on ADB port 5087.
 
 ### W5 checkpoint · 2026-12-16 · dev b2e844ae

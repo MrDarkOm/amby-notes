@@ -95,3 +95,19 @@ note, keyboard editing, capture, search, note details, conflict and sync. Show
 notices and interrupted work as alternate states of these frames. Verify Back,
 resume and an offline edit in the clickable prototype before implementing A1.
 The Android emulator and phone checks remain open until A2 can boot.
+
+### Owner decisions · 2026-12-17
+
+After reviewing the prototype the owner changed the navigation. This supersedes the earlier bottom bar.
+
+- The bottom bar becomes a floating island, as in Telegram and Obsidian mobile. There is no Home button.
+- The island holds Search, Create and Menu. Create opens a chooser (note, folder and other items). Menu leads to
+  Settings and other app-level items.
+- The header holds Back and Forward buttons.
+- Swiping left or right opens a side panel. Panels have no dock buttons or dock panels. A section slider at the
+  bottom of each panel switches sections; Graph is one section and opens the graph. Long-pressing a section opens a
+  menu that moves it to the other panel.
+- In a note the bottom bar also returns when scrolling up, not only after tapping the header.
+- Sync shows only an icon with a notification indicator beside it. Tapping opens the details.
+- The capture folder chip opens the full folder list.
+- More detail will be agreed before shell code. The Д.8 approval point still applies.
