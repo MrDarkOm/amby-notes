@@ -42,6 +42,7 @@ import { nearestLinePos } from "./nearest-line"
 import { useGapSelection } from "./use-gap-selection"
 import { isImageLinePos } from "./image-line"
 import { BlockHandles } from "./BlockHandles"
+import { blockHandlesEnabled } from "./block-handles-enabled"
 import { BlockInsertPanel } from "./BlockInsertPanel"
 import { WikiLinkContextMenu } from "./WikiLinkContextMenu"
 import { primeAssetConverter, setAssetContext } from "./asset-resolver"
@@ -1029,7 +1030,7 @@ export function TiptapEditor({
           </Button>,
           document.body,
         )}
-      {editor && editable && !isReadOnly && (
+      {editor && editable && !isReadOnly && blockHandlesEnabled() && (
         <BlockHandles editor={editor} vaultPath={vaultPath} notePath={notePath} />
       )}
       {notePages ? (
