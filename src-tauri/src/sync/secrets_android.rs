@@ -3,6 +3,11 @@
 //! ciphertext lives in the app-private SharedPreferences file `keyring-amby-secrets`.
 //!
 //! keyring v3, which the desktop uses, has no Android backend and would keep secrets in memory only.
+//! A failure is classified once, by [`classify_failure`]: an entry that exists but can never be
+//! decrypted or decoded (bad tag, bad payload, a Keystore key that is gone) is corrupt, so a new
+//! sign-in replaces it and a sign-out removes it; anything that may pass is unavailable and never
+//! overwrites or removes a secret that might still be readable.
+//!
 //! Like [`super::secrets::KeyringStore`], no platform detail is copied into an error, and nothing
 //! here logs a value.
 
@@ -14,7 +19,10 @@ use android_native_keyring_store::Store;
 use keyring_core::api::CredentialStoreApi;
 use keyring_core::{Entry, Error};
 
-use super::secrets::{SecretError, SecretStore, KEYRING_SERVICE};
+use super::secrets::{
+    classify_failure, FailureVerdict, KeyringFailure, SecretError, SecretFault, SecretStore,
+    KEYRING_SERVICE,
+};
 
 /// The sync store name; its SharedPreferences file and its Keystore alias are `keyring-amby-secrets`.
 const STORE_NAME: &str = "amby-secrets";
@@ -45,50 +53,104 @@ impl AndroidKeystoreSecrets {
         }
     }
 
-    fn entry(&self, name: &str) -> Result<Entry, SecretError> {
-        let mut slot = self.store.lock().map_err(|_| SecretError)?;
-        let store = match slot.as_ref() {
-            Some(store) => store.clone(),
-            None => {
-                // `ndk-context` panics when the context was never initialised.
-                let opened = catch_unwind(AssertUnwindSafe(|| {
-                    Store::new_with_configuration(&HashMap::from([("name", self.store_name)]))
-                }))
-                .map_err(|_| SecretError)?
-                .map_err(|_| SecretError)?;
-                *slot = Some(opened.clone());
-                opened
-            }
-        };
-        drop(slot);
-        store
+    fn open(&self) -> Result<Arc<Store>, SecretFault> {
+        let mut slot = self.store.lock().map_err(|_| SecretFault::Unavailable)?;
+        if let Some(store) = slot.as_ref() {
+            return Ok(store.clone());
+        }
+        // `ndk-context` panics when the context was never initialised.
+        let opened = catch_unwind(AssertUnwindSafe(|| {
+            Store::new_with_configuration(&HashMap::from([("name", self.store_name)]))
+        }))
+        .map_err(|_| SecretFault::Unavailable)?
+        .map_err(|error| fault_of(&error))?;
+        *slot = Some(opened.clone());
+        Ok(opened)
+    }
+
+    fn entry(&self, name: &str) -> Result<Entry, SecretFault> {
+        self.open()?
             .build(self.service, name, None)
-            .map_err(|_| SecretError)
+            .map_err(|error| fault_of(&error))
+    }
+
+    /// Deletes the whole store: its SharedPreferences file and Keystore key. Only for a store whose
+    /// Keystore key is gone, where every entry is permanently undecryptable and `Store::delete`
+    /// is the crate's own way out. A store opened in this run is in use and is never deleted.
+    fn reset(&self) -> Result<(), SecretFault> {
+        let mut slot = self.store.lock().map_err(|_| SecretFault::Unavailable)?;
+        if slot.is_some() {
+            return Err(SecretFault::Unavailable);
+        }
+        let configuration = HashMap::from([("name", self.store_name)]);
+        catch_unwind(AssertUnwindSafe(|| Store::delete(&configuration)))
+            .map_err(|_| SecretFault::Unavailable)?
+            .map_err(|_| SecretFault::Unavailable)?;
+        *slot = None;
+        Ok(())
+    }
+
+    fn try_set(&self, name: &str, value: &str) -> Result<(), SecretFault> {
+        self.entry(name)?
+            .set_password(value)
+            .map_err(|error| fault_of(&error))?;
+        // A fresh read must see the exact stored value.
+        match self.get_checked(name)? {
+            Some(stored) if stored == value => Ok(()),
+            _ => Err(SecretFault::Unavailable),
+        }
+    }
+}
+
+/// What a keyring-core error means; the mapping itself is [`classify_failure`].
+fn fault_of(error: &Error) -> SecretFault {
+    let failure = match error {
+        Error::NoEntry => KeyringFailure::NoEntry,
+        Error::BadEncoding(_) => KeyringFailure::BadEncoding,
+        Error::BadDataFormat(..) => KeyringFailure::BadDataFormat,
+        Error::BadStoreFormat(_) => KeyringFailure::BadStoreFormat,
+        Error::NoStorageAccess(_) => KeyringFailure::NoStorageAccess,
+        Error::PlatformFailure(_) => KeyringFailure::PlatformFailure,
+        _ => KeyringFailure::Other,
+    };
+    match classify_failure(failure) {
+        FailureVerdict::Corrupt => SecretFault::Corrupt,
+        FailureVerdict::Absent | FailureVerdict::Unavailable => SecretFault::Unavailable,
     }
 }
 
 impl SecretStore for AndroidKeystoreSecrets {
     fn get(&self, name: &str) -> Result<Option<String>, SecretError> {
+        self.get_checked(name).map_err(|_| SecretError)
+    }
+
+    fn get_checked(&self, name: &str) -> Result<Option<String>, SecretFault> {
         match self.entry(name)?.get_password() {
             Ok(value) => Ok(Some(value)),
             Err(Error::NoEntry) => Ok(None),
-            Err(_) => Err(SecretError),
+            Err(error) => Err(fault_of(&error)),
         }
     }
 
     fn set(&self, name: &str, value: &str) -> Result<(), SecretError> {
-        self.entry(name)?
-            .set_password(value)
-            .map_err(|_| SecretError)?;
-        // A fresh read must see the exact stored value.
-        match self.get(name)? {
-            Some(stored) if stored == value => Ok(()),
-            _ => Err(SecretError),
+        match self.try_set(name, value) {
+            Ok(()) => Ok(()),
+            // The Keystore key is gone, so nothing in the store can be read again: start it over.
+            Err(SecretFault::Corrupt) => {
+                self.reset().map_err(|_| SecretError)?;
+                self.try_set(name, value).map_err(|_| SecretError)
+            }
+            Err(SecretFault::Unavailable) => Err(SecretError),
         }
     }
 
     fn delete(&self, name: &str) -> Result<(), SecretError> {
-        match self.entry(name)?.delete_credential() {
+        let entry = match self.entry(name) {
+            Ok(entry) => entry,
+            Err(SecretFault::Corrupt) => return self.reset().map_err(|_| SecretError),
+            Err(SecretFault::Unavailable) => return Err(SecretError),
+        };
+        match entry.delete_credential() {
             Ok(()) | Err(Error::NoEntry) => Ok(()),
             Err(_) => Err(SecretError),
         }
