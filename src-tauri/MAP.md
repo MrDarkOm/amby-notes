@@ -9,7 +9,7 @@ Use this map for app bootstrap, permissions and packaging; use
 | Desktop manifest and workspace lockfile            | [Cargo.toml](Cargo.toml), [Cargo.lock](../Cargo.lock)                                                                                    |
 | App/window/security/bundle/updater configuration   | [tauri.conf.json](tauri.conf.json)                                                                                                       |
 | Platform bundle overrides                          | [tauri.macos.conf.json](tauri.macos.conf.json)                                                                                           |
-| Narrow capability declarations                     | [capabilities/default.json](capabilities/default.json)                                                                                   |
+| Narrow capability declarations (`default` = all platforms; `main-desktop` and `note-window` = desktop only via `platforms`) | [capabilities/](capabilities/) |
 | Build hook                                         | [build.rs](build.rs)                                                                                                                     |
 | App icons                                          | [icons/](icons/)                                                                                                                         |
 | Frontend integration guards                        | [tauri-capabilities.test.ts](../src/lib/tauri-capabilities.test.ts), [tauri-build-config.test.ts](../src/lib/tauri-build-config.test.ts) |

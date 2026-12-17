@@ -3,6 +3,7 @@
   "identifier": "note-window",
   "description": "Restricted capability for detached note windows",
   "windows": ["note-*"],
+  "platforms": ["macOS", "windows", "linux"],
   "permissions": [
     "core:event:default",
     "core:window:allow-minimize",
