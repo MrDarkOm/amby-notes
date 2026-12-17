@@ -281,6 +281,120 @@ describe("canvas round trip keeps what it does not understand (CRE-02)", () => {
     })
   })
 
+  describe("styleAttributes fidelity", () => {
+    const base = { x: 0, y: 0, width: 100, height: 50 }
+    const canvas = () => ({
+      nodes: [
+        {
+          id: "a",
+          type: "text",
+          ...base,
+          text: "A",
+          styleAttributes: { textAlign: "right", shape: "mystery-shape", other: [1] },
+        },
+        { id: "b", type: "text", ...base, x: 300, text: "B" },
+      ],
+      edges: [
+        {
+          id: "e1",
+          fromNode: "a",
+          toNode: "b",
+          unknownKey: { k: 1 },
+          styleAttributes: {
+            arrow: "halved-triangle",
+            path: "dashed",
+            pathfindingMethod: "step",
+            extra: "x",
+          },
+        },
+        {
+          id: "e2",
+          fromNode: "b",
+          toNode: "a",
+          styleAttributes: { arrow: "future-arrow", path: "wavy", pathfindingMethod: "zigzag" },
+        },
+      ],
+    })
+
+    const sa = (el: unknown) => (el as { styleAttributes?: unknown }).styleAttributes
+
+    function roundTrip(mutate?: (flow: ReturnType<typeof toReactFlow>) => void) {
+      const flow = toReactFlow(parseCanvas(JSON.stringify(canvas())))
+      mutate?.(flow)
+      return fromReactFlow(flow.nodes, flow.edges)
+    }
+
+    it("keeps untouched styleAttributes and unknown values after editing another node", () => {
+      const out = roundTrip((flow) => {
+        flow.nodes[1].position = { x: 400, y: 10 }
+      })
+      expect(out.edges[0]).toMatchObject(canvas().edges[0])
+      expect(out.edges[1]).toMatchObject(canvas().edges[1])
+      expect(out.nodes[0]).toMatchObject(canvas().nodes[0])
+      expect(out.edges[0]).not.toHaveProperty("pathStyle")
+      expect(out.edges[0]).not.toHaveProperty("arrowStyle")
+      expect(out.nodes[0]).not.toHaveProperty("textAlign")
+    })
+
+    it("shows an Obsidian-side change instead of a stale Amby top-level value", () => {
+      const file = canvas() as unknown as Record<string, unknown[]>
+      Object.assign(file.edges[0] as object, { lineStyle: "solid", pathStyle: "bezier" })
+      Object.assign(file.nodes[0] as object, { textAlign: "left" })
+      const flow = toReactFlow(parseCanvas(JSON.stringify(file)))
+      expect(flow.edges[0].data).toMatchObject({ lineStyle: "dashed", pathStyle: "step" })
+      expect(flow.nodes[0].data).toMatchObject({ textAlign: "right" })
+      const out = fromReactFlow(flow.nodes, flow.edges)
+      expect(out.edges[0]).toMatchObject({
+        lineStyle: "solid",
+        pathStyle: "bezier",
+        styleAttributes: (canvas().edges[0] as { styleAttributes: unknown }).styleAttributes,
+      })
+      expect(out.nodes[0]).toMatchObject({
+        textAlign: "left",
+        styleAttributes: (canvas().nodes[0] as { styleAttributes: unknown }).styleAttributes,
+      })
+    })
+
+    it("writes a user style change only into styleAttributes", () => {
+      const out = roundTrip((flow) => {
+        const d = flow.edges[0].data as Record<string, unknown>
+        d.lineStyle = "dotted"
+        d.arrowStyle = "diamond-outline"
+        const n = flow.nodes[0].data as Record<string, unknown>
+        n.textAlign = "center"
+      })
+      expect(sa(out.edges[0])).toEqual({
+        arrow: "outlined-diamond",
+        path: "dotted",
+        pathfindingMethod: "step",
+        extra: "x",
+      })
+      expect(out.edges[0]).not.toHaveProperty("lineStyle")
+      expect(out.edges[0]).not.toHaveProperty("arrowStyle")
+      expect(sa(out.nodes[0])).toEqual({
+        textAlign: "center",
+        shape: "mystery-shape",
+        other: [1],
+      })
+      expect(out.nodes[0]).not.toHaveProperty("textAlign")
+    })
+
+    it("keeps top-level style keys for elements without styleAttributes", () => {
+      const flow = toReactFlow(
+        parseCanvas(
+          JSON.stringify({
+            nodes: [],
+            edges: [{ id: "e", fromNode: "a", toNode: "b" }],
+          }),
+        ),
+      )
+      ;(flow.edges[0].data as Record<string, unknown>).lineStyle = "dotted"
+      const out = fromReactFlow(flow.nodes, flow.edges)
+      expect(out.edges[0]).toMatchObject({ lineStyle: "dotted" })
+      expect(out.edges[0]).not.toHaveProperty("styleAttributes")
+    })
+  })
+
   it("produces arrowclosed edge markers matching MarkerType.ArrowClosed", () => {
     const marker = arrowMarker("arrow", "#336699")
     expect(marker).toEqual({

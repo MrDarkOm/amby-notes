@@ -226,6 +226,48 @@ function parseObsidianPathStyle(raw: unknown): CanvasEdgePathStyle | undefined {
   return undefined
 }
 
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v)
+}
+
+/** Style values as read from a node's extras: styleAttributes (Obsidian) win over top-level keys. */
+function nodeStyleBaseline(extras: Record<string, unknown>): {
+  textAlign: CanvasTextAlign | undefined
+  shape: CanvasNodeShape | undefined
+} {
+  const sa = isRecord(extras.styleAttributes) ? extras.styleAttributes : undefined
+  const shape = (typeof sa?.shape === "string" ? sa.shape : extras.shape) as
+    CanvasNodeShape | undefined
+  return {
+    textAlign:
+      parseObsidianTextAlign(sa?.textAlign) ?? (extras.textAlign as CanvasTextAlign | undefined),
+    shape: shape && shape !== "rectangle" ? shape : undefined,
+  }
+}
+
+function edgeStyleBaseline(extras: Record<string, unknown>): {
+  pathStyle: CanvasEdgePathStyle | undefined
+  lineStyle: CanvasEdgeLineStyle | undefined
+  arrowStyle: CanvasEdgeArrowStyle | undefined
+} {
+  const sa = isRecord(extras.styleAttributes) ? extras.styleAttributes : undefined
+  return {
+    pathStyle:
+      parseObsidianPathStyle(sa?.pathfindingMethod) ??
+      (extras.pathStyle as CanvasEdgePathStyle | undefined),
+    lineStyle:
+      parseObsidianLineStyle(sa?.path) ?? (extras.lineStyle as CanvasEdgeLineStyle | undefined),
+    arrowStyle:
+      parseObsidianArrowStyle(sa?.arrow) ?? (extras.arrowStyle as CanvasEdgeArrowStyle | undefined),
+  }
+}
+
+/** Set or remove one styleAttributes key; only called for a style the user actually changed. */
+function setStyleAttr(sa: Record<string, unknown>, key: string, value: string | undefined): void {
+  if (value === undefined) delete sa[key]
+  else sa[key] = value
+}
+
 function toObsidianPathfinding(
   style: CanvasEdgePathStyle | undefined,
   prev: unknown,
@@ -357,17 +399,24 @@ export function toReactFlow(file: CanvasFile): {
     const textNode = n as CanvasTextNode
     const {
       text: _t,
-      textAlign,
+      textAlign: rawTextAlign,
       verticalAlign,
       fontWeight,
       textColor,
       shape: rawShape,
-      ...textExtras
+      ...restExtras
     } = extras as Record<string, unknown> & Partial<CanvasTextNode>
-    const styleAttrs = textExtras.styleAttributes as Record<string, unknown> | undefined
-    const resolvedTextAlign = textAlign ?? parseObsidianTextAlign(styleAttrs?.textAlign)
-    const resolvedShape = (rawShape ??
-      (typeof styleAttrs?.shape === "string" ? styleAttrs.shape : undefined)) as
+    // With styleAttributes present, Amby's own top-level keys stay in the extras untouched.
+    const styleAttrs = isRecord(restExtras.styleAttributes) ? restExtras.styleAttributes : undefined
+    const textExtras: Record<string, unknown> = styleAttrs
+      ? {
+          ...restExtras,
+          ...(rawTextAlign !== undefined ? { textAlign: rawTextAlign } : {}),
+          ...(rawShape !== undefined ? { shape: rawShape } : {}),
+        }
+      : restExtras
+    const resolvedTextAlign = parseObsidianTextAlign(styleAttrs?.textAlign) ?? rawTextAlign
+    const resolvedShape = (typeof styleAttrs?.shape === "string" ? styleAttrs.shape : rawShape) as
       CanvasNodeShape | undefined
     return {
       ...base,
@@ -402,13 +451,23 @@ export function toReactFlow(file: CanvasFile): {
       pathStyle,
       lineStyle,
       arrowStyle,
-      ...extras
+      ...restExtras
     } = e
-    const edgeStyleAttrs = (extras as Record<string, unknown>).styleAttributes as
-      Record<string, unknown> | undefined
-    const resolvedPathStyle = pathStyle ?? parseObsidianPathStyle(edgeStyleAttrs?.pathfindingMethod)
-    const resolvedLineStyle = lineStyle ?? parseObsidianLineStyle(edgeStyleAttrs?.path)
-    const resolvedArrowStyle = arrowStyle ?? parseObsidianArrowStyle(edgeStyleAttrs?.arrow)
+    const extras: Record<string, unknown> = isRecord(
+      (restExtras as Record<string, unknown>).styleAttributes,
+    )
+      ? {
+          ...restExtras,
+          ...(pathStyle !== undefined ? { pathStyle } : {}),
+          ...(lineStyle !== undefined ? { lineStyle } : {}),
+          ...(arrowStyle !== undefined ? { arrowStyle } : {}),
+        }
+      : restExtras
+    const {
+      pathStyle: resolvedPathStyle,
+      lineStyle: resolvedLineStyle,
+      arrowStyle: resolvedArrowStyle,
+    } = edgeStyleBaseline({ ...restExtras, pathStyle, lineStyle, arrowStyle })
     const resolvedToEnd = toEnd ?? "arrow"
     const resolvedFromEnd = fromEnd ?? "none"
     const css = colorToCss(color)
@@ -522,35 +581,31 @@ export function fromReactFlow(nodes: CanvasFlowNode[], edges: Edge[]): CanvasFil
         color: data.color,
       }
     }
-    const existingStyleAttrs =
-      extras.styleAttributes && typeof extras.styleAttributes === "object"
-        ? { ...(extras.styleAttributes as Record<string, unknown>) }
-        : undefined
+    const existingStyleAttrs = isRecord(extras.styleAttributes)
+      ? { ...extras.styleAttributes }
+      : undefined
     if (existingStyleAttrs) {
-      if (data.textAlign) {
-        existingStyleAttrs.textAlign = data.textAlign
-      } else {
-        delete existingStyleAttrs.textAlign
+      // Elements that use styleAttributes: write only changed choices, only there.
+      const baseline = nodeStyleBaseline(extras)
+      if (data.textAlign !== baseline.textAlign) {
+        setStyleAttr(existingStyleAttrs, "textAlign", data.textAlign)
       }
-      if (data.shape && data.shape !== "rectangle") {
-        existingStyleAttrs.shape = data.shape
-      } else {
-        delete existingStyleAttrs.shape
+      const nextShape = data.shape && data.shape !== "rectangle" ? data.shape : undefined
+      if (nextShape !== baseline.shape) setStyleAttr(existingStyleAttrs, "shape", nextShape)
+      return {
+        ...extras,
+        styleAttributes: existingStyleAttrs,
+        ...common,
+        type: "text",
+        text: data.text ?? "",
+        color: data.color,
+        ...(data.verticalAlign ? { verticalAlign: data.verticalAlign } : {}),
+        ...(data.fontWeight ? { fontWeight: data.fontWeight } : {}),
+        ...(data.textColor ? { textColor: data.textColor } : {}),
       }
-    }
-    const nextExtras = existingStyleAttrs
-      ? {
-          ...extras,
-          ...(Object.keys(existingStyleAttrs).length > 0
-            ? { styleAttributes: existingStyleAttrs }
-            : {}),
-        }
-      : extras
-    if (existingStyleAttrs && Object.keys(existingStyleAttrs).length === 0) {
-      delete (nextExtras as Record<string, unknown>).styleAttributes
     }
     return {
-      ...nextExtras,
+      ...extras,
       ...common,
       type: "text",
       text: data.text ?? "",
@@ -569,36 +624,37 @@ export function fromReactFlow(nodes: CanvasFlowNode[], edges: Edge[]): CanvasFil
     const fromEnd = d.fromEnd ?? (e.markerStart ? "arrow" : "none")
     const label = d.label ?? (typeof e.label === "string" ? e.label : undefined)
     const edgeExtras = { ...(d.__canvasEdgeExtras ?? {}) }
-    const existingEdgeStyleAttrs =
-      edgeExtras.styleAttributes && typeof edgeExtras.styleAttributes === "object"
-        ? { ...(edgeExtras.styleAttributes as Record<string, unknown>) }
-        : undefined
+    const existingEdgeStyleAttrs = isRecord(edgeExtras.styleAttributes)
+      ? { ...edgeExtras.styleAttributes }
+      : undefined
     if (existingEdgeStyleAttrs) {
-      const nextPathfinding = toObsidianPathfinding(
-        d.pathStyle,
-        existingEdgeStyleAttrs.pathfindingMethod,
-      )
-      if (nextPathfinding) {
-        existingEdgeStyleAttrs.pathfindingMethod = nextPathfinding
-      } else {
-        delete existingEdgeStyleAttrs.pathfindingMethod
+      // Write only the choices the user changed, with exact Advanced Canvas values, only here.
+      const baseline = edgeStyleBaseline(edgeExtras)
+      if (d.pathStyle !== baseline.pathStyle) {
+        setStyleAttr(
+          existingEdgeStyleAttrs,
+          "pathfindingMethod",
+          toObsidianPathfinding(d.pathStyle, existingEdgeStyleAttrs.pathfindingMethod),
+        )
       }
-      const nextLinePath = toObsidianLinePath(d.lineStyle)
-      if (nextLinePath) {
-        existingEdgeStyleAttrs.path = nextLinePath
-      } else {
-        delete existingEdgeStyleAttrs.path
+      if (d.lineStyle !== baseline.lineStyle) {
+        setStyleAttr(existingEdgeStyleAttrs, "path", toObsidianLinePath(d.lineStyle))
       }
-      const nextArrow = toObsidianArrow(d.arrowStyle)
-      if (nextArrow) {
-        existingEdgeStyleAttrs.arrow = nextArrow
-      } else {
-        delete existingEdgeStyleAttrs.arrow
+      if (d.arrowStyle !== baseline.arrowStyle) {
+        setStyleAttr(existingEdgeStyleAttrs, "arrow", toObsidianArrow(d.arrowStyle))
       }
-      if (Object.keys(existingEdgeStyleAttrs).length > 0) {
-        edgeExtras.styleAttributes = existingEdgeStyleAttrs
-      } else {
-        delete edgeExtras.styleAttributes
+      return {
+        ...edgeExtras,
+        styleAttributes: existingEdgeStyleAttrs,
+        id: e.id,
+        fromNode: e.source,
+        fromSide: handleToSide(e.sourceHandle, "s"),
+        toNode: e.target,
+        toSide: handleToSide(e.targetHandle, "t"),
+        toEnd,
+        fromEnd,
+        color: d.color,
+        label: label && label.length > 0 ? label : undefined,
       }
     }
     return {
