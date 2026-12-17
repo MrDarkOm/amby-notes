@@ -104,13 +104,16 @@ After reviewing the prototype the owner changed the navigation. This supersedes 
 - The island holds Search, Create and Menu. Create opens a chooser (note, folder and other items). Menu leads to
   Settings and other app-level items.
 - The header holds Back and Forward buttons.
-- Swiping left or right opens a side panel. Panels have no dock buttons or dock panels. A section slider at the
-  bottom of each panel switches sections; Graph is one section and opens the graph. Long-pressing a section opens a
-  menu that moves it to the other panel.
+- Swiping left or right opens a side panel. Panels have no dock buttons or dock panels.
 - In a note the bottom bar also returns when scrolling up, not only after tapping the header.
-- Sync shows only an icon with a notification indicator beside it. Tapping opens the details.
-- The capture folder chip opens the full folder list.
-- Panel sections switch as in Obsidian mobile: one button at the bottom of the panel shows the current
-  section; tapping it opens a list of that panel's sections, Graph included. It replaces the segmented slider.
-  A small action row for the section sits above it, and the vault name, file counts and Settings sit below.
+- Only Obsidian's section switcher is taken: one rounded button at the very bottom of each panel shows the current
+  section and opens a list of that panel's sections, Graph included; long-press moves a section to the other panel.
+- Panel sections mirror the desktop panels, each with the desktop search field on top. The Files filter holds the
+  desktop view options. The vault choice appears only in Files.
+- One sync icon carries a dot for events; tapping it opens the details. Create → New note opens a blank note; quick capture is dropped for now.
+- The app starts on the last note; Settings offers "last note" or "file list".
+- The island adapts: in a note it adds Undo and Redo. The Menu button uses the desktop settings icon, and labels
+  drop when space is tight. Note actions live in the bottom Menu, with Settings, Sync and Help as an icon row at
+  its bottom. There is no Trash; Archive is a panel section.
+- Keyboard toolbar order for now: Undo, Bold, List, Task, Link, Photo, Heading, /, Indent, Redo; Hide on the right.
 - More detail will be agreed before shell code. The Д.8 approval point still applies.

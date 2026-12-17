@@ -117,6 +117,11 @@ cold starts per variant with the W5 startup fixture; medians:
   panic, FATAL, FORTIFY or crash-buffer entries.
 - **Finding:** the WebView draws under the status bar, so the top bar overlaps the clock. The A1 shell must apply
   safe-area insets (or the activity must stop drawing edge to edge).
+- **Style CSP fix (owner approved):** `dangerousDisableAssetCspModification: ["style-src"]`. A measurement-only probe
+  inserted a style element, a style attribute and an inline script. Before: all three blocked, 7 style refusals per
+  run (emoji picker, CodeMirror). After: both styles applied, 0 style refusals, the inline script still blocked;
+  the start-up scenario passes on the phone (2 runs) and the emulator (3 runs). This Android WebView words the refusal
+  "Applying inline style violates…", so W5's "Refused to apply…" grep counted 0 on the phone.
 - Evidence: `target/w6/phone/` (scripts, runs, logs, screenshots).
 
 ### Resume W6 · Opus coordination handoff
