@@ -35,7 +35,10 @@ Event) and a quit with no editing window are answered `NSTerminateNow`, as befor
 typing. `TerminateGate` is the tested state machine. The update
 install in the renderer has its own path, see [src/lib map](../src/lib/MAP.md).
 Vault access is granted dynamically to the selected canonical vault; do not
-add broad static filesystem scopes or relax CSP to silence tests.
+add broad static filesystem scopes or relax CSP to silence tests. `tauri.conf.json` sets
+`dangerousDisableAssetCspModification: ["style-src"]` (owner decision, 2026-12-17): Tauri adds a nonce to every
+injected directive, which makes browsers ignore the declared `'unsafe-inline'`, so vendor style elements (Radix
+scroll lock, the emoji picker) were refused. Scripts keep their nonces and hashes.
 
 Read [filesystem-security.md](../docs/filesystem-security.md) for path/security
 work and [update-system.md](../docs/update-system.md) for release/updater changes.

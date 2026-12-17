@@ -21,6 +21,7 @@
 - **Block menu:** only one submenu is open at a time; opening "Turn into", "Align", "Caption and alt text" or the callout emoji closes the one that was open.
 - **Block menu:** submenus now get the same blurred glass as the menu itself instead of plain transparency (most visible on Windows).
 - **Tabs:** an open folder tab follows its folder when the folder is renamed, and a tab whose folder is gone says so instead of showing an empty page.
+- **Security policy:** styles that components add while running, such as the scroll lock under dialogs and menus, the emoji picker and the code editor, are no longer refused. Scripts are still limited to the app's own files.
 
 ## For developers
 
