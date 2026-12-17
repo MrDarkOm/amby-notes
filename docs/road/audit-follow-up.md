@@ -28,7 +28,7 @@ short window under 25% were below reserve. Nothing was committed, pushed, tagged
 | A3-1          | Mobile `open_vault` creates or reuses one vault at `no_backup/Amby/vaults/Amby`, granted like a picked folder. 4 host tests (red shown afterwards). Note persists through force-stop and relaunch                                                                                                                                          | `target/w5/a3-1/`                                              |
 | Backups       | `allowBackup=false` plus backup and data-extraction rules excluding every domain; package flags lack ALLOW_BACKUP. Owner-delegated data-safety decision: restore via sync only                                                                                                                                                             | `target/w5/a3-1/backup/`                                       |
 | M2, M3a, scan | Static JS 4,396,988 → 3,529,303 bytes (Lucide catalog deferred, emoji table, canvas type-only import). Android timing unchanged within noise                                                                                                                                                                                               | `target/m0a`, `target/mscan-fix/`                              |
-| M1-B          | Rolldown groups cut 293,450 more bytes but no launch gain (macOS 20×, emulator 7×). Not adopted; `target/mscan-fix/vite-b-keyname.patch` kept for a phone test                                                                                                                                                                             | `target/m1b/`, Android `target/w5/m1b/`                        |
+| M1-B          | Rolldown groups cut 293,450 more bytes but no launch gain (macOS 20×, emulator 7×). No gain on the Poco X5 Pro either (W6). Rejected; patch kept in `target/integration-w1-w5/mscan-fix/`                                                                                                                                                  | `target/m1b/`, Android `target/w5/m1b/`                        |
 | Style scan    | Generated icon data excluded from Tailwind sources; 6 stray utilities left the CSS; boundary test mirrors it                                                                                                                                                                                                                               | this tree                                                      |
 | Release build | Release-profile APK 50.7 MB (debug 498 MB), stripped, 16 KiB aligned. Emulator medians over 7 launches: tree 847 ms (debug 1259), editable 1309 ms (1709), PSS 148 MB (~183). No release signing config yet                                                                                                                                | Android `target/w5/rel/`                                       |
 | Integration   | All Android source changes now also live in this tree. rustfmt; amby-core 1,207 tests; 65 focused amby-notes tests; strict Clippy; 3,776 Vitest plus 41 focused after round 2; WebKit e2e 24/24; typecheck, lint, build, docs pass                                                                                                         | `target/w5-int-*.log`, `target/w5-e2e-final.log`               |
@@ -91,6 +91,33 @@ configuration change: decide in W6 with a native build and a modal scroll check 
 5. Luna (when OpenAI allowance is above reserve): second-opinion review of A3-1, A3-3 and A4-0.
 6. With the owner's phone and permission: install the release-profile APK signed with the disposable key, repeat the
    M0-A probe and the final smoke, and test the kept Rolldown patch.
+
+### W6 phone check · 2026-12-17 · Poco X5 Pro
+
+The owner authorized a test on their phone: Poco X5 Pro 5G (redwood), Android 14, HyperOS 2.0, arm64. Wireless
+debugging used the isolated ADB server on port 5087 with the phone's mDNS name. Only the spike app
+`local.amby.spike` and one temporary folder in `/data/local/tmp` (removed) were touched; the device log was never
+cleared, and only the app's own process lines were read. HyperOS needs **Install via USB** on, or `adb install`
+fails with `INSTALL_FAILED_USER_RESTRICTED`.
+
+Release arm64 build from `android-0.1.11` at c37ff601, debuggable for fixture seeding only, disposable key. Seven
+cold starts per variant with the W5 startup fixture; medians:
+
+| Variant                       | Window (`am start`) | Rail     | Tree     | Editable | PSS     |
+| ----------------------------- | ------------------- | -------- | -------- | -------- | ------- |
+| A, first set                  | 486 ms              | 1,845 ms | 2,059 ms | 2,534 ms | ~207 MB |
+| A, control set                | 489 ms              | 1,883 ms | 2,113 ms | 2,557 ms | ~188 MB |
+| B (Rolldown groups), runs 3–6 | 525 ms              | 1,893 ms | 2,106 ms | 2,559 ms | ~186 MB |
+
+- The phone is about twice as slow as the emulator (rail 790 ms, editable 1,309 ms). Most of the time to the first
+  control is JavaScript start-up, so A1 start-up work should target it.
+- B gives no gain on the phone either; its first three runs after installation were slower (warm-up). B stays
+  rejected.
+- First launch shows the language step in 732 ms. A saved edit survives a force-stop; no `.amby-tmp-*` remains; no
+  panic, FATAL, FORTIFY or crash-buffer entries.
+- **Finding:** the WebView draws under the status bar, so the top bar overlaps the clock. The A1 shell must apply
+  safe-area insets (or the activity must stop drawing edge to edge).
+- Evidence: `target/w6/phone/` (scripts, runs, logs, screenshots).
 
 ### Resume W6 · Opus coordination handoff
 

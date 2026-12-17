@@ -110,4 +110,7 @@ After reviewing the prototype the owner changed the navigation. This supersedes 
 - In a note the bottom bar also returns when scrolling up, not only after tapping the header.
 - Sync shows only an icon with a notification indicator beside it. Tapping opens the details.
 - The capture folder chip opens the full folder list.
+- Panel sections switch as in Obsidian mobile: one button at the bottom of the panel shows the current
+  section; tapping it opens a list of that panel's sections, Graph included. It replaces the segmented slider.
+  A small action row for the section sits above it, and the vault name, file counts and Settings sit below.
 - More detail will be agreed before shell code. The Д.8 approval point still applies.

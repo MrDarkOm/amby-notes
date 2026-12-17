@@ -37,13 +37,124 @@
 
   const SECTION_META = {
     files: { id: "files", label: "Файлы", icon: "folder" },
-    favorites: { id: "favorites", label: "Избр.", fullLabel: "Избранное", icon: "star" },
+    search: { id: "search", label: "Поиск", icon: "search" },
     tags: { id: "tags", label: "Теги", icon: "hash" },
+    "all-properties": { id: "all-properties", label: "Все свойства", icon: "table-properties" },
+    bookmarks: { id: "bookmarks", label: "Закладки", icon: "bookmark" },
     graph: { id: "graph", label: "Граф", icon: "share-2" },
-    outline: { id: "outline", label: "Оглавл.", fullLabel: "Оглавление", icon: "list-tree" },
+    outline: { id: "outline", label: "Оглавление", icon: "list-tree" },
     links: { id: "links", label: "Ссылки", icon: "link-2" },
+    backlinks: { id: "backlinks", label: "Обратные ссылки", icon: "corner-up-left" },
     properties: { id: "properties", label: "Свойства", icon: "sliders-horizontal" },
   };
+
+  const FILE_TREE = [
+    {
+      id: "dir-inbox",
+      type: "folder",
+      name: "Входящие",
+      children: [
+        { id: "file-inbox-1", type: "file", name: "Идея офлайн-поиска", noteId: "offline-checklist" },
+        { id: "file-inbox-2", type: "file", name: "Заметка с дороги", noteId: "daily-16" },
+      ],
+    },
+    {
+      id: "dir-projects",
+      type: "folder",
+      name: "Проекты",
+      children: [
+        {
+          id: "dir-android",
+          type: "folder",
+          name: "Android",
+          children: [
+            { id: "file-plan", type: "file", name: "План релиза 0.1.11", noteId: "plan-0111" },
+            { id: "file-offline", type: "file", name: "Чек-лист офлайн-режима", noteId: "offline-checklist" },
+            { id: "file-db", type: "file", name: "Задачи релиза", action: "open-database", badge: "База" },
+            { id: "file-canvas", type: "file", name: "Карта архитектуры", action: "open-desktop-only", badge: "Холст" },
+          ],
+        },
+        {
+          id: "dir-web",
+          type: "folder",
+          name: "Веб",
+          children: [
+            { id: "file-docs", type: "file", name: "Документация синхронизации", noteId: "plan-0111" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "dir-journal",
+      type: "folder",
+      name: "Дневник",
+      children: [
+        { id: "file-daily-17", type: "file", name: "17 декабря 2026", noteId: "daily-16" },
+        { id: "file-daily-16", type: "file", name: "16 декабря 2026", noteId: "daily-16" },
+      ],
+    },
+    {
+      id: "dir-personal",
+      type: "folder",
+      name: "Личное",
+      children: [
+        { id: "file-reading", type: "file", name: "Список чтения", noteId: "offline-checklist" },
+      ],
+    },
+    {
+      id: "dir-archive",
+      type: "folder",
+      name: "Архив",
+      children: [
+        { id: "file-0110", type: "file", name: "Релиз 0.1.10", noteId: "plan-0111" },
+      ],
+    },
+  ];
+
+  const TAGS_DATA = [
+    { name: "android", count: 2 },
+    { name: "релиз", count: 1 },
+    { name: "день", count: 1 },
+  ];
+
+  const ALL_PROPERTIES = [
+    { name: "Статус", kind: "текст", count: 3 },
+    { name: "Теги", kind: "список", count: 3 },
+    { name: "Дата релиза", kind: "дата", count: 2 },
+    { name: "Готово к проверке", kind: "флажок", count: 2 },
+    { name: "Формула", kind: "только ПК", count: 1 },
+  ];
+
+  function countTree(nodes) {
+    let files = 0;
+    let folders = 0;
+    for (const n of nodes) {
+      if (n.type === "folder") {
+        folders += 1;
+        if (n.children) {
+          const sub = countTree(n.children);
+          files += sub.files;
+          folders += sub.folders;
+        }
+      } else {
+        files += 1;
+      }
+    }
+    return { files, folders };
+  }
+
+  function pluralRu(n, one, few, many) {
+    const mod10 = n % 10;
+    const mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) return `${n} ${one}`;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} ${few}`;
+    return `${n} ${many}`;
+  }
+
+  function vaultCountsText() {
+    const c = countTree(FILE_TREE);
+    return `${pluralRu(c.files, "файл", "файла", "файлов")}, ${pluralRu(c.folders, "папка", "папки", "папок")}`;
+  }
 
   const FOLDERS = [
     { name: "Входящие", count: 3, desc: "Новые быстрые записи по умолчанию" },
@@ -70,7 +181,7 @@
         "Связанная заметка: [[Чек-лист офлайн-режима]] — проверьте перед сборкой APK.",
         "При прокрутке курсор не ставится. Нажмите на абзац, чтобы начать правку — активная строка останется над клавиатурой.",
         "Островок навигации внизу скрывается при прокрутке заметки вниз и возвращается при прокрутке вверх или нажатии на заголовок.",
-        "Боковые панели открываются свайпом от левого или правого края. Внизу каждой панели расположен переключатель разделов: удерживайте кнопку раздела, чтобы перенести его в другую панель.",
+        "Боковые панели открываются свайпом от левого или правого края. Внизу каждой панели расположена кнопка выбора раздела: нажмите, чтобы открыть список, или удерживайте пункт списка, чтобы перенести его в другую панель.",
         "Все локальные правки записываются атомарно. При одновременном изменении на компьютере и телефоне обе версии сохраняются до разбора конфликта.",
       ],
       attachments: [
@@ -150,12 +261,23 @@
     copiedLink: false,
     // Side panels
     openPanel: null, // null | "left" | "right"
-    leftSections: ["files", "favorites", "tags", "graph"],
-    rightSections: ["outline", "links", "properties"],
+    leftSections: ["files", "search", "tags", "all-properties", "bookmarks", "graph"],
+    rightSections: ["outline", "links", "backlinks", "properties"],
     activeLeftSection: "files",
     activeRightSection: "outline",
+    sectionListOpen: false,
     sectionMenu: null, // null | { sectionId, side }
-    // Overlays (Back priority: keyboard -> dialog -> sectionMenu -> sheet -> panel -> screen history)
+    expandedFolders: { "dir-projects": true, "dir-android": true, "dir-journal": true },
+    filesSort: "az", // az | za
+    tagsSort: "count", // count | name
+    propsSort: "count", // count | name
+    bookmarksSort: "az", // az | za
+    linksSort: "az", // az | za
+    backlinksSort: "az", // az | za
+    outlineCollapsed: false,
+    panelSearchQuery: "",
+    extraFolderCounter: 0,
+    // Overlays (Back priority: keyboard -> dialog -> sectionMenu -> sectionList -> sheet -> panel -> screen history)
     sheet: null, // null | { type, tab?, title? }
     dialog: null, // null | { title, desc, confirmLabel, destructive, onConfirm }
     captureDraft: { text: "", folder: "Входящие", photoAttached: false },
@@ -215,6 +337,7 @@
     state.sheet = null;
     state.dialog = null;
     state.openPanel = null;
+    state.sectionListOpen = false;
     state.sectionMenu = null;
   }
 
@@ -234,6 +357,7 @@
     state.sheet = opts.sheet || null;
     state.dialog = null;
     state.openPanel = null;
+    state.sectionListOpen = false;
     state.sectionMenu = null;
     state.capturePickingFolder = false;
     render();
@@ -250,6 +374,7 @@
   function openSheet(sheet, triggerSelector = null) {
     state.lastFocusSelector = triggerSelector;
     state.sheet = sheet;
+    state.sectionListOpen = false;
     state.sectionMenu = null;
     if (sheet?.type !== "capture") state.capturePickingFolder = false;
     render();
@@ -268,6 +393,7 @@
 
   function openPanel(side) {
     state.openPanel = side;
+    state.sectionListOpen = false;
     state.sectionMenu = null;
     state.editing = false;
     render();
@@ -275,6 +401,7 @@
 
   function closePanel() {
     state.openPanel = null;
+    state.sectionListOpen = false;
     state.sectionMenu = null;
     render();
   }
@@ -298,7 +425,13 @@
       render();
       return;
     }
-    // 4. Dismiss sheet (folder picker -> capture form -> unsaved draft check -> close)
+    // 4. Dismiss floating section list before panel
+    if (state.sectionListOpen) {
+      state.sectionListOpen = false;
+      render();
+      return;
+    }
+    // 5. Dismiss sheet (folder picker -> capture form -> unsaved draft check -> close)
     if (state.sheet) {
       if (state.sheet.type === "capture" && state.capturePickingFolder) {
         state.capturePickingFolder = false;
@@ -375,6 +508,7 @@
     }
     state[toActiveKey] = sectionId;
     state.sectionMenu = null;
+    state.sectionListOpen = false;
     const meta = SECTION_META[sectionId];
     const sideName = targetSide === "right" ? "правую" : "левую";
     showToast(`«${meta.fullLabel || meta.label}» перенесено в ${sideName} панель`);
@@ -1274,7 +1408,62 @@
     };
   }
 
-  // ── Side Panels (Left & Right, Section Slider, Long-Press Move) ──────────
+  // ── Side Panels (Obsidian-style: content, action row, pill switcher + popover, vault footer) ──
+
+  function sortTreeNodes(nodes) {
+    const dir = state.filesSort === "za" ? -1 : 1;
+    const folders = nodes
+      .filter((n) => n.type === "folder")
+      .sort((a, b) => a.name.localeCompare(b.name, "ru") * dir);
+    const files = nodes
+      .filter((n) => n.type !== "folder")
+      .sort((a, b) => a.name.localeCompare(b.name, "ru") * dir);
+    return [...folders, ...files];
+  }
+
+  function hasAnyExpandedFolder() {
+    return Object.values(state.expandedFolders).some(Boolean);
+  }
+
+  function collectFolderIds(nodes, out = []) {
+    for (const n of nodes) {
+      if (n.type === "folder") {
+        out.push(n.id);
+        if (n.children) collectFolderIds(n.children, out);
+      }
+    }
+    return out;
+  }
+
+  function renderFileTreeNodes(nodes, depth = 0) {
+    return sortTreeNodes(nodes)
+      .map((node) => {
+        const padLeft = 10 + depth * 16;
+        if (node.type === "folder") {
+          const isOpen = Boolean(state.expandedFolders[node.id]);
+          const childrenHtml = isOpen && node.children ? renderFileTreeNodes(node.children, depth + 1) : "";
+          return `
+            <button type="button" class="tree-row tree-folder" style="padding-left:${padLeft}px;" data-action="tree-toggle-folder" data-folder-id="${node.id}" aria-expanded="${isOpen}">
+              <span class="tree-chevron">${icon(isOpen ? "chevron-down" : "chevron-right", "icon-sm")}</span>
+              ${icon("folder", "icon-sm")}
+              <span class="tree-label">${esc(node.name)}</span>
+            </button>
+            ${childrenHtml}`;
+        }
+        const isActive = state.screen === "note" && node.noteId && node.noteId === state.currentNoteId && node.id === "file-plan";
+        const actionAttr = node.action
+          ? `data-action="${node.action}"`
+          : `data-action="open-note" data-note="${node.noteId || "plan-0111"}"`;
+        const badgeHtml = node.badge ? `<span class="tree-badge">${esc(node.badge)}</span>` : "";
+        return `
+          <button type="button" class="tree-row tree-file ${isActive ? "tree-active" : ""}" style="padding-left:${padLeft + 18}px;" ${actionAttr}>
+            ${icon(node.badge === "База" ? "table-2" : node.badge === "Холст" ? "monitor" : "file-text", "icon-sm")}
+            <span class="tree-label">${esc(node.name)}</span>
+            ${badgeHtml}
+          </button>`;
+      })
+      .join("");
+  }
 
   function renderPanelSectionContent(sectionId) {
     const note = NOTES[state.currentNoteId] || NOTES["plan-0111"];
@@ -1282,48 +1471,109 @@
       return `<div class="empty-box">
         ${icon("panel-left", "icon-lg")}
         <strong style="color:var(--color-fg);">Нет разделов</strong>
-        <p style="margin:0;font-size:13px;">Удерживайте кнопку раздела в другой панели, чтобы перенести его сюда.</p>
+        <p style="margin:0;font-size:13px;">Удерживайте раздел в списке другой панели, чтобы перенести его сюда.</p>
       </div>`;
     }
 
     if (sectionId === "files") {
-      return `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span class="section-label">${esc(state.folderPath.join(" / "))}</span>
-          <span class="badge">${state.inboxCount}</span>
-        </div>
-        ${renderFilesListItems(true)}`;
+      if (state.mode === "empty") {
+        return `<div class="empty-box">
+          ${icon("folder", "icon-lg")}
+          <strong style="color:var(--color-fg);">Хранилище пусто</strong>
+          <p style="margin:0;font-size:13px;">Создайте первую заметку или папку с помощью кнопок внизу.</p>
+        </div>`;
+      }
+      return `<div class="tree-list" role="tree" aria-label="Файлы хранилища">
+        ${renderFileTreeNodes(FILE_TREE, 0)}
+      </div>`;
     }
 
-    if (sectionId === "favorites") {
-      const favs = Object.values(NOTES).filter((n) => n.favorite || n.pinned);
+    if (sectionId === "search") {
+      const q = (state.panelSearchQuery || "").trim().toLowerCase();
+      const notesList = Object.values(NOTES).filter((n) => {
+        if (!q) return true;
+        return (
+          n.title.toLowerCase().includes(q) ||
+          n.folder.toLowerCase().includes(q) ||
+          n.tags.some((t) => t.toLowerCase().includes(q)) ||
+          n.paragraphs.some((p) => p.toLowerCase().includes(q))
+        );
+      });
       return `
-        <p class="section-label">Избранное и закреплённые</p>
+        <div class="search-field">
+          ${icon("search", "icon-sm")}
+          <input id="panel-search-input" type="search" value="${esc(state.panelSearchQuery)}" placeholder="Поиск в хранилище…" aria-label="Поиск в панели" />
+        </div>
+        <p class="section-label">Найдено: ${notesList.length}</p>
+        ${
+          notesList.length
+            ? `<div class="card">
+                ${notesList
+                  .map(
+                    (n) => `<button type="button" class="list-row" data-action="open-note" data-note="${n.id}">
+                      ${icon("file-text", "icon-sm")}
+                      <span class="row-main"><span class="row-title">${esc(n.title)}</span><span class="row-meta">${esc(n.folder)}</span></span>
+                    </button>`,
+                  )
+                  .join("")}
+              </div>`
+            : `<div class="empty-box">${icon("search", "icon-lg")}<span>Ничего не найдено</span></div>`
+        }`;
+    }
+
+    if (sectionId === "tags") {
+      const sorted = [...TAGS_DATA].sort((a, b) =>
+        state.tagsSort === "name" ? a.name.localeCompare(b.name, "ru") : b.count - a.count,
+      );
+      return `
+        <p class="section-label">Теги хранилища</p>
         <div class="card">
-          ${favs
+          ${sorted
             .map(
-              (n) => `<button type="button" class="list-row" data-action="open-note" data-note="${n.id}">
-                ${icon(n.favorite ? "star" : "pin", "icon-sm")}
-                <span class="row-main"><span class="row-title">${esc(n.title)}</span><span class="row-meta">${esc(n.folder)}</span></span>
+              (t) => `<button type="button" class="list-row" data-action="search-by-tag" data-tag="${esc(t.name)}">
+                ${icon("hash", "icon-sm")}
+                <span class="row-main"><span class="row-title">${esc(t.name)}</span><span class="row-meta">${pluralRu(t.count, "заметка", "заметки", "заметок")}</span></span>
               </button>`,
             )
             .join("")}
         </div>`;
     }
 
-    if (sectionId === "tags") {
+    if (sectionId === "all-properties") {
+      const sorted = [...ALL_PROPERTIES].sort((a, b) =>
+        state.propsSort === "name" ? a.name.localeCompare(b.name, "ru") : b.count - a.count,
+      );
       return `
-        <p class="section-label">Теги хранилища</p>
+        <p class="section-label">Все свойства хранилища</p>
         <div class="card">
-          <button type="button" class="list-row" data-action="search-by-tag" data-tag="android">
-            ${icon("hash", "icon-sm")}<span class="row-main"><span class="row-title">android</span><span class="row-meta">2 заметки</span></span>
-          </button>
-          <button type="button" class="list-row" data-action="search-by-tag" data-tag="релиз">
-            ${icon("hash", "icon-sm")}<span class="row-main"><span class="row-title">релиз</span><span class="row-meta">1 заметка</span></span>
-          </button>
-          <button type="button" class="list-row" data-action="search-by-tag" data-tag="день">
-            ${icon("hash", "icon-sm")}<span class="row-main"><span class="row-title">день</span><span class="row-meta">1 заметка</span></span>
-          </button>
+          ${sorted
+            .map(
+              (p) => `<button type="button" class="list-row" data-action="item-act" data-msg="Фильтр по свойству «${esc(p.name)}»">
+                ${icon("table-properties", "icon-sm")}
+                <span class="row-main"><span class="row-title">${esc(p.name)}</span><span class="row-meta">${esc(p.kind)}</span></span>
+                <span class="badge">${p.count}</span>
+              </button>`,
+            )
+            .join("")}
+        </div>`;
+    }
+
+    if (sectionId === "bookmarks") {
+      const dir = state.bookmarksSort === "za" ? -1 : 1;
+      const favs = Object.values(NOTES)
+        .filter((n) => n.favorite || n.pinned)
+        .sort((a, b) => a.title.localeCompare(b.title, "ru") * dir);
+      return `
+        <p class="section-label">Закладки</p>
+        <div class="card">
+          ${favs
+            .map(
+              (n) => `<button type="button" class="list-row" data-action="open-note" data-note="${n.id}">
+                ${icon(n.favorite ? "bookmark" : "pin", "icon-sm")}
+                <span class="row-main"><span class="row-title">${esc(n.title)}</span><span class="row-meta">${esc(n.folder)}</span></span>
+              </button>`,
+            )
+            .join("")}
         </div>`;
     }
 
@@ -1337,10 +1587,11 @@
     }
 
     if (sectionId === "outline") {
+      const headings = state.outlineCollapsed ? (note.headings || [note.title]).slice(0, 1) : note.headings || [note.title];
       return `
         <p class="section-label">Оглавление · ${esc(note.title)}</p>
         <div class="card">
-          ${(note.headings || [note.title])
+          ${headings
             .map(
               (h) => `<button type="button" class="list-row" data-action="close-panel">
                 ${icon("heading-2", "icon-sm")}<span class="row-title">${esc(h)}</span>
@@ -1351,26 +1602,41 @@
     }
 
     if (sectionId === "links") {
+      const links = [
+        { id: "offline-checklist", title: "Чек-лист офлайн-режима", folder: "Проекты / Android" },
+        { id: "daily-16", title: "17 декабря 2026", folder: "Дневник" },
+      ].sort((a, b) => a.title.localeCompare(b.title, "ru") * (state.linksSort === "za" ? -1 : 1));
       return `
-        <section>
-          <p class="section-label">Исходящие ссылки</p>
-          <div class="card">
-            <button type="button" class="list-row" data-action="open-note" data-note="offline-checklist">
-              ${icon("link-2", "icon-sm")}<span class="row-main"><span class="row-title">Чек-лист офлайн-режима</span><span class="row-meta">Проекты / Android</span></span>
-            </button>
-          </div>
-        </section>
-        <section>
-          <p class="section-label">Обратные ссылки (2)</p>
-          <div class="card">
-            <button type="button" class="list-row" data-action="open-note" data-note="daily-16">
-              ${icon("corner-up-left", "icon-sm")}<span class="row-main"><span class="row-title">17 декабря 2026</span><span class="row-meta">Дневник</span></span>
-            </button>
-            <button type="button" class="list-row" data-action="open-note" data-note="offline-checklist">
-              ${icon("corner-up-left", "icon-sm")}<span class="row-main"><span class="row-title">Чек-лист офлайн-режима</span><span class="row-meta">Проекты / Android</span></span>
-            </button>
-          </div>
-        </section>`;
+        <p class="section-label">Исходящие ссылки (${links.length})</p>
+        <div class="card">
+          ${links
+            .map(
+              (l) => `<button type="button" class="list-row" data-action="open-note" data-note="${l.id}">
+                ${icon("link-2", "icon-sm")}
+                <span class="row-main"><span class="row-title">${esc(l.title)}</span><span class="row-meta">${esc(l.folder)}</span></span>
+              </button>`,
+            )
+            .join("")}
+        </div>`;
+    }
+
+    if (sectionId === "backlinks") {
+      const backlinks = [
+        { id: "daily-16", title: "17 декабря 2026", folder: "Дневник · «Проверить новую навигацию…»" },
+        { id: "offline-checklist", title: "Чек-лист офлайн-режима", folder: "Проекты / Android · «Связано с планом 0.1.11»" },
+      ].sort((a, b) => a.title.localeCompare(b.title, "ru") * (state.backlinksSort === "za" ? -1 : 1));
+      return `
+        <p class="section-label">Обратные ссылки (${backlinks.length})</p>
+        <div class="card">
+          ${backlinks
+            .map(
+              (b) => `<button type="button" class="list-row" data-action="open-note" data-note="${b.id}">
+                ${icon("corner-up-left", "icon-sm")}
+                <span class="row-main"><span class="row-title">${esc(b.title)}</span><span class="row-meta">${esc(b.folder)}</span></span>
+              </button>`,
+            )
+            .join("")}
+        </div>`;
     }
 
     // properties
@@ -1396,6 +1662,54 @@
       </div>`;
   }
 
+  function renderPanelActions(sectionId) {
+    if (!sectionId) return "";
+    let actions = [];
+    if (sectionId === "files") {
+      const anyExpanded = hasAnyExpandedFolder();
+      actions = [
+        { icon: "square-pen", label: "Новая заметка", action: "panel-new-note" },
+        { icon: "folder-plus", label: "Новая папка", action: "panel-new-folder" },
+        { icon: "arrow-up-down", label: `Сортировка (${state.filesSort === "az" ? "А–Я" : "Я–А"})`, action: "panel-sort-files" },
+        {
+          icon: "chevrons-down-up",
+          label: anyExpanded ? "Свернуть все папки" : "Развернуть все папки",
+          action: "panel-collapse-all",
+        },
+      ];
+    } else if (sectionId === "tags") {
+      actions = [{ icon: "arrow-up-down", label: "Сортировать теги", action: "panel-sort-tags" }];
+    } else if (sectionId === "all-properties") {
+      actions = [{ icon: "arrow-up-down", label: "Сортировать свойства", action: "panel-sort-props" }];
+    } else if (sectionId === "bookmarks") {
+      actions = [
+        { icon: "plus", label: "Добавить текущую заметку в закладки", action: "panel-add-bookmark" },
+        { icon: "arrow-up-down", label: "Сортировать закладки", action: "panel-sort-bookmarks" },
+      ];
+    } else if (sectionId === "search") {
+      actions = [{ icon: "search", label: "Открыть полный поиск", action: "go-search" }];
+    } else if (sectionId === "outline") {
+      actions = [{ icon: "chevrons-down-up", label: state.outlineCollapsed ? "Развернуть заголовки" : "Свернуть заголовки", action: "panel-outline-toggle" }];
+    } else if (sectionId === "links") {
+      actions = [{ icon: "arrow-up-down", label: "Сортировать ссылки", action: "panel-sort-links" }];
+    } else if (sectionId === "backlinks") {
+      actions = [{ icon: "arrow-up-down", label: "Сортировать обратные ссылки", action: "panel-sort-backlinks" }];
+    } else if (sectionId === "properties") {
+      actions = [{ icon: "plus", label: "Добавить свойство", action: "panel-add-prop" }];
+    }
+
+    if (!actions.length) return "";
+    return `<div class="panel-actions-row" role="toolbar" aria-label="Действия раздела">
+      ${actions
+        .map(
+          (a) => `<button type="button" class="panel-action-btn" data-action="${a.action}" aria-label="${esc(a.label)}" title="${esc(a.label)}">
+            ${icon(a.icon, "icon-sm")}
+          </button>`,
+        )
+        .join("")}
+    </div>`;
+  }
+
   function renderSidePanel() {
     if (!state.openPanel) return "";
     const side = state.openPanel;
@@ -1408,7 +1722,33 @@
     }
 
     const activeMeta = activeId ? SECTION_META[activeId] : null;
-    const panelTitle = activeMeta ? activeMeta.fullLabel || activeMeta.label : side === "left" ? "Левая панель" : "Правая панель";
+    const pillLabel = activeMeta ? activeMeta.label : "Нет разделов";
+    const pillIcon = activeMeta ? activeMeta.icon : side === "left" ? "panel-left" : "panel-right";
+
+    const sectionListPopover = state.sectionListOpen
+      ? `<div class="section-list-popover" role="listbox" aria-label="Выбор раздела панели">
+          ${
+            sections.length
+              ? sections
+                  .map((id) => {
+                    const m = SECTION_META[id];
+                    const isCurrent = id === activeId;
+                    return `<button type="button" class="section-list-item" role="option" aria-selected="${isCurrent}" data-action="panel-section" data-side="${side}" data-section="${id}">
+                      ${icon(m.icon, "icon-sm")}
+                      <span class="section-list-item-label">${esc(m.label)}</span>
+                      ${isCurrent ? icon("check", "icon-sm") : ""}
+                    </button>`;
+                  })
+                  .join("")
+              : `<div class="section-list-hint" style="padding:10px 6px;">Нет разделов в этой панели</div>`
+          }
+          ${
+            sections.length
+              ? `<p class="section-list-hint">Удерживайте пункт (0,5 с), чтобы перенести в другую панель</p>`
+              : ""
+          }
+        </div>`
+      : "";
 
     const movePopover =
       state.sectionMenu && state.sectionMenu.side === side
@@ -1418,8 +1758,8 @@
             const targetLabel =
               targetSide === "right" ? "Перенести в правую панель" : "Перенести в левую панель";
             return `
-              <div class="section-move-popover" role="menu" aria-label="Действия с разделом ${esc(m.fullLabel || m.label)}">
-                <div class="section-move-label">Раздел «${esc(m.fullLabel || m.label)}»</div>
+              <div class="section-move-popover" role="menu" aria-label="Действия с разделом ${esc(m.label)}">
+                <div class="section-move-label">Раздел «${esc(m.label)}»</div>
                 <button type="button" class="touch-btn touch-btn-secondary" style="width:100%;justify-content:flex-start;" data-action="move-section" data-section="${m.id}" data-target="${targetSide}">
                   ${icon(targetSide === "right" ? "panel-right" : "panel-left", "icon-sm")} ${targetLabel}
                 </button>
@@ -1430,33 +1770,39 @@
           })()
         : "";
 
+    const vaultFooter =
+      side === "left"
+        ? `<div class="panel-vault-footer">
+            <button type="button" class="panel-vault-btn" data-action="open-vault-sheet" aria-label="Переключить хранилище Amby">
+              <span class="panel-vault-name">Amby ${icon("chevron-down", "icon-sm")}</span>
+              <span class="panel-vault-counts">${esc(vaultCountsText())}</span>
+            </button>
+            <button type="button" class="panel-settings-btn" data-action="go-settings" aria-label="Настройки" title="Настройки">
+              ${icon("settings", "icon-sm")}
+            </button>
+          </div>`
+        : "";
+
     return `
       <div class="panel-backdrop side-${side}" data-action="panel-backdrop-close" role="dialog" aria-modal="true" aria-label="${side === "left" ? "Левая боковая панель" : "Правая боковая панель"}">
         <aside class="side-panel side-${side}" data-stop="true">
-          <div class="side-panel-header">
-            <h3 class="side-panel-title">${esc(panelTitle)}</h3>
-            <button type="button" class="touch-btn" data-action="close-panel" aria-label="Закрыть панель">${icon("x", "icon-sm")}</button>
-          </div>
           <div class="side-panel-body">
             ${renderPanelSectionContent(activeId)}
           </div>
-          <div class="section-slider-wrap">
-            ${movePopover}
-            <p class="section-slider-hint">Удерживайте раздел (0,5 с), чтобы перенести в другую панель</p>
-            <div class="section-slider" role="tablist" aria-label="Разделы панели">
-              ${
-                sections.length
-                  ? sections
-                      .map((id) => {
-                        const m = SECTION_META[id];
-                        return `<button type="button" class="section-seg-btn" role="tab" aria-selected="${id === activeId}" aria-label="${esc(m.fullLabel || m.label)}" data-action="panel-section" data-side="${side}" data-section="${id}">
-                          ${icon(m.icon, "icon-sm")}<span>${esc(m.label)}</span>
-                        </button>`;
-                      })
-                      .join("")
-                  : `<span class="row-meta" style="padding:10px;text-align:center;width:100%;">Нет разделов</span>`
-              }
+          <div class="panel-bottom">
+            ${renderPanelActions(activeId)}
+            <div class="panel-switcher-wrap">
+              ${sectionListPopover}
+              ${movePopover}
+              <button type="button" class="section-pill-btn" data-action="toggle-section-list" aria-haspopup="listbox" aria-expanded="${state.sectionListOpen}" aria-label="Раздел панели: ${esc(pillLabel)}">
+                <span class="section-pill-main">
+                  ${icon(pillIcon, "icon-sm")}
+                  <span>${esc(pillLabel)}</span>
+                </span>
+                ${icon("chevrons-up-down", "icon-sm")}
+              </button>
             </div>
+            ${vaultFooter}
           </div>
         </aside>
       </div>`;
@@ -1625,6 +1971,22 @@
         <button type="button" class="list-row" data-action="insert-block" data-text="- [ ] ">${icon("list-todo", "icon-sm")}<span class="row-title">Список задач</span></button>
         <button type="button" class="list-row" data-action="insert-block" data-text="- ">${icon("list", "icon-sm")}<span class="row-title">Маркированный список</span></button>
       </div>`;
+    } else if (s.type === "vault-switcher") {
+      title = "Хранилища";
+      body = `
+        <div class="card">
+          <button type="button" class="list-row" data-action="select-vault">
+            ${icon("hard-drive", "icon-sm")}
+            <span class="row-main"><span class="row-title">Amby</span><span class="row-meta">Локальное хранилище · ${esc(vaultCountsText())}</span></span>
+            ${icon("check", "icon-sm")}
+          </button>
+        </div>
+        <div class="notice-card level-info">
+          <div class="notice-top">
+            <span class="notice-icon level-info">${icon("info", "icon-sm")}</span>
+            <p class="notice-desc" style="margin:0;">Другие хранилища появятся позже.</p>
+          </div>
+        </div>`;
     } else if (s.type === "wikilink") {
       title = "Ссылка на заметку";
       body = `<div class="card">
@@ -1814,12 +2176,12 @@
   let longPressFiredAt = 0;
 
   document.addEventListener("pointerdown", (e) => {
-    // Long-press (~500 ms) on a side-panel section button
-    const segBtn = e.target.closest(".section-seg-btn");
-    if (segBtn) {
+    // Long-press (~500 ms) on a side-panel section list item
+    const listItem = e.target.closest(".section-list-item");
+    if (listItem) {
       clearTimeout(longPressTimer);
-      const sectionId = segBtn.dataset.section;
-      const side = segBtn.dataset.side;
+      const sectionId = listItem.dataset.section;
+      const side = listItem.dataset.side;
       longPressTimer = setTimeout(() => {
         longPressFiredAt = Date.now();
         state.sectionMenu = { sectionId, side };
@@ -1889,21 +2251,29 @@
   document.addEventListener("pointerup", clearPointerState);
   document.addEventListener("pointercancel", clearPointerState);
 
-  // Desktop convenience: right-click on a section button also opens the move menu
+  // Desktop convenience: right-click on a section list item also opens the move menu
   document.addEventListener("contextmenu", (e) => {
-    const segBtn = e.target.closest(".section-seg-btn");
-    if (!segBtn) return;
+    const listItem = e.target.closest(".section-list-item");
+    if (!listItem) return;
     e.preventDefault();
-    state.sectionMenu = { sectionId: segBtn.dataset.section, side: segBtn.dataset.side };
+    state.sectionMenu = { sectionId: listItem.dataset.section, side: listItem.dataset.side };
     render();
   });
 
   // ── Event Delegation ──────────────────────────────────────────────────────
   document.addEventListener("click", (e) => {
-    if (e.target.closest(".section-seg-btn") && Date.now() - longPressFiredAt < 350) {
+    if (e.target.closest(".section-list-item") && Date.now() - longPressFiredAt < 350) {
       e.preventDefault();
       e.stopPropagation();
       return;
+    }
+
+    // Dismiss floating section list or move menu when clicking elsewhere inside the side panel
+    if ((state.sectionListOpen || state.sectionMenu) && e.target.closest(".side-panel") && !e.target.closest(".panel-switcher-wrap")) {
+      state.sectionListOpen = false;
+      state.sectionMenu = null;
+      render();
+      if (!e.target.closest("[data-action]")) return;
     }
 
     const jump = e.target.closest("[data-jump]");
@@ -2027,11 +2397,17 @@
         }
         break;
       }
+      case "toggle-section-list":
+        state.sectionListOpen = !state.sectionListOpen;
+        state.sectionMenu = null;
+        render();
+        break;
       case "panel-section": {
         const side = actEl.dataset.side;
         const sec = actEl.dataset.section;
         if (side === "left") state.activeLeftSection = sec;
         else state.activeRightSection = sec;
+        state.sectionListOpen = false;
         state.sectionMenu = null;
         render();
         break;
@@ -2042,6 +2418,77 @@
       case "close-section-menu":
         state.sectionMenu = null;
         render();
+        break;
+      case "tree-toggle-folder": {
+        const fid = actEl.dataset.folderId;
+        state.expandedFolders[fid] = !state.expandedFolders[fid];
+        render();
+        break;
+      }
+      case "panel-new-note":
+        state.openPanel = null;
+        state.sectionListOpen = false;
+        state.capturePickingFolder = false;
+        openSheet({ type: "capture" }, "#btn-island-create");
+        break;
+      case "panel-new-folder": {
+        state.extraFolderCounter += 1;
+        const name = state.extraFolderCounter === 1 ? "Новая папка" : `Новая папка ${state.extraFolderCounter}`;
+        const id = `dir-extra-${state.extraFolderCounter}`;
+        FILE_TREE.push({ id, type: "folder", name, children: [] });
+        state.expandedFolders[id] = true;
+        showToast(`Папка «${name}» создана`);
+        break;
+      }
+      case "panel-sort-files":
+        state.filesSort = state.filesSort === "az" ? "za" : "az";
+        showToast(`Сортировка файлов: ${state.filesSort === "az" ? "А–Я" : "Я–А"}`);
+        break;
+      case "panel-collapse-all": {
+        const allIds = collectFolderIds(FILE_TREE);
+        const shouldCollapse = hasAnyExpandedFolder();
+        for (const id of allIds) {
+          state.expandedFolders[id] = !shouldCollapse;
+        }
+        showToast(shouldCollapse ? "Все папки свёрнуты" : "Все папки развёрнуты");
+        break;
+      }
+      case "panel-sort-tags":
+        state.tagsSort = state.tagsSort === "count" ? "name" : "count";
+        showToast(`Теги: ${state.tagsSort === "count" ? "по частоте" : "по алфавиту"}`);
+        break;
+      case "panel-sort-props":
+        state.propsSort = state.propsSort === "count" ? "name" : "count";
+        showToast(`Свойства: ${state.propsSort === "count" ? "по частоте" : "по алфавиту"}`);
+        break;
+      case "panel-add-bookmark":
+        showToast("Текущая заметка добавлена в закладки");
+        break;
+      case "panel-sort-bookmarks":
+        state.bookmarksSort = state.bookmarksSort === "az" ? "za" : "az";
+        showToast(`Закладки: ${state.bookmarksSort === "az" ? "А–Я" : "Я–А"}`);
+        break;
+      case "panel-outline-toggle":
+        state.outlineCollapsed = !state.outlineCollapsed;
+        render();
+        break;
+      case "panel-sort-links":
+        state.linksSort = state.linksSort === "az" ? "za" : "az";
+        showToast(`Ссылки: ${state.linksSort === "az" ? "А–Я" : "Я–А"}`);
+        break;
+      case "panel-sort-backlinks":
+        state.backlinksSort = state.backlinksSort === "az" ? "za" : "az";
+        showToast(`Обратные ссылки: ${state.backlinksSort === "az" ? "А–Я" : "Я–А"}`);
+        break;
+      case "panel-add-prop":
+        showToast("Новое свойство добавлено");
+        break;
+      case "open-vault-sheet":
+        openSheet({ type: "vault-switcher" });
+        break;
+      case "select-vault":
+        closeSheet();
+        showToast("Хранилище «Amby» активно");
         break;
       case "search-by-tag":
         state.searchQuery = "";
@@ -2164,6 +2611,14 @@
       state.searchQuery = e.target.value;
       render();
       const inp = document.getElementById("search-input");
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }
+    } else if (e.target.id === "panel-search-input") {
+      state.panelSearchQuery = e.target.value;
+      render();
+      const inp = document.getElementById("panel-search-input");
       if (inp) {
         inp.focus();
         inp.setSelectionRange(inp.value.length, inp.value.length);
