@@ -948,3 +948,29 @@ fn a_publish_over_the_expected_file_goes_through() {
         .unwrap();
     assert_eq!(vault.read("a.md").unwrap(), b"new");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_file_rename_moves_the_same_file_without_copying_and_refuses_a_taken_name() {
+    use std::os::unix::fs::MetadataExt;
+    let vault = Vault::new();
+    vault.put("a.md", b"A");
+    vault.put("taken.md", b"T");
+    let inode = fs::metadata(vault.root.join("a.md")).unwrap().ino();
+    let mut local = vault.fs();
+    assert!(matches!(
+        local.rename("a.md", "taken.md"),
+        Err(FsError::AlreadyExists(_))
+    ));
+    assert_eq!(vault.read("a.md").unwrap(), b"A");
+    assert_eq!(vault.read("taken.md").unwrap(), b"T");
+    local.rename("a.md", "Sub/b.md").unwrap();
+    assert!(vault.read("a.md").is_none());
+    assert_eq!(vault.read("Sub/b.md").unwrap(), b"A");
+    assert_eq!(
+        fs::metadata(vault.root.join("Sub/b.md")).unwrap().ino(),
+        inode
+    );
+    let leftovers = fs::read_dir(vault.root.join("Sub")).unwrap().count();
+    assert_eq!(leftovers, 1, "no staging or temp sibling is left");
+}
