@@ -568,21 +568,20 @@ impl LocalFs for VaultFs {
             fs::create_dir_all(parent).map_err(|error| map_io(to, &error))?;
         }
         if source_kind.is_file() {
-            // A file is linked under the new name and then unlinked: `link` never replaces, so
-            // a file that appeared at the target in the meantime is never overwritten (Д17).
-            match frontmatter::publish_prepared_no_replace(&source, &target) {
+            // The file moves with one exclusive rename (`RENAME_NOREPLACE` or the platform
+            // equivalent): never replaces a file that appeared at the target in the meantime
+            // (Д17), keeps the inode and mtime, and copies nothing. Where the kernel has no
+            // such rename (old Android) it degrades to "look, then rename" under the lock.
+            match amby_core::atomic_fs::rename_no_replace(&source, &target) {
                 Ok(()) => {
-                    fs::remove_file(&source).map_err(|error| map_io(from, &error))?;
                     self.record_amby_change(from);
                     self.record_amby_change(to);
                     Ok(())
                 }
-                Err(frontmatter::AtomicCreateError::AlreadyExists) => {
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                     Err(FsError::AlreadyExists(to.to_string()))
                 }
-                Err(frontmatter::AtomicCreateError::Other(text)) => {
-                    Err(FsError::Io(format!("{from}: {text}")))
-                }
+                Err(error) => Err(map_io(to, &error)),
             }
         } else {
             // A folder has no atomic move that refuses to replace; the target was just found

@@ -17,6 +17,8 @@ thread_local! {
     static CREATE_TARGET_AT_PUBLISH: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
     static FAIL_STAGED_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static CREATE_TARGET_BEFORE_STAGED_RENAME: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
+    static FORCE_RENAME_UNSUPPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static FORCE_API_LEVEL: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
 }
 
 /// Flush the containing directory after publishing a rename. On Unix this
@@ -260,7 +262,7 @@ fn publish_via_staged_rename(source: &Path, target: &Path) -> Result<(), AtomicC
             return Err(atomic_create_error(error));
         }
     }
-    match rename_no_replace_strict(&staging, target) {
+    match rename_no_replace_kernel(&staging, target) {
         Ok(()) => Ok(()),
         Err(error) if rename_flag_is_unsupported(&error) => {
             // No exclusive rename here: the last resort is the create_new
@@ -307,20 +309,98 @@ pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), Ato
 /// `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` on Windows). A filesystem
 /// that does not support the flag falls back to "look, then rename", which is
 /// the best a plain `rename` can do there.
-pub(crate) fn rename_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
-    match rename_no_replace_strict(from, to) {
-        Err(error) if rename_flag_is_unsupported(&error) => {
-            if fs::symlink_metadata(to).is_ok() {
-                return Err(std::io::ErrorKind::AlreadyExists.into());
-            }
-            fs::rename(from, to)
+pub fn rename_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    match rename_no_replace_kernel(from, to) {
+        Err(error) if rename_flag_is_unsupported(&error) => rename_check_then_move(from, to),
+        other => other,
+    }
+}
+
+/// A journaled mutation wants the kernel's exclusive rename. Where the
+/// platform cannot offer it (Android below API 30, or a filesystem answering
+/// ENOSYS/EINVAL/ENOTSUP) Android alone degrades to "look, then rename":
+/// callers hold the vault publish/structural lock, so the remaining window is
+/// only a writer outside Amby. Other platforms still refuse.
+pub(crate) fn rename_no_replace_strict(from: &Path, to: &Path) -> std::io::Result<()> {
+    match rename_no_replace_kernel(from, to) {
+        Err(error) if rename_flag_is_unsupported(&error) && degrade_strict_rename() => {
+            rename_check_then_move(from, to)
         }
         other => other,
     }
 }
 
-/// A journaled mutation must refuse filesystems lacking an exclusive rename.
-pub(crate) fn rename_no_replace_strict(from: &Path, to: &Path) -> std::io::Result<()> {
+fn degrade_strict_rename() -> bool {
+    #[cfg(test)]
+    if FORCE_RENAME_UNSUPPORTED.with(|forced| forced.get())
+        || FORCE_API_LEVEL.with(|level| level.get()).is_some()
+    {
+        return true;
+    }
+    cfg!(target_os = "android")
+}
+
+/// Best available no-replace move without the kernel flag: refuse anything
+/// already at `to` (file, folder or dangling link), then a plain rename.
+fn rename_check_then_move(from: &Path, to: &Path) -> std::io::Result<()> {
+    if fs::symlink_metadata(to).is_ok() {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    }
+    fs::rename(from, to)
+}
+
+/// `renameat2` is `__INTRODUCED_IN(30)` in bionic. Before that the app seccomp
+/// filter may not list the syscall, and a filtered syscall kills the process
+/// (SIGSYS) instead of returning ENOSYS, so it is never issued there.
+#[cfg(any(test, target_os = "android"))]
+fn renameat2_allowed_for_api(level: u32) -> bool {
+    level >= 30
+}
+
+#[cfg(target_os = "android")]
+fn device_api_level() -> u32 {
+    use std::sync::OnceLock;
+    static LEVEL: OnceLock<u32> = OnceLock::new();
+    *LEVEL.get_or_init(|| {
+        // Same source as android_get_device_api_level() (a static inline before API 29).
+        let mut value = [0 as libc::c_char; 92];
+        // SAFETY: the name is NUL-terminated and `value` is PROP_VALUE_MAX bytes.
+        let len = unsafe {
+            libc::__system_property_get(c"ro.build.version.sdk".as_ptr(), value.as_mut_ptr())
+        };
+        if len <= 0 {
+            return 0; // unknown: assume old and avoid the syscall
+        }
+        let bytes: Vec<u8> = value[..len as usize].iter().map(|c| *c as u8).collect();
+        String::from_utf8_lossy(&bytes).trim().parse().unwrap_or(0)
+    })
+}
+
+fn kernel_rename_allowed() -> bool {
+    #[cfg(test)]
+    {
+        if FORCE_RENAME_UNSUPPORTED.with(|forced| forced.get()) {
+            return false;
+        }
+        if let Some(level) = FORCE_API_LEVEL.with(|level| level.get()) {
+            return renameat2_allowed_for_api(level);
+        }
+    }
+    #[cfg(target_os = "android")]
+    return renameat2_allowed_for_api(device_api_level());
+    #[cfg(not(target_os = "android"))]
+    true
+}
+
+/// The kernel's atomic exclusive rename, or an `ENOSYS`-shaped error (without
+/// touching anything) when it must not be issued.
+fn rename_no_replace_kernel(from: &Path, to: &Path) -> std::io::Result<()> {
+    if !kernel_rename_allowed() {
+        #[cfg(unix)]
+        return Err(std::io::Error::from_raw_os_error(libc::ENOSYS));
+        #[cfg(not(unix))]
+        return Err(std::io::ErrorKind::Unsupported.into());
+    }
     rename_no_replace_os(from, to)
 }
 

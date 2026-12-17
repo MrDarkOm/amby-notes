@@ -437,3 +437,116 @@ mod staged_publish {
         fs::remove_dir_all(dir).unwrap();
     }
 }
+
+fn rename_test_dir(label: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "amby-{label}-{}-{}",
+        std::process::id(),
+        TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn renameat2_is_only_trusted_from_android_api_30() {
+    assert!(!renameat2_allowed_for_api(24));
+    assert!(!renameat2_allowed_for_api(26));
+    assert!(!renameat2_allowed_for_api(29));
+    assert!(renameat2_allowed_for_api(30));
+    assert!(renameat2_allowed_for_api(35));
+}
+
+#[test]
+fn old_android_api_never_reaches_the_syscall_but_still_refuses_to_replace() {
+    // API 26-29 may kill the process (SIGSYS) on renameat2, so it must not be called.
+    let dir = rename_test_dir("api29-rename");
+    let (a, b, c) = (dir.join("a"), dir.join("b"), dir.join("c"));
+    fs::write(&a, "a").unwrap();
+    fs::write(&b, "b").unwrap();
+    FORCE_API_LEVEL.with(|level| level.set(Some(29)));
+    let kernel = rename_no_replace_kernel(&a, &c).unwrap_err();
+    assert!(rename_flag_is_unsupported(&kernel));
+    assert!(
+        a.exists() && !c.exists(),
+        "the gate must not touch the files"
+    );
+    let refused = rename_no_replace_strict(&a, &b).unwrap_err();
+    assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(fs::read_to_string(&a).unwrap(), "a");
+    assert_eq!(fs::read_to_string(&b).unwrap(), "b");
+    rename_no_replace_strict(&a, &c).unwrap();
+    assert!(!a.exists());
+    assert_eq!(fs::read_to_string(&c).unwrap(), "a");
+    FORCE_API_LEVEL.with(|level| level.set(None));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn unsupported_exclusive_rename_falls_back_without_replacing_or_losing_bytes() {
+    let dir = rename_test_dir("enosys-rename");
+    let (a, b, c) = (dir.join("a"), dir.join("b"), dir.join("c"));
+    fs::write(&a, "a").unwrap();
+    fs::write(&b, "b").unwrap();
+    let folder = dir.join("folder");
+    fs::create_dir(&folder).unwrap();
+    FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(true));
+    for result in [
+        rename_no_replace_strict(&a, &b),
+        rename_no_replace(&a, &b),
+        rename_no_replace(&a, &folder),
+    ] {
+        assert_eq!(
+            result.unwrap_err().kind(),
+            std::io::ErrorKind::AlreadyExists
+        );
+    }
+    assert_eq!(fs::read_to_string(&a).unwrap(), "a");
+    assert_eq!(fs::read_to_string(&b).unwrap(), "b");
+    assert!(folder.is_dir());
+    rename_no_replace_strict(&a, &c).unwrap();
+    assert!(!a.exists());
+    assert_eq!(fs::read_to_string(&c).unwrap(), "a");
+    FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(false));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn unsupported_exclusive_rename_keeps_the_inode_of_a_moved_file() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = rename_test_dir("enosys-inode");
+    let (a, c) = (dir.join("a"), dir.join("c"));
+    fs::write(&a, "payload").unwrap();
+    let inode = fs::metadata(&a).unwrap().ino();
+    FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(true));
+    rename_no_replace_strict(&a, &c).unwrap();
+    FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(false));
+    assert_eq!(fs::metadata(&c).unwrap().ino(), inode);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn staged_publish_on_old_android_uses_the_reservation_copy_and_never_replaces() {
+    let dir = rename_test_dir("api29-staged");
+    let (source, target) = (dir.join("prepared"), dir.join("target"));
+    fs::write(&source, "new").unwrap();
+    FORCE_API_LEVEL.with(|level| level.set(Some(26)));
+    publish_via_staged_rename(&source, &target).unwrap();
+    assert_eq!(fs::read_to_string(&target).unwrap(), "new");
+    assert_eq!(fs::read_to_string(&source).unwrap(), "new");
+    fs::write(&source, "other").unwrap();
+    assert_eq!(
+        publish_via_staged_rename(&source, &target),
+        Err(AtomicCreateError::AlreadyExists)
+    );
+    FORCE_API_LEVEL.with(|level| level.set(None));
+    assert_eq!(fs::read_to_string(&target).unwrap(), "new");
+    assert_eq!(
+        fs::read_dir(&dir).unwrap().count(),
+        2,
+        "no staging leftovers"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
