@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Amby Notes — Мобильный прототип (Android · A1)</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="workbench">
+      <aside class="rail" aria-label="Панель обзора прототипа">
+        <div>
+          <h1 class="rail-title">Amby Mobile · Прототип A1</h1>
+          <p class="rail-sub">
+            10 экранов + база данных и десктоп-карточка. Светлая и тёмная темы, офлайн.
+          </p>
+        </div>
+
+        <div>
+          <p class="rail-section-label">Тема и ширина</p>
+          <div class="rail-controls">
+            <button type="button" class="chip-btn" id="btn-theme-light" aria-pressed="true">
+              Светлая
+            </button>
+            <button type="button" class="chip-btn" id="btn-theme-dark" aria-pressed="false">
+              Тёмная
+            </button>
+            <button type="button" class="chip-btn" id="btn-w-390" aria-pressed="true">
+              390 px
+            </button>
+            <button type="button" class="chip-btn" id="btn-w-360" aria-pressed="false">
+              360 px
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <p class="rail-section-label">Состояния</p>
+          <div class="rail-controls" id="state-switcher">
+            <button type="button" class="chip-btn" data-mode="normal" aria-pressed="true">
+              Обычное
+            </button>
+            <button type="button" class="chip-btn" data-mode="empty" aria-pressed="false">
+              Пусто
+            </button>
+            <button type="button" class="chip-btn" data-mode="offline" aria-pressed="false">
+              Нет сети
+            </button>
+            <button type="button" class="chip-btn" data-mode="pending" aria-pressed="false">
+              Ждут отправки
+            </button>
+            <button type="button" class="chip-btn" data-mode="save-failed" aria-pressed="false">
+              Ошибка записи
+            </button>
+            <button type="button" class="chip-btn" data-mode="conflict" aria-pressed="false">
+              Конфликт
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <p class="rail-section-label">Экраны</p>
+          <nav class="frame-nav" id="frame-nav" aria-label="Список экранов"></nav>
+        </div>
+      </aside>
+
+      <main class="stage">
+        <div class="stage-bar">
+          <button type="button" class="chip-btn" id="btn-android-back">
+            ← Системная «Назад» (Esc)
+          </button>
+          <span class="badge" id="stage-hint">Тап по тексту заметки открывает правку</span>
+        </div>
+
+        <section
+          class="phone-bezel"
+          id="phone"
+          aria-label="Макет телефона Amby Notes"
+          role="region"
+        ></section>
+      </main>
+    </div>
+
+    <script src="./icons.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
