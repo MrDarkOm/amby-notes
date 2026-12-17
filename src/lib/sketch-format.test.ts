@@ -238,7 +238,7 @@ describe("Obsidian .excalidraw.md support", () => {
     "==⚠  Switch to EXCALIDRAW VIEW in the MORE OPTIONS menu of this document. ⚠==",
     "",
     "# Text Elements",
-    "Привет мир ^abc123",
+    "Привет мир 🚀 & JSON! ^1",
     "",
     "%%",
     "# Drawing",
@@ -272,7 +272,7 @@ describe("Obsidian .excalidraw.md support", () => {
 
     const savedMd = serializeSketchWithTemplate(
       {
-        elements: [{ id: "1", text: "Обновлённый текст ✨" }],
+        elements: [{ id: "1", type: "text", text: "Обновлённый текст ✨" }],
         appState: { viewBackgroundColor: "transparent", gridSize: null },
         files: {},
       },
@@ -280,7 +280,8 @@ describe("Obsidian .excalidraw.md support", () => {
     )
 
     expect(savedMd).toContain("excalidraw-plugin: parsed")
-    expect(savedMd).toContain("Привет мир ^abc123")
+    // The text list follows the edited drawing, so Obsidian does not revert the edit
+    expect(savedMd).toContain("Обновлённый текст ✨ ^1\n\n%%")
     expect(savedMd).toContain("```compressed-json\n")
     expect(savedMd.endsWith("```\n%%\n")).toBe(true)
 
@@ -306,5 +307,120 @@ describe("Obsidian .excalidraw.md support", () => {
     expect(parsed.elements).toHaveLength(1)
     expect(parsed.elements[0].id).toBe("r1")
     expect(validateAndSerializeSketch(plainMd)).toBe(plainMd)
+  })
+})
+
+describe("Obsidian .excalidraw.md text elements section", () => {
+  const BOM = "\uFEFF"
+  const build = (eol: string, textLines: string[], extra: string[] = []) => {
+    const json = JSON.stringify({
+      type: "excalidraw",
+      version: 2,
+      source: "https://github.com/zsviczian/obsidian-excalidraw-plugin",
+      elements: [
+        { id: "a1", type: "text", text: "one" },
+        { id: "b2", type: "text", text: "two\nlines" },
+        { id: "c3", type: "text", text: "three" },
+      ],
+      appState: { viewBackgroundColor: "#ffffff" },
+      files: {},
+    })
+    return [
+      "---",
+      "excalidraw-plugin: parsed",
+      "---",
+      "==note==",
+      "",
+      "## Text Elements",
+      ...textLines,
+      ...extra,
+      "%%",
+      "## Drawing",
+      "```json",
+      json,
+      "```",
+      "%%",
+      "",
+    ].join(eol)
+  }
+  const entries = ["one ^a1", "", "two", "lines ^b2", "", "three ^c3", ""]
+  const embedded = ["## Embedded Files", "f1: [[pic.png]]", ""]
+  const save = (md: string, elements: Record<string, unknown>[]) => {
+    const template = sketchTemplateOf(parseSketch(md), "#ffffff", md)
+    return serializeSketchWithTemplate(
+      { elements, appState: { viewBackgroundColor: "#ffffff" }, files: {} },
+      template,
+    )
+  }
+  const sectionOf = (md: string) => md.slice(md.indexOf("## Text Elements"), md.indexOf("%%"))
+  const els = (...t: [string, string][]) => t.map(([id, text]) => ({ id, type: "text", text }))
+
+  it("keeps the section byte-identical when no text changed", () => {
+    const md = build("\n", entries, embedded)
+    const out = save(md, els(["a1", "one"], ["b2", "two\nlines"], ["c3", "three"]))
+    expect(sectionOf(out)).toBe(sectionOf(md))
+    expect(out.slice(0, out.indexOf("```json"))).toBe(md.slice(0, md.indexOf("```json")))
+  })
+
+  it("updates only the edited entry", () => {
+    const md = build("\n", entries, embedded)
+    const out = save(md, els(["a1", "one"], ["b2", "edited"], ["c3", "three"]))
+    expect(sectionOf(out)).toBe(
+      [
+        "## Text Elements",
+        "one ^a1",
+        "",
+        "edited ^b2",
+        "",
+        "three ^c3",
+        "",
+        "## Embedded Files",
+        "f1: [[pic.png]]",
+        "",
+        "",
+      ].join("\n"),
+    )
+  })
+
+  it("adds an entry for a new text and removes the entry of a deleted one", () => {
+    const md = build("\n", entries)
+    const added = save(md, els(["a1", "one"], ["b2", "two\nlines"], ["c3", "three"], ["d4", "new"]))
+    expect(sectionOf(added)).toBe(["## Text Elements", ...entries, "new ^d4", "", ""].join("\n"))
+    const removed = save(md, els(["a1", "one"], ["c3", "three"]))
+    expect(sectionOf(removed)).toBe(
+      ["## Text Elements", "one ^a1", "", "three ^c3", "", ""].join("\n"),
+    )
+  })
+
+  it("uses rawText when present and ignores deleted texts", () => {
+    const md = build("\n", entries)
+    const out = save(md, [
+      { id: "a1", type: "text", text: "wrapped", rawText: "one" },
+      { id: "b2", type: "text", text: "gone", isDeleted: true },
+      { id: "c3", type: "text", text: "three" },
+    ])
+    expect(sectionOf(out)).toBe(["## Text Elements", "one ^a1", "", "three ^c3", "", ""].join("\n"))
+  })
+
+  it("keeps CRLF line endings and the BOM", () => {
+    const md = BOM + build("\r\n", entries, embedded)
+    const out = save(md, els(["a1", "one"], ["b2", "two\nmore"], ["c3", "three"]))
+    expect(out.startsWith(BOM)).toBe(true)
+    expect(out.slice(0, out.indexOf("```json")).replace(/\r\n/g, "")).not.toContain("\n")
+    expect(sectionOf(out)).toContain("two\r\nmore ^b2\r\n\r\n")
+    expect(sectionOf(out)).toContain("## Embedded Files\r\nf1: [[pic.png]]\r\n")
+  })
+
+  it("keeps the source text when the section cannot be parsed or is missing", () => {
+    const broken = build("\n", ["one ^a1", "", "dangling text without id", ""])
+    const out = save(broken, els(["a1", "changed"]))
+    expect(sectionOf(out)).toBe(sectionOf(broken))
+    expect(parseSketch(out).elements[0]).toMatchObject({ text: "changed" })
+
+    const noHeading = build("\n", entries).replace("## Text Elements", "## Something")
+    const out2 = save(noHeading, els(["a1", "changed"]))
+    expect(out2.slice(0, out2.indexOf("```json"))).toBe(
+      noHeading.slice(0, noHeading.indexOf("```json")),
+    )
   })
 })

@@ -443,9 +443,93 @@ export function serializeSketchWithTemplate(
   if (template.obsidianEnvelope) {
     const { prefix, suffix, encoding, eol } = template.obsidianEnvelope
     const encoded = encodeObsidianPayload(json, encoding, eol)
-    return `${prefix}${encoded}${suffix}`
+    const elements = data.elements ?? []
+    return `${syncTextElementsSection(prefix, elements, eol)}${encoded}${suffix}`
   }
   return json
+}
+
+const TEXT_ELEMENTS_HEADING_RE = /^#{1,2}[ \t]+Text Elements[ \t]*\r?$/m
+const TEXT_ELEMENTS_END_RE = /^(?:#{1,2}[ \t]|%%)/m
+const TEXT_ENTRY_END_RE = /^([\s\S]*?) \^([A-Za-z0-9_-]+)$/
+
+interface TextElementsEntry {
+  id: string
+  text: string
+  raw: string
+}
+
+/** Parses the lines of a `## Text Elements` body; null when it is not plain `text ^id` entries. */
+function parseTextElementsBody(body: string): TextElementsEntry[] | null {
+  const entries: TextElementsEntry[] = []
+  const lines = body.match(/[^\n]*\n|[^\n]+$/g) ?? []
+  let buffer: string[] = []
+  let raw = ""
+  for (const line of lines) {
+    const clean = line.replace(/\r?\n$/, "")
+    if (buffer.length === 0 && clean === "") {
+      // Blank separator lines belong to the previous entry
+      if (entries.length > 0) entries[entries.length - 1].raw += line
+      else raw += line
+      continue
+    }
+    buffer.push(clean)
+    raw += line
+    const match = TEXT_ENTRY_END_RE.exec(buffer.join("\n"))
+    if (match) {
+      entries.push({ id: match[2], text: match[1], raw })
+      buffer = []
+      raw = ""
+    }
+  }
+  if (buffer.length > 0) return null
+  return entries
+}
+
+/**
+ * Obsidian Excalidraw treats the `## Text Elements` list as the source of truth for text, so an
+ * edit made here must reach it. Unchanged entries keep their bytes; if the section cannot be
+ * parsed or located the source text is kept as is.
+ */
+function syncTextElementsSection(
+  prefix: string,
+  elements: readonly Record<string, unknown>[],
+  eol: "\r\n" | "\n",
+): string {
+  const heading = TEXT_ELEMENTS_HEADING_RE.exec(prefix)
+  if (!heading) return prefix
+  const bodyStart =
+    heading.index + heading[0].length + (prefix[heading.index + heading[0].length] === "\n" ? 1 : 0)
+  const endMatch = TEXT_ELEMENTS_END_RE.exec(prefix.slice(bodyStart))
+  if (!endMatch) return prefix
+  const bodyEnd = bodyStart + endMatch.index
+  const body = prefix.slice(bodyStart, bodyEnd)
+  const existing = parseTextElementsBody(body)
+  if (!existing) return prefix
+
+  const wanted: { id: string; text: string }[] = []
+  for (const el of elements) {
+    if (el.type !== "text" || el.isDeleted === true || typeof el.id !== "string") continue
+    const source = typeof el.rawText === "string" ? el.rawText : el.text
+    if (typeof source !== "string" || source === "") continue
+    wanted.push({ id: el.id, text: source.replace(/\r\n/g, "\n") })
+  }
+  const unchanged =
+    wanted.length === existing.length &&
+    wanted.every(
+      (w, i) => w.id === existing[i].id && w.text === existing[i].text.replace(/\r\n/g, "\n"),
+    )
+  if (unchanged) return prefix
+
+  const byId = new Map(existing.map((e) => [e.id, e]))
+  const next = wanted
+    .map((w) => {
+      const old = byId.get(w.id)
+      if (old && old.text.replace(/\r\n/g, "\n") === w.text) return old.raw
+      return `${w.text.replace(/\n/g, eol)} ^${w.id}${eol}${eol}`
+    })
+    .join("")
+  return prefix.slice(0, bodyStart) + next + prefix.slice(bodyEnd)
 }
 
 /**
