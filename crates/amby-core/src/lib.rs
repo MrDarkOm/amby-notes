@@ -40,3 +40,6 @@ pub mod vault_index;
 pub mod vault_tools;
 
 pub mod durable;
+
+#[cfg(test)]
+mod scale_bench_tests;

@@ -42,6 +42,7 @@
     "test:e2e:large": "node scripts/run-large-e2e.mjs",
     "db:fixture": "node scripts/generate-database-fixture.mjs",
     "db:benchmark": "node scripts/run-database-benchmark.mjs",
+    "scale:benchmark": "node scripts/run-scale-benchmark.mjs",
     "test:watch": "vitest",
     "rust:check": "cargo check --locked --workspace",
     "rust:fmt": "cargo fmt --all --check",
