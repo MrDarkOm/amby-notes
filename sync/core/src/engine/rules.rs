@@ -17,8 +17,8 @@ pub const AMBY_SYNCED_FOLDERS: [&str; 6] = [
 /// `properties/` (the groups of note properties, З14), `blocks/`, `graph-layout.json`,
 /// `property-backups/`, `conflicts/` (Г24), `archive/` with its `.meta/` records (К1, К8),
 /// and `icons.jsonl`, `favorites.jsonl`, and `icon-images/`; temporary files
-/// `.<name>.amby-tmp-*`; system litter (`.DS_Store`, `._*`, `Thumbs.db`, `desktop.ini`) at any
-/// depth. `path` is relative, `/` separators.
+/// `.<name>.amby-tmp-*` and CLI staging files `.amby-tmp-cli-*`; system litter (`.DS_Store`,
+/// `._*`, `Thumbs.db`, `desktop.ini`) at any depth. `path` is relative, `/` separators.
 pub fn is_excluded_path(path: &str) -> bool {
     // macOS and Windows disks ignore letter case: `.GIT` is `.git` there. Every rule below compares
     // names without case, or a path spelled differently would be written into Git's, Amby's own or
@@ -61,9 +61,12 @@ fn is_short_service_name(name: &str) -> bool {
     })
 }
 
-/// `.<name>.amby-tmp-*`: the temporary file next to a target (Р4).
+/// `.<name>.amby-tmp-*`: the temporary file next to a target (Р4), and the CLI's
+/// `.amby-tmp-cli-*` staging name of a note during a case-only rename (it may hold the only
+/// copy of that note and must never be uploaded as a note of its own).
 fn is_temporary_name(name: &str) -> bool {
-    name.starts_with('.') && name.find(".amby-tmp-").is_some_and(|at| at >= 2)
+    name.starts_with('.')
+        && (name.starts_with(".amby-tmp-cli-") || name.find(".amby-tmp-").is_some_and(|at| at >= 2))
 }
 
 /// Does a pass that would change `count` files of `total` stop and ask? At least `min_files`

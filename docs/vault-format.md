@@ -801,4 +801,6 @@ first verifies that the requested spelling resolves to the same filesystem
 entry (rather than a distinct colliding file), then renames through a unique
 sibling temporary path and rolls back if the final step fails. Bundle container,
 main Markdown file, Canvas and Excalidraw sidecars follow the same two-step
-path so they cannot be left with mixed names on case-insensitive filesystems.
+path so they cannot be left with mixed names on case-insensitive filesystems. During a
+case-only rename the CLI stages the note as `.amby-tmp-cli-<ULID>`; sync never uploads or deletes
+such staging files.
