@@ -272,7 +272,7 @@ pub fn resolve_links_for_note_with(
     keys.dedup();
 
     let mut stmt = conn
-        .prepare("SELECT rowid, target FROM links WHERE note_id = ?1")
+        .prepare_cached("SELECT rowid, target FROM links WHERE note_id = ?1")
         .map_err(|e| e.to_string())?;
     let outgoing = stmt
         .query_map([note_id], |r| {
@@ -282,30 +282,31 @@ pub fn resolve_links_for_note_with(
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())?;
     drop(stmt);
+    let mut update_outgoing = conn
+        .prepare_cached("UPDATE links SET target_note_id = ?1 WHERE rowid = ?2")
+        .map_err(|e| e.to_string())?;
     for (rowid, target) in outgoing {
         let target_id = lookup.get(&target);
-        conn.execute(
-            "UPDATE links SET target_note_id = ?1 WHERE rowid = ?2",
-            params![target_id, rowid],
-        )
-        .map_err(|e| e.to_string())?;
+        update_outgoing
+            .execute(params![target_id, rowid])
+            .map_err(|e| e.to_string())?;
     }
 
     let placeholders = keys.iter().map(|_| "?").collect::<Vec<_>>().join(",");
     let mut bind: Vec<String> = Vec::with_capacity(keys.len() + 1);
     bind.push(note_id.to_string());
     bind.extend(keys.iter().cloned());
-    conn.execute(
-        &format!(
-            "UPDATE links SET target_note_id = NULL WHERE target_note_id = ?1 AND target NOT IN ({placeholders})"
-        ),
-        rusqlite::params_from_iter(bind.iter()),
-    )
-    .map_err(|e| e.to_string())?;
-    conn.execute(
-        &format!("UPDATE links SET target_note_id = ?1 WHERE target IN ({placeholders})"),
-        rusqlite::params_from_iter(bind.iter()),
-    )
+    conn.prepare_cached(&format!(
+        "UPDATE links SET target_note_id = NULL WHERE target_note_id = ?1 AND target NOT IN ({placeholders})"
+    ))
+        .map_err(|e| e.to_string())?
+        .execute(rusqlite::params_from_iter(bind.iter()))
+        .map_err(|e| e.to_string())?;
+    conn.prepare_cached(&format!(
+        "UPDATE links SET target_note_id = ?1 WHERE target IN ({placeholders})"
+    ))
+    .map_err(|e| e.to_string())?
+    .execute(rusqlite::params_from_iter(bind.iter()))
     .map_err(|e| e.to_string())?;
 
     Ok(())

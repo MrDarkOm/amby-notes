@@ -65,6 +65,7 @@ pub fn init_schema(conn: &Connection) -> Result<(), String> {
         CREATE INDEX IF NOT EXISTS idx_tags_tag ON tags(tag);
         CREATE INDEX IF NOT EXISTS idx_links_target ON links(target);
         CREATE INDEX IF NOT EXISTS idx_links_note ON links(note_id);
+        CREATE INDEX IF NOT EXISTS idx_links_target_note ON links(target_note_id);
 
         CREATE TABLE IF NOT EXISTS db_databases (
             database_id TEXT PRIMARY KEY,
@@ -297,6 +298,12 @@ pub fn init_schema(conn: &Connection) -> Result<(), String> {
             ON db_value_options(database_id, property_id, option_id, note_id);
         CREATE INDEX IF NOT EXISTS idx_db_relation_target
             ON db_relation_edges(property_id, target_note_id, source_note_id);
+        CREATE INDEX IF NOT EXISTS idx_db_databases_attached_note
+            ON db_databases(attached_note_id);
+        CREATE INDEX IF NOT EXISTS idx_db_members_parent_note ON db_members(parent_note_id);
+        CREATE INDEX IF NOT EXISTS idx_db_values_note ON db_values(note_id);
+        CREATE INDEX IF NOT EXISTS idx_db_relation_edges_source_note
+            ON db_relation_edges(source_note_id);
 
         CREATE VIRTUAL TABLE IF NOT EXISTS db_values_fts USING fts5(
             database_id UNINDEXED,
