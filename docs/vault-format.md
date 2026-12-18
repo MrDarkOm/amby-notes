@@ -500,7 +500,11 @@ coalesces versions only: the Markdown/text file is still saved after the normal
 short editor debounce, recovery drafts remain durable, and no existing history
 entry is deleted. ID assignment, link refactor, restore, and other explicitly
 forced snapshots keep their recovery points regardless of the autosave interval;
-rename and move retain their existing rollback/recovery contracts. Versions are
+rename and move retain their existing rollback/recovery contracts. A link refactor
+that rewrites many notes stores all their versions first, under one
+`.amby/history/snapshot-batch-journal.json` and one manifest write, before the
+first note is overwritten; after a crash, data files the manifest does not name
+are removed (their notes were not yet rewritten) and the journal is cleared. Versions are
 kept by the note's vault-relative path, and a rename or move made in Amby carries
 them to the new path (one atomic manifest write), so a renamed note keeps its
 history and a new note at the old path starts with none. A failure to move them
