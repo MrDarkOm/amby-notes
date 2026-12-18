@@ -1,5 +1,6 @@
 "use client"
 
+import { flattenTree } from "./sidebar-search-tree"
 import { Kbd } from "@/components/ui/primitives"
 import { IconButton } from "@/components/ui/icon-button"
 import { Button } from "@/components/ui/button"
@@ -72,18 +73,6 @@ const NAME_MATCH_LIMIT = 50
 /** Items listed before anything is typed when the window was opened to open a file. */
 const BROWSE_LIMIT = 100
 
-function flattenTree(items: TreeItem[], parentPath = ""): Array<{ item: TreeItem; path: string }> {
-  const result: Array<{ item: TreeItem; path: string }> = []
-  for (const item of items) {
-    result.push({ item, path: parentPath })
-    if (item.children) {
-      const displayPath = parentPath ? `${parentPath} › ${item.name}` : item.name
-      result.push(...flattenTree(item.children, displayPath))
-    }
-  }
-  return result
-}
-
 function highlight(text: string, query: string): React.ReactNode {
   if (!query) return text
   const range = caseInsensitiveRange(text, query)
@@ -154,10 +143,18 @@ export function SidebarSearch({
   const indexQuery = kind === "tag" && typed && !typed.startsWith("#") ? `#${typed}` : typed
   const nameQuery = typed.startsWith("#") ? "" : typed
 
-  const entries = React.useMemo(() => {
-    const all = flattenTree(items)
-    return activeScope ? all.filter((entry) => isInSearchScope(activeScope, entry.item)) : all
-  }, [items, activeScope])
+  const allEntries = React.useMemo(() => flattenTree(items), [items])
+  const entriesById = React.useMemo(
+    () => new Map(allEntries.map((entry) => [entry.item.id, entry])),
+    [allEntries],
+  )
+  const entries = React.useMemo(
+    () =>
+      activeScope
+        ? allEntries.filter((entry) => isInSearchScope(activeScope, entry.item))
+        : allEntries,
+    [allEntries, activeScope],
+  )
 
   // Kinds that have something to find; "all" and tags are always offered.
   const kinds = React.useMemo(() => {
@@ -165,22 +162,30 @@ export function SidebarSearch({
     return KINDS.filter((k) => k === "all" || k === "tag" || present.has(k))
   }, [entries])
 
+  const hasNameQuery = Boolean(nameQuery)
+  const wantedItems = React.useMemo(() => {
+    const result: TreeItem[] = []
+    for (let i = 0; i < entries.length; i++) {
+      const item = entries[i].item
+      const keep =
+        kind === "all"
+          ? // Before anything is typed folders would crowd out what is opened.
+            hasNameQuery || item.type !== "folder"
+          : item.type === kind
+      if (keep) result.push(item)
+    }
+    return result
+  }, [entries, kind, hasNameQuery])
+
   const nameResults = React.useMemo<SearchResult[]>(() => {
     if (tagSearch || (!nameQuery && !browsing)) return []
-    const wanted = entries.filter((entry) =>
-      kind === "all"
-        ? // Before anything is typed folders would crowd out what is opened.
-          nameQuery || entry.item.type !== "folder"
-        : entry.item.type === kind,
-    )
-    const pathById = new Map(wanted.map((entry) => [entry.item.id, entry.path]))
     return rankQuickOpenFiles(
-      wanted.map((entry) => entry.item),
+      wantedItems,
       nameQuery,
       vault,
       nameQuery ? NAME_MATCH_LIMIT : BROWSE_LIMIT,
-    ).map((item) => ({ item, path: pathById.get(item.id) ?? "", matchType: "item" }))
-  }, [entries, nameQuery, tagSearch, browsing, kind, vault])
+    ).map((item) => ({ item, path: entriesById.get(item.id)?.path ?? "", matchType: "item" }))
+  }, [wantedItems, entriesById, nameQuery, tagSearch, browsing, vault])
 
   // Index matches add what the names missed: titles matched word by word, then text and tags.
   // The index holds notes only, so it is skipped for the other kinds.
@@ -211,7 +216,7 @@ export function SidebarSearch({
       return
     }
 
-    const byId = new Map(flattenTree(items).map((entry) => [entry.item.id, entry]))
+    const byId = entriesById
     // The previous matches stay on screen until these arrive, so the window does not
     // collapse and grow again on every keystroke.
     setSearching(true)
@@ -248,7 +253,7 @@ export function SidebarSearch({
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
     }
-  }, [indexQuery, indexWanted, items, searchNotes, activeScope])
+  }, [indexQuery, indexWanted, entriesById, searchNotes, activeScope])
 
   function focusInput() {
     inputRef.current?.focus()

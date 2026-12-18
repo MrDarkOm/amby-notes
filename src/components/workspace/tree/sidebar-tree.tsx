@@ -141,13 +141,20 @@ function SidebarTreeView({
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() =>
     selectedId ? new Set([selectedId]) : new Set(),
   )
+  const selectedIdsRef = React.useRef(selectedIds)
+  selectedIdsRef.current = selectedIds
+  const getSelectedIds = React.useCallback(() => [...selectedIdsRef.current], [])
   const selectionAnchorRef = React.useRef<string | null>(selectedId)
   const handledRenameTriggerRef = React.useRef<string | null>(null)
 
   // Opening a different note from another part of the app starts a new
   // selection, while modifier-clicks inside the tree stay local to this view.
   React.useEffect(() => {
-    setSelectedIds(selectedId ? new Set([selectedId]) : new Set())
+    setSelectedIds((current) => {
+      if (!selectedId) return current.size === 0 ? current : new Set()
+      if (current.size === 1 && current.has(selectedId)) return current
+      return new Set([selectedId])
+    })
     selectionAnchorRef.current = selectedId
   }, [selectedId])
 
@@ -274,7 +281,7 @@ function SidebarTreeView({
         return
       }
 
-      setSelectedIds(new Set([id]))
+      setSelectedIds((current) => (current.size === 1 && current.has(id) ? current : new Set([id])))
       selectionAnchorRef.current = id
       // Plain folders never open their cards in this mode, including empty/JSON-only folders.
       // Notes with their own folder still open as notes; click, Enter and Space agree.
@@ -398,7 +405,7 @@ function SidebarTreeView({
   const handleStartEdit = React.useCallback((id: string) => setEditingId(id), [])
   const handleContextMenuSelect = React.useCallback(
     (id: string) => {
-      setSelectedIds(new Set([id]))
+      setSelectedIds((current) => (current.size === 1 && current.has(id) ? current : new Set([id])))
       selectionAnchorRef.current = id
       stableOnContextMenuSelect?.(id)
     },
@@ -454,6 +461,8 @@ function SidebarTreeView({
         <div ref={treeTopRef} style={{ height: totalSize, position: "relative", padding: "6px" }}>
           {virtualizer.getVirtualItems().map((virtualRow) => {
             const row = flatRows[virtualRow.index]
+            const isRowSelected = selectedIds.has(row.item.id)
+            const multiSelectCount = isRowSelected && selectedIds.size > 1 ? selectedIds.size : 0
             const treeBranchColor =
               rainbowTree && row.branchIndex !== null
                 ? treeBranchGradientColor(row.branchIndex, rootBranchCount)
@@ -490,7 +499,9 @@ function SidebarTreeView({
                     renameHint={renameHint?.id === row.item.id ? renameHint : null}
                     onStartEdit={handleStartEdit}
                     onFinishEdit={handleFinishEdit}
-                    selectedIds={selectedIds}
+                    isSelected={isRowSelected}
+                    multiSelectCount={multiSelectCount}
+                    getSelectedIds={getSelectedIds}
                     isKeyboardFocused={keyboardFocusId === row.item.id}
                     onKeyboardFocus={setKeyboardFocusId}
                     onSelect={handleSelect}

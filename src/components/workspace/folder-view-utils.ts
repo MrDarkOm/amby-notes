@@ -5,16 +5,27 @@ export interface FolderCounts {
   folders: number
 }
 
+const folderCountsCache = new WeakMap<TreeItem, FolderCounts>()
+
 export function countFolderContents(folder: TreeItem): FolderCounts {
-  return (folder.children ?? []).reduce<FolderCounts>(
-    (counts, item) => {
-      if (item.type === "folder") counts.folders += 1
-      if (item.type === "file") counts.notes += 1
-      const nested = countFolderContents(item)
-      counts.folders += nested.folders
-      counts.notes += nested.notes
-      return counts
-    },
-    { notes: 0, folders: 0 },
-  )
+  const cached = folderCountsCache.get(folder)
+  if (cached) return cached
+  let notes = 0
+  let folders = 0
+  const children = folder.children
+  if (children) {
+    for (let i = 0; i < children.length; i++) {
+      const item = children[i]
+      if (item.type === "folder") folders += 1
+      else if (item.type === "file") notes += 1
+      if (item.children?.length) {
+        const nested = countFolderContents(item)
+        folders += nested.folders
+        notes += nested.notes
+      }
+    }
+  }
+  const counts: FolderCounts = { notes, folders }
+  folderCountsCache.set(folder, counts)
+  return counts
 }
