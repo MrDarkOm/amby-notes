@@ -288,9 +288,11 @@ pub(super) fn upsert_scanned_note(
     id: &str,
     note: &ScannedNote,
 ) -> Result<bool, String> {
+    // Cached statements: compiling these per note (the foreign keys and FTS triggers are part
+    // of the plan) costs more than running them.
     let existed: Option<String> = tx
-        .query_row("SELECT id FROM notes WHERE id = ?1", [id], |row| row.get(0))
-        .optional()
+        .prepare_cached("SELECT id FROM notes WHERE id = ?1")
+        .and_then(|mut statement| statement.query_row([id], |row| row.get(0)).optional())
         .map_err(|e| e.to_string())?;
     let title = note
         .display_title
@@ -298,12 +300,10 @@ pub(super) fn upsert_scanned_note(
         .unwrap_or_else(|| title_for(&note.path, &note.body));
     // Identity may have been repaired externally at this same path. The
     // old row is disposable; durable custom properties remain in sidecars.
-    tx.execute(
-        "DELETE FROM notes WHERE path = ?1 AND id <> ?2",
-        params![note.rel_path, id],
-    )
-    .map_err(|error| error.to_string())?;
-    tx.execute(
+    tx.prepare_cached("DELETE FROM notes WHERE path = ?1 AND id <> ?2")
+        .and_then(|mut statement| statement.execute(params![note.rel_path, id]))
+        .map_err(|error| error.to_string())?;
+    tx.prepare_cached(
             r#"
             INSERT INTO notes (id, path, title, mtime, size, content, word_count, mtime_ns, created_at, updated_at)
             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, strftime('%s','now'), strftime('%s','now'))
@@ -317,7 +317,9 @@ pub(super) fn upsert_scanned_note(
                 word_count = excluded.word_count,
                 updated_at = strftime('%s','now')
             "#,
-            params![
+        )
+        .and_then(|mut statement| {
+            statement.execute(params![
                 id,
                 note.rel_path,
                 title,
@@ -326,27 +328,33 @@ pub(super) fn upsert_scanned_note(
                 note.body,
                 word_count(&note.body) as i64,
                 note.mtime_ns
-            ],
-        )
+            ])
+        })
         .map_err(|e| e.to_string())?;
 
-    tx.execute("DELETE FROM tags WHERE note_id = ?1", [id])
+    tx.prepare_cached("DELETE FROM tags WHERE note_id = ?1")
+        .and_then(|mut statement| statement.execute([id]))
+        .map_err(|e| e.to_string())?;
+    let mut insert_tag = tx
+        .prepare_cached("INSERT OR IGNORE INTO tags (note_id, tag) VALUES (?1, ?2)")
         .map_err(|e| e.to_string())?;
     for tag in extract_tags(&note.body, &note.frontmatter_tags) {
-        tx.execute(
-            "INSERT OR IGNORE INTO tags (note_id, tag) VALUES (?1, ?2)",
-            params![id, tag],
-        )
-        .map_err(|e| e.to_string())?;
+        insert_tag
+            .execute(params![id, tag])
+            .map_err(|e| e.to_string())?;
     }
 
-    tx.execute("DELETE FROM links WHERE note_id = ?1", [id])
+    tx.prepare_cached("DELETE FROM links WHERE note_id = ?1")
+        .and_then(|mut statement| statement.execute([id]))
+        .map_err(|e| e.to_string())?;
+    let mut insert_link = tx
+        .prepare_cached(
+            "INSERT INTO links (note_id, raw, target, label, target_note_id) VALUES (?1, ?2, ?3, ?4, NULL)",
+        )
         .map_err(|e| e.to_string())?;
     for (raw, target, label) in extract_links(&note.body) {
-        tx.execute(
-                "INSERT INTO links (note_id, raw, target, label, target_note_id) VALUES (?1, ?2, ?3, ?4, NULL)",
-                params![id, raw, target, label],
-            )
+        insert_link
+            .execute(params![id, raw, target, label])
             .map_err(|e| e.to_string())?;
     }
     Ok(existed.is_some())
@@ -437,6 +445,34 @@ fn needs_identity(note: &ScannedNote) -> bool {
         || note.parsed_id.is_some()
         || note.identity_error.is_some()
         || note.frontmatter_status.is_malformed())
+}
+
+/// Delete the rows of the notes that were not seen and return how many went.
+///
+/// The ids are bound as one JSON array: one parameter per note fails above SQLite's limit of
+/// 32,766 bound parameters.
+pub(super) fn delete_unseen_notes(
+    tx: &rusqlite::Transaction<'_>,
+    seen_ids: &HashSet<String>,
+) -> Result<usize, String> {
+    let before_delete: i64 = tx
+        .query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))
+        .map_err(|e| e.to_string())?;
+    if seen_ids.is_empty() {
+        tx.execute("DELETE FROM notes", [])
+            .map_err(|e| e.to_string())?;
+    } else {
+        let encoded = serde_json::to_string(seen_ids).map_err(|e| e.to_string())?;
+        tx.execute(
+            "DELETE FROM notes WHERE id NOT IN (SELECT value FROM json_each(?1))",
+            [encoded],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    let after_delete: i64 = tx
+        .query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))
+        .map_err(|e| e.to_string())?;
+    Ok(before_delete.saturating_sub(after_delete) as usize)
 }
 
 fn sync_vault_inner(
@@ -537,26 +573,7 @@ fn sync_vault_inner(
             seen_ids.insert(id);
         }
     }
-    let before_delete: i64 = tx
-        .query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))
-        .map_err(|e| e.to_string())?;
-    let seen_vec: Vec<String> = seen_ids.into_iter().collect();
-    if seen_vec.is_empty() {
-        tx.execute("DELETE FROM notes", [])
-            .map_err(|e| e.to_string())?;
-    } else {
-        let placeholders = (0..seen_vec.len())
-            .map(|_| "?")
-            .collect::<Vec<_>>()
-            .join(",");
-        let sql = format!("DELETE FROM notes WHERE id NOT IN ({placeholders})");
-        tx.execute(&sql, rusqlite::params_from_iter(seen_vec.iter()))
-            .map_err(|e| e.to_string())?;
-    }
-    let after_delete: i64 = tx
-        .query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))
-        .map_err(|e| e.to_string())?;
-    let deleted = before_delete.saturating_sub(after_delete) as usize;
+    let deleted = delete_unseen_notes(&tx, &seen_ids)?;
 
     if inserted > 0 || updated > 0 || deleted > 0 {
         resolve_links(&tx)?;
