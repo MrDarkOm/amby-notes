@@ -1,0 +1,334 @@
+use super::*;
+use crate::index::{apply_planned_wiki_rewrites_recorded, PlannedWikiRewrite};
+
+struct Vault(PathBuf);
+
+impl Vault {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("amby-history-batch-{}", Ulid::generate()));
+        fs::create_dir_all(&path).unwrap();
+        Self(path.canonicalize().unwrap())
+    }
+
+    fn note(&self, index: usize) -> PathBuf {
+        let folder = self.0.join(format!("f{index}"));
+        fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("note.md");
+        fs::write(&path, before(index)).unwrap();
+        path
+    }
+}
+
+impl Drop for Vault {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn before(index: usize) -> String {
+    format!("\u{feff}# Note {index}\r\n\r\nSee [[Old]].\r\n")
+}
+
+fn after(index: usize) -> String {
+    format!("\u{feff}# Note {index}\r\n\r\nSee [[New]].\r\n")
+}
+
+fn plan(paths: &[PathBuf]) -> Vec<PlannedWikiRewrite> {
+    paths
+        .iter()
+        .map(|path| PlannedWikiRewrite {
+            source_path: path.clone(),
+            replacements: vec![("Old".into(), "New".into())],
+            literal_replacements: Vec::new(),
+        })
+        .collect()
+}
+
+#[test]
+#[ignore = "timing; run with --profile scale --ignored --nocapture"]
+fn time_link_rewrite_of_a_thousand_notes() {
+    let vault = Vault::new();
+    let paths = (0..1_000)
+        .map(|index| vault.note(index))
+        .collect::<Vec<_>>();
+    let plan = plan(&paths);
+    let started = std::time::Instant::now();
+    let rewritten = apply_planned_wiki_rewrites_recorded(&vault.0, &plan).unwrap();
+    let elapsed = started.elapsed();
+    assert_eq!(rewritten.len(), 1_000);
+    println!(
+        "rewrote 1000 notes in {:.2} s = {:.2} ms per note",
+        elapsed.as_secs_f64(),
+        elapsed.as_secs_f64()
+    );
+
+    // The two durable writes a rewritten note still costs, timed apart on the same files.
+    let started = std::time::Instant::now();
+    snapshot_batch_before_write(&vault.0, &items(&paths, b"next"), LINK_REFACTOR_REASON).unwrap();
+    let snapshots = started.elapsed().as_secs_f64();
+    let started = std::time::Instant::now();
+    for path in &paths {
+        frontmatter::atomic_write_bytes(path, b"next").unwrap();
+    }
+    let writes = started.elapsed().as_secs_f64();
+    println!("snapshot batch {snapshots:.2} ms per note, note writes {writes:.2} ms per note");
+}
+
+fn read(path: &Path) -> String {
+    fs::read_to_string(path).unwrap()
+}
+
+fn manifest(vault: &Path) -> Vec<SnapshotMetadata> {
+    load_manifest(&history_root(vault)).unwrap().snapshots
+}
+
+type Version = (u8, String, String, u64, Option<String>, Vec<u8>);
+
+/// Everything about a version that does not depend on when it was taken.
+fn versions(vault: &Path) -> Vec<Version> {
+    manifest(vault)
+        .into_iter()
+        .map(|entry| {
+            let bytes = read_snapshot_bytes(vault, &entry.id).unwrap();
+            (
+                entry.version,
+                entry.source_path,
+                entry.reason,
+                entry.size_bytes,
+                entry.content_hash,
+                bytes,
+            )
+        })
+        .collect()
+}
+
+fn files_with_extension(vault: &Path, extension: &str) -> usize {
+    fs::read_dir(history_root(vault))
+        .unwrap()
+        .flatten()
+        .filter(|entry| entry.path().extension().is_some_and(|e| e == extension))
+        .count()
+}
+
+fn items<'a>(paths: &'a [PathBuf], replacement: &'a [u8]) -> Vec<(&'a Path, &'a [u8])> {
+    paths
+        .iter()
+        .map(|path| (path.as_path(), replacement))
+        .collect()
+}
+
+fn disable_history(vault: &Path) {
+    fs::create_dir_all(vault.join(".amby")).unwrap();
+    fs::write(
+        vault.join(".amby/workspace.json"),
+        r#"{"history":{"enabled":false}}"#,
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_batch_records_the_same_versions_as_single_snapshots_with_one_manifest_write() {
+    let single = Vault::new();
+    let batch = Vault::new();
+    let single_paths = (0..5).map(|i| single.note(i)).collect::<Vec<_>>();
+    let batch_paths = (0..5).map(|i| batch.note(i)).collect::<Vec<_>>();
+    for path in &single_paths {
+        snapshot_before_write(&single.0, path, b"next", LINK_REFACTOR_REASON).unwrap();
+    }
+
+    MANIFEST_WRITES.with(|count| count.set(0));
+    let taken = snapshot_batch_before_write(
+        &batch.0,
+        &items(&batch_paths, b"next"),
+        LINK_REFACTOR_REASON,
+    )
+    .unwrap();
+
+    // One write creates the empty manifest of a vault without history, one publishes the batch.
+    assert_eq!(MANIFEST_WRITES.with(|count| count.get()), 2);
+    assert_eq!(versions(&batch.0), versions(&single.0));
+    for (index, snapshot) in taken.iter().enumerate() {
+        let snapshot = snapshot.as_ref().unwrap();
+        assert_eq!(snapshot.bytes, before(index).as_bytes());
+        assert_eq!(
+            read_snapshot_bytes(&batch.0, &snapshot.id).unwrap(),
+            snapshot.bytes
+        );
+    }
+    assert!(!batch_journal_path(&history_root(&batch.0)).exists());
+}
+
+#[test]
+fn a_batch_skips_coalesces_and_honors_the_history_switch() {
+    let vault = Vault::new();
+    let note = vault.note(0);
+    let missing = vault.0.join("missing.md");
+    let same = before(0);
+
+    let skipped = snapshot_batch_before_write(
+        &vault.0,
+        &[(&note, same.as_bytes()), (&missing, b"x")],
+        "note-save",
+    )
+    .unwrap();
+    assert!(skipped.iter().all(Option::is_none));
+    assert!(!history_root(&vault.0).exists());
+
+    let twice = snapshot_batch_before_write(&vault.0, &[(&note, b"a"), (&note, b"b")], "note-save")
+        .unwrap();
+    assert!(twice[0].is_some() && twice[1].is_none());
+
+    disable_history(&vault.0);
+    let off = snapshot_batch_before_write(&vault.0, &[(&note, b"c")], "edit").unwrap();
+    assert!(off[0].is_none());
+    let kept =
+        snapshot_batch_before_write(&vault.0, &[(&note, b"c")], LINK_REFACTOR_REASON).unwrap();
+    assert!(kept[0].is_some());
+}
+
+#[test]
+fn a_batch_prunes_like_single_snapshots() {
+    let vault = Vault::new();
+    fs::create_dir_all(vault.0.join(".amby")).unwrap();
+    fs::write(
+        vault.0.join(".amby/workspace.json"),
+        r#"{"moduleSettings":{"history":{"autoPrune":true,"maxCopies":2}}}"#,
+    )
+    .unwrap();
+    let paths = [vault.note(0), vault.note(1)];
+    for next in [b"v1", b"v2", b"v3"] {
+        snapshot_batch_before_write(&vault.0, &items(&paths, next), "edit").unwrap();
+        for path in &paths {
+            fs::write(path, next).unwrap();
+        }
+    }
+    for path in &paths {
+        assert_eq!(list_snapshots(&vault.0, path).unwrap().len(), 2);
+    }
+    assert_eq!(files_with_extension(&vault.0, "snapshot"), 4);
+}
+
+#[test]
+fn a_failed_manifest_write_leaves_no_batch_data_and_no_note_rewritten() {
+    let vault = Vault::new();
+    let paths = (0..3).map(|i| vault.note(i)).collect::<Vec<_>>();
+    snapshot_before_write(&vault.0, &paths[0], b"older", "edit").unwrap();
+
+    FAIL_MANIFEST_WRITE.with(|fail| fail.set(true));
+    let result = apply_planned_wiki_rewrites_recorded(&vault.0, &plan(&paths));
+    FAIL_MANIFEST_WRITE.with(|fail| fail.set(false));
+
+    assert!(result.is_err());
+    for (index, path) in paths.iter().enumerate() {
+        assert_eq!(read(path), before(index));
+    }
+    assert_eq!(manifest(&vault.0).len(), 1);
+    assert_eq!(files_with_extension(&vault.0, "snapshot"), 1);
+    assert!(!batch_journal_path(&history_root(&vault.0)).exists());
+}
+
+/// The state a crash leaves: journal and data of a batch, with or without the manifest entries.
+fn interrupted_batch(committed: bool) {
+    let vault = Vault::new();
+    let paths = (0..3).map(|i| vault.note(i)).collect::<Vec<_>>();
+    snapshot_before_write(&vault.0, &paths[0], b"older", "edit").unwrap();
+    let root = history_root(&vault.0);
+    let older = fs::read(manifest_path(&root)).unwrap();
+    let taken =
+        snapshot_batch_before_write(&vault.0, &items(&paths, b"next"), LINK_REFACTOR_REASON)
+            .unwrap();
+    let snapshots = manifest(&vault.0).split_off(1);
+    frontmatter::atomic_write_bytes(
+        &batch_journal_path(&root),
+        &serde_json::to_vec_pretty(&SnapshotBatchJournal {
+            version: HISTORY_FORMAT_VERSION,
+            snapshots,
+        })
+        .unwrap(),
+    )
+    .unwrap();
+    if committed {
+        // Some notes were already rewritten.
+        fs::write(&paths[0], after(0)).unwrap();
+    } else {
+        fs::write(manifest_path(&root), older).unwrap();
+    }
+
+    let expected = if committed { 4 } else { 1 };
+    assert_eq!(manifest(&vault.0).len(), expected);
+    assert_eq!(files_with_extension(&vault.0, "snapshot"), expected);
+    assert!(!batch_journal_path(&root).exists());
+    if committed {
+        for (index, snapshot) in taken.into_iter().enumerate() {
+            assert_eq!(
+                read_snapshot_bytes(&vault.0, &snapshot.unwrap().id).unwrap(),
+                before(index).as_bytes()
+            );
+        }
+    }
+}
+
+#[test]
+fn a_crash_before_the_manifest_write_removes_the_batch_data() {
+    interrupted_batch(false);
+}
+
+#[test]
+fn a_crash_after_the_manifest_write_keeps_every_version() {
+    interrupted_batch(true);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_note_write_puts_earlier_notes_back_and_leaves_later_ones() {
+    use std::os::unix::fs::PermissionsExt;
+    let vault = Vault::new();
+    let paths = (0..3).map(|i| vault.note(i)).collect::<Vec<_>>();
+    let locked = paths[1].parent().unwrap();
+    fs::set_permissions(locked, fs::Permissions::from_mode(0o500)).unwrap();
+
+    let result = apply_planned_wiki_rewrites_recorded(&vault.0, &plan(&paths));
+    fs::set_permissions(locked, fs::Permissions::from_mode(0o700)).unwrap();
+
+    assert!(result.is_err());
+    for (index, path) in paths.iter().enumerate() {
+        assert_eq!(read(path), before(index));
+    }
+    // Every planned note was versioned before the first write; the extra versions stay.
+    assert_eq!(manifest(&vault.0).len(), 3);
+}
+
+#[test]
+fn a_rewrite_keeps_versions_with_history_switched_off() {
+    let vault = Vault::new();
+    disable_history(&vault.0);
+    let paths = (0..3).map(|i| vault.note(i)).collect::<Vec<_>>();
+
+    let rewritten = apply_planned_wiki_rewrites_recorded(&vault.0, &plan(&paths)).unwrap();
+
+    assert_eq!(rewritten.len(), 3);
+    for (index, note) in rewritten.iter().enumerate() {
+        assert_eq!(read(&note.path), after(index));
+        assert_eq!(
+            read_snapshot_bytes(&vault.0, &note.snapshot_id).unwrap(),
+            before(index).as_bytes()
+        );
+    }
+}
+
+/// The versions of a batch are taken before the first write, so a note that changed since (here by
+/// an earlier entry of the same plan, in life by another program) is versioned again.
+#[test]
+fn a_note_that_changed_after_the_batch_snapshot_is_versioned_again() {
+    let vault = Vault::new();
+    let path = vault.note(0);
+    let mut twice = plan(&[path.clone(), path.clone()]);
+    twice[1].replacements = vec![("Old".into(), "Other".into())];
+
+    let rewritten = apply_planned_wiki_rewrites_recorded(&vault.0, &twice).unwrap();
+
+    assert_eq!(
+        read_snapshot_bytes(&vault.0, &rewritten[1].snapshot_id).unwrap(),
+        after(0).as_bytes()
+    );
+}

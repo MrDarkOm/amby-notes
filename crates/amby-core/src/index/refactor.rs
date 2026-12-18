@@ -604,6 +604,25 @@ pub struct RecordedRewrite {
     pub digest: String,
 }
 
+fn no_version() -> String {
+    "The link rewrite kept no version".to_string()
+}
+
+/// The version that holds what `path` holds now. A note that changed since the batch took its
+/// version (another program, or an earlier entry of the plan) is versioned again before the write.
+fn version_of_current_bytes(
+    vault: &Path,
+    path: &Path,
+    replacement: &[u8],
+    taken: history::BatchSnapshot,
+) -> Result<String, String> {
+    if fs::read(path).is_ok_and(|current| current == taken.bytes) {
+        return Ok(taken.id);
+    }
+    history::snapshot_before_write(vault, path, replacement, history::LINK_REFACTOR_REASON)?
+        .ok_or_else(no_version)
+}
+
 /// Applies the plan; every note it changes first becomes a kept `link-refactor` version (even with
 /// the history switched off). A failure puts the notes already rewritten back.
 pub fn apply_planned_wiki_rewrites_recorded(
@@ -622,16 +641,22 @@ pub fn apply_planned_wiki_rewrites_recorded(
         }
     }
 
+    // Every version is durable before the first note is overwritten, with one manifest write for
+    // the whole plan.
+    let items = proposed
+        .iter()
+        .map(|(path, _, next)| (path.as_path(), next.as_bytes()))
+        .collect::<Vec<_>>();
+    let snapshots =
+        history::snapshot_batch_before_write(vault, &items, history::LINK_REFACTOR_REASON)?
+            .into_iter()
+            .map(|snapshot| snapshot.ok_or_else(no_version))
+            .collect::<Result<Vec<_>, _>>()?;
+
     let mut applied = Vec::<(RecordedRewrite, String)>::new();
-    for (path, original, next) in proposed {
-        let result = history::snapshot_before_write(
-            vault,
-            &path,
-            next.as_bytes(),
-            history::LINK_REFACTOR_REASON,
-        )
-        .and_then(|id| id.ok_or_else(|| "The link rewrite kept no version".to_string()))
-        .and_then(|id| frontmatter::atomic_write_bytes(&path, next.as_bytes()).map(|()| id));
+    for ((path, original, next), snapshot) in proposed.into_iter().zip(snapshots) {
+        let result = version_of_current_bytes(vault, &path, next.as_bytes(), snapshot)
+            .and_then(|id| frontmatter::atomic_write_bytes(&path, next.as_bytes()).map(|()| id));
         match result {
             Ok(snapshot_id) => applied.push((
                 RecordedRewrite {
