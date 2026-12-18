@@ -18,6 +18,7 @@ import {
 
 function normalizeTables(state: StateCore) {
   const out: Token[] = []
+  const lines = state.src.split(/\r?\n/u)
   for (let i = 0; i < state.tokens.length; i++) {
     const token = state.tokens[i]
     const type = token.type
@@ -33,7 +34,6 @@ function normalizeTables(state: StateCore) {
       const startLine = token.map?.[0]
       const endLine = token.map?.[1]
       if (typeof startLine === "number" && typeof endLine === "number" && endLine > startLine) {
-        const lines = state.src.split(/\r?\n/u)
         const separator = lines[startLine + 1]
         // Core rules receive tokens, not the block parser's bMarks/eMarks.
         // Keep a canonical-LF copy here; restoreSourceFormatting reapplies a
@@ -484,18 +484,23 @@ const BLANK_LINE = /^[ \t]*$/u
 // save. Runs last: by now the token stream is the one the document is built from.
 function attachBlockSources(state: StateCore) {
   const lines = state.src.split("\n")
-  const blocks: Token[] = []
+  const blocks: Array<{ token: Token; tokenIndex: number }> = []
   let depth = 0
-  for (const token of state.tokens) {
-    if (depth === 0 && token.nesting >= 0 && token.map) blocks.push(token)
+  for (let tokenIndex = 0; tokenIndex < state.tokens.length; tokenIndex++) {
+    const token = state.tokens[tokenIndex]
+    if (depth === 0 && token.nesting >= 0 && token.map) blocks.push({ token, tokenIndex })
     depth += token.nesting
   }
 
   let previous: { end: number; source: string } | null = null
-  blocks.forEach((token, index) => {
+  blocks.forEach(({ token, tokenIndex }, index) => {
     const start = token.map![0]
     // A list split at an empty block keeps the range of the whole original list.
-    let end = Math.min(token.map![1], blocks[index + 1]?.map?.[0] ?? lines.length, lines.length)
+    let end = Math.min(
+      token.map![1],
+      blocks[index + 1]?.token.map?.[0] ?? lines.length,
+      lines.length,
+    )
     while (end > start && BLANK_LINE.test(lines[end - 1])) end--
     if (end <= start || start < (previous?.end ?? 0)) return
     const source = lines.slice(start, end).join("\n")
@@ -511,7 +516,7 @@ function attachBlockSources(state: StateCore) {
       blockPrev: previous ? blockSourceKey(previous.source) : null,
     }
     previous = { end, source }
-    attachItemSources(state.tokens, token, lines, start, end)
+    attachItemSources(state.tokens, tokenIndex, token, lines, start, end)
   })
 }
 
@@ -523,6 +528,7 @@ const ITEM_OPEN = new Set(["list_item_open", "task_item_open"])
 // inside the list's own lines is recorded; anything else is written as a whole.
 function attachItemSources(
   tokens: Token[],
+  listIndex: number,
   list: Token,
   lines: string[],
   listStart: number,
@@ -531,7 +537,7 @@ function attachItemSources(
   if (!LIST_OPEN.has(list.type)) return
   const items: Token[] = []
   let depth = 0
-  for (let index = tokens.indexOf(list); index < tokens.length; index++) {
+  for (let index = listIndex; index < tokens.length; index++) {
     const token = tokens[index]
     if (depth === 1 && ITEM_OPEN.has(token.type)) items.push(token)
     depth += token.nesting

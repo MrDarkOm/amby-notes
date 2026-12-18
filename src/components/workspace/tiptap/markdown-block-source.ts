@@ -342,8 +342,11 @@ function readsBackLocally(
   if (count === 0 || isEmptyParagraph(doc.child(0)) || isEmptyParagraph(doc.child(count - 1))) {
     return false
   }
-  // A footnote can be defined far from where it is used.
-  if (text.includes("[^")) return false
+  // A footnote can be defined far from where it is used. It only requires a whole-note
+  // read-back if an edit disturbed the kept sequence. A frontmatter-looking prefix is
+  // kept on the conservative path because Live Preview receives its body separately.
+  const hasFootnotes = text.includes("[^")
+  const hasFrontmatter = /^\uFEFF?---\r?\n/u.test(text)
   const blocks: number[] = []
   doc.forEach((child, _offset, index) => {
     if (!isEmptyParagraph(child)) blocks.push(index)
@@ -361,6 +364,10 @@ function readsBackLocally(
     return true
   }
   const dirty = blocks.map((_block, position) => !clean(position))
+  if (hasFootnotes) {
+    if (hasFrontmatter || dirty.some(Boolean)) return false
+    return true
+  }
   const parser = getMarkdownParser()
   let position = 0
   while (position < blocks.length) {
