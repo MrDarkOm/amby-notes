@@ -106,6 +106,9 @@ struct Inner {
     /// Contents a pass has seen: all of them must be somewhere at the end (раздел 7, 2).
     required: BTreeMap<Hash, Vec<u8>>,
     reads: u64,
+    /// Calls of `list` and the entries they returned (test-visible counters, no behaviour).
+    lists: u64,
+    listed_entries: u64,
     /// The contents the server has accepted (the world shares it, К1): a publish of a content that
     /// is not in it is a merge result, not a copy of a server version.
     known: Option<Rc<RefCell<BTreeSet<Hash>>>>,
@@ -164,6 +167,8 @@ impl Vfs {
             unobserved: BTreeMap::new(),
             required: BTreeMap::new(),
             reads: 0,
+            lists: 0,
+            listed_entries: 0,
             dir_trashes: Vec::new(),
             known: None,
             fresh: BTreeMap::new(),
@@ -576,6 +581,16 @@ impl Vfs {
         self.0.borrow().reads
     }
 
+    /// How many times the engine listed the whole vault.
+    pub fn lists(&self) -> u64 {
+        self.0.borrow().lists
+    }
+
+    /// How many entries (the per-file metadata the listing carries) those listings returned.
+    pub fn listed_entries(&self) -> u64 {
+        self.0.borrow().listed_entries
+    }
+
     /// Contents the passes have seen (the ledger of "nothing is lost").
     pub fn required(&self) -> BTreeMap<Hash, Vec<u8>> {
         self.0.borrow().required.clone()
@@ -736,7 +751,8 @@ impl LocalFs for Vfs {
             return Err(FsError::NotFound("the vault folder".into()));
         }
         Self::observe_all(&mut inner);
-        let entries = inner
+        inner.lists += 1;
+        let entries: Vec<LocalEntry> = inner
             .nodes
             .iter()
             .map(|(path, node)| match node {
@@ -760,6 +776,7 @@ impl LocalFs for Vfs {
                 },
             })
             .collect();
+        inner.listed_entries += entries.len() as u64;
         Ok(Listing {
             entries,
             not_utf8: inner.not_utf8.clone(),
