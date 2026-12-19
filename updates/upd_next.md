@@ -122,3 +122,4 @@
 - **Canvas format:** canvas parsing imports only types from the diagram library, so the library no longer loads at startup. Startup JavaScript fell by another 118,259 bytes to 3,529,163. A test pins the arrow marker value to the library's own constant.
 - **Chunking trial:** splitting CodeMirror out of startup with Rolldown code-splitting groups cut another 293,450 bytes. It did not make launch faster on macOS (20 launches each) or on the Android emulator (7 each), so the build configuration stays unchanged. The patch is kept for a test on a real phone.
 - **Style scanning:** generated icon data is no longer scanned for Tailwind classes, so icon names stop adding unused utilities to the stylesheet. The style boundary test mirrors the exclusion.
+- **Windows checks:** Android rename fallback tests run on Unix hosts, and the staging recovery test closes its database before cleanup.

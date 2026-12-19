@@ -457,6 +457,7 @@ fn renameat2_is_only_trusted_from_android_api_30() {
     assert!(renameat2_allowed_for_api(35));
 }
 
+#[cfg(unix)]
 #[test]
 fn old_android_api_never_reaches_the_syscall_but_still_refuses_to_replace() {
     // API 26-29 may kill the process (SIGSYS) on renameat2, so it must not be called.
@@ -482,6 +483,7 @@ fn old_android_api_never_reaches_the_syscall_but_still_refuses_to_replace() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+#[cfg(unix)]
 #[test]
 fn unsupported_exclusive_rename_falls_back_without_replacing_or_losing_bytes() {
     let dir = rename_test_dir("enosys-rename");

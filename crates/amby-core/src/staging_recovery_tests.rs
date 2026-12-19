@@ -220,6 +220,7 @@ fn recovered_staging_is_not_indexed_searched_or_shown_in_the_tree() {
             .unwrap();
         assert_eq!(hidden, 0);
     }
+    drop(conn);
     fs::remove_dir_all(root).unwrap();
 }
 

@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(crate) static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 type FallbackPublishHook = Box<dyn FnMut(&Path) -> Result<(), String>>;
 
 #[cfg(test)]
@@ -21,6 +21,7 @@ thread_local! {
     static FAIL_STAGED_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static CREATE_TARGET_BEFORE_STAGED_RENAME: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
     static FORCE_RENAME_UNSUPPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    #[cfg(unix)]
     static BEFORE_FALLBACK_PUBLISH: std::cell::RefCell<Option<FallbackPublishHook>> = const { std::cell::RefCell::new(None) };
     static FORCE_API_LEVEL: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
 }
