@@ -1322,6 +1322,12 @@ export type DatabaseQueryRequest = {
 	 *  is active; rows not listed follow in the ordinary order.
 	 */
 	manualOrder?: string[] | null,
+	/**
+	 *  Property IDs to include in each returned row's `valuesJson`. Omitted (`None`)
+	 *  returns all properties; empty (`Some([])`) returns row metadata only; a subset
+	 *  restricts `valuesJson` (including reciprocal relations) to those property IDs.
+	 */
+	propertyIds?: string[] | null,
 };
 
 export type DatabaseQueryResult = {

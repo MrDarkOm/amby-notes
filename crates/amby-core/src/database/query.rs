@@ -4,7 +4,7 @@
 //! Every SQL fragment below is selected from a closed Rust match; user values
 //! are always SQLite bind parameters.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use rusqlite::types::Value;
 use rusqlite::{params_from_iter, Connection, OptionalExtension};
@@ -356,7 +356,12 @@ pub fn query_database(
     }
     let has_next = raw_rows.len() > request.page.limit as usize;
     raw_rows.truncate(request.page.limit as usize);
-    let values = load_values(conn, &request.database_id, &raw_rows)?;
+    let values = load_values(
+        conn,
+        &request.database_id,
+        &raw_rows,
+        request.property_ids.as_deref(),
+    )?;
     let rows = raw_rows
         .iter()
         .map(|row| DatabaseRow {
@@ -1310,12 +1315,18 @@ fn query_hash(
     request: &DatabaseQueryRequest,
     spec: &super::model::DatabaseQuerySpec,
 ) -> Result<String, QueryFailure> {
+    let property_ids = request
+        .property_ids
+        .as_ref()
+        .map(|ids| ids.iter().collect::<BTreeSet<_>>());
     let encoded = serde_json::to_vec(&(
         request.database_id.as_str(),
         request.search.as_deref().unwrap_or_default(),
         spec,
         // A cursor of the old order must not continue a re-ordered list.
         request.manual_order.as_deref().unwrap_or_default(),
+        // A cursor of one projected page shape must not continue a different shape.
+        property_ids,
     ))
     .map_err(|error| QueryFailure::new("queryHash", error.to_string()))?;
     let digest = Sha256::digest(encoded);
@@ -1420,16 +1431,31 @@ fn load_values(
     conn: &Connection,
     database_id: &str,
     rows: &[RawRow],
+    property_ids: Option<&[String]>,
 ) -> Result<HashMap<String, String>, QueryFailure> {
     if rows.is_empty() {
         return Ok(HashMap::new());
     }
+    if property_ids == Some(&[]) {
+        return Ok(HashMap::new());
+    }
+    // A single bound JSON array keeps the parameter count independent of table width.
+    let selection = property_ids
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|error| QueryFailure::new("serialization", error.to_string()))?;
+    let projection = if selection.is_some() {
+        " AND property_id IN (SELECT value FROM json_each(?))"
+    } else {
+        ""
+    };
     let placeholders = (0..rows.len()).map(|_| "?").collect::<Vec<_>>().join(",");
     let sql = format!(
-        "SELECT note_id, property_id, canonical_json FROM db_values WHERE database_id = ? AND note_id IN ({placeholders})"
+        "SELECT note_id, property_id, canonical_json FROM db_values WHERE database_id = ? AND note_id IN ({placeholders}){projection}"
     );
-    let mut bindings = vec![Value::Text(database_id.to_owned())];
-    bindings.extend(rows.iter().map(|row| Value::Text(row.note_id.clone())));
+    let bindings = std::iter::once(database_id)
+        .chain(rows.iter().map(|row| row.note_id.as_str()))
+        .chain(selection.as_deref());
     let mut statement = conn.prepare(&sql).map_err(sql_failure)?;
     let mut query = statement
         .query(params_from_iter(bindings))
@@ -1447,12 +1473,14 @@ fn load_values(
     }
 
     // Dynamically resolve reciprocal relation edges for two-way relations.
-    let mut stmt = conn
-        .prepare(
-            "SELECT property_id, config_json FROM db_properties WHERE database_id = ?1 AND property_type = 'relation'",
-        )
+    let prop_sql = format!(
+        "SELECT property_id, config_json FROM db_properties WHERE database_id = ? AND property_type = 'relation'{projection}"
+    );
+    let mut stmt = conn.prepare(&prop_sql).map_err(sql_failure)?;
+    let prop_bindings = std::iter::once(database_id).chain(selection.as_deref());
+    let mut prop_rows = stmt
+        .query(params_from_iter(prop_bindings))
         .map_err(sql_failure)?;
-    let mut prop_rows = stmt.query([database_id]).map_err(sql_failure)?;
     let mut relation_props = Vec::new();
     while let Some(prop_row) = prop_rows.next().map_err(sql_failure)? {
         let prop_id: String = prop_row.get(0).map_err(sql_failure)?;

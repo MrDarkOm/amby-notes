@@ -31,6 +31,7 @@ interface UseDatabaseQueryOptions {
   sorts?: storage.DatabaseSortSpec[]
   /** Rows placed by hand, first and in this order; only for a view without sorts. */
   manualOrder?: string[]
+  propertyIds?: string[]
   /** The page the view is shown on, for `@currentPage` filters. */
   contextPageId?: string
 }
@@ -58,6 +59,7 @@ export function useDatabaseQuery({
   filter,
   sorts,
   manualOrder,
+  propertyIds,
   contextPageId,
 }: UseDatabaseQueryOptions) {
   const queryIdentity = React.useMemo(() => {
@@ -67,8 +69,9 @@ export function useDatabaseQuery({
       f: filter ?? null,
       c: contextPageId ?? null,
       m: manualOrder ?? [],
+      p: propertyIds,
     })
-  }, [contextPageId, filter, manualOrder, search, sorts])
+  }, [contextPageId, filter, manualOrder, propertyIds, search, sorts])
 
   const key = React.useMemo(
     () => databaseHostKey(hostKind, databaseId, viewId, hostId, queryIdentity),
@@ -109,13 +112,14 @@ export function useDatabaseQuery({
       const promise = (async () => {
         let shouldResetCursor = false
         try {
-          const result = await storage.queryDatabase({
+          const request: storage.DatabaseQueryRequest = {
             expectedGeneration: vaultGeneration,
             databaseId,
             search: search.trim() || undefined,
             sorts: sorts?.length ? sorts : undefined,
             filter,
             manualOrder,
+            propertyIds,
             // The view's own filter and sorts arrive as `filter`/`sorts`, so the
             // query never depends on the projection having caught up with a save.
             source: {
@@ -132,7 +136,8 @@ export function useDatabaseQuery({
             },
             page: { limit: DEFAULT_PAGE_SIZE, cursor: cursor ?? undefined },
             contextPageId,
-          })
+          }
+          const result = await storage.queryDatabase(request)
 
           const state = useDatabaseStore.getState()
           if (state.vaultGeneration !== vaultGeneration) {
@@ -153,6 +158,7 @@ export function useDatabaseQuery({
             status: "ready",
             loadedInvalidationSeq: currentInvalidationSeq,
             rows,
+            projectedQuery: propertyIds === undefined ? undefined : request,
             projection: result.projection,
             diagnostics: result.diagnostics,
             error: null,
@@ -196,6 +202,7 @@ export function useDatabaseQuery({
       contextPageId,
       filter,
       manualOrder,
+      propertyIds,
       queryIdentity,
       search,
       setHost,

@@ -38,6 +38,25 @@ describe("useDatabaseQuery", () => {
     _clearInFlightQueriesForTesting()
   })
 
+  it("separates in-flight full, metadata-only and visible-column pages", () => {
+    const query = vi.spyOn(storage, "queryDatabase").mockImplementation(() => new Promise(() => {}))
+    const { rerender } = renderHook(
+      (propertyIds: string[] | undefined) =>
+        useDatabaseQuery({ databaseId: "db-1", vaultGeneration: 1, enabled: true, propertyIds }),
+      { initialProps: undefined as string[] | undefined },
+    )
+    rerender([])
+    rerender(["status"])
+    rerender(["status"])
+    rerender(["status", "due"])
+    expect(query.mock.calls.map(([request]) => request.propertyIds)).toEqual([
+      undefined,
+      [],
+      ["status"],
+      ["status", "due"],
+    ])
+  })
+
   it("loads the first page of rows and transitions to ready", async () => {
     const mockRows: storage.DatabaseRow[] = [
       {

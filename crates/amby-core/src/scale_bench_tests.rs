@@ -445,6 +445,7 @@ fn db_query() {
         database_id: fixture::database_id(0),
         context_page_id: None,
         manual_order: None,
+        property_ids: None,
         search: None,
         sorts: None,
         filter: None,

@@ -273,6 +273,7 @@ fn opening_indexing_querying_and_grouping_a_vault_with_missing_statuses_changes_
             database_id: f.database_id.clone(),
             context_page_id: None,
             manual_order: None,
+            property_ids: None,
             search: None,
             sorts: Some(vec![DatabaseSortSpec {
                 field: DatabaseFieldRef::System {

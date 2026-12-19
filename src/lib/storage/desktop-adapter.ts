@@ -243,6 +243,7 @@ function toBindingQueryRequest(request: DatabaseQueryRequest) {
     },
     contextPageId: request.contextPageId ?? null,
     manualOrder: request.manualOrder ?? null,
+    propertyIds: request.propertyIds,
   }
 }
 

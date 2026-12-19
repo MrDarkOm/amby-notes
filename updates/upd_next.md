@@ -127,3 +127,4 @@
 - **Mobile controls:** Menu tiles, vaults, settings and tab controls share keyboard focus and disabled styles. The tab overview replaces the unused tab sheet.
 - **Android builds:** The CI workflow locates the SDK manager on hosted runners and requests the same Android 37.0 platform package as local builds.
 - **Mobile translations:** The tab overview, keyboard toolbar reset and empty settings search now show translated labels in all 13 languages.
+- **Linked tables:** Embedded tables now load only visible values. Hidden properties still participate in filters and sorts. CSV and SQL exports reload complete rows and stop if the data changes during export.

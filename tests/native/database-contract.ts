@@ -74,8 +74,10 @@ async function queryDatabase(
   adapter: StorageContractContext["adapter"],
   generation: number,
   databaseId: string,
+  propertyIds?: string[],
 ) {
   return adapter.queryDatabase({
+    propertyIds,
     expectedGeneration: generation,
     databaseId,
     source: { kind: "inline", spec: { sorts: [] } },
@@ -585,6 +587,23 @@ export const nativeDatabaseCases: Array<{
       check(
         relationTargets(linkedOld, inverse.propertyId).includes(task.noteId),
         "Inverse query reflects the link immediately",
+      )
+      const metadata = await queryDatabase(adapter, generation, projects.databaseId, [])
+      const metadataRow = rowFor(metadata.rows, oldProject, "Metadata query retains the linked row")
+      check(
+        metadataRow.valuesJson === "{}" &&
+          metadataRow.rowRevision === linkedOld.rowRevision &&
+          metadata.totalCount === linkedProjects.totalCount,
+        "An empty property selection omits reciprocal values without changing count or revision",
+      )
+      const projected = await queryDatabase(adapter, generation, projects.databaseId, [
+        inverse.propertyId,
+      ])
+      const projectedOld = rowFor(projected.rows, oldProject, "Projected project row is queryable")
+      check(
+        relationTargets(projectedOld, inverse.propertyId).includes(task.noteId) &&
+          Object.keys(JSON.parse(projectedOld.valuesJson)).length === 1,
+        "A projected inverse relation survives the native request and response adapters",
       )
       const linkedState = await adapter.getDatabaseModuleState()
       check(

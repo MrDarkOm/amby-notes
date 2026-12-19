@@ -141,6 +141,7 @@ fn rows_of(connection: &Connection, database_id: &str) -> Vec<crate::database::m
             filter: None,
             manual_order: None,
             context_page_id: None,
+            property_ids: None,
         },
     )
     .unwrap()

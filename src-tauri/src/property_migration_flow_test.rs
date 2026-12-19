@@ -184,6 +184,7 @@ fn a_moved_note_with_properties_is_carried_over_and_listed_by_the_database() {
                     },
                     context_page_id: None,
                     manual_order: None,
+                    property_ids: None,
                 },
             )
             .map_err(|failure| format!("{failure:?}")))

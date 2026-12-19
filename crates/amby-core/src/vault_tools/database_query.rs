@@ -433,6 +433,7 @@ fn page(
         page: DatabasePageRequest { limit, cursor },
         context_page_id: None,
         manual_order: None,
+        property_ids: None,
     };
     let result =
         crate::database::query::query_database(conn, &request).map_err(|error| error.code)?;

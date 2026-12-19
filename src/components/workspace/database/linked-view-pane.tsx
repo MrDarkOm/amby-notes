@@ -226,6 +226,15 @@ export function LinkedViewPane({
     }
   }, [noteId])
 
+  const properties = database?.properties ?? EMPTY_PROPERTIES
+
+  const visiblePropertyIds = React.useMemo(
+    () =>
+      properties
+        .filter((property) => !activeHiddenPropertyIds.has(property.propertyId))
+        .map((property) => property.propertyId),
+    [properties, activeHiddenPropertyIds],
+  )
   const enabled = Boolean(runtime?.enabled) && catalogStatus === "ready" && Boolean(database)
   const { host, retry, loadNextPage } = useDatabaseQuery({
     databaseId: view.databaseId,
@@ -238,21 +247,17 @@ export function LinkedViewPane({
     filter: queryFilter,
     sorts: querySorts,
     manualOrder: queryManualOrder,
+    // Embedded tables open notes by ID. Card layouts may also need hidden covers or grouping fields.
+    propertyIds:
+      layout === "table" && visiblePropertyIds.length < properties.length
+        ? visiblePropertyIds
+        : undefined,
     contextPageId: noteId,
   })
   const rows = React.useMemo(() => {
     const loaded = host?.rows ?? EMPTY_ROWS
     return queryManualOrder ? applyManualOrder(loaded, queryManualOrder) : loaded
   }, [host?.rows, queryManualOrder])
-  const properties = database?.properties ?? EMPTY_PROPERTIES
-  // Cards show the properties the view shows.
-  const cardFields = React.useMemo(
-    () =>
-      properties
-        .filter((property) => !activeHiddenPropertyIds.has(property.propertyId))
-        .map((property) => property.propertyId),
-    [properties, activeHiddenPropertyIds],
-  )
   const relationReferences = useRecordReferences(
     React.useMemo(() => relationTargetIds(rows.map((row) => row.valuesJson)), [rows]),
   )
@@ -688,7 +693,7 @@ export function LinkedViewPane({
             groupPropertyId={groupField.propertyId}
             properties={properties}
             relationTitles={relationTitles}
-            cardFields={cardFields}
+            cardFields={visiblePropertyIds}
             cardEdit={cardEdit}
             filter={queryFilter}
             sorts={querySorts}
@@ -706,7 +711,7 @@ export function LinkedViewPane({
             {...common}
             properties={properties}
             relationTitles={relationTitles}
-            cardFields={cardFields}
+            cardFields={visiblePropertyIds}
             cardEdit={cardEdit}
             groupField={groupField}
             onRowSelect={open}
@@ -717,7 +722,7 @@ export function LinkedViewPane({
             {...common}
             properties={properties}
             relationTitles={relationTitles}
-            cardFields={cardFields}
+            cardFields={visiblePropertyIds}
             cardEdit={cardEdit}
             onRowSelect={open}
             onCreateCard={canCreate ? () => void createRecord() : undefined}
@@ -729,7 +734,7 @@ export function LinkedViewPane({
             relationTitles={relationTitles}
             databaseId={view.databaseId}
             vaultGeneration={vaultGeneration}
-            cardFields={cardFields}
+            cardFields={visiblePropertyIds}
             cardEdit={cardEdit}
             cardSize={settings.cardSize}
             coverVisible={settings.coverVisible}

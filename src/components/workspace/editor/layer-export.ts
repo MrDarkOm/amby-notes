@@ -1,6 +1,8 @@
-import { exportTextFile } from "@/lib/storage"
+import { reportOperationError } from "@/lib/operation-errors"
+import { useAppNoticesStore } from "../notices/use-app-notices-store"
+import { exportTextFile, queryDatabase, type DatabaseRow } from "@/lib/storage"
 import { serializeCsv } from "../database/editing/csv"
-import { useDatabaseStore } from "../database/database-store"
+import { useDatabaseStore, type DatabaseHostSession } from "../database/database-store"
 import { readDatabaseCellValue, databaseCellText } from "../database/database-cell-value"
 
 export function downloadBlob(blob: Blob, filename: string): void {
@@ -14,6 +16,54 @@ export function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+// A linked table may be the only loaded host. Replay its filters and order with
+// full values, starting at page one because a projected cursor has a different shape.
+async function exportRows(host?: DatabaseHostSession): Promise<DatabaseRow[] | null> {
+  const request = host?.projectedQuery
+  if (!host || !request) return host?.rows ?? []
+  const rows: DatabaseRow[] = []
+  const noticeId = "database-export:" + host.databaseId
+  let cursor: string | undefined
+  try {
+    while (rows.length < host.rows.length) {
+      const page = await queryDatabase({
+        ...request,
+        propertyIds: undefined,
+        page: { limit: request.page.limit, cursor },
+      })
+      if (
+        page.projection.epoch !== host.projection?.epoch ||
+        page.projection.seq !== host.projection.seq ||
+        useDatabaseStore.getState().vaultGeneration !== request.expectedGeneration
+      ) {
+        throw new Error("Database changed during export")
+      }
+      for (const row of page.rows) {
+        const expected = host.rows[rows.length]
+        if (row.noteId !== expected?.noteId || row.rowRevision !== expected.rowRevision) {
+          throw new Error("Database row changed during export")
+        }
+        rows.push(row)
+      }
+      if (!page.nextCursor || !page.rows.length) break
+      cursor = page.nextCursor
+    }
+    if (rows.length !== host.rows.length) throw new Error("Incomplete database export")
+    useAppNoticesStore.getState().dismiss(noticeId)
+    return rows
+  } catch (error) {
+    reportOperationError(error)
+    useAppNoticesStore.getState().post({
+      id: noticeId,
+      level: "danger",
+      titleKey: "docEditor.export",
+      lineKey: "databaseErrors.general",
+      params: { code: "queryFailed" },
+    })
+    return null
+  }
+}
+
 export async function exportDatabaseCsv(
   databaseId?: string | null,
   defaultTitle = "database",
@@ -25,7 +75,8 @@ export async function exportDatabaseCsv(
     (h) => h.databaseId === targetId && h.rows.length > 0,
   )
   const properties = db?.properties ?? []
-  const rows = host?.rows ?? []
+  const rows = await exportRows(host)
+  if (!rows) return
 
   const headerRow = ["Title", ...properties.map((p) => p.name)]
   const dataRows = rows.map((r) => [
@@ -52,7 +103,8 @@ export async function exportDatabaseSqlite(
     (h) => h.databaseId === targetId && h.rows.length > 0,
   )
   const properties = db?.properties ?? []
-  const rows = host?.rows ?? []
+  const rows = await exportRows(host)
+  if (!rows) return
 
   const tableName =
     (db?.title || defaultTitle).toLowerCase().replace(/[^a-z0-9_]/g, "_") || "database_table"

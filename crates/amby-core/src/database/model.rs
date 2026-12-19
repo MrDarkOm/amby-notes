@@ -238,6 +238,12 @@ pub struct DatabaseQueryRequest {
     /// is active; rows not listed follow in the ordinary order.
     #[serde(default)]
     pub manual_order: Option<Vec<String>>,
+    /// Property IDs to include in each returned row's `valuesJson`. Omitted (`None`)
+    /// returns all properties; empty (`Some([])`) returns row metadata only; a subset
+    /// restricts `valuesJson` (including reciprocal relations) to those property IDs.
+    #[serde(default)]
+    #[specta(optional)]
+    pub property_ids: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq, specta::Type)]

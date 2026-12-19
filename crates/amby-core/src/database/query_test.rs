@@ -48,6 +48,7 @@ fn request(filter: Option<DatabaseFilterNode>, page: DatabasePageRequest) -> Dat
         page,
         context_page_id: None,
         manual_order: None,
+        property_ids: None,
         search: None,
         sorts: None,
         filter: None,
@@ -1610,4 +1611,414 @@ fn two_way_relation_properties_share_one_edge_statement_per_page() {
         row_relation_targets(&result, PROJECT_B_ID, REVIEWS_PROP_ID),
         ids(&[TASK_1_ID])
     );
+}
+
+#[test]
+fn property_ids_absent_empty_and_subset_project_values_and_preserve_revision() {
+    let conn = connection();
+    property(
+        &conn,
+        "text",
+        &[
+            Some(serde_json::json!({"value": "Alpha text"})),
+            Some(serde_json::json!({"value": "Beta text"})),
+            Some(serde_json::json!({"value": "Gamma text"})),
+        ],
+    );
+    property(
+        &conn,
+        "number",
+        &[
+            Some(serde_json::json!({"decimal": "10"})),
+            Some(serde_json::json!({"decimal": "20"})),
+            Some(serde_json::json!({"decimal": "30"})),
+        ],
+    );
+    property(
+        &conn,
+        "checkbox",
+        &[
+            Some(serde_json::json!({"checked": true})),
+            Some(serde_json::json!({"checked": false})),
+            Some(serde_json::json!({"checked": true})),
+        ],
+    );
+    for (id, rev) in [
+        ("01J00000000000000000000001", "rev-1"),
+        ("01J00000000000000000000002", "rev-2"),
+        ("01J00000000000000000000003", "rev-3"),
+    ] {
+        conn.execute(
+            "INSERT INTO db_record_revisions (database_id, note_id, revision) VALUES ('01J00000000000000000000000', ?1, ?2)",
+            params![id, rev],
+        )
+        .unwrap();
+    }
+
+    // Serde round-trip: absent -> None, [] -> Some([]), ["text"] -> Some(["text"]).
+    let base_json = serde_json::json!({
+        "expectedGeneration": 1,
+        "databaseId": "01J00000000000000000000000",
+        "search": null,
+        "sorts": null,
+        "filter": null,
+        "source": { "kind": "inline", "spec": { "filter": null, "sorts": [] } },
+        "page": { "limit": 20, "cursor": null }
+    });
+    let parsed_absent: DatabaseQueryRequest = serde_json::from_value(base_json.clone()).unwrap();
+    assert_eq!(parsed_absent.property_ids, None);
+    let mut empty_json = base_json.clone();
+    empty_json["propertyIds"] = serde_json::json!([]);
+    let parsed_empty: DatabaseQueryRequest = serde_json::from_value(empty_json).unwrap();
+    assert_eq!(parsed_empty.property_ids, Some(Vec::new()));
+    let mut subset_json = base_json;
+    subset_json["propertyIds"] = serde_json::json!(["text"]);
+    let parsed_subset: DatabaseQueryRequest = serde_json::from_value(subset_json).unwrap();
+    assert_eq!(parsed_subset.property_ids, Some(vec!["text".to_owned()]));
+
+    // Absent (None): full values and full row revision.
+    let mut req = request(
+        None,
+        DatabasePageRequest {
+            limit: 20,
+            cursor: None,
+        },
+    );
+    let full = query_database(&conn, &req).unwrap();
+    assert_eq!(full.total_count, 3);
+    assert_eq!(full.rows[0].row_revision, "rev-1");
+    let full_vals: JsonValue = serde_json::from_str(&full.rows[0].values_json).unwrap();
+    assert_eq!(full_vals.as_object().unwrap().len(), 3);
+
+    // Empty (Some([])): metadata only, valuesJson is "{}", row revision preserved.
+    req.property_ids = Some(Vec::new());
+    let metadata_only = query_database(&conn, &req).unwrap();
+    assert_eq!(metadata_only.total_count, 3);
+    assert_eq!(metadata_only.rows.len(), 3);
+    for (row, expected_rev) in metadata_only.rows.iter().zip(["rev-1", "rev-2", "rev-3"]) {
+        assert_eq!(row.values_json, "{}");
+        assert_eq!(row.row_revision, expected_rev);
+        assert!(!row.title.is_empty());
+    }
+
+    // Subset (with duplicate): only requested property returned, row revision preserved.
+    req.property_ids = Some(vec!["text".to_owned(), "text".to_owned()]);
+    let subset = query_database(&conn, &req).unwrap();
+    assert_eq!(subset.total_count, 3);
+    assert_eq!(subset.rows[0].row_revision, "rev-1");
+    let subset_vals: JsonValue = serde_json::from_str(&subset.rows[0].values_json).unwrap();
+    let obj = subset_vals.as_object().unwrap();
+    assert_eq!(obj.len(), 1);
+    assert_eq!(obj["text"]["value"], "Alpha text");
+    assert!(!obj.contains_key("number"));
+    assert!(!obj.contains_key("checkbox"));
+}
+
+#[test]
+fn property_ids_restricts_reciprocal_relation_values() {
+    let conn = two_way_relation_connection();
+    const REVIEWS_PROP_ID: &str = "01J00000000000000000000060";
+    const TASK_REVIEW_PROP_ID: &str = "01J00000000000000000000070";
+    const NOTES_PROP_ID: &str = "01J00000000000000000000080";
+    for (db_id, prop_id, name, config) in [
+        (
+            PROJECTS_DB_ID,
+            REVIEWS_PROP_ID,
+            "Reviews",
+            serde_json::json!({"targetDatabaseId": TASKS_DB_ID, "maxItems": null, "inversePropertyId": TASK_REVIEW_PROP_ID}),
+        ),
+        (
+            TASKS_DB_ID,
+            TASK_REVIEW_PROP_ID,
+            "Reviewed",
+            serde_json::json!({"targetDatabaseId": PROJECTS_DB_ID, "maxItems": 1, "inversePropertyId": REVIEWS_PROP_ID}),
+        ),
+    ] {
+        conn.execute(
+            "INSERT INTO db_properties (database_id, property_id, position, name, property_type, page_visibility, config_json) VALUES (?1, ?2, 1, ?3, 'relation', 'alwaysShow', ?4)",
+            params![db_id, prop_id, name, config.to_string()],
+        )
+        .unwrap();
+    }
+    conn.execute(
+        "INSERT INTO db_properties (database_id, property_id, position, name, property_type, page_visibility, config_json) VALUES (?1, ?2, 2, 'Notes', 'text', 'alwaysShow', '{}')",
+        params![PROJECTS_DB_ID, NOTES_PROP_ID],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO db_values (database_id, note_id, property_id, value_type, canonical_json, text_value, text_sort_key, source_revision) VALUES (?1, ?2, ?3, 'text', '{\"value\":\"Launch\"}', 'Launch', X'6c61756e6368', 'rev')",
+        params![PROJECTS_DB_ID, PROJECT_A_ID, NOTES_PROP_ID],
+    )
+    .unwrap();
+    for (property_id, source, target, position) in [
+        (TASK_PROJECT_PROP_ID, TASK_1_ID, PROJECT_A_ID, 0_i64),
+        (TASK_REVIEW_PROP_ID, TASK_2_ID, PROJECT_A_ID, 0_i64),
+    ] {
+        conn.execute(
+            "INSERT INTO db_relation_edges (source_database_id, source_note_id, property_id, target_note_id, position, target_state) VALUES (?1, ?2, ?3, ?4, ?5, 'resolved')",
+            params![TASKS_DB_ID, source, property_id, target, position],
+        )
+        .unwrap();
+    }
+
+    // Empty property_ids skips reciprocal queries entirely.
+    let mut req = db_request(PROJECTS_DB_ID, None);
+    req.property_ids = Some(Vec::new());
+    let before = counts().1;
+    let empty = query_database(&conn, &req).unwrap();
+    assert_eq!(
+        counts().1,
+        before,
+        "empty property_ids skips reciprocal edges"
+    );
+    assert_eq!(
+        row_relation_targets(&empty, PROJECT_A_ID, PROJECT_TASKS_PROP_ID),
+        None
+    );
+    assert_eq!(
+        row_relation_targets(&empty, PROJECT_A_ID, REVIEWS_PROP_ID),
+        None
+    );
+
+    // Non-relation subset skips reciprocal queries and returns only the text property.
+    req.property_ids = Some(vec![NOTES_PROP_ID.to_owned()]);
+    let before = counts().1;
+    let text_only = query_database(&conn, &req).unwrap();
+    assert_eq!(
+        counts().1,
+        before,
+        "non-relation subset skips reciprocal edges"
+    );
+    assert_eq!(
+        row_relation_targets(&text_only, PROJECT_A_ID, PROJECT_TASKS_PROP_ID),
+        None
+    );
+    assert_eq!(
+        row_relation_targets(&text_only, PROJECT_A_ID, REVIEWS_PROP_ID),
+        None
+    );
+    let row_a = text_only
+        .rows
+        .iter()
+        .find(|r| r.note_id == PROJECT_A_ID)
+        .unwrap();
+    let vals: JsonValue = serde_json::from_str(&row_a.values_json).unwrap();
+    assert_eq!(vals[NOTES_PROP_ID]["value"], "Launch");
+
+    // Requesting only one reciprocal relation omits the other reciprocal relation and text.
+    req.property_ids = Some(vec![PROJECT_TASKS_PROP_ID.to_owned()]);
+    let before = counts().1;
+    let one_rel = query_database(&conn, &req).unwrap();
+    assert_eq!(counts().1, before + 1);
+    assert_eq!(
+        row_relation_targets(&one_rel, PROJECT_A_ID, PROJECT_TASKS_PROP_ID),
+        Some(vec![TASK_1_ID.to_owned()])
+    );
+    assert_eq!(
+        row_relation_targets(&one_rel, PROJECT_A_ID, REVIEWS_PROP_ID),
+        None
+    );
+    let row_a = one_rel
+        .rows
+        .iter()
+        .find(|r| r.note_id == PROJECT_A_ID)
+        .unwrap();
+    let vals: JsonValue = serde_json::from_str(&row_a.values_json).unwrap();
+    assert!(vals.get(NOTES_PROP_ID).is_none());
+}
+
+#[test]
+fn property_ids_preserves_filter_and_sort_on_hidden_field() {
+    let conn = connection();
+    property(
+        &conn,
+        "text",
+        &[
+            Some(serde_json::json!({"value": "Alpha"})),
+            Some(serde_json::json!({"value": "Beta"})),
+            Some(serde_json::json!({"value": "Gamma"})),
+        ],
+    );
+    property(
+        &conn,
+        "number",
+        &[
+            Some(serde_json::json!({"decimal": "5"})),
+            Some(serde_json::json!({"decimal": "15"})),
+            Some(serde_json::json!({"decimal": "25"})),
+        ],
+    );
+
+    let mut req = request(
+        Some(DatabaseFilterNode::Condition {
+            field: DatabaseFieldRef::Property {
+                property_id: "number".to_owned(),
+            },
+            operator: "gt".to_owned(),
+            value: Some("\"10\"".to_owned()),
+        }),
+        DatabasePageRequest {
+            limit: 20,
+            cursor: None,
+        },
+    );
+    req.sorts = Some(vec![DatabaseSortSpec {
+        field: DatabaseFieldRef::Property {
+            property_id: "number".to_owned(),
+        },
+        direction: "desc".to_owned(),
+        nulls: "last".to_owned(),
+    }]);
+    req.property_ids = Some(vec!["text".to_owned()]);
+
+    let result = query_database(&conn, &req).unwrap();
+    assert_eq!(result.total_count, 2);
+    let ids = result
+        .rows
+        .iter()
+        .map(|row| row.note_id.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        ids,
+        vec!["01J00000000000000000000003", "01J00000000000000000000002",]
+    );
+    for row in &result.rows {
+        let vals: JsonValue = serde_json::from_str(&row.values_json).unwrap();
+        let obj = vals.as_object().unwrap();
+        assert!(obj.contains_key("text"));
+        assert!(
+            !obj.contains_key("number"),
+            "hidden sort/filter field must not be projected"
+        );
+    }
+
+    // Metadata-only projection also preserves hidden filter and sort.
+    req.property_ids = Some(Vec::new());
+    let meta = query_database(&conn, &req).unwrap();
+    assert_eq!(meta.total_count, 2);
+    assert_eq!(
+        meta.rows
+            .iter()
+            .map(|r| r.note_id.as_str())
+            .collect::<Vec<_>>(),
+        ids
+    );
+    assert!(meta.rows.iter().all(|r| r.values_json == "{}"));
+}
+
+#[test]
+fn property_ids_is_part_of_query_hash_and_cursor_shape() {
+    let conn = connection();
+    property(
+        &conn,
+        "text",
+        &[
+            Some(serde_json::json!({"value": "Alpha"})),
+            Some(serde_json::json!({"value": "Beta"})),
+            Some(serde_json::json!({"value": "Gamma"})),
+        ],
+    );
+    property(
+        &conn,
+        "number",
+        &[
+            Some(serde_json::json!({"decimal": "1"})),
+            Some(serde_json::json!({"decimal": "2"})),
+            Some(serde_json::json!({"decimal": "3"})),
+        ],
+    );
+
+    let mut req = request(
+        None,
+        DatabasePageRequest {
+            limit: 1,
+            cursor: None,
+        },
+    );
+    let DatabaseQuerySource::Inline { spec } = req.source.clone() else {
+        unreachable!()
+    };
+
+    let hash_none = query_hash(&req, &spec).unwrap();
+    req.property_ids = Some(Vec::new());
+    let hash_empty = query_hash(&req, &spec).unwrap();
+    req.property_ids = Some(vec!["text".to_owned()]);
+    let hash_text = query_hash(&req, &spec).unwrap();
+    req.property_ids = Some(vec!["text".to_owned(), "number".to_owned()]);
+    let hash_both = query_hash(&req, &spec).unwrap();
+    req.property_ids = Some(vec![
+        "number".to_owned(),
+        "text".to_owned(),
+        "text".to_owned(),
+    ]);
+    let hash_both_reordered = query_hash(&req, &spec).unwrap();
+
+    assert_ne!(hash_none, hash_empty);
+    assert_ne!(hash_none, hash_text);
+    assert_ne!(hash_empty, hash_text);
+    assert_ne!(hash_text, hash_both);
+    assert_eq!(hash_both, hash_both_reordered);
+
+    // Cursor from a subset page continues with the same shape and rejects a different shape.
+    req.property_ids = Some(vec!["text".to_owned()]);
+    let first = query_database(&conn, &req).unwrap();
+    let cursor = first.next_cursor.clone().unwrap();
+
+    req.page.cursor = Some(cursor.clone());
+    let second = query_database(&conn, &req).unwrap();
+    assert_eq!(second.rows.len(), 1);
+    let vals: JsonValue = serde_json::from_str(&second.rows[0].values_json).unwrap();
+    assert!(vals.get("text").is_some());
+    assert!(vals.get("number").is_none());
+
+    for different in [
+        None,
+        Some(Vec::new()),
+        Some(vec!["text".to_owned(), "number".to_owned()]),
+    ] {
+        req.property_ids = different;
+        req.page.cursor = Some(cursor.clone());
+        assert_eq!(query_database(&conn, &req).unwrap_err().code, "staleCursor");
+    }
+}
+
+#[test]
+fn property_ids_handles_more_than_sqlite_variable_limit() {
+    let conn = connection();
+    property(
+        &conn,
+        "text",
+        &[
+            Some(serde_json::json!({"value": "Alpha"})),
+            Some(serde_json::json!({"value": "Beta"})),
+            Some(serde_json::json!({"value": "Gamma"})),
+        ],
+    );
+    property(
+        &conn,
+        "number",
+        &[
+            Some(serde_json::json!({"decimal": "1"})),
+            Some(serde_json::json!({"decimal": "2"})),
+            Some(serde_json::json!({"decimal": "3"})),
+        ],
+    );
+    let mut ids = (0..33_000)
+        .map(|index| format!("prop_{index:04}"))
+        .collect::<Vec<_>>();
+    ids.push("text".to_owned());
+
+    let mut req = request(
+        None,
+        DatabasePageRequest {
+            limit: 20,
+            cursor: None,
+        },
+    );
+    req.property_ids = Some(ids);
+    let result = query_database(&conn, &req).unwrap();
+    assert_eq!(result.total_count, 3);
+    let vals: JsonValue = serde_json::from_str(&result.rows[0].values_json).unwrap();
+    assert_eq!(vals["text"]["value"], "Alpha");
+    assert!(vals.get("number").is_none());
 }

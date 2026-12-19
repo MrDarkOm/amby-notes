@@ -98,11 +98,11 @@ the related database, compatible aggregation, not itself). Legacy `avg`/`countUn
 read as `average`/`unique`. `contextPageId` on a query or aggregate replaces `@currentPage`
 filter operands and is part of the cursor identity.
 
-A query request may carry `manualOrder` (note IDs placed by hand). With no sort active it adds a
-leading rank sort (`json_each` of the list; unlisted rows rank last, then the ordinary sort), and
-the list is part of the cursor hash. `duplicate_database_row` in `rows.rs` copies a row next to
-the original with a new `amby-id`/`amby-title` and everything else verbatim; never copy a row
-file through the generic note path, which would repeat the ID.
+`propertyIds` selects returned values including inverse relations (omitted = all, [] = none).
+Filters and sorts still see all fields. The cursor includes the selection and `manualOrder`.
+Without sorts, `json_each` ranks manually placed IDs first, then unlisted rows in ordinary order.
+Use `rows.rs` → `duplicate_database_row` to copy a row beside its source with fresh `amby-id`/`amby-title`
+and all other bytes intact. Generic copying repeats IDs.
 
 `filter_operators.rs` is the only list of filter operators per field kind. Query
 compilation and `validate_view` both go through it (legacy spellings `is`, `gt`, ... map to
@@ -152,5 +152,4 @@ Tests: `format_test.rs`, `discovery_test.rs`, `mutations/tests/`,
 `projection/tests.rs`, `query_test.rs`, `formula_test.rs`,
 `relation_recovery_test.rs`, `relation_schema_recovery_test.rs`,
 `value_batch_recovery_test.rs`, `relation_lookup_test.rs`, `filter_operators_test.rs`, `rollup_test.rs`, `rollup_config_test.rs`.
-Use `npm run rust:test -- database::` for focused iteration, then the full gates.
-When modifying IPC types, regenerate bindings; never edit the generated TS file.
+Tests: `npm run rust:test -- database::`. Regenerate IPC bindings with `npm run rust:test`.

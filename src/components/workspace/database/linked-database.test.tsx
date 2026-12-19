@@ -5,6 +5,7 @@ import i18n from "@/lib/i18n"
 import { databaseFailure } from "@/lib/test-utils/errors"
 import * as storage from "@/lib/storage"
 import type { DatabaseRow, DatabaseSummary } from "@/lib/storage"
+import { exportDatabaseCsv, exportDatabaseSqlite } from "../editor/layer-export"
 import { LinkedDatabase } from "./linked-database"
 import { registerDatabaseNavigation } from "./database-navigation"
 import { useDatabaseStore } from "./database-store"
@@ -108,6 +109,46 @@ describe("LinkedDatabase", () => {
     cleanup()
     vi.restoreAllMocks()
     useDatabaseStore.getState().reset(null)
+  })
+
+  it("requests only visible table values and reloads hidden properties for both exports", async () => {
+    const hidden = {
+      ...database().properties[0],
+      propertyId: "internal",
+      name: "Internal",
+      propertyType: "text" as const,
+    }
+    const query = setup([database({ properties: [...database().properties, hidden] })])
+    const save = vi.spyOn(storage, "exportTextFile").mockResolvedValue(null)
+    const config = {
+      fields: [{ field: { kind: "property", propertyId: hidden.propertyId }, visible: false }],
+    }
+    render(
+      <LinkedDatabase
+        block={blockOf(view({ layout: "table", config }))}
+        noteId={PAGE}
+        editable={false}
+      />,
+    )
+    await waitFor(() => expect(query).toHaveBeenCalled())
+    expect(query.mock.calls[0][0].propertyIds).toEqual([RELATION])
+    const full = {
+      ...row("n1", "Design the homepage"),
+      valuesJson: JSON.stringify({ internal: { value: "Hidden text" } }),
+    }
+    const page = await query.mock.results[0].value
+    query.mockResolvedValue({ ...page, rows: [full] })
+    await exportDatabaseCsv(DB)
+    await exportDatabaseSqlite(DB)
+    expect(query.mock.calls.slice(1).map(([req]) => req.propertyIds)).toEqual([
+      undefined,
+      undefined,
+    ])
+    expect(save).toHaveBeenCalledTimes(2)
+    for (const [contents] of save.mock.calls) expect(contents).toContain("Hidden text")
+    query.mockResolvedValue({ ...page, rows: [{ ...full, rowRevision: "newer" }] })
+    await exportDatabaseCsv(DB)
+    expect(save).toHaveBeenCalledTimes(2)
   })
 
   it("shows one localized query failure and clears it after a successful retry", async () => {

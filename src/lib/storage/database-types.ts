@@ -591,6 +591,8 @@ export interface DatabaseQueryRequest {
   page: { limit: number; cursor?: string }
   /** The page this query runs for: replaces `@currentPage` operands in the filter. */
   contextPageId?: string
+  /** Restrict returned row values only. Omit for all properties, pass [] for metadata only. */
+  propertyIds?: string[]
   /** Note IDs in the order the user placed them by hand; used only while no sort is active. */
   manualOrder?: string[]
 }

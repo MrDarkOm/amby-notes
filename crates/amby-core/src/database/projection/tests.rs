@@ -397,6 +397,7 @@ fn database_fixture_benchmark_reports_rebuild_and_query_timings() {
         database_id: database_id.clone(),
         context_page_id: None,
         manual_order: None,
+        property_ids: None,
         search: None,
         sorts: Some(vec![DatabaseSortSpec {
             field: DatabaseFieldRef::System {
@@ -438,13 +439,26 @@ fn database_fixture_benchmark_reports_rebuild_and_query_timings() {
         keys.truncate(6);
         keys
     };
-    let mut limited = result.clone();
-    for row in &mut limited.rows {
+    let projected_request = DatabaseQueryRequest {
+        property_ids: Some(visible_properties.clone()),
+        ..request.clone()
+    };
+    let projected_start = std::time::Instant::now();
+    let limited = query_database(&connection, &projected_request).unwrap();
+    let projected_ms = projected_start.elapsed().as_secs_f64() * 1000.0;
+    assert_eq!(limited.total_count, result.total_count);
+    assert_eq!(limited.rows.len(), result.rows.len());
+    for (row, selected) in result.rows.iter().zip(&limited.rows) {
         let mut values =
             serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&row.values_json)
                 .unwrap();
         values.retain(|key, _| visible_properties.contains(key));
-        row.values_json = serde_json::to_string(&values).unwrap();
+        assert_eq!(row.note_id, selected.note_id);
+        assert_eq!(row.row_revision, selected.row_revision);
+        assert_eq!(
+            serde_json::to_string(&values).unwrap(),
+            selected.values_json
+        );
     }
     let limited_page_bytes = serde_json::to_vec(&limited).unwrap().len();
     let value_count: usize = result
@@ -526,6 +540,7 @@ fn database_fixture_benchmark_reports_rebuild_and_query_timings() {
             "valuesPerRow": value_count / result.rows.len().max(1),
             "pageBytes": page_bytes,
             "pageBytesSixProperties": limited_page_bytes,
+            "firstPageSixPropertiesMs": projected_ms,
             "loadValuesApproxMs": load_values_ms,
             "loadValuesRows": loaded,
             "threeSearchesMs": search_ms,

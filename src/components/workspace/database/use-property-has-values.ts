@@ -27,6 +27,7 @@ export function usePropertyHasValues(
         field: { kind: "property", propertyId },
         operator: "isNotEmpty",
       },
+      propertyIds: [],
       page: { limit: 1 },
     }).then(
       (result) => {

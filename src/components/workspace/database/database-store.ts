@@ -3,6 +3,7 @@ import type {
   DatabaseDiagnostic,
   DatabaseModuleState,
   DatabaseRow,
+  DatabaseQueryRequest,
   DatabaseSummary,
   ProjectionVersion,
 } from "@/lib/storage"
@@ -18,6 +19,8 @@ export interface DatabaseHostSession {
   status: "idle" | "loading" | "ready" | "error"
   /** Invalidation generation represented by the rows in this session. */
   loadedInvalidationSeq: number
+  /** Replay this query without a projection before exporting the loaded rows. */
+  projectedQuery?: DatabaseQueryRequest
   rows: DatabaseRow[]
   projection: ProjectionVersion | null
   diagnostics: DatabaseDiagnostic[]
