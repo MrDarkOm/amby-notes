@@ -92,7 +92,7 @@ by file; a finished old operation must not clear newer dirty state.
 | reciprocal-schema journal (v1 create, v2 configure/convert) | `database/relation_schema_recovery.rs`                     |
 | batch recovery                                              | `database/mutations/` (`recover_pending_batches`)          |
 | ID-migration journals with path checks                      | `vault/migration.rs`                                       |
-| module publish journal                                      | `package_manager.rs` (`pending-publish.json`)              |
+| module publish journal                                      | `package_manager/publication.rs` (`pending-publish.json`)  |
 | note CAS + `IndexState` outcome                             | `commands/notes.rs` (`write_note`), `model.rs`             |
 
 ## 7. Gaps this design must close

@@ -137,7 +137,7 @@ released build contains a package signed by the old key.
 Done in code (2026-11-17):
 
 - New key id `amby-official-2026-11`, created by the owner on 2026-11-17; its public half is
-  `OFFICIAL_ED25519_PUBLIC_KEY_HEX` in `src-tauri/src/package_manager.rs` and `validator.ts`, and
+  `OFFICIAL_ED25519_PUBLIC_KEY_HEX` in `src-tauri/src/package_manager/verification.rs` and `validator.ts`, and
   the private half exists only in the owner's macOS Keychain. Both verifiers reject an all-zero
   key explicitly. `amby-official-2026` is not accepted.
 - No private key in the repository. Tests sign with an ephemeral key generated at test

@@ -28,17 +28,17 @@ The word "undo" denotes the required future guarantee, not an assessment of the 
 
 ## 2. Current integration points
 
-| Basis            | Verified interface/path                                                                                                                | Limitation for the agent                                                            |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Storage boundary | [StoragePort](../src/lib/storage/port.ts), [DesktopAdapter](../src/lib/storage/desktop-adapter.ts)                                     | Do not hand the raw port to the model; scope and actor are needed in Rust           |
-| Notes            | [commands/notes.rs](../src-tauri/src/commands/notes.rs), `readNote`, `writeNote`                                                       | Revision/generation exist; add a grant, a durable operation ID and an editor bridge |
-| Structure        | [commands/mutations.rs](../src-tauri/src/commands/mutations.rs), bundle operations                                                     | Compute the whole effect closure and shared undo                                    |
-| Databases        | [DatabasePort](../src/lib/storage/database-port.ts), [commands/database.rs](../src-tauri/src/commands/database.rs)                     | The existing API does not prove scoped query/aggregate and agent recovery           |
-| History          | [commands/history.rs](../src-tauri/src/commands/history.rs)                                                                            | Journal pins and scoped access to old snapshots are needed                          |
-| Boards           | [canvas-format.ts](../src/lib/canvas-format.ts), [sketch-format.ts](../src/lib/sketch-format.ts)                                       | A codec is not a headless command API; respect the source envelope                  |
-| Settings         | [app-config.ts](../src/components/workspace/app-config.ts), [settings repository](../src/lib/storage/settings-repository.ts)           | Raw JSON writes and frontend queues do not replace backend key-level policy/CAS     |
-| Themes           | [themes.ts](../src/lib/themes.ts), [theme preferences](../src/themes/preferences.ts)                                                   | Only validated data and supported values                                            |
-| Modules          | [SDK](../src/lib/modules/host/sdk.ts), [types](../src/lib/modules/types.ts), [package_manager.rs](../src-tauri/src/package_manager.rs) | Check runtime isolation and installer/registry alignment                            |
+| Basis            | Verified interface/path                                                                                                                  | Limitation for the agent                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Storage boundary | [StoragePort](../src/lib/storage/port.ts), [DesktopAdapter](../src/lib/storage/desktop-adapter.ts)                                       | Do not hand the raw port to the model; scope and actor are needed in Rust           |
+| Notes            | [commands/notes.rs](../src-tauri/src/commands/notes.rs), `readNote`, `writeNote`                                                         | Revision/generation exist; add a grant, a durable operation ID and an editor bridge |
+| Structure        | [commands/mutations.rs](../src-tauri/src/commands/mutations.rs), bundle operations                                                       | Compute the whole effect closure and shared undo                                    |
+| Databases        | [DatabasePort](../src/lib/storage/database-port.ts), [commands/database.rs](../src-tauri/src/commands/database.rs)                       | The existing API does not prove scoped query/aggregate and agent recovery           |
+| History          | [commands/history.rs](../src-tauri/src/commands/history.rs)                                                                              | Journal pins and scoped access to old snapshots are needed                          |
+| Boards           | [canvas-format.ts](../src/lib/canvas-format.ts), [sketch-format.ts](../src/lib/sketch-format.ts)                                         | A codec is not a headless command API; respect the source envelope                  |
+| Settings         | [app-config.ts](../src/components/workspace/app-config.ts), [settings repository](../src/lib/storage/settings-repository.ts)             | Raw JSON writes and frontend queues do not replace backend key-level policy/CAS     |
+| Themes           | [themes.ts](../src/lib/themes.ts), [theme preferences](../src/themes/preferences.ts)                                                     | Only validated data and supported values                                            |
+| Modules          | [SDK](../src/lib/modules/host/sdk.ts), [types](../src/lib/modules/types.ts), [package_manager/](../src-tauri/src/package_manager/mod.rs) | Check runtime isolation and installer/registry alignment                            |
 
 The desktop panel's baseline for the shared MCP write tools is described in
 [the panel tool plan](road/ai-panel-tools.md#5-every-mcp-tool-in-the-panel-owner-decision-2026-12-05):
