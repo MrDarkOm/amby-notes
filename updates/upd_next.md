@@ -16,6 +16,8 @@
 - **Search:** Quick Open, note links and tags keep only the best matches while typing. The file tree checks whether a name needs a tooltip when you hover over it.
 - **Live Preview:** opening a large note can reuse the parsed document from its compatibility check. Each editor receives its own copy, and changing the text invalidates the match.
 - **Large vaults:** reopening an unchanged vault skips redundant index writes and file checks. For 100,000 generated notes, the median index refresh fell from 737 to 391 ms and tree construction from 660 to 343 ms.
+- **Databases:** scrolling to the next page of a database view reuses the row count from the first page instead of counting every matching row again, and two-way relations load with one query per page instead of one per relation property.
+- **Word count:** the bottom bar counts words in a single pass over the note and skips the work while the bar is hidden. A 6.7 MB note took 16 ms instead of 58 ms.
 - **History:** automatic cleanup after a batch of link updates now publishes all removals together. With 100 notes at their version limit, saving versions and pruning old ones took two history manifest writes instead of 101.
 - **Properties:** the "old version of Amby" card in a note's notices goes away by itself after the automatic check and can be dismissed with "Got it"; notes that need a choice stay visible. Failed checks are now logged.
 - **Block menu:** only one submenu is open at a time; opening "Turn into", "Align", "Caption and alt text" or the callout emoji closes the one that was open.
