@@ -1141,6 +1141,8 @@ export const es = {
     },
     comingSoon: "Próximamente",
     close: "Cerrar",
+    done: "Listo",
+    reset: "Restablecer",
     save: "Guardar",
     create: "Crear",
     cancel: "Cancelar",

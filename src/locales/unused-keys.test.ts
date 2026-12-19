@@ -36,6 +36,20 @@ const isDictionary = (path: string) =>
   SUPPORTED_LANGUAGES.some(({ code }) => path.endsWith(`/locales/${code}.ts`))
 
 describe("localization resources", () => {
+  it("resolve literal translation keys used by the phone shell", () => {
+    const keys = new Set(
+      leafKeys(localeResources.ru.translation).map((key) => key.replace(pluralSuffix, "")),
+    )
+    const missing: string[] = []
+    for (const path of sourceFiles(`${sourceRoot}components/workspace/mobile/`)) {
+      if (path.includes(".test.")) continue
+      for (const [, key] of readFileSync(path, "utf8").matchAll(/\bt\("([\w.]+)"/gu)) {
+        if (!keys.has(key)) missing.push(`${path}: ${key}`)
+      }
+    }
+    expect(missing).toEqual([])
+  })
+
   it("have no key that nothing in the code uses", () => {
     const keys = leafKeys(localeResources.ru.translation)
     const roots = new Set(Object.keys(localeResources.ru.translation))

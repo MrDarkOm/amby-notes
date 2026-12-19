@@ -1151,6 +1151,8 @@ export const de = {
     },
     comingSoon: "Demnächst verfügbar",
     close: "Schließen",
+    done: "Fertig",
+    reset: "Zurücksetzen",
     save: "Speichern",
     create: "Erstellen",
     cancel: "Abbrechen",

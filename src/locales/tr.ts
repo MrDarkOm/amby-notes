@@ -1113,6 +1113,8 @@ export const tr = {
     },
     comingSoon: "Yakında",
     close: "Kapat",
+    done: "Bitti",
+    reset: "Sıfırla",
     save: "Kaydet",
     create: "Oluştur",
     cancel: "İptal",

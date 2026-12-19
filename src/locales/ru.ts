@@ -1119,6 +1119,8 @@ export const ru = {
     },
     comingSoon: "Скоро",
     close: "Закрыть",
+    done: "Готово",
+    reset: "Сбросить",
     save: "Сохранить",
     create: "Создать",
     cancel: "Отмена",

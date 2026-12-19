@@ -1137,6 +1137,8 @@ export const it = {
     },
     comingSoon: "In arrivo",
     close: "Chiudi",
+    done: "Fine",
+    reset: "Reimposta",
     save: "Salva",
     create: "Crea",
     cancel: "Annulla",

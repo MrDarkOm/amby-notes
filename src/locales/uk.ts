@@ -1123,6 +1123,8 @@ export const uk = {
     },
     comingSoon: "Незабаром",
     close: "Закрити",
+    done: "Готово",
+    reset: "Скинути",
     save: "Зберегти",
     create: "Створити",
     cancel: "Скасувати",

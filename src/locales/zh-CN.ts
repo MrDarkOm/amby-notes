@@ -1059,6 +1059,8 @@ export const zhCN = {
     },
     comingSoon: "即将推出",
     close: "关闭",
+    done: "完成",
+    reset: "重置",
     save: "保存",
     create: "创建",
     cancel: "取消",

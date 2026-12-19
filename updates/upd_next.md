@@ -126,3 +126,4 @@
 - **Android Back:** Separately built Android frontends now register the Back listener. Back dismisses open screens and panels and follows note history before sending Amby to the background.
 - **Mobile controls:** Menu tiles, vaults, settings and tab controls share keyboard focus and disabled styles. The tab overview replaces the unused tab sheet.
 - **Android builds:** The CI workflow locates the SDK manager on hosted runners and requests the same Android 37.0 platform package as local builds.
+- **Mobile translations:** The tab overview, keyboard toolbar reset and empty settings search now show translated labels in all 13 languages.

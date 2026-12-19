@@ -1132,6 +1132,8 @@ export const ptBR = {
     },
     comingSoon: "Em breve",
     close: "Fechar",
+    done: "Concluir",
+    reset: "Redefinir",
     save: "Salvar",
     create: "Criar",
     cancel: "Cancelar",

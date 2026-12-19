@@ -1150,6 +1150,8 @@ export const fr = {
     },
     comingSoon: "Bientôt disponible",
     close: "Fermer",
+    done: "Terminé",
+    reset: "Réinitialiser",
     save: "Enregistrer",
     create: "Créer",
     cancel: "Annuler",

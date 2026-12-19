@@ -1120,6 +1120,8 @@ export const ja = {
     },
     comingSoon: "近日公開",
     close: "閉じる",
+    done: "完了",
+    reset: "リセット",
     save: "保存",
     create: "作成",
     cancel: "キャンセル",

@@ -1110,6 +1110,8 @@ export const en = {
     },
     comingSoon: "Coming soon",
     close: "Close",
+    done: "Done",
+    reset: "Reset",
     save: "Save",
     create: "Create",
     cancel: "Cancel",

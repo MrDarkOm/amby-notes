@@ -497,7 +497,7 @@ export function MobileSettingsScreen({
             ) : !syncMatches ? (
               <div className="amby-mobile-search-empty">
                 <Search className="size-6" aria-hidden="true" />
-                <p>{t("search.noResults")}</p>
+                <p>{t("search.notFound")}</p>
               </div>
             ) : null}
           </>

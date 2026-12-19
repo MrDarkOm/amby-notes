@@ -1102,6 +1102,8 @@ export const ko = {
     },
     comingSoon: "곧 제공됩니다",
     close: "닫기",
+    done: "완료",
+    reset: "초기화",
     save: "저장",
     create: "만들기",
     cancel: "취소",

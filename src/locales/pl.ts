@@ -1129,6 +1129,8 @@ export const pl = {
     },
     comingSoon: "Wkrótce",
     close: "Zamknij",
+    done: "Gotowe",
+    reset: "Resetuj",
     save: "Zapisz",
     create: "Utwórz",
     cancel: "Anuluj",
