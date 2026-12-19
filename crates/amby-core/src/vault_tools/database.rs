@@ -607,7 +607,7 @@ pub fn rename_property(
         ..request.clone()
     };
     let result = crate::database::mutations::rename_database_property(root, watcher, &request)
-        .map_err(domain_error)?;
+        .map_err(refusal_error)?;
     Ok(Published::one(
         json!({
             "databaseId":result.database_id, "propertyId":result.property_id,
@@ -836,7 +836,16 @@ pub(super) fn domain_error(message: String) -> &'static str {
         _ if message.contains("operationId was already used") => return "operationIdReused",
         _ => {}
     }
-    match classify(&message) {
+    reason_code(classify(&message))
+}
+
+/// The code of a refusal that carries its own reason: the sentence is not read.
+pub fn refusal_error(refusal: crate::database::failure::Refusal) -> &'static str {
+    reason_code(refusal.reason)
+}
+
+fn reason_code(reason: FailureReason) -> &'static str {
+    match reason {
         FailureReason::RevisionConflict => "revisionConflict",
         FailureReason::Locked => "locked",
         FailureReason::ReadOnly => "readOnly",

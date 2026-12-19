@@ -2441,3 +2441,16 @@ fn a_list_that_reading_would_shorten_is_unreadable_and_is_never_replaced() {
     let (_, error) = board.refused(&["db", "set", "Tasks", "Decimal", "Session", "x"]);
     assert_eq!(error["code"], "unreadableValue", "{error}");
 }
+
+#[test]
+fn renaming_a_field_to_a_taken_name_keeps_its_code() {
+    let board = Board::new();
+    let status = board.vault.ok(&["db", "show", "Tasks"])["properties"][0].clone();
+    let refused = board.vault.tool(
+        WRITE,
+        "rename_database_property",
+        json!({"databaseId":board.tasks,"propertyId":status["id"],"name":"assignee",
+            "expectedRevision":board.revision(&board.tasks)}),
+    );
+    assert_eq!(refused["error"], "mutationConflict", "{refused}");
+}

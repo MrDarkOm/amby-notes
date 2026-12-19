@@ -9,21 +9,25 @@ use crate::frontmatter::{self};
 use crate::self_write::{self, SelfWriteTracker};
 
 use super::*;
+use crate::database::failure::{FailureReason, Refusal};
 
 pub fn delete_database_property(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &DeleteDatabasePropertyRequest,
-) -> Result<DeletedDatabaseProperty, String> {
+) -> Result<DeletedDatabaseProperty, Refusal> {
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
     let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
     if parsed.revision != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     if parsed.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
     let mut manifest = parsed.value.clone();
     let Some(index) = manifest
@@ -31,17 +35,26 @@ pub fn delete_database_property(
         .iter()
         .position(|property| property.id() == Some(request.property_id.as_str()))
     else {
-        return Err("Property was not found".to_owned());
+        return Err(Refusal::new(
+            FailureReason::NotFound,
+            "Property was not found",
+        ));
     };
     manifest.properties.remove(index);
     let report = validate_manifest(&manifest);
     if !report.errors.is_empty() {
-        return Err("Property deletion would make the database manifest invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Property deletion would make the database manifest invalid",
+        ));
     }
     let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
     let current = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     if raw_revision(&current) != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     crate::history::snapshot_before_write(
         vault,
@@ -55,7 +68,7 @@ pub fn delete_database_property(
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error);
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&write);
     Ok(DeletedDatabaseProperty {
@@ -70,16 +83,19 @@ pub fn reorder_database_properties(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &ReorderDatabasePropertiesRequest,
-) -> Result<ReorderedDatabaseProperties, String> {
+) -> Result<ReorderedDatabaseProperties, Refusal> {
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
     let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
     if parsed.revision != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     if parsed.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
     let known_ids = parsed
         .value
@@ -96,7 +112,10 @@ pub fn reorder_database_properties(
         || requested.len() != request.property_ids.len()
         || known_ids.iter().any(|id| !requested.contains(id))
     {
-        return Err("Property order must contain every editable property exactly once".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Property order must contain every editable property exactly once",
+        ));
     }
     if request.property_ids == known_ids {
         return Ok(ReorderedDatabaseProperties {
@@ -118,21 +137,30 @@ pub fn reorder_database_properties(
         if property.id().is_none() {
             continue;
         }
-        let id = ordered
-            .next()
-            .ok_or_else(|| "Property order ended unexpectedly".to_owned())?;
-        *property = by_id
-            .remove(id)
-            .ok_or_else(|| "Property order references a missing property".to_owned())?;
+        let id = ordered.next().ok_or_else(|| {
+            Refusal::new(FailureReason::Failed, "Property order ended unexpectedly")
+        })?;
+        *property = by_id.remove(id).ok_or_else(|| {
+            Refusal::new(
+                FailureReason::Failed,
+                "Property order references a missing property",
+            )
+        })?;
     }
     let report = validate_manifest(&manifest);
     if !report.errors.is_empty() {
-        return Err("Property reorder would make the database manifest invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Property reorder would make the database manifest invalid",
+        ));
     }
     let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
     let current = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     if raw_revision(&current) != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     crate::history::snapshot_before_write(
         vault,
@@ -146,7 +174,7 @@ pub fn reorder_database_properties(
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error);
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&write);
     Ok(ReorderedDatabaseProperties {
@@ -174,7 +202,7 @@ pub(super) fn preflight_renamed_property_values(
     container: &Path,
     before: &PropertyDefinition,
     after: &PropertyDefinition,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let discovery = crate::database::discovery::discover_vault(container)?;
     for note in discovery
         .notes
@@ -189,33 +217,46 @@ pub(super) fn preflight_renamed_property_values(
         if crate::database::format::resolve_property_yaml_value(&mapping, before)
             != crate::database::format::resolve_property_yaml_value(&mapping, after)
         {
-            return Err(format!(
-                "Property rename would change a legacy YAML value in {}",
-                note.relative_path
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                format!(
+                    "Property rename would change a legacy YAML value in {}",
+                    note.relative_path
+                ),
             ));
         }
     }
     Ok(())
 }
 
+fn property_not_renamable() -> Refusal {
+    Refusal::new(FailureReason::InvalidName, "Property cannot be renamed")
+}
+
 pub fn rename_database_property(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &RenameDatabasePropertyRequest,
-) -> Result<RenamedDatabaseProperty, String> {
+) -> Result<RenamedDatabaseProperty, Refusal> {
     let name = request.name.trim();
     if name.is_empty() {
-        return Err("Property name is required".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidName,
+            "Property name is required",
+        ));
     }
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
     let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
     if parsed.revision != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     if parsed.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
 
     let duplicate = parsed.value.properties.iter().any(|property| {
@@ -233,7 +274,10 @@ pub fn rename_database_property(
             .is_some_and(|existing| existing.trim().eq_ignore_ascii_case(name))
     });
     if duplicate {
-        return Err("A property with this name already exists".to_owned());
+        return Err(Refusal::new(
+            FailureReason::NameTaken,
+            "A property with this name already exists",
+        ));
     }
 
     let previous_property = parsed
@@ -241,7 +285,7 @@ pub fn rename_database_property(
         .properties
         .iter()
         .find(|property| property.id() == Some(request.property_id.as_str()))
-        .ok_or_else(|| "Property cannot be renamed".to_owned())?;
+        .ok_or_else(property_not_renamable)?;
     if previous_property.name() != Some(name) {
         for property in &parsed.value.properties {
             if let PropertyDefinition::Formula(fields) = property {
@@ -252,9 +296,12 @@ pub fn rename_database_property(
                             .any(|dependency| Some(dependency.as_str()) == previous_property.name())
                     })
                 {
-                    return Err(format!(
-                        "Property rename would break formula dependencies in {}",
-                        fields.name
+                    return Err(Refusal::new(
+                        FailureReason::Failed,
+                        format!(
+                            "Property rename would break formula dependencies in {}",
+                            fields.name
+                        ),
                     ));
                 }
             }
@@ -266,7 +313,7 @@ pub fn rename_database_property(
         .properties
         .iter_mut()
         .find(|property| property.id() == Some(request.property_id.as_str()))
-        .ok_or_else(|| "Property cannot be renamed".to_owned())?;
+        .ok_or_else(property_not_renamable)?;
     match property {
         PropertyDefinition::Text(fields) => rename_stored_property(fields, name),
         PropertyDefinition::Number(fields) => rename_stored_property(fields, name),
@@ -281,18 +328,21 @@ pub fn rename_database_property(
         PropertyDefinition::Relation(fields) => rename_stored_property(fields, name),
         PropertyDefinition::Formula(fields) => fields.name = name.to_owned(),
         PropertyDefinition::Rollup(fields) => fields.name = name.to_owned(),
-        PropertyDefinition::Opaque(_) => return Err("Property cannot be renamed".to_owned()),
+        PropertyDefinition::Opaque(_) => return Err(property_not_renamable()),
     }
 
     let report = validate_manifest(&manifest);
     if !report.errors.is_empty() {
-        return Err("Property rename would make the database manifest invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Property rename would make the database manifest invalid",
+        ));
     }
     let renamed_property = manifest
         .properties
         .iter()
         .find(|property| property.id() == Some(request.property_id.as_str()))
-        .ok_or_else(|| "Property cannot be renamed".to_owned())?;
+        .ok_or_else(property_not_renamable)?;
     if let Some(binding) = renamed_property.yaml_binding() {
         let collision = manifest.properties.iter().any(|property| {
             property.id() != renamed_property.id()
@@ -307,14 +357,20 @@ pub fn rename_database_property(
                         .is_some_and(|key| key.trim().eq_ignore_ascii_case(binding.key.trim()))))
         });
         if collision {
-            return Err("Property rename would create an ambiguous YAML binding".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Property rename would create an ambiguous YAML binding",
+            ));
         }
         preflight_renamed_property_values(&container, previous_property, renamed_property)?;
     }
     let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
     let current = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     if raw_revision(&current) != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     crate::history::snapshot_before_write(
         vault,
@@ -328,7 +384,7 @@ pub fn rename_database_property(
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error);
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&write);
 

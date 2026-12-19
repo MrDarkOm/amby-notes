@@ -484,7 +484,7 @@ fn explicit_binding_rename_rejects_legacy_display_value_without_writing() {
     .unwrap_err();
 
     assert!(
-        error.contains("legacy YAML value"),
+        error.message.contains("legacy YAML value"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(manifest_path).unwrap(), manifest_before);
@@ -570,7 +570,7 @@ fn legacy_binding_pin_rejects_case_insensitive_yaml_binding_collision() {
     .unwrap_err();
 
     assert!(
-        error.contains("ambiguous YAML binding"),
+        error.message.contains("ambiguous YAML binding"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(manifest_path).unwrap(), manifest_before);
@@ -660,7 +660,7 @@ fn legacy_binding_pin_rejects_collision_with_foreign_property_id() {
     .unwrap_err();
 
     assert!(
-        error.contains("ambiguous YAML binding"),
+        error.message.contains("ambiguous YAML binding"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(manifest_path).unwrap(), manifest_before);
@@ -747,7 +747,7 @@ fn property_rename_rejects_name_based_formula_dependency_without_writing() {
     .unwrap_err();
 
     assert!(
-        error.contains("break formula dependencies"),
+        error.message.contains("break formula dependencies"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(manifest_path).unwrap(), manifest_before);

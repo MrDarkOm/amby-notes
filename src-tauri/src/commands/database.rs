@@ -54,6 +54,11 @@ fn failed(code: &'static str) -> impl Fn(String) -> DatabaseError {
     move |message| DatabaseError::failed(code, message)
 }
 
+/// `.map_err(refused("code"))` for a refusal that carries its own reason.
+fn refused(code: &'static str) -> impl Fn(crate::database::failure::Refusal) -> DatabaseError {
+    move |refusal| DatabaseError::refused(code, refusal)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn database_layout_status(
@@ -514,7 +519,7 @@ pub fn delete_database_property(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databasePropertyDeleteFailed"))?;
+            .map_err(refused("databasePropertyDeleteFailed"))?;
             scope.rebuild_databases_or_warn(&[request.database_id.as_str()], &mut deleted.warnings);
             tracing::info!(
                 event = "delete_database_property",
@@ -546,7 +551,7 @@ pub fn reorder_database_properties(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databasePropertiesReorderFailed"))?;
+            .map_err(refused("databasePropertiesReorderFailed"))?;
             scope.rebuild_databases_or_warn(
                 &[request.database_id.as_str()],
                 &mut reordered.warnings,
@@ -603,7 +608,7 @@ pub fn rename_database_property(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databasePropertyRenameFailed"))?;
+            .map_err(refused("databasePropertyRenameFailed"))?;
             scope.rebuild_databases_or_warn(&[request.database_id.as_str()], &mut renamed.warnings);
             tracing::info!(
                 event = "rename_database_property",

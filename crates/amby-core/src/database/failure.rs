@@ -1,12 +1,19 @@
 //! Why a database operation failed, as a stable machine code.
 //!
-//! The write paths report their refusals as English sentences (`Result<_, String>`). The interface
-//! never shows those sentences (docs/notices.md §10): it shows a text chosen by this code. The
-//! sentence is classified here, once, at the command boundary; a sentence nobody classified is
-//! `Failed`, which the interface words as a general failure with the command's own code beside it.
+//! The interface never shows a failure sentence (docs/notices.md §10): it shows a text chosen by
+//! this code.
 //!
-//! Adding a refusal that a person can act on: give it a variant, a pattern in [`classify`], a text
-//! in the dictionaries under `src/locales/` (`databaseErrors.reason.*`) and a row in `failure_test.rs`.
+//! Preferred: a write path returns a [`Refusal`], which carries its reason next to the sentence, so
+//! rewording the sentence cannot change what the person is told. The property edit family
+//! (`mutations/property_edit.rs`) is converted; other write paths still report `Result<_, String>`
+//! and their sentence is classified by [`classify`] at the command boundary. A sentence nobody
+//! classified is `Failed`, which the interface words as a general failure with the command's own
+//! code beside it.
+//!
+//! Adding a refusal that a person can act on: raise it as `Refusal::new(reason, sentence)`. For a
+//! reason that does not exist yet also give it a variant, a text in the dictionaries under
+//! `src/locales/` (`databaseErrors.reason.*`) and a row in `failure_test.rs`. A path that is not
+//! converted yet needs a pattern in [`classify`] instead.
 
 use serde::Serialize;
 
@@ -56,6 +63,53 @@ pub enum FailureReason {
     Io,
     /// Nothing more specific is known.
     Failed,
+}
+
+/// A refusal with the reason chosen where it is raised. `Display` and `String` give the sentence,
+/// so a caller that only wants text sees exactly what the `String` path produced.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refusal {
+    pub reason: FailureReason,
+    pub message: String,
+}
+
+impl Refusal {
+    pub fn new(reason: FailureReason, message: impl Into<String>) -> Self {
+        Self {
+            reason,
+            message: message.into(),
+        }
+    }
+
+    /// An untyped sentence: the reason is read from its words, as before.
+    pub fn classified(message: impl Into<String>) -> Self {
+        let message = message.into();
+        Self {
+            reason: classify(&message),
+            message,
+        }
+    }
+}
+
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Refusal {}
+
+impl From<Refusal> for String {
+    fn from(refusal: Refusal) -> Self {
+        refusal.message
+    }
+}
+
+/// Lets `?` pass an untyped helper error through; its reason is read from the sentence.
+impl From<String> for Refusal {
+    fn from(message: String) -> Self {
+        Self::classified(message)
+    }
 }
 
 fn has(haystack: &str, needles: &[&str]) -> bool {

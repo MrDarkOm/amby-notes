@@ -352,4 +352,13 @@ impl DatabaseError {
             message,
         }
     }
+
+    /// A failure of the command `code` whose reason was chosen where it was raised.
+    pub fn refused(code: &str, refusal: crate::database::failure::Refusal) -> Self {
+        Self::Failed {
+            code: code.to_owned(),
+            reason: refusal.reason,
+            message: refusal.message,
+        }
+    }
 }
