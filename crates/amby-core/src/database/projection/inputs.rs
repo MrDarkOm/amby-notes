@@ -1,0 +1,188 @@
+use super::*;
+
+pub(super) struct DatabaseInput {
+    pub(super) database: DiscoveredDatabase,
+    pub(super) manifest: ParsedJson<DatabaseManifest>,
+    pub(super) records: Vec<ParsedJson<RecordShard>>,
+}
+
+pub(super) fn read_manifests(
+    discovery: &DiscoveryResult,
+) -> Result<Vec<ParsedJson<DatabaseManifest>>, String> {
+    discovery
+        .databases
+        .iter()
+        .map(|database| {
+            let bytes = fs::read(&database.manifest_path).map_err(|error| error.to_string())?;
+            parse_manifest(&bytes).map_err(|error| error.to_string())
+        })
+        .collect()
+}
+
+/// Inputs for every discovered database except `kept`, whose records are not read at all.
+pub(super) fn load_inputs(
+    discovery: &DiscoveryResult,
+    manifests: Vec<ParsedJson<DatabaseManifest>>,
+    kept: &HashSet<String>,
+) -> Result<Vec<DatabaseInput>, String> {
+    let mut inputs = Vec::new();
+    for (database, manifest) in discovery.databases.iter().zip(manifests) {
+        if kept.contains(&database.database_id) {
+            continue;
+        }
+        let records = load_records(database, &manifest.value, &discovery.notes)?;
+        inputs.push(DatabaseInput {
+            database: database.clone(),
+            manifest,
+            records,
+        });
+    }
+    Ok(inputs)
+}
+
+pub(super) fn load_records(
+    database: &DiscoveredDatabase,
+    manifest: &DatabaseManifest,
+    notes: &[DiscoveredNote],
+) -> Result<Vec<ParsedJson<RecordShard>>, String> {
+    let mut records = Vec::new();
+    let mut seen_note_ids = HashSet::new();
+
+    for note in notes
+        .iter()
+        .filter(|n| n.owner_database_id.as_deref() == Some(&manifest.database_id))
+    {
+        let Some(note_id) = note.note_id.as_deref() else {
+            continue;
+        };
+        seen_note_ids.insert(note_id.to_string());
+        let Ok(bytes) = fs::read(&note.path) else {
+            continue;
+        };
+        let revision = raw_revision(&bytes);
+        let Ok(content) = String::from_utf8(bytes.clone()) else {
+            continue;
+        };
+
+        let mut values = BTreeMap::new();
+        if let Ok(Some(mapping)) = frontmatter::frontmatter_yaml_mapping(&content) {
+            for property in &manifest.properties {
+                let Some(prop_id) = property.id() else {
+                    continue;
+                };
+                if let Some(yaml_val) =
+                    crate::database::format::resolve_property_yaml_value(&mapping, property)
+                {
+                    if let Some(prop_val) =
+                        crate::database::format::frontmatter_value_to_property_value(
+                            yaml_val, property,
+                        )
+                    {
+                        if crate::database::validation::is_valid_assignment(&prop_val, property) {
+                            values.insert(prop_id.to_string(), prop_val);
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut yaml_sync_bases = BTreeMap::new();
+        let legacy_record_path = database
+            .container_path
+            .join(".ambd/records")
+            .join(format!("{note_id}.json"));
+        if manifest.format_version < 2 && legacy_record_path.is_file() {
+            if let Ok(shard_bytes) = fs::read(&legacy_record_path) {
+                if let Ok(parsed_shard) = parse_record(&shard_bytes) {
+                    if parsed_shard.value.database_id == manifest.database_id
+                        && parsed_shard.value.note_id == note_id
+                    {
+                        if !parsed_shard.value.yaml_sync_bases.is_empty() {
+                            yaml_sync_bases = parsed_shard.value.yaml_sync_bases;
+                            for (k, v) in parsed_shard.value.values {
+                                values.insert(k, v);
+                            }
+                        } else {
+                            for (k, v) in parsed_shard.value.values {
+                                values.entry(k).or_insert(v);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // A Status without a value reads as its default; the note is not touched.
+        crate::database::format::apply_status_defaults(&mut values, &manifest.properties);
+        let record_shard = RecordShard {
+            format: "amby-database-record".to_string(),
+            format_version: 1,
+            database_id: manifest.database_id.clone(),
+            note_id: note_id.to_string(),
+            values,
+            yaml_sync_bases,
+            extra: Default::default(),
+        };
+
+        if !crate::database::validation::validate_record(&record_shard, Some(manifest))
+            .errors
+            .is_empty()
+        {
+            continue;
+        }
+
+        records.push(ParsedJson {
+            value: record_shard,
+            raw: bytes,
+            revision,
+            read_only: None,
+        });
+    }
+
+    if manifest.format_version >= 2 {
+        return Ok(records);
+    }
+    let directory = database.container_path.join(".ambd/records");
+    if let Ok(entries) = fs::read_dir(directory) {
+        let mut paths = entries
+            .filter_map(Result::ok)
+            .filter_map(|entry| {
+                let file_type = entry.file_type().ok()?;
+                let path = entry.path();
+                (file_type.is_file()
+                    && path.extension().and_then(|extension| extension.to_str()) == Some("json"))
+                .then_some(path)
+            })
+            .collect::<Vec<_>>();
+        paths.sort();
+
+        for path in paths {
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if seen_note_ids.contains(stem) {
+                continue;
+            }
+            let bytes = match fs::read(&path) {
+                Ok(bytes) => bytes,
+                Err(_) => continue,
+            };
+            let parsed = match parse_record(&bytes) {
+                Ok(parsed) => parsed,
+                Err(_) => continue,
+            };
+            if parsed.value.database_id != manifest.database_id || parsed.value.note_id != stem {
+                continue;
+            }
+            if !crate::database::validation::validate_record(&parsed.value, Some(manifest))
+                .errors
+                .is_empty()
+            {
+                continue;
+            }
+            records.push(parsed);
+        }
+    }
+
+    Ok(records)
+}

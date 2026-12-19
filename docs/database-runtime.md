@@ -54,7 +54,7 @@ src-tauri/src/
     ├── model.rs          # durable and IPC domain types
     ├── discovery.rs      # finding containers and the owning database
     ├── format.rs         # parse/validate/preserve unknown fields
-    ├── projection.rs     # full rebuild and incremental projection
+    ├── projection/       # full rebuild and incremental projection
     ├── query.rs          # AST validation and SQL compilation
     ├── mutations.rs      # single-file and journaled operations
     ├── yaml_sync.rs      # three-way field sync

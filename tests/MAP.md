@@ -84,7 +84,7 @@ Do not add tests solely for a reversible copy or layout adjustment.
 Relation command/projection acceptance also runs through
 [native/database-contract.ts](native/database-contract.ts): link, unlink and
 replacement across two databases must update inverse queries before rebuild.
-[projection_test.rs](../crates/amby-core/src/database/projection_test.rs) covers inverse Rollup, self-relation deduplication,
+[projection/tests.rs](../crates/amby-core/src/database/projection/tests.rs) covers inverse Rollup, self-relation deduplication,
 projection failure warnings and source-byte preservation without a watcher.
 
 Backup catalog and stale activation checks cross real IPC in

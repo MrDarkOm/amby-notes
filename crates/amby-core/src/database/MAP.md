@@ -9,7 +9,7 @@ Owns database files, queries and projections. See [commands/database.rs](../../.
 - **Schema/value mutations and write coordination** — [mutations/](mutations/) (one module per kind, see below), [mutation_state.rs](mutation_state.rs)
 - **Rows (create, duplicate) and attachments** — [rows.rs](rows.rs), [assets.rs](assets.rs)
 - **Saved view operations** — [views.rs](views.rs)
-- **SQLite projection / incremental publication** — [projection.rs](projection.rs)
+- **SQLite projection / incremental publication** — [projection/](projection/mod.rs)
 - **Queries, reciprocal reads and aggregation** — [query.rs](query.rs)
 - **Filter operator registry** — [filter_operators.rs](filter_operators.rs)
 - **Formula evaluation** — [formula.rs](formula.rs)
@@ -133,7 +133,7 @@ load; external edits or corrupt recovery data must block activation without bein
 overwritten. Do not apply editor draft retention to Relation recovery data.
 Mutations also return `affectedNotes` from successfully written files,
 including removed inverse targets. `src-tauri/src/commands/database.rs` refreshes these groups
-through `projection.rs::update_relation_values_incremental`, reports per-database
+through `projection::update_relation_values_incremental`, reports per-database
 failures, and publishes the last successful projection version. Never refresh
 only the requested new targets or rely on watcher events to repair unlink.
 
@@ -149,7 +149,7 @@ sides; disconnect preserves the inverse property as a one-way relation. Keep
 owned-note discovery and fail-closed YAML/record/template checks in preflight.
 
 Tests: `format_test.rs`, `discovery_test.rs`, `mutations/tests/`,
-`projection_test.rs`, `query_test.rs`, `formula_test.rs`,
+`projection/tests.rs`, `query_test.rs`, `formula_test.rs`,
 `relation_recovery_test.rs`, `relation_schema_recovery_test.rs`,
 `value_batch_recovery_test.rs`, `relation_lookup_test.rs`, `filter_operators_test.rs`, `rollup_test.rs`, `rollup_config_test.rs`.
 Use `npm run rust:test -- database::` for focused iteration, then the full gates.
