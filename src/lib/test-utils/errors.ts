@@ -1,5 +1,4 @@
-import type { FailureReason } from "@/lib/bindings"
-import { DatabaseOperationError, ProjectOperationError } from "@/lib/storage"
+import { DatabaseOperationError, ProjectOperationError, type FailureReason } from "@/lib/storage"
 
 /** A refusal as the desktop adapter raises it: the English sentence is only the developer's. */
 export function databaseFailure(

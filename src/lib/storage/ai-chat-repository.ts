@@ -9,6 +9,7 @@ export type {
   ChatSource,
   ChatStep,
   LoadedChat,
+  ProposalCard,
 } from "../bindings"
 
 export interface AiChatRepository {

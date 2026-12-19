@@ -1,5 +1,7 @@
 import type { FailureReason } from "@/lib/bindings"
 
+export type { FailureReason }
+
 export interface ProjectionVersion {
   epoch: string
   seq: number

@@ -1,7 +1,6 @@
 import * as React from "react"
 import { listen } from "@tauri-apps/api/event"
-import type { CliOpenNote } from "@/lib/bindings"
-import { isTauri, takeCliOpen } from "@/lib/storage"
+import { isTauri, takeCliOpen, type CliOpenNote } from "@/lib/storage"
 import { errorType, logger } from "@/lib/logger"
 import { useVaultStore } from "../use-vault-store"
 

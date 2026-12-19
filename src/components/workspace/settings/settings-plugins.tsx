@@ -27,7 +27,6 @@ import { Badge, Spinner } from "@/components/ui/primitives"
 import { Switch } from "@/components/ui/switch"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { getCurrentAppVersion } from "@/lib/app-updater"
-import type { CommunityInstallResult } from "@/lib/bindings"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
 import { loadGlobalModulesRegistry, uninstallBundledPlugin } from "@/lib/modules/global-registry"
@@ -71,6 +70,7 @@ import {
   openWebAddress,
   pickDevelopmentPlugin,
   reloadDevelopmentPlugin,
+  type CommunityInstallResult,
   type DevelopmentPlugin,
 } from "@/lib/storage"
 import { loadWorkspaceConfig } from "../app-config"

@@ -84,16 +84,12 @@ const nativeIoExceptions = [
   "src/lib/ai.ts",
   // Existing exception (2026-12-19): Updater commands call generated bindings directly.
   "src/lib/app-updater.ts",
-  // Existing exception (2026-12-19): Type-only FailureReason import from bindings.
-  "src/lib/database-errors.ts",
   // Existing exception (2026-12-19): Module host IPC calls generated bindings directly.
   "src/lib/modules/host/module-host.ts",
   // Existing exception (2026-12-19): Community plugin install IPC calls bindings directly.
   "src/lib/modules/package-manager/community-install.ts",
   // Existing exception (2026-12-19): Plugin installer IPC calls bindings directly.
   "src/lib/modules/package-manager/installer.ts",
-  // Existing exception (2026-12-19): Type-only CommunityInstallResult import from bindings.
-  "src/lib/modules/package-manager/plugin-updates.ts",
   // Existing exception (2026-12-19): Plugin registry IPC calls bindings directly.
   "src/lib/modules/package-manager/registry.ts",
   // Existing exception (2026-12-19): Plugin store details IPC calls bindings directly.
@@ -104,24 +100,10 @@ const nativeIoExceptions = [
   "src/lib/recovery-drafts.ts",
   // Existing exception (2026-12-19): Sync port calls bindings directly.
   "src/lib/sync/sync-port.ts",
-  // Existing exception (2026-12-19): Type-only test helper importing FailureReason from bindings.
-  "src/lib/test-utils/errors.ts",
   // Existing exception (2026-12-19): Dev updates launch IPC calls bindings directly.
   "src/lib/use-dev-updates-launch.ts",
-  // Existing exception (2026-12-19): Type-only ProposalCard import from bindings.
-  "src/components/workspace/ai-panel.tsx",
-  // Existing exception (2026-12-19): Type-only ProposalCard import from bindings.
-  "src/components/workspace/ai/use-proposal-store.ts",
-  // Existing exception (2026-12-19): Type-only DeletedFileView import from bindings.
-  "src/components/workspace/panels/archive-server-section.tsx",
-  // Existing exception (2026-12-19): Type-only community plugin preview/install imports from bindings.
-  "src/components/workspace/settings/settings-community-plugin-dialog.tsx",
-  // Existing exception (2026-12-19): Type-only CommunityInstallResult import from bindings.
-  "src/components/workspace/settings/settings-plugins.tsx",
   // Existing exception (2026-12-19): Dynamic convertFileSrc import from @tauri-apps/api/core.
   "src/components/workspace/tiptap/asset-resolver.ts",
-  // Existing exception (2026-12-19): Type-only CliOpenNote import from bindings.
-  "src/components/workspace/windows/use-cli-open-requests.ts",
   // Existing exception (2026-12-19): Uses isTauri from @tauri-apps/api/core.
   "src/components/workspace/workspace-config-events.ts",
 ]

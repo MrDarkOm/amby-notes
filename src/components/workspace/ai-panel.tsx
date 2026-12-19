@@ -45,7 +45,6 @@ import { AssistantAnswer, LiveAnswer, UserMessage } from "./ai/message-view"
 import { ChatList } from "./ai/chat-list"
 import { useAttachmentStore } from "./ai/attachments"
 import { ProposalCards } from "./ai/proposal-cards"
-import type { ProposalCard } from "@/lib/bindings"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
 import { autoApplies, useProposalStore, type ApprovalMode } from "./ai/use-proposal-store"
@@ -58,6 +57,7 @@ import {
   type ChatMessage,
   type ChatSource,
   type ChatStep,
+  type ProposalCard,
   type TreeItem,
 } from "@/lib/storage"
 

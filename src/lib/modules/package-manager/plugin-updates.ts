@@ -1,5 +1,5 @@
 import { getCurrentAppVersion } from "@/lib/app-updater"
-import type { CommunityInstallResult } from "@/lib/bindings"
+import type { CommunityInstallResult } from "@/lib/storage"
 import { errorType, logger } from "@/lib/logger"
 import { toCanonicalModuleId, type InstalledModule } from "../types"
 import { installCommunityPluginFromGithub } from "./community-install"

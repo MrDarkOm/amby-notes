@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import type { CommunityInstallResult, CommunityPluginPreview } from "@/lib/bindings"
+import type { CommunityInstallResult, CommunityPluginPreview } from "@/lib/storage"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
 import { isEnterKey } from "@/lib/keyboard"

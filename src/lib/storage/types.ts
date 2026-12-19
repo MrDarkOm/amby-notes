@@ -87,7 +87,7 @@ export interface HistoryCleanupPreview {
 }
 
 /** A file of the hidden archive `.amby/archive/` (docs/sync-plan.md, К6). */
-export type { ArchiveEntry } from "../bindings"
+export type { ArchiveEntry, DeletedFileView } from "../bindings"
 
 export interface TrashEntry {
   id: string

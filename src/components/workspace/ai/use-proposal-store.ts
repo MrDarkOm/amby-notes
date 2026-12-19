@@ -1,5 +1,5 @@
 import { create } from "zustand"
-import type { ProposalCard } from "@/lib/bindings"
+import type { ProposalCard } from "@/lib/storage"
 
 /** How the AI's changes are approved: by hand, at once (with Undo), or without any stop. */
 export type ApprovalMode = "manual" | "auto" | "turbo"

@@ -3,8 +3,7 @@
 // (crates/amby-core/src/database/failure.rs). An unknown reason, or `failed`, has the general text.
 
 import type { TFunction } from "i18next"
-import type { FailureReason } from "@/lib/bindings"
-import { DatabaseOperationError } from "@/lib/storage"
+import { DatabaseOperationError, type FailureReason } from "@/lib/storage"
 
 /** What was being changed, which decides how a refusal for existing values is worded. */
 export type SchemaChange = "type" | "relation" | "date"
