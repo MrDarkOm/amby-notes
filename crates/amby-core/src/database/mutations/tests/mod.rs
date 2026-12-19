@@ -20,6 +20,7 @@ mod common;
 mod create;
 mod failure_reasons;
 mod kinds;
+mod option_refusals;
 mod property_config;
 mod property_create;
 mod property_edit;

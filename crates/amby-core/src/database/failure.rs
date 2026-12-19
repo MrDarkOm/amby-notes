@@ -5,7 +5,8 @@
 //!
 //! Preferred: a write path returns a [`Refusal`], which carries its reason next to the sentence, so
 //! rewording the sentence cannot change what the person is told. The property edit family
-//! (`mutations/property_edit.rs`) is converted; other write paths still report `Result<_, String>`
+//! (`mutations/property_edit.rs`) and the option edits (`mutations/property_options.rs`) are
+//! converted; other write paths still report `Result<_, String>`
 //! and their sentence is classified by [`classify`] at the command boundary. A sentence nobody
 //! classified is `Failed`, which the interface words as a general failure with the command's own
 //! code beside it.
@@ -65,12 +66,57 @@ pub enum FailureReason {
     Failed,
 }
 
+/// The refusals of an option edit whose CLI and MCP code is finer than any [`FailureReason`]
+/// (an option name already taken is `optionExists`, not `mutationConflict`). Each kind answers
+/// both questions without reading a sentence: the desktop reason, and the vault-tool code. Both
+/// equal what the sentence produced before the refusals were typed. A refusal of an option edit
+/// that is not listed here carries only its [`FailureReason`], and its tool code follows from that.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OptionRefusal {
+    NameTaken,
+    NameRequired,
+    TooManyOptions,
+    NoOptions,
+    GroupOnlyForStatus,
+    UnknownStatusGroup,
+    BadColor,
+    PropertyNotFound,
+}
+
+impl OptionRefusal {
+    pub fn reason(self) -> FailureReason {
+        match self {
+            Self::NameTaken => FailureReason::NameTaken,
+            Self::NameRequired => FailureReason::InvalidName,
+            Self::PropertyNotFound => FailureReason::NotFound,
+            Self::TooManyOptions | Self::NoOptions | Self::UnknownStatusGroup | Self::BadColor => {
+                FailureReason::InvalidConfig
+            }
+            // Today's sentence matches no pattern of `classify`; the reason stays as it was.
+            Self::GroupOnlyForStatus => FailureReason::Failed,
+        }
+    }
+
+    /// The code the CLI and the MCP tools report.
+    pub fn tool_code(self) -> &'static str {
+        match self {
+            Self::NameTaken => "optionExists",
+            Self::NoOptions | Self::GroupOnlyForStatus => "unsupportedProperty",
+            Self::BadColor | Self::UnknownStatusGroup => "invalidValue",
+            Self::NameRequired | Self::TooManyOptions => "invalidArguments",
+            Self::PropertyNotFound => "propertyNotFound",
+        }
+    }
+}
+
 /// A refusal with the reason chosen where it is raised. `Display` and `String` give the sentence,
 /// so a caller that only wants text sees exactly what the `String` path produced.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refusal {
     pub reason: FailureReason,
     pub message: String,
+    /// Set by an option edit whose tool code is finer than `reason`.
+    pub option: Option<OptionRefusal>,
 }
 
 impl Refusal {
@@ -78,6 +124,16 @@ impl Refusal {
         Self {
             reason,
             message: message.into(),
+            option: None,
+        }
+    }
+
+    /// A refusal of an option edit: the reason and the tool code come from `kind`.
+    pub fn option(kind: OptionRefusal, message: impl Into<String>) -> Self {
+        Self {
+            reason: kind.reason(),
+            message: message.into(),
+            option: Some(kind),
         }
     }
 
@@ -87,6 +143,7 @@ impl Refusal {
         Self {
             reason: classify(&message),
             message,
+            option: None,
         }
     }
 }

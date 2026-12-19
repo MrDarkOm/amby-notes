@@ -673,7 +673,7 @@ pub fn update_database_property_options(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databasePropertyOptionsFailed"))?;
+            .map_err(refused("databasePropertyOptionsFailed"))?;
             scope.rebuild_databases_or_warn(&[request.database_id.as_str()], &mut updated.warnings);
             tracing::info!(
                 event = "update_database_property_options",

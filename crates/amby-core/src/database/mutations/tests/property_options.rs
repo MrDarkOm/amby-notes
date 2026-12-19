@@ -125,7 +125,7 @@ fn property_options_reject_unsafe_lists_without_writing() {
         )
         .unwrap_err();
         assert!(
-            error.contains(expected),
+            error.message.contains(expected),
             "{error} should contain {expected}"
         );
         assert_eq!(fs::read(&created.manifest_path).unwrap(), manifest_before);
@@ -136,7 +136,7 @@ fn property_options_reject_unsafe_lists_without_writing() {
         &options_request(&created, &property, "stale", vec![]),
     )
     .unwrap_err();
-    assert!(stale.contains("revision conflict"));
+    assert!(stale.message.contains("revision conflict"));
     let _ = fs::remove_dir_all(vault);
 }
 
@@ -184,7 +184,7 @@ fn status_options_keep_groups_and_default_new_ones_to_not_started() {
         ),
     )
     .unwrap_err();
-    assert!(error.contains("status group"));
+    assert!(error.message.contains("status group"));
     let _ = fs::remove_dir_all(vault);
 }
 
@@ -197,7 +197,7 @@ fn property_options_refuse_properties_without_options() {
         &options_request(&created, &property, &property.manifest_revision, vec![]),
     )
     .unwrap_err();
-    assert!(error.contains("no options"));
+    assert!(error.message.contains("no options"));
     let _ = fs::remove_dir_all(vault);
 }
 
@@ -340,7 +340,7 @@ fn a_default_option_is_stored_limited_to_one_and_given_to_new_rows() {
         ),
     )
     .unwrap_err();
-    assert!(error.contains("default"), "{error}");
+    assert!(error.message.contains("default"), "{error}");
 
     // A new row starts with the default option, stored by its name.
     let row = crate::database::rows::create_database_row(

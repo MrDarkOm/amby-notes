@@ -9,6 +9,7 @@ use crate::frontmatter::{self};
 use crate::self_write::{self, SelfWriteTracker};
 
 use super::*;
+use crate::database::failure::{FailureReason, OptionRefusal, Refusal};
 
 /// Records store the option *name* in their frontmatter and find the option by
 /// name or alias, so a renamed option keeps its old name as an alias: records
@@ -63,9 +64,12 @@ pub(super) fn store_default_options(
 
 pub(super) fn normalize_option_inputs(
     inputs: &[DatabaseOptionInput],
-) -> Result<Vec<DatabaseOptionInput>, String> {
+) -> Result<Vec<DatabaseOptionInput>, Refusal> {
     if inputs.len() > crate::database::validation::MAX_OPTIONS_PER_PROPERTY {
-        return Err("Too many options".to_owned());
+        return Err(Refusal::option(
+            OptionRefusal::TooManyOptions,
+            "Too many options",
+        ));
     }
     let mut names = std::collections::HashSet::new();
     let mut ids = std::collections::HashSet::new();
@@ -73,17 +77,29 @@ pub(super) fn normalize_option_inputs(
     for input in inputs {
         let name = input.name.trim();
         if name.is_empty() {
-            return Err("Option name is required".to_owned());
+            return Err(Refusal::option(
+                OptionRefusal::NameRequired,
+                "Option name is required",
+            ));
         }
         if !names.insert(name.to_lowercase()) {
-            return Err("An option with this name already exists".to_owned());
+            return Err(Refusal::option(
+                OptionRefusal::NameTaken,
+                "An option with this name already exists",
+            ));
         }
         if !is_hex_color(&input.color) {
-            return Err("Option color must be a #rrggbb value".to_owned());
+            return Err(Refusal::option(
+                OptionRefusal::BadColor,
+                "Option color must be a #rrggbb value",
+            ));
         }
         if let Some(id) = input.id.as_deref() {
             if !ids.insert(id.to_owned()) {
-                return Err("Option ID is repeated".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::InvalidConfig,
+                    "Option ID is repeated",
+                ));
             }
         }
         normalized.push(DatabaseOptionInput {
@@ -97,6 +113,17 @@ pub(super) fn normalize_option_inputs(
     Ok(normalized)
 }
 
+fn only_one_default() -> Refusal {
+    Refusal::new(
+        FailureReason::InvalidConfig,
+        "Only one option can be the default",
+    )
+}
+
+fn no_options() -> Refusal {
+    Refusal::option(OptionRefusal::NoOptions, "This property has no options")
+}
+
 /// Replaces the option list of a Select, Multi-select or Status property.
 ///
 /// Values already stored in records are never rewritten: a removed option stays
@@ -106,17 +133,20 @@ pub fn update_database_property_options(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &UpdateDatabasePropertyOptionsRequest,
-) -> Result<UpdatedDatabasePropertyOptions, String> {
+) -> Result<UpdatedDatabasePropertyOptions, Refusal> {
     let inputs = normalize_option_inputs(&request.options)?;
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
     let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
     if parsed.revision != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     if parsed.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
 
     let mut manifest = parsed.value.clone();
@@ -124,7 +154,7 @@ pub fn update_database_property_options(
         .properties
         .iter_mut()
         .find(|property| property.id() == Some(request.property_id.as_str()))
-        .ok_or_else(|| "Property not found".to_owned())?;
+        .ok_or_else(|| Refusal::option(OptionRefusal::PropertyNotFound, "Property not found"))?;
     let mut results = Vec::with_capacity(inputs.len());
     let mut default_ids: Vec<String> = Vec::new();
     let multiple = matches!(property, PropertyDefinition::MultiSelect(_));
@@ -134,12 +164,9 @@ pub fn update_database_property_options(
             let mut next = Vec::with_capacity(inputs.len());
             for input in &inputs {
                 let existing = match input.id.as_deref() {
-                    Some(id) => Some(
-                        previous
-                            .iter()
-                            .find(|option| option.id == id)
-                            .ok_or_else(|| "Unknown option".to_owned())?,
-                    ),
+                    Some(id) => Some(previous.iter().find(|option| option.id == id).ok_or_else(
+                        || Refusal::new(FailureReason::InvalidConfig, "Unknown option"),
+                    )?),
                     None => None,
                 };
                 let mut option =
@@ -169,7 +196,7 @@ pub fn update_database_property_options(
             drop_aliases_taken_by_names(&mut next, |option| (&option.name, &mut option.aliases));
             fields.config.options = next;
             if default_ids.len() > 1 && !multiple {
-                return Err("Only one option can be the default".to_owned());
+                return Err(only_one_default());
             }
             store_default_options(&mut fields.config.extra, default_ids);
         }
@@ -178,12 +205,9 @@ pub fn update_database_property_options(
             let mut next = Vec::with_capacity(inputs.len());
             for input in &inputs {
                 let existing = match input.id.as_deref() {
-                    Some(id) => Some(
-                        previous
-                            .iter()
-                            .find(|option| option.id == id)
-                            .ok_or_else(|| "Unknown option".to_owned())?,
-                    ),
+                    Some(id) => Some(previous.iter().find(|option| option.id == id).ok_or_else(
+                        || Refusal::new(FailureReason::InvalidConfig, "Unknown option"),
+                    )?),
                     None => None,
                 };
                 let group = input
@@ -192,7 +216,10 @@ pub fn update_database_property_options(
                     .or_else(|| existing.map(|option| option.group.clone()))
                     .unwrap_or_else(|| "notStarted".to_owned());
                 if !matches!(group.as_str(), "notStarted" | "inProgress" | "done") {
-                    return Err("Unknown status group".to_owned());
+                    return Err(Refusal::option(
+                        OptionRefusal::UnknownStatusGroup,
+                        "Unknown status group",
+                    ));
                 }
                 let mut option =
                     existing
@@ -223,21 +250,27 @@ pub fn update_database_property_options(
             drop_aliases_taken_by_names(&mut next, |option| (&option.name, &mut option.aliases));
             fields.config.options = next;
             if default_ids.len() > 1 {
-                return Err("Only one option can be the default".to_owned());
+                return Err(only_one_default());
             }
             store_default_options(&mut fields.config.extra, default_ids);
         }
-        _ => return Err("This property has no options".to_owned()),
+        _ => return Err(no_options()),
     }
 
     let report = validate_manifest(&manifest);
     if !report.errors.is_empty() {
-        return Err("Option update would make the database manifest invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Option update would make the database manifest invalid",
+        ));
     }
     let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
     let current = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     if raw_revision(&current) != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     crate::history::snapshot_before_write(
         vault,
@@ -251,7 +284,7 @@ pub fn update_database_property_options(
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error);
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&write);
 
@@ -273,7 +306,7 @@ pub fn plan_added_option(
     name: &str,
     color: Option<&str>,
     group: Option<&str>,
-) -> Result<(Vec<DatabaseOptionInput>, DatabaseOptionInput), String> {
+) -> Result<(Vec<DatabaseOptionInput>, DatabaseOptionInput), Refusal> {
     let defaults = |extra: &crate::database::format::ExtraFields| -> Vec<String> {
         extra
             .get("defaultOptionIds")
@@ -289,7 +322,10 @@ pub fn plan_added_option(
     let mut list: Vec<DatabaseOptionInput> = match property {
         PropertyDefinition::Select(fields) | PropertyDefinition::MultiSelect(fields) => {
             if group.is_some() {
-                return Err("Only a Status option has a group".to_owned());
+                return Err(Refusal::option(
+                    OptionRefusal::GroupOnlyForStatus,
+                    "Only a Status option has a group",
+                ));
             }
             let default_ids = defaults(&fields.config.extra);
             fields
@@ -320,17 +356,23 @@ pub fn plan_added_option(
                 })
                 .collect()
         }
-        _ => return Err("This property has no options".to_owned()),
+        _ => return Err(no_options()),
     };
     let name = name.trim();
     if name.is_empty() {
-        return Err("Option name is required".to_owned());
+        return Err(Refusal::option(
+            OptionRefusal::NameRequired,
+            "Option name is required",
+        ));
     }
     if list
         .iter()
         .any(|option| option.name.trim().to_lowercase() == name.to_lowercase())
     {
-        return Err("An option with this name already exists".to_owned());
+        return Err(Refusal::option(
+            OptionRefusal::NameTaken,
+            "An option with this name already exists",
+        ));
     }
     let color = match color {
         Some(color) => color.to_ascii_lowercase(),
@@ -352,7 +394,10 @@ pub fn plan_added_option(
     normalize_option_inputs(&list)?;
     if let Some(group) = &added.group {
         if !matches!(group.as_str(), "notStarted" | "inProgress" | "done") {
-            return Err("Unknown status group".to_owned());
+            return Err(Refusal::option(
+                OptionRefusal::UnknownStatusGroup,
+                "Unknown status group",
+            ));
         }
     }
     Ok((list, added))
@@ -370,20 +415,23 @@ pub fn add_database_property_option(
     name: &str,
     color: Option<&str>,
     group: Option<&str>,
-) -> Result<DatabaseOptionResult, String> {
+) -> Result<DatabaseOptionResult, Refusal> {
     let container = find_database_container(vault, database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
     let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
     if parsed.revision != expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     let property = parsed
         .value
         .properties
         .iter()
         .find(|property| property.id() == Some(property_id))
-        .ok_or_else(|| "Property not found".to_owned())?;
+        .ok_or_else(|| Refusal::option(OptionRefusal::PropertyNotFound, "Property not found"))?;
     let (options, _) = plan_added_option(property, name, color, group)?;
     let updated = update_database_property_options(
         vault,
@@ -400,5 +448,5 @@ pub fn add_database_property_option(
         .options
         .into_iter()
         .last()
-        .ok_or_else(|| "The option list is empty".to_owned())
+        .ok_or_else(|| Refusal::classified("The option list is empty"))
 }

@@ -433,17 +433,12 @@ pub struct NewOption {
     pub expected_revision: String,
 }
 
-/// The code of a refused option change, from the engine's message.
-fn option_error(message: String) -> &'static str {
-    match message.as_str() {
-        "An option with this name already exists" => "optionExists",
-        "This property has no options" | "Only a Status option has a group" => {
-            "unsupportedProperty"
-        }
-        "Option color must be a #rrggbb value" | "Unknown status group" => "invalidValue",
-        "Option name is required" | "Too many options" => "invalidArguments",
-        "Property not found" => "propertyNotFound",
-        _ => domain_error(message),
+/// The code of a refused option change: its option kind, else its typed reason. The sentence is
+/// not read.
+pub fn option_error(refusal: crate::database::failure::Refusal) -> &'static str {
+    match refusal.option {
+        Some(kind) => kind.tool_code(),
+        None => refusal_error(refusal),
     }
 }
 
