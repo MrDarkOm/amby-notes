@@ -7,7 +7,7 @@ const NOTES = {
 }
 
 test.describe("mobile shell islands", () => {
-  test("renders header and bottom islands with '+' centred at 390px and 360px", async ({
+  test("renders header and one bottom island with six buttons and '+' fourth, inside the island at 390px and 360px", async ({
     page,
   }) => {
     await seedVault(page, NOTES)
@@ -19,24 +19,41 @@ test.describe("mobile shell islands", () => {
     await expect(page.locator("[data-mobile-notif-island]")).toBeVisible()
     await expect(page.locator("[data-mobile-bottom-islands]")).toBeVisible()
 
-    const plusBtn = page.locator("[data-mobile-action='create']")
+    const island = page.locator("[data-mobile-unified-island]")
+    await expect(island).toBeVisible()
+    const plusBtn = island.locator("[data-mobile-action='create']")
     await expect(plusBtn).toBeVisible()
 
-    const assertPlusCentred = async (expectedViewportWidth: number) => {
-      const box = await plusBtn.boundingBox()
+    const assertIslandLayout = async (viewportWidth: number) => {
+      // Prototype order: undo, redo, search, '+', tabs, menu.
+      const actions = await island
+        .locator("[data-mobile-action]")
+        .evaluateAll((els) => els.map((el) => el.getAttribute("data-mobile-action")))
+      expect(actions).toEqual(["undo", "redo", "search", "create", "tabs", "menu"])
+      const box = await island.boundingBox()
       expect(box).not.toBeNull()
-      const centreX = box!.x + box!.width / 2
-      expect(Math.abs(centreX - expectedViewportWidth / 2)).toBeLessThanOrEqual(1.5)
+      // The island itself is centred on the screen and fits it.
+      expect(Math.abs(box!.x + box!.width / 2 - viewportWidth / 2)).toBeLessThanOrEqual(1.5)
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(viewportWidth)
+      // Every button stays inside it, in strictly increasing order along x, '+' fourth.
+      const xs: number[] = []
+      for (const action of actions) {
+        const button = await island.locator(`[data-mobile-action='${action}']`).boundingBox()
+        expect(button).not.toBeNull()
+        expect(button!.x).toBeGreaterThanOrEqual(box!.x - 0.5)
+        expect(button!.x + button!.width).toBeLessThanOrEqual(box!.x + box!.width + 0.5)
+        xs.push(button!.x)
+      }
+      expect([...xs].sort((l, r) => l - r)).toEqual(xs)
+      const plus = await plusBtn.boundingBox()
+      expect(plus!.x).toBe(xs[3])
     }
 
-    // 390x844 default phone viewport: '+' centred and Search/Menu labels visible
-    await assertPlusCentred(390)
-    await expect(page.locator("[data-mobile-centre-island]")).toHaveAttribute(
-      "data-compact",
-      "false",
-    )
+    // 390x844 default phone viewport
+    await assertIslandLayout(390)
 
-    // Create two notes via '+' sheet so 2+ tabs are open -> tab strip and tabs bubble appear
+    // Create two notes via '+' sheet so 2+ tabs are open -> tab strip appears, the tabs button counts
     for (let i = 0; i < 2; i++) {
       await plusBtn.tap()
       const dialog = page.getByRole("dialog")
@@ -46,8 +63,8 @@ test.describe("mobile shell islands", () => {
     }
 
     await expect(page.locator("[data-mobile-tab-strip]")).toBeVisible()
-    await expect(page.locator("[data-mobile-tabs-bubble]")).toBeVisible()
-    await assertPlusCentred(390)
+    await expect(island.locator("[data-mobile-action='tabs']")).toHaveText("2")
+    await assertIslandLayout(390)
 
     // Title island expands to scrollable breadcrumbs and collapses cleanly
     const expandTrigger = page.locator("[data-mobile-action='expand-path']")
@@ -57,17 +74,9 @@ test.describe("mobile shell islands", () => {
     await page.locator("[data-mobile-action='collapse-path']").tap()
     await expect(page.locator("[data-mobile-path-bar]")).toHaveCount(0)
 
-    // Narrow 360x800 phone viewport: labels drop when tabs bubble is shown, '+' stays centred
+    // Narrow 360x800 phone viewport: same six buttons, island still centred and inside the screen
     await page.setViewportSize({ width: 360, height: 800 })
-    await expect(page.locator("[data-mobile-bottom-islands]")).toHaveAttribute(
-      "data-narrow",
-      "true",
-    )
-    await expect(page.locator("[data-mobile-centre-island]")).toHaveAttribute(
-      "data-compact",
-      "true",
-    )
-    await assertPlusCentred(360)
+    await assertIslandLayout(360)
   })
 })
 
@@ -85,16 +94,23 @@ test("the active touch editor owns undo and redo across tab switches", async ({ 
   await page.keyboard.type("Ink")
   await expect(editor).toContainText("Ink")
   const undo = page.locator("[data-mobile-action='undo']")
+  const redo = page.locator("[data-mobile-action='redo']")
+  await expect(undo).toBeEnabled()
   await undo.tap()
   await expect(editor).not.toContainText("Ink")
-  await page.locator("[data-mobile-action='redo']").tap()
+  await expect(redo).toBeEnabled()
+  await redo.tap()
   await expect(editor).toContainText("Ink")
   await create()
   await expect(editor).not.toContainText("Ink")
-  await expect(undo).toHaveCount(0)
+  // Undo and redo stay in the island but are dimmed and disabled when the new editor has no history.
+  await expect(undo).toHaveCount(1)
+  await expect(undo).toBeDisabled()
+  await expect(redo).toBeDisabled()
 })
 
-test("search opens a note and its menu switches between Live and Source", async ({ page }) => {
+// The phone has no Source mode by the owner's decision: the note menu offers only the reading switch.
+test("search opens a note and its menu switches reading mode, without Source", async ({ page }) => {
   await seedVault(page, NOTES)
   const button = (action: string) => page.locator(`[data-mobile-action="${action}"]`)
   const dialog = page.getByRole("dialog")
@@ -108,12 +124,17 @@ test("search opens a note and its menu switches between Live and Source", async 
     .tap()
   await expect(search).toHaveCount(0)
   await expect(page.locator(".ProseMirror:visible")).toContainText("Second note.")
+  const editor = page.locator(".ProseMirror:visible")
   await button("menu").tap()
-  await dialog.locator('[data-note-action="view-source"]').tap()
-  await expect(page.locator(".cm-content:visible")).toContainText("Second note.")
+  await expect(dialog.locator('[data-note-action="view-source"]')).toHaveCount(0)
+  await dialog.locator('[data-note-action="view-read"]').tap()
+  await expect(editor).toHaveAttribute("contenteditable", "false")
+  await expect(editor).toContainText("Second note.")
+  await expect(page.locator(".cm-content:visible")).toHaveCount(0)
   await button("menu").tap()
   await dialog.locator('[data-note-action="view-live"]').tap()
-  await expect(page.locator(".ProseMirror:visible")).toContainText("Second note.")
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+  await expect(editor).toContainText("Second note.")
 })
 
 test("files panel opens from the menu, switches sections and closes on note selection", async ({
@@ -218,8 +239,10 @@ test("the native workspace menu opens management above the drawer", async ({ pag
   await expect(page.locator("[data-mobile-cloud]")).toHaveCount(1)
   await page.locator('[data-mobile-action="menu"]').tap()
   await page.locator('[data-open-side="left"]').tap()
-  await page.locator("[data-mobile-vault]").selectOption({ value: "" })
+  // The vault trigger is a button that closes the drawer and opens the custom vaults sheet.
+  await page.locator("[data-mobile-vault]").tap()
   await expect(page.locator("[data-mobile-panel]")).toHaveCount(0)
+  await page.locator('[data-mobile-action="manage-vaults"]').tap()
   await expect(page.locator('[data-slot="dialog-content"]')).toBeVisible()
   expect(
     await page
@@ -229,7 +252,7 @@ test("the native workspace menu opens management above the drawer", async ({ pag
   await expect(page.locator('[data-slot="dialog-content"]')).toContainText("Управление хранилищем")
 })
 
-test("open tabs fit at 320px and the sheet can be dragged down", async ({ page }) => {
+test("open tabs fit at 320px in the tab grid and its controls work", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   const long = "Long title ".repeat(9).trim()
   await seedVault(page, { [long]: "Hello" })
@@ -238,45 +261,35 @@ test("open tabs fit at 320px and the sheet can be dragged down", async ({ page }
   await page.locator(".amby-tree-row").filter({ hasText: "Long title" }).first().tap()
   await page.locator('[data-mobile-action="create"]').tap()
   await page.getByRole("dialog").getByRole("button", { name: "Новая заметка" }).tap()
-  await page.locator('[data-mobile-action="open-tabs"]').tap()
-  const rows = page.locator(".amby-mobile-sheet-tab-row")
-  await expect(rows).toHaveCount(2)
-  const sheet = page.locator(".amby-mobile-sheet")
-  await expect(sheet).toBeVisible()
+  await page.locator('[data-mobile-action="tabs"]').tap()
+  const overview = page.locator("[data-mobile-tabs-overview]")
+  await expect(overview).toBeVisible()
+  const cards = overview.locator("[data-mobile-tab-card]")
+  await expect(cards).toHaveCount(2)
   expect(
-    await sheet
-      .locator(".amby-mobile-sheet-body")
+    await overview
+      .locator(".amby-mobile-tgrid-scroll")
       .evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBe(0)
-  for (const close of await rows.locator("button:last-child").all()) {
+  for (const close of await overview.locator("[data-mobile-action='tgrid-close']").all()) {
     const rect = await close.boundingBox()
+    expect(rect!.x).toBeGreaterThanOrEqual(0)
     expect(rect!.x + rect!.width).toBeLessThanOrEqual(320)
   }
-  const header = sheet.locator(".amby-mobile-sheet-header")
-  const drag = (type: string, clientY: number) =>
-    header.evaluate(
-      (target, { type, clientY }) => {
-        const event = new Event(type, { bubbles: true, cancelable: true })
-        const points = [{ identifier: 1, clientX: 80, clientY }]
-        Object.assign(event, { touches: type === "touchend" ? [] : points, changedTouches: points })
-        target.dispatchEvent(event)
-      },
-      { type, clientY },
-    )
-  await expect
-    .poll(() => sheet.evaluate((el) => Math.round(el.getBoundingClientRect().bottom)))
-    .toBe(640)
-  await drag("touchstart", 350)
-  await drag("touchmove", 420)
-  await expect
-    .poll(() => sheet.evaluate((el) => Math.round(el.getBoundingClientRect().bottom)))
-    .toBe(710)
-  await drag("touchmove", 510)
-  await drag("touchend", 510)
-  await expect(sheet).toHaveCount(0)
-  await page.locator('[data-mobile-action="open-tabs"]').tap()
-  await rows.first().locator("button:last-child").tap()
-  await expect(sheet).toHaveCount(0)
+  // The bottom bar (new tab, count menu, Done) stays inside the screen.
+  for (const action of ["tgrid-new-tab", "tgrid-menu", "tgrid-done"]) {
+    const rect = await overview.locator(`[data-mobile-action='${action}']`).boundingBox()
+    expect(rect!.x).toBeGreaterThanOrEqual(0)
+    expect(rect!.x + rect!.width).toBeLessThanOrEqual(320)
+    expect(rect!.y + rect!.height).toBeLessThanOrEqual(640)
+  }
+  // Done leaves the grid, and the tabs button reopens it.
+  await overview.locator("[data-mobile-action='tgrid-done']").tap()
+  await expect(overview).toHaveCount(0)
+  await page.locator('[data-mobile-action="tabs"]').tap()
+  await expect(cards).toHaveCount(2)
+  await cards.first().locator("[data-mobile-action='tgrid-close']").tap()
+  await expect(cards).toHaveCount(1)
 })
 
 test("the phone starts on its own files screen with no desktop shortcut hints", async ({

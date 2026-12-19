@@ -51,10 +51,8 @@ test.describe("mobile motion", () => {
     await page.locator("[data-mobile-action='create']").tap()
     await expect(page.getByRole("dialog")).toBeVisible()
     await page.waitForTimeout(500)
-    await page
-      .getByRole("button", { name: /Закрыть|Close/ })
-      .first()
-      .tap()
+    // The sheet has no close button: tapping the backdrop above it dismisses it.
+    await page.locator(".amby-mobile-sheet-backdrop").tap({ position: { x: 20, y: 20 } })
     await expect(page.getByRole("dialog")).toHaveCount(0)
     const frames = await stop()
 
