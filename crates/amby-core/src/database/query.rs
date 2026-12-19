@@ -46,6 +46,7 @@ impl QueryFailure {
             "invalidFilter" | "invalidOperand" | "invalidSort" | "filterTooDeep" => {
                 FailureReason::InvalidConfig
             }
+            "invalidRelationConfig" => FailureReason::RelationInvalid,
             _ => FailureReason::Failed,
         }
     }
@@ -1411,54 +1412,66 @@ fn load_values(
             .insert(property_id, value);
     }
 
-    // Dynamically resolve reciprocal relation edges for two-way relations
-    if let Ok(mut stmt) = conn.prepare(
-        "SELECT property_id, config_json FROM db_properties WHERE database_id = ?1 AND property_type = 'relation'",
-    ) {
-        let relation_props = stmt
-            .query_map([database_id], |row| {
-                let prop_id: String = row.get(0)?;
-                let config_json: String = row.get(1)?;
-                Ok((prop_id, config_json))
-            })
-            .ok()
-            .into_iter()
-            .flat_map(|mapped| mapped.filter_map(Result::ok))
-            .filter_map(|(prop_id, config_json)| {
-                let config: serde_json::Value = serde_json::from_str(&config_json).ok()?;
-                let inverse_id = config.get("inversePropertyId")?.as_str()?.to_owned();
-                Some((prop_id, inverse_id))
-            })
-            .collect::<Vec<_>>();
+    // Dynamically resolve reciprocal relation edges for two-way relations.
+    let mut stmt = conn
+        .prepare(
+            "SELECT property_id, config_json FROM db_properties WHERE database_id = ?1 AND property_type = 'relation'",
+        )
+        .map_err(sql_failure)?;
+    let mut prop_rows = stmt.query([database_id]).map_err(sql_failure)?;
+    let mut relation_props = Vec::new();
+    while let Some(prop_row) = prop_rows.next().map_err(sql_failure)? {
+        let prop_id: String = prop_row.get(0).map_err(sql_failure)?;
+        if prop_id.trim().is_empty() {
+            return Err(QueryFailure::new(
+                "queryFailed",
+                "relation property row has empty property_id",
+            ));
+        }
+        let config_json: String = prop_row.get(1).map_err(sql_failure)?;
+        if let Some(inverse_id) = parse_inverse_relation_property_id(&config_json)? {
+            relation_props.push((prop_id, inverse_id));
+        }
+    }
 
-        for (prop_id, inverse_id) in relation_props {
-            let edge_sql = format!(
-                "SELECT target_note_id, source_note_id FROM db_relation_edges WHERE property_id = ? AND target_note_id IN ({placeholders}) AND target_state != 'missing' ORDER BY position"
-            );
-            let mut edge_bindings = vec![Value::Text(inverse_id)];
-            edge_bindings.extend(rows.iter().map(|row| Value::Text(row.note_id.clone())));
-            if let Ok(mut edge_stmt) = conn.prepare(&edge_sql) {
-                if let Ok(mut edge_rows) = edge_stmt.query(params_from_iter(edge_bindings)) {
-                    while let Ok(Some(edge_row)) = edge_rows.next() {
-                        let target_note_id: String = edge_row.get(0).unwrap_or_default();
-                        let source_note_id: String = edge_row.get(1).unwrap_or_default();
-                        if !target_note_id.is_empty() && !source_note_id.is_empty() {
-                            let row_vals = values.entry(target_note_id).or_default();
-                            let entry = row_vals.entry(prop_id.clone()).or_insert_with(|| {
-                                serde_json::json!({
-                                    "type": "relation",
-                                    "targetNoteIds": []
-                                })
-                            });
-                            if let Some(targets) = entry.get_mut("targetNoteIds").and_then(JsonValue::as_array_mut) {
-                                let val = JsonValue::String(source_note_id);
-                                if !targets.contains(&val) {
-                                    targets.push(val);
-                                }
-                            }
-                        }
-                    }
-                }
+    for (prop_id, inverse_id) in relation_props {
+        let edge_sql = format!(
+            "SELECT target_note_id, source_note_id FROM db_relation_edges WHERE property_id = ? AND target_note_id IN ({placeholders}) AND target_state != 'missing' ORDER BY position"
+        );
+        let mut edge_bindings = vec![Value::Text(inverse_id)];
+        edge_bindings.extend(rows.iter().map(|row| Value::Text(row.note_id.clone())));
+        let mut edge_stmt = conn.prepare(&edge_sql).map_err(sql_failure)?;
+        let mut edge_rows = edge_stmt
+            .query(params_from_iter(edge_bindings))
+            .map_err(sql_failure)?;
+        while let Some(edge_row) = edge_rows.next().map_err(sql_failure)? {
+            let target_note_id: String = edge_row.get(0).map_err(sql_failure)?;
+            let source_note_id: String = edge_row.get(1).map_err(sql_failure)?;
+            if target_note_id.trim().is_empty() || source_note_id.trim().is_empty() {
+                return Err(QueryFailure::new(
+                    "queryFailed",
+                    "reciprocal relation edge has empty note id",
+                ));
+            }
+            let row_vals = values.entry(target_note_id).or_default();
+            let entry = row_vals.entry(prop_id.clone()).or_insert_with(|| {
+                serde_json::json!({
+                    "type": "relation",
+                    "targetNoteIds": []
+                })
+            });
+            let targets = entry
+                .get_mut("targetNoteIds")
+                .and_then(JsonValue::as_array_mut)
+                .ok_or_else(|| {
+                    QueryFailure::new(
+                        "queryFailed",
+                        "projected relation value is missing targetNoteIds array",
+                    )
+                })?;
+            let val = JsonValue::String(source_note_id);
+            if !targets.contains(&val) {
+                targets.push(val);
             }
         }
     }
@@ -1471,6 +1484,29 @@ fn load_values(
                 .map_err(|error| QueryFailure::new("serialization", error.to_string()))
         })
         .collect()
+}
+
+fn parse_inverse_relation_property_id(config_json: &str) -> Result<Option<String>, QueryFailure> {
+    let config: JsonValue = serde_json::from_str(config_json).map_err(|error| {
+        QueryFailure::new(
+            "invalidRelationConfig",
+            format!("relation property config is not valid JSON: {error}"),
+        )
+    })?;
+    let object = config.as_object().ok_or_else(|| {
+        QueryFailure::new(
+            "invalidRelationConfig",
+            "relation property config must be a JSON object",
+        )
+    })?;
+    match object.get("inversePropertyId") {
+        None | Some(JsonValue::Null) => Ok(None),
+        Some(JsonValue::String(id)) if !id.trim().is_empty() => Ok(Some(id.clone())),
+        Some(_) => Err(QueryFailure::new(
+            "invalidRelationConfig",
+            "relation inversePropertyId must be null or a non-empty string",
+        )),
+    }
 }
 
 fn load_diagnostics(
