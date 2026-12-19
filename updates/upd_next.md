@@ -67,6 +67,7 @@
 - **Recovery:** sync leaves recent temporary writes alone and moves stale staging files into local recovery with their original paths.
 - **Canvas:** resetting a style in a file with both legacy and Advanced Canvas settings now keeps the default when you reopen it.
 - **Startup:** Source mode, AI and History load on first use. Phones also defer loading the emoji picker.
+- **Phone:** the phone shell is translated into German, Spanish, French, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Turkish and Chinese; about 65 of its labels were still in English.
 - **Sketch:** opening a standalone drawing still loads its sibling Markdown note, while an Obsidian drawing does not open itself as a second note.
 - **Canvas:** holding Space to pan no longer flickers, lags, or accidentally triggers focused toolbar/menu buttons (such as the `...` menu), and inactive Canvas tabs no longer bleed through onto other tabs (such as Excalidraw).
 - **Excalidraw:** eliminated heavy lag on large sketches by skipping JSON serialization on pan/zoom/hover frames, debouncing scene persistence during rapid edits, filtering DOM observer updates, keeping element caches warm during macOS trackpad pinch-zoom (`shouldCacheIgnoreZoom`), and removing costly `backdrop-blur` passes over the active canvas.
