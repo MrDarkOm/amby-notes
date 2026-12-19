@@ -299,6 +299,19 @@ pub(super) fn insert_template(
     Ok(())
 }
 
+/// Runs a statement through the connection's prepared-statement cache. Per-value inserts run
+/// hundreds of thousands of times in one rebuild; parsing their SQL each time is wasted work.
+fn execute_cached(
+    tx: &Transaction<'_>,
+    sql: &str,
+    params: impl rusqlite::Params,
+) -> Result<(), String> {
+    tx.prepare_cached(sql)
+        .and_then(|mut statement| statement.execute(params))
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
 pub(super) fn insert_record_values(
     tx: &Transaction<'_>,
     input: &DatabaseInput,
@@ -319,7 +332,7 @@ pub(super) fn insert_record_values(
         }
         let canonical_json = serde_json::to_string(value).map_err(|error| error.to_string())?;
         let columns = typed_columns(value);
-        tx.execute(
+        execute_cached(tx,
             "INSERT INTO db_values (database_id, note_id, property_id, value_type, canonical_json, text_value, text_sort_key, decimal_value, decimal_sort_key, bool_value, date_start, date_end, date_start_key, date_end_key, date_precision, option_id, source_revision) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             params![
                 input.manifest.value.database_id,
@@ -353,7 +366,7 @@ pub(super) fn insert_record_values(
         )?;
         let searchable = searchable_text(value);
         if !searchable.is_empty() {
-            tx.execute(
+            execute_cached(tx,
                 "INSERT INTO db_values_fts (database_id, note_id, property_id, searchable_text) VALUES (?1, ?2, ?3, ?4)",
                 params![
                     input.manifest.value.database_id,
@@ -380,7 +393,7 @@ pub(super) fn insert_value_children(
     match value {
         PropertyValue::MultiSelect { option_ids, .. } => {
             for (position, option_id) in option_ids.iter().enumerate() {
-                tx.execute(
+                execute_cached(tx,
                     "INSERT INTO db_value_options (database_id, note_id, property_id, option_id, position) VALUES (?1, ?2, ?3, ?4, ?5)",
                     params![
                         input.manifest.value.database_id,
@@ -425,7 +438,7 @@ pub(super) fn insert_value_children(
                     Some(_) => "outsideDatabase",
                     None => "missing",
                 };
-                tx.execute(
+                execute_cached(tx,
                     "INSERT INTO db_relation_edges (source_database_id, source_note_id, property_id, target_note_id, position, target_state) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![
                         input.manifest.value.database_id,

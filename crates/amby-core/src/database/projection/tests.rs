@@ -1502,3 +1502,280 @@ fn invalid_yaml_number_does_not_drop_other_properties_and_summary_exposes_yaml_k
     drop(conn);
     let _ = fs::remove_dir_all(vault);
 }
+
+fn wide_id(prefix: u32, index: usize) -> String {
+    format!("01J{:02}{:021X}", prefix, index)
+}
+
+/// Writes a 60-property legacy-format database (all value kinds, a self relation, a formula
+/// and a rollup) with `rows` records, so the projection is rebuilt from a wide fixture.
+fn write_wide_database(vault: &Path, rows: usize) -> String {
+    let database_id = wide_id(9, 0);
+    let property_ids: Vec<String> = (0..60).map(|index| wide_id(1, index)).collect();
+    let option_ids: Vec<String> = (0..8).map(|index| wide_id(2, index)).collect();
+    let options = option_ids
+        .iter()
+        .enumerate()
+        .map(|(index, id)| json!({"id": id, "name": format!("Option {}", index + 1), "color": "#3b82f6"}))
+        .collect::<Vec<_>>();
+    let mut properties = vec![
+        json!({"type": "text", "id": property_ids[0], "name": "Description", "pageVisibility": "alwaysShow", "config": {"multiline": true}}),
+        json!({"type": "number", "id": property_ids[1], "name": "Power", "pageVisibility": "alwaysShow", "config": {"format": "number", "currency": null}}),
+        json!({"type": "checkbox", "id": property_ids[2], "name": "Active", "pageVisibility": "alwaysShow", "config": {}}),
+        json!({"type": "date", "id": property_ids[3], "name": "Created", "pageVisibility": "alwaysShow", "config": {"includeTime": false, "allowRange": false}}),
+    ];
+    for index in 0..6 {
+        properties.push(json!({
+            "type": if index % 2 == 1 { "multiSelect" } else { "select" },
+            "id": property_ids[index + 4], "name": format!("Option {}", index + 1),
+            "pageVisibility": "hideWhenEmpty", "config": {"options": options}
+        }));
+    }
+    properties.push(json!({"type": "relation", "id": property_ids[10], "name": "World", "pageVisibility": "alwaysShow", "config": {"targetDatabaseId": database_id, "maxItems": null, "inversePropertyId": null}}));
+    for index in 0..9 {
+        properties.push(json!({"type": "text", "id": property_ids[index + 11], "name": format!("Text {}", index + 1), "pageVisibility": "hideWhenEmpty", "config": {"multiline": false}}));
+    }
+    for extra in 0..40usize {
+        let id = &property_ids[20 + extra];
+        let name = format!("Extra {}", extra + 1);
+        let base = |kind: &str, config: Value| json!({"type": kind, "id": id, "name": name, "pageVisibility": "hideWhenEmpty", "config": config});
+        properties.push(match extra {
+            0..=7 => base("number", json!({"format": "number", "currency": null})),
+            8..=13 => base("checkbox", json!({})),
+            14..=19 => base("date", json!({"includeTime": false, "allowRange": false})),
+            20..=27 => base("text", json!({"multiline": false})),
+            28..=35 => base("multiSelect", json!({"options": options})),
+            36 | 37 => base(
+                "relation",
+                json!({"targetDatabaseId": database_id, "maxItems": null, "inversePropertyId": null}),
+            ),
+            38 => base(
+                "formula",
+                json!({"version": 1, "expression": "Power * 2", "resultType": "number", "dependencies": [property_ids[1]]}),
+            ),
+            _ => base(
+                "rollup",
+                json!({"relationPropertyId": property_ids[10], "targetPropertyId": property_ids[1], "aggregation": "sum"}),
+            ),
+        });
+    }
+    let container = vault.join("Characters");
+    fs::create_dir_all(container.join(".ambd/records")).unwrap();
+    fs::write(
+        container.join("ambd.json"),
+        serde_json::to_vec_pretty(&json!({
+            "format": "amby-database", "formatVersion": 1, "databaseId": database_id,
+            "name": "Characters", "icon": null, "cover": null, "locked": false,
+            "membership": {"kind": "filesystem-descendants", "recursive": true},
+            "properties": properties, "viewOrder": [], "defaultViewId": null,
+            "templateOrder": [], "defaultTemplateId": null
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    for row in 0..rows {
+        let note_id = wide_id(0, row + 1);
+        let selected = if row % 10 == 0 {
+            vec![&option_ids[row % 8], &option_ids[(row + 1) % 8]]
+        } else {
+            vec![&option_ids[row % 8]]
+        };
+        let mut values = serde_json::Map::new();
+        let mut put = |index: usize, value: Value| {
+            values.insert(property_ids[index].clone(), value);
+        };
+        put(
+            0,
+            json!({"type": "text", "value": format!("Unicode: Мир {} row {row}", row % 11)}),
+        );
+        put(
+            1,
+            json!({"type": "number", "decimal": format!("{}.{:03}", row % 1000, row % 1000)}),
+        );
+        put(2, json!({"type": "checkbox", "checked": row % 3 != 0}));
+        put(
+            3,
+            json!({"type": "date", "start": format!("2026-{:02}-15", row % 12 + 1), "end": null, "timeZone": null}),
+        );
+        for index in 4..10 {
+            put(
+                index,
+                if index % 2 == 1 {
+                    json!({"type": "multiSelect", "optionIds": selected})
+                } else {
+                    json!({"type": "select", "optionId": option_ids[row % 8]})
+                },
+            );
+        }
+        put(
+            10,
+            json!({"type": "relation", "targetNoteIds": [wide_id(0, (row * 7) % rows + 1), wide_id(0, 999_999)]}),
+        );
+        for index in 11..20 {
+            put(
+                index,
+                json!({"type": "text", "value": if row % 5 == 0 { format!("Value {row}") } else { String::new() }}),
+            );
+        }
+        for extra in 0..38usize {
+            let value = match extra {
+                0..=7 => json!({"type": "number", "decimal": format!("{}.5", (row + extra) % 500)}),
+                8..=13 => json!({"type": "checkbox", "checked": (row + extra) % 2 == 0}),
+                14..=19 => {
+                    json!({"type": "date", "start": format!("2026-06-{:02}", extra % 28 + 1), "end": null, "timeZone": null})
+                }
+                20..=27 => {
+                    json!({"type": "text", "value": format!("Extra text {extra} row {row}")})
+                }
+                28..=35 => json!({"type": "multiSelect", "optionIds": selected}),
+                _ => {
+                    json!({"type": "relation", "targetNoteIds": [wide_id(0, (row + extra) % rows + 1)]})
+                }
+            };
+            put(20 + extra, value);
+        }
+        fs::write(
+            container.join(format!("Character {row:04}-{note_id}.md")),
+            format!("---\namby-id: {note_id}\namby-title: \"Character {row:04}\"\n---\n# Character {row:04}\n"),
+        )
+        .unwrap();
+        fs::write(
+            container.join(format!(".ambd/records/{note_id}.json")),
+            serde_json::to_vec_pretty(&json!({
+                "format": "amby-database-record", "formatVersion": 1,
+                "databaseId": database_id, "noteId": note_id, "values": values
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    }
+    database_id
+}
+
+/// Every projected table as sorted text rows, minus generated ULIDs and timestamps.
+fn dump_projection(conn: &Connection) -> Vec<(String, Vec<String>)> {
+    let tables = [
+        "db_databases",
+        "db_properties",
+        "db_options",
+        "db_members",
+        "db_views",
+        "db_templates",
+        "db_record_revisions",
+        "db_values",
+        "db_value_options",
+        "db_value_files",
+        "db_relation_edges",
+        "db_yaml_conflicts",
+        "db_values_fts",
+        "db_diagnostics",
+    ];
+    let skipped = ["diagnostic_id", "first_seen_at", "last_seen_at"];
+    let mut dump = Vec::new();
+    for table in tables {
+        let mut statement = conn.prepare(&format!("SELECT * FROM {table}")).unwrap();
+        let columns = statement
+            .column_names()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        let mut rows = statement
+            .query_map([], |row| {
+                let mut cells = Vec::new();
+                for (index, name) in columns.iter().enumerate() {
+                    if skipped.contains(&name.as_str()) {
+                        continue;
+                    }
+                    cells.push(format!("{name}={:?}", row.get_ref(index)?));
+                }
+                Ok(cells.join("|"))
+            })
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        rows.sort();
+        dump.push((table.to_owned(), rows));
+    }
+    dump
+}
+
+fn dump_digest(dump: &[(String, Vec<String>)]) -> u64 {
+    // FNV-1a over table names and sorted rows: stable across runs and platforms.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for (table, rows) in dump {
+        for byte in table
+            .bytes()
+            .chain(rows.iter().flat_map(|row| row.bytes().chain(*b"\n")))
+        {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    hash
+}
+
+#[test]
+fn wide_database_rebuild_projects_every_table_unchanged() {
+    let vault = temp_vault("wide-equivalence");
+    write_wide_database(&vault, 120);
+    let conn = open_connection(&vault).unwrap();
+    sync_vault(&conn, &vault).unwrap();
+    rebuild_database_projection(&conn, &vault).unwrap();
+
+    let dump = dump_projection(&conn);
+    let counts = dump
+        .iter()
+        .map(|(table, rows)| (table.as_str(), rows.len()))
+        .collect::<Vec<_>>();
+    // Golden values recorded from the rebuild before the cache-size change.
+    assert_eq!(
+        counts,
+        vec![
+            ("db_databases", 1),
+            ("db_properties", 60),
+            ("db_options", 112),
+            ("db_members", 120),
+            ("db_views", 0),
+            ("db_templates", 0),
+            ("db_record_revisions", 120),
+            ("db_values", 7200),
+            ("db_value_options", 1452),
+            ("db_value_files", 0),
+            ("db_relation_edges", 480),
+            ("db_yaml_conflicts", 0),
+            ("db_values_fts", 2976),
+            ("db_diagnostics", 0),
+        ],
+        "row counts per projected table"
+    );
+    assert_eq!(
+        dump_digest(&dump),
+        9_896_430_176_343_176_044,
+        "digest of every projected row"
+    );
+
+    // A second full rebuild of the same sources must project exactly the same rows.
+    rebuild_database_projection(&conn, &vault).unwrap();
+    assert_eq!(dump, dump_projection(&conn));
+
+    drop(conn);
+    let _ = fs::remove_dir_all(vault);
+}
+
+#[test]
+fn rebuild_restores_the_connection_page_cache_size() {
+    let vault = temp_vault("cache-size");
+    write_wide_database(&vault, 5);
+    let conn = open_connection(&vault).unwrap();
+    sync_vault(&conn, &vault).unwrap();
+    let before: i64 = conn
+        .query_row("PRAGMA cache_size", [], |row| row.get(0))
+        .unwrap();
+    rebuild_database_projection(&conn, &vault).unwrap();
+    let after: i64 = conn
+        .query_row("PRAGMA cache_size", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(before, after);
+
+    drop(conn);
+    let _ = fs::remove_dir_all(vault);
+}

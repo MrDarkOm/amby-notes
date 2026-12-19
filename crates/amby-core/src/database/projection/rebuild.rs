@@ -1,5 +1,36 @@
 use super::*;
 
+/// Page cache while a projection is rebuilt, in KiB (128 MiB). The projection tables carry
+/// several secondary indexes keyed by property, so a note-ordered insert touches a different
+/// part of each index for every property. With SQLite's default 2 MiB cache a wide database
+/// keeps evicting those pages, which made 60-property rebuilds grow faster than the data.
+const REBUILD_CACHE_KIB: i64 = 128 * 1024;
+
+/// Raises the connection's page cache for one rebuild and restores the previous size on drop.
+struct RebuildCache<'a> {
+    conn: &'a Connection,
+    previous: i64,
+}
+
+impl<'a> RebuildCache<'a> {
+    fn enlarge(conn: &'a Connection) -> Result<Self, String> {
+        let previous: i64 = conn
+            .query_row("PRAGMA cache_size", [], |row| row.get(0))
+            .map_err(|error| error.to_string())?;
+        conn.execute_batch(&format!("PRAGMA cache_size = -{REBUILD_CACHE_KIB}"))
+            .map_err(|error| error.to_string())?;
+        Ok(Self { conn, previous })
+    }
+}
+
+impl Drop for RebuildCache<'_> {
+    fn drop(&mut self) {
+        let _ = self
+            .conn
+            .execute_batch(&format!("PRAGMA cache_size = {}", self.previous));
+    }
+}
+
 pub(super) fn rebuild_projection(
     conn: &Connection,
     vault: &Path,
@@ -75,6 +106,8 @@ pub(super) fn rebuild_projection(
     } else {
         STALE_READ_ONLY
     };
+    // Declared before the transaction so the cache size is restored after it ends.
+    let _cache = RebuildCache::enlarge(conn)?;
     let tx = conn
         .unchecked_transaction()
         .map_err(|error| error.to_string())?;
