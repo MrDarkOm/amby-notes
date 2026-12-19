@@ -785,10 +785,6 @@ fn measure_compute_phases(
     }
     let inserts_ms = ms(inserts_start);
 
-    let indexes_start = std::time::Instant::now();
-    create_db_values_secondary_indexes(&tx).unwrap();
-    let indexes_ms = ms(indexes_start);
-
     replace_diagnostics(&tx, &discovery.diagnostics).unwrap();
 
     let formulas_start = std::time::Instant::now();
@@ -830,6 +826,10 @@ fn measure_compute_phases(
         .unwrap();
     }
     let rollups_ms = ms(rollups_start);
+
+    let indexes_start = std::time::Instant::now();
+    create_db_values_secondary_indexes(&tx).unwrap();
+    let indexes_ms = ms(indexes_start);
 
     let yaml_diag_start = std::time::Instant::now();
     append_yaml_conflict_diagnostics(&tx, kept).unwrap();
@@ -2240,6 +2240,55 @@ fn scoped_rebuild_does_not_drop_secondary_indexes() {
     );
     assert_eq!(db_index_definitions(&conn), expected_indexes);
 
+    drop(conn);
+    let _ = fs::remove_dir_all(vault);
+}
+
+#[test]
+fn computed_failure_before_index_creation_is_isolated_and_recoverable() {
+    let vault = temp_vault("computed-before-indexes");
+    let database_id = write_wide_database(&vault, 5);
+    let conn = open_connection(&vault).unwrap();
+    sync_vault(&conn, &vault).unwrap();
+    rebuild_database_projection(&conn, &vault).unwrap();
+    let indexes = db_index_definitions(&conn);
+    let healthy = dump_projection(&conn);
+    let failed = wide_id(0, 3);
+
+    // Only fire while the secondary indexes are down. The healthy projection
+    // above also gives this note a previous value that must not survive.
+    conn.execute_batch(&format!(
+        "CREATE TRIGGER fail_one_rollup BEFORE INSERT ON db_values
+         WHEN NEW.value_type = 'rollup' AND NEW.note_id = '{failed}'
+           AND NOT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'idx_db_values_decimal')
+         BEGIN SELECT RAISE(ABORT, 'injected rollup failure'); END;"
+    ))
+    .unwrap();
+    rebuild_database_projection(&conn, &vault).unwrap();
+    assert_eq!(db_index_definitions(&conn), indexes);
+    let diagnostic: String = conn
+        .query_row(
+            "SELECT diagnostic_id FROM db_diagnostics WHERE code = 'rollupError'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        diagnostic,
+        format!("computed:rollup:{database_id}:{failed}")
+    );
+    let counts: (i64, i64, i64) = conn
+        .query_row(
+            "SELECT SUM(value_type = 'formula'), SUM(value_type = 'rollup'),
+                SUM(value_type = 'rollup' AND note_id = ?1) FROM db_values",
+            [&failed],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(counts, (5, 4, 0));
+    conn.execute_batch("DROP TRIGGER fail_one_rollup").unwrap();
+    rebuild_database_projection(&conn, &vault).unwrap();
+    assert_eq!(dump_projection(&conn), healthy);
     drop(conn);
     let _ = fs::remove_dir_all(vault);
 }

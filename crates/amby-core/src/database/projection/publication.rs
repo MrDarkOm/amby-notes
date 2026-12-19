@@ -37,7 +37,7 @@ pub(super) fn replace_projection(
     let full_rebuild = skipped.is_empty();
     if full_rebuild {
         // Drop secondary value indexes inside the transaction so bulk inserts avoid
-        // maintaining B-trees in random key order. They are recreated before formulas/rollups.
+        // maintaining B-trees in random key order.
         drop_db_values_secondary_indexes(tx)?;
         for table in [
             "db_value_files",
@@ -128,9 +128,6 @@ pub(super) fn replace_projection(
             insert_yaml_conflicts(tx, input, record, note)?;
         }
     }
-    if full_rebuild {
-        create_db_values_secondary_indexes(tx)?;
-    }
     if kept.is_empty() {
         replace_diagnostics(tx, &discovery.diagnostics)?;
     } else {
@@ -167,6 +164,11 @@ pub(super) fn replace_projection(
                 )?;
             }
         }
+    }
+    // Computed reads use the (database_id, note_id, property_id) primary key.
+    // Build the secondary indexes once, including all successful computed writes.
+    if full_rebuild {
+        create_db_values_secondary_indexes(tx)?;
     }
     append_yaml_conflict_diagnostics(tx, kept)?;
     Ok(())

@@ -42,16 +42,35 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    about 600k `db_values` and FTS inserts, per-record revision inserts and formula and rollup passes.
    Reading notes twice took 22–23%: `discoverVault` and `loadInputs` each parse every note.
    A `sample` profile put 72% of `replaceProjection` in value inserts that maintain seven secondary indexes.
-   Full rebuilds now drop those indexes inside the transaction and recreate them before formulas run:
-   clean-run median `rebuildMs` 8.1 → 6.6 s (−18%), `projectionChecksum` unchanged. Cached revision
+   The first optimization dropped those indexes inside the transaction and rebuilt them before formulas ran.
+   Clean-run median `rebuildMs` 8.1 → 6.6 s (−18%), `projectionChecksum` unchanged. Cached revision
    inserts gained under 5% and were reverted. `computePhasesMs` now splits the rest: value inserts and
    index creation take about 2.1 s each, formulas 0.6 s and rollups 0.45 s. Skipping the per-note DELETEs of
    computed rows in full rebuilds gained 3.7% and was not kept. Per-note savepoints and upserts dominate the
    compute passes. Record loading now runs on up to four threads, as discovery does: `loadInputs`
    0.93 → 0.29 s, median `rebuildMs` 6.98 → 6.04 s (−13%), checksum unchanged. Keeping discovery's file
    bytes or YAML for reuse was rejected because it would undo the streamed-indexing memory gain.
-   Next candidates: index creation (2.1 s) and per-note savepoints in the compute passes.
-   The debug profile is 3–4× slower, so measure with `--profile scale`.
+   **20 December, scale profile.** Each variant started from the same unmodified baseline.
+   All eighteen projections, including schema SQL, hashed to
+   `b95a153e74c8b7f3ebe469943ee4bf8e2a15d1dc9bfe73f78350ef3e98e089a9`.
+   The first sync after compilation took about twice as long as subsequent syncs. All runs count. Phase medians (ms) come from separate passes, so they do not sum to the total.
+
+   | Variant                      | Rebuild runs (ms)      | Median | Discover |  Load | Replace | Commit | Inserts | Indexes | Formulas | Rollups |
+   | ---------------------------- | ---------------------- | -----: | -------: | ----: | ------: | -----: | ------: | ------: | -------: | ------: |
+   | Baseline                     | 6532.6, 5969.9, 5968.3 | 5969.9 |    811.2 | 292.6 |  4040.2 |  859.0 |  2128.5 |  2095.6 |    615.3 |   455.9 |
+   | SQLite threads=3             | 6652.6, 6301.8, 6124.6 | 6301.8 |    817.2 | 296.7 |  4134.7 |  753.4 |  2140.3 |  2193.0 |    611.6 |   457.6 |
+   | Cache SAVEPOINT and RELEASE  | 6639.8, 6549.1, 6054.0 | 6549.1 |    823.7 | 306.8 |  4076.8 |  739.9 |  2144.0 |  2098.2 |    629.4 |   449.2 |
+   | Index after computed upserts | 6364.4, 5688.4, 5541.5 | 5688.4 |    822.7 | 304.2 |  3481.8 |  762.0 |  2118.2 |  2096.6 |    326.7 |   192.0 |
+   | Baseline repeat              | 6810.2, 6345.5, 6117.1 | 6345.5 |    818.8 | 304.8 |  4108.4 |  739.1 |  2108.3 |  2084.6 |    605.0 |   456.5 |
+   | Index after upserts repeat   | 6128.0, 5700.3, 5611.3 | 5700.3 |    857.5 | 311.2 |  3512.4 |  750.7 |  2111.2 |  2146.4 |    325.6 |   192.5 |
+
+   Rejected parallel sorting and cached savepoint statements. Deferring the seven indexes
+   until after computed writes gained 4.7% in the first triple, close to the 5% gate. Repeating
+   both sides gave a six-run median of 6231.3 → 5694.4 ms (−8.6%).
+   Keep the delay for full rebuilds only. Formula and rollup reads use the primary key.
+   A failed rollup still clears only that note's rollup and publishes its diagnostic.
+   Revisit index design only with a separate schema and query plan review.
+
 4. **Started — typed database errors (14).** Property delete, reorder and rename return a `Refusal` with
    its reason (`failure.rs`). Desktop, CLI and MCP read that reason; wire formats and sentences are unchanged.
    Option edits and value writes (batches and relation updates) follow. `Refusal.detail` holds the finer
