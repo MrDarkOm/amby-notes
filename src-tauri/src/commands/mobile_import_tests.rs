@@ -43,6 +43,9 @@ fn abandoned_picks_are_bounded_and_expire() {
     let key = picks.insert(picked(cache.path()), 1);
     picks.0.lock_or_recover().last_mut().unwrap().created = Instant::now() - TTL;
     assert!(picks.take(&key, 1).is_err());
+    // Windows keeps delete-on-close files visible while the remaining picks are live.
+    assert_eq!(picks.0.lock_or_recover().len(), MAX_PENDING - 1);
+    picks.clear();
     assert_eq!(std::fs::read_dir(cache.path()).unwrap().count(), 0);
 }
 
@@ -75,6 +78,7 @@ fn provider_label_is_never_a_destination_and_size_is_enforced_without_metadata()
     let file = stage(source, dir.path(), &uri, false, 3).unwrap();
     assert_eq!(file.display, "My note.txt");
     assert_eq!(file.extension, "txt");
+    drop(file);
     assert!(stage(source, dir.path(), &uri, true, 3).is_err());
     assert!(stage(source, dir.path(), &uri, false, 2).is_err());
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
