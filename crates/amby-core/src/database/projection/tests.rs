@@ -525,6 +525,7 @@ fn database_fixture_benchmark_reports_rebuild_and_query_timings() {
         search_count += matches;
     }
     let search_ms = search_start.elapsed().as_secs_f64() * 1000.0;
+    let projection_checksum = projection_checksum_sha256(&connection);
     let rebuild_phases_ms = measure_rebuild_phases(&root);
     println!(
         "DB_BENCHMARK_JSON={}",
@@ -547,8 +548,59 @@ fn database_fixture_benchmark_reports_rebuild_and_query_timings() {
             "loadValuesRows": loaded,
             "threeSearchesMs": search_ms,
             "searchCountChecksum": search_count,
+            "projectionChecksum": projection_checksum,
         })
     );
+}
+
+fn projection_checksum_sha256(conn: &Connection) -> String {
+    use sha2::{Digest, Sha256};
+
+    let mut hasher = Sha256::new();
+    for (table, rows) in dump_projection(conn) {
+        hasher.update(b"TABLE:");
+        hasher.update(table.as_bytes());
+        hasher.update(b"\n");
+        for row in rows {
+            hasher.update(row.as_bytes());
+            hasher.update(b"\n");
+        }
+    }
+    let mut statement = conn
+        .prepare(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master \
+             WHERE tbl_name LIKE 'db_%' \
+               AND type IN ('table', 'index') \
+               AND name NOT LIKE 'db_values_fts_%' \
+             ORDER BY type, name, tbl_name",
+        )
+        .unwrap();
+    let schema_rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, Option<String>>(3)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    for (kind, name, tbl_name, sql) in schema_rows {
+        hasher.update(b"SCHEMA:");
+        hasher.update(kind.as_bytes());
+        hasher.update(b"|");
+        hasher.update(name.as_bytes());
+        hasher.update(b"|");
+        hasher.update(tbl_name.as_bytes());
+        hasher.update(b"|");
+        if let Some(sql) = sql {
+            hasher.update(sql.as_bytes());
+        }
+        hasher.update(b"\n");
+    }
+    format!("{:x}", hasher.finalize())
 }
 
 /// Times the steps of `rebuild::rebuild_projection` one by one on a fresh index; keep the two in step.
@@ -1886,6 +1938,185 @@ fn rebuild_restores_the_connection_page_cache_size() {
         .query_row("PRAGMA cache_size", [], |row| row.get(0))
         .unwrap();
     assert_eq!(before, after);
+
+    drop(conn);
+    let _ = fs::remove_dir_all(vault);
+}
+
+fn db_index_definitions(conn: &Connection) -> Vec<(String, String, Option<String>)> {
+    let mut statement = conn
+        .prepare(
+            "SELECT name, tbl_name, sql FROM sqlite_master \
+             WHERE type = 'index' AND tbl_name LIKE 'db_%' \
+             ORDER BY name, tbl_name",
+        )
+        .unwrap();
+    statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap()
+}
+
+#[test]
+fn full_rebuild_preserves_index_definitions_and_typed_queries() {
+    let fresh_vault = temp_vault("fresh-indexes");
+    let fresh_conn = open_connection(&fresh_vault).unwrap();
+    let fresh_indexes = db_index_definitions(&fresh_conn);
+    drop(fresh_conn);
+    let _ = fs::remove_dir_all(fresh_vault);
+
+    let vault = temp_vault("full-rebuild-indexes");
+    let database_id = write_wide_database(&vault, 40);
+    let conn = open_connection(&vault).unwrap();
+    sync_vault(&conn, &vault).unwrap();
+
+    reset_secondary_index_drop_count();
+    rebuild_database_projection(&conn, &vault).unwrap();
+    assert_eq!(
+        secondary_index_drop_count(),
+        1,
+        "full rebuild should drop and recreate secondary value indexes"
+    );
+    assert_eq!(
+        db_index_definitions(&conn),
+        fresh_indexes,
+        "full rebuild must leave identical sqlite_master index names and SQL"
+    );
+
+    // Filter and sort across text, number, checkbox, date, and select properties.
+    let cases = vec![
+        (wide_id(1, 0), "contains", json!("Мир 3"), 4_u64),
+        (wide_id(1, 1), "greaterOrEqual", json!("30"), 10_u64),
+        (wide_id(1, 2), "equals", json!(true), 26_u64),
+        (wide_id(1, 3), "equals", json!("2026-01-15"), 4_u64),
+        (wide_id(1, 4), "equals", json!(wide_id(2, 0)), 5_u64),
+    ];
+    for (property_id, operator, value, expected_count) in cases {
+        let request = DatabaseQueryRequest {
+            expected_generation: 1,
+            database_id: database_id.clone(),
+            context_page_id: None,
+            manual_order: None,
+            property_ids: Some(vec![property_id.clone()]),
+            search: None,
+            sorts: Some(vec![DatabaseSortSpec {
+                field: DatabaseFieldRef::Property {
+                    property_id: property_id.clone(),
+                },
+                direction: "asc".to_owned(),
+                nulls: "last".to_owned(),
+            }]),
+            filter: Some(crate::database::model::DatabaseFilterNode::Condition {
+                field: DatabaseFieldRef::Property { property_id },
+                operator: operator.to_owned(),
+                value: Some(value.to_string()),
+            }),
+            source: DatabaseQuerySource::Inline {
+                spec: DatabaseQuerySpec {
+                    filter: None,
+                    sorts: Vec::new(),
+                },
+            },
+            page: DatabasePageRequest {
+                limit: 100,
+                cursor: None,
+            },
+        };
+        let result = query_database(&conn, &request).unwrap();
+        assert_eq!(
+            result.total_count, expected_count,
+            "unexpected row count for filter operator {operator}"
+        );
+        assert_eq!(result.rows.len() as u64, expected_count);
+    }
+
+    drop(conn);
+    let _ = fs::remove_dir_all(vault);
+}
+
+#[test]
+fn scoped_rebuild_does_not_drop_secondary_indexes() {
+    let vault = temp_vault("scoped-no-index-drop");
+    let db_a = wide_id(8, 1);
+    let db_b = wide_id(8, 2);
+    for (folder, db_id) in [("Alpha", &db_a), ("Beta", &db_b)] {
+        let container = vault.join(folder);
+        fs::create_dir_all(container.join(".ambd/records")).unwrap();
+        fs::write(
+            container.join("ambd.json"),
+            serde_json::to_vec_pretty(&json!({
+                "format": "amby-database",
+                "formatVersion": 1,
+                "databaseId": db_id,
+                "name": folder,
+                "icon": null,
+                "cover": null,
+                "locked": false,
+                "membership": {"kind": "filesystem-descendants", "recursive": true},
+                "properties": [
+                    {"type": "text", "id": wide_id(7, 1), "name": "Title", "pageVisibility": "alwaysShow", "config": {"multiline": false}}
+                ],
+                "viewOrder": [],
+                "defaultViewId": null,
+                "templateOrder": [],
+                "defaultTemplateId": null
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let note_id = if folder == "Alpha" {
+            wide_id(6, 1)
+        } else {
+            wide_id(6, 2)
+        };
+        fs::write(
+            container.join("Item.md"),
+            format!("---\nid: {note_id}\n---\n\n# Item\n"),
+        )
+        .unwrap();
+    }
+
+    let conn = open_connection(&vault).unwrap();
+    sync_vault(&conn, &vault).unwrap();
+    rebuild_database_projection(&conn, &vault).unwrap();
+    let expected_indexes = db_index_definitions(&conn);
+
+    reset_secondary_index_drop_count();
+    rebuild_database_projection_scoped(&conn, &vault, &[db_a.as_str()]).unwrap();
+    assert_eq!(
+        secondary_index_drop_count(),
+        0,
+        "scoped rebuild must not drop secondary value indexes"
+    );
+    assert_eq!(db_index_definitions(&conn), expected_indexes);
+
+    drop(conn);
+    let _ = fs::remove_dir_all(vault);
+}
+
+#[test]
+fn failed_full_rebuild_rolls_back_with_secondary_indexes_present() {
+    let vault = temp_vault("rebuild-rollback-indexes");
+    write_wide_database(&vault, 5);
+    let conn = open_connection(&vault).unwrap();
+    sync_vault(&conn, &vault).unwrap();
+    let before_indexes = db_index_definitions(&conn);
+
+    conn.execute_batch(
+        "CREATE TRIGGER fail_db_values_insert \
+         BEFORE INSERT ON db_values \
+         BEGIN SELECT RAISE(ABORT, 'injected db_values failure'); END;",
+    )
+    .unwrap();
+
+    let err = rebuild_database_projection(&conn, &vault).unwrap_err();
+    assert!(err.contains("injected db_values failure"), "got: {err}");
+    assert_eq!(
+        db_index_definitions(&conn),
+        before_indexes,
+        "rollback must restore every dropped secondary index"
+    );
 
     drop(conn);
     let _ = fs::remove_dir_all(vault);

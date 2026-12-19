@@ -1,5 +1,45 @@
 use rusqlite::{Connection, OptionalExtension};
 
+/// Secondary indexes on `db_values` (and `db_value_options`). Kept in one shared list so
+/// `init_schema` and full database rebuilds (which drop and recreate them inside the publish
+/// transaction) cannot drift.
+pub(crate) const DB_VALUES_SECONDARY_INDEXES: &[(&str, &str)] = &[
+    (
+        "idx_db_values_text",
+        "CREATE INDEX IF NOT EXISTS idx_db_values_text
+            ON db_values(database_id, property_id, text_sort_key, note_id)",
+    ),
+    (
+        "idx_db_values_decimal",
+        "CREATE INDEX IF NOT EXISTS idx_db_values_decimal
+            ON db_values(database_id, property_id, decimal_sort_key, note_id)",
+    ),
+    (
+        "idx_db_values_date",
+        "CREATE INDEX IF NOT EXISTS idx_db_values_date
+            ON db_values(database_id, property_id, date_start_key, note_id)",
+    ),
+    (
+        "idx_db_values_bool",
+        "CREATE INDEX IF NOT EXISTS idx_db_values_bool
+            ON db_values(database_id, property_id, bool_value, note_id)",
+    ),
+    (
+        "idx_db_values_option",
+        "CREATE INDEX IF NOT EXISTS idx_db_values_option
+            ON db_values(database_id, property_id, option_id, note_id)",
+    ),
+    (
+        "idx_db_value_options_option",
+        "CREATE INDEX IF NOT EXISTS idx_db_value_options_option
+            ON db_value_options(database_id, property_id, option_id, note_id)",
+    ),
+    (
+        "idx_db_values_note",
+        "CREATE INDEX IF NOT EXISTS idx_db_values_note ON db_values(note_id)",
+    ),
+];
+
 pub fn init_schema(conn: &Connection) -> Result<(), String> {
     let has_workshops: bool = conn
         .query_row(
@@ -284,24 +324,11 @@ pub fn init_schema(conn: &Connection) -> Result<(), String> {
             ON db_members(database_id, parent_note_id, note_id);
         CREATE INDEX IF NOT EXISTS idx_db_members_title
             ON db_members(database_id, title_sort_key, note_id);
-        CREATE INDEX IF NOT EXISTS idx_db_values_text
-            ON db_values(database_id, property_id, text_sort_key, note_id);
-        CREATE INDEX IF NOT EXISTS idx_db_values_decimal
-            ON db_values(database_id, property_id, decimal_sort_key, note_id);
-        CREATE INDEX IF NOT EXISTS idx_db_values_date
-            ON db_values(database_id, property_id, date_start_key, note_id);
-        CREATE INDEX IF NOT EXISTS idx_db_values_bool
-            ON db_values(database_id, property_id, bool_value, note_id);
-        CREATE INDEX IF NOT EXISTS idx_db_values_option
-            ON db_values(database_id, property_id, option_id, note_id);
-        CREATE INDEX IF NOT EXISTS idx_db_value_options_option
-            ON db_value_options(database_id, property_id, option_id, note_id);
         CREATE INDEX IF NOT EXISTS idx_db_relation_target
             ON db_relation_edges(property_id, target_note_id, source_note_id);
         CREATE INDEX IF NOT EXISTS idx_db_databases_attached_note
             ON db_databases(attached_note_id);
         CREATE INDEX IF NOT EXISTS idx_db_members_parent_note ON db_members(parent_note_id);
-        CREATE INDEX IF NOT EXISTS idx_db_values_note ON db_values(note_id);
         CREATE INDEX IF NOT EXISTS idx_db_relation_edges_source_note
             ON db_relation_edges(source_note_id);
 
@@ -334,6 +361,10 @@ pub fn init_schema(conn: &Connection) -> Result<(), String> {
         "#,
     )
     .map_err(|e| e.to_string())?;
+
+    for (_, sql) in DB_VALUES_SECONDARY_INDEXES {
+        conn.execute(sql, []).map_err(|e| e.to_string())?;
+    }
 
     // Cache-only schema version 2. Introspection makes an interrupted upgrade
     // repeatable; NULL stamps force one read of old rows without touching Markdown

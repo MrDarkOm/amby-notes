@@ -34,7 +34,11 @@ pub(super) fn replace_projection(
             }
         }
     }
-    if skipped.is_empty() {
+    let full_rebuild = skipped.is_empty();
+    if full_rebuild {
+        // Drop secondary value indexes inside the transaction so bulk inserts avoid
+        // maintaining B-trees in random key order. They are recreated before formulas/rollups.
+        drop_db_values_secondary_indexes(tx)?;
         for table in [
             "db_value_files",
             "db_value_options",
@@ -124,6 +128,9 @@ pub(super) fn replace_projection(
             insert_yaml_conflicts(tx, input, record, note)?;
         }
     }
+    if full_rebuild {
+        create_db_values_secondary_indexes(tx)?;
+    }
     if kept.is_empty() {
         replace_diagnostics(tx, &discovery.diagnostics)?;
     } else {
@@ -162,6 +169,38 @@ pub(super) fn replace_projection(
         }
     }
     append_yaml_conflict_diagnostics(tx, kept)?;
+    Ok(())
+}
+
+#[cfg(test)]
+thread_local! {
+    static SECONDARY_INDEX_DROP_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(super) fn reset_secondary_index_drop_count() {
+    SECONDARY_INDEX_DROP_COUNT.with(|count| count.set(0));
+}
+
+#[cfg(test)]
+pub(super) fn secondary_index_drop_count() -> usize {
+    SECONDARY_INDEX_DROP_COUNT.with(|count| count.get())
+}
+
+pub(super) fn drop_db_values_secondary_indexes(tx: &Transaction<'_>) -> Result<(), String> {
+    #[cfg(test)]
+    SECONDARY_INDEX_DROP_COUNT.with(|count| count.set(count.get() + 1));
+    for (name, _) in crate::index::schema::DB_VALUES_SECONDARY_INDEXES {
+        tx.execute(&format!("DROP INDEX IF EXISTS {name}"), [])
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
+pub(super) fn create_db_values_secondary_indexes(tx: &Transaction<'_>) -> Result<(), String> {
+    for (_, sql) in crate::index::schema::DB_VALUES_SECONDARY_INDEXES {
+        tx.execute(sql, []).map_err(|error| error.to_string())?;
+    }
     Ok(())
 }
 

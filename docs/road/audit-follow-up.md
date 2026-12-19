@@ -39,8 +39,12 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    now reports `rebuildPhasesMs`. Three scale runs took 7.7–9.7 s. `replaceProjection` took 65–67%:
    about 600k `db_values` and FTS inserts, per-record revision inserts and formula and rollup passes.
    Reading notes twice took 22–23%: `discoverVault` and `loadInputs` each parse every note.
-   Split `replaceProjection` with timers before optimizing. Reuse discovery's parsed frontmatter only if
-   diagnostics stay identical. The debug profile is 3–4× slower, so measure with `--profile scale`.
+   A `sample` profile put 72% of `replaceProjection` in value inserts that maintain seven secondary indexes.
+   Full rebuilds now drop those indexes inside the transaction and recreate them before formulas run:
+   clean-run median `rebuildMs` 8.1 → 6.6 s (−18%), `projectionChecksum` unchanged. Cached revision
+   inserts gained under 5% and were reverted. Next: batch formula and rollup passes (about 27% of
+   `replaceProjection`), then reuse discovery's parsed frontmatter if diagnostics stay identical.
+   The debug profile is 3–4× slower, so measure with `--profile scale`.
 4. **Started — typed database errors (14).** Property delete, reorder and rename return a `Refusal` with
    its reason (`failure.rs`). Desktop, CLI and MCP read that reason; wire formats and sentences are unchanged.
    Next family: option edits (`update_database_property_options`), whose vault-tool `option_error` still
