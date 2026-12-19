@@ -1,16 +1,56 @@
-# Amby 0.1.11 — audit follow-up and Android work schedule
+# Amby 0.1.11 — application quality and scale
 
-Status on 2026-12-19 · Planned on dev at b2e844ae. No implementation or release is authorized by this file.
-Android remains the first product priority. The December audit is evidence at one revision. This plan
-supersedes its priority and effort estimates. It is self-contained even without the local Russian transcript.
+## Current priorities · 2026-12-19
 
-| Queue  | Outcome                                                                                 | Status                                            | Five-hour windows                  |
-| ------ | --------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------- |
-| F1–F4  | Preserve identity, report incomplete reads, handle bursts, review dependency exceptions | Ported to dev locally, uncommitted                | 1–2, reserve 1                     |
-| M0–M5  | Measure and trim startup during [Android development](mobile.md)                        | M1-B rejected, W6 lazy loading needs phone timing | 3–5 distributed across mobile work |
-| B1–B10 | Storage, editor, sync and maintenance work                                              | Deferred until triggered                          | Estimate per selected item         |
-| A1–A5  | Android product itself                                                                  | A1 shell and touch integrated, device retest open | Separate forecast below            |
-| P1–P4  | Whole-application audit, scale measurements and backlog (owner priority 2026-12-18)     | Local scale work on dev after `d1d81b6d`          | Next: device measurements          |
+The 18 December decision puts shared application quality, scale and technical debt first.
+The Android branch is merged. Keep mobile regression coverage while working on shared code.
+The historical windows below explain earlier decisions. Use this table for scheduling.
+The numbers refer to the 17 items in section 18 of the 15 December audit.
+
+| Cycle                      | Done on dev through `481f64d2`                                                                                                                                           | Remaining work                                                                                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Stability               | 1–4. Sync preserves folder identity when siblings intervene. Reciprocal SQL errors surface. Rust advisories were reviewed. Watcher batches merge in linear time.         | Keep the regression tests. Fix confirmed data-loss or correctness issues before optimization.                                                                                                                     |
+| 2. Startup                 | 5, 9–10. Measured chunk alternatives, deferred Lucide and reduced emoji data. The CodeMirror split did not improve time to edit and was dropped.                         | 6. Compare repeatable timings and memory. Revisit startup only with a measured bottleneck.                                                                                                                        |
+| 3. Large vaults            | 7–8, 13. Cached folder counts, batched path queries, streamed cold indexing, link resolution, bounded search ranking. Tested synthetic 50k and 100k vaults.              | Repeat the cold-open comparison and keep the memory gain. Check warm opens with missing and duplicate IDs before changing discovery.                                                                              |
+| 4. Documents and databases | 11–12, partly complete. Live admission reuse, one-pass word counts, page counts in cursors, batched reciprocal reads, prepared projection inserts, formulas and rollups. | Embedded tables read visible values only. Project the full workspace next. Profile wide rebuilds. Keep footnotes low priority unless save latency becomes visible.                                                |
+| 5. Architecture            | 15 complete. Package manager and projection split. 16–17 partial. Idle sync uses one listing and ESLint enforces import boundaries.                                      | 14. Replace text-based database error classification in small groups. Measure remaining sync scans. Retire 24 dated import exceptions. Check browser adapter and plugin contracts when changing their boundaries. |
+
+### Execution order
+
+1. **Now — measure regressions (6).** Compare matching phases and sizes on the same host and profile with
+   `node scripts/compare-scale-benchmark.mjs baseline.json candidate.json`. Re-run wall time or peak RSS increases
+   over 10% under quiet conditions. Compare medians before making a decision. A single slow run is advisory.
+   In two existing scale reports for 50k notes the cold process took 13.22 → 15.59 s and peak RSS fell
+   from 324 → 141 MB. Repeat the timing before attributing the difference to streaming.
+2. **Done — narrow database pages (12, audit 7.3).** Queries accept optional `propertyIds`; omitted still
+   returns full rows. Embedded tables with hidden columns request visible values only, existence checks
+   request none, and CSV/SQL exports replay the query without a projection. On the 10k-row, 60-property
+   fixture a 100-row page with six properties fell from 676,544 to 205,474 bytes (−69.6%) and from
+   31.1 to 7.7 ms. That is one debug-profile run of `npm run db:benchmark -- --size 10000 --properties 60`
+   on one host. Rust tests cover membership, order, totals, revisions, inverse relations, empty
+   projections and stale cursors. Native contract tests cover the desktop adapter.
+3. **Next — full database workspace (12).** Refetch complete rows for peek and CSV before enabling
+   projection there. Cover hidden grouping fields, gallery covers, automatic card fields and stale edits.
+   Profile discovery, record parsing, value inserts and rollup reads separately. Preserve malformed-file
+   errors before changing parsing. Treat index redesign as a separate schema decision.
+4. **Next — typed database errors (14).** Start with one mutation family. Preserve localized notices,
+   CLI/MCP behavior and compatibility with older responses. Assert that message wording can change
+   without changing the error code. Remove related import exceptions when their dependencies move.
+5. **Then — measured follow-ups (11, 16, 17).** Compare remote-change and bulk-move sync passes with
+   the idle baseline. Keep full reconciliation when state is uncertain. Check 10k-block Markdown
+   round trips with and without footnotes before optimizing save. Reduce remaining adapter duplication
+   and test public plugin contracts one boundary at a time.
+
+### Android maintenance and release gates
+
+The phone shell, native build, private vault, recovery and sync reached dev in `2915be31`.
+The owner checked Back on W13. W14 added missing translations and passed the emulator tab-menu check.
+Two disposable emulators covered interrupted transfers. Physical network transitions, background
+restrictions, desktop-to-phone convergence, conflicts and disconnect still need a disposable test vault.
+Release signing, APK updates and publication remain separate decisions. The local APK uses a test key.
+See the [mobile roadmap](mobile.md) for product scope. No release action is authorized by this plan.
+
+## Historical evidence and working agreements
 
 ### P-window whole-application audit · 2026-12-18 · android-0.1.11 (uncommitted)
 
@@ -920,12 +960,12 @@ Allow one follow-up window for this check. In parallel start M0 per section 5 wi
 measurement script and fixtures. Retain the estimate of 3–5 distributed
 performance windows pending hardware measurements and the second window review.
 
-## 1. Start here next time
+## 1. Coordination checklist
 
 On an explicit request to implement, the designated coordinator reads the current AGENTS.md, [route map](../ai/MAP.md),
 [guidelines](../ai/agent-guidelines.md), this schedule and the latest handoff. Confirm dev, record HEAD and
 working changes. Preserve the owner's changes, especially mobile.md and the local audit. Check for fixes
-already landed. Select the first unfinished card with all prerequisites met. Reproduce before changing code.
+already landed. Use the current execution order at the top of this file. Select the first unfinished card with all prerequisites met. Reproduce before changing code.
 Do not start all backlog items when asked to run the first batch.
 
 1. Check agents, permissions and quotas as in section 2. Record actual start and stop times in Helsinki time.
@@ -1101,7 +1141,7 @@ Documentation names Tauri 2.11.5 and Specta rc.22 while the audited lock had 2.1
 - Keep dependency upgrades separate. Record the Mermaid 11/12 dependency paths and npm override rationale
   for B9. Do not force major versions or edit lockfiles merely to make the gate green.
 
-## 4. Android schedule and audit work in parallel
+## 4. Historical Android schedule and parallel audit work
 
 [Mobile roadmap sections 4–5 and 9–10](mobile.md) own product scope, signed delivery and design decisions.
 This schedule estimates engineering effort, including the audit work. It makes no release commitment.
@@ -1212,7 +1252,7 @@ Only add a deterministic size check after agreeing on a baseline. No release blo
 
 Take one card when a measurement, incident or adjacent planned change justifies it.
 The coordinator selects an owner and sets an estimate after reproducing the need.
-All cards start deferred. They do not delay Android by default.
+The current priorities above supersede these original activation criteria.
 
 | ID and owner                     | Start when                                                 | Work and completion evidence                                                                                                                                                                                                                   |
 | -------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
