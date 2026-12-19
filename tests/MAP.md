@@ -26,6 +26,11 @@ Focused iteration: `npm run test -- <test-path>` or
 [AGENTS.md](../AGENTS.md). Passing tests in an isolated area are not proof that
 the integrated application passes.
 
+[sync-vault.tsx](native/sync-vault.tsx) checks two native peers against a disposable
+server. [sync-wait.ts](native/sync-wait.ts) observes uploads before writes and
+uses elapsed time for deadlines. [sync-wait.test.ts](native/sync-wait.test.ts)
+covers status races and clock changes.
+
 For real desktop testing consult [native-storage-contract.md](../docs/native-storage-contract.md)
 and [native-ui-smoke.md](../docs/native-ui-smoke.md) before running the matching
 `test:storage:live` / `test:native:ui` scripts. These need the native environment;

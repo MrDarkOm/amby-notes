@@ -147,15 +147,24 @@ pub(super) fn classify(
     }
     for dir in candidates {
         let prefix = format!("{dir}/");
-        let under_all = all_by_path
-            .range(dir.as_str()..)
-            .take_while(|(path, _)| **path == dir || path.starts_with(&prefix))
-            .count();
-        let under_missing: Vec<(&str, &ItemRecord)> = missing
-            .range(dir.as_str()..)
-            .take_while(|(path, _)| **path == dir.as_str() || path.starts_with(&prefix))
-            .map(|(path, record)| (*path, *record))
-            .collect();
+        // The exact directory is counted on its own, then the descendants are scanned from the
+        // slash-terminated prefix: siblings such as `A-old` or `A.md` sort between `A` and `A/`
+        // and must not end the walk before the first descendant.
+        let under_all = usize::from(all_by_path.contains_key(dir.as_str()))
+            + all_by_path
+                .range(prefix.as_str()..)
+                .take_while(|(path, _)| path.starts_with(&prefix))
+                .count();
+        let mut under_missing: Vec<(&str, &ItemRecord)> = Vec::new();
+        if let Some((path, record)) = missing.get_key_value(dir.as_str()) {
+            under_missing.push((*path, *record));
+        }
+        under_missing.extend(
+            missing
+                .range(prefix.as_str()..)
+                .take_while(|(path, _)| path.starts_with(&prefix))
+                .map(|(path, record)| (*path, *record)),
+        );
         if under_missing.is_empty() || under_missing.len() != under_all {
             continue; // something under it is still here or already paired
         }
