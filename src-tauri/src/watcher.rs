@@ -251,17 +251,39 @@ impl EventBatch {
         if state.depth > 0 {
             return Vec::new();
         }
+        // Keep the lock for the merge so concurrent begin/push/end calls retain their
+        // existing ordering around batch release.
+        let mut held = std::mem::take(&mut state.held);
         let mut merged: Vec<VaultFileChangedPayload> = Vec::new();
-        for event in std::mem::take(&mut state.held) {
-            match merged
-                .iter_mut()
-                .find(|seen| seen.path == event.path && seen.generation == event.generation)
-            {
-                Some(seen) => seen.kind = event.kind,
-                None => merged.push(event),
+        let mut positions: HashMap<(&str, u64), usize> = HashMap::new();
+        for event in &mut held {
+            let key = (event.path.as_str(), event.generation);
+            let kind = std::mem::take(&mut event.kind);
+            match positions.entry(key) {
+                std::collections::hash_map::Entry::Occupied(entry) => {
+                    merged[*entry.get()].kind = kind;
+                }
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    entry.insert(merged.len());
+                    merged.push(VaultFileChangedPayload {
+                        path: event.path.clone(),
+                        generation: event.generation,
+                        kind,
+                    });
+                }
             }
         }
         merged
+    }
+
+    #[cfg(feature = "native-contract")]
+    pub(crate) fn holds_path(&self, path: &Path) -> bool {
+        self.state.lock().is_ok_and(|state| {
+            state
+                .held
+                .iter()
+                .any(|event| Path::new(&event.path) == path)
+        })
     }
 }
 
@@ -292,12 +314,132 @@ impl WatcherState {
 #[cfg(test)]
 mod event_batch_tests {
     use super::*;
+    use std::time::{Duration, Instant};
 
     fn event(kind: &str, path: &str) -> VaultFileChangedPayload {
         VaultFileChangedPayload {
             kind: kind.into(),
             path: path.into(),
             generation: 1,
+        }
+    }
+
+    fn event_with_generation(kind: &str, path: &str, generation: u64) -> VaultFileChangedPayload {
+        VaultFileChangedPayload {
+            kind: kind.into(),
+            path: path.into(),
+            generation,
+        }
+    }
+
+    fn old_merge(events: Vec<VaultFileChangedPayload>) -> Vec<VaultFileChangedPayload> {
+        let mut merged: Vec<VaultFileChangedPayload> = Vec::new();
+        for event in events {
+            match merged
+                .iter_mut()
+                .find(|seen| seen.path == event.path && seen.generation == event.generation)
+            {
+                Some(seen) => seen.kind = event.kind,
+                None => merged.push(event),
+            }
+        }
+        merged
+    }
+
+    fn batched_merge(events: Vec<VaultFileChangedPayload>) -> Vec<VaultFileChangedPayload> {
+        let batch = EventBatch::default();
+        batch.begin();
+        assert!(batch.push(events).is_empty());
+        batch.end()
+    }
+
+    fn benchmark_batch_merge(events: &[VaultFileChangedPayload]) -> (Duration, Duration) {
+        let expected = old_merge(events.to_vec());
+        let warm = batched_merge(events.to_vec());
+        assert_eq!(warm, expected);
+
+        let mut samples = Vec::with_capacity(5);
+        let mut baseline = Vec::with_capacity(5);
+        for _ in 0..5 {
+            let input = events.to_vec();
+            let start = Instant::now();
+            let original = old_merge(input);
+            baseline.push(start.elapsed());
+            assert_eq!(original, expected);
+            let batch = EventBatch::default();
+            batch.begin();
+            assert!(batch.push(events.to_vec()).is_empty());
+            let started = Instant::now();
+            let merged = batch.end();
+            let elapsed = started.elapsed();
+            assert_eq!(merged, expected);
+            std::hint::black_box(merged.len());
+            samples.push(elapsed);
+        }
+        samples.sort_unstable();
+        baseline.sort_unstable();
+        (baseline[2], samples[2])
+    }
+
+    #[test]
+    fn event_batch_matches_the_previous_algorithm_for_mixed_sequences() {
+        let sequences = [
+            vec![
+                event_with_generation("create", "/v/a.md", 1),
+                event_with_generation("modify", "/v/b.md", 1),
+                event_with_generation("remove", "/v/a.md", 2),
+                event_with_generation("rename", "/v/a.md", 1),
+                event_with_generation("modify", "/v/b.md", 1),
+            ],
+            vec![
+                event_with_generation("remove", "/v/c.md", 8),
+                event_with_generation("create", "/v/a.md", 3),
+                event_with_generation("modify", "/v/c.md", 8),
+                event_with_generation("rename", "/v/a.md", 4),
+                event_with_generation("create", "/v/a.md", 3),
+                event_with_generation("modify", "/v/d.md", 4),
+            ],
+            vec![],
+        ];
+
+        for sequence in sequences {
+            assert_eq!(batched_merge(sequence.clone()), old_merge(sequence));
+        }
+    }
+
+    #[test]
+    #[ignore = "manual event batch performance benchmark"]
+    fn event_batch_merge_benchmark() {
+        let unique = |count: usize| {
+            (0..count)
+                .map(|index| event_with_generation("modify", &format!("/v/{index}.md"), 1))
+                .collect::<Vec<_>>()
+        };
+        let repeated = (0..10_000)
+            .map(|index| {
+                event_with_generation(
+                    "modify",
+                    &format!("/v/{}.md", index % 100),
+                    (index % 2) as u64,
+                )
+            })
+            .collect::<Vec<_>>();
+        let duplicate_heavy = (0..10_000)
+            .map(|index| {
+                let path = format!("/v/{}.md", index % 100);
+                let kind = ["create", "modify", "remove", "rename"][(index / 200) % 4];
+                event_with_generation(kind, &path, ((index / 100) % 2) as u64)
+            })
+            .collect::<Vec<_>>();
+
+        for (name, events) in [
+            ("unique-1k", unique(1_000)),
+            ("unique-10k", unique(10_000)),
+            ("duplicates-10k-100-keys", repeated),
+            ("duplicates-10k-200-keys", duplicate_heavy),
+        ] {
+            let (before, after) = benchmark_batch_merge(&events);
+            eprintln!("{name}: five-run median {before:?} -> {after:?}");
         }
     }
 
@@ -392,6 +534,18 @@ mod event_batch_tests {
             batch.push(vec![event("modify", "/v/d.md")]),
             vec![event("modify", "/v/d.md")]
         );
+
+        batch.begin();
+        batch.push(vec![event("create", "/v/e.md")]);
+        assert_eq!(batch.end(), vec![event("create", "/v/e.md")]);
+    }
+
+    #[test]
+    fn empty_batch_releases_no_events() {
+        let batch = EventBatch::default();
+        batch.begin();
+        assert!(batch.push(Vec::new()).is_empty());
+        assert!(batch.end().is_empty());
     }
 
     #[test]
