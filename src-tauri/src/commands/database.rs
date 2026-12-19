@@ -453,7 +453,7 @@ pub fn create_database_property(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databasePropertyCreateFailed"))?;
+            .map_err(refused("databasePropertyCreateFailed"))?;
             scope.rebuild_databases_or_warn(&[request.database_id.as_str()], &mut created.warnings);
             tracing::info!(
                 event = "create_database_property",
@@ -486,7 +486,7 @@ pub fn change_database_property_type(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databasePropertyTypeChangeFailed"))?;
+            .map_err(refused("databasePropertyTypeChangeFailed"))?;
             scope.rebuild_databases_or_warn(&[request.database_id.as_str()], &mut changed.warnings);
             tracing::info!(
                 event = "change_database_property_type",
@@ -641,7 +641,7 @@ pub fn update_database_property_config(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databasePropertyConfigFailed"))?;
+            .map_err(refused("databasePropertyConfigFailed"))?;
             scope.rebuild_databases_or_warn(&[request.database_id.as_str()], &mut updated.warnings);
             tracing::info!(
                 event = "update_database_property_config",

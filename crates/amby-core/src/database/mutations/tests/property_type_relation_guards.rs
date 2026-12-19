@@ -48,7 +48,7 @@ fn property_type_change_rejects_stale_or_missing_related_manifest_cas_without_wr
             },
         )
         .unwrap_err();
-        assert!(error.to_ascii_lowercase().contains("revision"));
+        assert!(error.message.to_ascii_lowercase().contains("revision"));
         assert_eq!(fs::read(source_path).unwrap(), source_before);
         assert_eq!(fs::read(target_path).unwrap(), target_before);
         let _ = fs::remove_dir_all(vault);
@@ -103,7 +103,7 @@ fn property_type_change_source_yaml_binding_error_precedes_target_planning() {
         },
     )
     .unwrap_err();
-    assert!(error.to_ascii_lowercase().contains("yaml"));
+    assert!(error.message.to_ascii_lowercase().contains("yaml"));
     assert_eq!(fs::read(source_path).unwrap(), source_before);
     assert_eq!(fs::read(target_path).unwrap(), target_before);
     let _ = fs::remove_dir_all(vault);
@@ -166,8 +166,8 @@ fn property_type_change_formula_dependency_error_precedes_target_planning() {
     )
     .unwrap_err();
     assert!(
-        error.to_ascii_lowercase().contains("depend")
-            || error.to_ascii_lowercase().contains("formula"),
+        error.message.to_ascii_lowercase().contains("depend")
+            || error.message.to_ascii_lowercase().contains("formula"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(source_path).unwrap(), source_before);
@@ -238,7 +238,10 @@ fn property_type_change_durable_source_values_error_precedes_target_planning() {
         },
     )
     .unwrap_err();
-    assert!(error.to_ascii_lowercase().contains("existing values"));
+    assert!(error
+        .message
+        .to_ascii_lowercase()
+        .contains("existing values"));
     assert_eq!(fs::read(source_path).unwrap(), source_before);
     assert_eq!(fs::read(target_path).unwrap(), target_before);
     let _ = fs::remove_dir_all(vault);
@@ -314,8 +317,8 @@ fn property_type_change_rejects_topology_change_with_durable_inverse_values() {
     )
     .unwrap_err();
     assert!(
-        error.to_ascii_lowercase().contains("value")
-            || error.to_ascii_lowercase().contains("durable"),
+        error.message.to_ascii_lowercase().contains("value")
+            || error.message.to_ascii_lowercase().contains("durable"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(source_path).unwrap(), source_before);
@@ -482,8 +485,8 @@ fn property_type_change_rejects_nonempty_case_insensitive_trimmed_relation_key()
     )
     .unwrap_err();
     assert!(
-        error.to_ascii_lowercase().contains("value")
-            || error.to_ascii_lowercase().contains("clear"),
+        error.message.to_ascii_lowercase().contains("value")
+            || error.message.to_ascii_lowercase().contains("clear"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(&fixture.source_note_path).unwrap(), source_before);
@@ -550,8 +553,8 @@ fn property_type_change_rejects_legacy_nonempty_alias_next_to_empty_relation_key
     )
     .unwrap_err();
     assert!(
-        error.to_ascii_lowercase().contains("value")
-            || error.to_ascii_lowercase().contains("clear"),
+        error.message.to_ascii_lowercase().contains("value")
+            || error.message.to_ascii_lowercase().contains("clear"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(&fixture.source_note_path).unwrap(), source_before);
@@ -645,8 +648,8 @@ fn property_type_change_blocks_malformed_outer_yaml_but_ignores_nested_values() 
     )
     .unwrap_err();
     assert!(
-        error.to_ascii_lowercase().contains("yaml")
-            || error.to_ascii_lowercase().contains("inspect"),
+        error.message.to_ascii_lowercase().contains("yaml")
+            || error.message.to_ascii_lowercase().contains("inspect"),
         "unexpected error: {error}"
     );
     assert_eq!(

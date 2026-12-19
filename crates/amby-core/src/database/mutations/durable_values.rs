@@ -1,3 +1,4 @@
+use crate::database::failure::{FailureReason, Refusal};
 use std::fs;
 use std::path::Path;
 
@@ -11,7 +12,7 @@ pub(super) fn ensure_property_has_no_durable_values(
     database_id: &str,
     container: &Path,
     property: &PropertyDefinition,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let canonical_vault = vault.canonicalize().map_err(|error| error.to_string())?;
     let vault = canonical_vault.as_path();
     let property_id = property.id().unwrap_or_default();
@@ -26,7 +27,7 @@ pub(super) fn ensure_property_has_no_durable_values(
         .map_err(|error| format!("A template cannot be read: {error}"))?
     {
         if template.values.get(property_id).is_some_and(|value| !matches!(value, crate::database::format::PropertyValue::Relation { target_note_ids, .. } if target_note_ids.is_empty())) {
-            return Err("Property type can only be changed after its template values are cleared".to_owned());
+            return Err(Refusal::new(FailureReason::Failed, "Property type can only be changed after its template values are cleared"));
         }
     }
     let prop_name = property.name();
@@ -73,7 +74,8 @@ pub(super) fn ensure_property_has_no_durable_values(
             return Err(format!(
                 "Cannot safely inspect database-owned values at {}: {}",
                 diagnostic.path, diagnostic.message
-            ));
+            )
+            .into());
         }
     }
     for note in discovery
@@ -102,10 +104,10 @@ pub(super) fn ensure_property_has_no_durable_values(
             })
         };
         if has_prop {
-            return Err(
-                "Property type can only be changed after its existing values are cleared"
-                    .to_owned(),
-            );
+            return Err(Refusal::new(
+                FailureReason::ValuesNotEmpty,
+                "Property type can only be changed after its existing values are cleared",
+            ));
         }
     }
 
@@ -115,12 +117,20 @@ pub(super) fn ensure_property_has_no_durable_values(
     let records_dir = container.join(".ambd/records");
     let records_present = match fs::symlink_metadata(&records_dir) {
         Ok(metadata) if metadata.file_type().is_symlink() => {
-            return Err("Database record store is a symbolic link".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Database record store is a symbolic link",
+            ));
         }
         Ok(metadata) if metadata.is_dir() => true,
-        Ok(_) => return Err("Database record store is not a directory".to_owned()),
+        Ok(_) => {
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Database record store is not a directory",
+            ))
+        }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.to_string().into()),
     };
     if records_present {
         for entry in fs::read_dir(&records_dir).map_err(|error| error.to_string())? {
@@ -138,7 +148,10 @@ pub(super) fn ensure_property_has_no_durable_values(
             )
             .map_err(|error| format!("Cannot inspect durable record values: {error}"))?;
             if !parsed.is_writable() {
-                return Err("A record is read-only; property type was not changed".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::ReadOnly,
+                    "A record is read-only; property type was not changed",
+                ));
             }
             let has_value = parsed.value.values.get(property_id).is_some_and(|value| {
                 !matches!(
@@ -148,10 +161,10 @@ pub(super) fn ensure_property_has_no_durable_values(
                 )
             });
             if has_value || parsed.value.yaml_sync_bases.contains_key(property_id) {
-                return Err(
-                    "Property type can only be changed after its existing values are cleared"
-                        .to_owned(),
-                );
+                return Err(Refusal::new(
+                    FailureReason::ValuesNotEmpty,
+                    "Property type can only be changed after its existing values are cleared",
+                ));
             }
         }
     }
@@ -159,12 +172,20 @@ pub(super) fn ensure_property_has_no_durable_values(
     let templates_dir = container.join(".ambd/templates");
     let templates_present = match fs::symlink_metadata(&templates_dir) {
         Ok(metadata) if metadata.file_type().is_symlink() => {
-            return Err("Database template store is a symbolic link".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Database template store is a symbolic link",
+            ));
         }
         Ok(metadata) if metadata.is_dir() => true,
-        Ok(_) => return Err("Database template store is not a directory".to_owned()),
+        Ok(_) => {
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Database template store is not a directory",
+            ))
+        }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.to_string().into()),
     };
     if templates_present {
         for entry in fs::read_dir(&templates_dir).map_err(|error| error.to_string())? {
@@ -181,7 +202,10 @@ pub(super) fn ensure_property_has_no_durable_values(
                 parse_template(&fs::read(entry.path()).map_err(|error| error.to_string())?)
                     .map_err(|error| error.to_string())?;
             if !parsed.is_writable() {
-                return Err("A template is read-only; property type was not changed".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::ReadOnly,
+                    "A template is read-only; property type was not changed",
+                ));
             }
             let has_value = parsed.value.values.get(property_id).is_some_and(|value| {
                 !matches!(
@@ -191,10 +215,10 @@ pub(super) fn ensure_property_has_no_durable_values(
                 )
             });
             if has_value {
-                return Err(
-                    "Property type can only be changed after its template values are cleared"
-                        .to_owned(),
-                );
+                return Err(Refusal::new(
+                    FailureReason::Failed,
+                    "Property type can only be changed after its template values are cleared",
+                ));
             }
         }
     }

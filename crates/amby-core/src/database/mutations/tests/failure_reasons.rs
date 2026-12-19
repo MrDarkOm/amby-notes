@@ -52,7 +52,7 @@ fn a_stale_manifest_revision_is_a_revision_conflict() {
         &new_property(&created, &created.manifest_revision, "B", "text"),
     )
     .unwrap_err();
-    assert_eq!(classify(&stale), FailureReason::RevisionConflict, "{stale}");
+    assert_typed(&stale, FailureReason::RevisionConflict);
     let _ = fs::remove_dir_all(vault);
 }
 
@@ -73,14 +73,14 @@ fn a_repeated_property_name_is_name_taken_and_an_empty_one_is_invalid() {
         &new_property(&created, &first.manifest_revision, "Price", "number"),
     )
     .unwrap_err();
-    assert_eq!(classify(&twice), FailureReason::NameTaken, "{twice}");
+    assert_typed(&twice, FailureReason::NameTaken);
     let empty = create_database_property(
         &vault,
         &watcher,
         &new_property(&created, &first.manifest_revision, "  ", "number"),
     )
     .unwrap_err();
-    assert_eq!(classify(&empty), FailureReason::InvalidName, "{empty}");
+    assert_typed(&empty, FailureReason::InvalidName);
     let _ = fs::remove_dir_all(vault);
 }
 
@@ -111,7 +111,7 @@ fn a_broken_formula_is_formula_invalid() {
         },
     )
     .unwrap_err();
-    assert_eq!(classify(&error), FailureReason::FormulaInvalid, "{error}");
+    assert_typed(&error, FailureReason::FormulaInvalid);
     let _ = fs::remove_dir_all(vault);
 }
 
@@ -131,7 +131,7 @@ fn a_setting_that_does_not_fit_the_property_is_invalid_config() {
         },
     )
     .unwrap_err();
-    assert_eq!(classify(&error), FailureReason::InvalidConfig, "{error}");
+    assert_typed(&error, FailureReason::InvalidConfig);
     let _ = fs::remove_dir_all(vault);
 }
 

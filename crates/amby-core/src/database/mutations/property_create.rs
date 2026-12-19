@@ -1,3 +1,4 @@
+use crate::database::failure::{FailureReason, Refusal};
 use std::fs;
 use std::path::Path;
 
@@ -14,7 +15,7 @@ pub fn create_database_property(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &CreateDatabasePropertyRequest,
-) -> Result<CreatedDatabaseProperty, String> {
+) -> Result<CreatedDatabaseProperty, Refusal> {
     let two_way = request.property_type == "relation" && request.relation_two_way == Some(true);
     if two_way {
         if let Some(result) = crate::database::relation_schema_recovery::replay(vault, request)? {
@@ -24,17 +25,23 @@ pub fn create_database_property(
     crate::database::relation_schema_recovery::ensure_no_pending(vault)?;
     let name = request.name.trim();
     if name.is_empty() {
-        return Err("Property name is required".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidName,
+            "Property name is required",
+        ));
     }
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
     let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
     if parsed.revision != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     if parsed.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
     if request.property_type == "relation" {
         ensure_relation_name_available(&parsed.value, name)?;
@@ -50,7 +57,10 @@ pub fn create_database_property(
             })
             .is_some_and(|existing| existing.trim().eq_ignore_ascii_case(name))
     }) {
-        return Err("A property with this name already exists".to_owned());
+        return Err(Refusal::new(
+            FailureReason::NameTaken,
+            "A property with this name already exists",
+        ));
     }
 
     let (property, config, property_id) = build_new_property(
@@ -72,7 +82,12 @@ pub fn create_database_property(
             .properties
             .iter()
             .position(|candidate| candidate.id() == Some(before_property_id))
-            .ok_or_else(|| "Insert position property was not found".to_owned())?;
+            .ok_or_else(|| {
+                Refusal::new(
+                    FailureReason::NotFound,
+                    "Insert position property was not found",
+                )
+            })?;
         manifest.properties.insert(index, property);
     } else {
         manifest.properties.push(property);
@@ -89,7 +104,12 @@ pub fn create_database_property(
         let inv_id = config
             .get("inversePropertyId")
             .and_then(serde_json::Value::as_str)
-            .ok_or_else(|| "Failed to generate inverse property ID".to_owned())?;
+            .ok_or_else(|| {
+                Refusal::new(
+                    FailureReason::RelationInvalid,
+                    "Failed to generate inverse property ID",
+                )
+            })?;
 
         if target_database_id == request.database_id {
             if request
@@ -97,7 +117,10 @@ pub fn create_database_property(
                 .as_deref()
                 .is_some_and(|revision| revision != request.expected_manifest_revision)
             {
-                return Err("Target manifest revision conflict".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::RevisionConflict,
+                    "Target manifest revision conflict",
+                ));
             }
             let inv_name = request
                 .relation_inverse_property_name
@@ -130,10 +153,16 @@ pub fn create_database_property(
                 parse_manifest(&target_original).map_err(|error| error.to_string())?;
             if request.expected_target_manifest_revision.as_deref() != Some(&target_parsed.revision)
             {
-                return Err("Target manifest revision conflict".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::RevisionConflict,
+                    "Target manifest revision conflict",
+                ));
             }
             if target_parsed.value.locked {
-                return Err("Target database is locked".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::Locked,
+                    "Target database is locked",
+                ));
             }
             let inv_name = request
                 .relation_inverse_property_name
@@ -160,7 +189,10 @@ pub fn create_database_property(
             target_manifest.properties.push(target_inv_prop);
             let target_report = validate_manifest(&target_manifest);
             if !target_report.errors.is_empty() {
-                return Err("Inverse property would make target manifest invalid".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::RelationInvalid,
+                    "Inverse property would make target manifest invalid",
+                ));
             }
             let target_prepared = prepare_json(&target_parsed, &target_manifest)
                 .map_err(|error| error.to_string())?;
@@ -177,7 +209,10 @@ pub fn create_database_property(
 
     let report = validate_manifest(&manifest);
     if !report.errors.is_empty() {
-        return Err("Property would make the database manifest invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Property would make the database manifest invalid",
+        ));
     }
     let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
     let mut result = CreatedDatabaseProperty {
@@ -220,7 +255,10 @@ pub fn create_database_property(
     }
     let current = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     if raw_revision(&current) != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     crate::history::snapshot_before_write(
         vault,
@@ -234,7 +272,7 @@ pub fn create_database_property(
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error);
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&write);
     Ok(result)
@@ -276,7 +314,7 @@ pub(crate) fn build_new_property(
     planned: Option<&PlannedPropertyIds>,
     pending_databases: &[String],
     distinct_colors: bool,
-) -> Result<(PropertyDefinition, serde_json::Value, String), String> {
+) -> Result<(PropertyDefinition, serde_json::Value, String), Refusal> {
     let property_id = planned
         .map(|ids| ids.property_id.clone())
         .unwrap_or_else(|| ulid::Ulid::generate().to_string());
@@ -381,9 +419,10 @@ pub(crate) fn build_new_property(
                 request.rollup_target_property_id.as_deref(),
                 request.rollup_aggregation.as_deref(),
             ) else {
-                return Err(
-                    "Rollup requires a relation, a target property and an aggregation".to_owned(),
-                );
+                return Err(Refusal::new(
+                    FailureReason::RelationInvalid,
+                    "Rollup requires a relation, a target property and an aggregation",
+                ));
             };
             crate::database::rollup_config::rollup_config_json(
                 vault,
@@ -394,7 +433,12 @@ pub(crate) fn build_new_property(
                 aggregation,
             )?
         }
-        _ => return Err("Unsupported property type".to_owned()),
+        _ => {
+            return Err(Refusal::new(
+                FailureReason::InvalidConfig,
+                "Unsupported property type",
+            ))
+        }
     };
     let storage_key = match request.property_type.as_str() {
         "formula" | "rollup" => None,
@@ -440,7 +484,7 @@ pub(super) fn storage_key_for_new_property(
 pub(super) fn ensure_relation_name_available(
     manifest: &crate::database::format::DatabaseManifest,
     name: &str,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     if crate::database::format::is_reserved_system_key(name)
         || manifest.properties.iter().any(|property| {
             let opaque_collision = if let PropertyDefinition::Opaque(value) = property {
@@ -471,9 +515,10 @@ pub(super) fn ensure_relation_name_available(
                     .is_some_and(|key| key.trim().eq_ignore_ascii_case(name)))
         })
     {
-        return Err(
-            "Relation property name conflicts with an existing property or YAML key".to_owned(),
-        );
+        return Err(Refusal::new(
+            FailureReason::RelationInvalid,
+            "Relation property name conflicts with an existing property or YAML key",
+        ));
     }
     Ok(())
 }
@@ -484,7 +529,7 @@ pub(super) fn default_property_config(
     relation_target_database_id: Option<&str>,
     relation_max_items: Option<u8>,
     relation_inverse_property_id: Option<&str>,
-) -> Result<serde_json::Value, String> {
+) -> Result<serde_json::Value, Refusal> {
     match property_type {
         "text" => Ok(json!({"multiline": false})),
         "number" => Ok(json!({"format": "number", "currency": null})),
@@ -502,14 +547,17 @@ pub(super) fn default_property_config(
             "maxItems": relation_max_items.filter(|&limit| limit == 1),
             "inversePropertyId": relation_inverse_property_id,
         })),
-        _ => Err("Unsupported property type".to_owned()),
+        _ => Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Unsupported property type",
+        )),
     }
 }
 
 pub(super) fn relation_targets_from_mapping(
     mapping: &serde_yaml::Mapping,
     property: &PropertyDefinition,
-) -> Result<bool, String> {
+) -> Result<bool, Refusal> {
     let mut aliases = Vec::new();
     if let Some(key) = property.storage_key() {
         aliases.push(key);
@@ -537,25 +585,42 @@ pub(super) fn relation_targets_from_mapping(
             serde_yaml::Value::Sequence(items) => items
                 .iter()
                 .map(|item| {
-                    item.as_str()
-                        .ok_or_else(|| "Invalid stored relation value".to_owned())
+                    item.as_str().ok_or_else(|| {
+                        Refusal::new(
+                            FailureReason::RelationInvalid,
+                            "Invalid stored relation value",
+                        )
+                    })
                 })
                 .collect::<Result<Vec<_>, _>>()?,
             serde_yaml::Value::String(item) => vec![item.as_str()],
             serde_yaml::Value::Null => Vec::new(),
-            _ => return Err("Invalid stored relation value".to_owned()),
+            _ => {
+                return Err(Refusal::new(
+                    FailureReason::RelationInvalid,
+                    "Invalid stored relation value",
+                ))
+            }
         };
         for item in items {
             let item = item.trim();
             let id = match item.strip_prefix("[[") {
                 Some(inner) => inner
                     .strip_suffix("]]")
-                    .ok_or_else(|| "Invalid stored relation target ID".to_owned())?
+                    .ok_or_else(|| {
+                        Refusal::new(
+                            FailureReason::RelationInvalid,
+                            "Invalid stored relation target ID",
+                        )
+                    })?
                     .trim(),
                 None => item,
             };
             if !frontmatter::is_amby_id(id) {
-                return Err("Invalid stored relation target ID".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::RelationInvalid,
+                    "Invalid stored relation target ID",
+                ));
             }
             nonempty = true;
         }

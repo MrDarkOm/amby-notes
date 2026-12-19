@@ -1,3 +1,4 @@
+use crate::database::failure::{FailureReason, Refusal};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -12,7 +13,7 @@ pub fn change_database_property_type(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &ChangeDatabasePropertyTypeRequest,
-) -> Result<ChangedDatabasePropertyType, String> {
+) -> Result<ChangedDatabasePropertyType, Refusal> {
     let operation_may_be_relation =
         request.property_type == "relation" || request.operation_id.is_some();
     if operation_may_be_relation {
@@ -30,20 +31,26 @@ pub fn change_database_property_type(
     let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
     let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
     if parsed.revision != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     if !parsed.is_writable() {
-        return Err("Database manifest is read-only".to_owned());
+        return Err(Refusal::new(
+            FailureReason::ReadOnly,
+            "Database manifest is read-only",
+        ));
     }
     if parsed.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
     let index = parsed
         .value
         .properties
         .iter()
         .position(|property| property.id() == Some(request.property_id.as_str()))
-        .ok_or_else(|| "Property was not found".to_owned())?;
+        .ok_or_else(|| Refusal::new(FailureReason::NotFound, "Property was not found"))?;
     let current_property = parsed.value.properties[index].clone();
     let old_relation = relation_config(&current_property);
     let new_relation = request.property_type == "relation";
@@ -53,7 +60,10 @@ pub fn change_database_property_type(
             .as_deref()
             .is_none_or(|id| id.is_empty())
     {
-        return Err("Relation property changes require operationId".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RelationInvalid,
+            "Relation property changes require operationId",
+        ));
     }
 
     if old_relation.is_none() && !new_relation && current_property.kind() == request.property_type {
@@ -76,7 +86,10 @@ pub fn change_database_property_type(
     let old_relation_target = old_relation.map(|(_, target, _, _)| target.to_owned());
     let old_inverse_id = old_relation.and_then(|(_, _, _, inverse)| inverse.map(str::to_owned));
     if old_inverse_id.as_deref() == Some(request.property_id.as_str()) {
-        return Err("Relation inverse property cannot be the source property".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RelationInvalid,
+            "Relation inverse property cannot be the source property",
+        ));
     }
     let target_database_id = if new_relation {
         request
@@ -89,7 +102,10 @@ pub fn change_database_property_type(
         request.database_id.clone()
     };
     if new_relation && !frontmatter::is_amby_id(&target_database_id) {
-        return Err("Invalid Relation target database ID".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RelationInvalid,
+            "Invalid Relation target database ID",
+        ));
     }
     let old_max_items = old_relation.and_then(|(_, _, max_items, _)| max_items);
     let max_items = if new_relation {
@@ -110,7 +126,10 @@ pub fn change_database_property_type(
 
     if current_property.kind() != request.property_type && current_property.yaml_binding().is_some()
     {
-        return Err("Remove the YAML binding before changing the property type".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Remove the YAML binding before changing the property type",
+        ));
     }
     for property in &parsed.value.properties {
         let referenced = match property {
@@ -135,9 +154,10 @@ pub fn change_database_property_type(
             _ => false,
         };
         if referenced {
-            return Err(
-                "Property type cannot be changed while another property depends on it".to_owned(),
-            );
+            return Err(Refusal::new(
+                FailureReason::HasDependents,
+                "Property type cannot be changed while another property depends on it",
+            ));
         }
     }
 
@@ -158,12 +178,17 @@ pub fn change_database_property_type(
             crate::database::format::DatabaseManifest,
         ),
     >::new();
-    let mut load_related = |database_id: &str| -> Result<(), String> {
+    let mut load_related = |database_id: &str| -> Result<(), Refusal> {
         if database_id == request.database_id || related.contains_key(database_id) {
             return Ok(());
         }
         let expected = related_revisions.get(database_id).ok_or_else(|| {
-            format!("Expected manifest revision is required for related database {database_id}")
+            Refusal::new(
+                FailureReason::Failed,
+                format!(
+                    "Expected manifest revision is required for related database {database_id}"
+                ),
+            )
         })?;
         let related_container = find_database_container(vault, database_id)?;
         let related_path =
@@ -171,13 +196,22 @@ pub fn change_database_property_type(
         let related_bytes = fs::read(&related_path).map_err(|error| error.to_string())?;
         let related_parsed = parse_manifest(&related_bytes).map_err(|error| error.to_string())?;
         if related_parsed.revision != *expected {
-            return Err("Related manifest revision conflict".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "Related manifest revision conflict",
+            ));
         }
         if !related_parsed.is_writable() {
-            return Err("Related database manifest is read-only".to_owned());
+            return Err(Refusal::new(
+                FailureReason::ReadOnly,
+                "Related database manifest is read-only",
+            ));
         }
         if related_parsed.value.locked {
-            return Err("Related database is locked".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Locked,
+                "Related database is locked",
+            ));
         }
         related.insert(
             database_id.to_owned(),
@@ -200,7 +234,10 @@ pub fn change_database_property_type(
         load_related(&target_database_id)?;
     }
     if related.keys().any(|id| !related_revisions.contains_key(id)) {
-        return Err("Related manifest revisions must match every related manifest".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "Related manifest revisions must match every related manifest",
+        ));
     }
 
     let mut source_manifest = parsed.value.clone();
@@ -208,25 +245,39 @@ pub fn change_database_property_type(
     // Detach the former counterpart before deciding whether a new target needs
     // an inverse. The counterpart remains in place with all unknown metadata.
     if let Some(old_inverse_id) = old_inverse_id.as_deref() {
-        let old_target = old_relation_target
-            .as_deref()
-            .ok_or_else(|| "Relation inverse has no target database".to_owned())?;
+        let old_target = old_relation_target.as_deref().ok_or_else(|| {
+            Refusal::new(
+                FailureReason::RelationInvalid,
+                "Relation inverse has no target database",
+            )
+        })?;
         let old_manifest = if old_target == request.database_id {
             &mut source_manifest
         } else {
             &mut related
                 .get_mut(old_target)
-                .ok_or_else(|| "Old Relation target was not loaded".to_owned())?
+                .ok_or_else(|| {
+                    Refusal::new(
+                        FailureReason::RelationInvalid,
+                        "Old Relation target was not loaded",
+                    )
+                })?
                 .3
         };
         let inverse = relation_property_mut(old_manifest, old_inverse_id)?;
         let Some((_, inverse_target, _, inverse_inverse)) = relation_config(inverse) else {
-            return Err("Related inverse property is not a Relation".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RelationInvalid,
+                "Related inverse property is not a Relation",
+            ));
         };
         if inverse_target != request.database_id
             || inverse_inverse != Some(request.property_id.as_str())
         {
-            return Err("Related inverse property is not reciprocal".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RelationInvalid,
+                "Related inverse property is not reciprocal",
+            ));
         }
         let inverse_before = inverse.clone();
         if topology_changed {
@@ -283,9 +334,12 @@ pub fn change_database_property_type(
     source_manifest.properties[index] = source_property;
 
     if new_relation && new_two_way {
-        let inverse_id = inverse_property_id
-            .as_deref()
-            .ok_or_else(|| "Failed to determine Relation inverse ID".to_owned())?;
+        let inverse_id = inverse_property_id.as_deref().ok_or_else(|| {
+            Refusal::new(
+                FailureReason::RelationInvalid,
+                "Failed to determine Relation inverse ID",
+            )
+        })?;
         let inverse_exists = if target_database_id == request.database_id {
             source_manifest
                 .properties
@@ -307,7 +361,12 @@ pub fn change_database_property_type(
             } else {
                 &mut related
                     .get_mut(&target_database_id)
-                    .ok_or_else(|| "New Relation target was not loaded".to_owned())?
+                    .ok_or_else(|| {
+                        Refusal::new(
+                            FailureReason::RelationInvalid,
+                            "New Relation target was not loaded",
+                        )
+                    })?
                     .3
             };
             let inverse_name = request
@@ -335,7 +394,12 @@ pub fn change_database_property_type(
             } else {
                 &mut related
                     .get_mut(&target_database_id)
-                    .ok_or_else(|| "New Relation target was not loaded".to_owned())?
+                    .ok_or_else(|| {
+                        Refusal::new(
+                            FailureReason::RelationInvalid,
+                            "New Relation target was not loaded",
+                        )
+                    })?
                     .3
             };
             let inverse = relation_property_mut(target_manifest, inverse_id)?;
@@ -343,7 +407,10 @@ pub fn change_database_property_type(
             if relation_config(&inverse_before).is_none_or(|(_, target, _, inverse)| {
                 target != request.database_id || inverse != Some(request.property_id.as_str())
             }) {
-                return Err("Existing Relation inverse is not reciprocal".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::RelationInvalid,
+                    "Existing Relation inverse is not reciprocal",
+                ));
             }
             *inverse = property_with_relation_config(
                 &inverse_before,
@@ -356,12 +423,18 @@ pub fn change_database_property_type(
 
     let report = validate_manifest(&source_manifest);
     if !report.errors.is_empty() {
-        return Err("Property type change would make the database manifest invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Property type change would make the database manifest invalid",
+        ));
     }
     for (_, _, _, manifest) in related.values() {
         let report = validate_manifest(manifest);
         if !report.errors.is_empty() {
-            return Err("Related property type change would make a manifest invalid".to_owned());
+            return Err(Refusal::new(
+                FailureReason::InvalidConfig,
+                "Related property type change would make a manifest invalid",
+            ));
         }
     }
 
@@ -402,7 +475,10 @@ pub fn change_database_property_type(
         });
     }
     if writes.len() > 1 && related_revisions.len() < writes.len() - 1 {
-        return Err("Related manifest revisions are incomplete".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "Related manifest revisions are incomplete",
+        ));
     }
 
     let mut result = ChangedDatabasePropertyType {
@@ -433,7 +509,10 @@ pub fn change_database_property_type(
     if old_relation.is_none() && !new_relation {
         let current = fs::read(&writes[0].path).map_err(|error| error.to_string())?;
         if current != writes[0].pre_bytes {
-            return Err("Manifest revision conflict".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "Manifest revision conflict",
+            ));
         }
         crate::history::snapshot_before_write(
             vault,
@@ -448,7 +527,7 @@ pub fn change_database_property_type(
         if let Err(error) = frontmatter::atomic_write_bytes(&writes[0].path, &writes[0].post_bytes)
         {
             watcher.cancel_prepared_write(&prepared_write);
-            return Err(error);
+            return Err(error.into());
         }
         watcher.confirm_prepared_write(&prepared_write);
         return Ok(result);

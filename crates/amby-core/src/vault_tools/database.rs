@@ -392,7 +392,7 @@ pub fn add_property(
         database_id: database.database_id.clone(),
         ..request.clone()
     };
-    let result = create_database_property(root, watcher, &request).map_err(domain_error)?;
+    let result = create_database_property(root, watcher, &request).map_err(refusal_error)?;
     Ok(Published::one(
         json!({
             "databaseId": result.database_id, "propertyId": result.property_id,
@@ -657,7 +657,7 @@ pub fn create_relation(
             ..Default::default()
         },
     )
-    .map_err(domain_error)?;
+    .map_err(refusal_error)?;
     let mut changed = vec![source.manifest_path];
     if request.database_id != request.target_database_id {
         changed.push(target.manifest_path);

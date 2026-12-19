@@ -39,7 +39,7 @@ fn property_config_edits_text_and_number_and_refuses_what_does_not_apply() {
         config_request(&created, &text, &updated.manifest_revision),
     ] {
         let error = update_database_property_config(&vault, &watcher, &request).unwrap_err();
-        assert!(error.contains("do not apply"), "{error}");
+        assert!(error.message.contains("do not apply"), "{error}");
     }
     let _ = fs::remove_dir_all(vault);
 
@@ -77,7 +77,7 @@ fn property_config_edits_text_and_number_and_refuses_what_does_not_apply() {
         ),
     ] {
         let error = update_database_property_config(&vault, &watcher, &patch).unwrap_err();
-        assert!(error.contains(expected), "{error}");
+        assert!(error.message.contains(expected), "{error}");
     }
     // Leaving the currency format drops the code, so it cannot linger invisibly.
     update_database_property_config(
@@ -135,7 +135,7 @@ fn date_display_formats_are_free_but_time_and_range_wait_for_the_values_to_go() 
         },
     )
     .unwrap_err();
-    assert!(error.contains("Unknown date format"));
+    assert!(error.message.contains("Unknown date format"));
 
     // Without values the time can be switched on and ranges allowed.
     let timed = update_database_property_config(
@@ -183,7 +183,10 @@ fn date_display_formats_are_free_but_time_and_range_wait_for_the_values_to_go() 
         },
     ] {
         let error = update_database_property_config(&vault, &watcher, &patch).unwrap_err();
-        assert!(error.contains("existing values are cleared"), "{error}");
+        assert!(
+            error.message.contains("existing values are cleared"),
+            "{error}"
+        );
         assert_eq!(fs::read(&created.manifest_path).unwrap(), before);
     }
     // Display formats still change with values present; allowing ranges only widens.
@@ -254,7 +257,7 @@ fn formula_expression_is_validated_and_stale_edits_are_refused() {
             },
         )
         .unwrap_err();
-        assert!(error.contains(expected), "{error}");
+        assert!(error.message.contains(expected), "{error}");
         assert_eq!(fs::read(&created.manifest_path).unwrap(), before);
     }
     let stale = update_database_property_config(
@@ -266,6 +269,114 @@ fn formula_expression_is_validated_and_stale_edits_are_refused() {
         },
     )
     .unwrap_err();
-    assert!(stale.contains("revision conflict"));
+    assert!(stale.message.contains("revision conflict"));
     let _ = fs::remove_dir_all(vault);
+}
+
+#[test]
+fn schema_refusals_preserve_wire_and_tool_codes() {
+    use crate::database::{failure::Refusal, model::DatabaseError};
+    use crate::vault_tools::database::refusal_error;
+    fn check(error: impl Into<Refusal>, code: &str, message: &str, reason: &str, tool: &str) {
+        let mut refusal = error.into();
+        assert_eq!(
+            serde_json::to_value(DatabaseError::refused(code, refusal.clone())).unwrap(),
+            json!({"kind":"failed","code":code,"message":message,"reason":reason})
+        );
+        refusal.message = "Reworded".into();
+        assert_eq!(refusal_error(refusal), tool);
+    }
+    let (vault, watcher, db, field) = option_fixture("number", &[]);
+    for (name, kind, message, reason, tool) in [
+        (
+            " ",
+            "text",
+            "Property name is required",
+            "invalid_name",
+            "invalidArguments",
+        ),
+        (
+            "Test field",
+            "unsupported",
+            "Unsupported property type",
+            "invalid_config",
+            "invalidArguments",
+        ),
+        (
+            "Test field",
+            "rollup",
+            "Rollup requires a relation, a target property and an aggregation",
+            "relation_invalid",
+            "invalidRelation",
+        ),
+    ] {
+        check(
+            create_database_property(
+                &vault,
+                &watcher,
+                &CreateDatabasePropertyRequest {
+                    database_id: db.database_id.clone(),
+                    expected_manifest_revision: field.manifest_revision.clone(),
+                    name: name.into(),
+                    property_type: kind.into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap_err(),
+            "databasePropertyCreateFailed",
+            message,
+            reason,
+            tool,
+        );
+    }
+    check(
+        change_database_property_type(
+            &vault,
+            &watcher,
+            &ChangeDatabasePropertyTypeRequest {
+                database_id: db.database_id.clone(),
+                expected_manifest_revision: field.manifest_revision.clone(),
+                property_id: ulid::Ulid::generate().to_string(),
+                property_type: "text".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap_err(),
+        "databasePropertyTypeChangeFailed",
+        "Property was not found",
+        "not_found",
+        "notFound",
+    );
+    for (currency, message, reason, tool) in [
+        (
+            None,
+            "Currency format requires a currency code",
+            "failed",
+            "unavailable",
+        ),
+        (
+            Some("US"),
+            "Currency must be a three-letter code",
+            "invalid_value",
+            "invalidValue",
+        ),
+    ] {
+        check(
+            update_database_property_config(
+                &vault,
+                &watcher,
+                &UpdateDatabasePropertyConfigRequest {
+                    number_format: Some("currency".into()),
+                    currency: currency.map(str::to_owned),
+                    ..config_request(&db, &field, &field.manifest_revision)
+                },
+            )
+            .unwrap_err(),
+            "databasePropertyConfigFailed",
+            message,
+            reason,
+            tool,
+        );
+    }
+    fs::remove_dir_all(vault).unwrap();
 }

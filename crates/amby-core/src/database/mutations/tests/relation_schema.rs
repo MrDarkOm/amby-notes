@@ -274,9 +274,9 @@ fn two_way_relation_rejects_inverse_yaml_binding_alias_without_writing() {
     .unwrap_err();
 
     assert!(
-        error.to_ascii_lowercase().contains("yaml")
-            || error.to_ascii_lowercase().contains("binding")
-            || error.to_ascii_lowercase().contains("name"),
+        error.message.to_ascii_lowercase().contains("yaml")
+            || error.message.to_ascii_lowercase().contains("binding")
+            || error.message.to_ascii_lowercase().contains("name"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(source_manifest_path).unwrap(), source_before);
@@ -339,7 +339,7 @@ fn two_way_relation_rejects_bom_target_manifest_without_writing() {
     )
     .unwrap_err();
 
-    assert!(!error.is_empty());
+    assert!(!error.message.is_empty());
     assert_eq!(fs::read(source_manifest_path).unwrap(), source_before);
     assert_eq!(fs::read(target_manifest_path).unwrap(), bom_target);
     let _ = fs::remove_dir_all(vault);
@@ -399,7 +399,7 @@ fn two_way_relation_invalid_source_insert_does_not_write_inverse_manifest() {
     .unwrap_err();
 
     assert!(
-        error.contains("Insert position property"),
+        error.message.contains("Insert position property"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(source_path).unwrap(), source_before);
@@ -474,7 +474,7 @@ fn two_way_relation_source_property_limit_does_not_write_inverse_manifest() {
     .unwrap_err();
 
     assert!(
-        error.contains("at most") || error.contains("invalid"),
+        error.message.contains("at most") || error.message.contains("invalid"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(source_path).unwrap(), source_before);
@@ -534,7 +534,7 @@ fn two_way_relation_stale_or_missing_target_revision_does_not_write() {
         )
         .unwrap_err();
         assert!(
-            error.to_ascii_lowercase().contains("revision"),
+            error.message.to_ascii_lowercase().contains("revision"),
             "unexpected error: {error}"
         );
         assert_eq!(fs::read(source_path).unwrap(), source_before);
@@ -597,7 +597,9 @@ fn self_two_way_relation_rejects_forward_and_existing_inverse_names() {
         )
         .unwrap_err();
         assert!(
-            error.contains("already") || error.contains("name") || error.contains("YAML"),
+            error.message.contains("already")
+                || error.message.contains("name")
+                || error.message.contains("YAML"),
             "unexpected error: {error}"
         );
         assert_eq!(fs::read(manifest_path).unwrap(), before);

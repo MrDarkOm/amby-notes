@@ -129,7 +129,7 @@ fn property_type_change_refuses_to_discard_existing_values() {
     )
     .unwrap_err();
 
-    assert!(error.contains("existing values"));
+    assert!(error.message.contains("existing values"));
     assert_eq!(fs::read(&created.manifest_path).unwrap(), manifest_before);
     let _ = fs::remove_dir_all(vault);
 }

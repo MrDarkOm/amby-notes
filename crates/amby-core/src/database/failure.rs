@@ -4,9 +4,8 @@
 //! this code.
 //!
 //! Preferred: a write path returns a [`Refusal`], which carries its reason next to the sentence, so
-//! rewording the sentence cannot change what the person is told. The property edit family
-//! (`mutations/property_edit.rs`), the option edits (`mutations/property_options.rs`) and the
-//! value writes (`mutations/value_batch.rs`, `mutations/relation_value.rs`) are converted; other
+//! rewording the sentence cannot change what the person is told. Property creation, type changes,
+//! settings, edits, option edits and value writes carry typed refusals. Other
 //! write paths still report `Result<_, String>`
 //! and their sentence is classified by [`classify`] at the command boundary. A sentence nobody
 //! classified is `Failed`, which the interface words as a general failure with the command's own
