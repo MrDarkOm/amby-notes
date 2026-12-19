@@ -54,9 +54,10 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    The debug profile is 3–4× slower, so measure with `--profile scale`.
 4. **Started — typed database errors (14).** Property delete, reorder and rename return a `Refusal` with
    its reason (`failure.rs`). Desktop, CLI and MCP read that reason; wire formats and sentences are unchanged.
-   Option add and update follow, with an `OptionRefusal` kind for their finer CLI/MCP codes. Next family:
-   row and value writes (value batch, set-value), which still go through `classify`. If a third family needs
-   finer tool codes, replace `Refusal.option` with one generic detail field. Convert one family per change.
+   Option edits and value writes (batches and relation updates) follow. `Refusal.detail` holds the finer
+   CLI/MCP kinds (`OptionRefusal`, `ValueRefusal`). Still classified: property create, type and config changes,
+   rows, views, database create and rename, YAML sync, relation-schema recovery, and lookup, I/O and
+   rollback sentences. Next family: property create, type and config. Convert one family per change.
    Remove related import exceptions when their dependencies move.
 5. **Then — measured follow-ups (11, 16, 17).** Compare remote-change and bulk-move sync passes with
    the idle baseline. Keep full reconciliation when state is uncertain. Check 10k-block Markdown
