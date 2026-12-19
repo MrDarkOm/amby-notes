@@ -99,6 +99,22 @@ describe("performBack", () => {
     expect(performBack(shell())).toBe("background")
   })
 
+  it("closes shell dialogs without sending Escape to the underlying editor", () => {
+    const store = useMobileShellStore.getState()
+    const screen = document.createElement("div")
+    screen.setAttribute("role", "dialog")
+    document.body.append(screen)
+    screen.dataset.mobileTabsOverview = ""
+    store.openTabsOverview()
+    expect(performBack(shell())).toBe("close-sheet")
+    expect(useMobileShellStore.getState().tabsOverviewOpen).toBe(false)
+    delete screen.dataset.mobileTabsOverview
+    screen.dataset.mobileNewTab = ""
+    store.openNewTab()
+    expect(performBack(shell())).toBe("close-sheet")
+    expect(useMobileShellStore.getState().newTabOpen).toBe(false)
+  })
+
   it("does not mistake a landscape viewport for an open keyboard after rotation", () => {
     const input = document.createElement("textarea")
     document.body.append(input)
@@ -150,6 +166,7 @@ describe("useAndroidBack", () => {
   afterEach(() => {
     cleanup()
     vi.unstubAllEnvs()
+    vi.restoreAllMocks()
     delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
     delete window.AmbyAndroid
   })
@@ -158,6 +175,18 @@ describe("useAndroidBack", () => {
     render(<Harness value={shell()} />)
     await Promise.resolve()
     expect(tauri.onBackButtonPress).not.toHaveBeenCalled()
+  })
+
+  it("listens in an Android WebView with a separately built frontend", async () => {
+    vi.stubEnv("AMBY_SHELL_PLATFORM", "")
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 15; wv)")
+    ;(window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {}
+    useMobileShellStore.getState().openSheet("menu")
+    render(<Harness value={shell()} />)
+    await waitFor(() => expect(tauri.handler).not.toBeNull())
+    tauri.handler?.()
+    expect(useMobileShellStore.getState().activeSheet).toBeNull()
+    expect(window.AmbyAndroid?.moveToBackground).not.toHaveBeenCalled()
   })
 
   it("registers on Android, answers with the latest shell state, and unregisters on unmount", async () => {

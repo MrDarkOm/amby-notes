@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isAndroidShell } from "@/lib/platform"
 import { errorType, logger } from "@/lib/logger"
 import { resolveBack, type BackAction, type BackState } from "./back-stack"
 import { useOverlaysStore } from "../use-overlays-store"
@@ -7,7 +8,8 @@ import { KEYBOARD_MIN_SHRINK_PX } from "./keyboard-viewport"
 import { useMobileShellStore } from "./use-mobile-shell-store"
 
 const OVERLAY_SELECTOR = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]'
-const OWN_LAYER_SELECTOR = ".amby-mobile-sheet,[data-mobile-panel]"
+const OWN_LAYER_SELECTOR =
+  ".amby-mobile-sheet,[data-mobile-panel],[data-mobile-tabs-overview],[data-mobile-new-tab]"
 interface NativeBridge {
   moveToBackground?: () => void
   /** "top,bottom" system-bar heights in CSS pixels (see native-insets.ts). */
@@ -79,7 +81,8 @@ function pressEscape() {
 
 export function performBack(shell: BackShell): BackAction {
   const store = useMobileShellStore.getState()
-  if (!isSoftKeyboardOpen() && !hasOpenOverlay()) {
+  const state = readBackState(shell)
+  if (!state.keyboardOpen && !state.overlayOpen) {
     if (store.newTabOpen) {
       store.closeNewTab()
       return "close-sheet"
@@ -94,7 +97,7 @@ export function performBack(shell: BackShell): BackAction {
       return "close-sheet"
     }
   }
-  const action = resolveBack(readBackState(shell))
+  const action = resolveBack(state)
   switch (action) {
     case "dismiss-keyboard":
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -127,14 +130,6 @@ export function performBack(shell: BackShell): BackAction {
   return action
 }
 
-function isAndroidShell(): boolean {
-  return (
-    import.meta.env.AMBY_SHELL_PLATFORM === "android" &&
-    typeof window !== "undefined" &&
-    "__TAURI_INTERNALS__" in window
-  )
-}
-
 /**
  * Android Back for the mobile shell. While mounted, Tauri hands every Back press to JS (the native
  * default only runs when no listener exists, which is also the fallback before the web view loads).
@@ -144,7 +139,7 @@ export function useAndroidBack(shell: BackShell) {
   const latest = React.useRef(shell)
   latest.current = shell
   React.useEffect(() => {
-    if (!isAndroidShell()) return
+    if (!isAndroidShell() || !("__TAURI_INTERNALS__" in window)) return
     let cancelled = false
     let unregister: (() => Promise<void>) | null = null
     const release = (remove: () => Promise<void>) => {

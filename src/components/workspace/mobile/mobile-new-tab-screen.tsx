@@ -68,7 +68,8 @@ export function MobileNewTabScreen({
         <section className="amby-mobile-settings-section">
           <p className="amby-mobile-search-heading">{t("mobile.newTab.actionsHeading")}</p>
           <div className="amby-mobile-card">
-            <button
+            <Button
+              variant="custom"
               type="button"
               className="amby-mobile-vault-row"
               data-mobile-action="ntab-new-note"
@@ -85,10 +86,11 @@ export function MobileNewTabScreen({
                 <span className="amby-mobile-row-meta">{t("mobile.newTab.newNoteHint")}</span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-            </button>
+            </Button>
 
             {onFromTemplate ? (
-              <button
+              <Button
+                variant="custom"
                 type="button"
                 className="amby-mobile-vault-row"
                 onClick={() => {
@@ -104,11 +106,12 @@ export function MobileNewTabScreen({
                   <span className="amby-mobile-row-meta">{t("mobile.newTab.templateHint")}</span>
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-              </button>
+              </Button>
             ) : null}
 
             {onDailyNote ? (
-              <button
+              <Button
+                variant="custom"
                 type="button"
                 className="amby-mobile-vault-row"
                 onClick={() => {
@@ -124,10 +127,11 @@ export function MobileNewTabScreen({
                   <span className="amby-mobile-row-meta">{t("mobile.newTab.dailyHint")}</span>
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-              </button>
+              </Button>
             ) : null}
 
-            <button
+            <Button
+              variant="custom"
               type="button"
               className="amby-mobile-vault-row"
               onClick={() => {
@@ -143,9 +147,10 @@ export function MobileNewTabScreen({
                 <span className="amby-mobile-row-meta">{t("mobile.newTab.newFolderHint")}</span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-            </button>
+            </Button>
 
-            <button
+            <Button
+              variant="custom"
               type="button"
               className="amby-mobile-vault-row"
               data-mobile-action="ntab-search"
@@ -162,7 +167,7 @@ export function MobileNewTabScreen({
                 <span className="amby-mobile-row-meta">{t("mobile.newTab.openFileHint")}</span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-            </button>
+            </Button>
 
             <div className="amby-mobile-vault-row" aria-disabled="true">
               <span className="amby-mobile-row-icon" aria-hidden="true">

@@ -19,7 +19,6 @@ import {
   PanelRight,
   RefreshCw,
   Settings,
-  X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { HeaderTab } from "../header-tabs"
@@ -329,17 +328,15 @@ export function WorkspaceMobileLayout({
       ? t("common.create")
       : activeSheet === "menu"
         ? t("mobile.navigation.menu")
-        : activeSheet === "tabs"
-          ? t("tabs.tabList")
-          : activeSheet === "notices"
-            ? syncConfigured
-              ? t("mobile.notices.titleWithSync")
-              : t("actions.notifications")
-            : activeSheet === "help"
-              ? t("actions.help")
-              : activeSheet === "vaults"
-                ? t("mobile.vaults.title")
-                : ""
+        : activeSheet === "notices"
+          ? syncConfigured
+            ? t("mobile.notices.titleWithSync")
+            : t("actions.notifications")
+          : activeSheet === "help"
+            ? t("actions.help")
+            : activeSheet === "vaults"
+              ? t("mobile.vaults.title")
+              : ""
 
   const NoticesSyncIcon =
     refreshSync.state === "problem"
@@ -365,7 +362,8 @@ export function WorkspaceMobileLayout({
   const noticesFooter =
     activeSheet === "notices" && syncConfigured ? (
       <div className="amby-mobile-sync-footer">
-        <button
+        <Button
+          variant="custom"
           type="button"
           className="amby-mobile-sync-footer-bar"
           data-mobile-action="open-sync-settings"
@@ -382,7 +380,7 @@ export function WorkspaceMobileLayout({
             <span className="amby-mobile-row-meta">{syncStatusSub}</span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     ) : undefined
 
@@ -598,7 +596,8 @@ export function WorkspaceMobileLayout({
               {(["left", "right"] as const).map(
                 (target) =>
                   sectionsFor(panels, target).length > 0 && (
-                    <button
+                    <Button
+                      variant="custom"
                       key={target}
                       type="button"
                       className="amby-mobile-menu-panel-tile"
@@ -613,13 +612,14 @@ export function WorkspaceMobileLayout({
                       <span>
                         {t(target === "left" ? "mobile.menu.leftPanel" : "mobile.menu.rightPanel")}
                       </span>
-                    </button>
+                    </Button>
                   ),
               )}
             </div>
             {isNoteScreen && <MobileNoteMenu close={closeSheet} />}
             <div className="amby-mobile-menu-app-tiles" role="toolbar" aria-label={t("app.name")}>
-              <button
+              <Button
+                variant="custom"
                 type="button"
                 className="amby-mobile-menu-app-tile"
                 data-mobile-action="open-help"
@@ -627,8 +627,9 @@ export function WorkspaceMobileLayout({
               >
                 <HelpCircle className="size-5" />
                 <span>{t("actions.help")}</span>
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="custom"
                 type="button"
                 className="amby-mobile-menu-app-tile"
                 data-mobile-action="refresh-vault"
@@ -640,8 +641,9 @@ export function WorkspaceMobileLayout({
               >
                 <RefreshCw className="size-5" />
                 <span>{t("actions.refresh")}</span>
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="custom"
                 type="button"
                 className="amby-mobile-menu-app-tile"
                 data-mobile-action="open-settings"
@@ -652,60 +654,8 @@ export function WorkspaceMobileLayout({
               >
                 <Settings className="size-5" />
                 <span>{t("common.settings")}</span>
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {activeSheet === "tabs" ? (
-          <div className="amby-mobile-sheet-list">
-            {headerTabs.map((tab) => {
-              const isActive = tab.key === activeTabKey
-              const label = tab.title || t("defaults.untitled")
-              return (
-                <div key={tab.key} className="amby-mobile-sheet-tab-row">
-                  <Button
-                    type="button"
-                    variant="row"
-                    className={
-                      isActive ? "amby-mobile-sheet-row is-active" : "amby-mobile-sheet-row"
-                    }
-                    onClick={() => {
-                      handleTabChange(tab.key)
-                      closeSheet()
-                    }}
-                  >
-                    <span className="truncate">{label}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="amby-mobile-touch-btn amby-mobile-round-btn"
-                    aria-label={t("tabs.closeTab")}
-                    onClick={() => {
-                      handleTabClose(tab.key)
-                      if (headerTabs.length <= 2) closeSheet()
-                    }}
-                  >
-                    <X className="size-4" />
-                  </Button>
-                </div>
-              )
-            })}
-            {headerTabs.length > 0 ? (
-              <Button
-                type="button"
-                variant="danger"
-                className="amby-mobile-sheet-row"
-                onClick={() => {
-                  handleCloseAllTabs()
-                  closeSheet()
-                }}
-              >
-                <span>{t("tabs.closeAll")}</span>
               </Button>
-            ) : null}
+            </div>
           </div>
         ) : null}
 
@@ -779,7 +729,8 @@ function MobileNoteMenu({ close }: { close: () => void }) {
   return (
     <div className="amby-mobile-card">
       {canToggleRead ? (
-        <button
+        <Button
+          variant="custom"
           type="button"
           role="switch"
           aria-checked={isReading}
@@ -798,7 +749,7 @@ function MobileNoteMenu({ close }: { close: () => void }) {
           <span className="amby-mobile-switch-track" data-checked={isReading ? "true" : "false"}>
             <span className="amby-mobile-switch-thumb" />
           </span>
-        </button>
+        </Button>
       ) : null}
       {rest.map((item) => (
         <Button

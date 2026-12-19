@@ -15,12 +15,18 @@ function Button({
   asChild = false,
   ...props
 }: React.ComponentProps<typeof motion.button> &
-  VariantProps<typeof buttonVariants> & {
+  (VariantProps<typeof buttonVariants> | { variant: "custom"; size?: never }) & {
     asChild?: boolean
   }) {
   const sharedProps = {
     "data-slot": "button",
-    className: cn(buttonVariants({ variant, size, className })),
+    className:
+      variant === "custom"
+        ? cn(
+            "focus-visible:ring-1 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-50",
+            className,
+          )
+        : cn(buttonVariants({ variant, size, className })),
     ...props,
   }
   // No press scale: a scaled button is drawn as a layer of its own, where Windows renders its

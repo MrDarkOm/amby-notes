@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import { useTranslation } from "react-i18next"
 import {
   BookOpen,
@@ -20,7 +21,8 @@ export function MobileHelpSheetContent({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="amby-mobile-sheet-list amby-mobile-help-content">
-      <button
+      <Button
+        variant="custom"
         type="button"
         className="amby-mobile-help-docs-card"
         data-mobile-action="open-mobile-docs"
@@ -34,7 +36,7 @@ export function MobileHelpSheetContent({ onClose }: { onClose: () => void }) {
           <span className="amby-mobile-row-meta">{t("mobile.help.docsSubtitle")}</span>
         </span>
         <ExternalLink className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-      </button>
+      </Button>
 
       <div className="amby-mobile-card amby-mobile-help-gestures">
         <p className="amby-mobile-search-heading">{t("mobile.help.gesturesHeading")}</p>

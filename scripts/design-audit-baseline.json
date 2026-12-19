@@ -373,19 +373,14 @@
       "sharedButtons": 1
     },
     "src/components/workspace/mobile/mobile-help-sheet.tsx": {
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
+      "sharedButtons": 1
     },
     "src/components/workspace/mobile/mobile-layout.tsx": {
-      "rawButtons": 6,
-      "styledRawButtonsOutsideUi": 6,
-      "sharedButtons": 8
+      "sharedButtons": 11
     },
     "src/components/workspace/mobile/mobile-new-tab-screen.tsx": {
       "zIndexValues": ["z-dialog"],
-      "rawButtons": 5,
-      "styledRawButtonsOutsideUi": 5,
-      "sharedButtons": 1
+      "sharedButtons": 6
     },
     "src/components/workspace/mobile/mobile-search-screen.tsx": {
       "zIndexValues": ["z-sticky"],
@@ -393,23 +388,17 @@
     },
     "src/components/workspace/mobile/mobile-settings-screen.tsx": {
       "zIndexValues": ["z-dialog"],
-      "rawButtons": 11,
-      "styledRawButtonsOutsideUi": 11,
-      "sharedButtons": 1
+      "sharedButtons": 12
     },
     "src/components/workspace/mobile/mobile-sheet.tsx": {
       "zIndexValues": ["z-dialog"]
     },
     "src/components/workspace/mobile/mobile-tabs-overview.tsx": {
       "zIndexValues": ["z-dialog"],
-      "rawButtons": 3,
-      "styledRawButtonsOutsideUi": 3,
-      "sharedButtons": 3
+      "sharedButtons": 6
     },
     "src/components/workspace/mobile/mobile-vault-picker.tsx": {
-      "rawButtons": 3,
-      "styledRawButtonsOutsideUi": 3,
-      "sharedButtons": 1
+      "sharedButtons": 4
     },
     "src/components/workspace/mobile/side-panel.tsx": {
       "zIndexValues": ["z-10", "z-dialog"],
@@ -971,9 +960,9 @@
       "z-toast",
       "z-tooltip"
     ],
-    "rawButtons": 75,
-    "styledRawButtonsOutsideUi": 69,
-    "sharedButtons": 551,
+    "rawButtons": 46,
+    "styledRawButtonsOutsideUi": 40,
+    "sharedButtons": 577,
     "menuRolesOutsideUi": 0,
     "customPropertyColors": 101,
     "declarationColors": 0,

@@ -718,12 +718,6 @@
   gap: 10px;
 }
 
-.amby-mobile-sheet-row.is-active {
-  background: var(--color-accent-soft);
-  color: var(--color-accent-fg);
-  font-weight: 600;
-}
-
 /* ── Desktop-only content card on mobile ─────────────────────────────────── */
 
 .amby-mobile-desktop-only {
@@ -856,24 +850,6 @@
   min-width: 0;
   flex: none;
 }
-.amby-mobile-sheet-tab-row {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) var(--amby-mobile-touch-target);
-  min-width: 0;
-  width: 100%;
-  gap: 0;
-}
-.amby-mobile-sheet-tab-row .amby-mobile-sheet-row {
-  width: 100%;
-  min-width: 0;
-  padding-inline: 8px;
-  font-size: 14px;
-}
-.amby-mobile-sheet-tab-row .amby-mobile-sheet-row > span {
-  min-width: 0;
-}
-
 /* Shared portals are siblings of the shell. Keep desktop menus and windows unchanged. */
 body:has([data-mobile-shell]) :is([role="menu"], [data-slot="select-content"]) {
   max-width: calc(100vw - 20px);

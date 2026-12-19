@@ -63,7 +63,8 @@ export function MobileVaultsSheetContent({
           {vaults.map((v) => {
             const isActive = v.path === path
             return (
-              <button
+              <Button
+                variant="custom"
                 key={v.id}
                 type="button"
                 className={isActive ? "amby-mobile-vault-row is-active" : "amby-mobile-vault-row"}
@@ -89,14 +90,15 @@ export function MobileVaultsSheetContent({
                 {isActive ? (
                   <Check className="size-4 shrink-0 text-accent-fg" aria-hidden="true" />
                 ) : null}
-              </button>
+              </Button>
             )
           })}
         </div>
       </div>
 
       <div className="amby-mobile-card">
-        <button
+        <Button
+          variant="custom"
           type="button"
           className="amby-mobile-vault-row"
           data-mobile-action="pick-vault-folder"
@@ -112,9 +114,10 @@ export function MobileVaultsSheetContent({
             <span className="amby-mobile-row-title">{t("mobile.vaults.pickFolder")}</span>
             <span className="amby-mobile-row-meta">{t("mobile.vaults.pickFolderHint")}</span>
           </span>
-        </button>
+        </Button>
 
-        <button
+        <Button
+          variant="custom"
           type="button"
           className="amby-mobile-vault-row"
           data-mobile-action="manage-vaults"
@@ -131,7 +134,7 @@ export function MobileVaultsSheetContent({
             <span className="amby-mobile-row-meta">{t("mobile.vaults.manageHint")}</span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </div>
   )

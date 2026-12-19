@@ -137,14 +137,15 @@ function KeyboardToolbarConfigurator() {
         <p className="amby-mobile-search-heading" style={{ margin: 0 }}>
           {t("mobile.settings.keyboardBarHeading")}
         </p>
-        <button
+        <Button
+          variant="custom"
           type="button"
           className="amby-mobile-link-btn"
           data-mobile-action="kb-tool-reset"
           onClick={resetTools}
         >
           {t("common.reset")}
-        </button>
+        </Button>
       </div>
 
       <div className="amby-mobile-kb-preview" aria-label={t("mobile.keyboard.label")}>
@@ -186,7 +187,8 @@ function KeyboardToolbarConfigurator() {
               >
                 <GripVertical className="size-4" />
               </span>
-              <button
+              <Button
+                variant="custom"
                 type="button"
                 role="checkbox"
                 aria-checked={item.enabled}
@@ -203,7 +205,7 @@ function KeyboardToolbarConfigurator() {
                 </span>
                 <Icon className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
                 <span className="truncate">{t(TOOL_LABEL_KEY[item.id])}</span>
-              </button>
+              </Button>
             </div>
           )
         })}
@@ -436,19 +438,21 @@ export function MobileSettingsScreen({
                 aria-label={t("mobile.settings.searchPlaceholder")}
               />
               {query ? (
-                <button
+                <Button
+                  variant="custom"
                   type="button"
                   className="amby-mobile-settings-search-clear"
                   aria-label={t("search.clear")}
                   onClick={() => setQuery("")}
                 >
                   <X className="size-4" />
-                </button>
+                </Button>
               ) : null}
             </div>
 
             {syncMatches ? (
-              <button
+              <Button
+                variant="custom"
                 type="button"
                 className="amby-mobile-settings-sync-hero"
                 data-mobile-settings-item="sync"
@@ -462,7 +466,7 @@ export function MobileSettingsScreen({
                   <span className="amby-mobile-row-meta">{syncSummary}</span>
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-              </button>
+              </Button>
             ) : null}
 
             {filteredItems.length > 0 ? (
@@ -470,7 +474,8 @@ export function MobileSettingsScreen({
                 {filteredItems.map((item) => {
                   const Icon = item.icon
                   return (
-                    <button
+                    <Button
+                      variant="custom"
                       key={item.id}
                       type="button"
                       className="amby-mobile-vault-row"
@@ -485,7 +490,7 @@ export function MobileSettingsScreen({
                         <span className="amby-mobile-row-meta">{item.meta}</span>
                       </span>
                       <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
@@ -506,7 +511,8 @@ export function MobileSettingsScreen({
                 {SUPPORTED_LANGUAGES.map((lang) => {
                   const active = lang.code === currentLang
                   return (
-                    <button
+                    <Button
+                      variant="custom"
                       key={lang.code}
                       type="button"
                       className="amby-mobile-vault-row"
@@ -522,7 +528,7 @@ export function MobileSettingsScreen({
                       {active ? (
                         <Check className="size-4 shrink-0 text-accent-fg" aria-hidden="true" />
                       ) : null}
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
@@ -531,7 +537,8 @@ export function MobileSettingsScreen({
             <section className="amby-mobile-settings-section">
               <p className="amby-mobile-search-heading">{t("mobile.settings.storageAndFiles")}</p>
               <div className="amby-mobile-card">
-                <button
+                <Button
+                  variant="custom"
                   type="button"
                   className="amby-mobile-vault-row"
                   onClick={() => {
@@ -549,14 +556,15 @@ export function MobileSettingsScreen({
                     <span className="amby-mobile-row-meta">{t("mobile.vaults.manageHint")}</span>
                   </span>
                   <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </section>
 
             <section className="amby-mobile-settings-section">
               <p className="amby-mobile-search-heading">{t("mobile.settings.diagnostics")}</p>
               <div className="amby-mobile-card">
-                <button
+                <Button
+                  variant="custom"
                   type="button"
                   className="amby-mobile-vault-row"
                   onClick={() => openSettings("sync")}
@@ -568,7 +576,7 @@ export function MobileSettingsScreen({
                     </span>
                   </span>
                   <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
             </section>
           </>
@@ -586,7 +594,8 @@ export function MobileSettingsScreen({
                     ["dark", "mobile.settings.themeDark"],
                   ] as const
                 ).map(([mode, labelKey]) => (
-                  <button
+                  <Button
+                    variant="custom"
                     key={mode}
                     type="button"
                     className="amby-mobile-seg-btn"
@@ -594,7 +603,7 @@ export function MobileSettingsScreen({
                     onClick={() => setTheme(mode)}
                   >
                     {t(labelKey)}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </section>
@@ -609,7 +618,8 @@ export function MobileSettingsScreen({
                 {APP_ICONS.map((iconOption) => {
                   const active = appIcon === iconOption.id
                   return (
-                    <button
+                    <Button
+                      variant="custom"
                       key={iconOption.id}
                       type="button"
                       className={`amby-mobile-icon-card${active ? " is-active" : ""}`}
@@ -626,7 +636,7 @@ export function MobileSettingsScreen({
                         ) : null}
                       </span>
                       <span className="amby-mobile-icon-label">{t(iconOption.labelKey)}</span>
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
@@ -746,7 +756,8 @@ export function MobileSettingsScreen({
                 {t("mobile.help.versionFooter")}
               </p>
             </div>
-            <button
+            <Button
+              variant="custom"
               type="button"
               className="amby-mobile-help-docs-card"
               onClick={() => window.open(MOBILE_DOCS_URL, "_blank", "noopener,noreferrer")}
@@ -759,7 +770,7 @@ export function MobileSettingsScreen({
                 <span className="amby-mobile-row-meta">{t("mobile.help.docsSubtitle")}</span>
               </span>
               <ExternalLink className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-            </button>
+            </Button>
           </>
         ) : null}
       </div>

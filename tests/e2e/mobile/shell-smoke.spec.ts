@@ -283,6 +283,12 @@ test("open tabs fit at 320px in the tab grid and its controls work", async ({ pa
     expect(rect!.x + rect!.width).toBeLessThanOrEqual(320)
     expect(rect!.y + rect!.height).toBeLessThanOrEqual(640)
   }
+  await overview.locator("[data-mobile-action='tgrid-menu']").tap()
+  const menu = overview.getByRole("dialog")
+  await expect(menu).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+  await expect(overview).toBeVisible()
   // Done leaves the grid, and the tabs button reopens it.
   await overview.locator("[data-mobile-action='tgrid-done']").tap()
   await expect(overview).toHaveCount(0)

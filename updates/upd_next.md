@@ -123,3 +123,5 @@
 - **Chunking trial:** splitting CodeMirror out of startup with Rolldown code-splitting groups cut another 293,450 bytes. It did not make launch faster on macOS (20 launches each) or on the Android emulator (7 each), so the build configuration stays unchanged. The patch is kept for a test on a real phone.
 - **Style scanning:** generated icon data is no longer scanned for Tailwind classes, so icon names stop adding unused utilities to the stylesheet. The style boundary test mirrors the exclusion.
 - **Windows checks:** Android rename fallback tests run on Unix hosts, and the staging recovery test closes its database before cleanup.
+- **Android Back:** Separately built Android frontends now register the Back listener. Back dismisses open screens and panels and follows note history before sending Amby to the background.
+- **Mobile controls:** Menu tiles, vaults, settings and tab controls share keyboard focus and disabled styles. The tab overview replaces the unused tab sheet.

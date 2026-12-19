@@ -34,6 +34,17 @@ export function MobileTabsOverview({
   const reducedMotion = useReducedMotion()
   const [menuOpen, setMenuOpen] = React.useState(false)
 
+  React.useEffect(() => {
+    if (!menuOpen) return
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      event.preventDefault()
+      setMenuOpen(false)
+    }
+    document.addEventListener("keydown", dismiss)
+    return () => document.removeEventListener("keydown", dismiss)
+  }, [menuOpen])
+
   const countLabel = t("mobile.tabs.countLabel", { count: tabs.length })
 
   return (
@@ -81,7 +92,8 @@ export function MobileTabsOverview({
                       }
                     }}
                   >
-                    <button
+                    <Button
+                      variant="custom"
                       type="button"
                       className="amby-mobile-tgrid-close"
                       data-mobile-action="tgrid-close"
@@ -92,7 +104,7 @@ export function MobileTabsOverview({
                       }}
                     >
                       <X className="size-3.5" />
-                    </button>
+                    </Button>
                     <div className="amby-mobile-tgrid-preview" aria-hidden="true">
                       <FileText className="size-7 text-fg-subtle" />
                     </div>
@@ -118,7 +130,8 @@ export function MobileTabsOverview({
           <Plus className="size-5" />
         </Button>
 
-        <button
+        <Button
+          variant="custom"
           type="button"
           className="amby-mobile-tgrid-count-btn"
           data-mobile-action="tgrid-menu"
@@ -127,16 +140,17 @@ export function MobileTabsOverview({
         >
           <span>{countLabel}</span>
           <ChevronDown className="size-4" aria-hidden="true" />
-        </button>
+        </Button>
 
-        <button
+        <Button
+          variant="custom"
           type="button"
           className="amby-mobile-tgrid-done-btn"
           data-mobile-action="tgrid-done"
           onClick={onDone}
         >
           {t("common.done")}
-        </button>
+        </Button>
       </div>
 
       <AnimatePresence>
@@ -151,6 +165,8 @@ export function MobileTabsOverview({
           >
             <motion.div
               className="amby-mobile-tgrid-menu-sheet"
+              role="dialog"
+              aria-label={countLabel}
               initial={reducedMotion ? { opacity: 0 } : { y: "100%" }}
               animate={reducedMotion ? { opacity: 1 } : { y: 0 }}
               exit={reducedMotion ? { opacity: 0 } : { y: "100%" }}
