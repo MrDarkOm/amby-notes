@@ -1261,3 +1261,124 @@ fn a_long_chain_of_terms_is_evaluated_but_deep_nesting_is_still_refused() {
         "formulaTooDeep"
     );
 }
+
+fn chained_formula_property(id: &str, name: &str, expression: &str) -> format::PropertyDefinition {
+    format::PropertyDefinition::Formula(format::PropertyFields {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        page_visibility: "alwaysShow".to_owned(),
+        config: format::FormulaConfig {
+            version: 1,
+            expression: expression.to_owned(),
+            result_type: None,
+            dependencies: Vec::new(),
+            extra: Default::default(),
+        },
+        yaml_binding: None,
+        extra: Default::default(),
+    })
+}
+
+// Formulas that read other formulas (by display name and by id, declared out of
+// dependency order) must see the freshly computed values of the same note, and a
+// failing note must keep no formula cells while its neighbours are unaffected.
+#[test]
+fn dependent_formulas_read_each_other_per_note_and_failures_stay_isolated() {
+    use crate::index::schema::init_schema;
+
+    let mut conn = Connection::open_in_memory().unwrap();
+    init_schema(&conn).unwrap();
+    let database_id = "01J00000000000000000000030";
+    conn.execute(
+        "INSERT INTO db_databases (database_id, container_path, name, locked, format_version, manifest_revision, projection_state) VALUES (?1, 'Database', 'Database', 0, 1, 'manifest', 'healthy')",
+        params![database_id],
+    )
+    .unwrap();
+    let notes = [
+        ("01J00000000000000000000031", "10", "4"),
+        ("01J00000000000000000000032", "20", "4"),
+        ("01J00000000000000000000033", "5", "0"),
+    ];
+    for (note_id, price, quantity) in notes {
+        conn.execute(
+            "INSERT INTO notes (id, path, title, mtime, size, content, word_count, created_at, updated_at) VALUES (?1, ?2, ?2, 0, 0, '', 0, 0, 0)",
+            params![note_id, format!("{note_id}.md")],
+        )
+        .unwrap();
+        insert_formula_number(&conn, database_id, note_id, "price", price);
+        insert_formula_number(&conn, database_id, note_id, "quantity", quantity);
+        // A stale derived cell must never be read by a later formula.
+        conn.execute(
+            "INSERT INTO db_values (database_id, note_id, property_id, value_type, canonical_json, decimal_value, source_revision) VALUES (?1, ?2, 'double', 'formula', '{\"type\":\"number\",\"decimal\":\"-1\"}', '-1', 'formula')",
+            params![database_id, note_id],
+        )
+        .unwrap();
+    }
+
+    let mut manifest = formula_failure_manifest(database_id);
+    manifest.properties = vec![
+        formula_number_property("price", "Price"),
+        formula_number_property("quantity", "Quantity"),
+        // Declared before the formulas it depends on.
+        chained_formula_property("flag", "Flag", "double > 100"),
+        chained_formula_property("label", "Label", "if(Double > 100, \"big\", \"small\")"),
+        chained_formula_property("double", "Double", "Total * 2"),
+        chained_formula_property("total", "Total", "price * quantity"),
+        chained_formula_property("ratio", "Ratio", "price / quantity"),
+    ];
+    let note_ids: Vec<String> = notes.iter().map(|(id, _, _)| (*id).to_owned()).collect();
+    let tx = conn.transaction().unwrap();
+    compute_formulas_for_notes(&tx, database_id, &note_ids, &manifest).unwrap();
+    tx.commit().unwrap();
+
+    let read = |note_id: &str,
+                property_id: &str|
+     -> Option<(Option<String>, Option<String>, Option<i64>)> {
+        conn.query_row(
+            "SELECT decimal_value, text_value, bool_value FROM db_values WHERE database_id = ?1 AND note_id = ?2 AND property_id = ?3 AND value_type = 'formula'",
+            params![database_id, note_id, property_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .ok()
+    };
+    let number = |value: &str| (Some(value.to_owned()), None, None);
+    let first = notes[0].0;
+    let second = notes[1].0;
+    let third = notes[2].0;
+    assert_eq!(read(first, "total"), Some(number("40")));
+    assert_eq!(read(first, "double"), Some(number("80")));
+    assert_eq!(read(first, "ratio"), Some(number("2.5")));
+    assert_eq!(
+        read(first, "label"),
+        Some((None, Some("small".to_owned()), None))
+    );
+    assert_eq!(read(first, "flag"), Some((None, None, Some(0))));
+    assert_eq!(read(second, "total"), Some(number("80")));
+    assert_eq!(read(second, "double"), Some(number("160")));
+    assert_eq!(read(second, "ratio"), Some(number("5")));
+    assert_eq!(
+        read(second, "label"),
+        Some((None, Some("big".to_owned()), None))
+    );
+    assert_eq!(read(second, "flag"), Some((None, None, Some(1))));
+    for property_id in ["total", "double", "ratio", "label", "flag"] {
+        assert_eq!(
+            read(third, property_id),
+            None,
+            "{property_id} of failed note"
+        );
+    }
+    let diagnostic: (String, String) = conn
+        .query_row(
+            "SELECT code, details_json FROM db_diagnostics WHERE diagnostic_id = ?1",
+            [format!("computed:formula:{database_id}:{third}")],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(diagnostic.0, "formulaError");
+    assert!(diagnostic.1.contains("ratio"), "{}", diagnostic.1);
+    let diagnostics: i64 = conn
+        .query_row("SELECT COUNT(*) FROM db_diagnostics", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(diagnostics, 1);
+}

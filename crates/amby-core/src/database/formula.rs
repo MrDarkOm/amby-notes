@@ -933,9 +933,9 @@ pub fn compute_formulas_for_notes(
         tx,
         database_id,
         note_ids,
-        manifest,
         "formula",
-        compute_formula_values,
+        || prepare_formulas(manifest),
+        |prepared, note_id| compute_formula_note(tx, database_id, prepared, note_id),
     )
 }
 
@@ -949,38 +949,50 @@ pub fn compute_rollups_for_notes(
         tx,
         database_id,
         note_ids,
-        manifest,
         "rollup",
-        compute_rollup_values,
+        || prepare_rollups(tx, manifest),
+        |prepared, note_id| compute_rollup_note(tx, database_id, prepared, note_id),
     )
 }
 
-type ComputeValues =
-    fn(&Transaction<'_>, &str, &[String], &format::DatabaseManifest) -> Result<(), String>;
-
-fn compute_note_values(
+// `prepare` runs once per call and holds everything that does not depend on the
+// note. A preparation error is recorded as the failure of every note, exactly
+// as when the same error used to be raised again for each note. `None` means
+// there is nothing to compute.
+fn compute_note_values<P>(
     tx: &Transaction<'_>,
     database_id: &str,
     note_ids: &[String],
-    manifest: &format::DatabaseManifest,
     kind: &str,
-    compute: ComputeValues,
+    prepare: impl FnOnce() -> Result<Option<P>, String>,
+    compute: impl Fn(&P, &str) -> Result<(), String>,
 ) -> Result<(), String> {
+    let prepared = if note_ids.is_empty() {
+        Ok(None)
+    } else {
+        prepare()
+    };
     for note_id in note_ids {
         let diagnostic_id = format!("computed:{kind}:{database_id}:{note_id}");
-        tx.execute(
-            "DELETE FROM db_diagnostics WHERE diagnostic_id = ?1",
-            [&diagnostic_id],
-        )
-        .map_err(|error| error.to_string())?;
-        tx.execute(
+        tx.prepare_cached("DELETE FROM db_diagnostics WHERE diagnostic_id = ?1")
+            .and_then(|mut stmt| stmt.execute([&diagnostic_id]))
+            .map_err(|error| error.to_string())?;
+        tx.prepare_cached(
             "DELETE FROM db_values WHERE database_id = ?1 AND note_id = ?2 AND value_type = ?3",
-            params![database_id, note_id, kind],
         )
+        .and_then(|mut stmt| stmt.execute(params![database_id, note_id, kind]))
         .map_err(|error| error.to_string())?;
+        let prepared = match &prepared {
+            Ok(Some(prepared)) => prepared,
+            Ok(None) => continue,
+            Err(message) => {
+                record_computed_failure(tx, kind, database_id, note_id, message)?;
+                continue;
+            }
+        };
         tx.execute_batch("SAVEPOINT amby_computed_note")
             .map_err(|error| error.to_string())?;
-        match compute(tx, database_id, std::slice::from_ref(note_id), manifest) {
+        match compute(prepared, note_id) {
             Ok(()) => tx
                 .execute_batch("RELEASE amby_computed_note")
                 .map_err(|error| error.to_string())?,
@@ -1018,20 +1030,26 @@ fn record_computed_failure(
     Ok(())
 }
 
-fn compute_formula_values(
-    tx: &Transaction<'_>,
-    database_id: &str,
-    note_ids: &[String],
+// Per-database formula setup: dependency order, parsed expressions and the
+// name aliases a formula may use to reference a property.
+struct PreparedFormulas<'a> {
+    // In evaluation order; formulas with an empty expression are left out.
+    ordered: Vec<(&'a str, Result<Expr, FormulaError>)>,
+    // (display name, property id) pairs that resolve to a distinct id.
+    aliases: Vec<(&'a str, &'a str)>,
+}
+
+fn prepare_formulas(
     manifest: &format::DatabaseManifest,
-) -> Result<(), String> {
+) -> Result<Option<PreparedFormulas<'_>>, String> {
     let mut formulas = Vec::new();
     for prop in &manifest.properties {
         if let format::PropertyDefinition::Formula(fields) = prop {
             formulas.push((fields.id.as_str(), fields.config.expression.as_str()));
         }
     }
-    if formulas.is_empty() || note_ids.is_empty() {
-        return Ok(());
+    if formulas.is_empty() {
+        return Ok(None);
     }
 
     let mut references = HashMap::new();
@@ -1056,79 +1074,106 @@ fn compute_formula_values(
     };
 
     let formula_map: HashMap<&str, &str> = formulas.into_iter().collect();
+    let ordered = order
+        .into_iter()
+        .filter_map(|formula_id| {
+            let expression = formula_map.get(formula_id).copied().unwrap_or("");
+            (!expression.is_empty()).then(|| (formula_id, Parser::parse(expression)))
+        })
+        .collect();
+    let mut aliases: Vec<(&str, &str)> = references
+        .iter()
+        .filter_map(|(&name, &id)| id.filter(|&id| id != name).map(|id| (name, id)))
+        .collect();
+    aliases.sort_unstable();
+    Ok(Some(PreparedFormulas { ordered, aliases }))
+}
 
-    for note_id in note_ids {
-        for &formula_id in &order {
-            let expression = formula_map.get(formula_id).unwrap_or(&"");
-            if expression.is_empty() {
-                continue;
+// The value a stored computed cell reads back as for later formulas.
+fn formula_value_from_row(
+    value_type: &str,
+    text: Option<String>,
+    decimal: Option<String>,
+    boolean: Option<i64>,
+    date: Option<String>,
+) -> FormulaValue {
+    match value_type {
+        "number" => decimal
+            .as_deref()
+            .and_then(|d| Decimal::parse(d).ok())
+            .map(FormulaValue::Number)
+            .unwrap_or(FormulaValue::Null),
+        "checkbox" => FormulaValue::Boolean(boolean.unwrap_or(0) != 0),
+        "date" => date.map(FormulaValue::Date).unwrap_or(FormulaValue::Null),
+        "formula" | "rollup" => {
+            if let Some(ref d) = decimal {
+                Decimal::parse(d)
+                    .map(FormulaValue::Number)
+                    .unwrap_or(FormulaValue::Null)
+            } else if let Some(b) = boolean {
+                FormulaValue::Boolean(b != 0)
+            } else if let Some(dt) = date {
+                FormulaValue::Date(dt)
+            } else if let Some(t) = text {
+                FormulaValue::Text(t)
+            } else {
+                FormulaValue::Null
             }
+        }
+        _ => text.map(FormulaValue::Text).unwrap_or(FormulaValue::Null),
+    }
+}
 
-            let mut prop_values = BTreeMap::new();
-            {
-                let mut stmt = tx
-                    .prepare_cached(
-                        "SELECT property_id, value_type, text_value, decimal_value, bool_value, date_start FROM db_values WHERE database_id = ?1 AND note_id = ?2",
+fn compute_formula_note(
+    tx: &Transaction<'_>,
+    database_id: &str,
+    prepared: &PreparedFormulas<'_>,
+    note_id: &str,
+) -> Result<(), String> {
+    // The note's values are read once. Each computed formula is written back
+    // into this map the way it reads from the table, so later formulas see it.
+    let mut prop_values: BTreeMap<String, FormulaValue> = BTreeMap::new();
+    {
+        let mut stmt = tx
+            .prepare_cached(
+                "SELECT property_id, value_type, text_value, decimal_value, bool_value, date_start FROM db_values WHERE database_id = ?1 AND note_id = ?2",
+            )
+            .map_err(|e| e.to_string())?;
+        let mut rows = stmt
+            .query(params![database_id, note_id])
+            .map_err(|e| e.to_string())?;
+        while let Some(row) = rows.next().map_err(|e| e.to_string())? {
+            let pid: String = row.get(0).map_err(|e| e.to_string())?;
+            let vtype: String = row.get(1).map_err(|e| e.to_string())?;
+            let fval = formula_value_from_row(
+                &vtype,
+                row.get(2).map_err(|e| e.to_string())?,
+                row.get(3).map_err(|e| e.to_string())?,
+                row.get(4).map_err(|e| e.to_string())?,
+                row.get(5).map_err(|e| e.to_string())?,
+            );
+            prop_values.insert(pid, fval);
+        }
+    }
+    for &(name, id) in &prepared.aliases {
+        if let Some(value) = prop_values.get(id).cloned() {
+            prop_values.insert(name.to_owned(), value);
+        }
+    }
+
+    for (formula_id, ast) in &prepared.ordered {
+        let formula_id = *formula_id;
+        {
+            let evaluated = ast
+                .as_ref()
+                .map_err(Clone::clone)
+                .and_then(|ast| evaluate_expr(ast, &prop_values, 0))
+                .map_err(|error| {
+                    format!(
+                        "formula {formula_id} for note {note_id}: {}: {}",
+                        error.code, error.message
                     )
-                    .map_err(|e| e.to_string())?;
-                let mut rows = stmt
-                    .query(params![database_id, note_id])
-                    .map_err(|e| e.to_string())?;
-                while let Some(row) = rows.next().map_err(|e| e.to_string())? {
-                    let pid: String = row.get(0).map_err(|e| e.to_string())?;
-                    let vtype: String = row.get(1).map_err(|e| e.to_string())?;
-                    let tval: Option<String> = row.get(2).map_err(|e| e.to_string())?;
-                    let dval: Option<String> = row.get(3).map_err(|e| e.to_string())?;
-                    let bval: Option<i64> = row.get(4).map_err(|e| e.to_string())?;
-                    let date_val: Option<String> = row.get(5).map_err(|e| e.to_string())?;
-
-                    let fval = match vtype.as_str() {
-                        "number" => dval
-                            .as_deref()
-                            .and_then(|d| Decimal::parse(d).ok())
-                            .map(FormulaValue::Number)
-                            .unwrap_or(FormulaValue::Null),
-                        "checkbox" => FormulaValue::Boolean(bval.unwrap_or(0) != 0),
-                        "date" => date_val
-                            .map(FormulaValue::Date)
-                            .unwrap_or(FormulaValue::Null),
-                        "formula" | "rollup" => {
-                            if let Some(ref d) = dval {
-                                Decimal::parse(d)
-                                    .map(FormulaValue::Number)
-                                    .unwrap_or(FormulaValue::Null)
-                            } else if let Some(b) = bval {
-                                FormulaValue::Boolean(b != 0)
-                            } else if let Some(dt) = date_val {
-                                FormulaValue::Date(dt)
-                            } else if let Some(t) = tval {
-                                FormulaValue::Text(t)
-                            } else {
-                                FormulaValue::Null
-                            }
-                        }
-                        _ => tval.map(FormulaValue::Text).unwrap_or(FormulaValue::Null),
-                    };
-                    prop_values.insert(pid, fval);
-                }
-            }
-
-            for (&name, &id) in &references {
-                let value = id
-                    .filter(|&id| id != name)
-                    .and_then(|id| prop_values.get(id))
-                    .cloned();
-                if let Some(value) = value {
-                    prop_values.insert(name.to_owned(), value);
-                }
-            }
-
-            let evaluated = evaluate(expression, &prop_values).map_err(|error| {
-                format!(
-                    "formula {formula_id} for note {note_id}: {}: {}",
-                    error.code, error.message
-                )
-            })?;
+                })?;
             let (
                 canonical_json,
                 text_val,
@@ -1201,35 +1246,51 @@ fn compute_formula_values(
                 ),
             };
 
-            tx.execute(
-                    "INSERT INTO db_values (database_id, note_id, property_id, value_type, canonical_json, text_value, text_sort_key, decimal_value, decimal_sort_key, bool_value, date_start, date_start_key, source_revision)
-                     VALUES (?1, ?2, ?3, 'formula', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'formula')
-                     ON CONFLICT(database_id, note_id, property_id) DO UPDATE SET
-                        value_type = 'formula',
-                        canonical_json = excluded.canonical_json,
-                        text_value = excluded.text_value,
-                        text_sort_key = excluded.text_sort_key,
-                        decimal_value = excluded.decimal_value,
-                        decimal_sort_key = excluded.decimal_sort_key,
-                        bool_value = excluded.bool_value,
-                        date_start = excluded.date_start,
-                        date_start_key = excluded.date_start_key,
-                        source_revision = 'formula'",
-                    params![
-                        database_id,
-                        note_id,
-                        formula_id,
-                        canonical_json,
-                        text_val,
-                        text_key,
-                        dec_val,
-                        dec_key,
-                        bool_val,
-                        d_start,
-                        d_start_key,
-                    ],
-                )
-                .map_err(|e| e.to_string())?;
+            // Exactly what a later formula would read back from the stored row.
+            let stored = formula_value_from_row(
+                "formula",
+                text_val.clone(),
+                dec_val.clone(),
+                bool_val,
+                d_start.clone(),
+            );
+            tx.prepare_cached(
+                "INSERT INTO db_values (database_id, note_id, property_id, value_type, canonical_json, text_value, text_sort_key, decimal_value, decimal_sort_key, bool_value, date_start, date_start_key, source_revision)
+                 VALUES (?1, ?2, ?3, 'formula', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'formula')
+                 ON CONFLICT(database_id, note_id, property_id) DO UPDATE SET
+                    value_type = 'formula',
+                    canonical_json = excluded.canonical_json,
+                    text_value = excluded.text_value,
+                    text_sort_key = excluded.text_sort_key,
+                    decimal_value = excluded.decimal_value,
+                    decimal_sort_key = excluded.decimal_sort_key,
+                    bool_value = excluded.bool_value,
+                    date_start = excluded.date_start,
+                    date_start_key = excluded.date_start_key,
+                    source_revision = 'formula'",
+            )
+            .and_then(|mut stmt| {
+                stmt.execute(params![
+                    database_id,
+                    note_id,
+                    formula_id,
+                    canonical_json,
+                    text_val,
+                    text_key,
+                    dec_val,
+                    dec_key,
+                    bool_val,
+                    d_start,
+                    d_start_key,
+                ])
+            })
+            .map_err(|e| e.to_string())?;
+            for &(name, id) in &prepared.aliases {
+                if id == formula_id {
+                    prop_values.insert(name.to_owned(), stored.clone());
+                }
+            }
+            prop_values.insert(formula_id.to_owned(), stored);
         }
     }
 
@@ -1262,48 +1323,91 @@ fn done_status_options(
         .collect())
 }
 
-fn compute_rollup_values(
+// What one rollup needs from its relation target, resolved once per database.
+struct ResolvedRollup<'a> {
+    target_database_id: &'a str,
+    target_kind: String,
+    done_options: HashSet<String>,
+}
+
+struct PreparedRollup<'a> {
+    rollup_id: &'a str,
+    rel_id: &'a str,
+    target_prop_id: &'a str,
+    aggregation: &'a str,
+    // A resolution failure is raised only when a note reaches this rollup, so
+    // earlier rollups of the note keep their order of failure.
+    resolved: Result<ResolvedRollup<'a>, String>,
+}
+
+fn prepare_rollups<'a>(
     tx: &Transaction<'_>,
-    database_id: &str,
-    note_ids: &[String],
-    manifest: &format::DatabaseManifest,
-) -> Result<(), String> {
-    let mut rollups = Vec::new();
+    manifest: &'a format::DatabaseManifest,
+) -> Result<Option<Vec<PreparedRollup<'a>>>, String> {
+    let mut prepared = Vec::new();
     for prop in &manifest.properties {
         if let format::PropertyDefinition::Rollup(fields) = prop {
-            rollups.push((
-                fields.id.as_str(),
-                fields.config.relation_property_id.as_str(),
-                fields.config.target_property_id.as_str(),
-                fields.config.aggregation.as_str(),
-            ));
+            let rollup_id = fields.id.as_str();
+            let rel_id = fields.config.relation_property_id.as_str();
+            let target_prop_id = fields.config.target_property_id.as_str();
+            let resolved = (|| {
+                let target_database_id = manifest
+                    .properties
+                    .iter()
+                    .find_map(|property| match property {
+                        format::PropertyDefinition::Relation(fields) if fields.id == rel_id => {
+                            Some(fields.config.target_database_id.as_str())
+                        }
+                        _ => None,
+                    })
+                    .ok_or_else(|| format!("rollup {rollup_id}: missingRelation: {rel_id}"))?;
+                let target_kind: String = tx.query_row(
+                    "SELECT property_type FROM db_properties WHERE database_id = ?1 AND property_id = ?2",
+                    params![target_database_id, target_prop_id], |row| row.get(0),
+                ).map_err(|error| format!("rollup {rollup_id}: missingTargetProperty: {error}"))?;
+                let done_options = if target_kind == "status" {
+                    done_status_options(tx, target_database_id, target_prop_id)?
+                } else {
+                    HashSet::new()
+                };
+                Ok(ResolvedRollup {
+                    target_database_id,
+                    target_kind,
+                    done_options,
+                })
+            })();
+            prepared.push(PreparedRollup {
+                rollup_id,
+                rel_id,
+                target_prop_id,
+                aggregation: fields.config.aggregation.as_str(),
+                resolved,
+            });
         }
     }
-    if rollups.is_empty() || note_ids.is_empty() {
-        return Ok(());
-    }
+    Ok((!prepared.is_empty()).then_some(prepared))
+}
 
-    for note_id in note_ids {
-        for &(rollup_id, rel_id, target_prop_id, aggregation) in &rollups {
-            let target_database_id = manifest
-                .properties
-                .iter()
-                .find_map(|property| match property {
-                    format::PropertyDefinition::Relation(fields) if fields.id == rel_id => {
-                        Some(fields.config.target_database_id.as_str())
-                    }
-                    _ => None,
-                })
-                .ok_or_else(|| format!("rollup {rollup_id}: missingRelation: {rel_id}"))?;
-            let target_kind: String = tx.query_row(
-                "SELECT property_type FROM db_properties WHERE database_id = ?1 AND property_id = ?2",
-                params![target_database_id, target_prop_id], |row| row.get(0),
-            ).map_err(|error| format!("rollup {rollup_id}: missingTargetProperty: {error}"))?;
-            let done_options = if target_kind == "status" {
-                done_status_options(tx, target_database_id, target_prop_id)?
-            } else {
-                HashSet::new()
-            };
+fn compute_rollup_note(
+    tx: &Transaction<'_>,
+    database_id: &str,
+    rollups: &[PreparedRollup<'_>],
+    note_id: &str,
+) -> Result<(), String> {
+    for rollup in rollups {
+        let PreparedRollup {
+            rollup_id,
+            rel_id,
+            target_prop_id,
+            aggregation,
+            resolved,
+        } = rollup;
+        {
+            let ResolvedRollup {
+                target_database_id,
+                target_kind,
+                done_options,
+            } = resolved.as_ref().map_err(Clone::clone)?;
             let mut target_note_ids = Vec::new();
             {
                 let mut stmt = tx
@@ -1323,11 +1427,15 @@ fn compute_rollup_values(
             let mut target_values: Vec<Option<super::rollup::TargetValue>> = Vec::new();
             for tid in &target_note_ids {
                 let failed = if matches!(target_kind.as_str(), "formula" | "rollup") {
-                    tx.query_row(
+                    tx.prepare_cached(
                         "SELECT EXISTS(SELECT 1 FROM db_diagnostics WHERE diagnostic_id = ?1)",
-                        [format!("computed:{target_kind}:{target_database_id}:{tid}")],
-                        |row| row.get::<_, bool>(0),
                     )
+                    .and_then(|mut stmt| {
+                        stmt.query_row(
+                            [format!("computed:{target_kind}:{target_database_id}:{tid}")],
+                            |row| row.get::<_, bool>(0),
+                        )
+                    })
                     .map_err(|error| error.to_string())?
                 } else {
                     false
@@ -1355,7 +1463,7 @@ fn compute_rollup_values(
                 });
             }
 
-            let outcome = super::rollup::aggregate(aggregation, &target_values, &done_options)
+            let outcome = super::rollup::aggregate(aggregation, &target_values, done_options)
                 .map_err(|error| {
                     format!(
                         "rollup {rollup_id} for note {note_id}: {}: {}",
@@ -1411,7 +1519,7 @@ fn compute_rollup_values(
                 }
             };
 
-            tx.execute(
+            tx.prepare_cached(
                 "INSERT INTO db_values (database_id, note_id, property_id, value_type, canonical_json, text_value, text_sort_key, decimal_value, decimal_sort_key, bool_value, date_start, date_start_key, source_revision)
                  VALUES (?1, ?2, ?3, 'rollup', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'rollup')
                  ON CONFLICT(database_id, note_id, property_id) DO UPDATE SET
@@ -1425,7 +1533,9 @@ fn compute_rollup_values(
                     date_start = excluded.date_start,
                     date_start_key = excluded.date_start_key,
                     source_revision = 'rollup'",
-                params![
+            )
+            .and_then(|mut stmt| {
+                stmt.execute(params![
                     database_id,
                     note_id,
                     rollup_id,
@@ -1437,8 +1547,8 @@ fn compute_rollup_values(
                     bool_val,
                     d_start,
                     d_start_key,
-                ],
-            )
+                ])
+            })
             .map_err(|e| e.to_string())?;
         }
     }
