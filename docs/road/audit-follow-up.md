@@ -12,7 +12,7 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
 | 1. Stability               | 1–4. Sync preserves folder identity when siblings intervene. Reciprocal SQL errors surface. Rust advisories were reviewed. Watcher batches merge in linear time.         | Keep the regression tests. Fix confirmed data-loss or correctness issues before optimization.                                                                                                                     |
 | 2. Startup                 | 5, 9–10. Measured chunk alternatives, deferred Lucide and reduced emoji data. The CodeMirror split did not improve time to edit and was dropped.                         | 6. Compare repeatable timings and memory. Revisit startup only with a measured bottleneck.                                                                                                                        |
 | 3. Large vaults            | 7–8, 13. Cached folder counts, batched path queries, streamed cold indexing, link resolution, bounded search ranking. Tested synthetic 50k and 100k vaults.              | Repeat the cold-open comparison and keep the memory gain. Check warm opens with missing and duplicate IDs before changing discovery.                                                                              |
-| 4. Documents and databases | 11–12, partly complete. Live admission reuse, one-pass word counts, page counts in cursors, batched reciprocal reads, prepared projection inserts, formulas and rollups. | Embedded tables read visible values only. Project the full workspace next. Profile wide rebuilds. Keep footnotes low priority unless save latency becomes visible.                                                |
+| 4. Documents and databases | 11–12, partly complete. Live admission reuse, one-pass word counts, page counts in cursors, batched reciprocal reads, prepared projection inserts, formulas and rollups. | Workspace projections and rebuild timings are below. Keep footnotes low priority unless save latency becomes visible.                                                                                             |
 | 5. Architecture            | 15 complete. Package manager and projection split. 16–17 partial. Idle sync uses one listing and ESLint enforces import boundaries.                                      | 14. Replace text-based database error classification in small groups. Measure remaining sync scans. Retire 24 dated import exceptions. Check browser adapter and plugin contracts when changing their boundaries. |
 
 ### Execution order
@@ -31,12 +31,18 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    31.1 to 7.7 ms. That is one debug-profile run of `npm run db:benchmark -- --size 10000 --properties 60`
    on one host. Rust tests cover membership, order, totals, revisions, inverse relations, empty
    projections and stale cursors. Native contract tests cover the desktop adapter.
-3. **Partly done — full database workspace (12).** Table, list, gallery, board and chart views request
+3. **Done — full database workspace (12).** Table, list, gallery, board and chart views request
    visible, grouping, chart-category and card fields, plus every files property while gallery covers show.
    Other layouts keep full rows. Peek and the row menu reload one row by exact `path` and accept it only
-   with the same note ID and revision. Exports replay full rows. Open: a native check of the peek reload
-   and a payload measurement. Preserve malformed-file errors before changing parsing.
-   Treat index redesign as a separate schema decision.
+   with the same note ID and revision. Exports replay full rows.
+   **20 December.** The native WebView mounted `useFullRow` on a metadata-only row. Rust rejected the
+   raw path operand. JSON encoding fixed the reload, including a populated hidden inverse relation.
+   The hook rejected stale revisions and wrong IDs. The full workspace UI was not driven.
+   On the 10k × 60 fixture, `selectViewPropertyIds` for a table with columns 1–6 visible and
+   hidden grouping field 9 selected seven fields. Serialized Rust query results (inline title
+   ascending, first 100 rows) fell from 676,544 to 215,174 bytes (−68.2%). A separate exact-path
+   reload of row 50 returned 125,204 bytes including the database summary and matched the full row.
+   Preserve malformed-file errors before changing parsing.
    **Rebuild profile (19 December).** `npm run db:benchmark -- --size 10000 --properties 60 --profile scale`
    now reports `rebuildPhasesMs`. Three scale runs took 7.7–9.7 s. `replaceProjection` took 65–67%:
    about 600k `db_values` and FTS inserts, per-record revision inserts and formula and rollup passes.

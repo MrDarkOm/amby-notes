@@ -134,3 +134,4 @@
 - **Database rebuilds:** A full rebuild now creates value indexes once after loading rows and reads records on several threads. A 10,000-row table with 60 properties rebuilt about 25% faster.
 - **Database properties:** Creating a property or changing its type or settings now reports a stable failure reason even when the wording changes.
 - **Databases:** wide databases rebuild faster by indexing stored and calculated values together.
+- **Databases:** opening a row from a view with hidden columns now loads its complete properties in the desktop app.

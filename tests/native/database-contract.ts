@@ -1,3 +1,8 @@
+import { createElement, useEffect } from "react"
+import { createRoot } from "react-dom/client"
+import { useDatabaseStore } from "../../src/components/workspace/database/database-store"
+import { useFullRow } from "../../src/components/workspace/database/use-full-row"
+import type { DatabaseRow } from "../../src/lib/storage"
 import { joinStoragePath } from "../../src/lib/storage/storage-path"
 import type { StorageContractContext } from "../../src/lib/storage/storage-contract"
 import { DatabaseOperationError } from "../../src/lib/storage/database-types"
@@ -67,6 +72,32 @@ function checkAffected(
   check(actual.size === expected.length, `${message}: only written notes are reported`)
   for (const note of expected) {
     check(actual.has(affectedKey(note.databaseId, note.noteId)), `${message}: ${note.noteId}`)
+  }
+}
+
+// Mount the same hook as the peek in the native WebView. A fresh mount for
+// each attempt prevents a previous successful result from hiding a refusal.
+async function reloadProjectedRow(generation: number, databaseId: string, row: DatabaseRow) {
+  const root = createRoot(document.createElement("div"))
+  const previous = useDatabaseStore.getState()
+  useDatabaseStore.getState().reset(generation)
+  let timer: number | undefined
+  try {
+    return await new Promise<DatabaseRow | null>((resolve, reject) => {
+      timer = window.setTimeout(() => reject(new Error("Projected row reload timed out")), 10000)
+      function Probe() {
+        const full = useFullRow(row, true, databaseId)
+        useEffect(() => {
+          if (full.status !== "loading") resolve(full.row)
+        }, [full.status, full.row])
+        return null
+      }
+      root.render(createElement(Probe))
+    })
+  } finally {
+    clearTimeout(timer)
+    root.unmount()
+    useDatabaseStore.setState(previous, true)
   }
 }
 
@@ -595,6 +626,25 @@ export const nativeDatabaseCases: Array<{
           metadataRow.rowRevision === linkedOld.rowRevision &&
           metadata.totalCount === linkedProjects.totalCount,
         "An empty property selection omits reciprocal values without changing count or revision",
+      )
+      const reload = (row: DatabaseRow) => reloadProjectedRow(generation, projects.databaseId, row)
+      const full = await reload(metadataRow)
+      check(
+        full?.noteId === oldProject &&
+          full.relativePath === metadataRow.relativePath &&
+          full.rowRevision === metadataRow.rowRevision &&
+          full.valuesJson === linkedOld.valuesJson &&
+          relationTargets(full, inverse.propertyId).includes(task.noteId),
+        "Peek reloads the exact project with its hidden inverse relation",
+      )
+      check(
+        (await reload({ ...metadataRow, rowRevision: metadataRow.rowRevision + "-stale" })) ===
+          null,
+        "Peek refuses a different revision at the same path",
+      )
+      check(
+        (await reload({ ...metadataRow, noteId: newProject })) === null,
+        "Peek refuses a different identity at the same path",
       )
       const projected = await queryDatabase(adapter, generation, projects.databaseId, [
         inverse.propertyId,

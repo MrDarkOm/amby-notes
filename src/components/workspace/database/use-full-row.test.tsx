@@ -75,7 +75,7 @@ describe("FullRowProperties", () => {
       kind: "condition",
       field: { kind: "system", field: "path" },
       operator: "equals",
-      value: "Write docs.md",
+      value: JSON.stringify(projectedRow.relativePath),
     })
     resolve(page([fullRow]))
     expect(await screen.findByText("Secret")).toBeTruthy()

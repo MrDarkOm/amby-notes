@@ -30,7 +30,7 @@ export function useFullRow(row: DatabaseRow, projected: boolean, databaseId: str
         kind: "condition",
         field: { kind: "system", field: "path" },
         operator: "equals",
-        value: relativePath,
+        value: JSON.stringify(relativePath),
       },
       page: { limit: 1 },
     }).then(
