@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::database::failure::{FailureReason, Refusal, ValueRefusal};
 use crate::database::format::{parse_manifest, raw_revision, PropertyDefinition, PropertyValue};
 use crate::frontmatter::{self};
 use crate::self_write::{self, SelfWriteTracker};
@@ -12,10 +13,11 @@ pub fn update_database_relation_value(
     watcher: &SelfWriteTracker,
     request: &UpdateDatabaseRelationValueRequest,
     history: Option<&crate::database::history::DatabaseHistoryState>,
-) -> Result<UpdateDatabaseRelationValueResult, String> {
+) -> Result<UpdateDatabaseRelationValueResult, Refusal> {
     run_relation_value(vault, watcher, request, history, None).map(|result| result.value)
 }
 
+#[derive(Debug)]
 pub(crate) struct ScopedRelationValue {
     pub value: UpdateDatabaseRelationValueResult,
     /// Actual paths in the plan, including inverse values being removed.
@@ -34,7 +36,7 @@ pub(crate) fn update_scoped_relation_value(
     request: &UpdateDatabaseRelationValueRequest,
     folder: &Path,
     dry_run: bool,
-) -> Result<ScopedRelationValue, String> {
+) -> Result<ScopedRelationValue, Refusal> {
     run_relation_value(
         vault,
         watcher,
@@ -50,18 +52,25 @@ fn run_relation_value(
     request: &UpdateDatabaseRelationValueRequest,
     history: Option<&crate::database::history::DatabaseHistoryState>,
     scope: Option<Scope<'_>>,
-) -> Result<ScopedRelationValue, String> {
+) -> Result<ScopedRelationValue, Refusal> {
     let dry_run = scope.as_ref().is_some_and(|scope| scope.dry_run);
     #[cfg(test)]
     let before_publish_hook = RELATION_BEFORE_PUBLISH_HOOK.with(|hook| hook.borrow_mut().take());
     #[cfg(test)]
     let mut before_write_hook = RELATION_BEFORE_WRITE_HOOK.with(|hook| hook.borrow_mut().take());
     if request.expected_revision.is_empty() {
-        return Err("expectedRevision is required for relation updates".to_owned());
+        return Err(Refusal::new(
+            // The word "relation" decides its reason, as it always did.
+            FailureReason::RelationInvalid,
+            "expectedRevision is required for relation updates",
+        ));
     }
     if !frontmatter::is_amby_id(&request.note_id) || !frontmatter::is_amby_id(&request.property_id)
     {
-        return Err("noteId and propertyId must be canonical ULIDs".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidValue,
+            "noteId and propertyId must be canonical ULIDs",
+        ));
     }
     if !dry_run {
         if let Some(value) = crate::database::relation_recovery::replay(vault, request)? {
@@ -80,7 +89,7 @@ fn run_relation_value(
     let manifest = parse_manifest(&manifest_bytes).map_err(|error| error.to_string())?;
     let mut manifest_inputs = vec![(manifest_path, manifest_bytes)];
     if manifest.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
 
     let rel_prop = manifest
@@ -93,7 +102,12 @@ fn run_relation_value(
             }
             _ => None,
         })
-        .ok_or_else(|| format!("Relation property not found: {}", request.property_id))?;
+        .ok_or_else(|| {
+            Refusal::new(
+                FailureReason::NotFound,
+                format!("Relation property not found: {}", request.property_id),
+            )
+        })?;
 
     let target_database_id = rel_prop.config.target_database_id.clone();
     let max_items = rel_prop.config.max_items;
@@ -105,7 +119,10 @@ fn run_relation_value(
         .iter()
         .any(|id| !frontmatter::is_amby_id(id))
     {
-        return Err("targetNoteIds must be canonical ULIDs".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidValue,
+            "targetNoteIds must be canonical ULIDs",
+        ));
     }
     let mut clean_targets = Vec::new();
     for id in &request.target_note_ids {
@@ -137,7 +154,10 @@ fn run_relation_value(
             > 1
             && max_items == Some(1)
         {
-            return Err("tooManyRelationTargets".into());
+            return Err(Refusal::value(
+                ValueRefusal::TooManyRelationTargets,
+                "tooManyRelationTargets",
+            ));
         }
     }
 
@@ -148,7 +168,10 @@ fn run_relation_value(
     )?;
     let original_bytes = fs::read(&note_path).map_err(|e| e.to_string())?;
     if raw_revision(&original_bytes) != request.expected_revision {
-        return Err("Relation source revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Relation source revision conflict",
+        ));
     }
     let content = String::from_utf8(original_bytes.clone()).map_err(|e| e.to_string())?;
     let prop_def = PropertyDefinition::Relation(rel_prop.clone());
@@ -186,7 +209,10 @@ fn run_relation_value(
         let target_manifest = parse_manifest(&target_bytes).map_err(|e| e.to_string())?;
         manifest_inputs.push((target_manifest_path, target_bytes));
         if target_manifest.value.locked {
-            return Err("Target database is locked".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Locked,
+                "Target database is locked",
+            ));
         }
         let inv_prop_def = target_manifest
             .value
@@ -194,10 +220,16 @@ fn run_relation_value(
             .iter()
             .find(|p| p.id() == Some(inv_prop_id.as_str()))
             .ok_or_else(|| {
-                format!("Inverse property {inv_prop_id} not found in target database")
+                Refusal::new(
+                    FailureReason::NotFound,
+                    format!("Inverse property {inv_prop_id} not found in target database"),
+                )
             })?;
         let PropertyDefinition::Relation(inverse) = inv_prop_def else {
-            return Err("Inverse property is not a relation".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RelationInvalid,
+                "Inverse property is not a relation",
+            ));
         };
         if scope.is_some()
             && (inverse.config.target_database_id != request.database_id
@@ -206,7 +238,10 @@ fn run_relation_value(
                 || !crate::database::validation::validate_manifest(&target_manifest.value)
                     .is_writable())
         {
-            return Err("invalidRelation".to_owned());
+            return Err(Refusal::value(
+                ValueRefusal::InvalidRelation,
+                "invalidRelation",
+            ));
         }
         let inv_prop_name = inv_prop_def
             .frontmatter_key()
@@ -385,17 +420,23 @@ fn run_relation_value(
         let mut output_bytes = 0;
         for planned in &planned_writes {
             if !planned.path.starts_with(scope.folder) {
-                return Err("outsideWriteScope".into());
+                return Err(Refusal::value(
+                    ValueRefusal::OutsideWriteScope,
+                    "outsideWriteScope",
+                ));
             }
+            let access_denied = |_| Refusal::value(ValueRefusal::AccessDenied, "accessDenied");
             let rel = crate::durable::relative_string(vault, &planned.path, "MCP relation")
-                .map_err(|_| "accessDenied")?;
-            crate::durable::guarded_path(vault, &rel, "MCP relation")
-                .map_err(|_| "accessDenied")?;
+                .map_err(access_denied)?;
+            crate::durable::guarded_path(vault, &rel, "MCP relation").map_err(access_denied)?;
             output_bytes += serde_json::to_vec(&rel)
                 .map_err(|error| error.to_string())?
                 .len();
             if output_bytes > 180 * 1024 {
-                return Err("operationTooLarge".into());
+                return Err(Refusal::value(
+                    ValueRefusal::OperationTooLarge,
+                    "operationTooLarge",
+                ));
             }
             paths.push(planned.path.clone());
         }
@@ -507,26 +548,26 @@ fn run_relation_value(
         watcher.cancel_prepared_write(&write);
         let rollback_errors = rollback_relation_writes(vault, &written);
         if !rollback_errors.is_empty() {
-            return Err(format!(
+            return Err(Refusal::classified(format!(
                 "Relation write failed: {error}; rollback incomplete: {}",
                 rollback_errors.join("; ")
-            ));
+            )));
         }
         if let Err(outcome_error) = journal.rolled_back() {
-            return Err(format!(
+            return Err(Refusal::classified(format!(
                 "Relation write failed: {error}; notes rolled back but journal outcome could not be recorded: {outcome_error}"
-            ));
+            )));
         }
-        return Err(format!(
+        return Err(Refusal::classified(format!(
             "Relation write failed; rolled back written files: {error}"
-        ));
+        )));
     }
     if let Err(error) = journal.completed() {
         watcher.cancel_prepared_write(&write);
-        return Err(format!(
+        return Err(Refusal::classified(format!(
             "Relation files were written but completion could not be recorded for operation {}: {error}; recovery journal retained",
             request.operation_id
-        ));
+        )));
     }
     watcher.confirm_prepared_write(&write);
 

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
-use super::database::{domain_error, writable_database};
+use super::database::{domain_error, refusal_error, writable_database};
 use super::{allowed, relative, Mutation, Published};
 use crate::database::discovery::{discover_vault, find_manifest_path, DiscoveredDatabase};
 use crate::database::format::{
@@ -607,10 +607,10 @@ pub(super) fn writable_key(property: &PropertyDefinition) -> Result<(), &'static
     }
 }
 
-fn batch_error(error: ValueBatchError) -> &'static str {
+pub(crate) fn batch_error(error: ValueBatchError) -> &'static str {
     match error {
         ValueBatchError::RevisionConflict { .. } => "revisionConflict",
-        ValueBatchError::Failed(message) => domain_error(message),
+        ValueBatchError::Failed(refusal) => refusal_error(refusal),
     }
 }
 
@@ -674,7 +674,7 @@ pub fn set_value(
     let completed = match &identity {
         Some(identity) => {
             crate::database::mutations::scoped_batch_result(root, &operation_id, identity)
-                .map_err(domain_error)?
+                .map_err(refusal_error)?
         }
         None => None,
     };

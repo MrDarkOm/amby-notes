@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::database::failure::{FailureReason, Refusal};
 use crate::database::format::{parse_manifest, raw_revision, PropertyDefinition, PropertyValue};
 use crate::database::value_batch_recovery::BatchRecovery;
 use crate::durable::valid_operation_id;
@@ -71,12 +72,32 @@ pub enum ValueBatchError {
         actual_revision: String,
         path: PathBuf,
     },
-    Failed(String),
+    /// A refusal that carries its own reason and tool code.
+    Failed(Refusal),
 }
 
+/// An untyped helper error: its reason is read from the sentence, as before.
 impl From<String> for ValueBatchError {
     fn from(message: String) -> Self {
-        ValueBatchError::Failed(message)
+        ValueBatchError::Failed(Refusal::classified(message))
+    }
+}
+
+impl From<Refusal> for ValueBatchError {
+    fn from(refusal: Refusal) -> Self {
+        ValueBatchError::Failed(refusal)
+    }
+}
+
+/// A stale revision is a revision conflict, with the sentence it always had.
+impl From<ValueBatchError> for Refusal {
+    fn from(error: ValueBatchError) -> Self {
+        match error {
+            ValueBatchError::Failed(refusal) => refusal,
+            conflict @ ValueBatchError::RevisionConflict { .. } => {
+                Refusal::new(FailureReason::RevisionConflict, conflict.to_string())
+            }
+        }
     }
 }
 
@@ -86,9 +107,16 @@ impl std::fmt::Display for ValueBatchError {
             ValueBatchError::RevisionConflict { path, .. } => {
                 write!(formatter, "Record revision conflict for {}", path.display())
             }
-            ValueBatchError::Failed(message) => write!(formatter, "{message}"),
+            ValueBatchError::Failed(refusal) => write!(formatter, "{refusal}"),
         }
     }
+}
+
+fn invalid_value(property_id: &str) -> Refusal {
+    Refusal::new(
+        FailureReason::InvalidValue,
+        format!("Invalid value for {property_id}"),
+    )
 }
 
 /// [`apply_value_batch`] with a typed error.
@@ -125,7 +153,7 @@ pub(crate) fn scoped_batch_result(
     vault: &Path,
     operation_id: &str,
     identity: &str,
-) -> Result<Option<DatabaseValueBatchResult>, String> {
+) -> Result<Option<DatabaseValueBatchResult>, Refusal> {
     crate::database::value_batch_recovery::scoped_completed_result(vault, operation_id, identity)
 }
 
@@ -137,9 +165,11 @@ fn apply_value_batch_inner(
     scoped_revision: Option<String>,
 ) -> Result<DatabaseValueBatchResult, ValueBatchError> {
     if !valid_operation_id(&request.operation_id) || request.cells.is_empty() {
-        return Err("operationId and at least one cell are required"
-            .to_owned()
-            .into());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "operationId and at least one cell are required",
+        )
+        .into());
     }
     if let Some(revision) = scoped_revision.as_deref() {
         if let Some(result) = crate::database::value_batch_recovery::scoped_completed_result(
@@ -159,16 +189,20 @@ fn apply_value_batch_inner(
         std::collections::BTreeMap::<String, Vec<&DatabaseValueMutation>>::new();
     for cell in &request.cells {
         if cell.expected_revision.is_empty() {
-            return Err("expectedRevision is required for every cell"
-                .to_owned()
-                .into());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "expectedRevision is required for every cell",
+            )
+            .into());
         }
         if ulid::Ulid::from_string(&cell.note_id).is_err()
             || ulid::Ulid::from_string(&cell.property_id).is_err()
         {
-            return Err("noteId and propertyId must be canonical ULIDs"
-                .to_owned()
-                .into());
+            return Err(Refusal::new(
+                FailureReason::InvalidValue,
+                "noteId and propertyId must be canonical ULIDs",
+            )
+            .into());
         }
         if !manifest
             .value
@@ -176,9 +210,11 @@ fn apply_value_batch_inner(
             .iter()
             .any(|p| p.id() == Some(cell.property_id.as_str()))
         {
-            return Err(
-                format!("Property does not belong to database: {}", cell.property_id).into(),
-            );
+            return Err(Refusal::new(
+                FailureReason::NotFound,
+                format!("Property does not belong to database: {}", cell.property_id),
+            )
+            .into());
         }
         cells_by_note
             .entry(cell.note_id.clone())
@@ -229,7 +265,10 @@ fn apply_value_batch_inner(
                 .iter()
                 .find(|p| p.id() == Some(cell.property_id.as_str()))
                 .ok_or_else(|| {
-                    format!("Property does not belong to database: {}", cell.property_id)
+                    Refusal::new(
+                        FailureReason::NotFound,
+                        format!("Property does not belong to database: {}", cell.property_id),
+                    )
                 })?;
             let prop_name = prop_def
                 .frontmatter_key()
@@ -246,9 +285,12 @@ fn apply_value_batch_inner(
                     ),
                 };
                 if cleared {
-                    return Err(format!(
-                        "A Status cannot be cleared: {} always has a value",
-                        cell.property_id
+                    return Err(Refusal::new(
+                        FailureReason::StatusRequired,
+                        format!(
+                            "A Status cannot be cleared: {} always has a value",
+                            cell.property_id
+                        ),
                     )
                     .into());
                 }
@@ -257,13 +299,13 @@ fn apply_value_batch_inner(
                 let prop_val = serde_json::from_str::<PropertyValue>(raw_val)
                     .map_err(|error| format!("Invalid value for {}: {error}", cell.property_id))?;
                 if prop_val.kind() != prop_def.kind() {
-                    return Err(format!("Invalid value for {}", cell.property_id).into());
+                    return Err(invalid_value(&cell.property_id).into());
                 }
                 if let Some(yaml_val) = crate::database::format::property_value_to_frontmatter_value(
                     &prop_val, prop_def,
                 ) {
                     if !crate::database::validation::is_valid_assignment(&prop_val, prop_def) {
-                        return Err(format!("Invalid value for {}", cell.property_id).into());
+                        return Err(invalid_value(&cell.property_id).into());
                     }
                     let next = frontmatter::replace_yaml_binding_lossless(
                         &updated_content,

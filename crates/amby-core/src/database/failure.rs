@@ -5,8 +5,9 @@
 //!
 //! Preferred: a write path returns a [`Refusal`], which carries its reason next to the sentence, so
 //! rewording the sentence cannot change what the person is told. The property edit family
-//! (`mutations/property_edit.rs`) and the option edits (`mutations/property_options.rs`) are
-//! converted; other write paths still report `Result<_, String>`
+//! (`mutations/property_edit.rs`), the option edits (`mutations/property_options.rs`) and the
+//! value writes (`mutations/value_batch.rs`, `mutations/relation_value.rs`) are converted; other
+//! write paths still report `Result<_, String>`
 //! and their sentence is classified by [`classify`] at the command boundary. A sentence nobody
 //! classified is `Failed`, which the interface words as a general failure with the command's own
 //! code beside it.
@@ -109,14 +110,85 @@ impl OptionRefusal {
     }
 }
 
+/// The refusals of a value write whose CLI and MCP code is a tool code of its own (a sentence
+/// that is only a code, or a reused operation ID), finer than any [`FailureReason`]. The desktop
+/// reason of each kind is what [`classify`] said of its sentence before the refusals were typed,
+/// and so is the tool code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ValueRefusal {
+    OutsideWriteScope,
+    AccessDenied,
+    InvalidRelation,
+    OperationTooLarge,
+    TooManyRelationTargets,
+    OperationIdReused,
+}
+
+impl ValueRefusal {
+    /// The reason of the kind's own sentence (`classify` of the bare code).
+    pub fn reason(self) -> FailureReason {
+        match self {
+            Self::InvalidRelation | Self::TooManyRelationTargets => FailureReason::RelationInvalid,
+            Self::OutsideWriteScope
+            | Self::AccessDenied
+            | Self::OperationTooLarge
+            | Self::OperationIdReused => FailureReason::Failed,
+        }
+    }
+
+    /// The code the CLI and the MCP tools report.
+    pub fn tool_code(self) -> &'static str {
+        match self {
+            Self::OutsideWriteScope => "outsideWriteScope",
+            Self::AccessDenied => "accessDenied",
+            Self::InvalidRelation => "invalidRelation",
+            Self::OperationTooLarge => "operationTooLarge",
+            Self::TooManyRelationTargets => "tooManyRelationTargets",
+            Self::OperationIdReused => "operationIdReused",
+        }
+    }
+
+    /// The kind an untyped sentence stands for: a helper that still returns the bare code (or the
+    /// "already used" sentence of a journal) as a `String`.
+    pub fn from_sentence(sentence: &str) -> Option<Self> {
+        match sentence {
+            "outsideWriteScope" => Some(Self::OutsideWriteScope),
+            "accessDenied" => Some(Self::AccessDenied),
+            "invalidRelation" => Some(Self::InvalidRelation),
+            "operationTooLarge" => Some(Self::OperationTooLarge),
+            "tooManyRelationTargets" => Some(Self::TooManyRelationTargets),
+            "MCP operation ID reused" => Some(Self::OperationIdReused),
+            _ if sentence.contains("operationId was already used") => Some(Self::OperationIdReused),
+            _ => None,
+        }
+    }
+}
+
+/// What a refusal says beyond its [`FailureReason`], for the tools whose code is finer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefusalDetail {
+    Option(OptionRefusal),
+    Value(ValueRefusal),
+}
+
+impl RefusalDetail {
+    /// The CLI and MCP code of the detail.
+    pub fn tool_code(self) -> &'static str {
+        match self {
+            Self::Option(kind) => kind.tool_code(),
+            Self::Value(kind) => kind.tool_code(),
+        }
+    }
+}
+
 /// A refusal with the reason chosen where it is raised. `Display` and `String` give the sentence,
 /// so a caller that only wants text sees exactly what the `String` path produced.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refusal {
     pub reason: FailureReason,
     pub message: String,
-    /// Set by an option edit whose tool code is finer than `reason`.
-    pub option: Option<OptionRefusal>,
+    /// Set where the tool code is finer than `reason`.
+    pub detail: Option<RefusalDetail>,
 }
 
 impl Refusal {
@@ -124,7 +196,7 @@ impl Refusal {
         Self {
             reason,
             message: message.into(),
-            option: None,
+            detail: None,
         }
     }
 
@@ -133,18 +205,38 @@ impl Refusal {
         Self {
             reason: kind.reason(),
             message: message.into(),
-            option: Some(kind),
+            detail: Some(RefusalDetail::Option(kind)),
         }
     }
 
-    /// An untyped sentence: the reason is read from its words, as before.
+    /// A refusal of a value write whose tool code is `kind`'s; the reason is the kind's own.
+    pub fn value(kind: ValueRefusal, message: impl Into<String>) -> Self {
+        Self::value_as(kind, kind.reason(), message)
+    }
+
+    /// Like [`Refusal::value`] where the desktop reason differs from the kind's own.
+    pub fn value_as(kind: ValueRefusal, reason: FailureReason, message: impl Into<String>) -> Self {
+        Self {
+            reason,
+            message: message.into(),
+            detail: Some(RefusalDetail::Value(kind)),
+        }
+    }
+
+    /// An untyped sentence: the reason is read from its words, as before. A sentence that is only
+    /// a tool code also carries it.
     pub fn classified(message: impl Into<String>) -> Self {
         let message = message.into();
         Self {
             reason: classify(&message),
+            detail: ValueRefusal::from_sentence(&message).map(RefusalDetail::Value),
             message,
-            option: None,
         }
+    }
+
+    /// The code the CLI and the MCP tools report, from the detail or else the reason.
+    pub fn tool_code(&self) -> Option<&'static str> {
+        self.detail.map(RefusalDetail::tool_code)
     }
 }
 
@@ -165,6 +257,12 @@ impl From<Refusal> for String {
 /// Lets `?` pass an untyped helper error through; its reason is read from the sentence.
 impl From<String> for Refusal {
     fn from(message: String) -> Self {
+        Self::classified(message)
+    }
+}
+
+impl From<&str> for Refusal {
+    fn from(message: &str) -> Self {
         Self::classified(message)
     }
 }

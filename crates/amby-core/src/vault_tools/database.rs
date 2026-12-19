@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use super::{allowed, relative, Published};
 use crate::database::discovery::{discover_vault, DiscoveredDatabase};
-use crate::database::failure::{classify, FailureReason};
+use crate::database::failure::FailureReason;
 use crate::database::format::{parse_manifest, PropertyDefinition};
 use crate::database::mutations::{
     create_database_of_kind, create_database_property, preview_database_of_kind,
@@ -436,10 +436,7 @@ pub struct NewOption {
 /// The code of a refused option change: its option kind, else its typed reason. The sentence is
 /// not read.
 pub fn option_error(refusal: crate::database::failure::Refusal) -> &'static str {
-    match refusal.option {
-        Some(kind) => kind.tool_code(),
-        None => refusal_error(refusal),
-    }
+    refusal_error(refusal)
 }
 
 fn option_target(
@@ -799,7 +796,7 @@ pub fn set_relation(
         scope,
         dry_run,
     )
-    .map_err(domain_error)?;
+    .map_err(refusal_error)?;
     let paths = outcome
         .paths
         .iter()
@@ -821,22 +818,15 @@ pub fn set_relation(
 }
 
 pub(super) fn domain_error(message: String) -> &'static str {
-    match message.as_str() {
-        "outsideWriteScope" => return "outsideWriteScope",
-        "accessDenied" => return "accessDenied",
-        "invalidRelation" => return "invalidRelation",
-        "operationTooLarge" => return "operationTooLarge",
-        "tooManyRelationTargets" => return "tooManyRelationTargets",
-        "MCP operation ID reused" => return "operationIdReused",
-        _ if message.contains("operationId was already used") => return "operationIdReused",
-        _ => {}
-    }
-    reason_code(classify(&message))
+    refusal_error(crate::database::failure::Refusal::classified(message))
 }
 
 /// The code of a refusal that carries its own reason: the sentence is not read.
 pub fn refusal_error(refusal: crate::database::failure::Refusal) -> &'static str {
-    reason_code(refusal.reason)
+    match refusal.tool_code() {
+        Some(code) => code,
+        None => reason_code(refusal.reason),
+    }
 }
 
 fn reason_code(reason: FailureReason) -> &'static str {

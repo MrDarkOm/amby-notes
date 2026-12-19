@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::failure::{FailureReason, Refusal, ValueRefusal};
 use super::format::{raw_revision, ExtraFields, MAX_JSON_BYTES};
 use super::mutations::{
     RelationPlannedWrite, UpdateDatabaseRelationValueRequest, UpdateDatabaseRelationValueResult,
@@ -239,7 +240,7 @@ fn read_journal(path: &Path) -> Result<RelationRecoveryJournal, String> {
 pub(super) fn replay(
     vault: &Path,
     request: &UpdateDatabaseRelationValueRequest,
-) -> Result<Option<UpdateDatabaseRelationValueResult>, String> {
+) -> Result<Option<UpdateDatabaseRelationValueResult>, Refusal> {
     let vault = vault.canonicalize().map_err(|error| error.to_string())?;
     let path = journal_path(&vault, &request.operation_id)?;
     if !path.try_exists().map_err(|error| error.to_string())? {
@@ -247,16 +248,21 @@ pub(super) fn replay(
     }
     let journal = read_journal(&path)?;
     if journal.request_revision != request_revision(&request_value(request)?)? {
-        return Err("Relation operationId was already used for a different request".to_owned());
+        // The desktop reason is what the sentence's words always gave it.
+        return Err(Refusal::value_as(
+            ValueRefusal::OperationIdReused,
+            FailureReason::RelationInvalid,
+            "Relation operationId was already used for a different request",
+        ));
     }
     match journal.status.as_str() {
         "completed" => serde_json::from_value(journal.result.ok_or_else(|| {
             "Relation operation is marked completed but its result was not recorded".to_owned()
         })?)
         .map(Some)
-        .map_err(|error| error.to_string()),
-        "rolledBack" => Err("Relation operation was rolled back; use a new operationId".to_owned()),
-        _ => Err("Relation operation requires recovery before retrying".to_owned()),
+        .map_err(|error| Refusal::classified(error.to_string())),
+        "rolledBack" => Err("Relation operation was rolled back; use a new operationId".into()),
+        _ => Err("Relation operation requires recovery before retrying".into()),
     }
 }
 

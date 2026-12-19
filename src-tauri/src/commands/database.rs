@@ -739,13 +739,13 @@ pub fn apply_database_value_batch(
                 .map_err(failed("databaseValueBatchFailed"))?;
             let mut result = match cached {
                 Some(result) => result,
-                None => crate::database::mutations::apply_value_batch(
+                None => crate::database::mutations::apply_value_batch_typed(
                     &scope.active.root,
                     &watcher.self_writes,
                     &request,
                     Some(&history),
                 )
-                .map_err(failed("databaseValueBatchFailed"))?,
+                .map_err(|error| refused("databaseValueBatchFailed")(error.into()))?,
             };
             // A remembered result may carry the old full-rebuild warning; this call refreshes
             // only the touched rows and reports its own outcome.
@@ -797,7 +797,7 @@ pub fn update_database_relation_value(
                 &request,
                 Some(&history),
             )
-            .map_err(failed("updateDatabaseRelationValueFailed"))?;
+            .map_err(refused("updateDatabaseRelationValueFailed"))?;
             let projection = crate::database::projection::update_relation_values_incremental(
                 &scope.active.connection,
                 &scope.active.root,

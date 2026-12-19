@@ -33,5 +33,6 @@ mod relation_value;
 mod relation_value_two_way;
 mod value_batch;
 mod value_batch_index;
+mod value_refusals;
 
 use common::*;

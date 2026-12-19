@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::failure::{Refusal, ValueRefusal};
 use super::format::raw_revision;
 use super::mutations::{json_bytes, DatabaseValueBatchResult};
 use crate::durable::valid_operation_id;
@@ -286,7 +287,7 @@ pub(super) fn scoped_completed_result(
     vault: &Path,
     operation_id: &str,
     request_revision: &str,
-) -> Result<Option<DatabaseValueBatchResult>, String> {
+) -> Result<Option<DatabaseValueBatchResult>, Refusal> {
     let relative = format!(".amby/recovery/database_batches/{operation_id}.json");
     let path = crate::durable::guarded_path(vault, &relative, "MCP value batch")?;
     if !path.exists() {
@@ -300,7 +301,10 @@ pub(super) fn scoped_completed_result(
     let journal = read_batch_journal(&path)
         .map_err(|_| "A database value batch requires recovery".to_owned())?;
     if journal.request_revision != request_revision {
-        return Err("MCP operation ID reused".into());
+        return Err(Refusal::value(
+            ValueRefusal::OperationIdReused,
+            "MCP operation ID reused",
+        ));
     }
     if journal.status != "completed" {
         return Err("A database value batch requires recovery".into());
