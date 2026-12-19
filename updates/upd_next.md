@@ -130,3 +130,4 @@
 - **Linked tables:** Embedded tables now load only visible values. Hidden properties still participate in filters and sorts. CSV and SQL exports reload complete rows and stop if the data changes during export.
 - **Performance checks:** The application-wide audit now prioritizes wide tables and large vaults. Local scale reports can be compared by phase, with repeat measurements suggested when elapsed time or peak memory rises by more than 10%.
 - **Database views:** The full database view now loads only the values its layout shows. The record panel still loads the complete record before editing.
+- **Database errors:** Property rename, delete and reorder failures now carry their reason. Messages and error codes are unchanged.

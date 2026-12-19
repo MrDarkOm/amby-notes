@@ -41,9 +41,10 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    Reading notes twice took 22–23%: `discoverVault` and `loadInputs` each parse every note.
    Split `replaceProjection` with timers before optimizing. Reuse discovery's parsed frontmatter only if
    diagnostics stay identical. The debug profile is 3–4× slower, so measure with `--profile scale`.
-4. **Next — typed database errors (14).** Start with one mutation family. Preserve localized notices,
-   CLI/MCP behavior and compatibility with older responses. Assert that message wording can change
-   without changing the error code. Remove related import exceptions when their dependencies move.
+4. **Started — typed database errors (14).** Property delete, reorder and rename return a `Refusal` with
+   its reason (`failure.rs`). Desktop, CLI and MCP read that reason; wire formats and sentences are unchanged.
+   Next family: option edits (`update_database_property_options`), whose vault-tool `option_error` still
+   matches sentences. Convert one family per change. Remove related import exceptions when their dependencies move.
 5. **Then — measured follow-ups (11, 16, 17).** Compare remote-change and bulk-move sync passes with
    the idle baseline. Keep full reconciliation when state is uncertain. Check 10k-block Markdown
    round trips with and without footnotes before optimizing save. Reduce remaining adapter duplication
