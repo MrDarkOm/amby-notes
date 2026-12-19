@@ -47,6 +47,9 @@ mod refactor_scope_tests;
 mod line_ending_tests;
 
 #[cfg(test)]
+mod link_resolution_tests;
+
+#[cfg(test)]
 mod malformed_tests;
 
 #[cfg(test)]

@@ -208,32 +208,35 @@ pub fn build_note_lookup(conn: &Connection) -> Result<HashMap<String, String>, S
     Ok(lookup)
 }
 
+/// Resolve every link. Only rows whose target changes are written: an index build writes the
+/// resolved links once, and a later pass leaves the rest of the table alone.
 pub fn resolve_links(conn: &Connection) -> Result<(), String> {
     let lookup = build_note_lookup(conn)?;
 
-    conn.execute("UPDATE links SET target_note_id = NULL", [])
-        .map_err(|e| e.to_string())?;
-
     let mut link_stmt = conn
-        .prepare("SELECT rowid, target FROM links")
+        .prepare("SELECT rowid, target, target_note_id FROM links")
         .map_err(|e| e.to_string())?;
-    let links = link_stmt
-        .query_map([], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-        })
-        .map_err(|e| e.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| e.to_string())?;
+    let mut rows = link_stmt.query([]).map_err(|e| e.to_string())?;
+    // Collected first: the table is not written while it is being read.
+    let mut changes = Vec::<(i64, Option<&String>)>::new();
+    while let Some(row) = rows.next().map_err(|e| e.to_string())? {
+        let target: String = row.get(1).map_err(|e| e.to_string())?;
+        let current: Option<String> = row.get(2).map_err(|e| e.to_string())?;
+        let resolved = lookup.get(&target);
+        if current.as_ref() != resolved {
+            changes.push((row.get(0).map_err(|e| e.to_string())?, resolved));
+        }
+    }
+    drop(rows);
     drop(link_stmt);
 
-    for (rowid, target) in links {
-        if let Some(target_id) = lookup.get(&target) {
-            conn.execute(
-                "UPDATE links SET target_note_id = ?1 WHERE rowid = ?2",
-                params![target_id, rowid],
-            )
+    let mut update = conn
+        .prepare_cached("UPDATE links SET target_note_id = ?1 WHERE rowid = ?2")
+        .map_err(|e| e.to_string())?;
+    for (rowid, target_id) in changes {
+        update
+            .execute(params![target_id, rowid])
             .map_err(|e| e.to_string())?;
-        }
     }
     Ok(())
 }
