@@ -91,20 +91,21 @@ class MainActivity : TauriActivity() {
     return "default"
   }
 
+  // The chosen alias is enabled before the others are disabled, so the app always keeps a launcher entry.
   private fun applyAppIcon(targetId: String) {
-    if (!iconAliases.containsKey(targetId)) return
+    val target = iconAliases[targetId] ?: return
+    setAliasState(target, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
     for ((id, className) in iconAliases) {
-      val state = if (id == targetId) {
-        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-      } else {
-        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-      }
-      packageManager.setComponentEnabledSetting(
-        ComponentName(this, className),
-        state,
-        PackageManager.DONT_KILL_APP,
-      )
+      if (id != targetId) setAliasState(className, PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
     }
+  }
+
+  private fun setAliasState(className: String, state: Int) {
+    packageManager.setComponentEnabledSetting(
+      ComponentName(this, className),
+      state,
+      PackageManager.DONT_KILL_APP,
+    )
   }
 
   // JS reaches the root-level Back action here (the mobile shell calls window.AmbyAndroid.moveToBackground()).
