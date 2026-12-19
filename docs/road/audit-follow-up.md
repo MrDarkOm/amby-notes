@@ -98,6 +98,21 @@ folders after the first listing raised reads to 152 and reached the peer on its 
 Keep the second scan after apply. It reconciles changed paths and late writes, and the move
 reads verify file contents. Reconsider only with evidence for a safe way to detect concurrent changes.
 
+**Markdown, 20 December (11).** The mixed fixture used to emit references even with definitions
+disabled. Both fixtures now check for reference syntax. Run `AMBY_SCALE_BENCH=1 npx vitest run
+src/components/workspace/editor/large-note.bench.test.ts --silent=false -t "round trips exactly"`.
+For exactly 10,000 parsed blocks, median of three runs (two warmups and seven samples each),
+untouched / first heading edited in ms including source formatting, excluding disk I/O:
+
+| Source       | No footnotes | Reference near the start, definition at the end |
+| ------------ | -----------: | ----------------------------------------------: |
+| LF           |  4.23 / 4.43 |                                    4.12 / 18.85 |
+| BOM and CRLF |  5.07 / 5.47 |                                    4.96 / 19.45 |
+
+Both saves retained all other bytes including an external comment. Keep the whole-note
+read-back after a footnote-bearing document changes. The extra 14 ms in this synthetic case
+does not justify risking cross-block interpretation. Revisit with visible save delays on real notes.
+
 ### Android maintenance and release gates
 
 The phone shell, native build, private vault, recovery and sync reached dev in `2915be31`.

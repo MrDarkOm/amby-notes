@@ -1,4 +1,4 @@
-import { describe, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { inspectMarkdownCompatibility } from "./note-editing-policy"
 import {
   docToMarkdown,
@@ -38,7 +38,12 @@ function makeNote(blocks: number, footnotes: boolean, ending: "lf" | "crlf" = "l
         rows.push(`> [!NOTE] 💡 Callout ${index}`, `> body ${index}`, "")
         break
       case 6:
-        rows.push(`Paragraph ${index} with a [^${index}] footnote.`, "")
+        rows.push(
+          footnotes
+            ? `Paragraph ${index} with a [^${index}] footnote.`
+            : `Paragraph ${index} without a reference.`,
+          "",
+        )
         if (footnotes) rows.push(`[^${index}]: Footnote body ${index}.`, "")
         break
       default:
@@ -182,6 +187,44 @@ describe.skipIf(!enabled)("large Markdown scale benchmark", () => {
     console.info(`WORD_COUNT_BENCH\n${rows.join("\n")}`)
   }, 600_000)
 
+  it("round trips exactly 10,000 blocks with and without a distant footnote", () => {
+    for (const footnotes of [false, true]) {
+      for (const eol of ["\n", "\r\n"]) {
+        const envelope =
+          (eol === "\n" ? "" : "\uFEFF") + ["---", "custom: preserved", "---", ""].join(eol)
+        const blocks = Array.from(
+          { length: 10_000 },
+          (_, i) => `Paragraph ${i} with **bold** text.`,
+        )
+        blocks[0] = "# Heading"
+        blocks[1] = "<!-- external: keep  spaces -->"
+        if (footnotes) {
+          blocks[2] = "See [^end]."
+          blocks[9999] = "[^end]: A distant definition."
+        }
+        const body = blocks.join(eol + eol) + eol
+        expect(body.includes("[^")).toBe(footnotes)
+        const doc = parseMarkdown(body.replace(/\r\n/g, "\n"))
+        expect(doc.childCount).toBe(10_000)
+        expect(doc.lastChild?.type.name === "footnoteDefinition").toBe(footnotes)
+        const edited = editChildAt(doc, 0)
+        const save = (node: typeof doc) =>
+          envelope + restoreSourceFormatting(composeMarkdown(node).markdown, body)
+        expect(save(doc)).toBe(envelope + body)
+        expect(save(edited)).toBe(envelope + body.replace("# Heading", "# Heading!"))
+        console.info(
+          "SAVE_10K",
+          JSON.stringify({
+            footnotes,
+            crlfBom: eol !== "\n",
+            unchangedMs: measure(() => save(doc)),
+            editedMs: measure(() => save(edited)),
+          }),
+        )
+      }
+    }
+  }, 120_000)
+
   it("reports footnote save-path costs (8.4)", () => {
     const rows: string[] = []
     for (const blocks of sizes) {
@@ -232,6 +275,7 @@ describe.skipIf(!enabled)("large Markdown scale benchmark", () => {
           { name: "crlf-bom", ending: "crlf" as const, bom: true },
         ]) {
           const source = makeNote(blocks, footnotes, variant.ending, variant.bom)
+          expect(source.includes("[^")).toBe(footnotes)
           const bodyWithEnvelope = source.replace(
             /^\uFEFF?---\r?\ntitle: Scale benchmark\r?\ntags: \[scale, editor\]\r?\n---\r?\n/u,
             "",
