@@ -813,6 +813,26 @@ describe("SidebarTree behavior guards (tooltip, selection, context menu)", () =>
     { id: "leaf", path: "/vault/leaf.md", name: "leaf.md", type: "file" as const },
   ]
 
+  it("measures a name on hover and clears the tooltip after the row widens", () => {
+    const { getByText } = render(<SidebarTree items={tree} selectedId={null} onSelect={vi.fn()} />)
+    const label = getByText("Root")
+    let width = 32
+    Object.defineProperties(label, {
+      clientWidth: { get: () => width },
+      scrollWidth: { value: 100 },
+    })
+    expect(label.dataset.ambyTooltip).toBeUndefined()
+    fireEvent.pointerOver(label)
+    expect(label.dataset.ambyTooltip).toContain("Root\n")
+    expect(label.dataset.ambyTooltip).toContain("3")
+    expect(label.dataset.tooltipSide).toBe("right")
+    fireEvent.pointerOut(label)
+    width = 120
+    fireEvent.pointerOver(label)
+    expect(label.dataset.ambyTooltip).toBeUndefined()
+    expect(label.dataset.tooltipSide).toBeUndefined()
+  })
+
   it("renders folder contents tooltip counts including nested folders", () => {
     const { container } = render(<SidebarTree items={tree} selectedId={null} onSelect={vi.fn()} />)
     const rootRow = container

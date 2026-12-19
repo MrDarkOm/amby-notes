@@ -33,3 +33,20 @@ describe("quickOpenItemValue", () => {
     expect(result[0]?.id).toBe("nested-match")
   })
 })
+
+it("ranks late matches, refreshes the vault prefix and preserves tied input order", () => {
+  const files = Array.from({ length: 160 }, (_, i) => file(String(i), "/Work/Old/Daily.md"))
+  files.push({ ...file("first", "/Work/Daily.md"), name: "Daily.md" })
+  expect(rankQuickOpenFiles(files, "daily", "/Work", 3).map((item) => item.id)).toEqual([
+    "first",
+    "0",
+    "1",
+  ])
+  expect(rankQuickOpenFiles(files, "work", "/Work", 3)).toEqual([])
+  expect(rankQuickOpenFiles(files, "work", null, 2).map((item) => item.id)).toEqual(["0", "1"])
+  expect(rankQuickOpenFiles(files, "work", null, 0)).toEqual([])
+  expect(
+    rankQuickOpenFiles([...files, { ...file("late", "/Work/X.md"), name: "X" }], "x", "/Work", 1)[0]
+      .id,
+  ).toBe("late")
+})

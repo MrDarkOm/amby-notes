@@ -525,3 +525,16 @@ describe("an edit rewrites only the block it touches", () => {
     expect(docToMarkdown(edited)).toBe(source.replace("Paragraph 517", "!Paragraph 517"))
   })
 })
+
+it("isolates large admitted documents and never reuses a different body", () => {
+  const body = "# Original\n\n" + "a **line**\n\n".repeat(3000)
+  expect(roundTripCheck(body).ok).toBe(true)
+  const first = markdownToDoc(body)
+  const heading = (first.content as { attrs: { level: number } }[])[0]
+  heading.attrs.level = 3
+  const reopened = editorSchema.nodeFromJSON(markdownToDoc(body))
+  expect(reopened.child(0).attrs.level).toBe(1)
+  expect(restoreSourceFormatting(docToMarkdown(reopened), body)).toBe(body)
+  const edited = body.replace("Original", "Modified")
+  expect(restoreSourceFormatting(docToMarkdown(parse(edited)), edited)).toBe(edited)
+})

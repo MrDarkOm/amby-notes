@@ -1,3 +1,4 @@
+import { insertRanked } from "./ranked-results"
 import type { TreeItem } from "./sidebar-tree"
 
 /** Keep cmdk item values unique while preserving name and path search terms. */
@@ -12,6 +13,32 @@ export function quickOpenItemValue(file: TreeItem, vault?: string | null): strin
   return [file.name, quickOpenRelativePath(file, vault), file.path ?? "", file.id].join(" ")
 }
 
+interface SearchKey {
+  name: string
+  path: string
+}
+
+// Both pickers memoize their filtered list for one tree revision and scope.
+const keysByList = new WeakMap<TreeItem[], { vault?: string | null; keys: SearchKey[] }>()
+
+function searchKeys(files: TreeItem[], vault?: string | null): SearchKey[] {
+  const cached = keysByList.get(files)
+  if (cached && cached.vault === vault) return cached.keys
+  const keys = files.map((file) => ({
+    name: file.name.toLocaleLowerCase(),
+    path: quickOpenRelativePath(file, vault).toLocaleLowerCase(),
+  }))
+  keysByList.set(files, { vault, keys })
+  return keys
+}
+
+interface Match {
+  file: TreeItem
+  score: number
+}
+
+const compareScore = (a: Match, b: Match) => a.score - b.score
+
 export function rankQuickOpenFiles(
   files: TreeItem[],
   query: string,
@@ -20,23 +47,18 @@ export function rankQuickOpenFiles(
 ): TreeItem[] {
   const normalized = query.trim().toLocaleLowerCase()
   if (!normalized) return files.slice(0, limit)
-  return files
-    .map((file, index) => {
-      const name = file.name.toLocaleLowerCase()
-      const path = quickOpenRelativePath(file, vault).toLocaleLowerCase()
-      const full = `${name} ${path}`
-      const nameIndex = name.indexOf(normalized)
-      const pathIndex = path.indexOf(normalized)
-      if (nameIndex === -1 && pathIndex === -1) return null
-      const score =
-        (name.startsWith(normalized) ? 0 : nameIndex >= 0 ? 10 + nameIndex : 100) +
-        (pathIndex >= 0 ? pathIndex : 100) +
-        (full.includes(normalized) ? 0 : 1) +
-        index / 1_000_000
-      return { file, score }
-    })
-    .filter((entry): entry is { file: TreeItem; score: number } => entry !== null)
-    .sort((left, right) => left.score - right.score)
-    .slice(0, limit)
-    .map((entry) => entry.file)
+  const keys = searchKeys(files, vault)
+  const best: Match[] = []
+  for (let index = 0; index < keys.length; index++) {
+    const { name, path } = keys[index]
+    const nameIndex = name.indexOf(normalized)
+    const pathIndex = path.indexOf(normalized)
+    if (nameIndex === -1 && pathIndex === -1) continue
+    const score =
+      (nameIndex === 0 ? 0 : nameIndex >= 0 ? 10 + nameIndex : 100) +
+      (pathIndex >= 0 ? pathIndex : 100) +
+      index / 1_000_000
+    insertRanked(best, { file: files[index], score }, limit, compareScore)
+  }
+  return best.map((entry) => entry.file)
 }

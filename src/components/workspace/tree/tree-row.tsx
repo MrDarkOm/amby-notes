@@ -111,8 +111,6 @@ export const TreeNode = React.memo(
     const [pendingAttach, setPendingAttach] = React.useState<AttachableLayer | null>(null)
     const [editValue, setEditValue] = React.useState(item.name)
     const inputRef = React.useRef<HTMLInputElement>(null)
-    const nameRef = React.useRef<HTMLSpanElement>(null)
-    const [nameIsTruncated, setNameIsTruncated] = React.useState(false)
 
     const hasChildren = treeItemHasChildren(item)
     const isMultiSelection = isSelected && multiSelectCount > 1
@@ -145,27 +143,6 @@ export const TreeNode = React.memo(
         return () => window.clearTimeout(timer)
       }
     }, [isEditing, item.name, renameHint?.name])
-
-    React.useLayoutEffect(() => {
-      if (isEditing) {
-        setNameIsTruncated(false)
-        return
-      }
-      const element = nameRef.current
-      if (!element) return
-
-      const measure = () => {
-        const truncated = element.scrollWidth > element.clientWidth + 1
-        setNameIsTruncated((current) => (current === truncated ? current : truncated))
-      }
-
-      measure()
-      if (typeof ResizeObserver === "undefined") return
-      const observer = new ResizeObserver(measure)
-      observer.observe(element)
-      if (element.parentElement) observer.observe(element.parentElement)
-      return () => observer.disconnect()
-    }, [isEditing, item.name])
 
     // The reason stays under the field only while the field holds the name that was refused.
     const hintText =
@@ -248,13 +225,20 @@ export const TreeNode = React.memo(
       </>
     ) : (
       <span
-        ref={nameRef}
-        data-amby-tooltip={
-          nameIsTruncated
-            ? [item.name, folderContentsTooltip].filter(Boolean).join("\n")
-            : undefined
-        }
-        data-tooltip-side={nameIsTruncated ? "right" : undefined}
+        // The shared tooltip provider handles pointerover at document level.
+        // Measure only the hovered name, before that event reaches the provider.
+        onPointerOver={(event) => {
+          const label = event.currentTarget
+          if (label.scrollWidth > label.clientWidth + 1) {
+            label.dataset.ambyTooltip = [item.name, folderContentsTooltip]
+              .filter(Boolean)
+              .join("\n")
+            label.dataset.tooltipSide = "right"
+          } else {
+            delete label.dataset.ambyTooltip
+            delete label.dataset.tooltipSide
+          }
+        }}
         className="min-w-0 flex-1 truncate"
       >
         {item.name}

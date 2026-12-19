@@ -1,3 +1,5 @@
+import { insertRanked } from "../ranked-results"
+
 // What the editor offers while `[[` or `#` is being typed. The workspace owns the list
 // of notes and the tag index; it registers them here, and every editor of the window
 // (the note, a database peek, a transclusion) reads the same sources.
@@ -35,46 +37,72 @@ export function setSuggestionSources(next: SuggestionSources): () => void {
 const fold = (text: string) => text.normalize("NFC").toLocaleLowerCase()
 
 /** Lower is better; null when the text does not contain the query at all. */
-function rank(text: string, query: string): number | null {
+function rank(text: string, query: string, folded: string): number | null {
   if (!query) return 0
-  const at = fold(text).indexOf(query)
+  const at = folded.indexOf(query)
   if (at === -1) return null
   if (at === 0) return 0
   return /[\s/_\-.]/u.test(text[at - 1] ?? "") ? 1 : 2
 }
 
-function best<T>(entries: Array<{ item: T; rank: number; key: string }>, limit: number): T[] {
-  return entries
-    .sort((a, b) => a.rank - b.rank || a.key.length - b.key.length || a.key.localeCompare(b.key))
-    .slice(0, limit)
-    .map((entry) => entry.item)
+interface Match<T> {
+  item: T
+  rank: number
+  key: string
 }
+
+function compareMatch<T>(a: Match<T>, b: Match<T>) {
+  return a.rank - b.rank || a.key.length - b.key.length || a.key.localeCompare(b.key)
+}
+
+function prepareNotes(notes: NoteSuggestionSource[]) {
+  const names = new Set<string>()
+  const duplicates = new Set<string>()
+  const keys = notes.map((note) => {
+    const name = fold(note.name)
+    if (names.has(name)) duplicates.add(name)
+    else names.add(name)
+    return { name, path: fold(note.path) }
+  })
+  return { keys, duplicates }
+}
+
+// The workspace supplies a new list when the tree or vault changes. Duplicate
+// names must be detected across the entire list, even outside the visible matches.
+const prepared = new WeakMap<NoteSuggestionSource[], ReturnType<typeof prepareNotes>>()
 
 /** Notes whose name or path contains the query. */
 export function suggestNotes(query: string, limit = 8): SuggestItem[] {
   const needle = fold(query.trim())
   const notes = sources.notes()
-  const sameName = new Map<string, number>()
-  for (const note of notes) sameName.set(fold(note.name), (sameName.get(fold(note.name)) ?? 0) + 1)
-  const entries: Array<{ item: SuggestItem; rank: number; key: string }> = []
-  for (const note of notes) {
-    const byName = rank(note.name, needle)
-    const byPath = byName === null ? rank(note.path, needle) : null
-    if (byName === null && byPath === null) continue
-    // A name several notes share would open the first of them: write the path instead.
-    const unique = (sameName.get(fold(note.name)) ?? 0) < 2
-    const folder = note.path.includes("/") ? note.path.slice(0, note.path.lastIndexOf("/")) : ""
-    entries.push({
-      item: {
-        value: unique ? note.name : note.path,
-        label: note.name,
-        detail: folder || undefined,
-      },
-      rank: byName ?? 3 + (byPath ?? 0),
-      key: note.path,
-    })
+  let index = prepared.get(notes)
+  if (!index) {
+    index = prepareNotes(notes)
+    prepared.set(notes, index)
   }
-  return best(entries, limit)
+  const { keys, duplicates } = index
+  const entries: Match<number>[] = []
+  for (let i = 0; i < notes.length; i++) {
+    const note = notes[i]
+    const byName = rank(note.name, needle, keys[i].name)
+    const byPath = byName === null ? rank(note.path, needle, keys[i].path) : null
+    if (byName === null && byPath === null) continue
+    insertRanked(
+      entries,
+      { item: i, rank: byName ?? 3 + (byPath ?? 0), key: note.path },
+      limit,
+      compareMatch,
+    )
+  }
+  return entries.map(({ item }) => {
+    const note = notes[item]
+    const folder = note.path.includes("/") ? note.path.slice(0, note.path.lastIndexOf("/")) : ""
+    return {
+      value: duplicates.has(keys[item].name) ? note.path : note.name,
+      label: note.name,
+      detail: folder || undefined,
+    }
+  })
 }
 
 /** Existing tags that contain the query: those of the vault and those of the open note. */
@@ -91,15 +119,20 @@ export async function suggestTags(
     // Without the index the tags of the open note are still offered.
   }
   const seen = new Set<string>()
-  const entries: Array<{ item: SuggestItem; rank: number; key: string }> = []
+  const entries: Match<SuggestItem>[] = []
   for (const tag of [...inThisNote, ...indexed]) {
     const key = fold(tag)
     // The tag being typed is not a suggestion for itself.
     if (!key || key === needle || seen.has(key)) continue
     seen.add(key)
-    const tagRank = rank(tag, needle)
+    const tagRank = rank(tag, needle, key)
     if (tagRank === null) continue
-    entries.push({ item: { value: tag, label: `#${tag}` }, rank: tagRank, key })
+    insertRanked(
+      entries,
+      { item: { value: tag, label: `#${tag}` }, rank: tagRank, key },
+      limit,
+      compareMatch,
+    )
   }
-  return best(entries, limit)
+  return entries.map((entry) => entry.item)
 }

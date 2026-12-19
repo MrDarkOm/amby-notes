@@ -7,7 +7,7 @@ import {
   restoreSourceFormatting,
 } from "../tiptap/markdown"
 import { Fragment, Slice } from "@tiptap/pm/model"
-import { composeMarkdown } from "../tiptap/markdown-block-source"
+import { composeMarkdown, parseMarkdown } from "../tiptap/markdown-block-source"
 
 const enabled = process.env.AMBY_SCALE_BENCH === "1"
 const sizes = [1_000, 10_000]
@@ -94,7 +94,7 @@ describe.skipIf(!enabled)("large Markdown scale benchmark", () => {
             admission_ms: measure((iteration) =>
               inspectMarkdownCompatibility(`${body}\n<!-- bench ${iteration} -->`, source),
             ),
-            parse_ms: measure(() => markdownToDoc(body)),
+            parse_ms: measure(() => parseMarkdown(body).toJSON()),
             serialize_unchanged_ms: measure(() => composeMarkdown(parsed)),
             serialize_edited_ms: measure(() => composeMarkdown(edited)),
             derived_ms: measure(() => {
@@ -106,8 +106,9 @@ describe.skipIf(!enabled)("large Markdown scale benchmark", () => {
               return wordCount + headingCount
             }),
             open_ms: measure((iteration) => {
-              inspectMarkdownCompatibility(`${body}\n<!-- open ${iteration} -->`, source)
-              markdownToDoc(body)
+              const opened = `${body}\n<!-- open ${iteration} -->`
+              inspectMarkdownCompatibility(opened, source)
+              markdownToDoc(opened)
             }),
             repeat_open_ms: measure(() => {
               inspectMarkdownCompatibility(body, source)

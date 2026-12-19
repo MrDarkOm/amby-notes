@@ -203,3 +203,20 @@ describe("typing in the editor", () => {
     expect(target.state.doc.textContent).toBe("[[gr")
   })
 })
+
+it("keeps the best matches and disambiguates equivalent names outside the result limit", async () => {
+  let notes = [
+    ...Array.from({ length: 60 }, (_, i) => ({ name: "New Café", path: `Folder ${i}/New Café` })),
+    { name: "Café", path: "A/Café" },
+    { name: "Cafe\u0301", path: "Long folder/Cafe\u0301" },
+  ]
+  removeSources = setSuggestionSources({
+    notes: () => notes,
+    tags: async () => ["other/café", "New-Café", "Café"],
+  })
+  expect(suggestNotes("CAFÉ", 1)).toEqual([{ value: "A/Café", label: "Café", detail: "A" }])
+  expect(suggestNotes("", 0)).toEqual([])
+  expect((await suggestTags("caf", [], 1)).map((tag) => tag.value)).toEqual(["Café"])
+  notes = notes.slice(0, -1)
+  expect(suggestNotes("café", 1)[0].value).toBe("Café")
+})
