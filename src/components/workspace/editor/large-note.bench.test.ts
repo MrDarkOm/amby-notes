@@ -8,6 +8,7 @@ import {
 } from "../tiptap/markdown"
 import { Fragment, Slice } from "@tiptap/pm/model"
 import { composeMarkdown, parseMarkdown } from "../tiptap/markdown-block-source"
+import { countWords } from "./word-count"
 
 const enabled = process.env.AMBY_SCALE_BENCH === "1"
 const sizes = [1_000, 10_000]
@@ -64,7 +65,164 @@ function measure(run: (iteration: number) => void) {
   return median(values)
 }
 
+function legacyCountWords(content: string): number {
+  return content
+    .split("\n")
+    .map((line) => line.replace(/^\s{0,3}#{1,6}\s+/u, ""))
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean).length
+}
+
+function makeWordCountSample(targetBytes: number): string {
+  const chunk = [
+    "# Heading line with several words",
+    "Paragraph text with **bold**, *italic*, and [[wiki link]] content for word counting.",
+    "   ## Indented heading\twith tabs",
+    "####### Not a heading #tag #",
+    "Unicode\u00a0spaces\u2003and\u3000CJK 你好 世界 🎉",
+    "",
+  ].join("\n")
+  const repeats = Math.ceil(targetBytes / chunk.length)
+  return chunk.repeat(repeats).slice(0, targetBytes)
+}
+
+function makeFootnoteSaveNote(blocks: number, withFootnote: boolean): string {
+  const rows: string[] = []
+  for (let index = 0; index < blocks; index++) {
+    switch (index % 4) {
+      case 0:
+        rows.push(`# Heading ${index}`, "")
+        break
+      case 1:
+        rows.push(`Paragraph ${index} with **bold** and *italic* words.`, "")
+        break
+      case 2:
+        rows.push(`- item ${index}`, `- item ${index + 1}`, "")
+        break
+      default:
+        rows.push(`Paragraph ${index} plain body text.`, "")
+    }
+  }
+  if (withFootnote) {
+    rows.push("Closing paragraph with a [^endnote] reference.", "")
+    rows.push("[^endnote]: Footnote definition body text at the end of the note.", "")
+  }
+  return rows.join("\n")
+}
+
+function editChildAt(doc: ReturnType<typeof editorSchema.nodeFromJSON>, childIndex: number) {
+  let pos = 0
+  for (let i = 0; i < childIndex; i++) {
+    pos += doc.child(i).nodeSize
+  }
+  const target = doc.child(childIndex)
+  let editPos = -1
+  let editSize = 0
+  let editText = ""
+  if (target.isTextblock) {
+    editPos = pos + 1
+    editSize = target.content.size
+    editText = target.textContent
+  } else {
+    target.descendants((node, relPos) => {
+      if (editPos >= 0) return false
+      if (node.isTextblock) {
+        editPos = pos + 1 + relPos + 1
+        editSize = node.content.size
+        editText = node.textContent
+        return false
+      }
+      return true
+    })
+  }
+  if (editPos < 0) {
+    throw new Error(`No editable textblock in child ${childIndex} (${target.type.name})`)
+  }
+  return doc.replace(
+    editPos,
+    editPos + editSize,
+    new Slice(Fragment.from(editorSchema.text(`${editText}!`)), 0, 0),
+  )
+}
+
+function findChildIndex(
+  doc: ReturnType<typeof editorSchema.nodeFromJSON>,
+  predicate: (text: string, typeName: string) => boolean,
+): number {
+  for (let i = 0; i < doc.childCount; i++) {
+    const child = doc.child(i)
+    if (predicate(child.textContent, child.type.name)) return i
+  }
+  return -1
+}
+
 describe.skipIf(!enabled)("large Markdown scale benchmark", () => {
+  it("reports word-count legacy vs single-pass costs (8.2)", () => {
+    const rows: string[] = []
+    for (const targetBytes of [67_000, 670_000, 6_700_000]) {
+      const sample = makeWordCountSample(targetBytes)
+      const legacyCount = legacyCountWords(sample)
+      const fastCount = countWords(sample)
+      if (legacyCount !== fastCount) {
+        throw new Error(`word count mismatch: legacy=${legacyCount}, fast=${fastCount}`)
+      }
+      const legacyMs = measure(() => legacyCountWords(sample))
+      const fastMs = measure(() => countWords(sample))
+      rows.push(
+        JSON.stringify({
+          bytes: sample.length,
+          words: fastCount,
+          legacy_ms: Number(legacyMs.toFixed(3)),
+          fast_ms: Number(fastMs.toFixed(3)),
+          speedup: Number((legacyMs / fastMs).toFixed(2)),
+        }),
+      )
+    }
+    console.info(`WORD_COUNT_BENCH\n${rows.join("\n")}`)
+  }, 600_000)
+
+  it("reports footnote save-path costs (8.4)", () => {
+    const rows: string[] = []
+    for (const blocks of sizes) {
+      const noFootnoteBody = makeFootnoteSaveNote(blocks, false)
+      const noFootnoteDoc = editorSchema.nodeFromJSON(markdownToDoc(noFootnoteBody))
+      const midParaNoFn = findChildIndex(
+        noFootnoteDoc,
+        (text, type) => type === "paragraph" && text.startsWith("Paragraph 1 "),
+      )
+      const editedNoFn = editChildAt(noFootnoteDoc, midParaNoFn)
+
+      const withFootnoteBody = makeFootnoteSaveNote(blocks, true)
+      const withFootnoteDoc = editorSchema.nodeFromJSON(markdownToDoc(withFootnoteBody))
+      const farParaIdx = findChildIndex(
+        withFootnoteDoc,
+        (text, type) => type === "paragraph" && text.startsWith("Paragraph 1 "),
+      )
+      const footnoteDefIdx = findChildIndex(
+        withFootnoteDoc,
+        (_text, type) => type === "footnoteDefinition",
+      )
+      const editedFarPara = editChildAt(withFootnoteDoc, farParaIdx)
+      const editedFnDef = footnoteDefIdx >= 0 ? editChildAt(withFootnoteDoc, footnoteDefIdx) : null
+
+      rows.push(
+        JSON.stringify({
+          blocks,
+          bytes_no_fn: noFootnoteBody.length,
+          bytes_with_fn: withFootnoteBody.length,
+          has_footnote_def_block: footnoteDefIdx >= 0,
+          no_fn_edit_para_ms: Number(measure(() => composeMarkdown(editedNoFn)).toFixed(3)),
+          fn_edit_far_para_ms: Number(measure(() => composeMarkdown(editedFarPara)).toFixed(3)),
+          fn_edit_def_ms: editedFnDef
+            ? Number(measure(() => composeMarkdown(editedFnDef)).toFixed(3))
+            : null,
+        }),
+      )
+    }
+    console.info(`FOOTNOTE_SAVE_BENCH\n${rows.join("\n")}`)
+  }, 600_000)
+
   it("reports open, save and derived-data costs", () => {
     const rows: string[] = []
     for (const blocks of sizes) {

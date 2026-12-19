@@ -35,6 +35,7 @@ import type { RenameOutcome } from "../file-actions/rename-outcome"
 import { DocumentTitle } from "./document-title"
 import { NotePagesSlotContext } from "./note-pages-context"
 import { DocumentAreaControls } from "./document-area-controls"
+import { countWords } from "./word-count"
 import { LAYER_OPTIONS, type DocumentViewMode, type EditorLayer } from "./use-document-view-mode"
 import { useViewStateStore, isLayerLocked } from "../use-view-state-store"
 import { useSettingsStore } from "../use-settings-store"
@@ -217,16 +218,12 @@ export function DocumentBody({
     return () => cancelAnimationFrame(frame)
   }, [scrollPositionKey, activeLayer, scrollPosition])
 
+  const showAreaControls = useSettingsStore((state) => state.prefs.editor.showAreaControls ?? true)
   const deferredContent = React.useDeferredValue(content)
+  // The bottom bar shows the note's word count on every layer; skip the work only while it is hidden.
   const liveWordCount = React.useMemo(
-    () =>
-      deferredContent
-        .split("\n")
-        .map((line) => line.replace(/^\s{0,3}#{1,6}\s+/u, ""))
-        .join(" ")
-        .split(/\s+/)
-        .filter(Boolean).length,
-    [deferredContent],
+    () => (showAreaControls ? countWords(deferredContent) : 0),
+    [deferredContent, showAreaControls],
   )
 
   const [visitedLayers, setVisitedLayers] = React.useState<Set<EditorLayer>>(
