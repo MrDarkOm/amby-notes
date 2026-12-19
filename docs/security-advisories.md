@@ -1,22 +1,68 @@
 # Rust dependency advisory policy
 
-`npm run audit:rust` runs `cargo audit` against `Cargo.lock`. It
-fails for every advisory except the exact IDs in `scripts/audit-rust.sh`; broad
-warning suppression is prohibited. This record is the review authority for
-those temporary exceptions.
+`npm run audit:rust` applies the explicit exceptions in `scripts/audit-rust.sh`.
+This command checks only the desktop lock. Run `cargo deny --manifest-path sync/Cargo.toml check advisories` separately for sync.
+Cargo audit reports informational warnings separately from vulnerabilities.
+Do not suppress whole categories of warnings.
 
-Direct dependency review on 2026-08-24: `tauri` 2.11.5 is the current compatible
-release. The direct `rfd` dependency now follows the 0.17 line used by
-`tauri-plugin-dialog`, so the lock file holds a single `rfd` (the earlier
-0.16 pin, needed while the plugin still resolved 0.16, is gone). No direct
-update reduces the listed advisories without a Tauri/Specta compatibility
-migration.
+## Recheck on 2026-12-19
 
-| Advisory IDs                                                                                  | Affected crates                                                                                | Owner and target                                                             | Decision                                                                                                                                        | Review by  |
-| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| RUSTSEC-2024-0411 through RUSTSEC-2024-0420; RUSTSEC-2024-0429; RUSTSEC-2024-0370             | `atk*`, `gdk*`, `gdkwayland-sys`, `gdkx11*`, `gtk*`, `gtk3-macros`, `glib`, `proc-macro-error` | Tauri/Wry and shared `rfd` Linux GTK3 runtime/compile chain                  | No compatible Tauri 2 or shared `rfd` update removes this chain. Keep explicit exceptions while tracking the Tauri/Wry Linux backend migration. | 2026-11-24 |
-| RUSTSEC-2024-0436                                                                             | `paste`                                                                                        | Specta/Tauri proc-macro surface, transitive from pinned `specta` 2.0.0-rc.22 | The matching `tauri-specta` release pins this Specta release. Upgrade them together only after confirming generated IPC binding compatibility.  | 2026-11-24 |
-| RUSTSEC-2025-0075, RUSTSEC-2025-0080, RUSTSEC-2025-0081, RUSTSEC-2025-0098, RUSTSEC-2025-0100 | `unic-char-range`, `unic-common`, `unic-char-property`, `unic-ucd-version`, `unic-ucd-ident`   | `tauri-utils` `urlpattern`, used by Tauri build tooling and runtime          | No direct dependency controls this transitive. Re-evaluate with the next Tauri update.                                                          | 2026-11-24 |
+On dev, RustSec `5b2b7853b76f` (1,662 advisories) returned the same eleven
+desktop warnings before filtering and eight after filtering. Neither lockfile
+had a reported vulnerability. Sync had no warnings from cargo audit and passed
+cargo deny. The three retained dependency paths below still resolve in the
+all-target tree. Production npm audit reported zero vulnerabilities. The
+Mermaid paths below are unchanged.
+
+## Review on 2026-12-15
+
+RustSec database `e38d1f952884` reported zero vulnerabilities in both lockfiles.
+The desktop lock had eleven informational warnings before filtering and eight
+after filtering. The separate sync lock had none. The review used unfiltered
+`cargo audit --json --file <lockfile>` and all-target reverse trees. Desktop
+resolves Tauri 2.12.5, rfd 0.17.2, Specta 2.0.0-rc.28 and tauri-specta 2.0.0-rc.29.
+
+### Retained exceptions
+
+The desktop maintainers own these three exceptions. Review each by **2027-01-15**
+or at the next relevant dependency update, whichever comes first. None applies to sync.
+
+| Advisory          | Present dependency and target                                                                      | Decision                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| RUSTSEC-2024-0370 | Tauri → GTK 0.18 → gtk3-macros or glib-macros → proc-macro-error 1.0.4, host build for GTK targets | Retain until the GTK macro chain changes.                                 |
+| RUSTSEC-2024-0429 | Tauri → muda → GTK 0.18 → glib 0.18.5, Linux and other GTK desktops                                | Retain the existing glib warning pending a compatible GTK backend update. |
+| RUSTSEC-2024-0436 | Specta and tauri-specta → paste 1.0.15, host macro on all desktop targets                          | Retain until a coordinated upgrade passes the IPC binding checks.         |
+
+### Removed exceptions
+
+RustSec withdrew the following ten advisories on 2026-08-14. The packages
+remain in the GTK desktop tree. No exception is needed for a withdrawn entry.
+
+| Direct path into the affected family | Advisory and crate                                                                                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tauri → tao                          | RUSTSEC-2024-0411 `gdkwayland-sys`                                                                                                                  |
+| Tauri → wry → gdkx11                 | RUSTSEC-2024-0417 `gdkx11`, RUSTSEC-2024-0414 `gdkx11-sys`, RUSTSEC-2024-0412 `gdk`, RUSTSEC-2024-0418 `gdk-sys` via gdk                            |
+| Tauri → muda → gtk                   | RUSTSEC-2024-0415 `gtk`, RUSTSEC-2024-0420 `gtk-sys`, RUSTSEC-2024-0419 `gtk3-macros`, RUSTSEC-2024-0413 `atk`, RUSTSEC-2024-0416 `atk-sys` via atk |
+
+The former tauri-utils → urlpattern chain no longer brings in the following
+packages on any target. Neither lockfile contains them. Remove all five exceptions.
+
+- RUSTSEC-2025-0075 `unic-char-range`
+- RUSTSEC-2025-0080 `unic-common`
+- RUSTSEC-2025-0081 `unic-char-property`
+- RUSTSEC-2025-0098 `unic-ucd-version`
+- RUSTSEC-2025-0100 `unic-ucd-ident`
+
+Desktop maintainers should review any recurrence at the next audit. Removed
+exceptions have no renewal date.
+
+### Separate maintenance follow-up
+
+Keep the eight remaining unmaintained-package warnings visible after the three exceptions above. Desktop maintainers should
+review these by 2027-01-15 without extending the exception list.
+
+- RUSTSEC-2026-0543 affects chrono 0.4.45 and RUSTSEC-2024-0449 affects unsafe-libyaml 0.2.11 via serde_yaml_ng. Check date and YAML compatibility in amby-core before changing either dependency.
+- RUSTSEC-2026-0371, RUSTSEC-2026-0370 and RUSTSEC-2026-0372 cover zbus_names, zvariant and zvariant_derive respectively. The Linux single-instance plugin reaches versions 4.3.5, 5.15.1 and 5.15.1 through zbus 5.19.0. The lock also contains 3.0.0, 4.2.0 and 4.2.0 respectively, with no active path in the default-feature all-target workspace tree.
 
 ## Review procedure
 
@@ -26,6 +72,11 @@ migration.
 4. Never ignore a vulnerability without a separately approved mitigation plan.
 
 ## npm `overrides` in package.json
+
+On 2026-12-15, `npm ls mermaid --all` showed direct Mermaid 12.2.0 and
+Excalidraw 0.18.1 → mermaid-to-excalidraw 2.2.2 → Mermaid 11.17.2.
+Keep the major versions separate pending the B9 import and rendering checks.
+`npm run audit:npm` reported zero production vulnerabilities.
 
 Each override exists for a security reason recorded below; remove it when upstream resolves the
 patched version itself, then run `npm run verify`.
