@@ -122,6 +122,7 @@ import type {
   DatabaseUndoRedoResult,
   DatabaseHistoryStatus,
 } from "./database-types"
+import { joinStoragePath } from "./storage-path"
 import { isValidItemName } from "./item-name"
 import { DatabaseOperationError } from "./database-types"
 import { ProjectOperationError } from "./project-types"
@@ -397,6 +398,47 @@ function webAddChild(items: TreeItem[], parentId: string | null, child: TreeItem
     ...item,
     children: [...(item.children ?? []), child],
   }))
+}
+
+// Match the native drawing name and collision rules in bundle/layers.rs.
+// A note or bundle with the same stem would own this drawing as a layer.
+function webCreateDrawing(kind: "canvas" | "sketch", parentPath: string | null, name: string) {
+  const base = name.trim()
+  if (!isValidItemName(base)) {
+    throw new StorageOperationError("invalidPath", i18n.t("errors.pathNotFound", { path: name }))
+  }
+  const tree = webGetTree()
+  const parent = parentPath ? webFindItem(tree, parentPath) : null
+  const dir = parent?.type === "file" ? pathDir(parent.path) : (parentPath ?? WEB_VAULT)
+  const container = webFindItem(tree, dir) ?? webFindBundleFolder(tree, dir)
+  const siblings = container ? (container.children ?? []) : tree
+  const occupied = new Set(
+    siblings.map((item) => (isBundleMainPath(item.path) ? pathDir(item.path) : item.path)),
+  )
+  const extension = kind === "canvas" ? "canvas" : "excalidraw"
+  for (let index = 1; ; index++) {
+    const stem = index === 1 ? base : `${base}_${index}`
+    const prefix = joinStoragePath(dir, stem)
+    const path = `${prefix}.${extension}`
+    if (
+      webGet(FILE_PREFIX + path) !== null ||
+      occupied.has(path) ||
+      occupied.has(prefix) ||
+      occupied.has(`${prefix}.md`)
+    )
+      continue
+    webSet(FILE_PREFIX + path, "{}\n")
+    webSaveTree(
+      webAddChild(tree, container?.id ?? null, {
+        id: `${kind}:${path}`,
+        path,
+        name: stem,
+        type: kind,
+        icon: kind,
+      }),
+    )
+    return path
+  }
 }
 
 /**
@@ -1107,38 +1149,7 @@ export class WebAdapterCore implements StoragePort {
     parentPath: string | null,
     name: string,
   ): Promise<string> {
-    const tree = webGetTree()
-    const parentItem = parentPath ? webFindItem(tree, parentPath) : null
-    const bundleFolder = parentPath && !parentItem ? webFindBundleFolder(tree, parentPath) : null
-    let targetDir = WEB_VAULT
-    let parentFolderId: string | null = null
-    if (parentItem?.type === "folder") {
-      targetDir = parentItem.path ?? parentItem.id
-      parentFolderId = parentItem.id
-    } else if (parentItem?.type === "file") {
-      targetDir = pathDir(parentItem.path ?? parentItem.id)
-    } else if (parentPath && parentPath !== WEB_VAULT) {
-      targetDir = parentPath
-      parentFolderId = bundleFolder?.id ?? null
-    }
-
-    const stem = name.trim() || i18n.t("defaults.untitled")
-    let path = joinPath(targetDir, `${stem}.canvas`)
-    let i = 2
-    while (webGet(FILE_PREFIX + path) !== null) {
-      path = joinPath(targetDir, `${stem}_${i}.canvas`)
-      i += 1
-    }
-    webSet(FILE_PREFIX + path, "{}\n")
-    const item: TreeItem = {
-      id: `canvas:${path}`,
-      path,
-      name: pathStem(path),
-      type: "canvas",
-      icon: "canvas",
-    }
-    webSaveTree(webAddChild(tree, parentFolderId, item))
-    return path
+    return webCreateDrawing("canvas", parentPath, name)
   }
 
   async attachCanvasToNote(_vaultPath: string, canvasPath: string): Promise<FsMutationResult> {
@@ -1177,38 +1188,7 @@ export class WebAdapterCore implements StoragePort {
     parentPath: string | null,
     name: string,
   ): Promise<string> {
-    const tree = webGetTree()
-    const parentItem = parentPath ? webFindItem(tree, parentPath) : null
-    const bundleFolder = parentPath && !parentItem ? webFindBundleFolder(tree, parentPath) : null
-    let targetDir = WEB_VAULT
-    let parentFolderId: string | null = null
-    if (parentItem?.type === "folder") {
-      targetDir = parentItem.path ?? parentItem.id
-      parentFolderId = parentItem.id
-    } else if (parentItem?.type === "file") {
-      targetDir = pathDir(parentItem.path ?? parentItem.id)
-    } else if (parentPath && parentPath !== WEB_VAULT) {
-      targetDir = parentPath
-      parentFolderId = bundleFolder?.id ?? null
-    }
-
-    const stem = name.trim() || i18n.t("defaults.untitled")
-    let path = joinPath(targetDir, `${stem}.excalidraw`)
-    let i = 2
-    while (webGet(FILE_PREFIX + path) !== null) {
-      path = joinPath(targetDir, `${stem}_${i}.excalidraw`)
-      i += 1
-    }
-    webSet(FILE_PREFIX + path, "{}\n")
-    const item: TreeItem = {
-      id: `sketch:${path}`,
-      path,
-      name: pathStem(path),
-      type: "sketch",
-      icon: "sketch",
-    }
-    webSaveTree(webAddChild(tree, parentFolderId, item))
-    return path
+    return webCreateDrawing("sketch", parentPath, name)
   }
 
   async attachSketchToNote(_vaultPath: string, sketchPath: string): Promise<FsMutationResult> {

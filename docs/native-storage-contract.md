@@ -21,7 +21,8 @@ structured report and saves `.release-evidence/native-contract.log`.
 
 Covered: create/read/write/overwrite; nested notes and folder rename; spaces;
 Russian, Ukrainian, Japanese and emoji; missing paths; note and rename collisions;
-invalid rename paths; tree removal after deletion. Errors expose stable
+invalid rename paths; tree removal after deletion. Canvas and sketch creation checks
+cover invalid names and suffixes beside existing notes, folders and drawings. Errors expose stable
 `notFound`, `alreadyExists`, `invalidPath`, `operationFailed` categories while
 retaining their original diagnostics. Quota/unavailable browser storage errors
 retain their existing dedicated categories.

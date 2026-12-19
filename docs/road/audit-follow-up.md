@@ -113,6 +113,12 @@ Both saves retained all other bytes including an external comment. Keep the whol
 read-back after a footnote-bearing document changes. The extra 14 ms in this synthetic case
 does not justify risking cross-block interpretation. Revisit with visible save delays on real notes.
 
+**Storage parity, 20 December (17).** The shared drawing creation case failed in the browser
+when a note and folder occupied the first two names. One browser helper now handles canvas
+and sketch creation, using shared item validation and path joining. Both adapters skip the
+note, folder and first drawing, create beside a selected note, and refuse invalid names.
+Native allocation stays in Rust. Browser persistence is still limited to localStorage.
+
 ### Android maintenance and release gates
 
 The phone shell, native build, private vault, recovery and sync reached dev in `2915be31`.

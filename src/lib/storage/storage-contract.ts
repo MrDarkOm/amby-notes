@@ -150,6 +150,39 @@ export const storageContractCases: Array<{
     },
   },
   {
+    name: "canvas and sketch creation avoid notes, directories and existing drawings",
+    async run({ adapter, vaultPath }) {
+      const folder = await adapter.createFolder(vaultPath, "Drawings")
+      const note = await adapter.createNote(vaultPath, folder, "Map")
+      check(note.primaryPath, "Map note has a path")
+      await adapter.writeFile(note.primaryPath, "Keep this note")
+      await adapter.createFolder(folder, "Map_2")
+      for (const [method, extension] of [
+        ["createCanvasFile", "canvas"],
+        ["createSketchFile", "excalidraw"],
+      ] as const) {
+        const first = await adapter[method](vaultPath, folder, "  Map  ")
+        check(
+          path(first) === path(joinStoragePath(folder, `Map_3.${extension}`)),
+          "Skip note and directory",
+        )
+        const original = await adapter.readFile(first)
+        const next = await adapter[method](vaultPath, note.primaryPath, "Map")
+        check(
+          path(next) === path(joinStoragePath(folder, `Map_4.${extension}`)),
+          "Create beside a note without replacing the first drawing",
+        )
+        check((await adapter.readFile(first)) === original, "Original drawing is unchanged")
+        await rejects(adapter[method](vaultPath, folder, "../escape"), "invalidPath")
+        await rejects(adapter[method](vaultPath, folder, "   "), "invalidPath")
+      }
+      check(
+        (await adapter.readFile(note.primaryPath)) === "Keep this note",
+        "Original note is unchanged",
+      )
+    },
+  },
+  {
     name: "archive never deletes permanently: it is restorable or refused",
     async run({ adapter, vaultPath }) {
       const note = await adapter.createNote(vaultPath, vaultPath, "Archived")
