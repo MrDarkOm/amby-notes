@@ -49,19 +49,21 @@ pub trait NoteLookup {
     fn find(&self, rel_path: &str) -> Option<(String, Option<u64>)>;
 }
 
-impl NoteLookup for HashMap<String, IndexedNote> {
+impl<T: std::borrow::Borrow<IndexedNote>> NoteLookup for HashMap<String, T> {
     fn find(&self, rel_path: &str) -> Option<(String, Option<u64>)> {
-        self.get(rel_path)
-            .map(|note| (note.id.clone(), note.modified))
+        self.get(rel_path).map(|value| {
+            let note = value.borrow();
+            (note.id.clone(), note.modified)
+        })
     }
 }
 
-fn note_map(notes: &[IndexedNote], vault: &Path) -> HashMap<String, IndexedNote> {
+fn note_map<'a>(notes: &'a [IndexedNote], vault: &Path) -> HashMap<String, &'a IndexedNote> {
     notes
         .iter()
         .filter_map(|note| {
             let rel = Path::new(&note.path).strip_prefix(vault).ok()?;
-            Some((normalize_rel_path(rel), note.clone()))
+            Some((normalize_rel_path(rel), note))
         })
         .collect()
 }
@@ -77,10 +79,13 @@ fn read_visible_entries(dir: &Path) -> Result<Vec<fs::DirEntry>, String> {
         .filter_map(Result::ok)
         .filter(|e| !is_hidden_tree_name(&e.file_name().to_string_lossy()))
         .collect();
-    // Cached: the key stats the entry, once each instead of once per comparison.
+    // Directory listings normally carry the type. Follow links as the path-based
+    // comparator does, including its treatment of dangling links.
     entries.sort_by_cached_key(|e| {
-        let path = e.path();
-        let is_file = path.is_file() as u8;
+        let is_file = match e.file_type() {
+            Ok(kind) if !kind.is_symlink() => kind.is_file(),
+            _ => e.path().is_file(),
+        };
         let name = e.file_name().to_string_lossy().to_lowercase();
         (is_file, name)
     });
@@ -213,8 +218,12 @@ fn scan_tree_dir(
 ) -> Result<Vec<TreeItem>, String> {
     let mut items = Vec::new();
     for entry in read_visible_entries(dir)? {
-        if let Some(item) = tree_item_for_entry(vault, dir, &entry.path(), notes, in_bundle, true)?
-        {
+        let path = entry.path();
+        let is_dir = match entry.file_type() {
+            Ok(kind) if !kind.is_symlink() => kind.is_dir(),
+            _ => path.is_dir(),
+        };
+        if let Some(item) = build_entry(vault, dir, &path, notes, in_bundle, true, is_dir)? {
             items.push(item);
         }
     }
@@ -231,6 +240,26 @@ pub fn tree_item_for_entry(
     notes: &dyn NoteLookup,
     in_bundle: bool,
     with_children: bool,
+) -> Result<Option<TreeItem>, String> {
+    build_entry(
+        vault,
+        dir,
+        path,
+        notes,
+        in_bundle,
+        with_children,
+        path.is_dir(),
+    )
+}
+
+fn build_entry(
+    vault: &Path,
+    dir: &Path,
+    path: &Path,
+    notes: &dyn NoteLookup,
+    in_bundle: bool,
+    with_children: bool,
+    is_dir: bool,
 ) -> Result<Option<TreeItem>, String> {
     let scan_children =
         |child_dir: &Path, child_in_bundle: bool| -> Result<Vec<TreeItem>, String> {
@@ -252,7 +281,7 @@ pub fn tree_item_for_entry(
         {
             return Ok(None);
         }
-        if path.is_dir() {
+        if is_dir {
             if is_standalone_database_dir(&path) {
                 let manifest_path = crate::database::discovery::manifest_path_for_container(&path);
                 let (database_id, database_name, database_icon) =

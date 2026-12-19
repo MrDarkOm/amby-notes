@@ -558,7 +558,14 @@ remove, requires confirmation, and then removes every snapshot of the vault (or
 of the one note it was started from): it keeps none, not even the newest
 `note-rewrite`, `sync-overwrite` or `restore` one that automatic cleanup
 protects.
-Cleanup moves a snapshot into a staged location, atomically updates the
+Automatic cleanup stages the IDs and metadata of all versions due for removal in
+`.amby/history/snapshot-batch-journal.json` after the new versions are published.
+Unavailable data files keep their manifest entries and are skipped for that pass.
+Available data stays in place until one atomic manifest update removes the entries.
+Recovery keeps every journaled version still listed in the manifest and finishes
+deleting only unlisted data. The journal format is unchanged.
+
+Explicit cleanup moves a snapshot into a staged location, atomically updates the
 manifest, and only then deletes the staged data. A versioned cleanup journal
 restores or completes an interrupted operation before history is used again.
 This history is application metadata; the Markdown vault remains the source of

@@ -182,7 +182,7 @@ impl ContainerBoundary {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct NoteCandidate {
     path: PathBuf,
     relative_path: String,
@@ -402,12 +402,127 @@ fn discover_boundaries(
     Ok(boundaries)
 }
 
+fn read_candidates(
+    vault: &Path,
+    paths: &mut [PathBuf],
+) -> (Vec<NoteCandidate>, Vec<DiscoveryDiagnostic>) {
+    let mut candidates = Vec::with_capacity(paths.len());
+    let mut diagnostics = Vec::new();
+    let mut checked_parent = None;
+    for slot in paths {
+        let path = std::mem::take(slot);
+        let relative_path = relative_path(vault, &path);
+        // A path may have changed since the walk queued it. Recheck each directory
+        // on entry and reject a file that has become a link or special file.
+        if let Some(parent) = path.parent() {
+            if checked_parent.as_deref() != Some(parent) {
+                if let Err(error) = paths::confine(vault, parent) {
+                    push_diagnostic(
+                        &mut diagnostics,
+                        DiagnosticCode::SymlinkEscape,
+                        DiagnosticSeverity::Error,
+                        vault,
+                        &path,
+                        error,
+                    );
+                    continue;
+                }
+                checked_parent = Some(parent.to_path_buf());
+            }
+        }
+        let source = match fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_symlink() => {
+                diagnose_symlink(vault, &path, &mut diagnostics);
+                continue;
+            }
+            Ok(meta) if meta.is_file() => frontmatter::read_markdown(&path),
+            Ok(_) => Err("Expected a regular Markdown file".to_owned()),
+            Err(error) => Err(error.to_string()),
+        };
+        let parsed = match source {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                push_diagnostic(
+                    &mut diagnostics,
+                    DiagnosticCode::BrokenNote,
+                    DiagnosticSeverity::Error,
+                    vault,
+                    &path,
+                    error,
+                );
+                continue;
+            }
+        };
+        if let Some(error) = parsed.identity_error.as_deref() {
+            push_diagnostic(
+                &mut diagnostics,
+                DiagnosticCode::InvalidNoteId,
+                DiagnosticSeverity::Warning,
+                vault,
+                &path,
+                error,
+            );
+        }
+        candidates.push(NoteCandidate {
+            relative_path,
+            note_id: parsed.note_id().map(str::to_owned),
+            title: parsed
+                .display_title
+                .unwrap_or_else(|| crate::vault::scan::title_for(&path, &parsed.body)),
+            path,
+        });
+    }
+
+    (candidates, diagnostics)
+}
+
+// Keep the number of simultaneous Markdown bodies bounded. Join in walk order so
+// broken files and invalid IDs produce the same diagnostics as a serial scan.
+fn read_note_batch(
+    vault: &Path,
+    paths: &mut Vec<PathBuf>,
+    workers: usize,
+    candidates: &mut Vec<NoteCandidate>,
+    diagnostics: &mut Vec<DiscoveryDiagnostic>,
+) -> Result<(), String> {
+    let chunk = paths.len().div_ceil(workers).max(256);
+    if paths.len() <= chunk {
+        let (notes, warnings) = read_candidates(vault, paths);
+        candidates.extend(notes);
+        diagnostics.extend(warnings);
+    } else {
+        std::thread::scope(|scope| {
+            let handles = paths
+                .chunks_mut(chunk)
+                .map(|part| {
+                    std::thread::Builder::new()
+                        .spawn_scoped(scope, move || read_candidates(vault, part))
+                        .map_err(|error| format!("Cannot start note discovery: {error}"))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            for handle in handles {
+                let (notes, warnings) = handle
+                    .join()
+                    .map_err(|_| "Note discovery worker failed".to_owned())?;
+                candidates.extend(notes);
+                diagnostics.extend(warnings);
+            }
+            Ok::<_, String>(())
+        })?;
+    }
+    paths.clear();
+    Ok(())
+}
+
 fn discover_notes(
     vault: &Path,
     boundaries: &[ContainerBoundary],
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
 ) -> Result<Vec<DiscoveredNote>, String> {
     let mut candidates = Vec::new();
+    const BATCH_SIZE: usize = 4096;
+    let workers = std::thread::available_parallelism().map_or(1, |count| count.get().min(4));
+    let mut paths = Vec::new();
     for entry in WalkDir::new(vault)
         .follow_links(false)
         .into_iter()
@@ -416,6 +531,7 @@ fn discover_notes(
         let entry = entry.map_err(|error| format!("Cannot scan vault: {error}"))?;
         let path = entry.path();
         if entry.file_type().is_symlink() {
+            read_note_batch(vault, &mut paths, workers, &mut candidates, diagnostics)?;
             diagnose_symlink(vault, path, diagnostics);
             continue;
         }
@@ -426,54 +542,26 @@ fn discover_notes(
             continue;
         }
 
-        let relative_path = relative_path(vault, path);
-        let parsed = match frontmatter::read_markdown(path) {
-            Ok(parsed) => parsed,
-            Err(error) => {
-                push_diagnostic(
-                    diagnostics,
-                    DiagnosticCode::BrokenNote,
-                    DiagnosticSeverity::Error,
-                    vault,
-                    path,
-                    error,
-                );
-                continue;
-            }
-        };
-        if let Some(error) = parsed.identity_error.as_deref() {
-            push_diagnostic(
-                diagnostics,
-                DiagnosticCode::InvalidNoteId,
-                DiagnosticSeverity::Warning,
-                vault,
-                path,
-                error,
-            );
+        paths.push(entry.into_path());
+        if paths.len() == BATCH_SIZE {
+            read_note_batch(vault, &mut paths, workers, &mut candidates, diagnostics)?;
         }
-        candidates.push(NoteCandidate {
-            path: path.to_path_buf(),
-            relative_path,
-            note_id: parsed.note_id().map(str::to_owned),
-            title: parsed
-                .display_title
-                .unwrap_or_else(|| crate::vault::scan::title_for(path, &parsed.body)),
-        });
     }
+    read_note_batch(vault, &mut paths, workers, &mut candidates, diagnostics)?;
     candidates.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
 
     let candidate_by_path = candidates
         .iter()
-        .map(|candidate| (candidate.path.clone(), candidate))
+        .map(|candidate| (candidate.path.as_path(), candidate))
         .collect::<HashMap<_, _>>();
-    let mut result = candidates
+    let result = candidates
         .iter()
         .map(|candidate| {
             let owner = resolve_owner(&candidate.path, boundaries, vault, diagnostics);
             let parent_path = find_parent_path(candidate, owner, &candidate_by_path);
             let parent_note_id = parent_path
                 .as_ref()
-                .and_then(|path| candidate_by_path.get(path))
+                .and_then(|path| candidate_by_path.get(path.as_path()))
                 .and_then(|parent| parent.note_id.clone());
             let category_path = owner
                 .map(|boundary| category_path(&boundary.root, &candidate.path))
@@ -497,7 +585,6 @@ fn discover_notes(
             }
         })
         .collect::<Vec<_>>();
-    result.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
     Ok(result)
 }
 
@@ -549,14 +636,14 @@ fn resolve_owner<'a>(
 fn find_parent_path<'a>(
     candidate: &NoteCandidate,
     owner: Option<&ContainerBoundary>,
-    candidates: &'a HashMap<PathBuf, &'a NoteCandidate>,
+    candidates: &'a HashMap<&Path, &'a NoteCandidate>,
 ) -> Option<PathBuf> {
     let root = owner.map(|boundary| boundary.root.as_path());
     let mut directory = candidate.path.parent()?.to_path_buf();
     while root.map(|root| directory.starts_with(root)).unwrap_or(true) {
         let name = directory.file_name()?.to_string_lossy();
         let main = directory.join(format!("{name}.md"));
-        if main != candidate.path && candidates.contains_key(&main) {
+        if main != candidate.path && candidates.contains_key(main.as_path()) {
             return Some(main);
         }
         if root == Some(directory.as_path()) {
@@ -567,7 +654,7 @@ fn find_parent_path<'a>(
     None
 }
 
-fn note_depth(path: &Path, candidates: &HashMap<PathBuf, &NoteCandidate>) -> usize {
+fn note_depth(path: &Path, candidates: &HashMap<&Path, &NoteCandidate>) -> usize {
     let mut depth = 0;
     let mut current = path.to_path_buf();
     let mut seen = HashSet::new();
@@ -575,7 +662,7 @@ fn note_depth(path: &Path, candidates: &HashMap<PathBuf, &NoteCandidate>) -> usi
         if !seen.insert(current.clone()) {
             break;
         }
-        let Some(candidate) = candidates.get(&current) else {
+        let Some(candidate) = candidates.get(current.as_path()) else {
             break;
         };
         let Some(parent) = find_parent_path(candidate, None, candidates) else {

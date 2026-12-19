@@ -358,3 +358,66 @@ fn named_manifest_database_is_discovered_and_preferred_over_legacy() {
 
     fs::remove_dir_all(vault).unwrap();
 }
+
+#[test]
+fn parallel_reads_keep_serial_order_and_diagnostics_across_chunks() {
+    let vault = temp_vault("parallel");
+    let good = vault.join("Good.md");
+    let hidden = vault.join(".Hidden.md");
+    let bad_id = vault.join("Invalid.md");
+    let broken = vault.join("Broken.md");
+    write_note(&good, FIRST_NOTE_ID, "First");
+    write_note(&hidden, FIRST_NOTE_ID, "Same ID");
+    write_note(&bad_id, "invalid", "Invalid");
+    fs::write(&broken, [0xff]).unwrap();
+    let mut paths = vec![good; 1025];
+    paths[255] = bad_id;
+    paths[256] = hidden;
+    paths[512] = broken;
+    paths[1024] = vault.join("Gone.md");
+    let scan = |workers| {
+        let mut candidates = Vec::new();
+        let mut diagnostics = Vec::new();
+        let mut batch = paths.clone();
+        read_note_batch(
+            &vault,
+            &mut batch,
+            workers,
+            &mut candidates,
+            &mut diagnostics,
+        )
+        .unwrap();
+        assert!(batch.is_empty());
+        (candidates, diagnostics)
+    };
+    let (notes, warnings) = scan(4);
+    assert_eq!(notes.len(), 1023);
+    assert_eq!(notes[256].relative_path, ".Hidden.md");
+    assert_eq!(notes[256].note_id.as_deref(), Some(FIRST_NOTE_ID));
+    assert_eq!(
+        warnings.iter().map(|d| d.code).collect::<Vec<_>>(),
+        [
+            DiagnosticCode::InvalidNoteId,
+            DiagnosticCode::BrokenNote,
+            DiagnosticCode::BrokenNote
+        ]
+    );
+    assert_eq!((notes, warnings), scan(1));
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_queued_note_replaced_by_a_symlink_is_not_read() {
+    let vault = temp_vault("queued-symlink");
+    let outside = temp_vault("queued-outside");
+    let file = outside.join("Outside.md");
+    write_note(&file, FIRST_NOTE_ID, "Outside");
+    let queued = vault.join("Queued.md");
+    std::os::unix::fs::symlink(file, &queued).unwrap();
+    let (notes, diagnostics) = read_candidates(&vault, &mut [queued]);
+    assert!(notes.is_empty());
+    assert_eq!(diagnostics[0].code, DiagnosticCode::SymlinkEscape);
+    fs::remove_dir_all(vault).unwrap();
+    fs::remove_dir_all(outside).unwrap();
+}

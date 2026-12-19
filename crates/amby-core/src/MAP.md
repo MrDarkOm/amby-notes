@@ -39,6 +39,16 @@ read the [vault format](../../../docs/vault-format.md) and
 - **Read-only catalog and note tools** — [index/read_only.rs](index/read_only.rs), [index/snapshot.rs](index/snapshot.rs), [ai_tools.rs](ai_tools.rs) (the panel's `ToolScope`, `ToolBudget` and its tool list, `panel_definitions`), [tool_set/](tool_set/mod.rs) (one definition and one implementation of every MCP tool: schemas in `definitions.rs`, read dispatch in `reads.rs` and `extra_reads.rs`, write dispatch in `writes.rs` (`call_write` over a `WriteHost`) with `edit.rs` and `daily.rs`; used by the CLI server, the desktop bridge and API providers), [ai_proposals/](ai_proposals/mod.rs) (AI proposals to notes: write scope, propose, apply, undo; move, rename, archive and delete with the affected-files list; [tool.rs](ai_proposals/tool.rs): every other write tool as a generic proposal, its approval kind and scope table), [mcp.rs](mcp.rs) (tools and optional note resources). See the [CLI map](../../amby-cli/MAP.md).
 - **Shared IPC data types** — [model.rs](model.rs) and the owning modules
 
+[Scoped updates](index/sync_paths.rs) validate events before dropping covered descendants.
+Each SQLite statement checks up to 512 disjoint prefixes. More than 16,384 prefixes
+or 2,000 matching notes request a full scan.
+[Index sync](index/sync.rs) reserves the SQLite writer before assigning IDs and streams an empty-index build in identity order. A missing ID
+defers the remaining notes until the scan finishes. A large suffix or a busy text lock
+rolls back to normal preflight. A warm scan can skip writes only for a complete match
+of unique paths and stable stamps without conflict copies.
+[History](history.rs) uses the existing batch journal for automatic retention after publication.
+Recovery keeps every journaled version that the manifest still names.
+
 Markdown, attachments and durable sidecars are authoritative; index computations
 must not rewrite them, except `assign_missing_identities` in the scan (a note without
 `amby-id` gets one after an `id-assignment` snapshot). Preserve unknown YAML and Markdown,

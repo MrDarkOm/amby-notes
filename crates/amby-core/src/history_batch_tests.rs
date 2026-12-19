@@ -332,3 +332,102 @@ fn a_note_that_changed_after_the_batch_snapshot_is_versioned_again() {
         after(0).as_bytes()
     );
 }
+
+#[test]
+fn pruning_at_capacity_has_a_constant_manifest_write_count() {
+    let vault = Vault::new();
+    let paths = (0..100).map(|i| vault.note(i)).collect::<Vec<_>>();
+    let inputs = items(&paths, b"next");
+    for _ in 0..2 {
+        snapshot_batch_before_write(&vault.0, &inputs, LINK_REFACTOR_REASON).unwrap();
+    }
+    fs::write(
+        vault.0.join(".amby/workspace.json"),
+        r#"{"moduleSettings":{"history":{"autoPrune":true,"maxCopies":1}}}"#,
+    )
+    .unwrap();
+    MANIFEST_WRITES.with(|count| count.set(0));
+    let started = std::time::Instant::now();
+    let taken = snapshot_batch_before_write(&vault.0, &inputs, LINK_REFACTOR_REASON).unwrap();
+    let writes = MANIFEST_WRITES.with(|count| count.get());
+    eprintln!(
+        "100 capped notes: {writes} manifest writes in {:?}",
+        started.elapsed()
+    );
+    let retained = manifest(&vault.0);
+    assert_eq!(retained.len(), 200);
+    assert_eq!(files_with_extension(&vault.0, "snapshot"), 200);
+    for snapshot in taken.into_iter().flatten() {
+        assert!(retained.iter().any(|entry| entry.id == snapshot.id));
+    }
+    assert!(writes <= 2, "{writes} manifest writes");
+}
+
+#[test]
+fn a_failed_retention_publish_keeps_all_snapshot_bytes_on_reopen() {
+    let vault = Vault::new();
+    let paths = [vault.note(0), vault.note(1)];
+    snapshot_batch_before_write(&vault.0, &items(&paths, b"next"), "edit").unwrap();
+    let root = history_root(&vault.0);
+    let current = load_manifest(&root).unwrap();
+    FAIL_MANIFEST_WRITE.with(|fail| fail.set(true));
+    let result = prune_versions(&root, &current, current.snapshots.clone());
+    FAIL_MANIFEST_WRITE.with(|fail| fail.set(false));
+    assert!(result.is_err());
+    assert!(batch_journal_path(&root).is_file());
+    assert_eq!(manifest(&vault.0).len(), 2);
+    assert!(!batch_journal_path(&root).exists());
+    for (index, snapshot) in current.snapshots.iter().enumerate() {
+        assert_eq!(
+            read_snapshot_bytes(&vault.0, &snapshot.id).unwrap(),
+            before(index).as_bytes()
+        );
+    }
+}
+
+#[test]
+fn reopening_completes_only_the_committed_removals_after_partial_cleanup() {
+    let vault = Vault::new();
+    let paths = [vault.note(0), vault.note(1), vault.note(2)];
+    snapshot_batch_before_write(&vault.0, &items(&paths, b"next"), "edit").unwrap();
+    let root = history_root(&vault.0);
+    let mut next = load_manifest(&root).unwrap();
+    let removed = next.snapshots.split_off(1);
+    let journal = SnapshotBatchJournal {
+        version: HISTORY_FORMAT_VERSION,
+        snapshots: removed,
+    };
+    frontmatter::atomic_write_bytes(
+        &batch_journal_path(&root),
+        &serde_json::to_vec(&journal).unwrap(),
+    )
+    .unwrap();
+    write_manifest(&root, &next).unwrap();
+    fs::remove_file(snapshot_data_path(&root, &journal.snapshots[0].id)).unwrap();
+    for _ in 0..2 {
+        assert_eq!(manifest(&vault.0).len(), 1);
+        assert_eq!(
+            read_snapshot_bytes(&vault.0, &next.snapshots[0].id).unwrap(),
+            before(0).as_bytes()
+        );
+        assert_eq!(files_with_extension(&vault.0, "snapshot"), 1);
+        assert!(!batch_journal_path(&root).exists());
+    }
+}
+
+#[test]
+fn missing_snapshot_keeps_its_record_without_blocking_other_removals() {
+    let vault = Vault::new();
+    let paths = [vault.note(0), vault.note(1)];
+    snapshot_batch_before_write(&vault.0, &items(&paths, b"next"), "edit").unwrap();
+    let root = history_root(&vault.0);
+    let current = load_manifest(&root).unwrap();
+    let missing = &current.snapshots[0].id;
+    fs::remove_file(snapshot_data_path(&root, missing)).unwrap();
+    prune_versions(&root, &current, current.snapshots.clone()).unwrap();
+    let remaining = load_manifest(&root).unwrap();
+    assert_eq!(remaining.snapshots.len(), 1);
+    assert_eq!(&remaining.snapshots[0].id, missing);
+    assert!(!snapshot_data_path(&root, &current.snapshots[1].id).exists());
+    assert!(!batch_journal_path(&root).exists());
+}

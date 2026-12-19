@@ -395,8 +395,8 @@ fn recover_interrupted_snapshot_write(
     fs::remove_file(journal_path).map_err(|error| error.to_string())
 }
 
-/// The manifest is written once for a whole batch, and no file is overwritten before that write:
-/// data without an entry belongs to a batch that never started overwriting.
+/// The manifest is authoritative for both operations. Unreferenced data is either
+/// an unpublished snapshot or a version removed by a committed retention pass.
 fn recover_interrupted_batch_write(root: &Path, manifest: &HistoryManifest) -> Result<(), String> {
     let journal_path = batch_journal_path(root);
     let raw = match fs::read(&journal_path) {
@@ -861,8 +861,8 @@ pub(crate) fn snapshot_batch_before_write(
     crate::atomic_fs::remove_file_with_retry(&batch_journal_path(&root))
         .map_err(|error| error.to_string())?;
 
+    auto_prune(vault, &root, &manifest, &added);
     for (snapshot, (index, bytes)) in added.into_iter().zip(data) {
-        auto_prune(vault, &root, &mut manifest, &snapshot);
         taken[index] = Some(BatchSnapshot {
             id: snapshot.id,
             bytes,
@@ -871,8 +871,8 @@ pub(crate) fn snapshot_batch_before_write(
     Ok(taken)
 }
 
-/// Removes older versions of the file of the just published `taken`, when configured.
-fn auto_prune(vault: &Path, root: &Path, manifest: &mut HistoryManifest, taken: &SnapshotMetadata) {
+/// Retention runs only after publication. A cleanup failure never fails the save.
+fn auto_prune(vault: &Path, root: &Path, manifest: &HistoryManifest, taken: &[SnapshotMetadata]) {
     let history_cfg = get_vault_history_config(vault);
     if !history_cfg.auto_prune.unwrap_or(false) {
         return;
@@ -890,43 +890,95 @@ fn auto_prune(vault: &Path, root: &Path, manifest: &mut HistoryManifest, taken: 
             history_cfg.max_age_days
         },
     };
-    let source_path = &taken.source_path;
-    // The newest snapshot of each kind that is promised as the last copy (the author's spelling
-    // before a Live Preview rewrite, what a sync or a restore replaced) is never cleaned up
-    // automatically, nor counted against the limit (CORE-08).
+    // Group only the affected sources. Keep manifest order for equal timestamps.
+    let mut groups = BTreeMap::new();
     let mut protected = HashSet::new();
-    if matches!(taken.reason.as_str(), CLI_EDIT_REASON | AI_EDIT_REASON) {
-        protected.insert(taken.id.clone());
-    }
-    for reason in KEPT_REASONS {
-        if let Some(newest) = manifest
-            .snapshots
-            .iter()
-            .filter(|s| s.source_path == *source_path && s.reason == reason)
-            .max_by_key(|s| s.created_at_ms)
-        {
-            protected.insert(newest.id.clone());
+    for snapshot in taken {
+        groups.insert(
+            snapshot.source_path.as_str(),
+            (snapshot.created_at_ms, Vec::new()),
+        );
+        if matches!(snapshot.reason.as_str(), CLI_EDIT_REASON | AI_EDIT_REASON) {
+            protected.insert(snapshot.id.as_str());
         }
     }
-    let prunable = HistoryManifest {
+    for snapshot in &manifest.snapshots {
+        if let Some((_, group)) = groups.get_mut(snapshot.source_path.as_str()) {
+            group.push(snapshot);
+        }
+    }
+    let mut remove = Vec::new();
+    for (now, mut group) in groups.into_values() {
+        // The last copy of each safety kind does not count towards the limit (CORE-08).
+        for reason in KEPT_REASONS {
+            if let Some(newest) = group
+                .iter()
+                .filter(|s| s.reason == reason)
+                .max_by_key(|s| s.created_at_ms)
+            {
+                protected.insert(newest.id.as_str());
+            }
+        }
+        group.sort_by_key(|s| std::cmp::Reverse(s.created_at_ms));
+        let mut retained = 0;
+        for snapshot in group {
+            if protected.contains(snapshot.id.as_str()) {
+                continue;
+            }
+            if should_remove_snapshot(snapshot, retained, &retention, now) {
+                remove.push(snapshot.clone());
+            } else {
+                retained += 1;
+            }
+        }
+    }
+    if !remove.is_empty() {
+        if let Err(error) = prune_versions(root, manifest, remove) {
+            tracing::warn!(event = "history_autoprune_failed", error = %error);
+        }
+    }
+}
+
+/// Stage the removal list in the existing batch journal. Leave every data file
+/// at its original path until the atomic manifest replacement commits. Recovery
+/// keeps all versions on a failed publication and finishes deletion on success.
+fn prune_versions(
+    root: &Path,
+    manifest: &HistoryManifest,
+    mut remove: Vec<SnapshotMetadata>,
+) -> Result<(), String> {
+    // Keep unavailable entries recoverable without blocking unrelated sources.
+    let requested = remove.len();
+    remove.retain(|snapshot| snapshot_data_path(root, &snapshot.id).is_file());
+    if remove.len() != requested {
+        tracing::warn!(
+            event = "history_autoprune_unavailable",
+            count = requested - remove.len()
+        );
+    }
+    if remove.is_empty() {
+        return Ok(());
+    }
+    let ids = remove.iter().map(|s| s.id.as_str()).collect::<HashSet<_>>();
+    let next = HistoryManifest {
         version: manifest.version,
         snapshots: manifest
             .snapshots
             .iter()
-            .filter(|s| !protected.contains(&s.id))
+            .filter(|s| !ids.contains(s.id.as_str()))
             .cloned()
             .collect(),
     };
-    let to_remove = cleanup_candidates(&prunable, &retention, taken.created_at_ms)
-        .into_iter()
-        .filter(|s| s.source_path == *source_path)
-        .collect::<Vec<_>>();
-    for candidate in to_remove {
-        // Cleanup is a convenience: a failure keeps the snapshot and must not fail the save.
-        if let Err(error) = cleanup_snapshot(root, manifest, &candidate) {
-            tracing::warn!(event = "history_autoprune_failed", error = %error);
-        }
-    }
+    frontmatter::atomic_write_bytes(
+        &batch_journal_path(root),
+        &serde_json::to_vec_pretty(&SnapshotBatchJournal {
+            version: HISTORY_FORMAT_VERSION,
+            snapshots: remove,
+        })
+        .map_err(|error| error.to_string())?,
+    )?;
+    write_manifest(root, &next)?;
+    recover_interrupted_batch_write(root, &next)
 }
 
 fn snapshot_before_write_with_id(
@@ -1006,7 +1058,7 @@ fn snapshot_before_write_with_id(
     crate::atomic_fs::remove_file_with_retry(&snapshot_journal_path(&root))
         .map_err(|error| error.to_string())?;
 
-    auto_prune(vault, &root, &mut manifest, &metadata);
+    auto_prune(vault, &root, &manifest, std::slice::from_ref(&metadata));
 
     Ok(Some(id))
 }

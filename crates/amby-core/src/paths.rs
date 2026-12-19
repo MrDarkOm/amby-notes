@@ -159,9 +159,21 @@ pub(crate) fn open_vault_lock(vault: &Path, relative: &str) -> Result<fs::File, 
     Ok(file)
 }
 
+const TEXT_LOCK: &str = ".amby/text-write.lock";
+
 /// Coordinate simple text writes with the desktop save revision check.
 pub fn lock_text_write(vault: &Path) -> Result<fs::File, String> {
-    lock_vault_file(vault, ".amby/text-write.lock")
+    lock_vault_file(vault, TEXT_LOCK)
+}
+
+/// An index transaction must never wait for a writer that may need SQLite.
+pub(crate) fn try_lock_text_write(vault: &Path) -> Result<Option<fs::File>, String> {
+    let file = open_vault_lock(vault, TEXT_LOCK)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(fs::TryLockError::WouldBlock) => Ok(None),
+        Err(fs::TryLockError::Error(error)) => Err(error.to_string()),
+    }
 }
 
 const MAX_NAME_TRIES: u32 = 1_000;

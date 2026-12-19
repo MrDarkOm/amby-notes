@@ -94,8 +94,7 @@ pub fn db_path_stamps(conn: &Connection) -> Result<HashMap<String, (String, i64,
 }
 
 /// Read one changed or new note from disk for the index. Malformed YAML is recoverable text;
-/// an I/O or encoding failure is not an absent note, so it aborts before SQLite is touched and
-/// no cached note disappears.
+/// callers distinguish an unreadable note from an absent one to preserve cached rows.
 pub(super) fn read_scanned_note(
     path: &Path,
     rel_path: String,
@@ -144,6 +143,29 @@ pub fn scan_disk(
     )
 }
 
+fn markdown_paths<'a>(
+    vault: &'a Path,
+    entries: impl Iterator<Item = walkdir::Result<walkdir::DirEntry>> + 'a,
+) -> impl Iterator<Item = Result<(PathBuf, String), String>> + 'a {
+    entries.filter_map(move |entry| {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => return Some(Err(format!("Cannot scan vault: {error}"))),
+        };
+        let regular = entry.file_type().is_file();
+        let path = entry.into_path();
+        if !is_markdown(&path) || file_name(&path) == "Metadata.md" || !(regular || path.is_file())
+        {
+            return None;
+        }
+        let rel = path
+            .strip_prefix(vault)
+            .map(normalize_rel_path)
+            .map_err(|e| e.to_string());
+        Some(rel.map(|rel| (path, rel)))
+    })
+}
+
 pub(super) fn scan_disk_entries(
     vault: &Path,
     prev: &HashMap<String, (String, i64, i64)>,
@@ -152,16 +174,9 @@ pub(super) fn scan_disk_entries(
     entries: impl Iterator<Item = walkdir::Result<walkdir::DirEntry>>,
 ) -> Result<Vec<ScannedNote>, String> {
     let mut notes = Vec::new();
-    for entry in entries {
-        let entry = entry.map_err(|error| format!("Cannot scan vault: {error}"))?;
-        let path = entry.path();
-        if !path.is_file() || !is_markdown(path) || file_name(path) == "Metadata.md" {
-            continue;
-        }
-        let rel_path = path
-            .strip_prefix(vault)
-            .map(normalize_rel_path)
-            .map_err(|e| e.to_string())?;
+    for entry in markdown_paths(vault, entries) {
+        let (path, rel_path) = entry?;
+        let path = path.as_path();
         let FileStamp {
             mtime,
             mtime_ns,
@@ -214,7 +229,14 @@ pub(super) fn assign_missing_identities(
         return Ok(());
     }
     // An incomplete structural change may name these exact bytes for recovery.
-    let _text_write = crate::paths::lock_text_write(vault)?;
+    assign_identities_locked(vault, notes, crate::paths::lock_text_write(vault)?)
+}
+
+fn assign_identities_locked(
+    vault: &Path,
+    notes: &mut [ScannedNote],
+    _text_write: fs::File,
+) -> Result<(), String> {
     crate::structural::ensure_clean_for_text_edit(vault).map_err(str::to_owned)?;
     for note in notes.iter_mut() {
         if !needs_identity(note) {
@@ -475,6 +497,114 @@ pub(super) fn delete_unseen_notes(
     Ok(before_delete.saturating_sub(after_delete) as usize)
 }
 
+fn index_has_notes(conn: &Connection) -> Result<bool, String> {
+    conn.query_row("SELECT EXISTS(SELECT 1 FROM notes)", [], |row| row.get(0))
+        .map_err(|e| e.to_string())
+}
+
+/// With no previous owner or history move to detect, path order alone determines
+/// identity precedence. Keep only paths during the walk and one body during insertion.
+/// After a missing ID, buffer a bounded suffix in order until preflight finishes.
+/// Large imports and lock contention fall back to assignment outside SQLite.
+pub(super) fn rebuild_empty_index(
+    conn: &Connection,
+    vault: &Path,
+    allow_writes: bool,
+) -> Result<Option<SyncReport>, String> {
+    let entries = WalkDir::new(vault).into_iter().filter_entry(should_descend);
+    let mut paths = markdown_paths(vault, entries).collect::<Result<Vec<_>, _>>()?;
+    paths.sort_by(|(_, a), (_, b)| {
+        (is_sync_conflict_copy(a), a).cmp(&(is_sync_conflict_copy(b), b))
+    });
+
+    // Reserve the writer before reading the initial snapshot. When the first
+    // file lacks an ID, the first INSERT can follow a durable Markdown edit.
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)
+        .map_err(|e| e.to_string())?;
+    // Another connection may have populated the index during the walk.
+    if index_has_notes(&tx)? {
+        return Ok(None);
+    }
+    let mut seen = HashSet::with_capacity(paths.len());
+    let mut path_to_id = HashMap::with_capacity(paths.len());
+    let mut warnings = Vec::new();
+    let mut identity_warnings = Vec::new();
+    let mut inserted = 0;
+    let mut insert = |note: ScannedNote| -> Result<(), String> {
+        let (id, _) = resolve_scanned_id(vault, &note, &seen, &mut identity_warnings);
+        upsert_scanned_note(&tx, &id, &note)?;
+        seen.insert(id.clone());
+        path_to_id.insert(path_string(&note.path), id);
+        inserted += 1;
+        Ok(())
+    };
+    let mut pending = Vec::new();
+    let mut remaining_bytes: usize = 8 * 1024 * 1024;
+    for (path, rel_path) in paths {
+        let FileStamp {
+            mtime,
+            mtime_ns,
+            size,
+        } = metadata_stamp(&path)?;
+        let note = match read_scanned_note(&path, rel_path, mtime, mtime_ns, size, &mut warnings) {
+            Ok(note) => note,
+            Err(error) => {
+                warnings.push(format!(
+                    "{error}; the note is left out until it can be read"
+                ));
+                continue;
+            }
+        };
+        if pending.is_empty() && !needs_identity(&note) {
+            insert(note)?;
+            continue;
+        }
+        if !allow_writes {
+            return Err(NEEDS_IDENTITY.to_string());
+        }
+        // Keep both the buffered text and the number of possible writes bounded.
+        let bytes = note
+            .body
+            .len()
+            .max(usize::try_from(note.size).unwrap_or(usize::MAX));
+        if pending.len() >= 256 || bytes > remaining_bytes {
+            tx.rollback().map_err(|e| e.to_string())?;
+            return Ok(None);
+        }
+        remaining_bytes -= bytes;
+        pending.push(note);
+    }
+    if !pending.is_empty() {
+        let Some(lock) = crate::paths::try_lock_text_write(vault)? else {
+            tx.rollback().map_err(|e| e.to_string())?;
+            return Ok(None);
+        };
+        assign_identities_locked(vault, &mut pending, lock)?;
+        for note in pending {
+            insert(note)?;
+        }
+    }
+    drop(seen);
+    warnings.extend(identity_warnings);
+    if inserted > 0 {
+        resolve_links(&tx)?;
+    }
+    mark_identity_version(&tx)?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(Some(SyncReport {
+        inserted,
+        updated: 0,
+        deleted: 0,
+        warnings,
+        path_to_id,
+    }))
+}
+
+fn mark_identity_version(tx: &rusqlite::Transaction<'_>) -> Result<(), String> {
+    tx.execute("INSERT INTO index_metadata (key, value) VALUES ('identity_version', '4') ON CONFLICT(key) DO UPDATE SET value = excluded.value", [])
+        .map(|_| ()).map_err(|error| error.to_string())
+}
+
 fn sync_vault_inner(
     conn: &Connection,
     vault: &Path,
@@ -484,7 +614,11 @@ fn sync_vault_inner(
     if !vault.is_dir() {
         return Err(format!("Not a directory: {}", path_string(vault)));
     }
-    let (db_by_id, _db_by_path) = db_snapshot(conn)?;
+    if !index_has_notes(conn)? {
+        if let Some(report) = rebuild_empty_index(conn, vault, allow_writes)? {
+            return Ok(report);
+        }
+    }
     let identity_version: Option<String> = conn
         .query_row(
             "SELECT value FROM index_metadata WHERE key = 'identity_version'",
@@ -512,19 +646,50 @@ fn sync_vault_inner(
     let mut warnings = Vec::new();
     let mut unreadable = Vec::new();
     let mut notes = scan_disk(vault, &prev, &mut unreadable, &mut warnings)?;
-    notes.sort_by_key(|note| {
-        let priority = note
-            .parsed_id
-            .as_ref()
-            .and_then(|id| db_by_id.get(id).map(|path| (path != &note.rel_path) as u8))
-            .unwrap_or(1);
-        // The copy of a conflict of synchronisation never takes an identity before the file it
-        // was copied from, whatever the order of paths (`Name.0123…-conflict.md` < `Name.md`).
-        (
-            is_sync_conflict_copy(&note.rel_path) as u8,
-            priority,
-            note.rel_path.clone(),
-        )
+    // Stamp hits have unique stable IDs in SQLite. Require a one-to-one match:
+    // excluded conflict rows, deletions and normalized path collisions must still
+    // reach reconciliation. A sync copy can lose its identity when its original changes.
+    if identity_version.as_deref() == Some("4")
+        && unreadable.is_empty()
+        && notes.len() == prev.len()
+        && notes
+            .iter()
+            .all(|note| note.unchanged && !is_sync_conflict_copy(&note.rel_path))
+        && notes
+            .windows(2)
+            .all(|pair| pair[0].rel_path != pair[1].rel_path)
+        && conn
+            .query_row("SELECT COUNT(*) FROM notes", [], |row| {
+                row.get::<_, usize>(0)
+            })
+            .map_err(|error| error.to_string())?
+            == notes.len()
+    {
+        let path_to_id = notes
+            .into_iter()
+            .map(|note| {
+                (
+                    path_string(&note.path),
+                    note.parsed_id.expect("unchanged notes have cached IDs"),
+                )
+            })
+            .collect();
+        return Ok(SyncReport {
+            inserted: 0,
+            updated: 0,
+            deleted: 0,
+            warnings,
+            path_to_id,
+        });
+    }
+    drop(prev);
+    let (db_by_id, _) = db_snapshot(conn)?;
+    // scan_disk already sorted by relative path. A stable sort preserves that
+    // tie-breaker within each group without copying the path into the key.
+    notes.sort_by_cached_key(|note| {
+        let previous_owner =
+            note.parsed_id.as_ref().and_then(|id| db_by_id.get(id)) == Some(&note.rel_path);
+        (is_sync_conflict_copy(&note.rel_path), !previous_owner)
     });
 
     if !allow_writes && notes.iter().any(needs_identity) {
@@ -534,7 +699,6 @@ fn sync_vault_inner(
 
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
     let mut seen_ids = HashSet::new();
-    let mut seen_paths = HashSet::new();
     let mut probes = Vec::new();
     let mut inserted = 0;
     let mut updated = 0;
@@ -544,7 +708,6 @@ fn sync_vault_inner(
         let (id, duplicate) = resolve_scanned_id(vault, &note, &seen_ids, &mut warnings);
         probes.push(IdentityProbe::new(&note, &id, duplicate));
         if note.unchanged && !duplicate {
-            seen_paths.insert(note.rel_path.clone());
             seen_ids.insert(id.clone());
             path_to_id.insert(path_string(&note.path), id);
             continue;
@@ -556,7 +719,6 @@ fn sync_vault_inner(
             inserted += 1;
         }
 
-        seen_paths.insert(note.rel_path.clone());
         seen_ids.insert(id.clone());
         path_to_id.insert(path_string(&note.path), id);
     }
@@ -578,8 +740,7 @@ fn sync_vault_inner(
     if inserted > 0 || updated > 0 || deleted > 0 {
         resolve_links(&tx)?;
     }
-    tx.execute("INSERT INTO index_metadata (key, value) VALUES ('identity_version', '4') ON CONFLICT(key) DO UPDATE SET value = excluded.value", [])
-        .map_err(|error| error.to_string())?;
+    mark_identity_version(&tx)?;
     // Before the commit: if it fails, the next pass sees the same move and finds nothing left.
     if allow_writes {
         relink_history(vault, &detect_moves(vault, &db_by_id, &probes));

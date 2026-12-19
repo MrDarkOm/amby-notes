@@ -5,7 +5,7 @@
 //! the other notes whose identity they can affect. Whatever it cannot decide on its own it hands
 //! back as `None`, and the caller runs the full synchronisation.
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
@@ -20,6 +20,44 @@ use crate::vault::scan::*;
 
 /// A change that touches more notes than this is a bulk import; the full scan is the right tool.
 const MAX_SCOPED_NOTES: usize = 2_000;
+
+// Bound work even for deleted paths or attachments that match no note at all.
+const MAX_SCOPED_PREFIXES: usize = 16_384;
+
+// Drive both index probes from the JSON array. The slash is immediately before
+// '0' in SQLite's binary collation, so A-old and A0 are outside A's subtree.
+pub(super) const SCOPED_ROWS: &str = "
+    SELECT n.path, n.id FROM json_each(?1) AS p CROSS JOIN notes AS n
+    WHERE n.path = p.value
+    UNION ALL
+    SELECT n.path, n.id FROM json_each(?1) AS p CROSS JOIN notes AS n
+    WHERE n.path >= (p.value || '/') AND n.path < (p.value || '0')";
+
+fn scoped_rows(
+    conn: &Connection,
+    prefixes: &[String],
+) -> Result<Option<BTreeMap<String, String>>, String> {
+    let mut rows = BTreeMap::new();
+    let mut statement = conn
+        .prepare_cached(SCOPED_ROWS)
+        .map_err(|e| e.to_string())?;
+    for chunk in prefixes.chunks(512) {
+        let paths = serde_json::to_string(chunk).map_err(|e| e.to_string())?;
+        let found = statement
+            .query_map([paths], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .map_err(|e| e.to_string())?;
+        for entry in found {
+            let (path, id) = entry.map_err(|e| e.to_string())?;
+            rows.insert(path, id);
+            if rows.len() > MAX_SCOPED_NOTES {
+                return Ok(None);
+            }
+        }
+    }
+    Ok(Some(rows))
+}
 
 fn is_indexed_name(vault: &Path, relative: &str) -> bool {
     let path = abs_from_rel(vault, relative);
@@ -46,14 +84,18 @@ pub fn sync_paths(
     // 1. The notes to read: every note under a changed path that exists, and the paths whose
     //    rows have to be checked against the disk.
     let mut files = BTreeSet::<String>::new();
-    let mut prefixes = BTreeSet::<String>::new();
+    let mut candidates = BTreeMap::new();
     for path in changed {
         // A path that is not under the vault (another spelling of it, say) cannot be trusted to
         // mean nothing: the full scan decides.
         let Ok(relative) = path.strip_prefix(vault) else {
             return Ok(None);
         };
-        if relative.as_os_str().is_empty() {
+        if relative.as_os_str().is_empty()
+            || relative
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
             return Ok(None);
         }
         if is_skipped(relative) {
@@ -70,7 +112,27 @@ pub fn sync_paths(
         {
             return Ok(None);
         }
-        let relative_path = normalize_rel_path(relative);
+        let relative_path = normalize_rel_path(&relative.components().collect::<PathBuf>());
+        if abs_from_rel(vault, &relative_path) != *path {
+            return Ok(None);
+        }
+        candidates.insert(relative_path, path);
+    }
+
+    // Validate every event above, including symlinks hidden by a parent event.
+    // Parents sort before their children, but siblings can intervene.
+    let mut prefixes = Vec::new();
+    for (relative_path, path) in &candidates {
+        if relative_path
+            .match_indices('/')
+            .any(|(i, _)| candidates.contains_key(&relative_path[..i]))
+        {
+            continue;
+        }
+        if prefixes.len() == MAX_SCOPED_PREFIXES {
+            return Ok(None);
+        }
+        prefixes.push(relative_path.clone());
         if path.is_dir() {
             for entry in WalkDir::new(path).into_iter().filter_entry(should_descend) {
                 let entry = entry.map_err(|error| format!("Cannot scan vault: {error}"))?;
@@ -89,33 +151,18 @@ pub fn sync_paths(
                     return Ok(None);
                 }
             }
-        } else if path.is_file() && is_indexed_name(vault, &relative_path) {
+        } else if path.is_file() && is_indexed_name(vault, relative_path) {
             files.insert(relative_path.clone());
         }
-        prefixes.insert(relative_path);
-    }
-
-    // 2. The rows under those paths: they stay, move or go depending on what the disk shows.
-    let mut rows = BTreeMap::<String, String>::new(); // path -> id
-    for prefix in &prefixes {
-        let mut statement = conn
-            .prepare_cached(
-                "SELECT path, id FROM notes WHERE path = ?1 OR (path >= ?2 AND path < ?3)",
-            )
-            .map_err(|error| error.to_string())?;
-        let found = statement
-            .query_map(
-                params![prefix, format!("{prefix}/"), format!("{prefix}0")],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-            )
-            .map_err(|error| error.to_string())?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| error.to_string())?;
-        rows.extend(found);
-        if rows.len() > MAX_SCOPED_NOTES {
+        if files.len() > MAX_SCOPED_NOTES {
             return Ok(None);
         }
     }
+
+    // 2. Bound the number of statements separately from the number of matching notes.
+    let Some(rows) = scoped_rows(conn, &prefixes)? else {
+        return Ok(None);
+    };
 
     // 3. Read the notes. A note that claims the id of a note outside the changed paths brings
     //    that note in, so the two are judged together exactly as a full scan judges them.
@@ -148,10 +195,7 @@ pub fn sync_paths(
                 warnings.push(format!(
                     "{error}; the note is left out until it can be read"
                 ));
-                if let Some((_, id)) = rows
-                    .iter()
-                    .find(|(path, _)| path.as_str() == relative.as_str())
-                {
+                if let Some(id) = rows.get(&relative) {
                     kept_ids.insert(id.clone());
                 }
                 continue;
@@ -256,9 +300,11 @@ pub fn sync_paths(
             .map_err(|error| error.to_string())?;
     }
 
-    let lookup = build_note_lookup(&tx)?;
-    for id in &upserted {
-        resolve_links_for_note_with(&tx, id, &lookup)?;
+    if !upserted.is_empty() {
+        let lookup = build_note_lookup(&tx)?;
+        for id in &upserted {
+            resolve_links_for_note_with(&tx, id, &lookup)?;
+        }
     }
     // A rename from sync or outside Amby: the history follows (CORE-03), before the commit.
     relink_history(vault, &detect_moves(vault, &db_by_id, &probes));
