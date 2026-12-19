@@ -12,6 +12,7 @@
 - **Block menu:** submenus now get the same blurred glass as the menu itself instead of plain transparency (most visible on Windows).
 - **Tabs:** an open folder tab follows its folder when the folder is renamed, and a tab whose folder is gone says so instead of showing an empty page.
 - **Large vaults:** opening a vault with more than 32,766 notes no longer fails while Amby refreshes its search index.
+- **Large vaults:** building the search index writes each link's target once instead of clearing and rewriting every link. In a generated 10,000-note vault the index refresh took 1.8 seconds instead of 2.2.
 - **Large vaults:** when many notes change at once — a sync download, a folder move or edits from another app — Amby refreshes its index without rescanning every link for each note. In a generated 10,000-note vault, applying 2,000 changed notes fell from 32 seconds to 2.4.
 - **Large vaults:** filtering the Links panel, Quick Open and `[[` link suggestions no longer goes through the whole vault on every key press. In a generated 100,000-note test the Links filter fell from about 26 seconds for ten key presses to 22 ms.
 - **Large vaults:** the file tree is built about three times faster, because Amby reads each entry's type once instead of at every comparison while sorting (50,000 notes: 0.7 → 0.2 seconds).
