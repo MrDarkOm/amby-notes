@@ -96,3 +96,52 @@ fn scan_counts_per_cycle() {
         "d: one remote folder move"
     );
 }
+
+// Д10, Д12. A remote move of ten folders must reconcile the whole vault.
+// A local edit after the first walk must also reach the other device.
+#[test]
+fn bulk_remote_move_reconciles_a_late_local_edit() {
+    for late_edit in [false, true] {
+        let w = settled_vault();
+        let moved = FOLDERS / 2;
+        for f in 0..moved {
+            w.dev(0)
+                .fs
+                .user_rename(&format!("F{f:02}"), &format!("Moved{f:02}"));
+        }
+        w.pass(0);
+        if late_edit {
+            let fs = w.dev(1).fs.clone();
+            w.dev(1).faults.after_named("Fs.list", move || {
+                fs.user_write("F19/n00.md", b"edited during apply")
+            });
+        }
+        let counts = measured(&w, 1);
+        eprintln!("bulk, late_edit={late_edit}: {counts:?}");
+        assert_eq!(
+            counts,
+            (
+                2,
+                (2 * FOLDERS * (PER_FOLDER + 1)) as u64,
+                (moved * PER_FOLDER) as u64 + if late_edit { 2 } else { 0 }
+            )
+        );
+        for f in 0..moved {
+            for n in 0..PER_FOLDER {
+                assert_eq!(
+                    w.read(1, &format!("Moved{f:02}/n{n:02}.md")),
+                    Some(format!("note {f}/{n}"))
+                );
+                assert_eq!(w.read(1, &format!("F{f:02}/n{n:02}.md")), None);
+            }
+        }
+        if late_edit {
+            w.pass(0);
+            assert_eq!(
+                w.read(0, "F19/n00.md").as_deref(),
+                Some("edited during apply")
+            );
+        }
+        w.finish(true);
+    }
+}

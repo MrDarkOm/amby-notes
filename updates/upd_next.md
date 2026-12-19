@@ -135,3 +135,4 @@
 - **Database properties:** Creating a property or changing its type or settings now reports a stable failure reason even when the wording changes.
 - **Databases:** wide databases rebuild faster by indexing stored and calculated values together.
 - **Databases:** opening a row from a view with hidden columns now loads its complete properties in the desktop app.
+- **Sync:** regression tests now check that moving many folders preserves their files and picks up edits made during sync.

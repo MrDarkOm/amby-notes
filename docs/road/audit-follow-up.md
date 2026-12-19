@@ -90,6 +90,14 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    round trips with and without footnotes before optimizing save. Reduce remaining adapter duplication
    and test public plugin contracts one boundary at a time.
 
+**Sync pass counts, 20 December (16).** Two simulated devices with 300 files in 20 folders.
+Counts are listings / entries / content reads at the receiving filesystem port.
+Idle 1 / 320 / 0, one remote edit 2 / 640 / 2, one 15-file folder move 2 / 640 / 15,
+ten simultaneous folder renames (150 files) 2 / 640 / 150. A local edit outside the moved
+folders after the first listing raised reads to 152 and reached the peer on its next pass.
+Keep the second scan after apply. It reconciles changed paths and late writes, and the move
+reads verify file contents. Reconsider only with evidence for a safe way to detect concurrent changes.
+
 ### Android maintenance and release gates
 
 The phone shell, native build, private vault, recovery and sync reached dev in `2915be31`.
