@@ -38,9 +38,13 @@ if (!basename(output).startsWith("amby-db-fixture-") || !output.startsWith(resol
   throw new Error("output must be a disposable directory under the system temporary directory")
 }
 
+// The default 20-property layout is unchanged; `--properties 60` adds a wide variant.
+const propertyCount = Number(argument("--properties", "20"))
+if (propertyCount !== 20 && propertyCount !== 60) throw new Error("--properties must be 20 or 60")
+
 const databaseId = idFor(900000)
 const viewIds = [900001, 900002, 900003, 900004].map(idFor)
-const propertyIds = Array.from({ length: 20 }, function (_, index) {
+const propertyIds = Array.from({ length: propertyCount }, function (_, index) {
   return idFor(100000 + index)
 })
 const optionIds = Array.from({ length: 8 }, function (_, index) {
@@ -121,6 +125,59 @@ const properties = [
       }
     }),
   )
+
+// Wide variant: 40 more properties of mixed types, including relations, a formula and a rollup.
+for (let extra = 0; extra < propertyCount - 20; extra += 1) {
+  const id = propertyIds[20 + extra]
+  const name = "Extra " + (extra + 1)
+  const base = { id, name, pageVisibility: "hideWhenEmpty" }
+  if (extra < 8) {
+    properties.push({ ...base, type: "number", config: { format: "number", currency: null } })
+  } else if (extra < 14) {
+    properties.push({ ...base, type: "checkbox", config: {} })
+  } else if (extra < 20) {
+    properties.push({ ...base, type: "date", config: { includeTime: false, allowRange: false } })
+  } else if (extra < 28) {
+    properties.push({ ...base, type: "text", config: { multiline: false } })
+  } else if (extra < 36) {
+    properties.push({
+      ...base,
+      type: "multiSelect",
+      config: {
+        options: optionIds.map(function (optionId, optionIndex) {
+          return { id: optionId, name: "Option " + (optionIndex + 1), color: "#3b82f6" }
+        }),
+      },
+    })
+  } else if (extra < 38) {
+    properties.push({
+      ...base,
+      type: "relation",
+      config: { targetDatabaseId: databaseId, maxItems: null, inversePropertyId: null },
+    })
+  } else if (extra === 38) {
+    properties.push({
+      ...base,
+      type: "formula",
+      config: {
+        version: 1,
+        expression: "Power * 2",
+        resultType: "number",
+        dependencies: [propertyIds[1]],
+      },
+    })
+  } else {
+    properties.push({
+      ...base,
+      type: "rollup",
+      config: {
+        relationPropertyId: propertyIds[10],
+        targetPropertyId: propertyIds[1],
+        aggregation: "sum",
+      },
+    })
+  }
+}
 
 await writeFile(
   join(databasePath, "ambd.json"),
@@ -225,8 +282,26 @@ for (let index = 0; index < size; index += 1) {
     [propertyIds[9]]: { type: "multiSelect", optionIds: selectedOptions },
     [propertyIds[10]]: { type: "relation", targetNoteIds: [idFor(index % size)] },
   }
-  for (const propertyId of propertyIds.slice(11)) {
+  for (const propertyId of propertyIds.slice(11, 20)) {
     values[propertyId] = { type: "text", value: index % 5 === 0 ? "Value " + index : "" }
+  }
+  for (let extra = 0; extra < propertyCount - 20; extra += 1) {
+    const id = propertyIds[20 + extra]
+    if (extra < 8) values[id] = { type: "number", decimal: String((index + extra) % 500) + ".5" }
+    else if (extra < 14) values[id] = { type: "checkbox", checked: (index + extra) % 2 === 0 }
+    else if (extra < 20) {
+      values[id] = {
+        type: "date",
+        start: "2026-06-" + String((extra % 28) + 1).padStart(2, "0"),
+        end: null,
+        timeZone: null,
+      }
+    } else if (extra < 28)
+      values[id] = { type: "text", value: "Extra text " + extra + " row " + index }
+    else if (extra < 36) values[id] = { type: "multiSelect", optionIds: selectedOptions }
+    else if (extra < 38)
+      values[id] = { type: "relation", targetNoteIds: [idFor((index + extra) % size)] }
+    // Formula and rollup values are computed by the projection, not stored.
   }
   const note =
     "---\namby-id: " +

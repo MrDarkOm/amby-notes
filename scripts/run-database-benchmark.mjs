@@ -17,6 +17,10 @@ const sizeIndex = globalThis.process.argv.indexOf("--size")
 const size = Number(sizeIndex >= 0 ? globalThis.process.argv[sizeIndex + 1] : "10000")
 if (!allowedSizes.has(size)) throw new Error("--size must be 10000, 50000, or 100000")
 
+const propertiesIndex = globalThis.process.argv.indexOf("--properties")
+const properties = propertiesIndex >= 0 ? globalThis.process.argv[propertiesIndex + 1] : "20"
+if (properties !== "20" && properties !== "60") throw new Error("--properties must be 20 or 60")
+
 const output = await mkdtemp(join(tmpdir(), "amby-db-fixture-benchmark-"))
 if (!basename(output).startsWith("amby-db-fixture-") || !output.startsWith(resolve(tmpdir()))) {
   throw new Error("benchmark output must stay below the system temporary directory")
@@ -25,7 +29,15 @@ if (!basename(output).startsWith("amby-db-fixture-") || !output.startsWith(resol
 try {
   const generated = spawnSync(
     globalThis.process.execPath,
-    ["scripts/generate-database-fixture.mjs", "--size", String(size), "--output", output],
+    [
+      "scripts/generate-database-fixture.mjs",
+      "--size",
+      String(size),
+      "--properties",
+      properties,
+      "--output",
+      output,
+    ],
     { encoding: "utf8" },
   )
   if (generated.status !== 0) throw new Error(generated.stderr || "fixture generation failed")

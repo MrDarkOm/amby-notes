@@ -41,4 +41,5 @@
 - **Dependency checks:** removed 15 obsolete Rust advisory exceptions. The three remaining exceptions have a review date.
 - **Native tests:** the storage check waits for a real batched watcher notification. Sync checks observe uploads and verify the peer's file contents.
 - **CI pins:** release and audit workflows take the Node version from `.nvmrc`, and the sync simulation gates build with `--locked`.
+- **Database benchmark:** `npm run db:benchmark -- --properties 60` adds a wide 60-property fixture, and the report now includes page payload size and next-page timing.
 - **Scale benchmark:** `npm run scale:benchmark` builds deterministic vaults of 1,000 to 100,000 notes under `target/scale/` and times opening, indexing, point updates, folder renames, search, tree and database queries, with peak memory and CPU per phase. Skipped frontend benchmarks cover the tree, Links panel, Quick Open, link suggestions and large notes.

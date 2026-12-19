@@ -420,6 +420,76 @@ fn database_fixture_benchmark_reports_rebuild_and_query_timings() {
     let query_start = std::time::Instant::now();
     let result = query_database(&connection, &request).unwrap();
     let query_ms = query_start.elapsed().as_secs_f64() * 1000.0;
+    // Page payload: full values versus values limited to 6 visible properties.
+    let page_bytes = serde_json::to_vec(&result).unwrap().len();
+    let visible_properties: Vec<String> = {
+        let mut keys: Vec<String> = result
+            .rows
+            .first()
+            .map(|row| {
+                serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&row.values_json)
+                    .unwrap()
+                    .keys()
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        keys.sort();
+        keys.truncate(6);
+        keys
+    };
+    let mut limited = result.clone();
+    for row in &mut limited.rows {
+        let mut values =
+            serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&row.values_json)
+                .unwrap();
+        values.retain(|key, _| visible_properties.contains(key));
+        row.values_json = serde_json::to_string(&values).unwrap();
+    }
+    let limited_page_bytes = serde_json::to_vec(&limited).unwrap().len();
+    let value_count: usize = result
+        .rows
+        .iter()
+        .map(|row| {
+            serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&row.values_json)
+                .unwrap()
+                .len()
+        })
+        .sum();
+    // Next page through the cursor.
+    let mut next_request = request.clone();
+    next_request.page.cursor = result.next_cursor.clone();
+    let next_start = std::time::Instant::now();
+    let next_result = query_database(&connection, &next_request).unwrap();
+    let next_page_ms = next_start.elapsed().as_secs_f64() * 1000.0;
+    // Approximate load_values: the same db_values read for the page's note ids, without
+    // the reciprocal-relation step (load_values is private, so this mirrors its main SQL).
+    let load_start = std::time::Instant::now();
+    let mut loaded = 0_usize;
+    {
+        let placeholders = vec!["?"; result.rows.len()].join(",");
+        let sql = format!(
+            "SELECT note_id, property_id, canonical_json FROM db_values WHERE database_id = ? AND note_id IN ({placeholders})"
+        );
+        let mut bindings = vec![rusqlite::types::Value::Text(database_id.clone())];
+        bindings.extend(
+            result
+                .rows
+                .iter()
+                .map(|row| rusqlite::types::Value::Text(row.note_id.clone())),
+        );
+        let mut statement = connection.prepare(&sql).unwrap();
+        let mut rows = statement
+            .query(rusqlite::params_from_iter(bindings))
+            .unwrap();
+        while let Some(row) = rows.next().unwrap() {
+            let canonical: String = row.get(2).unwrap();
+            let _: serde_json::Value =
+                serde_json::from_str(&canonical).unwrap_or(serde_json::Value::Null);
+            loaded += 1;
+        }
+    }
+    let load_values_ms = load_start.elapsed().as_secs_f64() * 1000.0;
     let search_start = std::time::Instant::now();
     let mut search_count = 0_u64;
     for term in ["Алекс", "Unicode", "Character 000500"] {
@@ -450,6 +520,14 @@ fn database_fixture_benchmark_reports_rebuild_and_query_timings() {
             "syncMs": sync_ms,
             "rebuildMs": rebuild_ms,
             "firstPageMs": query_ms,
+            "nextPageMs": next_page_ms,
+            "nextPageRows": next_result.rows.len(),
+            "visibleProperties": visible_properties.len(),
+            "valuesPerRow": value_count / result.rows.len().max(1),
+            "pageBytes": page_bytes,
+            "pageBytesSixProperties": limited_page_bytes,
+            "loadValuesApproxMs": load_values_ms,
+            "loadValuesRows": loaded,
             "threeSearchesMs": search_ms,
             "searchCountChecksum": search_count,
         })
