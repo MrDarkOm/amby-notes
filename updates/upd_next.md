@@ -131,4 +131,4 @@
 - **Performance checks:** The application-wide audit now prioritizes wide tables and large vaults. Local scale reports can be compared by phase, with repeat measurements suggested when elapsed time or peak memory rises by more than 10%.
 - **Database views:** The full database view now loads only the values its layout shows. The record panel still loads the complete record before editing.
 - **Database errors:** Property rename, delete and reorder failures and option edits now carry their reason. Messages and error codes are unchanged.
-- **Database rebuilds:** A full rebuild now creates value indexes once after loading rows. A 10,000-row table with 60 properties rebuilt about 18% faster.
+- **Database rebuilds:** A full rebuild now creates value indexes once after loading rows and reads records on several threads. A 10,000-row table with 60 properties rebuilt about 25% faster.

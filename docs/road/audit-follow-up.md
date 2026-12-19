@@ -47,7 +47,10 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    inserts gained under 5% and were reverted. `computePhasesMs` now splits the rest: value inserts and
    index creation take about 2.1 s each, formulas 0.6 s and rollups 0.45 s. Skipping the per-note DELETEs of
    computed rows in full rebuilds gained 3.7% and was not kept. Per-note savepoints and upserts dominate the
-   compute passes. Next: reuse discovery's parsed frontmatter if diagnostics stay identical.
+   compute passes. Record loading now runs on up to four threads, as discovery does: `loadInputs`
+   0.93 → 0.29 s, median `rebuildMs` 6.98 → 6.04 s (−13%), checksum unchanged. Keeping discovery's file
+   bytes or YAML for reuse was rejected because it would undo the streamed-indexing memory gain.
+   Next candidates: index creation (2.1 s) and per-note savepoints in the compute passes.
    The debug profile is 3–4× slower, so measure with `--profile scale`.
 4. **Started — typed database errors (14).** Property delete, reorder and rename return a `Refusal` with
    its reason (`failure.rs`). Desktop, CLI and MCP read that reason; wire formats and sentences are unchanged.

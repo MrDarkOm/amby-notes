@@ -45,53 +45,55 @@ pub(super) fn load_records(
     manifest: &DatabaseManifest,
     notes: &[DiscoveredNote],
 ) -> Result<Vec<ParsedJson<RecordShard>>, String> {
-    let mut records = Vec::new();
-    let mut seen_note_ids = HashSet::new();
+    load_records_with_parallelism(database, manifest, notes, true)
+}
 
-    for note in notes
-        .iter()
-        .filter(|n| n.owner_database_id.as_deref() == Some(&manifest.database_id))
-    {
-        let Some(note_id) = note.note_id.as_deref() else {
-            continue;
-        };
-        seen_note_ids.insert(note_id.to_string());
-        let Ok(bytes) = fs::read(&note.path) else {
-            continue;
-        };
-        let revision = raw_revision(&bytes);
-        let Ok(content) = String::from_utf8(bytes.clone()) else {
-            continue;
-        };
+#[cfg(test)]
+pub(super) fn load_records_sequential(
+    database: &DiscoveredDatabase,
+    manifest: &DatabaseManifest,
+    notes: &[DiscoveredNote],
+) -> Result<Vec<ParsedJson<RecordShard>>, String> {
+    load_records_with_parallelism(database, manifest, notes, false)
+}
 
-        let mut values = BTreeMap::new();
-        if let Ok(Some(mapping)) = frontmatter::frontmatter_yaml_mapping(&content) {
-            for property in &manifest.properties {
-                let Some(prop_id) = property.id() else {
-                    continue;
-                };
-                if let Some(yaml_val) =
-                    crate::database::format::resolve_property_yaml_value(&mapping, property)
+fn load_note_record(
+    database: &DiscoveredDatabase,
+    manifest: &DatabaseManifest,
+    note: &DiscoveredNote,
+) -> Option<ParsedJson<RecordShard>> {
+    let note_id = note.note_id.as_deref()?;
+    let bytes = fs::read(&note.path).ok()?;
+    let revision = raw_revision(&bytes);
+    let content = String::from_utf8(bytes).ok()?;
+
+    let mut values = BTreeMap::new();
+    if let Ok(Some(mapping)) = frontmatter::frontmatter_yaml_mapping(&content) {
+        for property in &manifest.properties {
+            let Some(prop_id) = property.id() else {
+                continue;
+            };
+            if let Some(yaml_val) =
+                crate::database::format::resolve_property_yaml_value(&mapping, property)
+            {
+                if let Some(prop_val) =
+                    crate::database::format::frontmatter_value_to_property_value(yaml_val, property)
                 {
-                    if let Some(prop_val) =
-                        crate::database::format::frontmatter_value_to_property_value(
-                            yaml_val, property,
-                        )
-                    {
-                        if crate::database::validation::is_valid_assignment(&prop_val, property) {
-                            values.insert(prop_id.to_string(), prop_val);
-                        }
+                    if crate::database::validation::is_valid_assignment(&prop_val, property) {
+                        values.insert(prop_id.to_string(), prop_val);
                     }
                 }
             }
         }
+    }
 
-        let mut yaml_sync_bases = BTreeMap::new();
+    let mut yaml_sync_bases = BTreeMap::new();
+    if manifest.format_version < 2 {
         let legacy_record_path = database
             .container_path
             .join(".ambd/records")
             .join(format!("{note_id}.json"));
-        if manifest.format_version < 2 && legacy_record_path.is_file() {
+        if legacy_record_path.is_file() {
             if let Ok(shard_bytes) = fs::read(&legacy_record_path) {
                 if let Ok(parsed_shard) = parse_record(&shard_bytes) {
                     if parsed_shard.value.database_id == manifest.database_id
@@ -111,37 +113,99 @@ pub(super) fn load_records(
                 }
             }
         }
-
-        // A Status without a value reads as its default; the note is not touched.
-        crate::database::format::apply_status_defaults(&mut values, &manifest.properties);
-        let record_shard = RecordShard {
-            format: "amby-database-record".to_string(),
-            format_version: 1,
-            database_id: manifest.database_id.clone(),
-            note_id: note_id.to_string(),
-            values,
-            yaml_sync_bases,
-            extra: Default::default(),
-        };
-
-        if !crate::database::validation::validate_record(&record_shard, Some(manifest))
-            .errors
-            .is_empty()
-        {
-            continue;
-        }
-
-        records.push(ParsedJson {
-            value: record_shard,
-            raw: bytes,
-            revision,
-            read_only: None,
-        });
     }
+
+    // A Status without a value reads as its default; the note is not touched.
+    crate::database::format::apply_status_defaults(&mut values, &manifest.properties);
+    let record_shard = RecordShard {
+        format: "amby-database-record".to_string(),
+        format_version: 1,
+        database_id: manifest.database_id.clone(),
+        note_id: note_id.to_string(),
+        values,
+        yaml_sync_bases,
+        extra: Default::default(),
+    };
+
+    if !crate::database::validation::validate_record(&record_shard, Some(manifest))
+        .errors
+        .is_empty()
+    {
+        return None;
+    }
+
+    Some(ParsedJson {
+        value: record_shard,
+        raw: content.into_bytes(),
+        revision,
+        read_only: None,
+    })
+}
+
+fn load_note_records_slice(
+    database: &DiscoveredDatabase,
+    manifest: &DatabaseManifest,
+    notes: &[&DiscoveredNote],
+) -> Vec<ParsedJson<RecordShard>> {
+    notes
+        .iter()
+        .filter_map(|note| load_note_record(database, manifest, note))
+        .collect()
+}
+
+fn load_records_with_parallelism(
+    database: &DiscoveredDatabase,
+    manifest: &DatabaseManifest,
+    notes: &[DiscoveredNote],
+    allow_parallel: bool,
+) -> Result<Vec<ParsedJson<RecordShard>>, String> {
+    const PARALLEL_THRESHOLD: usize = 64;
+
+    let db_notes: Vec<&DiscoveredNote> = notes
+        .iter()
+        .filter(|n| n.owner_database_id.as_deref() == Some(&manifest.database_id))
+        .collect();
+
+    let workers = if allow_parallel && db_notes.len() >= PARALLEL_THRESHOLD {
+        std::thread::available_parallelism().map_or(1, |count| count.get().min(4))
+    } else {
+        1
+    };
+
+    let mut records = if workers <= 1 {
+        load_note_records_slice(database, manifest, &db_notes)
+    } else {
+        let chunk = db_notes.len().div_ceil(workers);
+        std::thread::scope(|scope| {
+            let handles = db_notes
+                .chunks(chunk)
+                .map(|part| {
+                    std::thread::Builder::new()
+                        .spawn_scoped(scope, move || {
+                            load_note_records_slice(database, manifest, part)
+                        })
+                        .map_err(|error| format!("Cannot start record loading: {error}"))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let mut combined = Vec::with_capacity(db_notes.len());
+            for handle in handles {
+                let part_records = handle
+                    .join()
+                    .map_err(|_| "Record loading worker failed".to_owned())?;
+                combined.extend(part_records);
+            }
+            Ok::<_, String>(combined)
+        })?
+    };
 
     if manifest.format_version >= 2 {
         return Ok(records);
     }
+
+    let seen_note_ids: HashSet<&str> = db_notes
+        .iter()
+        .filter_map(|note| note.note_id.as_deref())
+        .collect();
     let directory = database.container_path.join(".ambd/records");
     if let Ok(entries) = fs::read_dir(directory) {
         let mut paths = entries

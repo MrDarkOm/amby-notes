@@ -2270,3 +2270,190 @@ fn failed_full_rebuild_rolls_back_with_secondary_indexes_present() {
     drop(conn);
     let _ = fs::remove_dir_all(vault);
 }
+
+#[test]
+fn load_records_parallel_matches_sequential_reference() {
+    let vault = temp_vault("parallel-load-records");
+    let db_dir = vault.join("Database");
+    let records_dir = db_dir.join(".ambd/records");
+    fs::create_dir_all(&records_dir).unwrap();
+
+    let db_id = "01J00000000000000000000000";
+    let count_prop_id = "01J00000000000000000000004";
+    let status_prop_id = "01J00000000000000000000005";
+    let mut def = manifest(db_id, None);
+    def["properties"] = json!([
+        {
+            "id": count_prop_id,
+            "name": "Count",
+            "type": "number",
+            "pageVisibility": "alwaysShow",
+            "yamlBinding": {"key": "count", "direction": "bidirectional"},
+            "config": {"format": "number", "currency": null}
+        },
+        {
+            "id": status_prop_id,
+            "name": "Status",
+            "type": "status",
+            "pageVisibility": "alwaysShow",
+            "yamlBinding": {"key": "status", "direction": "bidirectional"},
+            "config": {
+                "options": [
+                    {"id": "todo", "name": "Todo", "color": "gray"},
+                    {"id": "done", "name": "Done", "color": "green"}
+                ],
+                "defaultOptionId": "todo"
+            }
+        }
+    ]);
+    let manifest_bytes = serde_json::to_vec_pretty(&def).unwrap();
+    fs::write(db_dir.join("ambd.json"), &manifest_bytes).unwrap();
+    let parsed_manifest = parse_manifest(&manifest_bytes).unwrap();
+
+    let mut notes = Vec::with_capacity(200);
+    for i in 0..200 {
+        let note_id = format!("01J00000000000000000{:06}", i);
+        let rel_path = format!("Database/Note-{i:03}.md");
+        let path = vault.join(&rel_path);
+        match i {
+            5 => {
+                // Non-UTF-8 bytes should be skipped in both paths.
+                fs::write(&path, [0xff, 0xfe, 0x00, 0x80]).unwrap();
+            }
+            10 => {
+                // Note without frontmatter (still produces a record with default Status).
+                fs::write(&path, "# No frontmatter\nBody text.\n").unwrap();
+            }
+            15 => {
+                // Invalid number value should be ignored while keeping the record.
+                fs::write(
+                    &path,
+                    format!("---\namby-id: {note_id}\ncount: not-a-number\n---\n# Bad value\n"),
+                )
+                .unwrap();
+            }
+            20 => {
+                // Note with a legacy shard that carries yamlSyncBases (overrides frontmatter).
+                fs::write(
+                    &path,
+                    format!("---\namby-id: {note_id}\ncount: 20\n---\n# Legacy base\n"),
+                )
+                .unwrap();
+                fs::write(
+                    records_dir.join(format!("{note_id}.json")),
+                    serde_json::to_vec_pretty(&json!({
+                        "format": "amby-database-record",
+                        "formatVersion": 1,
+                        "databaseId": db_id,
+                        "noteId": note_id,
+                        "values": {
+                            count_prop_id: {"type": "number", "decimal": "999"}
+                        },
+                        "yamlSyncBases": {
+                            count_prop_id: {"type": "number", "decimal": "20"}
+                        }
+                    }))
+                    .unwrap(),
+                )
+                .unwrap();
+            }
+            25 => {
+                // Note with a legacy shard without yamlSyncBases (fills missing values).
+                fs::write(
+                    &path,
+                    format!("---\namby-id: {note_id}\n---\n# Legacy fill\n"),
+                )
+                .unwrap();
+                fs::write(
+                    records_dir.join(format!("{note_id}.json")),
+                    serde_json::to_vec_pretty(&json!({
+                        "format": "amby-database-record",
+                        "formatVersion": 1,
+                        "databaseId": db_id,
+                        "noteId": note_id,
+                        "values": {
+                            count_prop_id: {"type": "number", "decimal": "250"}
+                        }
+                    }))
+                    .unwrap(),
+                )
+                .unwrap();
+            }
+            _ => {
+                fs::write(
+                    &path,
+                    format!("---\namby-id: {note_id}\ncount: {i}\n---\n# Note {i}\n"),
+                )
+                .unwrap();
+            }
+        }
+        notes.push(DiscoveredNote {
+            note_id: if i == 30 { None } else { Some(note_id) },
+            relative_path: rel_path,
+            title: format!("Note {i}"),
+            path,
+            owner_database_id: Some(db_id.to_owned()),
+            owner_container_path: Some("Database".to_owned()),
+            parent_note_id: None,
+            category_path: Vec::new(),
+            depth: 0,
+        });
+    }
+
+    // Orphan legacy shard with no matching note.
+    let orphan_id = "01J00000000000000000999999";
+    fs::write(
+        records_dir.join(format!("{orphan_id}.json")),
+        serde_json::to_vec_pretty(&json!({
+            "format": "amby-database-record",
+            "formatVersion": 1,
+            "databaseId": db_id,
+            "noteId": orphan_id,
+            "values": {
+                count_prop_id: {"type": "number", "decimal": "777"}
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let database = DiscoveredDatabase {
+        database_id: db_id.to_owned(),
+        name: "Database".to_owned(),
+        icon: None,
+        container_path: db_dir.clone(),
+        manifest_path: db_dir.join("ambd.json"),
+        relative_container_path: "Database".to_owned(),
+        kind: crate::database::discovery::ContainerKind::Standalone,
+        attached_note_path: None,
+        revision: parsed_manifest.revision.clone(),
+        read_only: false,
+    };
+
+    let parallel = inputs::load_records(&database, &parsed_manifest.value, &notes).unwrap();
+    let sequential =
+        inputs::load_records_sequential(&database, &parsed_manifest.value, &notes).unwrap();
+
+    // 200 notes - 1 non-UTF-8 (5) - 1 missing note_id (30) + 1 orphan legacy shard = 199.
+    assert_eq!(parallel.len(), 199);
+    assert_eq!(parallel.len(), sequential.len());
+    for (idx, (par, seq)) in parallel.iter().zip(sequential.iter()).enumerate() {
+        assert_eq!(par.raw, seq.raw, "raw bytes differ at index {idx}");
+        assert_eq!(
+            par.revision, seq.revision,
+            "revision differs at index {idx}"
+        );
+        assert_eq!(
+            format!("{:?}", par.read_only),
+            format!("{:?}", seq.read_only),
+            "read_only differs at index {idx}"
+        );
+        assert_eq!(
+            serde_json::to_value(&par.value).unwrap(),
+            serde_json::to_value(&seq.value).unwrap(),
+            "value differs at index {idx}"
+        );
+    }
+
+    let _ = fs::remove_dir_all(vault);
+}
