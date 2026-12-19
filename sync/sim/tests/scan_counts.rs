@@ -78,16 +78,17 @@ fn scan_counts_per_cycle() {
     let d = measured(&w, 1);
     w.pass(0);
 
-    // Documented current behaviour (see the header), as (lists, entries, reads). Every cycle
-    // walks the vault twice: once in `sync.rs` step 3 and once in `push`, even when nothing
-    // changed. The reads: (b) the edited file is hashed by both scans and read once more for
-    // the upload (it is not prefetched); (c) the written file is read by `put_file` and hashed
-    // again by the push scan (its time is not in the base yet); (d) one read per moved file,
-    // `apply_move` re-checks the bytes before it renames.
-    let two_walks = 2 * entries;
-    assert_eq!(a0, (2, two_walks, 0), "a: device 0, no changes");
-    assert_eq!(a1, (2, two_walks, 0), "a: device 1, no changes");
-    assert_eq!(b, (2, two_walks, 3), "b: one local edit");
+    // Documented current behaviour (see the header), as (lists, entries, reads). A cycle whose
+    // apply step wrote nothing (idle, or only a local edit to send) walks the vault once: `push`
+    // reuses the listing of `sync.rs` step 3 (SYNC-P4). A cycle that applied a remote change
+    // walks twice, because the disk and the bases moved. The reads: (b) the edited file is hashed
+    // by the scan and read once more for the upload (it is not prefetched); (c) the written file
+    // is read by `put_file` and hashed again by the push scan (its time is not in the base yet);
+    // (d) one read per moved file, `apply_move` re-checks the bytes before it renames.
+    let (one_walk, two_walks) = (entries, 2 * entries);
+    assert_eq!(a0, (1, one_walk, 0), "a: device 0, no changes");
+    assert_eq!(a1, (1, one_walk, 0), "a: device 1, no changes");
+    assert_eq!(b, (1, one_walk, 2), "b: one local edit");
     assert_eq!(c, (2, two_walks, 2), "c: one remote edit");
     assert_eq!(
         d,

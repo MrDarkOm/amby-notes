@@ -230,8 +230,10 @@ impl Engine {
         // С2, Д7: a commit that may or may not have arrived is sent again, unchanged, first.
         let mut disk = disk;
         let mut commit_held = false;
+        let mut commit_retried = false;
         let mut quota_held: Vec<UnsyncedRecord> = Vec::new();
         if let Some(pending) = state.commit.clone() {
+            commit_retried = true;
             let probe = self.ports.remote.changes(state.cursor, Some(1))?;
             if probe.seq < state.cursor {
                 return Err(Flow::Stop(StopReason::ServerBehind {
@@ -460,6 +462,19 @@ impl Engine {
             self.ports.state.apply(&ops)?;
         }
 
+        // Audit 11.1: nothing is written by the apply step, no base moves, no hint is new and no
+        // held commit was retried: the listing of step 3 still describes the disk for the push.
+        let apply_idle = !resync
+            && !commit_retried
+            && plan.acts.is_empty()
+            && plan.link_bases.is_empty()
+            && plan.forget.is_empty()
+            && plan.cleanup.is_empty()
+            && plan.errors.is_empty()
+            && feed.bad.is_empty()
+            && feed.read_only.is_empty()
+            && flag_ops.is_empty();
+
         // Д17: apply, inside one batch.
         let mut ctx = ApplyCtx {
             scan: &disk,
@@ -495,7 +510,13 @@ impl Engine {
         let after = if commit_held {
             None
         } else {
-            self.push(&info, &plan.undelete, &mut hints, report)?
+            self.push(
+                &info,
+                &plan.undelete,
+                &mut hints,
+                report,
+                apply_idle.then_some(&disk),
+            )?
         };
         self.prune_bases()?;
 

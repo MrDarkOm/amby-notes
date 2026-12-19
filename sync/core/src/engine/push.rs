@@ -52,6 +52,7 @@ impl Engine {
         undelete: &BTreeMap<String, Undelete>,
         hints: &mut Vec<RenameHint>,
         report: &mut CycleReport,
+        reuse: Option<&Scan>,
     ) -> Res<Option<Scan>> {
         if self.ports.fs.recovery_pending()? {
             // Д59: a multi-file operation is unfinished; nothing leaves this device.
@@ -59,14 +60,33 @@ impl Engine {
             return Ok(None);
         }
         let mut state = self.ports.state.load()?;
-        let disk = scan(
-            &mut *self.ports.fs,
-            &state.items,
-            self.config.max_file_bytes,
-            (report.limits.max_file_bytes, report.limits.max_file_source),
-        )?;
-        self.absorb_late_hints(hints);
-        let classes = classify(&state.items, &disk, hints);
+        // Audit 11.1: when the apply step changed nothing, the listing of the first walk still
+        // describes the disk and is used again. A hint that arrived since then means the user
+        // moved something: the vault is listed again. The upload reads and hashes the bytes
+        // itself, so a file edited after the listing is never sent with a stale hash.
+        let known_hints = hints.len();
+        let reused = match reuse {
+            Some(first) => {
+                self.absorb_late_hints(hints);
+                (hints.len() == known_hints).then_some(first)
+            }
+            None => None,
+        };
+        let listed;
+        let disk: &Scan = match reused {
+            Some(first) => first,
+            None => {
+                listed = scan(
+                    &mut *self.ports.fs,
+                    &state.items,
+                    self.config.max_file_bytes,
+                    (report.limits.max_file_bytes, report.limits.max_file_source),
+                )?;
+                self.absorb_late_hints(hints);
+                &listed
+            }
+        };
+        let classes = classify(&state.items, disk, hints);
         self.ports
             .fs
             .rename_hints_applied(&applied_hints(&state.items, &classes, hints));
@@ -411,7 +431,12 @@ impl Engine {
             }
         }
 
-        let mut result = disk;
+        let mut result = Scan {
+            files: disk.files.clone(),
+            dirs: disk.dirs.clone(),
+            unsynced: disk.unsynced.clone(),
+            blocked: disk.blocked.clone(),
+        };
         result.unsynced.extend(skipped);
         Ok(Some(result))
     }
