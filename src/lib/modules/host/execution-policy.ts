@@ -27,7 +27,7 @@ export function canExecuteInstalledModules(): boolean {
 /**
  * Narrow allow-list of official Amby packages that may run in the renderer after passing
  * both Rust and TypeScript signature, checksum, kind, id, and exact app-version checks.
- * Must stay identical to `TRUSTED_OFFICIAL_RENDERER_MODULES` in `src-tauri/src/package_manager.rs`.
+ * Must stay identical to `TRUSTED_OFFICIAL_RENDERER_MODULES` in `src-tauri/src/package_manager/verification.rs`.
  */
 export const TRUSTED_OFFICIAL_RENDERER_MODULES: readonly string[] = Object.freeze(["amby.creative"])
 

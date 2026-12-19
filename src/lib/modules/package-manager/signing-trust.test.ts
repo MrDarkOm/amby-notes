@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { MODULE_REGISTRY } from "@/components/workspace/modules"
@@ -20,14 +20,17 @@ import { TEST_TRUST_ANCHOR, signWithTestKey } from "./test-signing"
 const REVOKED_PUBLIC_KEY_HEX = "540caa0bdc9a519b774ad2ee4fb3e2278d149ee0ecfaa0d54ba75e6ad66c9dda"
 const REVOKED_KEY_ID = "amby-official-2026"
 
-const rustSource = readFileSync(
-  resolve(__dirname, "../../../../src-tauri/src/package_manager.rs"),
-  "utf8",
-)
+// The production files of the Rust package manager module, without its tests.
+const rustDir = resolve(__dirname, "../../../../src-tauri/src/package_manager")
+const rustSource = readdirSync(rustDir)
+  .filter((file) => file.endsWith(".rs") && file !== "tests.rs")
+  .sort()
+  .map((file) => readFileSync(resolve(rustDir, file), "utf8"))
+  .join("\n")
 
 function rustConstant(name: string): string {
   const match = new RegExp(`pub const ${name}: &str =\\s*"([^"]*)"`).exec(rustSource)
-  if (!match) throw new Error(`${name} not found in package_manager.rs`)
+  if (!match) throw new Error(`${name} not found in package_manager/`)
   return match[1]!
 }
 
@@ -80,7 +83,7 @@ describe("MOD-01: official signing key trust", () => {
     const match = /pub const BUILTIN_MODULE_IDS:\s*&\[&str\]\s*=\s*&\[([\s\S]*?)\];/.exec(
       rustSource,
     )
-    expect(match, "BUILTIN_MODULE_IDS not found in package_manager.rs").not.toBeNull()
+    expect(match, "BUILTIN_MODULE_IDS not found in package_manager/").not.toBeNull()
     const rustIds = [...match![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!)
 
     const registryBuiltins = MODULE_REGISTRY.filter((m) => !m.plugin).map((m) =>
@@ -100,7 +103,7 @@ describe("MOD-01: official signing key trust", () => {
 
   it("keeps TypeScript and Rust PLUGIN_API_VERSION aligned", () => {
     const match = /pub const PLUGIN_API_VERSION:\s*u32\s*=\s*(\d+);/.exec(rustSource)
-    expect(match, "PLUGIN_API_VERSION not found in package_manager.rs").not.toBeNull()
+    expect(match, "PLUGIN_API_VERSION not found in package_manager/").not.toBeNull()
     expect(Number(match![1])).toBe(PLUGIN_API_VERSION)
     expect(PLUGIN_API_VERSION).toBe(1)
   })

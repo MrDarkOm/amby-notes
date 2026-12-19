@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
@@ -39,7 +39,7 @@ test("generated key pair is consistent and well formed", () => {
 
 test("key id matches the Rust and TypeScript trust anchors", () => {
   for (const file of [
-    "src-tauri/src/package_manager.rs",
+    "src-tauri/src/package_manager/verification.rs",
     "src/lib/modules/package-manager/validator.ts",
   ]) {
     assert.ok(readFileSync(join(ROOT, file), "utf8").includes(`"${OFFICIAL_KEY_ID}"`), file)
@@ -93,7 +93,9 @@ test("no private key is committed in the signing scripts or the validators", () 
   for (const file of [
     "scripts/rotate-module-key.mjs",
     "src/lib/modules/package-manager/validator.ts",
-    "src-tauri/src/package_manager.rs",
+    ...readdirSync(join(ROOT, "src-tauri/src/package_manager")).map(
+      (file) => `src-tauri/src/package_manager/${file}`,
+    ),
   ]) {
     const text = readFileSync(join(ROOT, file), "utf8")
     assert.ok(!/302e020100300506032b6570/.test(text), `${file} contains a private key`)

@@ -6,7 +6,7 @@
 // be printed, logged, committed or passed through chat; nothing in this file prints it.
 //
 // The public half (raw 32 bytes, 64 hex characters) is what the app trusts:
-// OFFICIAL_ED25519_PUBLIC_KEY_HEX in src-tauri/src/package_manager.rs and
+// OFFICIAL_ED25519_PUBLIC_KEY_HEX in src-tauri/src/package_manager/verification.rs and
 // src/lib/modules/package-manager/validator.ts. See docs/security-advisories.md (MOD-01).
 
 import { execFileSync, spawnSync } from "node:child_process"
@@ -15,7 +15,7 @@ import crypto from "node:crypto"
 import process from "node:process"
 
 // The single place that names the current official key id. Keep it equal to
-// OFFICIAL_ED25519_KEY_ID in package_manager.rs and validator.ts (a test checks it).
+// OFFICIAL_ED25519_KEY_ID in package_manager/verification.rs and validator.ts (a test checks it).
 export const OFFICIAL_KEY_ID = "amby-official-2026-11"
 export const KEYCHAIN_SERVICE = "amby-module-signing"
 export const SIGNING_KEY_ENV = "AMBY_MODULE_SIGNING_KEY"

@@ -4,7 +4,7 @@ import * as semver from "semver"
 
 /**
  * Supported plugin API version. Must stay identical to `PLUGIN_API_VERSION` in
- * `src-tauri/src/package_manager.rs` (guarded by `signing-trust.test.ts`).
+ * `src-tauri/src/package_manager/verification.rs` (guarded by `signing-trust.test.ts`).
  */
 export const PLUGIN_API_VERSION = 1
 
@@ -329,11 +329,11 @@ export async function validateChecksums(
  * (its private half was committed) and is revoked: it is trusted nowhere.
  * See docs/security-advisories.md (MOD-01). Keep both values in sync with
  * `OFFICIAL_ED25519_KEY_ID` / `OFFICIAL_ED25519_PUBLIC_KEY_HEX` in
- * `src-tauri/src/package_manager.rs` (a test enforces it).
+ * `src-tauri/src/package_manager/verification.rs` (a test enforces it).
  */
 export const OFFICIAL_ED25519_KEY_ID = "amby-official-2026-11"
 // Public half of `amby-official-2026-11` (private half only in the owner's macOS
-// Keychain). Must equal OFFICIAL_ED25519_PUBLIC_KEY_HEX in package_manager.rs.
+// Keychain). Must equal OFFICIAL_ED25519_PUBLIC_KEY_HEX in package_manager/verification.rs.
 export const OFFICIAL_ED25519_PUBLIC_KEY_HEX =
   "84ea52d28bb574f90353409e5046c92000de6a5ecdc95daf983ac0dad26ffcd1"
 

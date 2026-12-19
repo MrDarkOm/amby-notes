@@ -55,7 +55,7 @@ describe("installed module execution policy", () => {
     expect(isTrustedOfficialRendererModule("example.community-plugin")).toBe(false)
 
     const rustSource = readFileSync(
-      resolve(__dirname, "../../../../src-tauri/src/package_manager.rs"),
+      resolve(__dirname, "../../../../src-tauri/src/package_manager/verification.rs"),
       "utf8",
     )
     expect(rustSource).toMatch(
