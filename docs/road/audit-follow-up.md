@@ -49,8 +49,10 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    The debug profile is 3–4× slower, so measure with `--profile scale`.
 4. **Started — typed database errors (14).** Property delete, reorder and rename return a `Refusal` with
    its reason (`failure.rs`). Desktop, CLI and MCP read that reason; wire formats and sentences are unchanged.
-   Next family: option edits (`update_database_property_options`), whose vault-tool `option_error` still
-   matches sentences. Convert one family per change. Remove related import exceptions when their dependencies move.
+   Option add and update follow, with an `OptionRefusal` kind for their finer CLI/MCP codes. Next family:
+   row and value writes (value batch, set-value), which still go through `classify`. If a third family needs
+   finer tool codes, replace `Refusal.option` with one generic detail field. Convert one family per change.
+   Remove related import exceptions when their dependencies move.
 5. **Then — measured follow-ups (11, 16, 17).** Compare remote-change and bulk-move sync passes with
    the idle baseline. Keep full reconciliation when state is uncertain. Check 10k-block Markdown
    round trips with and without footnotes before optimizing save. Reduce remaining adapter duplication
