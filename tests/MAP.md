@@ -109,6 +109,10 @@ builds, alternating order with a new disposable UI profile per launch. The
 close unrelated heavy jobs, and serialize with other native builds. Measurements and raw samples
 stay under `target/startup-*`. Do not distribute those binaries.
 
+[Scale comparison checks](../scripts/compare-scale-benchmark.test.mjs) run with
+`node --test scripts/compare-scale-benchmark.test.mjs`. Native database tests also verify
+metadata-only pages and selectively loaded inverse relations through the desktop adapter.
+
 `npm run scale:benchmark -- --sizes 1000,10000` ([driver](../scripts/run-scale-benchmark.mjs),
 [phases](../crates/amby-core/src/scale_bench_tests.rs), [fixture](../crates/amby-core/src/scale_bench_fixture.rs))
 generates deterministic vaults under `target/scale/<size>/` and times open, point updates, folder
