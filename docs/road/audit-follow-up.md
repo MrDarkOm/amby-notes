@@ -31,8 +31,13 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    projections and stale cursors. Native contract tests cover the desktop adapter.
 3. **Next — full database workspace (12).** Refetch complete rows for peek and CSV before enabling
    projection there. Cover hidden grouping fields, gallery covers, automatic card fields and stale edits.
-   Profile discovery, record parsing, value inserts and rollup reads separately. Preserve malformed-file
-   errors before changing parsing. Treat index redesign as a separate schema decision.
+   Preserve malformed-file errors before changing parsing. Treat index redesign as a separate schema decision.
+   **Rebuild profile (19 December).** `npm run db:benchmark -- --size 10000 --properties 60 --profile scale`
+   now reports `rebuildPhasesMs`. Three scale runs took 7.7–9.7 s. `replaceProjection` took 65–67%:
+   about 600k `db_values` and FTS inserts, per-record revision inserts and formula and rollup passes.
+   Reading notes twice took 22–23%: `discoverVault` and `loadInputs` each parse every note.
+   Split `replaceProjection` with timers before optimizing. Reuse discovery's parsed frontmatter only if
+   diagnostics stay identical. The debug profile is 3–4× slower, so measure with `--profile scale`.
 4. **Next — typed database errors (14).** Start with one mutation family. Preserve localized notices,
    CLI/MCP behavior and compatibility with older responses. Assert that message wording can change
    without changing the error code. Remove related import exceptions when their dependencies move.

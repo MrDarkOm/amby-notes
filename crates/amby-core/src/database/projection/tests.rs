@@ -525,6 +525,7 @@ fn database_fixture_benchmark_reports_rebuild_and_query_timings() {
         search_count += matches;
     }
     let search_ms = search_start.elapsed().as_secs_f64() * 1000.0;
+    let rebuild_phases_ms = measure_rebuild_phases(&root);
     println!(
         "DB_BENCHMARK_JSON={}",
         json!({
@@ -533,6 +534,7 @@ fn database_fixture_benchmark_reports_rebuild_and_query_timings() {
             "firstPage": result.rows.len(),
             "syncMs": sync_ms,
             "rebuildMs": rebuild_ms,
+            "rebuildPhasesMs": rebuild_phases_ms,
             "firstPageMs": query_ms,
             "nextPageMs": next_page_ms,
             "nextPageRows": next_result.rows.len(),
@@ -547,6 +549,100 @@ fn database_fixture_benchmark_reports_rebuild_and_query_timings() {
             "searchCountChecksum": search_count,
         })
     );
+}
+
+/// Times the steps of `rebuild::rebuild_projection` one by one on a fresh index; keep the two in step.
+fn measure_rebuild_phases(root: &Path) -> Value {
+    let phase_dir = temp_vault("benchmark-phases");
+    let phase_conn = open_connection(&phase_dir).unwrap();
+    sync_vault(&phase_conn, root).unwrap();
+
+    let ms = |start: std::time::Instant| start.elapsed().as_secs_f64() * 1000.0;
+
+    let start = std::time::Instant::now();
+    let discovery = discover_vault(root).unwrap();
+    let discover_vault_ms = ms(start);
+
+    let start = std::time::Instant::now();
+    let manifests = read_manifests(&discovery).unwrap();
+    let read_manifests_ms = ms(start);
+
+    let start = std::time::Instant::now();
+    let frozen = frozen_database_ids(&phase_conn, &discovery).unwrap();
+    let frozen_database_ids_ms = ms(start);
+
+    let start = std::time::Instant::now();
+    let stored = stored_database_ids(&phase_conn).unwrap();
+    let kept =
+        scoped_kept_databases(&phase_conn, &discovery, &manifests, &frozen, &stored, &[]).unwrap();
+    let scoped_kept_databases_ms = ms(start);
+
+    let start = std::time::Instant::now();
+    let inputs = load_inputs(&discovery, manifests, &kept).unwrap();
+    let load_inputs_ms = ms(start);
+
+    let preserved: HashSet<String> = frozen.intersection(&stored).cloned().collect();
+    let epoch = Ulid::generate().to_string();
+    let state = if inputs.iter().any(|input| input.database.read_only) {
+        STALE_READ_ONLY
+    } else {
+        HEALTHY
+    };
+    let overall = if frozen.is_empty() {
+        state
+    } else {
+        STALE_READ_ONLY
+    };
+
+    let start = std::time::Instant::now();
+    let source_stamp = database_source_stamp(root).unwrap();
+    let source_stamp_ms = ms(start);
+
+    let previous_cache: i64 = phase_conn
+        .query_row("PRAGMA cache_size", [], |row| row.get(0))
+        .unwrap();
+    phase_conn
+        .execute_batch("PRAGMA cache_size = -131072")
+        .unwrap();
+
+    let start = std::time::Instant::now();
+    let tx = phase_conn.unchecked_transaction().unwrap();
+    replace_projection(&tx, &discovery, &inputs, state, &frozen, &preserved, &kept).unwrap();
+    set_metadata(&tx, "database_projection_epoch", &epoch).unwrap();
+    set_metadata(&tx, "database_projection_seq", "0").unwrap();
+    set_metadata(&tx, "database_projection_status", overall).unwrap();
+    set_metadata(&tx, "database_projection_source_stamp", &source_stamp).unwrap();
+    set_metadata(&tx, "database_projection_rules", PROJECTION_RULES).unwrap();
+    let replace_projection_ms = ms(start);
+
+    let start = std::time::Instant::now();
+    tx.commit().unwrap();
+    let commit_ms = ms(start);
+
+    let _ = phase_conn.execute_batch(&format!("PRAGMA cache_size = {previous_cache}"));
+    drop(phase_conn);
+    let _ = fs::remove_dir_all(phase_dir);
+
+    let sum = discover_vault_ms
+        + read_manifests_ms
+        + frozen_database_ids_ms
+        + scoped_kept_databases_ms
+        + load_inputs_ms
+        + source_stamp_ms
+        + replace_projection_ms
+        + commit_ms;
+
+    json!({
+        "discoverVault": discover_vault_ms,
+        "readManifests": read_manifests_ms,
+        "frozenDatabaseIds": frozen_database_ids_ms,
+        "scopedKeptDatabases": scoped_kept_databases_ms,
+        "loadInputs": load_inputs_ms,
+        "sourceStamp": source_stamp_ms,
+        "replaceProjection": replace_projection_ms,
+        "commit": commit_ms,
+        "sum": sum,
+    })
 }
 
 #[test]
