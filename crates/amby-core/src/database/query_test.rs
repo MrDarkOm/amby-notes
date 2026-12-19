@@ -1445,3 +1445,169 @@ fn reciprocal_relation_malformed_config_fails_while_optional_absence_stays_valid
         );
     }
 }
+
+fn counts() -> (u32, u32) {
+    (
+        COUNT_STATEMENTS.with(std::cell::Cell::get),
+        RECIPROCAL_STATEMENTS.with(std::cell::Cell::get),
+    )
+}
+
+fn page_request(conn: &Connection, search: Option<&str>) -> DatabaseQueryRequest {
+    let _ = conn;
+    let mut request = request(
+        None,
+        DatabasePageRequest {
+            limit: 1,
+            cursor: None,
+        },
+    );
+    request.search = search.map(str::to_owned);
+    request
+}
+
+fn recode_cursor(encoded: &str, edit: impl FnOnce(&mut JsonValue)) -> String {
+    let bytes = (0..encoded.len() / 2)
+        .map(|index| u8::from_str_radix(&encoded[index * 2..index * 2 + 2], 16).unwrap())
+        .collect::<Vec<_>>();
+    let mut value: JsonValue = serde_json::from_slice(&bytes).unwrap();
+    edit(&mut value);
+    serde_json::to_vec(&value)
+        .unwrap()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+#[test]
+fn next_pages_reuse_the_count_carried_by_the_cursor() {
+    for search in [None, Some("a")] {
+        let conn = connection();
+        let mut request = page_request(&conn, search);
+        let before = counts().0;
+        let first = query_database(&conn, &request).unwrap();
+        assert_eq!(first.total_count, 3);
+        if search.is_none() {
+            assert_eq!(counts().0, before + 1, "first page computes the count");
+        }
+
+        request.page.cursor = first.next_cursor.clone();
+        let second = query_database(&conn, &request).unwrap();
+        assert_eq!(second.total_count, 3);
+        assert_eq!(second.rows.len(), 1);
+        if search.is_none() {
+            assert_eq!(counts().0, before + 1, "next page must not run the COUNT");
+        }
+
+        // An older cursor without the field still pages and recomputes the count.
+        request.page.cursor = Some(recode_cursor(
+            first.next_cursor.as_ref().unwrap(),
+            |value| {
+                value.as_object_mut().unwrap().remove("totalCount").unwrap();
+            },
+        ));
+        let legacy = query_database(&conn, &request).unwrap();
+        assert_eq!(legacy.total_count, 3);
+        assert_eq!(legacy.rows[0].note_id, second.rows[0].note_id);
+        if search.is_none() {
+            assert_eq!(
+                counts().0,
+                before + 2,
+                "a cursor without a count recomputes it"
+            );
+        }
+
+        // A projection change still rejects the cursor, count or not.
+        conn.execute(
+            "UPDATE index_metadata SET value = '1' WHERE key = 'database_projection_seq'",
+            [],
+        )
+        .unwrap();
+        request.page.cursor = first.next_cursor;
+        assert_eq!(
+            query_database(&conn, &request).unwrap_err().code,
+            "staleCursor"
+        );
+    }
+}
+
+#[test]
+fn two_way_relation_properties_share_one_edge_statement_per_page() {
+    let conn = two_way_relation_connection();
+    const REVIEWS_PROP_ID: &str = "01J00000000000000000000060";
+    const TASK_REVIEW_PROP_ID: &str = "01J00000000000000000000070";
+    for (db_id, prop_id, name, config) in [
+        (
+            PROJECTS_DB_ID,
+            REVIEWS_PROP_ID,
+            "Reviews",
+            serde_json::json!({"targetDatabaseId": TASKS_DB_ID, "maxItems": null, "inversePropertyId": TASK_REVIEW_PROP_ID}),
+        ),
+        (
+            TASKS_DB_ID,
+            TASK_REVIEW_PROP_ID,
+            "Reviewed",
+            serde_json::json!({"targetDatabaseId": PROJECTS_DB_ID, "maxItems": 1, "inversePropertyId": REVIEWS_PROP_ID}),
+        ),
+    ] {
+        conn.execute(
+            "INSERT INTO db_properties (database_id, property_id, position, name, property_type, page_visibility, config_json) VALUES (?1, ?2, 1, ?3, 'relation', 'alwaysShow', ?4)",
+            params![db_id, prop_id, name, config.to_string()],
+        )
+        .unwrap();
+    }
+    // Edges of both properties interleave by position and mix in missing targets.
+    for (property_id, source, target, position, state) in [
+        (
+            TASK_PROJECT_PROP_ID,
+            TASK_1_ID,
+            PROJECT_A_ID,
+            2_i64,
+            "resolved",
+        ),
+        (TASK_REVIEW_PROP_ID, TASK_2_ID, PROJECT_A_ID, 1, "resolved"),
+        (TASK_PROJECT_PROP_ID, TASK_2_ID, PROJECT_A_ID, 0, "resolved"),
+        (TASK_REVIEW_PROP_ID, TASK_1_ID, PROJECT_A_ID, 0, "resolved"),
+        (
+            TASK_PROJECT_PROP_ID,
+            TASK_MISSING_ID,
+            PROJECT_A_ID,
+            1,
+            "missing",
+        ),
+        (TASK_REVIEW_PROP_ID, TASK_1_ID, PROJECT_B_ID, 0, "resolved"),
+        (
+            TASK_REVIEW_PROP_ID,
+            TASK_MISSING_ID,
+            PROJECT_B_ID,
+            1,
+            "missing",
+        ),
+    ] {
+        conn.execute(
+            "INSERT INTO db_relation_edges (source_database_id, source_note_id, property_id, target_note_id, position, target_state) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![TASKS_DB_ID, source, property_id, target, position, state],
+        )
+        .unwrap();
+    }
+    let before = counts().1;
+    let result = query_database(&conn, &db_request(PROJECTS_DB_ID, None)).unwrap();
+    assert_eq!(counts().1, before + 1, "one reciprocal statement per page");
+    let ids = |values: &[&str]| Some(values.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>());
+    assert_eq!(
+        row_relation_targets(&result, PROJECT_A_ID, PROJECT_TASKS_PROP_ID),
+        ids(&[TASK_2_ID, TASK_1_ID])
+    );
+    assert_eq!(
+        row_relation_targets(&result, PROJECT_A_ID, REVIEWS_PROP_ID),
+        ids(&[TASK_1_ID, TASK_2_ID])
+    );
+    assert_eq!(
+        row_relation_targets(&result, PROJECT_B_ID, PROJECT_TASKS_PROP_ID),
+        None
+    );
+    assert_eq!(
+        row_relation_targets(&result, PROJECT_B_ID, REVIEWS_PROP_ID),
+        ids(&[TASK_1_ID])
+    );
+}

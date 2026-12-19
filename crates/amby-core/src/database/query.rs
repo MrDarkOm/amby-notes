@@ -23,6 +23,8 @@ use crate::database::projection::decimal_sort_key;
 use crate::database::validation::canonical_decimal;
 
 const MAX_PAGE_SIZE: u32 = 200;
+/// Inverse relation properties per reciprocal edge statement.
+const RECIPROCAL_PROPERTY_CHUNK: usize = 500;
 const MAX_FILTER_DEPTH: usize = 32;
 const MAX_FILTER_CONDITIONS: usize = 256;
 const MAX_OPERAND_BYTES: usize = 64 * 1024;
@@ -106,6 +108,18 @@ struct Cursor {
     query_hash: String,
     last_sort_keys: Vec<SortKey>,
     last_note_id: String,
+    /// Row count of the whole filtered result, taken when the first page ran.
+    /// Epoch, seq and query hash already pin the inputs of the count, so a
+    /// valid cursor lets later pages skip the COUNT. Older cursors omit it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    total_count: Option<u64>,
+}
+
+// Test-only statement counters; the production build carries no counting.
+#[cfg(test)]
+thread_local! {
+    static COUNT_STATEMENTS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    static RECIPROCAL_STATEMENTS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 struct RawRow {
@@ -235,6 +249,7 @@ pub fn query_database(
         &request.database_id,
         &mut search_bindings,
     );
+    let known_count = cursor.as_ref().and_then(|cursor| cursor.total_count);
     let count_bindings = bindings.clone();
     let cursor_sql = cursor
         .as_ref()
@@ -271,7 +286,9 @@ pub fn query_database(
     let searching = !search_cte.is_empty();
     let sql = if searching {
         search_bindings.extend(bindings);
-        search_bindings.extend(count_bindings.iter().cloned());
+        if known_count.is_none() {
+            search_bindings.extend(count_bindings.iter().cloned());
+        }
         bindings = search_bindings;
         let page_order = sorts
             .iter()
@@ -284,12 +301,21 @@ pub fn query_database(
             })
             .collect::<Vec<_>>()
             .join(", ");
-        // The count is available even when a cursor returns no rows.
-        format!(
-            "WITH {search_cte} page AS ({page_sql}), total AS ({count_sql})
-                 SELECT page.*, total.row_count FROM total LEFT JOIN page ON 1
-                 ORDER BY {page_order}, page.note_id ASC"
-        )
+        if known_count.is_some() {
+            // The cursor carries the count; the placeholder keeps the column layout.
+            format!(
+                "WITH {search_cte} page AS ({page_sql})
+                     SELECT page.*, 0 AS row_count FROM page
+                     ORDER BY {page_order}, page.note_id ASC"
+            )
+        } else {
+            // The count is available even when a cursor returns no rows.
+            format!(
+                "WITH {search_cte} page AS ({page_sql}), total AS ({count_sql})
+                     SELECT page.*, total.row_count FROM total LEFT JOIN page ON 1
+                     ORDER BY {page_order}, page.note_id ASC"
+            )
+        }
     } else {
         page_sql
     };
@@ -347,6 +373,23 @@ pub fn query_database(
             row_revision: row.row_revision.clone(),
         })
         .collect::<Vec<_>>();
+    let total_count = if let Some(count) = known_count {
+        count
+    } else {
+        if searching {
+            search_count
+        } else {
+            #[cfg(test)]
+            COUNT_STATEMENTS.with(|count| count.set(count.get() + 1));
+            conn.prepare(&count_sql)
+                .and_then(|mut statement| {
+                    statement
+                        .query_row(params_from_iter(count_bindings), |row| row.get::<_, i64>(0))
+                })
+                .map_err(sql_failure)?
+        }
+        .max(0) as u64
+    };
     let next_cursor = has_next
         .then(|| {
             rows.last().map(|row| {
@@ -359,20 +402,11 @@ pub fn query_database(
                         .map(|raw| raw.sort_keys.clone())
                         .unwrap_or_default(),
                     last_note_id: row.note_id.clone(),
+                    total_count: Some(total_count),
                 })
             })
         })
         .flatten();
-    let total_count = if searching {
-        search_count
-    } else {
-        conn.prepare(&count_sql)
-            .and_then(|mut statement| {
-                statement.query_row(params_from_iter(count_bindings), |row| row.get::<_, i64>(0))
-            })
-            .map_err(sql_failure)?
-    }
-    .max(0) as u64;
     Ok(DatabaseQueryResult {
         database: DatabaseSummary {
             database_id: request.database_id.clone(),
@@ -1434,44 +1468,69 @@ fn load_values(
         }
     }
 
-    for (prop_id, inverse_id) in relation_props {
+    // One statement per chunk of inverse properties instead of one per property.
+    // A chunk plus the page rows stays far below SQLite's bound-parameter limit.
+    let mut properties_by_inverse = HashMap::<&str, Vec<&str>>::new();
+    let mut inverse_ids = Vec::<&str>::new();
+    for (prop_id, inverse_id) in &relation_props {
+        let owners = properties_by_inverse
+            .entry(inverse_id.as_str())
+            .or_default();
+        if owners.is_empty() {
+            inverse_ids.push(inverse_id.as_str());
+        }
+        owners.push(prop_id.as_str());
+    }
+    for chunk in inverse_ids.chunks(RECIPROCAL_PROPERTY_CHUNK) {
+        let property_placeholders = chunk.iter().map(|_| "?").collect::<Vec<_>>().join(",");
         let edge_sql = format!(
-            "SELECT target_note_id, source_note_id FROM db_relation_edges WHERE property_id = ? AND target_note_id IN ({placeholders}) AND target_state != 'missing' ORDER BY position"
+            "SELECT property_id, target_note_id, source_note_id FROM db_relation_edges WHERE property_id IN ({property_placeholders}) AND target_note_id IN ({placeholders}) AND target_state != 'missing' ORDER BY position"
         );
-        let mut edge_bindings = vec![Value::Text(inverse_id)];
+        let mut edge_bindings = chunk
+            .iter()
+            .map(|inverse_id| Value::Text((*inverse_id).to_owned()))
+            .collect::<Vec<_>>();
         edge_bindings.extend(rows.iter().map(|row| Value::Text(row.note_id.clone())));
+        #[cfg(test)]
+        RECIPROCAL_STATEMENTS.with(|count| count.set(count.get() + 1));
         let mut edge_stmt = conn.prepare(&edge_sql).map_err(sql_failure)?;
         let mut edge_rows = edge_stmt
             .query(params_from_iter(edge_bindings))
             .map_err(sql_failure)?;
         while let Some(edge_row) = edge_rows.next().map_err(sql_failure)? {
-            let target_note_id: String = edge_row.get(0).map_err(sql_failure)?;
-            let source_note_id: String = edge_row.get(1).map_err(sql_failure)?;
+            let inverse_id: String = edge_row.get(0).map_err(sql_failure)?;
+            let target_note_id: String = edge_row.get(1).map_err(sql_failure)?;
+            let source_note_id: String = edge_row.get(2).map_err(sql_failure)?;
             if target_note_id.trim().is_empty() || source_note_id.trim().is_empty() {
                 return Err(QueryFailure::new(
                     "queryFailed",
                     "reciprocal relation edge has empty note id",
                 ));
             }
-            let row_vals = values.entry(target_note_id).or_default();
-            let entry = row_vals.entry(prop_id.clone()).or_insert_with(|| {
-                serde_json::json!({
-                    "type": "relation",
-                    "targetNoteIds": []
-                })
-            });
-            let targets = entry
-                .get_mut("targetNoteIds")
-                .and_then(JsonValue::as_array_mut)
-                .ok_or_else(|| {
-                    QueryFailure::new(
-                        "queryFailed",
-                        "projected relation value is missing targetNoteIds array",
-                    )
-                })?;
-            let val = JsonValue::String(source_note_id);
-            if !targets.contains(&val) {
-                targets.push(val);
+            let Some(owners) = properties_by_inverse.get(inverse_id.as_str()) else {
+                continue;
+            };
+            for prop_id in owners {
+                let row_vals = values.entry(target_note_id.clone()).or_default();
+                let entry = row_vals.entry((*prop_id).to_owned()).or_insert_with(|| {
+                    serde_json::json!({
+                        "type": "relation",
+                        "targetNoteIds": []
+                    })
+                });
+                let targets = entry
+                    .get_mut("targetNoteIds")
+                    .and_then(JsonValue::as_array_mut)
+                    .ok_or_else(|| {
+                        QueryFailure::new(
+                            "queryFailed",
+                            "projected relation value is missing targetNoteIds array",
+                        )
+                    })?;
+                let val = JsonValue::String(source_note_id.clone());
+                if !targets.contains(&val) {
+                    targets.push(val);
+                }
             }
         }
     }
