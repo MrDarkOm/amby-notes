@@ -1,6 +1,10 @@
+import * as React from "react"
 import { History } from "lucide-react"
-import { HistoryPanel } from "../panels/history-panel"
 import type { ModuleDefinition } from "@/lib/modules/host"
+
+const lazyHistoryPanel = React.lazy(() =>
+  import("../panels/history-panel").then((module) => ({ default: module.HistoryPanel })),
+)
 
 export const HISTORY_MODULE_DEFINITION: ModuleDefinition = {
   manifest: {
@@ -28,7 +32,11 @@ export const HISTORY_MODULE_DEFINITION: ModuleDefinition = {
       labelKey: "panels.history",
       icon: History,
       kind: "view",
-      render: (props) => <HistoryPanel {...props} />,
+      render: (props) => (
+        <React.Suspense fallback={null}>
+          {React.createElement(lazyHistoryPanel, props)}
+        </React.Suspense>
+      ),
     })
   },
   deactivate: () => {

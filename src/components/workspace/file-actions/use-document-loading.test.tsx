@@ -34,13 +34,13 @@ const withLayer: TreeItem[] = [
 ]
 const withoutLayer: TreeItem[] = [canvasItem]
 
-function setup(treeItems: TreeItem[]) {
+function setup(treeItems: TreeItem[], loadSketch = vi.fn().mockResolvedValue(undefined)) {
   return renderHook(() =>
     useDocumentLoading({
       vault: "/v",
       treeItems,
       loadCanvas: vi.fn().mockResolvedValue(undefined),
-      loadSketch: vi.fn().mockResolvedValue(undefined),
+      loadSketch,
       setPendingRenameId: vi.fn(),
       backendGeneration: 1,
       windowLabel: "main",
@@ -99,4 +99,22 @@ describe("note layer of a container", () => {
     expect(doc.noteId).toBeUndefined()
     expect(noteEditingPolicy(doc.noteProperties).readOnly).toBe(true)
   })
+})
+
+it("loads the sibling Markdown layer of a standalone sketch", async () => {
+  const path = "/v/Доска/Доска.excalidraw"
+  const id = "sketch:" + path
+  const { result } = setup([withLayer[0]!, { id, path, name: "Доска", type: "sketch" }])
+  const doc = await result.current.loadDoc(id, "Доска")
+  expect(doc.noteId).toBe("real-note-id")
+  expect(doc.revision).toBe("backend-revision")
+})
+
+it("does not load an Obsidian sketch as its own note layer", async () => {
+  const path = "/v/Board.excalidraw.md"
+  const loadSketch = vi.fn().mockResolvedValue(undefined)
+  const { result } = setup([{ id: "real-note-id", path, name: "Board", type: "file" }], loadSketch)
+  await result.current.loadDoc("real-note-id", "Board")
+  expect(loadSketch).toHaveBeenCalledExactlyOnceWith(path)
+  expect(readNote).not.toHaveBeenCalled()
 })

@@ -9,6 +9,9 @@ asset path. Rendering does not write user data.
 ## Ownership
 
 - `src/lib/emoji/manifest.json`: generated Unicode 18.0 sequence-to-image map.
+- `src/lib/emoji/emoji-lookup-data.ts`: compact table generated offline from the manifest by
+  `node scripts/generate-emoji-lookup.mjs` (`--check` reports staleness). The resolver derives
+  file names from it, so the full manifest stays out of the startup bundle.
 - `src/lib/emoji/emoji-resolver.ts`: exact lookups, original leading sequences
   for callouts, local picker URLs and unsupported-sequence fallback.
 - `src/components/ui/emoji-glyph.tsx`: decorative local image with native text
@@ -17,6 +20,12 @@ asset path. Rendering does not write user data.
 - `IconValue`, tree icons, callout icons and attachment fallback use this renderer.
   Consumers of `IconValue` include tabs, page titles, folders, properties, database
   views/relations, navigation, history/archive and note cards in Canvas/Sketch.
+- Lucide icon values (`amby-icon:<name>:<encoded colour>`) are recognised synchronously
+  from the generated name list `src/components/workspace/icons/lucide-names.ts`. The
+  drawings live in one lazily loaded chunk (`icons/lucide-catalog.ts` and its generated
+  data), shared by the tree, tabs and picker. Until it resolves, a same-size empty SVG keeps
+  the layout. Regenerate both files with `node scripts/generate-lucide-icons.mjs` after a
+  lucide-react upgrade; `--check` and the drawing-parity test fail while they are stale.
 - `src/lib/emoji/picker-data.ts`: preserves Emoji Mart's existing IDs, aliases,
   categories and skin ordering. Adds newer Unicode entries and local `src` for
   every skin. Mart 5.6 hardcodes spritesheets inside the Picker, so its top-level

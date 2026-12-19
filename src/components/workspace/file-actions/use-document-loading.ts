@@ -1,4 +1,5 @@
 import { naturalDocumentLayer } from "../layer-documents"
+import { isSketchPath } from "@/lib/sketch-format"
 import * as React from "react"
 import i18n from "@/lib/i18n"
 import { discardRecoveryDraft, readRecoveryDraft } from "@/lib/recovery-drafts"
@@ -115,7 +116,8 @@ export function useDocumentLoading({
         const isSketch =
           fileHandler?.viewKind === "sketch" ||
           item?.type === "sketch" ||
-          fileId.endsWith(".excalidraw") ||
+          isSketchPath(effectivePath) ||
+          isSketchPath(fileId) ||
           fileId.startsWith("sketch:")
         const isDatabase =
           fileHandler?.viewKind === "database" ||
@@ -132,7 +134,7 @@ export function useDocumentLoading({
             const canvasPath = path.endsWith(".canvas") ? path : canvasLayerPath(path)
             await loadCanvas(canvasPath)
           } else if (isSketch) {
-            const sketchPath = path.endsWith(".excalidraw") ? path : sketchLayerPath(path)
+            const sketchPath = isSketchPath(path) ? path : sketchLayerPath(path)
             await loadSketch(sketchPath)
           }
           let noteContent = ""
@@ -145,7 +147,9 @@ export function useDocumentLoading({
           // its tree gives to that file, the revision the one `read_note` returns. A pattern over the
           // text finds ordinary `id:` properties and body lines, and a revision of our own is not one
           // the backend accepts. Until the backend has answered, the layer is read only.
-          const layerItem = vault ? findLayerItem(treeItems, mdPath) : null
+          // Skip reading as a markdown note when the file itself is an Obsidian `.excalidraw.md` sketch.
+          const layerItem =
+            vault && !path.endsWith(".excalidraw.md") ? findLayerItem(treeItems, mdPath) : null
           if (vault && layerItem) {
             try {
               const note = await readNote(vault, layerItem.id)

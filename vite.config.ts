@@ -13,6 +13,16 @@ import {
 const host = process.env.TAURI_DEV_HOST
 
 const vendorChunks: Record<string, string[]> = {
+  "vendor-ui": [
+    "@tanstack/react-virtual",
+    "class-variance-authority",
+    "clsx",
+    "cmdk",
+    "lucide-react",
+    "next-themes",
+    "tailwind-merge",
+    "w3c-keyname",
+  ],
   "vendor-tiptap": [
     "@tiptap/core",
     "@tiptap/react",
@@ -32,15 +42,6 @@ const vendorChunks: Record<string, string[]> = {
   "vendor-radix": ["@radix-ui"],
   "vendor-i18n": ["i18next", "react-i18next"],
   "vendor-state": ["zustand"],
-  "vendor-ui": [
-    "@tanstack/react-virtual",
-    "class-variance-authority",
-    "clsx",
-    "cmdk",
-    "lucide-react",
-    "next-themes",
-    "tailwind-merge",
-  ],
   "vendor-markdown": ["markdown-it", "prosemirror-markdown"],
   "vendor-tauri": ["@tauri-apps/api"],
   "vendor-d3": ["d3-force"],
@@ -130,6 +131,10 @@ export default defineConfig(({ command }) => {
   return {
     plugins: [react(), devPlugins(checkouts)],
     define: {
+      "import.meta.env.AMBY_SHELL_PLATFORM": JSON.stringify(
+        // @ts-expect-error process is a Node.js global
+        process.env.TAURI_ENV_PLATFORM ?? "",
+      ),
       "import.meta.env.VITE_AMBY_RELEASE_TAG": JSON.stringify(
         // @ts-expect-error process is a Node.js global
         process.env.AMBY_RELEASE_TAG ?? "",
@@ -171,13 +176,14 @@ export default defineConfig(({ command }) => {
           return true
         },
       },
-      rollupOptions: {
+      rolldownOptions: {
         output: {
-          manualChunks(id) {
-            for (const [chunk, packages] of Object.entries(vendorChunks)) {
-              if (packages.some((pkg) => id.includes(`/node_modules/${pkg}/`))) return chunk
-            }
-            return undefined
+          codeSplitting: {
+            groups: Object.entries(vendorChunks).map(([name, packages]) => ({
+              name,
+              priority: name === "vendor-ui" ? 10 : 0,
+              test: (id: string) => packages.some((pkg) => id.includes(`/node_modules/${pkg}/`)),
+            })),
           },
         },
       },

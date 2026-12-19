@@ -2,6 +2,7 @@ import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { X } from "lucide-react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { Button } from "@/components/ui/button"
 import { NoticeLevelIcon, NoticeShell } from "./notice-level"
@@ -10,6 +11,8 @@ import { useBellAnchor } from "./use-bell-anchor"
 import { useNoticeToastStore, type NoticeToast } from "./use-notice-toasts-store"
 import { useNoticesStackStore } from "./use-notices-stack-store"
 import { isEnterKey } from "@/lib/keyboard"
+import { mobileTransition } from "@/lib/motion-config"
+import { isMobileShell } from "@/lib/platform"
 
 /** How long a toast stays, in milliseconds (docs/notices.md, section 6). */
 export const TOAST_MS = 10_000
@@ -112,6 +115,8 @@ export function NoticeToastHost() {
   const toasts = useNoticeToastStore((state) => state.toasts)
   const stackOpen = useNoticesStackStore((state) => state.isOpen)
   const anchor = useBellAnchor(toasts.length > 0)
+  const reducedMotion = useReducedMotion()
+  const mobile = isMobileShell()
   const shown = stackOpen ? [] : toasts.slice(0, MAX_VISIBLE)
   const hidden = stackOpen ? 0 : toasts.length - shown.length
   return (
@@ -120,9 +125,24 @@ export function NoticeToastHost() {
       style={anchor}
       className="pointer-events-none fixed z-toast flex w-[min(22rem,calc(100vw-4rem))] flex-col items-stretch gap-2"
     >
-      {shown.map((toast) => (
-        <ToastCard key={toast.id} toast={toast} />
-      ))}
+      {mobile ? (
+        // The prototype's `toastIn`: a toast rises 8px while it fades in, and leaves the same way.
+        <AnimatePresence initial={false}>
+          {shown.map((toast) => (
+            <motion.div
+              key={toast.id}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              transition={mobileTransition("fast", reducedMotion)}
+            >
+              <ToastCard toast={toast} />
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      ) : (
+        shown.map((toast) => <ToastCard key={toast.id} toast={toast} />)
+      )}
       {hidden > 0 && (
         <Button
           variant="outline"

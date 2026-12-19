@@ -10,13 +10,38 @@ pub mod history;
 pub mod icons_favorites;
 pub mod import_files;
 pub mod mcp_clients;
+#[cfg(any(test, target_os = "android"))]
+pub(crate) mod mobile_import;
+pub mod mobile_vault;
 pub mod modules;
 pub mod mutations;
 pub mod note_templates;
 pub mod notes;
 pub mod project;
 pub mod properties;
+pub mod secure_storage;
 pub mod start_over;
 pub mod sync;
 pub mod undo;
 pub mod vault;
+
+#[cfg(desktop)]
+async fn pick_folder(
+    app: &tauri::AppHandle,
+) -> Result<Option<tauri_plugin_dialog::FilePath>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().pick_folder(move |path| {
+        let _ = tx.send(path);
+    });
+    rx.await.map_err(|error| error.to_string())
+}
+
+#[cfg(mobile)]
+async fn pick_folder(
+    _app: &tauri::AppHandle,
+) -> Result<Option<tauri_plugin_dialog::FilePath>, String> {
+    // A document-provider URI cannot grant the filesystem access these commands require.
+    Err("folder_picker_unavailable".into())
+}

@@ -422,4 +422,53 @@ describe("recovery drafts", () => {
       await discardRecoveryDraft("stale-discard-test")
     })
   })
+  describe("write timing", () => {
+    const edit = async (platform: string, waitMs: number) => {
+      vi.stubEnv("AMBY_SHELL_PLATFORM", platform)
+      vi.useFakeTimers()
+      const setItem = vi.spyOn(localStorage, "setItem")
+      try {
+        scheduleRecoveryDraft("timing", "first", "markdown", path)
+        await vi.advanceTimersByTimeAsync(10)
+        scheduleRecoveryDraft("timing", "second", "markdown", path)
+        await vi.advanceTimersByTimeAsync(waitMs)
+        // The queue answers reads with the newest text; only a stored value survives a crash.
+        const stored = setItem.mock.calls.map(([, value]) => String(value))
+        return stored.some((value) => value.includes('"second"')) ? "second" : "first"
+      } finally {
+        await discardRecoveryDraft("timing")
+        vi.useRealTimers()
+        vi.unstubAllEnvs()
+      }
+    }
+
+    it("on the phone, writes the edit of a note that already has a draft within 100 ms", async () => {
+      expect(await edit("android", 100)).toBe("second")
+    })
+
+    it("on the phone, a relaunch after a force-stop offers the text typed 100 ms before", async () => {
+      vi.stubEnv("AMBY_SHELL_PLATFORM", "android")
+      vi.useFakeTimers()
+      try {
+        scheduleRecoveryDraft("relaunch", "first", "markdown", path)
+        await vi.advanceTimersByTimeAsync(10)
+        scheduleRecoveryDraft("relaunch", "typed last", "markdown", path)
+        await vi.advanceTimersByTimeAsync(100)
+        // The process dies here: a new module instance has an empty queue and only the stored draft.
+        vi.resetModules()
+        const relaunched = await import("./recovery-drafts")
+        const draft = await relaunched.readRecoveryDraft("relaunch")
+        expect(draft?.content).toBe("typed last")
+        await relaunched.discardRecoveryDraft("relaunch")
+      } finally {
+        vi.useRealTimers()
+        vi.unstubAllEnvs()
+      }
+    })
+
+    it("on the desktop, keeps the 500 ms coalescing window", async () => {
+      expect(await edit("macos", 100)).toBe("first")
+      expect(await edit("macos", 500)).toBe("second")
+    })
+  })
 })

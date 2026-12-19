@@ -202,7 +202,7 @@ export function useCanvasDocument({
           (change.type === "dimensions" && change.resizing === true),
       )
       if (activeGesture) {
-        schedulePublish(500)
+        schedulePublish(1000)
       }
     },
     [applyNodesChange, recordSnapshot, schedulePublish],
@@ -316,7 +316,7 @@ export function useCanvasDocument({
           style: { width: 260, height: 160 },
           width: 260,
           height: 160,
-          zIndex: 1,
+          zIndex: 2,
         }
       }
       return {
@@ -347,6 +347,7 @@ export function useCanvasDocument({
         return next
       })
       schedulePublish(0)
+      return newNode.id
     },
     [makeNode, recordSnapshot, rf, schedulePublish, setNodes],
   )
@@ -592,6 +593,91 @@ export function useCanvasDocument({
       schedulePublish(0)
     },
     [recordSnapshot, schedulePublish, setEdges],
+  )
+
+  const updateEdgeData = React.useCallback(
+    (id: string, patch: Partial<CanvasEdgeData>) => {
+      setEdges((eds) => {
+        const next = eds.map((e) => {
+          if (e.id !== id) return e
+          const d = (e.data ?? {}) as CanvasEdgeData
+          return {
+            ...e,
+            data: { ...d, ...patch },
+          }
+        })
+        recordSnapshot(nodesRef.current, next)
+        return next
+      })
+      schedulePublish(0)
+    },
+    [recordSnapshot, schedulePublish, setEdges],
+  )
+
+  const toggleGroupCollapse = React.useCallback(
+    (groupId: string) => {
+      const currentNodes = nodesRef.current
+      const groupNode = currentNodes.find((n) => n.id === groupId && n.type === "group")
+      if (!groupNode) return
+      const data = groupNode.data as GroupNodeData & {
+        __collapsed?: boolean
+        __collapsedMembers?: string[]
+        __expandedSize?: { width: number; height: number }
+      }
+      const nextCollapsed = !data.__collapsed
+      const gRect = nodeRect(groupNode)
+
+      let memberIds: Set<string>
+      if (nextCollapsed) {
+        memberIds = new Set(
+          currentNodes
+            .filter((n) => n.id !== groupId && !n.hidden && rectContains(gRect, nodeRect(n)))
+            .map((n) => n.id),
+        )
+      } else {
+        memberIds = new Set(data.__collapsedMembers ?? [])
+      }
+
+      const expandedSize = nextCollapsed
+        ? { width: gRect.width, height: gRect.height }
+        : (data.__expandedSize ?? { width: gRect.width, height: gRect.height })
+      const labelLen = (data.label ?? "").length
+      const collapsedWidth = Math.max(140, Math.min(260, labelLen * 9 + 64))
+      const collapsedHeight = 36
+
+      const nextNodes = currentNodes.map((n) => {
+        if (n.id === groupId) {
+          const targetW = nextCollapsed ? collapsedWidth : expandedSize.width
+          const targetH = nextCollapsed ? collapsedHeight : expandedSize.height
+          return {
+            ...n,
+            width: targetW,
+            height: targetH,
+            style: { ...n.style, width: targetW, height: targetH },
+            data: {
+              ...n.data,
+              __collapsed: nextCollapsed,
+              __collapsedMembers: nextCollapsed ? [...memberIds] : [],
+              __expandedSize: nextCollapsed ? expandedSize : undefined,
+            },
+          }
+        }
+        if (memberIds.has(n.id)) {
+          return { ...n, hidden: nextCollapsed, selected: nextCollapsed ? false : n.selected }
+        }
+        return n
+      })
+
+      const hiddenIds = new Set(nextNodes.filter((n) => n.hidden).map((n) => n.id))
+      const nextEdges = edgesRef.current.map((e) => ({
+        ...e,
+        hidden: hiddenIds.has(e.source) || hiddenIds.has(e.target),
+      }))
+
+      setNodes(nextNodes)
+      setEdges(nextEdges)
+    },
+    [setEdges, setNodes],
   )
 
   const bringTo = React.useCallback(
@@ -867,6 +953,8 @@ export function useCanvasDocument({
     setEdgeColor,
     cycleArrows,
     setEdgeLabel,
+    updateEdgeData,
+    toggleGroupCollapse,
     bringTo,
     removeNode,
     removeSelected,

@@ -5,6 +5,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { OPEN_RESTORED_VAULT_EVENT } from "../backup/backup-navigation"
 import { isTauri, openVault } from "@/lib/storage"
+import { isMobileShell } from "@/lib/platform"
+import { useOverlaysStore } from "../use-overlays-store"
 import { useVaultStore } from "../use-vault-store"
 
 type VaultRecord = ReturnType<typeof useVaultStore.getState>["vaults"][number]
@@ -100,9 +102,14 @@ export function useVaultActions({
   }, [])
 
   const handleOpenVault = React.useCallback(async () => {
+    // Android open_vault resolves the private default, even when it is already open.
+    if (vault && isMobileShell()) {
+      useOverlaysStore.getState().setVaultManagerOpen(true)
+      return
+    }
     const path = await openVault()
     if (path) await loadVault(path)
-  }, [loadVault])
+  }, [loadVault, vault])
 
   return { handleDeleteVault, handleMoveVault, handleOpenVault, handleRenameVault }
 }

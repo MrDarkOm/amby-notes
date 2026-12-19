@@ -20,6 +20,8 @@ pub async fn pick_asset_file(
     use tokio::sync::oneshot;
 
     let (tx, rx) = oneshot::channel();
+    #[cfg(target_os = "android")]
+    let generation = app.state::<VaultContext>().generation()?;
     let mut builder = app.dialog().file();
     if images_only {
         builder = builder.add_filter("Image", IMAGE_EXTS);
@@ -28,6 +30,12 @@ pub async fn pick_asset_file(
         let _ = tx.send(path);
     });
     let result = rx.await.map_err(|e| e.to_string())?;
+    #[cfg(target_os = "android")]
+    if let Some(tauri_plugin_dialog::FilePath::Url(uri)) = &result {
+        return super::mobile_import::asset(app, uri.clone(), images_only, generation)
+            .await
+            .map(Some);
+    }
     // IPC-03: only a file the dialog gave out can be imported later.
     if let Some(Ok(real)) = result.clone().map(|p| p.into_path()) {
         app.state::<crate::path_grants::PathGrants>()
@@ -48,6 +56,11 @@ pub fn import_asset(
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let note = paths::guard(&context, &note_path)?;
     let vault = context.root()?;
+    #[cfg(target_os = "android")]
+    if source_path.starts_with(super::mobile_import::PREFIX) {
+        let pick = grants.mobile.take(&source_path, context.generation()?)?;
+        return super::mobile_import::publish(pick, &vault, &note, &watcher_state);
+    }
     let source = Path::new(&source_path);
     // IPC-03: the webview names the file, but only a file picked or dropped by the person is copied.
     if !grants.source_granted(source) {
@@ -216,6 +229,10 @@ pub async fn import_text_file(app: tauri::AppHandle) -> Result<Option<String>, S
     let Some(path) = rx.await.map_err(|e| e.to_string())? else {
         return Ok(None);
     };
+    #[cfg(target_os = "android")]
+    if let tauri_plugin_dialog::FilePath::Url(uri) = path {
+        return super::mobile_import::text(app, uri).await.map(Some);
+    }
     let contents = fs::read_to_string(path.to_string()).map_err(|e| e.to_string())?;
     Ok(Some(contents))
 }

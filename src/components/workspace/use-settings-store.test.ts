@@ -1,7 +1,32 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+// @vitest-environment happy-dom
+
+import { act, cleanup, renderHook } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const loadSettings = vi.fn()
 const saveSettingsPatch = vi.fn()
+const loadWorkspaces = vi.fn()
+const isTauri = vi.fn(() => false)
+const mockWindow = {
+  label: "main",
+  isMaximized: vi.fn(),
+  maximize: vi.fn(),
+  unmaximize: vi.fn(),
+  setSize: vi.fn(),
+  center: vi.fn(),
+  onResized: vi.fn(),
+  innerSize: vi.fn(),
+  scaleFactor: vi.fn(),
+}
+const getCurrentWindow = vi.fn(() => mockWindow)
+
+vi.mock("@/lib/storage", () => ({
+  isTauri: () => isTauri(),
+}))
+
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => getCurrentWindow(),
+}))
 
 vi.mock("./app-config", async (importOriginal) => {
   const original = await importOriginal<typeof import("./app-config")>()
@@ -9,11 +34,12 @@ vi.mock("./app-config", async (importOriginal) => {
     ...original,
     loadSettings: (...args: unknown[]) => loadSettings(...args),
     saveSettingsPatch: (...args: unknown[]) => saveSettingsPatch(...args),
+    loadWorkspaces: (...args: unknown[]) => loadWorkspaces(...args),
   }
 })
 
 import { DEFAULT_EXPERIMENTAL, DEFAULT_PREFS } from "./app-config"
-import { useSettingsStore } from "./use-settings-store"
+import { useSettingsStore, useWindowStatePersistence } from "./use-settings-store"
 
 const saved = {
   prefs: { ...DEFAULT_PREFS, theme: "light", rainbowTree: true },
@@ -79,5 +105,57 @@ describe("settings store writes", () => {
     loadSettings.mockRejectedValue(new Error("unreadable"))
     await expect(useSettingsStore.getState().setPrefs({ accent: "teal" })).rejects.toThrow()
     expect(saveSettingsPatch).not.toHaveBeenCalled()
+  })
+})
+
+describe("useWindowStatePersistence in a mobile shell", () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  beforeEach(() => {
+    isTauri.mockReset().mockReturnValue(true)
+    loadWorkspaces.mockReset().mockResolvedValue({ lastOpened: "/vault", recent: [] })
+    getCurrentWindow.mockReset().mockReturnValue(mockWindow)
+    mockWindow.isMaximized.mockReset().mockResolvedValue(false)
+    mockWindow.maximize.mockReset().mockResolvedValue(undefined)
+    mockWindow.unmaximize.mockReset().mockResolvedValue(undefined)
+    mockWindow.setSize.mockReset().mockResolvedValue(undefined)
+    mockWindow.center.mockReset().mockResolvedValue(undefined)
+    mockWindow.onResized.mockReset().mockResolvedValue(() => {})
+    mockWindow.innerSize.mockReset().mockResolvedValue({ width: 1200, height: 800 })
+    mockWindow.scaleFactor.mockReset().mockResolvedValue(1)
+    useSettingsStore.setState({
+      prefs: {
+        ...DEFAULT_PREFS,
+        onboarding: { ...DEFAULT_PREFS.onboarding, completed: true },
+        startup: { ...DEFAULT_PREFS.startup, reopenLastVault: true },
+      },
+      experimental: DEFAULT_EXPERIMENTAL,
+      themes: [],
+      hydrated: true,
+    })
+  })
+
+  it("reports restored immediately and calls no window API with a mobile user agent", async () => {
+    vi.stubGlobal("navigator", {
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 14; sdk_gphone64_arm64 Build/UE1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/133.0.0.0 Mobile Safari/537.36",
+    })
+
+    const { result } = renderHook(() => useWindowStatePersistence(true))
+    expect(result.current).toBe(true)
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(result.current).toBe(true)
+    expect(getCurrentWindow).not.toHaveBeenCalled()
+    expect(mockWindow.isMaximized).not.toHaveBeenCalled()
+    expect(mockWindow.setSize).not.toHaveBeenCalled()
+    expect(mockWindow.center).not.toHaveBeenCalled()
+    expect(mockWindow.onResized).not.toHaveBeenCalled()
   })
 })

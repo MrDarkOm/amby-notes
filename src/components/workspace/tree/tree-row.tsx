@@ -160,6 +160,8 @@ export const TreeNode = React.memo(
     }
 
     function handlePointerDown(e: React.PointerEvent) {
+      // The row and the empty tree both have a Radix hold timer. Only arm the row on touch.
+      if (e.pointerType === "touch" && e.currentTarget.closest("[data-mobile-panel]")) return
       if (e.button === 0 && !isEditing) {
         const star = (e.target as Element).closest('[data-tree-file-status][role="button"]')
         if (star) {
@@ -664,7 +666,16 @@ export const TreeNode = React.memo(
             className={cn(isDragTarget && "rounded bg-surface-hover ring-1 ring-inset ring-focus")}
           >
             <ContextMenu>
-              <ContextMenuTrigger asChild>
+              <ContextMenuTrigger
+                asChild
+                onPointerDown={(event) => {
+                  if (
+                    event.pointerType === "touch" &&
+                    event.currentTarget.closest("[data-mobile-panel]")
+                  )
+                    event.stopPropagation()
+                }}
+              >
                 <div
                   className={buttonCls}
                   style={
@@ -738,7 +749,16 @@ export const TreeNode = React.memo(
     return (
       <>
         <ContextMenu>
-          <ContextMenuTrigger asChild>
+          <ContextMenuTrigger
+            asChild
+            onPointerDown={(event) => {
+              if (
+                event.pointerType === "touch" &&
+                event.currentTarget.closest("[data-mobile-panel]")
+              )
+                event.stopPropagation()
+            }}
+          >
             <div
               data-drag-target={item.id}
               data-drag-target-path={canReceiveDrop ? item.path : undefined}

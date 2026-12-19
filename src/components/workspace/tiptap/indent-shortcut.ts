@@ -1,4 +1,4 @@
-import { Extension } from "@tiptap/core"
+import { Extension, type Editor } from "@tiptap/core"
 import { sinkListItem, liftListItem } from "@tiptap/pm/schema-list"
 import { Plugin, type EditorState, type Transaction } from "@tiptap/pm/state"
 import { canJoin } from "@tiptap/pm/transform"
@@ -128,6 +128,15 @@ export function outdentText(state: EditorState, dispatch?: (tr: Transaction) => 
   return true
 }
 
+/** What Tab does: sink the list or task item, otherwise type a tab. The touch toolbar shares it. */
+export function indentSelection(editor: Editor): boolean {
+  const { state, dispatch } = editor.view
+  const { listItem, taskItem } = state.schema.nodes
+  if (listItem && sinkListItem(listItem)(state, dispatch)) return true
+  if (taskItem && sinkListItem(taskItem)(state, dispatch)) return true
+  return indentText(state, dispatch)
+}
+
 /**
  * Obsidian-style Tab / Shift+Tab indentation.
  *
@@ -152,13 +161,7 @@ export const IndentShortcut = Extension.create({
 
   addKeyboardShortcuts() {
     return {
-      Tab: ({ editor }) => {
-        const { state, dispatch } = editor.view
-        const { listItem, taskItem } = state.schema.nodes
-        if (listItem && sinkListItem(listItem)(state, dispatch)) return true
-        if (taskItem && sinkListItem(taskItem)(state, dispatch)) return true
-        return indentText(state, dispatch)
-      },
+      Tab: ({ editor }) => indentSelection(editor),
       "Shift-Tab": ({ editor }) => {
         const { state, dispatch } = editor.view
         const { listItem, taskItem } = state.schema.nodes

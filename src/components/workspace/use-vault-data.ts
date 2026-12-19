@@ -1,8 +1,11 @@
+import { isSketchPath } from "@/lib/sketch-format"
 import { projectBundleFolders } from "./tree/bundle-folders"
 import { treeItemTabTarget } from "./tab-target"
 import { dispatchArchiveChanged } from "./use-archive-tree-refresh"
 import { StorageOperationError } from "@/lib/storage/operation-error"
 import * as React from "react"
+import { isMobileShell } from "@/lib/platform"
+import { captureAllViewPositions, positionsForSession } from "./editor/view-position"
 import { useVaultStore } from "./use-vault-store"
 import { deduplicateVaultRecords, reconcileVaultRecord } from "./vault-records"
 import { useDocStore } from "./use-doc-store"
@@ -122,6 +125,13 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       : new URLSearchParams(window.location.search).get("ambyFile"),
   )
   const launchFileHandledRef = React.useRef(false)
+  // A restore found none of the saved tabs (the index may still be rebuilding after a cold start).
+  // Until a tab is open again, the saved session is not overwritten with an empty one.
+  const emptyRestoreGuardRef = React.useRef(false)
+  const sessionWriteBlocked = (openDocumentTabs: number) => {
+    if (openDocumentTabs > 0) emptyRestoreGuardRef.current = false
+    return emptyRestoreGuardRef.current
+  }
   const ownsWatcher = ownsVaultWatcher(desktop, windowLabel)
   const ownsPersistence = ownsWorkspacePersistence(desktop, windowLabel) && !launchFileId
   const vault = useVaultStore((s) => s.vault)
@@ -317,18 +327,20 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
           const viewState = useViewStateStore.getState()
           const documents = tabsState.tabs.filter((tab) => tab.kind === "document")
           const active = documents.find((tab) => tab.key === tabsState.activeTabKey)
-          await saveSession({
-            schemaVersion: SESSION_SCHEMA_VERSION,
-            tabs: documents.map((tab) => ({ fileId: tab.fileId, title: tab.title })),
-            activeFileId: active?.fileId ?? documents[0]?.fileId ?? "",
-            viewModes: viewState.viewModes,
-            primaryLayers: viewState.primaryLayers,
-            contentWidths: viewState.contentWidths,
-            databaseTitleLabels: viewState.databaseTitleLabels,
-            nestedNotesPlacements: viewState.nestedNotesPlacements,
-            locked: [...viewState.lockedFileIds],
-            closedTreeIds: [...viewState.closedTreeIds],
-          })
+          if (!sessionWriteBlocked(documents.length))
+            await saveSession({
+              schemaVersion: SESSION_SCHEMA_VERSION,
+              tabs: documents.map((tab) => ({ fileId: tab.fileId, title: tab.title })),
+              activeFileId: active?.fileId ?? documents[0]?.fileId ?? "",
+              viewModes: viewState.viewModes,
+              primaryLayers: viewState.primaryLayers,
+              contentWidths: viewState.contentWidths,
+              databaseTitleLabels: viewState.databaseTitleLabels,
+              nestedNotesPlacements: viewState.nestedNotesPlacements,
+              locked: [...viewState.lockedFileIds],
+              closedTreeIds: [...viewState.closedTreeIds],
+              viewPositions: positionsForSession(viewState.viewPositions),
+            })
         }
         await flushIconsFavorites()
         sessionHydratedRef.current = false
@@ -413,6 +425,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       // Suppress session persistence while restoring state so we don't
       // immediately clobber the just-read session.json with empty state.
       sessionHydratedRef.current = false
+      emptyRestoreGuardRef.current = false
       const session = await loadSession(activePath)
       if (switchRef.current.requestId !== requestId) return
 
@@ -433,6 +446,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
         nestedNotesPlacements: remapped.nestedNotesPlacements,
         lockedFileIds: remapped.lockedFileIds,
         closedTreeIds: remapped.closedTreeIds,
+        viewPositions: remapped.viewPositions,
       })
 
       let valid = remapped.tabs
@@ -446,6 +460,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
         mappedActiveFileId = valid[0]?.fileId ?? ""
         launchFileHandledRef.current = true
       }
+      emptyRestoreGuardRef.current = restoreSession && session.tabs.length > 0 && valid.length === 0
       if (valid.length > 0) {
         const newTabs: Tab[] = valid.map((entry) => {
           const item = findTreeItem(sessionTree, entry.fileId)
@@ -573,18 +588,20 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
         const documents = tabsState.tabs.filter((tab) => tab.kind === "document")
         const active = documents.find((tab) => tab.key === tabsState.activeTabKey)
         try {
-          await saveSession({
-            schemaVersion: SESSION_SCHEMA_VERSION,
-            tabs: documents.map((tab) => ({ fileId: tab.fileId, title: tab.title })),
-            activeFileId: active?.fileId ?? documents[0]?.fileId ?? "",
-            viewModes: viewState.viewModes,
-            primaryLayers: viewState.primaryLayers,
-            contentWidths: viewState.contentWidths,
-            databaseTitleLabels: viewState.databaseTitleLabels,
-            nestedNotesPlacements: viewState.nestedNotesPlacements,
-            locked: [...viewState.lockedFileIds],
-            closedTreeIds: [...viewState.closedTreeIds],
-          })
+          if (!sessionWriteBlocked(documents.length))
+            await saveSession({
+              schemaVersion: SESSION_SCHEMA_VERSION,
+              tabs: documents.map((tab) => ({ fileId: tab.fileId, title: tab.title })),
+              activeFileId: active?.fileId ?? documents[0]?.fileId ?? "",
+              viewModes: viewState.viewModes,
+              primaryLayers: viewState.primaryLayers,
+              contentWidths: viewState.contentWidths,
+              databaseTitleLabels: viewState.databaseTitleLabels,
+              nestedNotesPlacements: viewState.nestedNotesPlacements,
+              locked: [...viewState.lockedFileIds],
+              closedTreeIds: [...viewState.closedTreeIds],
+              viewPositions: positionsForSession(viewState.viewPositions),
+            })
         } catch (error) {
           logger.warn("flush_request.failed", { errorType: errorType(error) })
           return false
@@ -702,18 +719,21 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     const entries = docTabs.map((t) => ({ fileId: t.fileId, title: t.title }))
     const active = docTabs.find((t) => t.key === activeTabKey)
     const save = () =>
-      saveSession({
-        schemaVersion: SESSION_SCHEMA_VERSION,
-        tabs: entries,
-        activeFileId: active?.fileId ?? entries[0]?.fileId ?? "",
-        viewModes,
-        primaryLayers,
-        contentWidths,
-        databaseTitleLabels,
-        nestedNotesPlacements,
-        locked: [...lockedFileIds],
-        closedTreeIds: [...useViewStateStore.getState().closedTreeIds],
-      })
+      sessionWriteBlocked(docTabs.length)
+        ? Promise.resolve()
+        : saveSession({
+            schemaVersion: SESSION_SCHEMA_VERSION,
+            tabs: entries,
+            activeFileId: active?.fileId ?? entries[0]?.fileId ?? "",
+            viewModes,
+            primaryLayers,
+            contentWidths,
+            databaseTitleLabels,
+            nestedNotesPlacements,
+            locked: [...lockedFileIds],
+            closedTreeIds: [...useViewStateStore.getState().closedTreeIds],
+            viewPositions: positionsForSession(useViewStateStore.getState().viewPositions),
+          })
     saveSessionRef.current = save
     const timer = setTimeout(save, 400)
     return () => {
@@ -735,13 +755,39 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
   React.useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     const unsubscribe = useViewStateStore.subscribe((state, previous) => {
-      if (state.closedTreeIds === previous.closedTreeIds) return
+      if (
+        state.closedTreeIds === previous.closedTreeIds &&
+        state.viewPositions === previous.viewPositions
+      )
+        return
       clearTimeout(timer)
-      timer = setTimeout(() => saveSessionRef.current?.(), 400)
+      timer = setTimeout(
+        () => saveSessionRef.current?.(),
+        state.viewPositions === previous.viewPositions ? 400 : 1000,
+      )
     })
     return () => {
       unsubscribe()
       clearTimeout(timer)
+    }
+  }, [])
+
+  // The phone OS can kill a backgrounded app without a warning. Write the place the person was
+  // at (scroll and caret of every open note) as the page is hidden, not on the next debounce.
+  React.useEffect(() => {
+    if (!isMobileShell()) return
+    const flushPositions = () => {
+      captureAllViewPositions()
+      saveSessionRef.current?.()
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushPositions()
+    }
+    document.addEventListener("visibilitychange", onVisibility)
+    window.addEventListener("pagehide", flushPositions)
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility)
+      window.removeEventListener("pagehide", flushPositions)
     }
   }, [])
 
@@ -834,9 +880,9 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
             // revision tracker can report the conflict.
             if (
               id.endsWith(".canvas") ||
-              id.endsWith(".excalidraw") ||
+              isSketchPath(id) ||
               doc.path.endsWith(".canvas") ||
-              doc.path.endsWith(".excalidraw")
+              isSketchPath(doc.path)
             )
               continue
             // A database tab holds the text of its note as well, so it is a note like any other

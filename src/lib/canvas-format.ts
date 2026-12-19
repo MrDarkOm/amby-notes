@@ -1,4 +1,4 @@
-import { MarkerType, type Edge, type EdgeMarker, type Node } from "@xyflow/react"
+import type { Edge, EdgeMarker, Node } from "@xyflow/react"
 import { OBSIDIAN_CANVAS_PRESET_COLORS } from "@/lib/themes"
 
 // ── Obsidian Canvas JSON schema (subset) ─────────────────────────────────────
@@ -19,9 +19,27 @@ interface CanvasNodeBase {
   color?: string
 }
 
+export type CanvasTextAlign = "left" | "center" | "right"
+export type CanvasVerticalAlign = "top" | "middle" | "bottom"
+export type CanvasFontWeight = "normal" | "bold"
+export type CanvasNodeShape =
+  | "rectangle"
+  | "pill"
+  | "diamond"
+  | "parallelogram"
+  | "circle"
+  | "predefined-process"
+  | "document"
+  | "database"
+
 interface CanvasTextNode extends CanvasNodeBase {
   type: "text"
   text: string
+  textAlign?: CanvasTextAlign
+  verticalAlign?: CanvasVerticalAlign
+  fontWeight?: CanvasFontWeight
+  textColor?: string
+  shape?: CanvasNodeShape
 }
 
 interface CanvasFileNode extends CanvasNodeBase {
@@ -44,6 +62,18 @@ interface CanvasGroupNode extends CanvasNodeBase {
 
 type CanvasNode = CanvasTextNode | CanvasFileNode | CanvasLinkNode | CanvasGroupNode
 
+export type CanvasEdgePathStyle = "bezier" | "straight" | "step" | "smoothstep"
+export type CanvasEdgeLineStyle = "solid" | "dotted" | "dashed" | "long-dashed"
+export type CanvasEdgeArrowStyle =
+  | "triangle"
+  | "triangle-outline"
+  | "chevron"
+  | "diamond"
+  | "diamond-outline"
+  | "circle"
+  | "circle-outline"
+  | "bar"
+
 interface CanvasEdge {
   id: string
   fromNode: string
@@ -54,6 +84,9 @@ interface CanvasEdge {
   toEnd?: CanvasEdgeEnd
   color?: string
   label?: string
+  pathStyle?: CanvasEdgePathStyle
+  lineStyle?: CanvasEdgeLineStyle
+  arrowStyle?: CanvasEdgeArrowStyle
 }
 
 export interface CanvasFile {
@@ -67,6 +100,11 @@ export interface CanvasFile {
 export interface TextNodeData {
   text: string
   color?: string
+  textAlign?: CanvasTextAlign
+  verticalAlign?: CanvasVerticalAlign
+  fontWeight?: CanvasFontWeight
+  textColor?: string
+  shape?: CanvasNodeShape
   [key: string]: unknown
 }
 
@@ -173,6 +211,110 @@ export function newCanvasId(): string {
   return `${Date.now().toString(16)}${counter.toString(16).padStart(4, "0")}${rand}`
 }
 
+// ── Obsidian Advanced Canvas styleAttributes mappers ─────────────────────────
+
+function parseObsidianTextAlign(raw: unknown): CanvasTextAlign | undefined {
+  if (raw === "left" || raw === "center" || raw === "right") return raw
+  return undefined
+}
+
+function parseObsidianPathStyle(raw: unknown): CanvasEdgePathStyle | undefined {
+  if (raw === "direct" || raw === "straight") return "straight"
+  if (raw === "square" || raw === "a-star" || raw === "smoothstep") return "smoothstep"
+  if (raw === "step") return "step"
+  if (raw === "bezier") return "bezier"
+  return undefined
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v)
+}
+
+/** Style values as read from a node's extras: styleAttributes (Obsidian) win over top-level keys. */
+function nodeStyleBaseline(extras: Record<string, unknown>): {
+  textAlign: CanvasTextAlign | undefined
+  shape: CanvasNodeShape | undefined
+} {
+  const sa = isRecord(extras.styleAttributes) ? extras.styleAttributes : undefined
+  const shape = (typeof sa?.shape === "string" ? sa.shape : extras.shape) as
+    CanvasNodeShape | undefined
+  return {
+    textAlign:
+      parseObsidianTextAlign(sa?.textAlign) ?? (extras.textAlign as CanvasTextAlign | undefined),
+    shape: shape && shape !== "rectangle" ? shape : undefined,
+  }
+}
+
+function edgeStyleBaseline(extras: Record<string, unknown>): {
+  pathStyle: CanvasEdgePathStyle | undefined
+  lineStyle: CanvasEdgeLineStyle | undefined
+  arrowStyle: CanvasEdgeArrowStyle | undefined
+} {
+  const sa = isRecord(extras.styleAttributes) ? extras.styleAttributes : undefined
+  return {
+    pathStyle:
+      parseObsidianPathStyle(sa?.pathfindingMethod) ??
+      (extras.pathStyle as CanvasEdgePathStyle | undefined),
+    lineStyle:
+      parseObsidianLineStyle(sa?.path) ?? (extras.lineStyle as CanvasEdgeLineStyle | undefined),
+    arrowStyle:
+      parseObsidianArrowStyle(sa?.arrow) ?? (extras.arrowStyle as CanvasEdgeArrowStyle | undefined),
+  }
+}
+
+/** Set or remove one styleAttributes key; only called for a style the user actually changed. */
+function setStyleAttr(sa: Record<string, unknown>, key: string, value: string | undefined): void {
+  if (value === undefined) delete sa[key]
+  else sa[key] = value
+}
+
+function toObsidianPathfinding(
+  style: CanvasEdgePathStyle | undefined,
+  prev: unknown,
+): string | undefined {
+  if (style === "straight") return "direct"
+  if (style === "smoothstep") return prev === "a-star" ? "a-star" : "square"
+  if (style === "step") return "square"
+  return undefined
+}
+
+function parseObsidianLineStyle(raw: unknown): CanvasEdgeLineStyle | undefined {
+  if (raw === "dotted") return "dotted"
+  if (raw === "short-dashed" || raw === "dashed") return "dashed"
+  if (raw === "long-dashed") return "long-dashed"
+  if (raw === "solid") return "solid"
+  return undefined
+}
+
+function toObsidianLinePath(style: CanvasEdgeLineStyle | undefined): string | undefined {
+  if (style === "dotted") return "dotted"
+  if (style === "dashed") return "short-dashed"
+  if (style === "long-dashed") return "long-dashed"
+  return undefined
+}
+
+function parseObsidianArrowStyle(raw: unknown): CanvasEdgeArrowStyle | undefined {
+  if (raw === "triangle") return "triangle"
+  if (raw === "triangle-outline" || raw === "outlined-triangle") return "triangle-outline"
+  if (raw === "thin-triangle" || raw === "halved-triangle" || raw === "chevron") return "chevron"
+  if (raw === "diamond") return "diamond"
+  if (raw === "diamond-outline" || raw === "outlined-diamond") return "diamond-outline"
+  if (raw === "circle") return "circle"
+  if (raw === "circle-outline" || raw === "outlined-circle") return "circle-outline"
+  if (raw === "blunt" || raw === "bar") return "bar"
+  return undefined
+}
+
+function toObsidianArrow(style: CanvasEdgeArrowStyle | undefined): string | undefined {
+  if (!style || style === "triangle") return undefined
+  if (style === "triangle-outline") return "outlined-triangle"
+  if (style === "chevron") return "thin-triangle"
+  if (style === "diamond-outline") return "outlined-diamond"
+  if (style === "circle-outline") return "outlined-circle"
+  if (style === "bar") return "blunt"
+  return style
+}
+
 // ── Obsidian → XyFlow ─────────────────────────────────────────────────────────
 
 export function toReactFlow(file: CanvasFile): {
@@ -196,7 +338,7 @@ export function toReactFlow(file: CanvasFile): {
           __canvasRaw: n as unknown as Record<string, unknown>,
           __canvasGeom: geom,
         } as UnknownNodeData & CanvasInternalData,
-        zIndex: 1,
+        zIndex: 2,
       }
     }
     const base = {
@@ -235,7 +377,7 @@ export function toReactFlow(file: CanvasFile): {
           __canvasExtras: extras,
           __canvasGeom: geom,
         } as FileNodeData & CanvasInternalData,
-        zIndex: 1,
+        zIndex: 2,
       }
     }
     if (n.type === "link") {
@@ -250,26 +392,82 @@ export function toReactFlow(file: CanvasFile): {
           __canvasExtras: extras,
           __canvasGeom: geom,
         } as FileNodeData & CanvasInternalData,
-        zIndex: 1,
+        zIndex: 2,
       }
     }
     // text (default)
+    const textNode = n as CanvasTextNode
+    const {
+      text: _t,
+      textAlign: rawTextAlign,
+      verticalAlign,
+      fontWeight,
+      textColor,
+      shape: rawShape,
+      ...restExtras
+    } = extras as Record<string, unknown> & Partial<CanvasTextNode>
+    // With styleAttributes present, Amby's own top-level keys stay in the extras untouched.
+    const styleAttrs = isRecord(restExtras.styleAttributes) ? restExtras.styleAttributes : undefined
+    const textExtras: Record<string, unknown> = styleAttrs
+      ? {
+          ...restExtras,
+          ...(rawTextAlign !== undefined ? { textAlign: rawTextAlign } : {}),
+          ...(rawShape !== undefined ? { shape: rawShape } : {}),
+        }
+      : restExtras
+    const resolvedTextAlign = parseObsidianTextAlign(styleAttrs?.textAlign) ?? rawTextAlign
+    const resolvedShape = (typeof styleAttrs?.shape === "string" ? styleAttrs.shape : rawShape) as
+      CanvasNodeShape | undefined
     return {
       ...base,
       type: "text",
       data: {
-        text: (n as CanvasTextNode).text ?? "",
+        text: textNode.text ?? "",
         color,
+        ...(resolvedTextAlign ? { textAlign: resolvedTextAlign } : {}),
+        ...(verticalAlign ? { verticalAlign } : {}),
+        ...(fontWeight ? { fontWeight } : {}),
+        ...(textColor ? { textColor } : {}),
+        ...(resolvedShape && resolvedShape !== "rectangle" ? { shape: resolvedShape } : {}),
         __canvasNodeType: type,
-        __canvasExtras: extras,
+        __canvasExtras: textExtras,
         __canvasGeom: geom,
       } as TextNodeData & CanvasInternalData,
-      zIndex: 1,
+      zIndex: 2,
     }
   })
 
   const edges: Edge[] = file.edges.map((e) => {
-    const { id, fromNode, fromSide, fromEnd, toNode, toSide, toEnd, color, label, ...extras } = e
+    const {
+      id,
+      fromNode,
+      fromSide,
+      fromEnd,
+      toNode,
+      toSide,
+      toEnd,
+      color,
+      label,
+      pathStyle,
+      lineStyle,
+      arrowStyle,
+      ...restExtras
+    } = e
+    const extras: Record<string, unknown> = isRecord(
+      (restExtras as Record<string, unknown>).styleAttributes,
+    )
+      ? {
+          ...restExtras,
+          ...(pathStyle !== undefined ? { pathStyle } : {}),
+          ...(lineStyle !== undefined ? { lineStyle } : {}),
+          ...(arrowStyle !== undefined ? { arrowStyle } : {}),
+        }
+      : restExtras
+    const {
+      pathStyle: resolvedPathStyle,
+      lineStyle: resolvedLineStyle,
+      arrowStyle: resolvedArrowStyle,
+    } = edgeStyleBaseline({ ...restExtras, pathStyle, lineStyle, arrowStyle })
     const resolvedToEnd = toEnd ?? "arrow"
     const resolvedFromEnd = fromEnd ?? "none"
     const css = colorToCss(color)
@@ -288,6 +486,9 @@ export function toReactFlow(file: CanvasFile): {
         label,
         toEnd: resolvedToEnd,
         fromEnd: resolvedFromEnd,
+        ...(resolvedPathStyle ? { pathStyle: resolvedPathStyle } : {}),
+        ...(resolvedLineStyle ? { lineStyle: resolvedLineStyle } : {}),
+        ...(resolvedArrowStyle ? { arrowStyle: resolvedArrowStyle } : {}),
         __canvasEdgeExtras: extras,
       },
     }
@@ -296,9 +497,11 @@ export function toReactFlow(file: CanvasFile): {
   return { nodes, edges }
 }
 
+const ARROW_CLOSED_MARKER: EdgeMarker["type"] = "arrowclosed"
+
 export function arrowMarker(end: CanvasEdgeEnd, css?: string): EdgeMarker | undefined {
   return end === "arrow"
-    ? { type: MarkerType.ArrowClosed, color: css, width: 18, height: 18 }
+    ? { type: ARROW_CLOSED_MARKER, color: css, width: 18, height: 18 }
     : undefined
 }
 
@@ -307,6 +510,9 @@ export interface CanvasEdgeData {
   label?: string
   toEnd?: CanvasEdgeEnd
   fromEnd?: CanvasEdgeEnd
+  pathStyle?: CanvasEdgePathStyle
+  lineStyle?: CanvasEdgeLineStyle
+  arrowStyle?: CanvasEdgeArrowStyle
   __canvasEdgeExtras?: Record<string, unknown>
   [key: string]: unknown
 }
@@ -345,14 +551,19 @@ function geometryOf(node: CanvasFlowNode, orig: CanvasGeometry | undefined): Can
 export function fromReactFlow(nodes: CanvasFlowNode[], edges: Edge[]): CanvasFile {
   const outNodes: CanvasNode[] = nodes.map((node) => {
     const data = node.data as Partial<TextNodeData & FileNodeData & GroupNodeData> &
-      CanvasInternalData
-    const geom = geometryOf(node, data.__canvasGeom)
+      CanvasInternalData & { __expandedSize?: { width: number; height: number } }
+    const geom = geometryOf(
+      data.__expandedSize
+        ? { ...node, width: data.__expandedSize.width, height: data.__expandedSize.height }
+        : node,
+      data.__canvasGeom,
+    )
     const common = { id: node.id, ...geom }
     if (node.type === "unknown" && data.__canvasRaw) {
       // Only the geometry may differ from what was read; everything else is the original.
       return { ...data.__canvasRaw, ...common } as unknown as CanvasNode
     }
-    const extras = data.__canvasExtras ?? {}
+    const extras = { ...data.__canvasExtras }
     const originalType = data.__canvasNodeType
     if (node.type === "group") {
       return { ...extras, ...common, type: "group", label: data.label, color: data.color }
@@ -370,7 +581,45 @@ export function fromReactFlow(nodes: CanvasFlowNode[], edges: Edge[]): CanvasFil
         color: data.color,
       }
     }
-    return { ...extras, ...common, type: "text", text: data.text ?? "", color: data.color }
+    const existingStyleAttrs = isRecord(extras.styleAttributes)
+      ? { ...extras.styleAttributes }
+      : undefined
+    if (existingStyleAttrs) {
+      // A stale top-level fallback would revive a cleared choice on reload.
+      const baseline = nodeStyleBaseline(extras)
+      if (data.textAlign !== baseline.textAlign) {
+        delete extras.textAlign
+        setStyleAttr(existingStyleAttrs, "textAlign", data.textAlign)
+      }
+      const nextShape = data.shape && data.shape !== "rectangle" ? data.shape : undefined
+      if (nextShape !== baseline.shape) {
+        delete extras.shape
+        setStyleAttr(existingStyleAttrs, "shape", nextShape)
+      }
+      return {
+        ...extras,
+        styleAttributes: existingStyleAttrs,
+        ...common,
+        type: "text",
+        text: data.text ?? "",
+        color: data.color,
+        ...(data.verticalAlign ? { verticalAlign: data.verticalAlign } : {}),
+        ...(data.fontWeight ? { fontWeight: data.fontWeight } : {}),
+        ...(data.textColor ? { textColor: data.textColor } : {}),
+      }
+    }
+    return {
+      ...extras,
+      ...common,
+      type: "text",
+      text: data.text ?? "",
+      color: data.color,
+      ...(data.textAlign ? { textAlign: data.textAlign } : {}),
+      ...(data.verticalAlign ? { verticalAlign: data.verticalAlign } : {}),
+      ...(data.fontWeight ? { fontWeight: data.fontWeight } : {}),
+      ...(data.textColor ? { textColor: data.textColor } : {}),
+      ...(data.shape && data.shape !== "rectangle" ? { shape: data.shape } : {}),
+    }
   })
 
   const outEdges: CanvasEdge[] = edges.map((e) => {
@@ -378,8 +627,45 @@ export function fromReactFlow(nodes: CanvasFlowNode[], edges: Edge[]): CanvasFil
     const toEnd = d.toEnd ?? (e.markerEnd ? "arrow" : "none")
     const fromEnd = d.fromEnd ?? (e.markerStart ? "arrow" : "none")
     const label = d.label ?? (typeof e.label === "string" ? e.label : undefined)
+    const edgeExtras = { ...(d.__canvasEdgeExtras ?? {}) }
+    const existingEdgeStyleAttrs = isRecord(edgeExtras.styleAttributes)
+      ? { ...edgeExtras.styleAttributes }
+      : undefined
+    if (existingEdgeStyleAttrs) {
+      // Write only the choices the user changed, with exact Advanced Canvas values, only here.
+      const baseline = edgeStyleBaseline(edgeExtras)
+      if (d.pathStyle !== baseline.pathStyle) {
+        delete edgeExtras.pathStyle
+        setStyleAttr(
+          existingEdgeStyleAttrs,
+          "pathfindingMethod",
+          toObsidianPathfinding(d.pathStyle, existingEdgeStyleAttrs.pathfindingMethod),
+        )
+      }
+      if (d.lineStyle !== baseline.lineStyle) {
+        delete edgeExtras.lineStyle
+        setStyleAttr(existingEdgeStyleAttrs, "path", toObsidianLinePath(d.lineStyle))
+      }
+      if (d.arrowStyle !== baseline.arrowStyle) {
+        delete edgeExtras.arrowStyle
+        setStyleAttr(existingEdgeStyleAttrs, "arrow", toObsidianArrow(d.arrowStyle))
+      }
+      return {
+        ...edgeExtras,
+        styleAttributes: existingEdgeStyleAttrs,
+        id: e.id,
+        fromNode: e.source,
+        fromSide: handleToSide(e.sourceHandle, "s"),
+        toNode: e.target,
+        toSide: handleToSide(e.targetHandle, "t"),
+        toEnd,
+        fromEnd,
+        color: d.color,
+        label: label && label.length > 0 ? label : undefined,
+      }
+    }
     return {
-      ...(d.__canvasEdgeExtras ?? {}),
+      ...edgeExtras,
       id: e.id,
       fromNode: e.source,
       fromSide: handleToSide(e.sourceHandle, "s"),
@@ -389,6 +675,9 @@ export function fromReactFlow(nodes: CanvasFlowNode[], edges: Edge[]): CanvasFil
       fromEnd,
       color: d.color,
       label: label && label.length > 0 ? label : undefined,
+      ...(d.pathStyle ? { pathStyle: d.pathStyle } : {}),
+      ...(d.lineStyle ? { lineStyle: d.lineStyle } : {}),
+      ...(d.arrowStyle ? { arrowStyle: d.arrowStyle } : {}),
     }
   })
 

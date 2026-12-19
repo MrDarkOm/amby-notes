@@ -1144,3 +1144,14 @@ it("keeps a separate default width for database pages", () => {
       .databaseContentWidth,
   ).toBe("full")
 })
+
+it("starts the phone on the last note unless the file list is chosen", () => {
+  expect(DEFAULT_PREFS.startup.mobileStartView).toBe("last-note")
+  expect(normalizeAppPreferences({}).startup.mobileStartView).toBe("last-note")
+  expect(
+    normalizeAppPreferences({ startup: { mobileStartView: "file-list" } }).startup.mobileStartView,
+  ).toBe("file-list")
+  expect(
+    normalizeAppPreferences({ startup: { mobileStartView: "dashboard" } }).startup.mobileStartView,
+  ).toBe("last-note")
+})

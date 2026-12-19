@@ -12,6 +12,16 @@
   --app-density-padding-min: 0.25rem;
   --app-density-gap-min: 0.25rem;
   --app-density-margin-min: 0.125rem;
+  /* Mobile shell geometry: touch target floor, floating island pill radius and spacing. */
+  --amby-mobile-touch-target: 44px;
+  --amby-mobile-island-radius: 999px;
+  --amby-mobile-island-gap: 8px;
+  --amby-mobile-island-inset: 12px;
+  --amby-mobile-island-inset-narrow: 6px;
+  --amby-mobile-header-height: 44px;
+  --amby-mobile-bottom-height: 48px;
+  --amby-mobile-keyboard-toolbar-height: 56px;
+  --amby-mobile-tab-strip-height: 38px;
 }
 
 html[data-density="compact"] {

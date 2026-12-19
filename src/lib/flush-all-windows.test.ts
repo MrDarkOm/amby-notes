@@ -6,6 +6,8 @@ const bus = vi.hoisted(() => ({
   handlers: new Map<string, Set<(event: { payload: unknown }) => void>>(),
   labels: ["main", "note-a"] as string[],
   own: "main",
+  mobile: false,
+  getAllCalls: 0,
 }))
 
 vi.mock("@tauri-apps/api/event", () => ({
@@ -21,8 +23,12 @@ vi.mock("@tauri-apps/api/event", () => ({
 }))
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ label: bus.own }),
-  getAllWindows: async () => bus.labels.map((label) => ({ label })),
+  getAllWindows: async () => {
+    bus.getAllCalls += 1
+    return bus.labels.map((label) => ({ label }))
+  },
 }))
+vi.mock("@/lib/platform", () => ({ isMobileShell: () => bus.mobile }))
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() }, errorType: () => "Error" }))
 
 beforeEach(() => {
@@ -30,6 +36,8 @@ beforeEach(() => {
   bus.handlers.clear()
   bus.labels = ["main", "note-a"]
   bus.own = "main"
+  bus.mobile = false
+  bus.getAllCalls = 0
 })
 
 describe("flushing the edits of every window", () => {
@@ -117,5 +125,35 @@ describe("flushing the edits of every window", () => {
       { id: "req-1", label: "main", clean: true },
       { id: "req-1", label: "note-a", clean: false },
     ])
+  })
+})
+
+describe("flushing on a mobile shell (one window, no getAllWindows permission)", () => {
+  it("flushes only the current window and never lists windows", async () => {
+    bus.mobile = true
+    const { answerFlushRequests, flushEditingWindowsToDisk, flushEditingWindows } =
+      await import("./flush-all-windows")
+    const flushToDisk = vi.fn(async () => true)
+    await answerFlushRequests("main", async () => true, { flushToDisk })
+    expect(await flushEditingWindowsToDisk()).toBe(true)
+    expect(flushToDisk).toHaveBeenCalledTimes(1)
+    expect(await flushEditingWindows()).toBe(true)
+    expect(bus.getAllCalls).toBe(0)
+  })
+
+  it("refuses when the current window cannot save to disk", async () => {
+    bus.mobile = true
+    const { answerFlushRequests, flushEditingWindowsToDisk } = await import("./flush-all-windows")
+    await answerFlushRequests("main", async () => true, { flushToDisk: async () => false })
+    expect(await flushEditingWindowsToDisk()).toBe(false)
+    expect(bus.getAllCalls).toBe(0)
+  })
+
+  it("still lists the windows on desktop", async () => {
+    const { answerFlushRequests, flushEditingWindows } = await import("./flush-all-windows")
+    await answerFlushRequests("main", async () => true)
+    await answerFlushRequests("note-a", async () => true)
+    expect(await flushEditingWindows()).toBe(true)
+    expect(bus.getAllCalls).toBe(1)
   })
 })

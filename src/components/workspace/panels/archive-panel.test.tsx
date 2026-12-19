@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import {
   listArchive,
+  listStagingRecovery,
   purgeArchive,
   readArchivePreview,
   restoreArchive,
@@ -16,6 +17,7 @@ import { ArchivePanel } from "./archive-panel"
 import type { PanelRenderProps } from "../panel-registry"
 
 vi.mock("@/lib/storage", () => ({
+  listStagingRecovery: vi.fn().mockResolvedValue([]),
   listArchive: vi.fn(),
   readArchivePreview: vi.fn(),
   restoreArchive: vi.fn(),
@@ -41,6 +43,7 @@ beforeEach(async () => {
   vi.resetAllMocks()
   await i18n.changeLanguage("ru")
   useSettingsStore.setState({ prefs: DEFAULT_PREFS })
+  vi.mocked(listStagingRecovery).mockResolvedValue([])
   vi.mocked(listArchive).mockResolvedValue([entry])
   vi.mocked(restoreArchive).mockResolvedValue({
     primaryPath: "/vault/Мир/Черновик.md",

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { Maximize2, Minimize2, Minus, X } from "lucide-react"
 
+import { isMobileShell } from "@/lib/platform"
 import { isTauri } from "@/lib/storage"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 
@@ -13,12 +14,15 @@ const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform
 
 /** Minimal draggable header shown on the empty-vault screen. */
 export function EmptyStateHeader() {
+  // A mobile shell has one full-screen window: no window controls, and the desktop window
+  // permissions (minimize, maximize, drag) are not granted there.
+  const desktopWindow = isTauri() && !isMobileShell()
   const { t } = useTranslation()
   const [isMaximized, setIsMaximized] = React.useState(false)
   const lastClickRef = React.useRef(0)
 
   React.useEffect(() => {
-    if (!isTauri()) return
+    if (!desktopWindow) return
     const win = getCurrentWindow()
     win
       .isMaximized()
@@ -35,10 +39,10 @@ export function EmptyStateHeader() {
           .catch(() => {}),
       ),
     )
-  }, [])
+  }, [desktopWindow])
 
   function handleMouseDown(e: React.MouseEvent) {
-    if (e.button !== 0 || !isTauri()) return
+    if (e.button !== 0 || !desktopWindow) return
     e.preventDefault()
     const now = Date.now()
     const since = now - lastClickRef.current
@@ -72,7 +76,7 @@ export function EmptyStateHeader() {
       <div className="h-full flex-1 cursor-default" onMouseDown={handleMouseDown} />
 
       {/* Windows: window controls */}
-      {!isMac && (
+      {!isMac && !isMobileShell() && (
         <div className="flex shrink-0 items-center">
           <IconButton
             size="icon-lg"

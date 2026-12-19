@@ -85,15 +85,24 @@ describe("no window of the system (docs/notices.md §9, §13)", () => {
   })
 
   it("does not ask the system for permission to show message windows", () => {
-    for (const name of ["default.json", "note-window.json"]) {
+    const names = readdirSync(join(root, "src-tauri", "capabilities")).filter((name) =>
+      name.endsWith(".json"),
+    )
+    expect(names).toEqual(
+      expect.arrayContaining(["default.json", "note-window.json", "main-desktop.json"]),
+    )
+    for (const name of names) {
       const capability = readFileSync(join(root, "src-tauri", "capabilities", name), "utf8")
       expect(capability).not.toContain("dialog:allow-message")
       expect(capability).not.toContain("dialog:allow-ask")
       expect(capability).not.toContain("dialog:allow-confirm")
-      // The main window owns file and folder pickers (section 9).
-      if (name === "default.json") {
+      // Only the desktop main window owns file and folder pickers (section 9).
+      if (name === "main-desktop.json") {
         expect(capability).toContain("dialog:allow-open")
         expect(capability).toContain("dialog:allow-save")
+      } else {
+        expect(capability).not.toContain("dialog:allow-open")
+        expect(capability).not.toContain("dialog:allow-save")
       }
     }
   })

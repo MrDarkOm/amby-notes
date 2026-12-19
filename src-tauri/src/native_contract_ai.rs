@@ -88,7 +88,7 @@ fn respond(mut stream: TcpStream) -> std::io::Result<()> {
     });
     let message = match results.len() {
         0 if generic.is_some() => {
-            let (name, arguments) = generic.clone().unwrap();
+            let (name, arguments) = generic.expect("guard checked for a test tool call");
             json!({"content":"", "tool_calls":[{"function":{"name":name,"arguments":arguments}}]})
         }
         1 if generic.is_some() => {

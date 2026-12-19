@@ -246,6 +246,5 @@ export {
   InfoPanel,
   AttachmentsPanel,
   PropertyEditor,
-  HistoryPanel,
   LinksPanel,
 } from "./panels"

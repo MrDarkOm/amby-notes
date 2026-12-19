@@ -179,6 +179,7 @@ export function NotePageControls({
   noteId,
   notePath,
   vaultPath,
+  dragEnabled = true,
   children,
 }: {
   editor: Editor | null
@@ -186,6 +187,8 @@ export function NotePageControls({
   noteId?: string
   notePath?: string
   vaultPath?: string
+  /** Off on touch: pages are reordered with the move buttons, never by dragging. */
+  dragEnabled?: boolean
   children: React.ReactNode
 }) {
   const { t } = useTranslation()
@@ -369,6 +372,7 @@ export function NotePageControls({
   }
   const canRename = (index: number) => editable && pages[index]?.title !== null
   const canMove = (index: number) => editable && Boolean(pages[index])
+  const canDrag = (index: number) => dragEnabled && canMove(index)
   const relativePath = toRelativeVaultPath(notePath ?? "", vaultPath)
   const linkTarget = (
     /^(?:\/|[a-z]:\/)/iu.test(relativePath) ? (relativePath.split("/").pop() ?? "") : relativePath
@@ -524,7 +528,7 @@ export function NotePageControls({
                           key={notePageIdentity(pages, index)}
                           layout={reducedMotion ? false : "position"}
                           transition={motionTransitions.reorder}
-                          data-note-page-drag-item={canMove(index) ? index : undefined}
+                          data-note-page-drag-item={canDrag(index) ? index : undefined}
                           data-note-page-lifted={lifted || undefined}
                           className="flex-none"
                         >
@@ -536,7 +540,7 @@ export function NotePageControls({
                                 value={String(index)}
                                 className={cn(PILL, TAB, "select-none")}
                                 onPointerDown={(event) => {
-                                  if (canMove(index)) drag.begin(event, index, "x")
+                                  if (canDrag(index)) drag.begin(event, index, "x")
                                 }}
                               >
                                 {index === active ? (
@@ -641,17 +645,17 @@ export function NotePageControls({
                             key={notePageIdentity(pages, index)}
                             layout={reducedMotion ? false : "position"}
                             transition={motionTransitions.reorder}
-                            data-note-page-drag-item={canMove(index) ? index : undefined}
+                            data-note-page-drag-item={canDrag(index) ? index : undefined}
                             data-note-page-lifted={lifted || undefined}
                           >
                             <DropdownMenuItem
                               onPointerDown={(event) => {
-                                if (canMove(index)) drag.begin(event, index, "y")
+                                if (canDrag(index)) drag.begin(event, index, "y")
                               }}
                               onSelect={() => select(index)}
                               className={cn(index === active && "font-medium")}
                             >
-                              {canMove(index) && (
+                              {canDrag(index) && (
                                 <GripVertical aria-hidden="true" className="size-3.5" />
                               )}
                               <span className="flex-1 truncate">{title(page, index)}</span>

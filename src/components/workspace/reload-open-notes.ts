@@ -1,3 +1,4 @@
+import { isSketchPath } from "@/lib/sketch-format"
 import { readNote } from "@/lib/storage"
 import { errorType, logger } from "@/lib/logger"
 import { hasUnsavedAutosave, waitForInFlightAutosave } from "./autosave/autosave-lifecycle"
@@ -14,7 +15,7 @@ import { useVaultStore } from "./use-vault-store"
 export async function reloadOpenNotes(vault: string): Promise<void> {
   const generation = useVaultStore.getState().generation
   for (const [id, doc] of Object.entries(useDocStore.getState().openDocs)) {
-    if (doc.path.endsWith(".canvas") || doc.path.endsWith(".excalidraw")) continue
+    if (doc.path.endsWith(".canvas") || isSketchPath(doc.path)) continue
     const key = { generation, kind: "markdown" as const, documentId: id }
     try {
       await waitForInFlightAutosave(key)

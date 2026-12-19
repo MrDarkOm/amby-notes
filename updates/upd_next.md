@@ -2,8 +2,51 @@
 
 ## What's new
 
+- **Android app icon picker** — Added 3 alternate axolotl launcher icons (Writer, Minimal, Reading) alongside the main icon, cleaned for full-bleed Android launcher masks, with `<activity-alias>` switching via `MainActivity` and an icon picker under Mobile Settings → Appearance.
+
+- **Mobile header, menu, help, vaults and settings** — Combined the bottom navigation into one compact 48px icon-only floating island (Undo · Redo · Search · + · Tabs `[N]` · Menu) with always-visible disabled Undo/Redo and Back buttons, slimmed the header islands to 44px (with a bell for notifications or a cloud when sync is configured), removed visible title/close headers from bottom sheets, added a full-screen 2-column Tab Overview grid and New Tab screen, merged the side-panel section switcher popup into its bottom pill, reworked the bottom Menu with 2-column panel tiles, a Reading mode lock switch (removing Source mode on phones), and Help / Refresh / Settings tiles, pinned Sync status to the bottom of the Notifications sheet, replaced the native vault dropdown with a custom Vaults sheet, added a mobile Help sheet linking to Android docs with an offline gesture cheat-sheet, and mirrored desktop Settings sections on phones with UI/note font-size sliders and a drag-to-reorder (`⋮⋮`) keyboard toolbar configurator.
+
+- **Mobile note title** — Tap the title to expand the folder path. The title now widens and shrinks smoothly while the text and icons keep their proportions.
+
+- **Android system bars** — Status icons follow the background of your Amby theme, including when Android uses a different light or dark mode.
+
+- **Mobile scrolling** — Amby updates the saved reading position less often during a swipe. Switching notes or sending the app to the background still captures the latest position.
+
+- **Android sync** — Fixed a first-time backup failure that could prevent sync from starting even in an empty vault. Amby now resolves Android’s app data path before looking for a backup that has yet to be created.
+
+- **Interrupted writes** — Archive now shows temporary files recovered after an interrupted save. When Amby finds one older than 24 hours, you can preview it and restore a separate copy beside the original. Deleting the recovery entry requires confirmation.
+
+- **Android secure storage** — If saved credentials stop working, you can reset them in Sync settings. After confirmation, Amby stops sync, signs out locally and clears saved sync and AI keys on this device. Vault files and recovery copies stay in place.
+
+- **Android editing** — A formatting toolbar appears above the keyboard with lists, links, photos, headings, indentation, undo and redo. Returning to a note restores the cursor and scroll position. Restoring a scrolled note keeps navigation visible.
+
+- **Android navigation** — Back closes the current menu, search or panel before leaving the note. At the root it sends Amby to the background. Search uses the full screen and an empty workspace shows the vault files.
+
+- **Mobile recovery and attachments** — Amby writes recovery drafts sooner while typing. Android imports use the file name supplied by the document provider when available. Failed imports show a notice.
+
+- **Returning to Amby on Android** — Amby checks the active vault for missed edits when you return to the app. If sync is running, it schedules a pass using the usual safety checks.
+
+- **Android imports** — Amby can read photos, attachments and JSON settings from Android document providers. A picked attachment can be imported once and only into the vault where you picked it. Failed reads leave no partial attachment in the note.
+
+- **Sync recovery checks** — Added tests for interrupted uploads, downloads and recovery of temporary files. On Android and desktop, the tests stop the sync process during a transfer and after publication. They check that restarting preserves the original in history, creates one new version and keeps unfinished files local.
+
+- **Android controls** — Pull down to dismiss a bottom sheet. The open-tabs list keeps close buttons in view on narrow phones. A cloud shows sync status. Context menus have larger touch targets and Settings fills the screen. The system workspace picker lists saved vaults and opens vault management.
+
+- **Android note screen** — The header islands, tab strip and bottom islands float directly over the note, as in the approved design: the text fills the whole screen and passes under them, with plain strips behind the status bar and the gesture bar. The islands slide away when you scroll down and return when you scroll up, even during slow swipes. Small finger movements keep them steady. Closing the keyboard brings the controls back even if the editor scrolled to keep the cursor visible.
+
+- **Android motion** — Sheets, side panels, search, tabs, islands, notifications and note switches now enter and leave smoothly at the phone timings of the approved design. The system "remove animations" setting is respected and desktop timings are unchanged.
+
+- **Android side panels** — Drag across a note to pull a panel into view. Drag back to close it or flick to finish the movement. The note now uses the full width of the phone without the desktop frame.
+
+- **Android navigation** — Search opens vault results. The note menu switches between Live, Source and reading modes and offers Settings, Sync and Help. Swipe across the page or use the menu to open a side panel. The full-width section switcher opens over the panel. Hold a section to choose whether to move it.
+
+- **Android preview:** the phone workspace has a collapsible breadcrumb trail, a tab strip and a centered create button. The active note supplies touch-friendly undo and redo controls.
+
 - **Sync:** custom icons and favorites now sync between devices. They move from the device-only session file into `.amby/icons.jsonl` and `.amby/favorites.jsonl` once, with a backup; older Amby versions no longer see them in a vault opened by this version.
 - **Folders:** rename a folder right from its title on the folder page.
+- **Canvas:** cards now tint both the full border and background fill, render Markdown typography cleanly, and support horizontal/vertical text positioning, bold styling (`Cmd/Ctrl+B` while editing or via the selection bar), and text color.
+- **Canvas:** trackpad two-finger scroll pans smoothly in all directions, pinch-to-zoom and `Cmd/Ctrl` + scroll zoom around the pointer, and zoom range now extends down to 5% (0.05×) and up to 400% (4×).
+- **Excalidraw:** Obsidian `.excalidraw.md` files (`compressed-json` and `json` fences) now open directly in the Excalidraw editor and save edits back inside their Markdown wrapper without losing frontmatter or comments.
 
 ## Fixes
 
@@ -21,6 +64,13 @@
 - **Databases:** rebuilding a database's search projection is about 40% faster for databases with many properties (60 properties and 10,000 rows: 64 → 37 seconds). Amby uses a larger SQLite page cache only while rebuilding, reuses its insert statements, and prepares formulas and rollups once per database instead of once per note (about 35% less time in that step); the rebuilt data is identical.
 - **Word count:** the bottom bar counts words in a single pass over the note and skips the work while the bar is hidden. A 6.7 MB note took 16 ms instead of 58 ms.
 - **History:** automatic cleanup after a batch of link updates now publishes all removals together. With 100 notes at their version limit, saving versions and pruning old ones took two history manifest writes instead of 101.
+- **Recovery:** sync leaves recent temporary writes alone and moves stale staging files into local recovery with their original paths.
+- **Canvas:** resetting a style in a file with both legacy and Advanced Canvas settings now keeps the default when you reopen it.
+- **Startup:** Source mode, AI and History load on first use. Phones also defer loading the emoji picker.
+- **Sketch:** opening a standalone drawing still loads its sibling Markdown note, while an Obsidian drawing does not open itself as a second note.
+- **Canvas:** holding Space to pan no longer flickers, lags, or accidentally triggers focused toolbar/menu buttons (such as the `...` menu), and inactive Canvas tabs no longer bleed through onto other tabs (such as Excalidraw).
+- **Excalidraw:** eliminated heavy lag on large sketches by skipping JSON serialization on pan/zoom/hover frames, debouncing scene persistence during rapid edits, filtering DOM observer updates, keeping element caches warm during macOS trackpad pinch-zoom (`shouldCacheIgnoreZoom`), and removing costly `backdrop-blur` passes over the active canvas.
+- **Code blocks:** stopped running full-grammar auto-detection on unknown or unspecified languages (such as Obsidian Excalidraw's `compressed-json` blocks) and skipped syntax highlighting for oversized blocks (>64 KB) to eliminate multi-second freezes when opening or editing them.
 - **Properties:** the "old version of Amby" card in a note's notices goes away by itself after the automatic check and can be dismissed with "Got it"; notes that need a choice stay visible. Failed checks are now logged.
 - **Block menu:** only one submenu is open at a time; opening "Turn into", "Align", "Caption and alt text" or the callout emoji closes the one that was open.
 - **Block menu:** submenus now get the same blurred glass as the menu itself instead of plain transparency (most visible on Windows).
@@ -35,6 +85,7 @@
 - **Folder renames:** when renaming or moving a folder updates links in many notes, Amby now saves all their previous versions with one history update instead of rewriting the version list once per note. In a generated 10,000-note vault, renaming a folder and back fell from 110 seconds to 30.
 - **Large notes:** long notes open and save much faster. Amby no longer splits the whole note into lines again for every table, and writing Markdown no longer copies everything written so far after each block. In tests a 390 KB note parsed in 0.12 seconds instead of 1.2, checking an unchanged note before saving took 31 ms instead of 0.77 seconds, and the compatibility check of a 640 KB note took 0.6 seconds instead of 1.8–3.3.
 - **Sync:** a temporary file left by a command-line rename that changes only letter case is no longer uploaded as a separate file.
+- **Security policy:** styles that components add while running, such as the scroll lock under dialogs and menus, the emoji picker and the code editor, are no longer refused. Scripts are still limited to the app's own files.
 
 ## For developers
 
@@ -46,3 +97,27 @@
 - **Sync measurement:** a simulation test pins how many times one sync cycle lists the vault and reads files (idle, local edit, remote edit, folder move), as the baseline for skipping the second listing on idle cycles.
 - **Database benchmark:** `npm run db:benchmark -- --properties 60` adds a wide 60-property fixture, and the report now includes page payload size and next-page timing.
 - **Scale benchmark:** `npm run scale:benchmark` builds deterministic vaults of 1,000 to 100,000 notes under `target/scale/` and times opening, indexing, point updates, folder renames, search, tree and database queries, with peak memory and CPU per phase. Skipped frontend benchmarks cover the tree, Links panel, Quick Open, link suggestions and large notes.
+- **Android sync tests** — A new two-vault check covers resuming offline, retrying after reconnect and preserving edits from both devices without sending them twice.
+- **Desktop WebView** — The native check verifies editor styles and blocks inline scripts without a nonce. The audit handoff records the shared fixes tested separately on dev.
+- **Android handoff:** recorded the isolated worktrees, verified results, remaining blockers and next checks after W5.
+- **Android build experiment:** use the kernel's exclusive rename for journaled moves on Android. A concurrent publication test checks that the losing source and winning destination both survive.
+- **Android file creation:** when Android denies a hard link, Amby copies the prepared file into a separate staging file, syncs it and publishes it with one exclusive rename. A note appears whole or not at all, even if Android stops the app mid-copy. The prepared source is kept and a competing file is never overwritten.
+- **Android startup experiment:** isolated desktop dialogs, menus, single-instance registration and CLI startup. Verified the linked ARM64 Tauri library in an Android 36 emulator.
+- **Android packaging experiment:** the isolated Gradle project now builds an ARM64 debug APK through the Tauri CLI under the temporary local.amby.spike ID. A disposable debug key, authorized for the isolated emulator only, signs it. The app starts on the Android 36 emulator and shows onboarding. Cold start took a median of 290 ms over five runs. Data stays in app-private storage, with no outbound traffic while sync is off.
+- **Android shell:** the automatic and manual update checks, window size restore and desktop window resizing are skipped in a mobile WebView. Back on the root screen moves the app to the background instead of ending the process, which previously aborted while other threads were still running.
+- **Android vault:** the Android build opens one vault in app-private storage instead of asking for a folder. It creates the folder only when missing, never replaces or follows a link, and grants it like a picked folder. On the emulator a new note survived a forced stop and relaunch.
+- **Android backups:** Android cloud backup and device transfer are off for the app, so notes, recovery data and the index never leave the device outside end-to-end encrypted sync.
+- **Android release build:** a release-profile ARM64 APK of the experiment is 50.7 MB instead of 498 MB for debug. On the emulator the file tree appears about 400 ms sooner (847 ms median over seven launches) and the app uses about a quarter less memory. The generated release build has no signing configuration yet.
+- **Android sync secrets:** on Android the sync account key and device token are stored with Android Keystore encryption in app-private preferences instead of keyring's in-memory fallback, which lost them on restart. Desktop key storage is unchanged. On the emulator a stored secret survived a forced stop and relaunch and was removed with the app data.
+- **Isolated Android experiment:** documented the ARM64 builds, emulator storage checks and Tauri library load.
+- **Startup tests:** compared two smaller CodeMirror and Tiptap builds in WebKit and the native host. Neither improved median time to an editable note in the screening run.
+- **Drawing tests:** edit and reopen an Obsidian drawing in WebKit. Check the original Markdown wrapper, BOM, line endings and stale-write handling through native storage.
+- **Android and startup:** recorded the arm64 build blockers and the effect of automatic chunk splitting on the combined build.
+- **Native sync checks:** use elapsed deadlines, remember upload events across empty passes and wait for watcher delivery after the sync batch.
+- **Startup measurements:** compare static and deferred assets and measure a disposable macOS WebView session with both chunking strategies.
+- **Android planning:** mapped screens, navigation, offline states and five decisions for design review.
+- **Icon loading:** the complete Lucide catalog now loads as one deferred chunk on first use. Saved icon values are still recognised immediately. Startup JavaScript fell from 4,396,988 to 3,818,643 bytes. A generator script and a drawing-parity test keep the catalog in step with lucide-react. Launch timing on the Android emulator did not change beyond noise.
+- **Emoji lookup:** the interface emoji resolver now uses a compact table generated offline from the Noto manifest. It resolves exactly the same files for all 5,235 sequences. Startup JavaScript fell by another 171,221 bytes to 3,647,422.
+- **Canvas format:** canvas parsing imports only types from the diagram library, so the library no longer loads at startup. Startup JavaScript fell by another 118,259 bytes to 3,529,163. A test pins the arrow marker value to the library's own constant.
+- **Chunking trial:** splitting CodeMirror out of startup with Rolldown code-splitting groups cut another 293,450 bytes. It did not make launch faster on macOS (20 launches each) or on the Android emulator (7 each), so the build configuration stays unchanged. The patch is kept for a test on a real phone.
+- **Style scanning:** generated icon data is no longer scanned for Tailwind classes, so icon names stop adding unused utilities to the stylesheet. The style boundary test mirrors the exclusion.

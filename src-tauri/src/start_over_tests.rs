@@ -824,6 +824,23 @@ fn isolated_log_cleanup_does_not_call_the_runtime_on_a_linked_directory() {
 }
 
 #[test]
+fn recovered_staging_files_are_not_a_recovery_draft_and_stay_in_place() {
+    let vault = temp_dir("staging-recovery-scope");
+    let directory = vault.join(".amby/recovery/staging");
+    fs::create_dir_all(&directory).unwrap();
+    let recovered = directory.join("01ARZ3NDEKTSV4RRFFQ69G5FAV.a.md.amby-tmp-1-2");
+    fs::write(&recovered, "only copy").unwrap();
+    fs::write(
+        directory.join("01ARZ3NDEKTSV4RRFFQ69G5FAV.origin.txt"),
+        "a.md\n",
+    )
+    .unwrap();
+    assert_eq!(check_vault_recovery_clear(Some(&vault)), Ok(()));
+    assert_eq!(fs::read_to_string(&recovered).unwrap(), "only copy");
+    let _ = fs::remove_dir_all(vault);
+}
+
+#[test]
 fn refuses_when_vault_has_a_recovery_draft() {
     let vault = temp_dir("recovery-refusal");
     amby_core::recovery::save_recovery(&vault, 1, "note-1", "markdown", "Note.md", "unsaved")

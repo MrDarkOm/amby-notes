@@ -1,5 +1,7 @@
 "use client"
 
+import { isMobileShell } from "@/lib/platform"
+import { isSketchPath } from "@/lib/sketch-format"
 import { visibleDocumentLayer } from "./layer-documents"
 import { projectBundleFolders } from "./tree/bundle-folders"
 
@@ -99,6 +101,7 @@ import { useNoteWindows } from "./windows/use-note-windows"
 import { usePaneRenderers } from "./orchestration/use-pane-renderers"
 import { WorkspaceNormalLayout } from "./orchestration/workspace-normal-layout"
 import { WorkspaceFocusLayout } from "./orchestration/workspace-focus-layout"
+import { LazyEditorFallback, WorkspaceMobileLayout } from "./orchestration/lazy-surfaces"
 import { usePanelRenderProps } from "./orchestration/use-panel-render-props"
 import { useWorkspaceSplits } from "./orchestration/use-workspace-splits"
 import { useLayerLoadEffects } from "./orchestration/use-layer-load-effects"
@@ -229,6 +232,13 @@ export function WorkspaceOrchestration() {
   // Keep editor scroll offsets outside the keyed editor components so a tab can
   // be temporarily hidden or remounted without losing the user's position.
   const scrollPositionsRef = React.useRef<Record<string, number>>({})
+  const primaryScrollListenerRef = React.useRef<((scrollTop: number) => void) | null>(null)
+  const registerScrollListener = React.useCallback(
+    (listener: ((scrollTop: number) => void) | null) => {
+      primaryScrollListenerRef.current = listener
+    },
+    [],
+  )
 
   // Per-document view state (favorites, viewModes, lockedFileIds, iconOverrides,
   // activeLayers, linkedLayersByDoc) lives in useViewStateStore.
@@ -728,7 +738,7 @@ export function WorkspaceOrchestration() {
       if (!vault) return
       const document = useDocStore.getState().openDocs[fileId]
       if (!document?.externallyDeleted) return
-      if (fileId.endsWith(".canvas") || fileId.endsWith(".excalidraw")) return
+      if (fileId.endsWith(".canvas") || isSketchPath(fileId) || isSketchPath(document.path)) return
       // К15: the tab of a database holds the text of its note; "Вернуть" writes that note back.
       const isDatabase = fileId.startsWith("database:")
       if (isDatabase && !document.noteId) return
@@ -1494,6 +1504,7 @@ export function WorkspaceOrchestration() {
     setModuleEnabled,
     handleOpenCanvasNote,
     scrollPositionsRef,
+    primaryScrollListenerRef,
     openTab,
     stableOpenTab,
     databaseTitleLabels,
@@ -1573,6 +1584,75 @@ export function WorkspaceOrchestration() {
     )
   }
 
+  const singlePaneId = splitLayout.leaves[0]?.leaf.id ?? "pane-root"
+
+  // ── Mobile shell layout ────────────────────────────────────────
+  if (isMobileShell()) {
+    return withSettings(
+      <React.Suspense fallback={<LazyEditorFallback bare />}>
+        <WorkspaceMobileLayout
+          panels={{
+            leftButtons,
+            rightButtons,
+            rightPanelEnabled,
+            activeBySide,
+            setActiveBySide,
+            moveButtonToSide,
+            panelRenderProps,
+            openGraphTab,
+          }}
+          vaultName={vaultName}
+          headerTabs={headerTabs}
+          handleTabChange={handleTabChange}
+          handleTabClose={handleTabClose}
+          handleCloseOtherTabs={(tabKey) => {
+            flushEditorSerializations()
+            useTabsStore.getState().closeOtherTabsInPane(singlePaneId, tabKey)
+            handleTabUsageChanged()
+          }}
+          handleCloseAllTabs={handleCloseAllTabs}
+          refreshSync={refreshSync}
+          openSettings={openSettings}
+          registerScrollListener={registerScrollListener}
+          graphEnabled={graphEnabled}
+          handleSelect={handleSelect}
+          treeItems={treeItems}
+          treeItemById={treeItemById}
+          handleBack={handleBack}
+          handleForward={handleForward}
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          handleOpenInNewTab={handleOpenInNewTab}
+          showTagInPanel={showTagInPanel}
+          refreshLinkGraph={refreshLinkGraph}
+          handleExitFocusMode={handleExitFocusMode}
+          handleEnterFocusMode={handleEnterFocusMode}
+          setModuleEnabled={setModuleEnabled}
+          creativeEnabled={creativeEnabled}
+          renderContributedTab={renderContributedTab}
+          activeFolder={activeFolder}
+          activeFolderMissing={activeFolderMissing}
+          handleRenameFile={handleRenameFile}
+          handleNewFileIn={handleNewFileIn}
+          handleNewFolderIn={handleNewFolderIn}
+          handleConvertFolderToNote={supernotesEnabled ? handleConvertFolderToNote : undefined}
+          handleSetIcon={handleSetIcon}
+          renderCachedTabSurfaces={renderCachedTabSurfaces}
+          displayTreeItems={displayTreeItems}
+          quickOpenCreateActions={quickOpenCreateActions}
+          loadVault={loadVault}
+          handleOpenVault={handleOpenVault}
+          handleRenameVault={handleRenameVault}
+          handleDeleteVault={handleDeleteVault}
+          handleMoveVault={handleMoveVault}
+          currentHelpContext={currentHelpContext}
+          deleteConfirmationDialog={fileDialogs}
+          propertyMigrationDialog={propertyMigrationDialog}
+        />
+      </React.Suspense>,
+    )
+  }
+
   // ── Focus mode layout ──────────────────────────────────────────
   if (isFocusMode) {
     return withSettings(
@@ -1628,8 +1708,6 @@ export function WorkspaceOrchestration() {
       />,
     )
   }
-
-  const singlePaneId = splitLayout.leaves[0]?.leaf.id ?? "pane-root"
 
   // ── Normal layout ──────────────────────────────────────────────
   return withSettings(

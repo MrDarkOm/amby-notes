@@ -22,7 +22,7 @@ import { GraphTabView, LazyEditorFallback, SurfaceSuspense } from "./lazy-surfac
 import { ConnectedCachedDocumentEditor, DocumentEditor } from "./cached-document-editor"
 import { createFallbackDocument } from "./fallback-document"
 import { databaseContentWidthKey, NOOP } from "./workspace-constants"
-import { defaultSketchJson } from "@/lib/sketch-format"
+import { defaultSketchJson, isSketchPath } from "@/lib/sketch-format"
 import { useDocStore, type Document } from "../use-doc-store"
 import type { DocumentEditorProps, DocumentViewMode } from "../document-editor"
 import type { HeaderTab } from "../header-tabs"
@@ -123,6 +123,7 @@ interface UsePaneRenderersParams {
   setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
   handleOpenCanvasNote: (file: string) => void
   scrollPositionsRef: React.RefObject<Record<string, number>>
+  primaryScrollListenerRef?: React.RefObject<((scrollTop: number) => void) | null>
   openTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   stableOpenTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   databaseTitleLabels: Record<string, string>
@@ -230,6 +231,7 @@ export function usePaneRenderers({
   setModuleEnabled,
   handleOpenCanvasNote,
   scrollPositionsRef,
+  primaryScrollListenerRef,
   openTab,
   stableOpenTab,
   databaseTitleLabels,
@@ -338,6 +340,7 @@ export function usePaneRenderers({
     setModuleEnabled,
     handleOpenCanvasNote,
     scrollPositionsRef,
+    primaryScrollListenerRef,
     stableOpenTab,
     databaseTitleLabels,
     setDatabaseTitleLabel,
@@ -517,9 +520,7 @@ export function usePaneRenderers({
                 ] ?? openCanvases[doc.path])
               : undefined,
             doc
-              ? (openSketches[
-                  doc.path.endsWith(".excalidraw") ? doc.path : sketchLayerPath(doc.path)
-                ] ??
+              ? (openSketches[isSketchPath(doc.path) ? doc.path : sketchLayerPath(doc.path)] ??
                 openSketches[doc.path] ??
                 defaultSketchJson())
               : defaultSketchJson(),
@@ -558,7 +559,7 @@ export function usePaneRenderers({
               className={
                 visible
                   ? "flex min-w-0 flex-1"
-                  : "invisible pointer-events-none absolute inset-0 flex min-h-0 min-w-0 overflow-hidden"
+                  : "invisible opacity-0 -z-10 pointer-events-none absolute inset-0 flex min-h-0 min-w-0 overflow-hidden"
               }
             >
               <SurfaceSuspense scope="document">
@@ -759,7 +760,7 @@ export function usePaneRenderers({
               aria-hidden={!leafGraphActive}
               className={cn(
                 "absolute inset-0 flex flex-col",
-                !leafGraphActive && "invisible pointer-events-none",
+                !leafGraphActive && "invisible opacity-0 -z-10 pointer-events-none",
               )}
             >
               <SurfaceSuspense scope="graph">

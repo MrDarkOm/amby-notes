@@ -30,6 +30,31 @@ try {
   })
   for (const [index, scenario] of [
     {
+      name: "The desktop WebView accepts editor styles and blocks inline scripts",
+      async run() {
+        const probe = document.createElement("div")
+        probe.id = "amby-native-csp-probe"
+        probe.setAttribute("style", "--probe-attribute: applied")
+        const style = document.createElement("style")
+        style.textContent = "#amby-native-csp-probe { --probe-sheet: applied }"
+        const script = document.createElement("script")
+        script.textContent = 'document.getElementById("amby-native-csp-probe").dataset.ran = "yes"'
+        try {
+          document.body.append(probe)
+          document.head.append(style, script)
+          if (probe.dataset.ran) throw new Error("An inline script ran without a nonce")
+          const css = getComputedStyle(probe)
+          for (const key of ["--probe-attribute", "--probe-sheet"]) {
+            if (css.getPropertyValue(key).trim() !== "applied") throw new Error(key + " blocked")
+          }
+        } finally {
+          script.remove()
+          style.remove()
+          probe.remove()
+        }
+      },
+    },
+    {
       name: "Plugin Store registry cache round-trips through native app data",
       async run() {
         const cache = { schemaVersion: 1, fetchedAt: "2026-12-08T00:00:00.000Z", entries: [] }

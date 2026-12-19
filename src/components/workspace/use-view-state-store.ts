@@ -8,6 +8,11 @@ import type { ContentWidth } from "./app-config"
 import type { NoteLayers } from "@/lib/storage"
 import type { TreeItem } from "./sidebar-tree"
 import type { EditorLayer } from "./editor/use-document-view-mode"
+import {
+  MAX_VIEW_POSITIONS,
+  sanitizeViewPositions,
+  type ViewPosition,
+} from "./editor/view-position"
 
 export type { EditorLayer }
 export type NestedNotesPlacement = "top" | "bottom" | "hidden"
@@ -64,6 +69,8 @@ interface ViewStateStore {
   primaryLayers: Record<string, EditorLayer>
   /** Cached layer presence for open documents (canvas / sketch / database). */
   linkedLayersByDoc: Record<string, NoteLayers>
+  /** Scroll offset and caret per note on the phone; kept for the most recent notes only. */
+  viewPositions: Record<string, ViewPosition>
 
   // ── Atomic setters ──────────────────────────────────────────────────────────
 
@@ -77,6 +84,7 @@ interface ViewStateStore {
   setActiveLayer: (id: string, layer: EditorLayer) => void
   setPrimaryLayer: (id: string, layer: EditorLayer) => void
   setLinkedLayers: (id: string, layers: NoteLayers) => void
+  setViewPosition: (id: string, patch: ViewPosition) => void
 
   // ── Bulk operations ─────────────────────────────────────────────────────────
 
@@ -98,6 +106,7 @@ interface ViewStateStore {
     nestedNotesPlacements?: Record<string, string>
     lockedFileIds: string[]
     closedTreeIds?: string[]
+    viewPositions?: unknown
   }) => void
 }
 
@@ -152,6 +161,7 @@ function createViewStateStore() {
     activeLayers: {},
     primaryLayers: {},
     linkedLayersByDoc: {},
+    viewPositions: {},
 
     toggleFavorite: (id) => {
       const favorites = new Set(get().favorites)
@@ -209,6 +219,19 @@ function createViewStateStore() {
     setLinkedLayers: (id, layers) =>
       set((s) => ({ linkedLayersByDoc: { ...s.linkedLayersByDoc, [id]: layers } })),
 
+    setViewPosition: (id, patch) => {
+      if (patch.scrollTop === undefined && !patch.selection) return
+      set((s) => {
+        const { [id]: current, ...others } = s.viewPositions ?? {}
+        const next = { ...others, [id]: { ...current, ...patch } }
+        const keys = Object.keys(next)
+        for (const key of keys.slice(0, Math.max(0, keys.length - MAX_VIEW_POSITIONS))) {
+          delete next[key]
+        }
+        return { viewPositions: next }
+      })
+    },
+
     applyMutation: (deletedIds, remapPath = (path) => path) => {
       // Rust already rewrote moved folder keys; reread them instead of waiting for the watcher,
       // whose event for the app's own sidecar write is not guaranteed.
@@ -259,8 +282,13 @@ function createViewStateStore() {
         for (const [id, placement] of Object.entries(s.nestedNotesPlacements))
           if (!deleted.has(id)) nestedNotesPlacements[id] = placement
 
+        const viewPositions: Record<string, ViewPosition> = {}
+        for (const [id, position] of Object.entries(s.viewPositions ?? {}))
+          if (!isDeleted(id)) viewPositions[id] = position
+
         return {
           closedTreeIds,
+          viewPositions,
           lockedFileIds,
           activeLayers,
           primaryLayers,
@@ -280,6 +308,7 @@ function createViewStateStore() {
       nestedNotesPlacements = {},
       lockedFileIds,
       closedTreeIds = [],
+      viewPositions = {},
     }: {
       viewModes: Record<string, string>
       primaryLayers?: Record<string, string>
@@ -288,8 +317,10 @@ function createViewStateStore() {
       nestedNotesPlacements?: Record<string, string>
       lockedFileIds: string[]
       closedTreeIds?: string[]
+      viewPositions?: unknown
     }) =>
       set({
+        viewPositions: sanitizeViewPositions(viewPositions),
         closedTreeIds: new Set(closedTreeIds),
         viewModes: viewModes as Record<string, DocumentViewMode>,
         primaryLayers: Object.fromEntries(

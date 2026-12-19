@@ -11,10 +11,18 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub(crate) static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(test)]
+type FallbackPublishHook = Box<dyn FnMut(&Path) -> Result<(), String>>;
+
+#[cfg(test)]
 thread_local! {
     static FORCE_HARD_LINK_UNSUPPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static FAIL_NO_REPLACE_FALLBACK_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static CREATE_TARGET_AT_PUBLISH: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
+    static FAIL_STAGED_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static CREATE_TARGET_BEFORE_STAGED_RENAME: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
+    static FORCE_RENAME_UNSUPPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static BEFORE_FALLBACK_PUBLISH: std::cell::RefCell<Option<FallbackPublishHook>> = const { std::cell::RefCell::new(None) };
+    static FORCE_API_LEVEL: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
 }
 
 /// Flush the containing directory after publishing a rename. On Unix this
@@ -155,6 +163,13 @@ fn hard_link_is_unsupported(error: &std::io::Error) -> bool {
     if matches!(error.kind(), std::io::ErrorKind::Unsupported) {
         return true;
     }
+    // Android can deny hard links even in a writable directory. Only the
+    // link error enables this retry. The exclusive create still has to pass
+    // normal access checks and must preserve the prepared source for sync.
+    #[cfg(target_os = "android")]
+    if error.raw_os_error() == Some(libc::EACCES) {
+        return true;
+    }
     // exFAT/FAT and network filesystems commonly report one of these native
     // errors instead of ErrorKind::Unsupported. The fallback remains safe
     // because it reserves the destination with create_new rather than rename.
@@ -172,6 +187,7 @@ fn create_hard_link(source: &Path, target: &Path) -> std::io::Result<()> {
     fs::hard_link(source, target)
 }
 
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn fallback_copy_temp_new(source: &Path, target: &Path) -> Result<(), AtomicCreateError> {
     let mut reader = fs::File::open(source).map_err(atomic_create_error)?;
     let mut created_target = false;
@@ -199,6 +215,95 @@ fn fallback_copy_temp_new(source: &Path, target: &Path) -> Result<(), AtomicCrea
     result
 }
 
+/// Whole-or-nothing no-replace publish for filesystems that refuse hard links
+/// (Android denies them with EACCES even in app-private storage). The prepared
+/// `source` is copied into a NEW unique staging sibling of `target`
+/// (`create_new`, never an existing name) and synced; then one exclusive rename
+/// (`RENAME_NOREPLACE`) publishes it. A process kill mid-copy leaves only the
+/// recognisable `.amby-tmp-*` staging file, never a truncated file at the final
+/// name, and a competing target is never replaced. Where the kernel's exclusive
+/// rename is unavailable (Android API < 30) the staging file is published with
+/// "refuse anything at the target, then plain rename", never a copy under the
+/// final name. `source` is left untouched
+/// for the sync layer. Callers sync the parent directory afterwards, as for a
+/// hard-link publish. Compiled on every unix target so host tests exercise it;
+/// only Android selects it in [`publish_prepared_no_replace`].
+#[cfg(unix)]
+#[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+fn publish_via_staged_rename(source: &Path, target: &Path) -> Result<(), AtomicCreateError> {
+    let parent = target.parent().ok_or_else(|| {
+        AtomicCreateError::Other(format!("Path has no parent: {}", target.display()))
+    })?;
+    let name = target.file_name().unwrap_or_default().to_string_lossy();
+    let staging = temp_sibling(parent, &name);
+    let staged = (|| -> Result<(), AtomicCreateError> {
+        let mut reader = fs::File::open(source).map_err(atomic_create_error)?;
+        let mut writer = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&staging)
+            .map_err(atomic_create_error)?;
+        #[cfg(test)]
+        if FAIL_STAGED_COPY.with(|fail| fail.get()) {
+            let mut first = [0u8; 1];
+            let read = reader.read(&mut first).map_err(atomic_create_error)?;
+            writer
+                .write_all(&first[..read])
+                .map_err(atomic_create_error)?;
+            return Err(AtomicCreateError::Other(
+                "injected staged copy failure".to_string(),
+            ));
+        }
+        std::io::copy(&mut reader, &mut writer).map_err(atomic_create_error)?;
+        writer.sync_all().map_err(atomic_create_error)
+    })();
+    if let Err(error) = staged {
+        let _ = fs::remove_file(&staging);
+        return Err(error);
+    }
+    #[cfg(test)]
+    if let Some(content) =
+        CREATE_TARGET_BEFORE_STAGED_RENAME.with(|pending| pending.borrow_mut().take())
+    {
+        if let Err(error) = fs::write(target, content) {
+            let _ = fs::remove_file(&staging);
+            return Err(atomic_create_error(error));
+        }
+    }
+    match rename_no_replace_kernel(&staging, target) {
+        Ok(()) => Ok(()),
+        Err(error) if rename_flag_is_unsupported(&error) => {
+            // No exclusive rename here (Android API 24-29): keep the content in
+            // the complete, fsynced staging file and publish it with "refuse
+            // anything at the target, then plain rename". A kill can never leave
+            // partial content under the final name. The small window between
+            // the check and the rename can only lose to a writer outside Amby.
+            let published = publish_staging_check_then_rename(&staging, target);
+            if let Err(error) = published {
+                let _ = fs::remove_file(&staging);
+                return Err(atomic_create_error(error));
+            }
+            Ok(())
+        }
+        Err(error) => {
+            let _ = fs::remove_file(&staging);
+            Err(atomic_create_error(error))
+        }
+    }
+}
+
+/// Last-resort publish of a complete staging file: refuse anything at `target`,
+/// then a plain rename.
+#[cfg(unix)]
+#[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+fn publish_staging_check_then_rename(staging: &Path, target: &Path) -> std::io::Result<()> {
+    #[cfg(test)]
+    if let Some(mut hook) = BEFORE_FALLBACK_PUBLISH.with(|h| h.borrow_mut().take()) {
+        hook(staging).map_err(std::io::Error::other)?;
+    }
+    rename_check_then_move(staging, target)
+}
+
 /// Publish a fully prepared sibling file without replacing an existing target.
 /// Hard links give an all-or-nothing publish where supported. Filesystems that
 /// reject them use a create_new reservation plus streamed, synced copy; the
@@ -213,6 +318,11 @@ pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), Ato
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             Err(AtomicCreateError::AlreadyExists)
         }
+        // Android: stage then exclusive-rename, so a kill never leaves a
+        // truncated file at the final name. Desktop keeps the reservation copy.
+        #[cfg(target_os = "android")]
+        Err(error) if hard_link_is_unsupported(&error) => publish_via_staged_rename(temp, target),
+        #[cfg(not(target_os = "android"))]
         Err(error) if hard_link_is_unsupported(&error) => fallback_copy_temp_new(temp, target),
         Err(error) => Err(atomic_create_error(error)),
     }
@@ -221,24 +331,103 @@ pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), Ato
 /// Rename `from` to `to` and fail with `AlreadyExists` instead of replacing a
 /// file or directory that is already at `to`, even one that appeared a moment
 /// ago. The check and the rename are one operation in the kernel
-/// (`renameat2(RENAME_NOREPLACE)` on Linux, `renamex_np(RENAME_EXCL)` on macOS,
+/// (`renameat2(RENAME_NOREPLACE)` on Linux and Android,
+/// `renamex_np(RENAME_EXCL)` on macOS,
 /// `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` on Windows). A filesystem
 /// that does not support the flag falls back to "look, then rename", which is
 /// the best a plain `rename` can do there.
-pub(crate) fn rename_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
-    match rename_no_replace_strict(from, to) {
-        Err(error) if rename_flag_is_unsupported(&error) => {
-            if fs::symlink_metadata(to).is_ok() {
-                return Err(std::io::ErrorKind::AlreadyExists.into());
-            }
-            fs::rename(from, to)
+pub fn rename_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    match rename_no_replace_kernel(from, to) {
+        Err(error) if rename_flag_is_unsupported(&error) => rename_check_then_move(from, to),
+        other => other,
+    }
+}
+
+/// A journaled mutation wants the kernel's exclusive rename. Where the
+/// platform cannot offer it (Android below API 30, or a filesystem answering
+/// ENOSYS/EINVAL/ENOTSUP) Android alone degrades to "look, then rename":
+/// callers hold the vault publish/structural lock, so the remaining window is
+/// only a writer outside Amby. Other platforms still refuse.
+pub(crate) fn rename_no_replace_strict(from: &Path, to: &Path) -> std::io::Result<()> {
+    match rename_no_replace_kernel(from, to) {
+        Err(error) if rename_flag_is_unsupported(&error) && degrade_strict_rename() => {
+            rename_check_then_move(from, to)
         }
         other => other,
     }
 }
 
-/// A journaled mutation must refuse filesystems lacking an exclusive rename.
-pub(crate) fn rename_no_replace_strict(from: &Path, to: &Path) -> std::io::Result<()> {
+fn degrade_strict_rename() -> bool {
+    #[cfg(test)]
+    if FORCE_RENAME_UNSUPPORTED.with(|forced| forced.get())
+        || FORCE_API_LEVEL.with(|level| level.get()).is_some()
+    {
+        return true;
+    }
+    cfg!(target_os = "android")
+}
+
+/// Best available no-replace move without the kernel flag: refuse anything
+/// already at `to` (file, folder or dangling link), then a plain rename.
+fn rename_check_then_move(from: &Path, to: &Path) -> std::io::Result<()> {
+    if fs::symlink_metadata(to).is_ok() {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    }
+    fs::rename(from, to)
+}
+
+/// `renameat2` is `__INTRODUCED_IN(30)` in bionic. Before that the app seccomp
+/// filter may not list the syscall, and a filtered syscall kills the process
+/// (SIGSYS) instead of returning ENOSYS, so it is never issued there.
+#[cfg(any(test, target_os = "android"))]
+fn renameat2_allowed_for_api(level: u32) -> bool {
+    level >= 30
+}
+
+#[cfg(target_os = "android")]
+fn device_api_level() -> u32 {
+    use std::sync::OnceLock;
+    static LEVEL: OnceLock<u32> = OnceLock::new();
+    *LEVEL.get_or_init(|| {
+        // Same source as android_get_device_api_level() (a static inline before API 29).
+        let mut value = [0 as libc::c_char; 92];
+        // SAFETY: the name is NUL-terminated and `value` is PROP_VALUE_MAX bytes.
+        let len = unsafe {
+            libc::__system_property_get(c"ro.build.version.sdk".as_ptr(), value.as_mut_ptr())
+        };
+        if len <= 0 {
+            return 0; // unknown: assume old and avoid the syscall
+        }
+        let bytes: Vec<u8> = value[..len as usize].iter().map(|c| *c as u8).collect();
+        String::from_utf8_lossy(&bytes).trim().parse().unwrap_or(0)
+    })
+}
+
+fn kernel_rename_allowed() -> bool {
+    #[cfg(test)]
+    {
+        if FORCE_RENAME_UNSUPPORTED.with(|forced| forced.get()) {
+            return false;
+        }
+        if let Some(level) = FORCE_API_LEVEL.with(|level| level.get()) {
+            return renameat2_allowed_for_api(level);
+        }
+    }
+    #[cfg(target_os = "android")]
+    return renameat2_allowed_for_api(device_api_level());
+    #[cfg(not(target_os = "android"))]
+    true
+}
+
+/// The kernel's atomic exclusive rename, or an `ENOSYS`-shaped error (without
+/// touching anything) when it must not be issued.
+fn rename_no_replace_kernel(from: &Path, to: &Path) -> std::io::Result<()> {
+    if !kernel_rename_allowed() {
+        #[cfg(unix)]
+        return Err(std::io::Error::from_raw_os_error(libc::ENOSYS));
+        #[cfg(not(unix))]
+        return Err(std::io::ErrorKind::Unsupported.into());
+    }
     rename_no_replace_os(from, to)
 }
 
@@ -263,7 +452,7 @@ fn c_path(path: &Path) -> std::io::Result<std::ffi::CString> {
         .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     let (from, to) = (c_path(from)?, c_path(to)?);
     // SAFETY: both pointers are valid NUL-terminated strings for the whole call.
@@ -324,7 +513,12 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     })
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    windows
+)))]
 fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     if fs::symlink_metadata(to).is_ok() {
         return Err(std::io::ErrorKind::AlreadyExists.into());
@@ -496,6 +690,18 @@ pub fn atomic_copy_file_new(
     path: &Path,
     max_bytes: u64,
 ) -> Result<u64, AtomicCreateError> {
+    let reader = fs::File::open(source).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+    atomic_copy_reader_new(reader, path, max_bytes, |_| {})
+}
+
+/// Stream an already-open source through the same no-replace publisher as a file copy.
+/// The observer can fingerprint the fully synced sibling before a watcher sees the final name.
+pub fn atomic_copy_reader_new(
+    mut reader: impl Read,
+    path: &Path,
+    max_bytes: u64,
+    before_publish: impl FnOnce(&Path),
+) -> Result<u64, AtomicCreateError> {
     let parent = path.parent().ok_or_else(|| {
         AtomicCreateError::Other(format!("Path has no parent: {}", path.display()))
     })?;
@@ -503,15 +709,12 @@ pub fn atomic_copy_file_new(
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 
+    let mut writer = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
     let copy_result = (|| -> Result<u64, AtomicCreateError> {
-        let mut reader =
-            fs::File::open(source).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
-        let mut writer = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)
-            .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
-
         let mut total_copied: u64 = 0;
         let mut buffer = [0u8; 64 * 1024];
         loop {
@@ -537,6 +740,7 @@ pub fn atomic_copy_file_new(
             .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
         drop(writer);
 
+        before_publish(&tmp);
         publish_prepared_no_replace(&tmp, path)?;
 
         let _ = fs::remove_file(&tmp);

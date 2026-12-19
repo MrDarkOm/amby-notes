@@ -14,6 +14,10 @@ export const DatabaseWorkspace = React.lazy(() =>
   import("../database/database-workspace").then((m) => ({ default: m.DatabaseWorkspace })),
 )
 
+export const WorkspaceMobileLayout = React.lazy(() =>
+  import("../mobile/mobile-layout").then((m) => ({ default: m.WorkspaceMobileLayout })),
+)
+
 /** Lazy surface whose crash stays inside its own tab instead of replacing the window. */
 export function SurfaceSuspense({
   scope,

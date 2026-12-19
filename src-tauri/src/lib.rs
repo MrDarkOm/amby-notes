@@ -15,6 +15,8 @@ mod path_grants;
 pub mod plugin_development;
 mod plugin_zip;
 mod release_identity;
+#[cfg(any(target_os = "android", test))]
+mod secure_reset;
 mod shadow_check;
 mod start_over;
 mod state;
@@ -114,7 +116,7 @@ pub(crate) fn manage_profile_services(app: &tauri::App) -> Result<(), String> {
     // Pre-sync copies of vaults live in app data, never beside a vault.
     sync::backup::set_home(root.join("backups"));
     let secrets = sync::secrets::for_profile(isolated, || {
-        sync::secrets::BundledSecrets::new(sync::secrets::KeyringStore)
+        sync::secrets::BundledSecrets::new(sync::secrets::SystemSecrets::default())
     });
     let connection: Arc<dyn sync::connection::ConnectionStore> = Arc::new(
         sync::connection::FileConnectionStore::new(root.join(sync::connection::CONNECTION_FILE)),
@@ -169,6 +171,9 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::history::read_recovery,
             commands::history::delete_recovery,
             commands::history::list_recovery,
+            commands::history::list_staging_recovery,
+            commands::history::restore_staging_recovery_copy,
+            commands::history::delete_staging_recovery,
             commands::history::list_trash,
             commands::history::read_trash_preview,
             commands::history::restore_trash,
@@ -378,6 +383,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::sync::sync_list_devices,
             commands::sync::sync_disconnect_device,
             commands::sync::sync_sign_out,
+            commands::secure_storage::reset_secure_storage,
             commands::sync::sync_change_password,
             commands::sync::sync_rename_account,
             commands::sync::sync_rename_device,
@@ -453,16 +459,30 @@ pub fn run() {
         )
         .ok();
 
-    let result = tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            cli_open::handle_launch(app, args.into_iter().skip(1).map(std::ffi::OsString::from));
-            if let Err(error) = show_and_focus_main_window(app) {
-                tracing::warn!(event = "restore_window_failed", error = %error);
+    let result = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    #[cfg(target_os = "android")]
+    let result = result
+        .plugin(tauri_plugin_fs::init())
+        .plugin(commands::mobile_import::display_info_plugin())
+        .on_window_event(|window, event| {
+            use tauri::Manager;
+            if window.label() == state::MAIN_WINDOW_LABEL
+                && matches!(event, tauri::WindowEvent::Resumed)
+            {
+                commands::vault::resume_vault(window.app_handle());
             }
-        }));
+        });
+    #[cfg(desktop)]
+    let result = result
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(desktop)]
+    let result = result.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        cli_open::handle_launch(app, args.into_iter().skip(1).map(std::ffi::OsString::from));
+        if let Err(error) = show_and_focus_main_window(app) {
+            tracing::warn!(event = "restore_window_failed", error = %error);
+        }
+    }));
     #[cfg(target_os = "windows")]
     let result = result.plugin(state::webview_accelerators_plugin());
     let result = result
@@ -480,11 +500,14 @@ pub fn run() {
         .manage(database::mutation_state::DatabaseMutationState::default())
         .manage(database::history::DatabaseHistoryState::default())
         .manage(DebugState(logging::global_runtime()))
-        .invoke_handler(builder.invoke_handler())
-        .on_menu_event(handle_menu_event)
+        .invoke_handler(builder.invoke_handler());
+    #[cfg(desktop)]
+    let result = result.on_menu_event(handle_menu_event);
+    let result = result
         .on_window_event(remember_window_dropped_paths)
         .on_webview_event(remember_dropped_paths)
         .setup(|app| {
+            #[cfg(desktop)]
             cli_open::handle_launch(app.handle(), std::env::args_os().skip(1));
             state::install_settings_requests(app.handle());
             let debug = logging::global_runtime();
@@ -505,8 +528,10 @@ pub fn run() {
             }
 
             manage_profile_services(app)?;
+            #[cfg(desktop)]
             plugin_development::refresh_watchers(app.handle());
 
+            #[cfg(desktop)]
             cli_structural::start(app.handle());
 
             #[cfg(target_os = "macos")]

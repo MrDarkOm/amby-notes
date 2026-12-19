@@ -9,14 +9,23 @@ import { SketchEditor } from "./sketch-editor"
 const api = vi.hoisted(() => ({
   refresh: vi.fn(),
   updateScene: vi.fn(),
+  scrollToContent: vi.fn(),
   getSceneElements: () => [],
   getAppState: () => ({}),
   getFiles: () => ({}),
 }))
 
+const capturedOnChange = vi.hoisted(() => ({
+  current: null as ((elements: unknown, appState: unknown, files: unknown) => void) | null,
+}))
+
 vi.mock("@excalidraw/excalidraw", () => ({
-  Excalidraw: function MockExcalidraw(props: { excalidrawAPI: (api: unknown) => void }) {
-    const { excalidrawAPI } = props
+  Excalidraw: function MockExcalidraw(props: {
+    excalidrawAPI: (api: unknown) => void
+    onChange?: (elements: unknown, appState: unknown, files: unknown) => void
+  }) {
+    const { excalidrawAPI, onChange } = props
+    capturedOnChange.current = onChange ?? null
     React.useEffect(() => excalidrawAPI(api), [excalidrawAPI])
     return React.createElement("div")
   },
@@ -132,5 +141,74 @@ describe("sketch editor layout lifecycle", () => {
     runFrames()
     expect(api.refresh).not.toHaveBeenCalled()
     expect(disconnect).toHaveBeenCalled()
+  })
+
+  it("skips serialization on pan/zoom frames and debounces rapid element edits", () => {
+    vi.useFakeTimers()
+    try {
+      const serializeSpy = vi.spyOn(sketchFormat, "serializeSketchWithTemplate")
+      const onChange = vi.fn()
+      const elements = [
+        { id: "r1", type: "rectangle", version: 1, versionNonce: 100, isDeleted: false },
+      ]
+      const files = {}
+      const { container } = render(
+        React.createElement(SketchEditor, { value: sketchFormat.defaultSketchJson(), onChange }),
+      )
+      runFrames()
+      // Initial mount onChange
+      act(() => {
+        capturedOnChange.current?.(elements, { viewBackgroundColor: "transparent" }, files)
+      })
+      // Simulate user interaction
+      act(() => {
+        container.firstElementChild?.dispatchEvent(new Event("pointerdown", { bubbles: true }))
+      })
+      serializeSpy.mockClear()
+      onChange.mockClear()
+
+      // 30 pan/zoom frames with identical elements/files/appState -> 0 serializations
+      for (let i = 0; i < 30; i++) {
+        act(() => {
+          capturedOnChange.current?.(
+            elements,
+            { viewBackgroundColor: "transparent", scrollX: i * 10, zoom: { value: 1 + i * 0.01 } },
+            files,
+          )
+        })
+      }
+      expect(serializeSpy).not.toHaveBeenCalled()
+      expect(onChange).not.toHaveBeenCalled()
+
+      // 20 rapid drag frames with mutated element versions -> debounced, not serialized per frame
+      let latestElements = elements
+      api.getSceneElements = () => latestElements as never
+      api.getAppState = () => ({ viewBackgroundColor: "transparent" })
+      api.getFiles = () => files
+      for (let i = 1; i <= 20; i++) {
+        latestElements = [
+          { id: "r1", type: "rectangle", version: 1 + i, versionNonce: 100 + i, isDeleted: false },
+        ]
+        act(() => {
+          capturedOnChange.current?.(latestElements, { viewBackgroundColor: "transparent" }, files)
+        })
+        act(() => {
+          vi.advanceTimersByTime(16)
+        })
+      }
+      expect(serializeSpy).not.toHaveBeenCalled()
+
+      // After debounce settles, serializes once
+      act(() => {
+        vi.advanceTimersByTime(450)
+      })
+      expect(serializeSpy).toHaveBeenCalledTimes(1)
+      expect(onChange).toHaveBeenCalledTimes(1)
+    } finally {
+      api.getSceneElements = () => []
+      api.getAppState = () => ({})
+      api.getFiles = () => ({})
+      vi.useRealTimers()
+    }
   })
 })

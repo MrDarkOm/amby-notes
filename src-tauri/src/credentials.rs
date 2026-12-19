@@ -15,15 +15,25 @@ use crate::sync::secrets::{self, SecretError, SecretStore};
 pub const SERVICE_NAME: &str = "com.ambynotes.ai";
 const KEYCHAIN_ERROR: &str = "OS credential storage unavailable";
 
+/// The Android Keystore store name for AI keys: its own SharedPreferences file and Keystore alias
+/// (`keyring-amby-ai`), apart from the sync secrets (`amby-secrets`), so names cannot collide.
+#[cfg(any(target_os = "android", test))]
+const ANDROID_STORE_NAME: &str = "amby-ai";
+
 /// The desktop AI key store. OS errors are kept at this boundary because they
 /// can contain credential attributes.
+#[cfg(not(target_os = "android"))]
 struct KeyringCredentials;
 
+#[cfg(not(target_os = "android"))]
+fn desktop_entry(name: &str) -> keyring::Result<keyring::Entry> {
+    keyring::Entry::new(SERVICE_NAME, name)
+}
+
+#[cfg(not(target_os = "android"))]
 impl SecretStore for KeyringCredentials {
     fn get(&self, name: &str) -> Result<Option<String>, SecretError> {
-        match crate::keychain_access::access(true, || {
-            keyring::Entry::new(SERVICE_NAME, name)?.get_password()
-        }) {
+        match crate::keychain_access::access(true, || desktop_entry(name)?.get_password()) {
             Ok(value) => Ok(Some(value)),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(_) => Err(SecretError),
@@ -31,10 +41,8 @@ impl SecretStore for KeyringCredentials {
     }
 
     fn set(&self, name: &str, secret: &str) -> Result<(), SecretError> {
-        crate::keychain_access::access(true, || {
-            keyring::Entry::new(SERVICE_NAME, name)?.set_password(secret)
-        })
-        .map_err(|_| SecretError)?;
+        crate::keychain_access::access(true, || desktop_entry(name)?.set_password(secret))
+            .map_err(|_| SecretError)?;
         // A fresh entry must see the stored value. This also detects entry-local mock storage.
         match self.get(name)? {
             Some(stored) if stored == secret => Ok(()),
@@ -43,20 +51,29 @@ impl SecretStore for KeyringCredentials {
     }
 
     fn delete(&self, name: &str) -> Result<(), SecretError> {
-        match crate::keychain_access::access(true, || {
-            keyring::Entry::new(SERVICE_NAME, name)?.delete_credential()
-        }) {
+        match crate::keychain_access::access(true, || desktop_entry(name)?.delete_credential()) {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(_) => Err(SecretError),
         }
     }
 }
 
+/// The system store of regular profiles: keyring on desktop, the Android Keystore on Android
+/// (keyring v3 has no Android backend and would silently keep keys in memory only).
+#[cfg(not(target_os = "android"))]
+fn system_store() -> KeyringCredentials {
+    KeyringCredentials
+}
+#[cfg(target_os = "android")]
+fn system_store() -> crate::sync::secrets_android::AndroidKeystoreSecrets {
+    crate::sync::secrets_android::AndroidKeystoreSecrets::new(ANDROID_STORE_NAME, SERVICE_NAME)
+}
+
 pub struct AiCredentials(Arc<dyn SecretStore>);
 
 impl AiCredentials {
     pub(crate) fn for_profile(isolated: bool) -> Self {
-        Self(secrets::for_profile(isolated, || KeyringCredentials))
+        Self(secrets::for_profile(isolated, system_store))
     }
 
     pub(crate) fn get(&self, name: &str) -> Result<Option<String>, SecretError> {
@@ -72,6 +89,19 @@ impl AiCredentials {
 
     pub(crate) fn delete(&self, name: &str) -> Result<(), String> {
         self.0.delete(name).map_err(|_| KEYCHAIN_ERROR.into())
+    }
+
+    /// Empties the AI key store and starts it over; only the explicit "reset secure storage"
+    /// action uses this.
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn wipe(&self) -> Result<(), SecretError> {
+        self.0.wipe()
+    }
+
+    /// A store over given secrets (tests).
+    #[cfg(test)]
+    pub(crate) fn over(store: Arc<dyn SecretStore>) -> Self {
+        Self(store)
     }
 
     fn inspect(&self, name: &str) -> Result<CredentialInfo, String> {
@@ -244,6 +274,44 @@ mod tests {
         normal.store("same-id", "new-key").unwrap();
         normal.delete("same-id").unwrap();
         assert_eq!(*system.0.lock().unwrap(), ["read", "write", "delete"]);
+    }
+
+    #[test]
+    fn the_ai_store_meets_the_shared_store_contract() {
+        let store = AiCredentials::for_profile(true);
+        crate::sync::secrets::store_contract_tests::contract(store.0.as_ref());
+    }
+
+    #[test]
+    fn ai_and_sync_secrets_never_share_a_namespace() {
+        assert_eq!(SERVICE_NAME, "com.ambynotes.ai");
+        assert_ne!(SERVICE_NAME, crate::sync::secrets::KEYRING_SERVICE);
+        assert_eq!(ANDROID_STORE_NAME, "amby-ai");
+        assert_ne!(ANDROID_STORE_NAME, "amby-secrets");
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn the_desktop_store_keeps_the_service_and_entry_names() {
+        let entry = desktop_entry("some-credential-id").unwrap();
+        #[cfg(target_os = "macos")]
+        {
+            let credential = entry
+                .get_credential()
+                .downcast_ref::<keyring::macos::MacCredential>()
+                .unwrap();
+            assert_eq!(credential.service, "com.ambynotes.ai");
+            assert_eq!(credential.account, "some-credential-id");
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let credential = entry
+                .get_credential()
+                .downcast_ref::<keyring::secret_service::SsCredential>()
+                .unwrap();
+            assert_eq!(credential.attributes["service"], "com.ambynotes.ai");
+            assert_eq!(credential.attributes["username"], "some-credential-id");
+        }
     }
 
     #[test]

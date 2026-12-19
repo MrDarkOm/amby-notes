@@ -302,6 +302,34 @@ impl Default for WatcherState {
 }
 
 impl WatcherState {
+    /// Android can suspend delivery while another activity is in front. Invalidate the
+    /// entire index before notifying the renderer, just as for an OS watcher overflow.
+    #[cfg(any(test, target_os = "android"))]
+    pub(crate) fn resume_changes(
+        &self,
+        vault: &Path,
+        generation: u64,
+        index_changes: &Mutex<HashSet<PathBuf>>,
+    ) -> Option<Vec<VaultFileChangedPayload>> {
+        if generation == 0
+            || self
+                .self_writes
+                .active_generation
+                .load(std::sync::atomic::Ordering::Acquire)
+                != generation
+        {
+            return None;
+        }
+        let changes = queue_external_changes(
+            Ok(notify::Event::new(notify::EventKind::Any)),
+            vault,
+            &self.self_writes.own_writes,
+            generation,
+            index_changes,
+        );
+        Some(self.batch.push(changes))
+    }
+
     pub fn new() -> Self {
         Self {
             watcher: Mutex::new(None),
@@ -315,6 +343,30 @@ impl WatcherState {
 mod event_batch_tests {
     use super::*;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn resume_invalidates_only_the_active_generation_and_obeys_sync_batches() {
+        let state = WatcherState::new();
+        let root = Path::new("vault");
+        let index = Mutex::new(HashSet::new());
+        assert!(state.resume_changes(root, 0, &index).is_none());
+        state
+            .self_writes
+            .active_generation
+            .store(7, std::sync::atomic::Ordering::Release);
+        assert!(state.resume_changes(root, 6, &index).is_none());
+        assert!(index.lock().unwrap().is_empty());
+        state.batch.begin();
+        for _ in 0..2 {
+            assert!(state.resume_changes(root, 7, &index).unwrap().is_empty());
+        }
+        assert_eq!(*index.lock().unwrap(), HashSet::from([root.to_owned()]));
+        assert_eq!(
+            state.batch.end(),
+            vec![event_with_generation("modify", "vault", 7)]
+        );
+        assert_eq!(state.resume_changes(root, 7, &index).unwrap().len(), 1);
+    }
 
     fn event(kind: &str, path: &str) -> VaultFileChangedPayload {
         VaultFileChangedPayload {
@@ -465,6 +517,23 @@ mod event_batch_tests {
                 vault.join(".amby/icons.jsonl").to_string_lossy(),
                 vault.join(".amby/icon-images/icon.png").to_string_lossy()
             ]
+        );
+        assert!(index.lock_or_recover().is_empty());
+    }
+
+    #[test]
+    fn recovered_staging_moves_are_neither_reported_nor_indexed() {
+        let vault = Path::new("/vault");
+        let tracker = SelfWriteTracker::new();
+        let event = notify::Event::new(notify::EventKind::Modify(notify::event::ModifyKind::Name(
+            notify::event::RenameMode::Both,
+        )))
+        .add_path(vault.join("Notes/.a.md.amby-tmp-1-2"))
+        .add_path(vault.join(".amby/recovery/staging/01ARZ3NDEKTSV4RRFFQ69G5FAV.a.md.amby-tmp-1-2"))
+        .add_path(vault.join(".amby/recovery/staging/01ARZ3NDEKTSV4RRFFQ69G5FAV.origin.txt"));
+        let index = Mutex::new(HashSet::new());
+        assert!(
+            queue_external_changes(Ok(event), vault, &tracker.own_writes, 1, &index).is_empty()
         );
         assert!(index.lock_or_recover().is_empty());
     }

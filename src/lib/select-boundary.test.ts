@@ -6,13 +6,14 @@ const sources = import.meta.glob("../components/**/*.tsx", {
   eager: true,
 }) as Record<string, string>
 
-/** Drop-down lists are the app's own `AmbySelect`, never the system's native one. */
+/** Only the phone workspace picker requests the system single-choice popup. */
 describe("select boundary", () => {
-  it("keeps native <select> elements out of components", () => {
+  it("allows native <select> only in the mobile workspace picker", () => {
     const offenders = Object.entries(sources)
       .filter(([file]) => !file.includes(".test."))
       .filter(([, source]) => /<select[\s>]/.test(source))
       .map(([file]) => file)
-    expect(offenders).toEqual([])
+    const allowed = "../components/workspace/mobile/mobile-vault-picker.tsx"
+    expect(offenders.filter((file) => file !== allowed)).toEqual([])
   })
 })

@@ -30,7 +30,7 @@ fn contract_page() -> &'static str {
 fn run_native_ui(root: std::path::PathBuf) {
     let root = root.canonicalize().expect("existing native UI test root");
     assert_eq!(
-        fs::read_to_string(root.join(".native-ui-profile")).unwrap(),
+        fs::read_to_string(root.join(".native-ui-profile")).expect("read native UI profile marker"),
         "amby-native-ui-v1",
         "Only a profile created by the native UI runner may be used"
     );
@@ -64,6 +64,15 @@ fn run_native_ui(root: std::path::PathBuf) {
         .invoke_handler(crate::specta_builder().invoke_handler())
         .on_menu_event(crate::state::handle_menu_event)
         .setup(move |app| {
+            // Only the isolated UI runner consumes timing events from the test fixture.
+            if std::env::var_os("AMBY_NATIVE_TIMING").is_some() {
+                use tauri::Listener;
+                app.listen("amby:startup-sample", |event| {
+                    if event.payload().len() <= 1024 {
+                        println!("AMBY_STARTUP={}", event.payload());
+                    }
+                });
+            }
             crate::state::install_settings_requests(app.handle());
             crate::manage_profile_services(app)?;
             crate::cli_structural::start(app.handle());
@@ -651,8 +660,8 @@ pub fn run_native_contract() {
                 .map_err(std::io::Error::other)?;
             let initialization = format!(
                 "window.__AMBY_NATIVE_TEST_ROOT__ = {}; window.__AMBY_NATIVE_AI_URL__ = {}; window.__AMBY_NATIVE_SYNC__ = {};",
-                serde_json::to_string(&setup_root.to_string_lossy()).unwrap(),
-                serde_json::to_string(&fake_ai_url).unwrap(),
+                serde_json::to_string(&setup_root.to_string_lossy())?,
+                serde_json::to_string(&fake_ai_url)?,
                 // Where the sync check finds its server and the one-time codes (env, never a file).
                 serde_json::json!({
                     "url": std::env::var("AMBY_NATIVE_SYNC_URL").ok(),

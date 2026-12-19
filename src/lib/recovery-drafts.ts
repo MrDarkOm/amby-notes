@@ -1,5 +1,6 @@
 import { commands, type RecoveryEntry } from "@/lib/bindings"
 import { errorType, logger } from "@/lib/logger"
+import { isMobileShell } from "@/lib/platform"
 import { unwrapCommand } from "@/lib/storage/ipc-result"
 
 /**
@@ -12,6 +13,9 @@ const PREFIX = "amby:recovery-draft:"
 const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1_000
 const RECOVERY_DELAY_MS = 500
 const RECOVERY_MAX_WAIT_MS = 1_000
+// A phone can be force-stopped or killed without a lifecycle event, so its crash draft follows an edit at once.
+const MOBILE_RECOVERY_DELAY_MS = 60
+const MOBILE_RECOVERY_MAX_WAIT_MS = 150
 
 export interface RecoveryDraft {
   content: string
@@ -240,6 +244,9 @@ function scheduleQueuedRecoveryDraft(
   const idKey = queueKey(id, documentKind, scope)
   let state = recoveryQueue.get(idKey)
   const now = Date.now()
+  const mobile = isMobileShell()
+  const delayMs = mobile ? MOBILE_RECOVERY_DELAY_MS : RECOVERY_DELAY_MS
+  const maxWaitMs = mobile ? MOBILE_RECOVERY_MAX_WAIT_MS : RECOVERY_MAX_WAIT_MS
   if (!state) {
     state = {
       id,
@@ -270,7 +277,7 @@ function scheduleQueuedRecoveryDraft(
       state!.timer = null
       state!.ready = true
       startRecoverySave(state!)
-    }, RECOVERY_DELAY_MS)
+    }, delayMs)
   }
   if (!state.maxTimer) {
     state.maxTimer = setTimeout(
@@ -281,7 +288,7 @@ function scheduleQueuedRecoveryDraft(
         state!.ready = true
         startRecoverySave(state!)
       },
-      Math.max(0, RECOVERY_MAX_WAIT_MS - (now - (state.pendingSince ?? now))),
+      Math.max(0, maxWaitMs - (now - (state.pendingSince ?? now))),
     )
   }
 }

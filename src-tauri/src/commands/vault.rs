@@ -55,21 +55,37 @@ fn trusted_vault_folder(
 #[tauri::command]
 #[specta::specta]
 pub async fn open_vault(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    use tauri_plugin_dialog::DialogExt;
-    use tokio::sync::oneshot;
-
-    let (tx, rx) = oneshot::channel();
-    app.dialog().file().pick_folder(move |path| {
-        let _ = tx.send(path);
-    });
-    let result = rx.await.map_err(|e| e.to_string())?;
-    let Some(path) = result else {
-        return Ok(None);
-    };
-    if let Ok(real) = path.clone().into_path() {
+    #[cfg(mobile)]
+    {
+        // No folder picker on mobile: the one app-private vault is granted like a picked folder.
+        let real = super::mobile_vault::ensure_mobile_vault(&mobile_vault_base(&app)?)?;
         app.state::<PathGrants>().grant_folder(&real);
+        Ok(Some(real.to_string_lossy().into_owned()))
     }
-    Ok(Some(path.to_string()))
+    #[cfg(not(mobile))]
+    {
+        let Some(path) = super::pick_folder(&app).await? else {
+            return Ok(None);
+        };
+        if let Ok(real) = path.clone().into_path() {
+            app.state::<PathGrants>().grant_folder(&real);
+        }
+        Ok(Some(path.to_string()))
+    }
+}
+
+/// Android keeps the vault in `no_backup/`, which Auto Backup and device transfer never read:
+/// the vault is plaintext and must not reach a cloud backup. It stays app-private, survives
+/// updates and goes away with the app.
+#[cfg(mobile)]
+fn mobile_vault_base(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    Ok(app
+        .path()
+        .local_data_dir()
+        .map_err(|error| error.to_string())?
+        .join("no_backup")
+        .join("Amby")
+        .join("vaults"))
 }
 
 #[tauri::command]
@@ -294,6 +310,42 @@ pub fn list_files(
         crate::shadow_check::note_full_tree(&conn.root, loaded.generation, &loaded.tree);
         loaded.tree
     })
+}
+
+/// Capture the watcher identity on the event thread. Reading the vault connection
+/// can wait for SQLite, so do that on a worker and recheck the identity there.
+#[cfg(target_os = "android")]
+pub(crate) fn resume_vault(app: &tauri::AppHandle) {
+    let generation = app
+        .state::<WatcherState>()
+        .self_writes
+        .active_generation
+        .load(Ordering::Acquire);
+    if generation == 0 {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let context = app.state::<vault_context::VaultContext>();
+        let (root, index) = {
+            let conn = context.conn.lock_or_recover();
+            let Some(active) = conn.as_ref().filter(|v| v.generation == generation) else {
+                return;
+            };
+            (active.root.clone(), Arc::clone(&active.index_changes))
+        };
+        let state = app.state::<WatcherState>();
+        let Some(changes) = state.resume_changes(&root, generation, &index) else {
+            return;
+        };
+        if let Some(runtime) = app.try_state::<crate::sync::runtime::SyncRuntime>() {
+            runtime.notify_path(&root);
+        }
+        watcher::emit_workspace_config_changed(&app, generation);
+        for change in changes {
+            watcher::emit_external_change(&app, &root, generation, change);
+        }
+    });
 }
 
 #[tauri::command]

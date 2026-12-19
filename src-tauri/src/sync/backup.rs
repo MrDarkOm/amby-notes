@@ -122,7 +122,22 @@ fn lock_receipts() -> MutexGuard<'static, ()> {
 /// `<home>/<key>/`: the key is a hash of the canonical vault path, so a vault never reads
 /// another vault's receipt, and a vault folder synced between computers does not share one.
 pub(crate) fn key_dir_in(home: &Path, vault: &Path) -> Result<PathBuf, SyncError> {
-    let home = home.canonicalize().unwrap_or_else(|_| home.to_path_buf());
+    // On first use the backups folder is absent. Resolve the existing profile first
+    // so Android's /data/user/0 alias does not look like a link in the receipt path.
+    // Keep the missing leaf and all descendants subject to no_links.
+    let home = match home.canonicalize() {
+        Ok(path) => path,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            match (home.parent(), home.file_name()) {
+                (Some(parent), Some(leaf)) => parent
+                    .canonicalize()
+                    .unwrap_or_else(|_| parent.to_owned())
+                    .join(leaf),
+                _ => home.to_owned(),
+            }
+        }
+        Err(_) => home.to_owned(),
+    };
     let digest = Sha256::digest(text(vault)?.as_bytes());
     Ok(home.join(hex::encode(&digest[..16])))
 }

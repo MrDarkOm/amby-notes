@@ -22,7 +22,7 @@ import { DatabaseWorkspace, LazyEditorFallback } from "./lazy-surfaces"
 import { createFallbackDocument } from "./fallback-document"
 import { databaseContentWidthKey, EMPTY_LAYERS } from "./workspace-constants"
 import { CANONICAL_EMPTY_CANVAS } from "@/lib/canvas-format"
-import { defaultSketchJson } from "@/lib/sketch-format"
+import { defaultSketchJson, isSketchPath } from "@/lib/sketch-format"
 import { useDocStore, type Document } from "../use-doc-store"
 import { hasUnsavedAutosave } from "../autosave/autosave-lifecycle"
 import { useVaultStore } from "../use-vault-store"
@@ -50,6 +50,7 @@ import { copyDatabaseAgentGuide } from "../database/copy-agent-guide"
 import { showInFileManager } from "../show-in-file-manager"
 import { workspaceRelativePath } from "../vault/use-vault-session"
 import { useOverlaysStore } from "../use-overlays-store"
+import { restoredViewScroll } from "../editor/use-view-position"
 
 interface UsePaneEditorPropsParams {
   treeItemById: Map<string, TreeItem>
@@ -125,6 +126,7 @@ interface UsePaneEditorPropsParams {
   setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
   handleOpenCanvasNote: (file: string) => void
   scrollPositionsRef: React.RefObject<Record<string, number>>
+  primaryScrollListenerRef?: React.RefObject<((scrollTop: number) => void) | null>
   stableOpenTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   databaseTitleLabels: Record<string, string>
   setDatabaseTitleLabel: (id: string, label: string) => void
@@ -208,6 +210,7 @@ export function usePaneEditorProps({
   setModuleEnabled,
   handleOpenCanvasNote,
   scrollPositionsRef,
+  primaryScrollListenerRef,
   stableOpenTab,
   databaseTitleLabels,
   setDatabaseTitleLabel,
@@ -514,14 +517,14 @@ export function usePaneEditorProps({
           })(doc.path.endsWith(".canvas") ? doc.path : canvasLayerPath(doc.path))
         : (_json: string) => {},
       sketchValue: doc
-        ? (openSketches[doc.path.endsWith(".excalidraw") ? doc.path : sketchLayerPath(doc.path)] ??
+        ? (openSketches[isSketchPath(doc.path) ? doc.path : sketchLayerPath(doc.path)] ??
           openSketches[doc.path] ??
           defaultSketchJson())
         : defaultSketchJson(),
       onSketchChange: doc
         ? ((savePath) => (json: string) => {
             handleSketchSave(savePath, json)
-          })(doc.path.endsWith(".excalidraw") ? doc.path : sketchLayerPath(doc.path))
+          })(isSketchPath(doc.path) ? doc.path : sketchLayerPath(doc.path))
         : (_json: string) => {},
       canvasEnabled,
       sketchEnabled,
@@ -532,13 +535,17 @@ export function usePaneEditorProps({
       scrollPositionKey,
       scrollPosition: scrollPositionKey
         ? (scrollPositionsRef.current[scrollPositionKey] ??
-          (baseScrollKey ? scrollPositionsRef.current[baseScrollKey] : undefined))
+          (baseScrollKey ? scrollPositionsRef.current[baseScrollKey] : undefined) ??
+          restoredViewScroll(doc?.id))
         : undefined,
       onScrollPositionChange: scrollPositionKey
         ? (position: number) => {
             scrollPositionsRef.current[scrollPositionKey] = position
             if (baseScrollKey && isPrimary) {
               scrollPositionsRef.current[baseScrollKey] = position
+            }
+            if (isPrimary) {
+              primaryScrollListenerRef?.current?.(position)
             }
           }
         : undefined,
@@ -692,14 +699,12 @@ export function usePaneEditorProps({
                     },
                     sketchValue:
                       openSketches[
-                        peekDoc.path.endsWith(".excalidraw")
-                          ? peekDoc.path
-                          : sketchLayerPath(peekDoc.path)
+                        isSketchPath(peekDoc.path) ? peekDoc.path : sketchLayerPath(peekDoc.path)
                       ] ??
                       openSketches[peekDoc.path] ??
                       defaultSketchJson(),
                     onSketchChange: (json: string) => {
-                      const savePath = peekDoc.path.endsWith(".excalidraw")
+                      const savePath = isSketchPath(peekDoc.path)
                         ? peekDoc.path
                         : sketchLayerPath(peekDoc.path)
                       handleSketchSave(savePath, json)

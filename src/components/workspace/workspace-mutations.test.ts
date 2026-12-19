@@ -611,6 +611,25 @@ describe("remapStoredId", () => {
 describe("applySessionRemap", () => {
   const allIds = new Set(["a", "b", "c"])
 
+  it("remaps saved view positions and drops those of notes that are gone", () => {
+    const { viewPositions } = applySessionRemap(
+      session({
+        viewPositions: {
+          oldA: { scrollTop: 40, selection: { from: 1, to: 1, context: "x" } },
+          b: { scrollTop: 9 },
+          gone: { scrollTop: 1 },
+        },
+      }),
+      { oldA: "a" },
+      allIds,
+      true,
+    )
+    expect(viewPositions).toEqual({
+      a: { scrollTop: 40, selection: { from: 1, to: 1, context: "x" } },
+      b: { scrollTop: 9 },
+    })
+  })
+
   it("remaps and filters locked ids", () => {
     const { lockedFileIds } = applySessionRemap(
       session({ locked: ["oldA", "gone"] }),

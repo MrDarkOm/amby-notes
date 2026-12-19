@@ -14,6 +14,8 @@ Owns the document surface, editing policy and controls. Public imports come thro
 | Rich Markdown internals                                                                                     | [Tiptap map](../tiptap/MAP.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | CodeMirror source surface                                                                                   | [../source-editor.tsx](../source-editor.tsx)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
+Touch UI uses [the profile](editor-surface-profile.ts), [gestures](../tiptap/use-touch-editing.ts) and [the publisher](mobile-chrome-publisher.tsx).
+
 Before changing mode admission, read
 [Markdown compatibility](../../../../docs/markdown-compatibility.md) and
 [vault format](../../../../docs/vault-format.md). An existing mode preference
@@ -45,6 +47,8 @@ keeps dirty, saving, conflicted and composing editors mounted. [Tab view snapsho
 retain Source selection and history when the text still matches and the caret in Live Preview.
 The tab's saved scroll offset is reapplied on remount. Tabs that have shown another layer
 and Live Preview notes with legacy database blocks keep their existing view lifetime.
+
+Phone: [view-position.ts](view-position.ts) persists scroll and caret.
 
 [Live](../tiptap/note-pages.ts) and [Source](../source-editor.tsx) check the current editor
 buffer on click, then publish the edit through their usual undo and autosave paths.

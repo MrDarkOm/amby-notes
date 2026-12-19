@@ -206,3 +206,39 @@ it("keeps a stable controller across renders", () => {
   rerender({ value: "Hello" })
   expect(serialization()).toBe(first)
 })
+
+it("on the phone, publishes a pause in typing after 50 ms so a crash draft can follow at once", () => {
+  vi.stubEnv("AMBY_SHELL_PLATFORM", "android")
+  const { serialization, insert, onChange } = setup("Hello")
+  serialization().markUserIntent()
+  insert("a")
+  vi.advanceTimersByTime(50)
+  expect(onChange).toHaveBeenCalledTimes(1)
+  vi.unstubAllEnvs()
+})
+
+it("on the phone, a burst of typing is still published at least every 150 ms", () => {
+  vi.stubEnv("AMBY_SHELL_PLATFORM", "android")
+  const { serialization, insert, onChange } = setup("Hello")
+  serialization().markUserIntent()
+  for (let i = 0; i < 6; i += 1) {
+    insert("a")
+    vi.advanceTimersByTime(40)
+  }
+  expect(onChange).toHaveBeenCalledTimes(1)
+  vi.unstubAllEnvs()
+})
+
+it("on the desktop, keeps the 200 ms debounce and has no maximum wait", () => {
+  vi.stubEnv("AMBY_SHELL_PLATFORM", "macos")
+  const { serialization, insert, onChange } = setup("Hello")
+  serialization().markUserIntent()
+  for (let i = 0; i < 12; i += 1) {
+    insert("a")
+    vi.advanceTimersByTime(40)
+  }
+  expect(onChange).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(SERIALIZE_DEBOUNCE_MS)
+  expect(onChange).toHaveBeenCalledTimes(1)
+  vi.unstubAllEnvs()
+})

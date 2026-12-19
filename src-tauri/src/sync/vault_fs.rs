@@ -354,7 +354,10 @@ impl StagedWrite for VaultStaged {
             return Err(FsError::Io("the write is over".into()));
         };
         file.write_all(bytes)
-            .map_err(|error| map_io(&self.rel, &error))
+            .map_err(|error| map_io(&self.rel, &error))?;
+        #[cfg(test)]
+        super::ports_scenarios_tests::process_restart::Boundary::Staged.checkpoint();
+        Ok(())
     }
 
     fn publish(
@@ -363,6 +366,10 @@ impl StagedWrite for VaultStaged {
         expected: ExpectedLocal,
     ) -> Result<(), FsError> {
         let result = self.publish_inner(snapshot, expected);
+        #[cfg(test)]
+        if result.is_ok() {
+            super::ports_scenarios_tests::process_restart::Boundary::Published.checkpoint();
+        }
         if result.is_err() {
             self.remove_temp();
         } else if self.rel.starts_with(".amby/") {
@@ -568,21 +575,20 @@ impl LocalFs for VaultFs {
             fs::create_dir_all(parent).map_err(|error| map_io(to, &error))?;
         }
         if source_kind.is_file() {
-            // A file is linked under the new name and then unlinked: `link` never replaces, so
-            // a file that appeared at the target in the meantime is never overwritten (Д17).
-            match frontmatter::publish_prepared_no_replace(&source, &target) {
+            // The file moves with one exclusive rename (`RENAME_NOREPLACE` or the platform
+            // equivalent): never replaces a file that appeared at the target in the meantime
+            // (Д17), keeps the inode and mtime, and copies nothing. Where the kernel has no
+            // such rename (old Android) it degrades to "look, then rename" under the lock.
+            match amby_core::atomic_fs::rename_no_replace(&source, &target) {
                 Ok(()) => {
-                    fs::remove_file(&source).map_err(|error| map_io(from, &error))?;
                     self.record_amby_change(from);
                     self.record_amby_change(to);
                     Ok(())
                 }
-                Err(frontmatter::AtomicCreateError::AlreadyExists) => {
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                     Err(FsError::AlreadyExists(to.to_string()))
                 }
-                Err(frontmatter::AtomicCreateError::Other(text)) => {
-                    Err(FsError::Io(format!("{from}: {text}")))
-                }
+                Err(error) => Err(map_io(to, &error)),
             }
         } else {
             // A folder has no atomic move that refuses to replace; the target was just found
@@ -662,30 +668,9 @@ impl LocalFs for VaultFs {
     }
 
     fn cleanup_staged(&mut self) -> Result<(), FsError> {
-        let mut folders = vec![self.root.clone()];
-        while let Some(folder) = folders.pop() {
-            let Ok(entries) = fs::read_dir(&folder) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let Ok(kind) = entry.file_type() else {
-                    continue;
-                };
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if kind.is_dir() {
-                    // The folders the listing does not enter hold no temporary files of ours.
-                    let rel_parent = folder
-                        .strip_prefix(&self.root)
-                        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
-                        .unwrap_or_default();
-                    if !is_not_entered(&rel_parent, &name) {
-                        folders.push(entry.path());
-                    }
-                } else if kind.is_file() && name.starts_with('.') && name.contains(".amby-tmp-") {
-                    let _ = fs::remove_file(entry.path());
-                }
-            }
-        }
+        // Sync and local atomic writes share a naming scheme. A sibling can still
+        // be live or hold the only unpublished copy after a crash.
+        amby_core::staging_recovery::recover_stale_staging(&self.root);
         Ok(())
     }
 

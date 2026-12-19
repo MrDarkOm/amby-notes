@@ -5,6 +5,11 @@ import * as React from "react"
 
 import type { EditorHandle } from "../tiptap/constants"
 import type { MarkdownSelection } from "../tiptap/markdown-selection"
+import {
+  restoredViewSelection,
+  seedLiveViewSession,
+  useViewPositionRecorder,
+} from "./use-view-position"
 import type { EmptyTabActionContext } from "@/lib/modules/host"
 import type { TabTarget } from "../use-tabs-store"
 import type { HeaderTab } from "../header-tabs"
@@ -16,6 +21,9 @@ import { FilePickerModal, LayerConfirmDialog, type LayerKind } from "./document-
 import { DocumentHeader, type NoteTrailProps } from "./document-header"
 import { EmptyTab } from "./empty-tab"
 import { DocumentBody, type EditorFrameProps } from "./document-body"
+import { useEditorSurfaceProfile } from "./editor-surface-profile"
+import { MobileChromePublisher } from "./mobile-chrome-publisher"
+import type { DocumentMenuArgs } from "./document-menu"
 import {
   hasMixedLineEndings,
   inspectMarkdownCompatibility,
@@ -293,9 +301,26 @@ export function DocumentEditor({
   const [filePickerMode, setFilePickerMode] = React.useState<"move" | "merge" | null>(null)
   const [filePickerQuery, setFilePickerQuery] = React.useState("")
   const [layerConfirm, setLayerConfirm] = React.useState<EditorLayer | null>(null)
-  const [editorSelection, setEditorSelection] = React.useState<MarkdownSelection | null>(null)
+  const touch = useEditorSurfaceProfile() === "touch"
+  // Phone only: the caret and scroll offset come back after a remount, a background kill, a relaunch.
+  const tracksPosition = touch && editorSurfaceOwner === "document"
+  const [editorSelection, setEditorSelection] = React.useState<MarkdownSelection | null>(() => {
+    if (!tracksPosition) return null
+    if (viewMode === "live") seedLiveViewSession(viewSession, document?.id, document?.content ?? "")
+    return restoredViewSelection(document?.id, document?.content ?? "")
+  })
   const editorSelectionRef = React.useRef<MarkdownSelection | null>(null)
   const editorRef = React.useRef<EditorHandle>(null as unknown as EditorHandle)
+  const [history, setHistory] = React.useState({ canUndo: false, canRedo: false })
+  const handleHistoryChange = React.useCallback(
+    (next: { canUndo: boolean; canRedo: boolean }) =>
+      setHistory((prev) =>
+        prev.canUndo === next.canUndo && prev.canRedo === next.canRedo ? prev : next,
+      ),
+    [],
+  )
+  const undo = React.useCallback(() => editorRef.current?.undo(), [])
+  const redo = React.useCallback(() => editorRef.current?.redo(), [])
   // Compatibility of the note as loaded decides whether Live Preview is forced off.
   const loadedCompatibility = React.useMemo(
     () => inspectMarkdownCompatibility(currentAdmission.content, currentAdmission.source),
@@ -383,11 +408,37 @@ export function DocumentEditor({
     return () => window.removeEventListener(CLOSE_EDITOR_MENUS_EVENT, closeDocumentMenus)
   }, [])
 
+  const selectionDocumentRef = React.useRef(document?.id)
   React.useEffect(() => {
     setEditingTitle(false)
+    // The caret restored for the first document is already in the state; only a change of
+    // document replaces it.
+    if (selectionDocumentRef.current === document?.id) return
+    selectionDocumentRef.current = document?.id
     editorSelectionRef.current = null
-    setEditorSelection(null)
-  }, [document?.id])
+    setEditorSelection(
+      tracksPosition ? restoredViewSelection(document?.id, currentTextRef.current.content) : null,
+    )
+  }, [document?.id, tracksPosition])
+
+  const recordScroll = useViewPositionRecorder({
+    enabled: tracksPosition,
+    docId: document?.id,
+    editorRef,
+    contentRef: currentTextRef,
+    viewSession,
+    live: effectiveViewMode === "live",
+  })
+  const handleScrollPosition = React.useMemo(
+    () =>
+      tracksPosition
+        ? (position: number) => {
+            onScrollPositionChange?.(position)
+            recordScroll(position)
+          }
+        : onScrollPositionChange,
+    [tracksPosition, onScrollPositionChange, recordScroll],
+  )
 
   const handleContentChange = (v: string) => {
     if (!document || effectiveLocked) return
@@ -441,7 +492,7 @@ export function DocumentEditor({
   )
 
   const notePagesFlag = readNotePagesFlag(document?.noteProperties?.properties)
-  const headerElement = (
+  const headerElement = touch ? null : (
     <DocumentHeader
       NoteTrail={noteTrail}
       onOpenTab={onOpenTab}
@@ -562,6 +613,69 @@ export function DocumentEditor({
     )
   }
 
+  const noticesElement = (
+    <NoteNotices
+      document={document}
+      warningKey={editingPolicy.warningKey}
+      canRestoreDeleted={canRestoreDeleted}
+      onRestoreDeleted={onRestoreDeleted}
+      onCloseTab={onCloseTab}
+    />
+  )
+
+  const menuArgs: DocumentMenuArgs = {
+    hasDocument: true,
+    activeLayer,
+    onLayerChange,
+    onUnlinkLayer,
+    onDeleteLayer,
+    docPath: document.path,
+    databasesEnabled,
+    canvasEnabled,
+    sketchEnabled,
+    isLocked: effectiveLocked,
+    onToggleLock,
+    viewMode: effectiveViewMode,
+    onViewModeChange: handleEditorViewModeChange,
+    contentWidth,
+    onContentWidthChange: (width) => onContentWidthChange?.(width),
+    nestedNotes: nestedNotes ?? [],
+    nestedNotesPlacement: nestedNotesPlacement ?? "top",
+    onNestedNotesPlacementChange,
+    notePagesFlag,
+    onNotePagesFlagChange,
+    linkedLayers,
+    supernotesEnabled,
+    canCreateDatabaseLayer,
+    onRequestAttachLayer: setLayerConfirm,
+    isFavorite,
+    onToggleFavorite,
+    onOpenInNewTab,
+    onSplitRight,
+    onSplitDown,
+    onRequestMove: onMoveFile
+      ? () => {
+          setFilePickerQuery("")
+          setFilePickerMode("move")
+        }
+      : undefined,
+    onRequestMerge: onMergeFile
+      ? () => {
+          setFilePickerQuery("")
+          setFilePickerMode("merge")
+        }
+      : undefined,
+    onCopyPath: copyPath,
+    onExportCsv,
+    onExportSqlite,
+    onCopyAgentGuide,
+    onExportImage,
+    onShowInExplorer,
+    onRequestRename: onRenameTitle ? () => setEditingTitle(true) : undefined,
+    onDeleteFile,
+  }
+  const publishesChrome = touch && !hideNavigation && editorSurfaceOwner === "document"
+
   const editorBody = (
     <DocumentBody
       docId={document.id}
@@ -615,18 +729,11 @@ export function DocumentEditor({
       viewSession={viewSession}
       scrollPositionKey={scrollPositionKey}
       scrollPosition={scrollPosition}
-      onScrollPositionChange={onScrollPositionChange}
+      onScrollPositionChange={handleScrollPosition}
       viewModeMenuOpen={viewModeMenuOpen}
       onViewModeMenuOpenChange={(open) => setExclusiveMenu("view", open)}
-      notices={
-        <NoteNotices
-          document={document}
-          warningKey={editingPolicy.warningKey}
-          canRestoreDeleted={canRestoreDeleted}
-          onRestoreDeleted={onRestoreDeleted}
-          onCloseTab={onCloseTab}
-        />
-      }
+      notices={noticesElement}
+      onHistoryChange={touch ? handleHistoryChange : undefined}
     />
   )
 
@@ -635,12 +742,25 @@ export function DocumentEditor({
       <div
         ref={isPeekSurface ? undefined : setSurfaceElement}
         className={
-          isPeekSurface
+          isPeekSurface || touch
             ? "amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-transparent"
             : `amby-workspace-surface relative ${isFocusMode ? "" : "mb-2"} mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg`
         }
-        style={isPeekSurface ? undefined : { boxShadow: "var(--shadow-editor-surface)" }}
+        style={isPeekSurface || touch ? undefined : { boxShadow: "var(--shadow-editor-surface)" }}
       >
+        {publishesChrome && (
+          <MobileChromePublisher
+            title={document.title}
+            treeItems={treeItems}
+            documentId={document.id}
+            menu={menuArgs}
+            canUndo={history.canUndo}
+            canRedo={history.canRedo}
+            undo={undo}
+            redo={redo}
+            notices={noticesElement}
+          />
+        )}
         {headerElement}
         {isPeekSurface ? (
           editorBody

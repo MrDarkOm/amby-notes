@@ -1,3 +1,4 @@
+import { isSketchPath } from "@/lib/sketch-format"
 import { canvasLayerPath, sketchLayerPath, wsPathStem } from "../workspace-tree-utils"
 import * as React from "react"
 import type { EditorLayer } from "../use-view-state-store"
@@ -57,9 +58,7 @@ export function useLayerLoadEffects({
   React.useEffect(() => {
     if (!currentDocId || !currentDocPath) return
     if (currentLayer !== "sketch") return
-    const path = currentDocPath.endsWith(".excalidraw")
-      ? currentDocPath
-      : sketchLayerPath(currentDocPath)
+    const path = isSketchPath(currentDocPath) ? currentDocPath : sketchLayerPath(currentDocPath)
     if (openSketches[path] !== undefined) return
     let cancelled = false
     loadSketchBuffer(path).then((content) => {

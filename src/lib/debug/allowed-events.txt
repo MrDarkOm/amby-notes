@@ -6,10 +6,15 @@
 # plus started / completed / succeeded / failed) are accepted by the filters themselves.
 # src/lib/debug/event-registry.test.ts holds this list to every logger.*("name") call and every
 # backend `event = "name"`.
+android_back.listen_failed
+android_back.unregister_failed
 app_starting
 apply_database_value_batch
 archive.server_list_failed
 archive.server_restore_failed
+archive.staging_delete_failed
+archive.staging_list_failed
+archive.staging_restore_failed
 archive_migration_done
 archive_migration_failed
 archive_migration_preflight

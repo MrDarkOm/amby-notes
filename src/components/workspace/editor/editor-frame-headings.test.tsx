@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import * as React from "react"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EditorView } from "@codemirror/view"
 import type { Editor } from "@tiptap/core"
@@ -88,6 +88,9 @@ describe("DocumentEditor editorFrame appendMissingHeadings contract", () => {
         </NotePagesDossierContext.Provider>,
       )
       const add = await screen.findByRole("button", { name: ADD_SECTIONS_LABEL })
+      if (viewMode === "source") {
+        await waitFor(() => expect(container.querySelector(".cm-editor")).not.toBeNull())
+      }
       expect(onChange).not.toHaveBeenCalled()
 
       const draft = "## Биография\n\nНесохранённая правка"
@@ -135,7 +138,7 @@ describe("DocumentEditor editorFrame appendMissingHeadings contract", () => {
 
   it("starts a document with second-level headings even when Source contains only spaces", async () => {
     const onChange = vi.fn()
-    render(
+    const { container } = render(
       <NotePagesDossierContext.Provider value={true}>
         <DocumentEditor
           document={{ ...olderNote, content: "    " }}
@@ -145,6 +148,7 @@ describe("DocumentEditor editorFrame appendMissingHeadings contract", () => {
         />
       </NotePagesDossierContext.Provider>,
     )
+    await waitFor(() => expect(container.querySelector(".cm-editor")).not.toBeNull())
     fireEvent.click(await screen.findByRole("button", { name: ADD_SECTIONS_LABEL }))
     act(() => flushEditorSerializations())
     expect(onChange.mock.lastCall?.[0]).toMatch(/^ {4}\n\n## Основное\n\n## Характеристика/u)

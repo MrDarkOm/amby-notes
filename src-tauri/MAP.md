@@ -9,7 +9,7 @@ Use this map for app bootstrap, permissions and packaging; use
 | Desktop manifest and workspace lockfile            | [Cargo.toml](Cargo.toml), [Cargo.lock](../Cargo.lock)                                                                                    |
 | App/window/security/bundle/updater configuration   | [tauri.conf.json](tauri.conf.json)                                                                                                       |
 | Platform bundle overrides                          | [tauri.macos.conf.json](tauri.macos.conf.json)                                                                                           |
-| Narrow capability declarations                     | [capabilities/default.json](capabilities/default.json)                                                                                   |
+| Narrow capability declarations (`default` = all platforms; `main-desktop` and `note-window` = desktop only, `main-mobile` (Back button listener) = Android only, via `platforms`) | [capabilities/](capabilities/) |
 | Build hook                                         | [build.rs](build.rs)                                                                                                                     |
 | App icons                                          | [icons/](icons/)                                                                                                                         |
 | Frontend integration guards                        | [tauri-capabilities.test.ts](../src/lib/tauri-capabilities.test.ts), [tauri-build-config.test.ts](../src/lib/tauri-build-config.test.ts) |
@@ -35,10 +35,16 @@ Event) and a quit with no editing window are answered `NSTerminateNow`, as befor
 typing. `TerminateGate` is the tested state machine. The update
 install in the renderer has its own path, see [src/lib map](../src/lib/MAP.md).
 Vault access is granted dynamically to the selected canonical vault; do not
-add broad static filesystem scopes or relax CSP to silence tests.
+add broad static filesystem scopes or relax CSP to silence tests. `tauri.conf.json` sets
+`dangerousDisableAssetCspModification: ["style-src"]` (owner decision, 2026-12-17): Tauri adds a nonce to every
+injected directive, which makes browsers ignore the declared `'unsafe-inline'`, so vendor style elements (Radix
+scroll lock, the emoji picker) were refused. Scripts keep their nonces and hashes.
 
 Read [filesystem-security.md](../docs/filesystem-security.md) for path/security
 work and [update-system.md](../docs/update-system.md) for release/updater changes.
 Configuration/plugins/permissions/IPC/packaging/updater changes require a native
 build (or a recorded reason it could not run), not only a Vite build.
 Never commit `target/` or generated bundles. Ordinary work does not bump versions.
+
+
+Android [MainActivity](gen/android/app/src/main/java/local/amby/spike/MainActivity.kt) owns keyboard insets and the native Back fallback. The [display info plugin](gen/android/app/src/main/java/local/amby/spike/DisplayInfoPlugin.kt) supplies optional document names and MIME types to the [Rust importer](src/commands/mobile_import.rs). Only the main Android window has permission to register and remove app listeners through [main-mobile.json](capabilities/main-mobile.json).

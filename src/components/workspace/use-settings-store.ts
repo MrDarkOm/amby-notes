@@ -5,6 +5,7 @@ import { emitTo, listen } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { LogicalSize } from "@tauri-apps/api/dpi"
 import { setLanguage } from "@/lib/i18n"
+import { isMobileShell } from "@/lib/platform"
 import { isTauri } from "@/lib/storage"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { errorType, logger, configureLogger } from "@/lib/logger"
@@ -280,12 +281,13 @@ export function useApplyPreferences(): boolean {
  * exported flusher so a resize followed immediately by close is not lost.
  */
 export function useWindowStatePersistence(enabled: boolean): boolean {
+  const active = enabled && !isMobileShell()
   const hydrated = useSettingsStore((s) => s.hydrated)
   const setPrefs = useSettingsStore((s) => s.setPrefs)
-  const [restored, setRestored] = React.useState(!enabled)
+  const [restored, setRestored] = React.useState(!active)
 
   React.useEffect(() => {
-    if (!enabled) {
+    if (!active) {
       setRestored(true)
       return
     }
@@ -339,10 +341,10 @@ export function useWindowStatePersistence(enabled: boolean): boolean {
     return () => {
       cancelled = true
     }
-  }, [enabled, hydrated])
+  }, [active, hydrated])
 
   React.useEffect(() => {
-    if (!enabled || !hydrated || !restored || !isTauri()) return
+    if (!active || !hydrated || !restored || !isTauri()) return
 
     const win = getCurrentWindow()
     if (win.label !== MAIN_WINDOW_LABEL) return
@@ -432,7 +434,7 @@ export function useWindowStatePersistence(enabled: boolean): boolean {
       if (windowStateFlusher === flush) windowStateFlusher = null
       cleanupResize()
     }
-  }, [enabled, hydrated, restored, setPrefs])
+  }, [active, hydrated, restored, setPrefs])
 
-  return !enabled || !hydrated || restored
+  return !active || !hydrated || restored
 }

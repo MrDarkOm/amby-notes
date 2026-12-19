@@ -1,5 +1,4 @@
 import type { RenameOutcome } from "../file-actions/rename-outcome"
-import { MissingTabTarget } from "../missing-tab-target"
 import type { ActivityButton, PanelId, Side, PanelRenderProps } from "../panel-registry"
 import type { LayoutLeafItem } from "../split-tree"
 import type { ModuleContext } from "../modules"
@@ -8,24 +7,15 @@ import type { RefreshSync } from "../sync/use-refresh-sync"
 import type { SpotlightCreateAction } from "../sidebar-search"
 import type { Tab } from "../use-tabs-store"
 import * as React from "react"
-import { useTranslation } from "react-i18next"
 import { motion } from "motion/react"
 import { ActivityBar } from "../activity-bar"
 import { PanelHost } from "../panel-host"
-import { GraphTabView, LazyEditorFallback, SurfaceSuspense } from "./lazy-surfaces"
 import type { HelpContext } from "../help-modal"
 import type { SettingsNavigationTarget } from "../settings-navigation"
-import { FolderView } from "../folder-view"
 import type { TreeItem } from "../sidebar-tree"
-import {
-  CreativePluginRequiredFallback,
-  ModuleRequiredFallback,
-} from "../editor/module-required-fallback"
-import { useIsModuleFailed, useTabKind } from "@/lib/modules/host"
 import { motionTransitions } from "@/lib/motion-config"
+import { SinglePaneContent } from "./single-pane-content"
 import { WorkspaceOverlays } from "./workspace-overlays"
-import { useTabsStore } from "../use-tabs-store"
-import { useVaultStore } from "../use-vault-store"
 
 interface WorkspaceFocusLayoutProps {
   setFocusShowLeft: React.Dispatch<React.SetStateAction<boolean>>
@@ -162,12 +152,6 @@ export function WorkspaceFocusLayout({
   deleteConfirmationDialog,
   propertyMigrationDialog,
 }: WorkspaceFocusLayoutProps) {
-  const { t } = useTranslation()
-  // What the layout shows depends on the active tab and the open vault; it reads them itself.
-  const activeTab = useTabsStore((s) => s.tabs.find((tab) => tab.key === s.activeTabKey) ?? null)
-  const vault = useVaultStore((s) => s.vault) ?? ""
-  const activeContributedTab = useTabKind(activeTab?.kind)
-  const creativeFailed = useIsModuleFailed("amby.creative")
   // The full-window focus mode layer hosts the active workspace and its edge panels.
   return (
     <div
@@ -180,74 +164,32 @@ export function WorkspaceFocusLayout({
         if (e.clientX > w - 20) setFocusShowRight(true)
       }}
     >
-      {activeTab?.kind === "graph" ? (
-        graphEnabled ? (
-          <SurfaceSuspense scope="graph">
-            <div
-              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg"
-              style={{ boxShadow: "var(--shadow-editor-surface)" }}
-            >
-              <GraphTabView
-                selectedId={null}
-                onSelect={handleSelect}
-                vault={vault}
-                treeItems={treeItems}
-                onBack={handleBack}
-                onOpenInNewTab={handleOpenInNewTab}
-                onTagClick={showTagInPanel}
-                onRefresh={refreshLinkGraph}
-                isFocusMode={isFocusMode}
-                onToggleFocusMode={isFocusMode ? handleExitFocusMode : handleEnterFocusMode}
-                onForward={handleForward}
-                canGoBack={canGoBack}
-                canGoForward={canGoForward}
-              />
-            </div>
-          </SurfaceSuspense>
-        ) : (
-          <ModuleRequiredFallback
-            moduleId="amby.graph"
-            moduleName={t("settings.modules.graph")}
-            onEnableModule={() => {
-              void setModuleEnabled("graph", true, { vault })
-            }}
-          />
-        )
-      ) : activeContributedTab && activeTab ? (
-        <SurfaceSuspense scope={activeTab.kind} resetKey={activeTab.fileId}>
-          <div
-            className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg"
-            style={{ boxShadow: "var(--shadow-editor-surface)" }}
-          >
-            {renderContributedTab()}
-          </div>
-        </SurfaceSuspense>
-      ) : activeTab?.kind === "creative" ? (
-        creativeEnabled && !creativeFailed ? (
-          <LazyEditorFallback />
-        ) : (
-          <CreativePluginRequiredFallback
-            vault={vault}
-            onEnableModule={() => setModuleEnabled("creative", true, { vault })}
-          />
-        )
-      ) : activeFolder?.type === "folder" ? (
-        <FolderView
-          isFocusMode={isFocusMode}
-          folder={activeFolder}
-          onOpenItem={handleSelect}
-          onOpenInNewTab={handleOpenInNewTab}
-          onNewNote={handleNewFileIn}
-          onNewFolder={handleNewFolderIn}
-          onConvertToNote={handleConvertFolderToNote}
-          onRename={handleRenameFile}
-          onIconChange={(icon) => handleSetIcon(activeFolder.id, icon)}
-        />
-      ) : activeFolderMissing && activeTab ? (
-        <MissingTabTarget tabKey={activeTab.key} title={activeTab.title} />
-      ) : (
-        renderCachedTabSurfaces(true)
-      )}
+      <SinglePaneContent
+        isFocusMode={isFocusMode}
+        graphEnabled={graphEnabled}
+        handleSelect={handleSelect}
+        treeItems={treeItems}
+        handleBack={handleBack}
+        handleOpenInNewTab={handleOpenInNewTab}
+        showTagInPanel={showTagInPanel}
+        refreshLinkGraph={refreshLinkGraph}
+        handleExitFocusMode={handleExitFocusMode}
+        handleEnterFocusMode={handleEnterFocusMode}
+        handleForward={handleForward}
+        canGoBack={canGoBack}
+        canGoForward={canGoForward}
+        setModuleEnabled={setModuleEnabled}
+        creativeEnabled={creativeEnabled}
+        renderContributedTab={renderContributedTab}
+        activeFolder={activeFolder}
+        activeFolderMissing={activeFolderMissing}
+        handleRenameFile={handleRenameFile}
+        handleNewFileIn={handleNewFileIn}
+        handleNewFolderIn={handleNewFolderIn}
+        handleConvertFolderToNote={handleConvertFolderToNote}
+        handleSetIcon={handleSetIcon}
+        renderCachedTabSurfaces={renderCachedTabSurfaces}
+      />
 
       {/* Left sidebar overlay. */}
       <motion.div

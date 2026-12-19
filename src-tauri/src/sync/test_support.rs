@@ -48,6 +48,14 @@ impl SecretStore for MemorySecrets {
         self.map.lock().unwrap().remove(name);
         Ok(())
     }
+
+    fn wipe(&self) -> Result<(), SecretError> {
+        if self.fail.load(Ordering::SeqCst) {
+            return Err(SecretError);
+        }
+        self.map.lock().unwrap().clear();
+        Ok(())
+    }
 }
 
 impl MemorySecrets {
@@ -392,7 +400,10 @@ pub struct Env {
 impl Env {
     /// A server, an account with one device and one space.
     pub fn new() -> Self {
-        let target = Target::from_env();
+        Self::with_target(Target::from_env())
+    }
+
+    pub fn with_target(target: Target) -> Self {
         let account = enroll(&target, "a long enough password for tests");
         let space = account.create_space();
         Self {

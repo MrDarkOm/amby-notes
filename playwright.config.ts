@@ -28,7 +28,25 @@ export function browserConfig(dev = process.env.AMBY_E2E_DEV === "1") {
       actionTimeout: 10_000,
     },
     outputDir: "node_modules/.cache/amby-e2e",
-    projects: [{ name: "webkit", use: { ...devices["Desktop Safari"] } }],
+    projects: [
+      {
+        name: "webkit",
+        testIgnore: "**/mobile/**",
+        use: { ...devices["Desktop Safari"] },
+      },
+      {
+        name: "webkit-phone",
+        testMatch: "**/mobile/**/*.spec.ts",
+        use: {
+          ...devices["Desktop Safari"],
+          userAgent:
+            "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Mobile Safari/537.36",
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          isMobile: true,
+        },
+      },
+    ],
     webServer: {
       command: dev
         ? `npm run dev -- --port ${port} --strictPort`

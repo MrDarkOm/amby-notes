@@ -28,7 +28,6 @@ native-contract = []
 amby-core = { path = "../crates/amby-core" }
 tauri = { version = "2", features = ["macos-private-api", "protocol-asset", "devtools"] }
 tauri-plugin-dialog = "2"
-tauri-plugin-single-instance = "2"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 tauri-plugin-process = "2"
 tracing = "0.1"
@@ -42,14 +41,11 @@ url = "2"
 base64 = "0.22"
 regex = "1"
 reqwest = { version = "0.13", features = ["json", "rustls", "stream", "webpki-roots"], default-features = false }
-rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
 futures-util = "0.3"
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
 ulid = "3"
 walkdir = "2"
 notify = "8"
-# keyring 3 has no default backend; without these features it silently uses mock storage.
-keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
 specta = { version = "=2.0.0-rc.28", features = ["derive", "serde_json"] }
 specta-typescript = "0.0.15"
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
@@ -66,6 +62,24 @@ zeroize = "1"
 hex = "0.4"
 unicode-normalization = "0.1"
 
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = "2"
+rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
+
+# keyring 3 has no default backend; without these features it silently uses mock storage. It is
+# desktop-only: Android has no keyring v3 backend, so it must not even compile there.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
+
+# The sync secrets and the AI keys live in Android Keystore-encrypted SharedPreferences files
+# instead (sync/secrets_android.rs, credentials.rs).
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = "2.0.0"
+tauri-plugin-fs = "2"
+tempfile = "3"
+percent-encoding = "2"
+keyring-core = "1"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "3.7"
 objc2 = "0.6"
@@ -77,6 +91,8 @@ webview2-com = "0.39"
 windows-core = "0.62"
 
 [dev-dependencies]
+tempfile = "3"
+percent-encoding = "2"
 amby-core = { path = "../crates/amby-core", features = ["test-support"] }
 # The server of the sync workspace, started inside a test (stage Э4: the link against a real server).
 amby-sync-conformance = { path = "../sync/conformance" }

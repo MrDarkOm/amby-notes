@@ -99,6 +99,8 @@ fn no_replace_fallback_handles_unsupported_hard_links_and_collisions() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+// Android publishes through the staged rename instead, covered below.
+#[cfg(not(target_os = "android"))]
 #[test]
 fn no_replace_fallback_cleans_a_reserved_target_after_copy_failure() {
     let dir = std::env::temp_dir().join(format!(
@@ -264,5 +266,397 @@ fn rename_no_replace_moves_to_a_free_name_and_refuses_a_taken_one() {
     rename_no_replace(&a, &c).unwrap();
     assert!(!a.exists());
     assert_eq!(fs::read_to_string(&c).unwrap(), "a");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(any(
+    target_os = "android",
+    target_os = "linux",
+    target_os = "macos",
+    windows
+))]
+#[test]
+fn strict_rename_preserves_the_losing_source_when_publishers_race() {
+    let dir = std::env::temp_dir().join(format!(
+        "amby-strict-rename-{}-{}",
+        std::process::id(),
+        TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir(&dir).unwrap();
+    let target = dir.join("published");
+    let start = std::sync::Barrier::new(2);
+    let sources = ["first", "second"];
+    for name in sources {
+        fs::write(dir.join(name), name).unwrap();
+    }
+    let results = std::thread::scope(|scope| {
+        let writers = sources.map(|name| {
+            let from = dir.join(name);
+            let (start, target) = (&start, &target);
+            scope.spawn(move || {
+                start.wait();
+                rename_no_replace_strict(&from, target)
+            })
+        });
+        writers.map(|writer| writer.join().unwrap())
+    });
+    let winner = results.iter().position(Result::is_ok).unwrap();
+    let loser = 1 - winner;
+    assert_eq!(
+        results[loser].as_ref().unwrap_err().kind(),
+        std::io::ErrorKind::AlreadyExists
+    );
+    assert_eq!(fs::read_to_string(target).unwrap(), sources[winner]);
+    assert!(!dir.join(sources[winner]).exists());
+    assert_eq!(
+        fs::read_to_string(dir.join(sources[loser])).unwrap(),
+        sources[loser]
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(target_os = "android")]
+#[test]
+fn denied_link_can_publish_without_consuming_the_prepared_source() {
+    assert!(hard_link_is_unsupported(
+        &std::io::Error::from_raw_os_error(libc::EACCES)
+    ));
+    let dir = std::env::temp_dir().join(format!(
+        "amby-android-publish-{}-{}",
+        std::process::id(),
+        TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir(&dir).unwrap();
+    let source = dir.join("prepared");
+    let target = dir.join("target");
+    fs::write(&source, "first").unwrap();
+    publish_prepared_no_replace(&source, &target).unwrap();
+    assert_eq!(fs::read_to_string(&source).unwrap(), "first");
+    let other = dir.join("other");
+    fs::write(&other, "second").unwrap();
+    assert_eq!(
+        publish_prepared_no_replace(&other, &target),
+        Err(AtomicCreateError::AlreadyExists)
+    );
+    assert_eq!(fs::read_to_string(&other).unwrap(), "second");
+    assert_eq!(fs::read_to_string(&target).unwrap(), "first");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(target_os = "android")]
+#[test]
+fn android_publish_never_exposes_a_partial_target_after_copy_failure() {
+    let dir = std::env::temp_dir().join(format!(
+        "amby-android-partial-{}-{}",
+        std::process::id(),
+        TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("note.md");
+
+    FAIL_STAGED_COPY.with(|fail| fail.set(true));
+    let error = atomic_write_new(&path, "partial").unwrap_err();
+    FAIL_STAGED_COPY.with(|fail| fail.set(false));
+
+    assert!(matches!(error, AtomicCreateError::Other(_)));
+    assert!(!path.exists());
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+mod staged_publish {
+    use super::*;
+
+    fn scratch(label: &str) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!(
+            "amby-staged-{label}-{}-{}",
+            std::process::id(),
+            TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let source = dir.join(".note.md.amby-tmp-prepared");
+        fs::write(&source, b"prepared bytes").unwrap();
+        let target = dir.join("note.md");
+        (dir, source, target)
+    }
+
+    /// Only the prepared source (and, when expected, the target) may remain.
+    fn assert_only(dir: &Path, expected: usize) {
+        assert_eq!(fs::read_dir(dir).unwrap().count(), expected);
+    }
+
+    #[test]
+    fn staged_publish_creates_the_target_whole_and_keeps_the_source() {
+        let (dir, source, target) = scratch("ok");
+        publish_via_staged_rename(&source, &target).unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"prepared bytes");
+        assert_eq!(fs::read(&source).unwrap(), b"prepared bytes");
+        assert_only(&dir, 2);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn staged_publish_never_replaces_an_existing_target() {
+        let (dir, source, target) = scratch("exists");
+        fs::write(&target, b"competitor").unwrap();
+        assert_eq!(
+            publish_via_staged_rename(&source, &target),
+            Err(AtomicCreateError::AlreadyExists)
+        );
+        assert_eq!(fs::read(&target).unwrap(), b"competitor");
+        assert_eq!(fs::read(&source).unwrap(), b"prepared bytes");
+        assert_only(&dir, 2);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn staged_publish_failure_after_a_partial_copy_leaves_no_target() {
+        let (dir, source, target) = scratch("partial");
+        FAIL_STAGED_COPY.with(|fail| fail.set(true));
+        let result = publish_via_staged_rename(&source, &target);
+        FAIL_STAGED_COPY.with(|fail| fail.set(false));
+        assert!(matches!(result, Err(AtomicCreateError::Other(_))));
+        assert!(!target.exists());
+        assert_eq!(fs::read(&source).unwrap(), b"prepared bytes");
+        assert_only(&dir, 1);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn staged_publish_loses_a_race_without_touching_the_competitor() {
+        let (dir, source, target) = scratch("race");
+        CREATE_TARGET_BEFORE_STAGED_RENAME
+            .with(|pending| pending.replace(Some(b"late competitor".to_vec())));
+        let result = publish_via_staged_rename(&source, &target);
+        CREATE_TARGET_BEFORE_STAGED_RENAME.with(|pending| pending.replace(None));
+        assert_eq!(result, Err(AtomicCreateError::AlreadyExists));
+        assert_eq!(fs::read(&target).unwrap(), b"late competitor");
+        assert_eq!(fs::read(&source).unwrap(), b"prepared bytes");
+        assert_only(&dir, 2);
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+fn rename_test_dir(label: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "amby-{label}-{}-{}",
+        std::process::id(),
+        TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn renameat2_is_only_trusted_from_android_api_30() {
+    assert!(!renameat2_allowed_for_api(24));
+    assert!(!renameat2_allowed_for_api(26));
+    assert!(!renameat2_allowed_for_api(29));
+    assert!(renameat2_allowed_for_api(30));
+    assert!(renameat2_allowed_for_api(35));
+}
+
+#[test]
+fn old_android_api_never_reaches_the_syscall_but_still_refuses_to_replace() {
+    // API 26-29 may kill the process (SIGSYS) on renameat2, so it must not be called.
+    let dir = rename_test_dir("api29-rename");
+    let (a, b, c) = (dir.join("a"), dir.join("b"), dir.join("c"));
+    fs::write(&a, "a").unwrap();
+    fs::write(&b, "b").unwrap();
+    FORCE_API_LEVEL.with(|level| level.set(Some(29)));
+    let kernel = rename_no_replace_kernel(&a, &c).unwrap_err();
+    assert!(rename_flag_is_unsupported(&kernel));
+    assert!(
+        a.exists() && !c.exists(),
+        "the gate must not touch the files"
+    );
+    let refused = rename_no_replace_strict(&a, &b).unwrap_err();
+    assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(fs::read_to_string(&a).unwrap(), "a");
+    assert_eq!(fs::read_to_string(&b).unwrap(), "b");
+    rename_no_replace_strict(&a, &c).unwrap();
+    assert!(!a.exists());
+    assert_eq!(fs::read_to_string(&c).unwrap(), "a");
+    FORCE_API_LEVEL.with(|level| level.set(None));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn unsupported_exclusive_rename_falls_back_without_replacing_or_losing_bytes() {
+    let dir = rename_test_dir("enosys-rename");
+    let (a, b, c) = (dir.join("a"), dir.join("b"), dir.join("c"));
+    fs::write(&a, "a").unwrap();
+    fs::write(&b, "b").unwrap();
+    let folder = dir.join("folder");
+    fs::create_dir(&folder).unwrap();
+    FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(true));
+    for result in [
+        rename_no_replace_strict(&a, &b),
+        rename_no_replace(&a, &b),
+        rename_no_replace(&a, &folder),
+    ] {
+        assert_eq!(
+            result.unwrap_err().kind(),
+            std::io::ErrorKind::AlreadyExists
+        );
+    }
+    assert_eq!(fs::read_to_string(&a).unwrap(), "a");
+    assert_eq!(fs::read_to_string(&b).unwrap(), "b");
+    assert!(folder.is_dir());
+    rename_no_replace_strict(&a, &c).unwrap();
+    assert!(!a.exists());
+    assert_eq!(fs::read_to_string(&c).unwrap(), "a");
+    FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(false));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn unsupported_exclusive_rename_keeps_the_inode_of_a_moved_file() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = rename_test_dir("enosys-inode");
+    let (a, c) = (dir.join("a"), dir.join("c"));
+    fs::write(&a, "payload").unwrap();
+    let inode = fs::metadata(&a).unwrap().ino();
+    FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(true));
+    rename_no_replace_strict(&a, &c).unwrap();
+    FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(false));
+    assert_eq!(fs::metadata(&c).unwrap().ino(), inode);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn staged_publish_on_old_android_uses_check_then_rename_and_never_replaces() {
+    let dir = rename_test_dir("api29-staged");
+    let (source, target) = (dir.join("prepared"), dir.join("target"));
+    fs::write(&source, "new").unwrap();
+    FORCE_API_LEVEL.with(|level| level.set(Some(26)));
+    publish_via_staged_rename(&source, &target).unwrap();
+    assert_eq!(fs::read_to_string(&target).unwrap(), "new");
+    assert_eq!(fs::read_to_string(&source).unwrap(), "new");
+    fs::write(&source, "other").unwrap();
+    assert_eq!(
+        publish_via_staged_rename(&source, &target),
+        Err(AtomicCreateError::AlreadyExists)
+    );
+    FORCE_API_LEVEL.with(|level| level.set(None));
+    assert_eq!(fs::read_to_string(&target).unwrap(), "new");
+    assert_eq!(
+        fs::read_dir(&dir).unwrap().count(),
+        2,
+        "no staging leftovers"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn streamed_import_never_publishes_partial_or_replaces_existing_bytes() {
+    let dir = std::env::temp_dir().join(format!(
+        "amby-stream-test-{}-{}",
+        std::process::id(),
+        TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("image.jpg");
+    let bytes = b"original";
+    let mut observed = false;
+    atomic_copy_reader_new(&bytes[..], &path, 8, |tmp| {
+        assert_eq!(fs::read(tmp).unwrap(), bytes);
+        assert!(!path.exists());
+        observed = true;
+    })
+    .unwrap();
+    assert!(observed);
+    assert!(matches!(
+        atomic_copy_reader_new(&b"new"[..], &path, 8, |_| {}),
+        Err(AtomicCreateError::AlreadyExists)
+    ));
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    let other = dir.join("other.jpg");
+    assert!(atomic_copy_reader_new(&bytes[..], &other, 7, |_| panic!("over limit")).is_err());
+    struct Broken;
+    impl Read for Broken {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("provider disconnected"))
+        }
+    }
+    assert!(
+        atomic_copy_reader_new((&bytes[..]).chain(Broken), &other, 99, |_| panic!(
+            "truncated"
+        ))
+        .is_err()
+    );
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn old_android_new_file_publish_only_renames_a_complete_staging_file() {
+    let dir = rename_test_dir("api26-whole");
+    let (source, target) = (dir.join("prepared"), dir.join("target"));
+    fs::write(&source, "complete content").unwrap();
+    let observed = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = observed.clone();
+    let watched_dir = dir.clone();
+    BEFORE_FALLBACK_PUBLISH.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move |staging: &Path| {
+            let target_exists = watched_dir.join("target").exists();
+            let staged = fs::read(staging).ok();
+            seen.borrow_mut().push((target_exists, staged));
+            Ok(())
+        }));
+    });
+    FORCE_API_LEVEL.with(|level| level.set(Some(26)));
+    let result = publish_via_staged_rename(&source, &target);
+    FORCE_API_LEVEL.with(|level| level.set(None));
+    BEFORE_FALLBACK_PUBLISH.with(|hook| *hook.borrow_mut() = None);
+    result.unwrap();
+    assert_eq!(
+        observed.borrow().as_slice(),
+        &[(false, Some(b"complete content".to_vec()))],
+        "the final name must not exist while the content is still being staged"
+    );
+    assert_eq!(fs::read_to_string(&target).unwrap(), "complete content");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn old_android_failure_before_publish_leaves_no_target_and_no_temp() {
+    let dir = rename_test_dir("api26-fail");
+    let (source, target) = (dir.join("prepared"), dir.join("target"));
+    fs::write(&source, "content").unwrap();
+    BEFORE_FALLBACK_PUBLISH.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(|_: &Path| Err("injected".to_string())));
+    });
+    FORCE_API_LEVEL.with(|level| level.set(Some(26)));
+    let result = publish_via_staged_rename(&source, &target);
+    FORCE_API_LEVEL.with(|level| level.set(None));
+    BEFORE_FALLBACK_PUBLISH.with(|hook| *hook.borrow_mut() = None);
+    assert!(matches!(result, Err(AtomicCreateError::Other(_))));
+    assert!(!target.exists());
+    assert_eq!(fs::read_to_string(&source).unwrap(), "content");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn old_android_publish_refuses_a_competing_target_and_cleans_staging() {
+    let dir = rename_test_dir("api26-race");
+    let (source, target) = (dir.join("prepared"), dir.join("target"));
+    fs::write(&source, "new").unwrap();
+    CREATE_TARGET_BEFORE_STAGED_RENAME.with(|pending| pending.replace(Some(b"late".to_vec())));
+    FORCE_API_LEVEL.with(|level| level.set(Some(26)));
+    let result = publish_via_staged_rename(&source, &target);
+    FORCE_API_LEVEL.with(|level| level.set(None));
+    CREATE_TARGET_BEFORE_STAGED_RENAME.with(|pending| pending.replace(None));
+    assert_eq!(result, Err(AtomicCreateError::AlreadyExists));
+    assert_eq!(fs::read_to_string(&target).unwrap(), "late");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
     fs::remove_dir_all(dir).unwrap();
 }

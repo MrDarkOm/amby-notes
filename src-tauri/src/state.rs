@@ -54,6 +54,7 @@ fn show_main_window<R: tauri::Runtime>(
             tauri::WebviewWindowBuilder::from_config(app, &config)?.build()?
         }
     };
+    #[cfg(desktop)]
     if window.is_minimized()? {
         window.unminimize()?;
     }
@@ -97,10 +98,12 @@ pub fn install_settings_requests<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 /// Id of Amby's own Quit item. On macOS it replaces the predefined Quit item: that one sends
 /// `terminate:`, which ends the process without asking any window to close, so the last edits of an
 /// open note were never saved (SAVE-04).
+#[cfg(any(desktop, test))]
 pub const QUIT_MENU_ID: &str = "amby-quit";
 
 /// What Quit does with the windows that are open now.
 #[derive(Debug, PartialEq, Eq)]
+#[cfg(any(desktop, test))]
 pub enum QuitPlan {
     /// Ask these windows to close. Each saves its edits in its own close handler (and may stay
     /// open when its text would be lost); the process exits once the last one is gone.
@@ -109,6 +112,7 @@ pub enum QuitPlan {
     Exit,
 }
 
+#[cfg(any(desktop, test))]
 pub fn quit_plan<'a>(labels: impl IntoIterator<Item = &'a str>) -> QuitPlan {
     let windows: Vec<String> = labels.into_iter().map(str::to_owned).collect();
     if windows.is_empty() {
@@ -119,6 +123,7 @@ pub fn quit_plan<'a>(labels: impl IntoIterator<Item = &'a str>) -> QuitPlan {
 }
 
 /// Quit through the windows' own close handlers rather than by ending the process.
+#[cfg(desktop)]
 pub fn request_quit<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     use tauri::Manager;
 
@@ -162,6 +167,7 @@ pub fn app_menu<R: tauri::Runtime>(
     Ok(menu)
 }
 
+#[cfg(desktop)]
 pub fn handle_menu_event<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     event: tauri::menu::MenuEvent,
@@ -230,10 +236,12 @@ pub fn handle_run_event<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, event: 
 }
 
 pub fn report_startup_error(error: &tauri::Error) {
+    #[cfg(desktop)]
     let message = format!(
         "Amby could not create its main window. On Windows, verify that the Microsoft Edge WebView2 Runtime is installed.\n\nDetails: {error}"
     );
     tracing::error!(event = "startup_error", error = %error);
+    #[cfg(desktop)]
     rfd::MessageDialog::new()
         .set_title("Amby could not start")
         .set_description(&message)

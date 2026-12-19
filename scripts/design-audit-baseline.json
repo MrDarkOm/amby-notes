@@ -46,7 +46,9 @@
       "arbitraryFontSizes": 2,
       "zIndexValues": ["z-tooltip"]
     },
-    "src/components/workspace/activity-bar.tsx": {},
+    "src/components/workspace/activity-bar.tsx": {
+      "zIndexValues": ["z-10"]
+    },
     "src/components/workspace/ai-panel.tsx": {
       "sharedButtons": 6
     },
@@ -87,12 +89,10 @@
     },
     "src/components/workspace/canvas-editor.tsx": {},
     "src/components/workspace/canvas/canvas-edges.tsx": {
-      "zIndexValues": ["z-10", "z-30"],
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1
+      "zIndexValues": ["z-10", "z-30"]
     },
     "src/components/workspace/canvas/canvas-editor.tsx": {
-      "zIndexValues": ["z-30"]
+      "zIndexValues": ["z-20", "z-30"]
     },
     "src/components/workspace/canvas/canvas-help-modal.tsx": {},
     "src/components/workspace/canvas/canvas-mermaid-dialog.tsx": {
@@ -102,7 +102,9 @@
       "zIndexValues": ["z-10", "z-20"]
     },
     "src/components/workspace/canvas/canvas-module.tsx": {},
-    "src/components/workspace/canvas/canvas-nodes.tsx": {},
+    "src/components/workspace/canvas/canvas-nodes.tsx": {
+      "zIndexValues": ["z-10"]
+    },
     "src/components/workspace/canvas/canvas-note-picker-modal.tsx": {},
     "src/components/workspace/canvas/canvas-toolbar.tsx": {
       "zIndexValues": ["z-10", "z-20", "z-30"],
@@ -306,6 +308,7 @@
     "src/components/workspace/editor/empty-tab.tsx": {
       "sharedButtons": 1
     },
+    "src/components/workspace/editor/mobile-chrome-publisher.tsx": {},
     "src/components/workspace/editor/module-required-fallback.tsx": {
       "sharedButtons": 3
     },
@@ -318,7 +321,7 @@
       "sharedButtons": 2
     },
     "src/components/workspace/folder-view.tsx": {
-      "zIndexValues": ["z-dropdown"],
+      "zIndexValues": ["z-10", "z-dropdown"],
       "sharedButtons": 3
     },
     "src/components/workspace/graph-tab-view.tsx": {
@@ -350,6 +353,72 @@
     "src/components/workspace/icon-value.tsx": {},
     "src/components/workspace/links/links-module.tsx": {},
     "src/components/workspace/manual-download-link.tsx": {},
+    "src/components/workspace/missing-tab-target.tsx": {
+      "sharedButtons": 1
+    },
+    "src/components/workspace/mobile/bottom-chrome.tsx": {},
+    "src/components/workspace/mobile/bottom-islands.tsx": {
+      "zIndexValues": ["z-sticky"],
+      "sharedButtons": 6
+    },
+    "src/components/workspace/mobile/header-islands.tsx": {
+      "zIndexValues": ["z-sticky"],
+      "sharedButtons": 5
+    },
+    "src/components/workspace/mobile/keyboard-toolbar.tsx": {
+      "zIndexValues": ["z-sticky"],
+      "sharedButtons": 2
+    },
+    "src/components/workspace/mobile/mobile-files-start.tsx": {
+      "sharedButtons": 1
+    },
+    "src/components/workspace/mobile/mobile-help-sheet.tsx": {
+      "rawButtons": 1,
+      "styledRawButtonsOutsideUi": 1
+    },
+    "src/components/workspace/mobile/mobile-layout.tsx": {
+      "rawButtons": 6,
+      "styledRawButtonsOutsideUi": 6,
+      "sharedButtons": 8
+    },
+    "src/components/workspace/mobile/mobile-new-tab-screen.tsx": {
+      "zIndexValues": ["z-dialog"],
+      "rawButtons": 5,
+      "styledRawButtonsOutsideUi": 5,
+      "sharedButtons": 1
+    },
+    "src/components/workspace/mobile/mobile-search-screen.tsx": {
+      "zIndexValues": ["z-sticky"],
+      "sharedButtons": 5
+    },
+    "src/components/workspace/mobile/mobile-settings-screen.tsx": {
+      "zIndexValues": ["z-dialog"],
+      "rawButtons": 11,
+      "styledRawButtonsOutsideUi": 11,
+      "sharedButtons": 1
+    },
+    "src/components/workspace/mobile/mobile-sheet.tsx": {
+      "zIndexValues": ["z-dialog"]
+    },
+    "src/components/workspace/mobile/mobile-tabs-overview.tsx": {
+      "zIndexValues": ["z-dialog"],
+      "rawButtons": 3,
+      "styledRawButtonsOutsideUi": 3,
+      "sharedButtons": 3
+    },
+    "src/components/workspace/mobile/mobile-vault-picker.tsx": {
+      "rawButtons": 3,
+      "styledRawButtonsOutsideUi": 3,
+      "sharedButtons": 1
+    },
+    "src/components/workspace/mobile/side-panel.tsx": {
+      "zIndexValues": ["z-10", "z-dialog"],
+      "sharedButtons": 3
+    },
+    "src/components/workspace/mobile/tab-strip.tsx": {
+      "zIndexValues": ["z-popover"],
+      "sharedButtons": 3
+    },
     "src/components/workspace/models-manager.tsx": {
       "rawButtons": 1,
       "styledRawButtonsOutsideUi": 1,
@@ -371,7 +440,7 @@
     },
     "src/components/workspace/note-notices/notice-card.tsx": {},
     "src/components/workspace/note-notices/property-notices.tsx": {
-      "sharedButtons": 7
+      "sharedButtons": 8
     },
     "src/components/workspace/notices/notice-level.tsx": {},
     "src/components/workspace/notices/notice-line.tsx": {},
@@ -391,8 +460,13 @@
       "sharedButtons": 2
     },
     "src/components/workspace/orchestration/lazy-surfaces.tsx": {},
+    "src/components/workspace/orchestration/single-pane-content.tsx": {
+      "sharedButtons": 2
+    },
     "src/components/workspace/orchestration/use-pane-editor-props.tsx": {},
-    "src/components/workspace/orchestration/use-pane-renderers.tsx": {},
+    "src/components/workspace/orchestration/use-pane-renderers.tsx": {
+      "zIndexValues": ["-z-10"]
+    },
     "src/components/workspace/orchestration/use-panel-render-props.tsx": {
       "sharedButtons": 1
     },
@@ -404,6 +478,7 @@
       "zIndexValues": ["z-0", "z-10", "z-sticky"]
     },
     "src/components/workspace/orchestration/workspace-overlays.tsx": {},
+    "src/components/workspace/orchestration/workspace-settings-overlay.tsx": {},
     "src/components/workspace/page-chrome/page-breadcrumbs.tsx": {
       "sharedButtons": 1
     },
@@ -435,6 +510,9 @@
     "src/components/workspace/panels/archive-server-section.tsx": {
       "sharedButtons": 1
     },
+    "src/components/workspace/panels/archive-staging-section.tsx": {
+      "sharedButtons": 2
+    },
     "src/components/workspace/panels/archive-view-switch.tsx": {},
     "src/components/workspace/panels/attachments-panel.tsx": {
       "rawButtons": 1,
@@ -451,7 +529,7 @@
     "src/components/workspace/panels/favorites-section.tsx": {},
     "src/components/workspace/panels/files-panel.tsx": {
       "zIndexValues": ["z-20"],
-      "sharedButtons": 7
+      "sharedButtons": 6
     },
     "src/components/workspace/panels/history-panel.tsx": {
       "rawButtons": 2,
@@ -462,13 +540,17 @@
       "zIndexValues": ["z-10"],
       "rawButtons": 1,
       "styledRawButtonsOutsideUi": 1,
-      "sharedButtons": 3
+      "sharedButtons": 1
     },
     "src/components/workspace/panels/info-frontmatter-rows.tsx": {
       "zIndexValues": ["z-popover"],
       "rawButtons": 1,
       "styledRawButtonsOutsideUi": 1,
       "sharedButtons": 4
+    },
+    "src/components/workspace/panels/info-note-property-rows.tsx": {
+      "zIndexValues": ["z-10"],
+      "sharedButtons": 2
     },
     "src/components/workspace/panels/info-panel-body.tsx": {
       "sharedButtons": 2
@@ -520,12 +602,11 @@
       "zIndexValues": ["z-20"]
     },
     "src/components/workspace/search-modal.tsx": {},
-    "src/components/workspace/settings-dialog.tsx": {
-      "zIndexValues": ["z-10"]
-    },
+    "src/components/workspace/settings-dialog.tsx": {},
     "src/components/workspace/settings/emoji-licenses.tsx": {
       "sharedButtons": 1
     },
+    "src/components/workspace/settings/lazy-log-viewer-dialog.tsx": {},
     "src/components/workspace/settings/log-viewer-dialog.tsx": {
       "rawButtons": 1,
       "styledRawButtonsOutsideUi": 1,
@@ -548,7 +629,7 @@
       "sharedButtons": 3
     },
     "src/components/workspace/settings/settings-debug.tsx": {
-      "sharedButtons": 3
+      "sharedButtons": 4
     },
     "src/components/workspace/settings/settings-mcp-clients.tsx": {
       "sharedButtons": 1
@@ -556,8 +637,11 @@
     "src/components/workspace/settings/settings-modules.tsx": {
       "sharedButtons": 11
     },
+    "src/components/workspace/settings/settings-plugin-store.tsx": {
+      "sharedButtons": 10
+    },
     "src/components/workspace/settings/settings-plugins.tsx": {
-      "sharedButtons": 13
+      "sharedButtons": 12
     },
     "src/components/workspace/settings/settings-search.tsx": {
       "sharedButtons": 1
@@ -569,12 +653,20 @@
       "sharedButtons": 2
     },
     "src/components/workspace/settings/settings-theme-library.tsx": {
-      "sharedButtons": 4
+      "sharedButtons": 6
     },
     "src/components/workspace/settings/settings-updates.tsx": {
       "sharedButtons": 1
     },
+    "src/components/workspace/settings/settings-window-frame.tsx": {},
     "src/components/workspace/settings/smooth-slider.tsx": {},
+    "src/components/workspace/settings/theme-editor/theme-editor-dialog.tsx": {
+      "zIndexValues": ["z-sticky"],
+      "sharedButtons": 3
+    },
+    "src/components/workspace/settings/theme-editor/theme-editor-preview.tsx": {
+      "sharedButtons": 5
+    },
     "src/components/workspace/sidebar-search.tsx": {
       "rawButtons": 1,
       "styledRawButtonsOutsideUi": 1,
@@ -616,12 +708,16 @@
       "sharedButtons": 3
     },
     "src/components/workspace/sync/dock-test-harness.tsx": {},
+    "src/components/workspace/sync/lazy-sync-compare-dialog.tsx": {},
     "src/components/workspace/sync/password-fields.tsx": {},
     "src/components/workspace/sync/recovery-code-step.tsx": {
       "sharedButtons": 4
     },
     "src/components/workspace/sync/rename-identity.tsx": {
       "sharedButtons": 2
+    },
+    "src/components/workspace/sync/reset-secure-storage.tsx": {
+      "sharedButtons": 1
     },
     "src/components/workspace/sync/subscription-offer.tsx": {
       "sharedButtons": 1
@@ -755,12 +851,22 @@
       "sharedButtons": 1
     },
     "src/components/workspace/workspace.tsx": {},
+    "src/dev/design-reference-components.tsx": {
+      "sharedButtons": 5
+    },
+    "src/dev/design-reference.tsx": {
+      "zIndexValues": ["z-sticky"],
+      "sharedButtons": 2
+    },
     "src/lib/modules/host/plugin-contributions.tsx": {},
     "src/lib/modules/host/plugin-root.tsx": {},
     "src/lib/motion.tsx": {},
     "src/main.tsx": {},
     "src/themes/areas/ai.css": {},
     "src/themes/areas/backup.css": {},
+    "src/themes/areas/canvas.css": {
+      "boxShadows": 1
+    },
     "src/themes/areas/code-and-math.css": {},
     "src/themes/areas/database.css": {
       "boxShadows": 8
@@ -780,7 +886,7 @@
       "boxShadows": 3
     },
     "src/themes/areas/emoji.css": {
-      "boxShadows": 1
+      "boxShadows": 2
     },
     "src/themes/areas/graph.css": {
       "boxShadows": 3
@@ -790,6 +896,9 @@
     },
     "src/themes/areas/history.css": {},
     "src/themes/areas/mermaid.css": {},
+    "src/themes/areas/mobile.css": {
+      "boxShadows": 18
+    },
     "src/themes/areas/notices.css": {},
     "src/themes/areas/settings.css": {},
     "src/themes/areas/sidebar-tree.css": {
@@ -807,6 +916,7 @@
     "src/themes/areas/window-chrome.css": {
       "boxShadows": 14
     },
+    "src/themes/base/interaction.css": {},
     "src/themes/base/prosemirror-base.css": {},
     "src/themes/base/reset.css": {},
     "src/themes/base/scrollbars.css": {},
@@ -815,24 +925,25 @@
       "boxShadows": 3
     },
     "src/themes/components/overlays.css": {
-      "boxShadows": 2
+      "boxShadows": 3
     },
     "src/themes/components/primitives.css": {},
     "src/themes/index.css": {},
     "src/themes/tokens/color.css": {
-      "customPropertyColors": 146
+      "customPropertyColors": 69
     },
     "src/themes/tokens/component-color.css": {
-      "customPropertyColors": 29
+      "customPropertyColors": 15
     },
     "src/themes/tokens/elevation.css": {
-      "customPropertyColors": 12
+      "customPropertyColors": 15
     },
+    "src/themes/tokens/glass.css": {},
     "src/themes/tokens/motion.css": {
       "literalDurations": 6
     },
     "src/themes/tokens/palette.css": {
-      "customPropertyColors": 15
+      "customPropertyColors": 2
     },
     "src/themes/tokens/space.css": {},
     "src/themes/tokens/type.css": {}
@@ -860,14 +971,14 @@
       "z-toast",
       "z-tooltip"
     ],
-    "rawButtons": 47,
-    "styledRawButtonsOutsideUi": 41,
-    "sharedButtons": 479,
+    "rawButtons": 75,
+    "styledRawButtonsOutsideUi": 69,
+    "sharedButtons": 551,
     "menuRolesOutsideUi": 0,
-    "customPropertyColors": 202,
+    "customPropertyColors": 101,
     "declarationColors": 0,
     "selectorColors": 0,
     "literalDurations": 6,
-    "boxShadows": 65
+    "boxShadows": 86
   }
 }

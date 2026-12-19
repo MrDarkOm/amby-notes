@@ -99,6 +99,16 @@ and the updater capability boundary in the isolated native contract runner.
 revisions, archive restore and per-vault consent across real IPC and reactivation.
 Its read-only streaming turn uses the disposable [native fake provider](../src-tauri/src/native_contract_ai.rs).
 
+## Startup measurements
+
+Run `npm run build -- --manifest` then `node scripts/measure-startup.mjs dist` for static
+and deferred JS and CSS. [Graph tests](../scripts/measure-startup.test.mjs) run with Node's test runner.
+On macOS, `node scripts/measure-native-startup.mjs 5` compares the default and automatic chunking
+builds, alternating order with a new disposable UI profile per launch. The
+[probe](native/startup-probe.mjs) runs only in the instrumented build. Keep the system awake,
+close unrelated heavy jobs, and serialize with other native builds. Measurements and raw samples
+stay under `target/startup-*`. Do not distribute those binaries.
+
 `npm run scale:benchmark -- --sizes 1000,10000` ([driver](../scripts/run-scale-benchmark.mjs),
 [phases](../crates/amby-core/src/scale_bench_tests.rs), [fixture](../crates/amby-core/src/scale_bench_fixture.rs))
 generates deterministic vaults under `target/scale/<size>/` and times open, point updates, folder

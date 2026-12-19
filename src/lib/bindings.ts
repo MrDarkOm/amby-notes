@@ -59,6 +59,18 @@ export const commands = {
 	readRecovery: (id: string, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry | null, string>(__TAURI_INVOKE("read_recovery", { id, expectedGeneration, expectedVault }, options)),
 	deleteRecovery: (id: string, expectedContentHash: string | null, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_recovery", { id, expectedContentHash, expectedGeneration, expectedVault }, options)),
 	listRecovery: (expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry[], string>(__TAURI_INVOKE("list_recovery", { expectedGeneration, expectedVault }, options)),
+	/**
+	 *  Staging files a crash left behind, kept in `.amby/recovery/staging/` (see
+	 *  `amby_core::staging_recovery`).
+	 */
+	listStagingRecovery: (options?: InvokeOptions) => typedError<StagingRecoveryEntry[], string>(__TAURI_INVOKE("list_staging_recovery", undefined, options)),
+	/**
+	 *  Writes the recovered bytes as a new file next to the original path; never replaces
+	 *  anything and keeps the recovered entry. Returns the vault-relative path of the copy.
+	 */
+	restoreStagingRecoveryCopy: (id: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("restore_staging_recovery_copy", { id }, options)),
+	/**  Removes one recovered file and its label. The frontend asks the person first. */
+	deleteStagingRecovery: (id: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_staging_recovery", { id }, options)),
 	listTrash: (options?: InvokeOptions) => typedError<TrashEntry[], string>(__TAURI_INVOKE("list_trash", undefined, options)),
 	readTrashPreview: (trashId: string, relativePath: string, options?: InvokeOptions) => typedError<TrashPreview, string>(__TAURI_INVOKE("read_trash_preview", { trashId, relativePath }, options)),
 	restoreTrash: (trashId: string, options?: InvokeOptions) => typedError<MutationOutcome, string>(__TAURI_INVOKE("restore_trash", { trashId }, options)),
@@ -378,6 +390,8 @@ export const commands = {
 	syncDisconnectDevice: (deviceId: string, options?: InvokeOptions) => typedError<null, SyncError>(__TAURI_INVOKE("sync_disconnect_device", { deviceId }, options)),
 	/**  Signs this device out (Р5). */
 	syncSignOut: (options?: InvokeOptions) => typedError<SignOutResult, SyncError>(__TAURI_INVOKE("sync_sign_out", undefined, options)),
+	/**  Empties the Keystore-backed stores of sync secrets and AI keys. Never touches the vault. */
+	resetSecureStorage: (options?: InvokeOptions) => typedError<null, SyncError>(__TAURI_INVOKE("reset_secure_storage", undefined, options)),
 	/**  Changes the password of the account; needs the old one (Р5, П18). */
 	syncChangePassword: (oldPassword: string, newPassword: string, options?: InvokeOptions) => typedError<null, SyncError>(__TAURI_INVOKE("sync_change_password", { oldPassword, newPassword }, options)),
 	/**  Changes the login after current-password verification. */
@@ -3046,6 +3060,20 @@ export type StagedPackageInfo = {
 	stagingId: string,
 	manifest: ModuleManifest,
 	stagingPath: string,
+};
+
+/**  One recovered staging file as the Recovery list shows it. */
+export type StagingRecoveryEntry = {
+	/**  The ULID that prefixes both files of the pair; the only handle commands accept. */
+	id: string,
+	/**  The vault-relative path the staging file had, when its label survived. */
+	originalPath: string | null,
+	fileName: string,
+	/**  When the file was moved into recovery (the time of the ULID). */
+	recoveredAtMs: number,
+	sizeBytes: number,
+	/**  The start of the content when it is UTF-8 text. */
+	preview: string | null,
 };
 
 export type StartOverItemKind = "settings" | "workspaces" | "noticeJournal" | "cliConfig" | "logs" | "syncConnection" | "syncKeychain" | "aiConnections" | "aiKeychain" | "aiProviderConfig" | "aiProviderHistory" | "preSyncBackups" | "cliPath" | "mcpClaudeCode" | "mcpCodex" | "mcpCursor" | "mcpAntigravity";

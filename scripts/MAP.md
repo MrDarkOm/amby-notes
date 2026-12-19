@@ -1,15 +1,15 @@
 # Tooling map
 
-The command source of truth is [package.json](../package.json), not copied
-command lists in historical plans. Use Node.js 20.19+ or 22.12+, npm 10+, and Rust.
+[Commands](../package.json) use Node 20.19+ or 22.12+, npm 10+ and Rust.
 
-Local emoji resources: `npm run emoji:prepare` ([prepare-noto-emoji.mjs](prepare-noto-emoji.mjs)) imports a
-pinned official Noto/Unicode release, verifies checksums and generates the manifest,
-picker additions and shipped licenses. Search vocabulary: `npm run emoji:prepare-search`
+[Startup bytes](measure-startup.mjs) and [native timings](measure-native-startup.mjs) use the [test fixtures](../tests/MAP.md).
+
+Emoji: `npm run emoji:prepare` ([prepare-noto-emoji.mjs](prepare-noto-emoji.mjs)) imports a
+pinned Noto/Unicode release, verifies checksums and generates the manifest,
+picker additions and licenses; `npm run emoji:prepare-search`
 ([prepare-emoji-search.mjs](prepare-emoji-search.mjs)) imports pinned CLDR annotations
-and licenses with source checksums. See [contract](../docs/emoji-icons.md).
-SVG optimization uses pinned SVGO (development dependency only), preserves license
-comments and records both original Git blobs and optimized output hashes. No Python is needed.
+with checksums. Offline: [emoji lookup](generate-emoji-lookup.mjs), [Lucide](generate-lucide-icons.mjs). [Contract](../docs/emoji-icons.md).
+Pinned dev-only SVGO preserves license comments and records input Git blobs and output hashes.
 
 | Task                                                                                                               | Owner / command                                                                                                                                                                                                                                       |
 | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,7 +33,7 @@ comments and records both original Git blobs and optimized output hashes. No Pyt
 | Design-system counts and reference JSON                                                                            | [design-audit.mjs](design-audit.mjs), `npm run design:audit`, [baseline](design-audit-baseline.json)                                                                                                                                                  |
 | CSS split equivalence and cascade-order check                                                                      | [css-split-check.mjs](css-split-check.mjs), [css-split-check.test.mjs](css-split-check.test.mjs), `node scripts/css-split-check.mjs`                                                                                                                  |
 | Token inventory and v1 → v2 codemod                                                                                | [token-inventory.mjs](token-inventory.mjs), [token-inventory.test.mjs](token-inventory.test.mjs), [codemod-tokens.mjs](codemod-tokens.mjs), [codemod-tokens.test.mjs](codemod-tokens.test.mjs)                                                        |
-| CI gates and release automation                                                                                    | [.github/workflows/](../.github/workflows/)                                                                                                                                                                                                           |
+| CI gates and release automation                                                                                    | [.github/workflows/](../.github/workflows/), [Android arm64 checks and unsigned APK](../.github/workflows/android.yml)                                                                                                                                |
 
 The design audit reports counts per TSX and CSS file. Use
 `npm run --silent design:audit -- --json` for JSON or use

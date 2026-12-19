@@ -13,7 +13,7 @@ hooks and surfaces (pane renderers, layouts, dock, splits: [orchestration/](orch
 | Layout and panels                      | [workspace-layout.tsx](workspace-layout.tsx), [workspace-shell.tsx](workspace-shell.tsx), [panel-host.tsx](panel-host.tsx), [panel-registry.tsx](panel-registry.tsx), [panels/](panels/), [history](history/history-preview.tsx)                                         |
 | Tree rendering, keyboard, drag/drop    | [tree/sidebar-tree.tsx](tree/sidebar-tree.tsx), [tree/use-tree-keyboard.ts](tree/use-tree-keyboard.ts), [tree/use-tree-dnd.ts](tree/use-tree-dnd.ts), [tree/use-tree-file-drop.ts](tree/use-tree-file-drop.ts)                                                           |
 | Tree patches, refresh by path, archive | [tree-patch.ts](tree-patch.ts), `patchTree`/`refreshTreePaths` in [use-vault-data.ts](use-vault-data.ts), [use-archive-tree-refresh.ts](use-archive-tree-refresh.ts) (`refreshTree` is the full reload)                                                                  |
-| Folder cards/counts/icons              | [folder-view.tsx](folder-view.tsx), [folder-view-utils.ts](folder-view-utils.ts), [icon-values.ts](icon-values.ts), [icon-value.tsx](icon-value.tsx)                                                                                                                     |
+| Folder cards/counts/icons              | [folder-view.tsx](folder-view.tsx), [folder-view-utils.ts](folder-view-utils.ts), [icon-values.ts](icon-values.ts), [icon-value.tsx](icon-value.tsx), [lazy Lucide catalog](icons/lucide-catalog.ts)                                                                     |
 | Open/create/rename/move/delete         | [file-actions/](file-actions/), [workspace-mutations.ts](workspace-mutations.ts); [use-file-actions.ts](use-file-actions.ts) composes hooks; «Вернуть» of rename/move/merge: [undo-operation.ts](file-actions/undo-operation.ts)                                         |
 | Save/conflict/recovery lifecycle       | [autosave map](autosave/MAP.md)                                                                                                                                                                                                                                          |
 | Page header and floating bar           | [page-chrome](page-chrome/MAP.md): `page-header-bar.tsx` (back/forward, breadcrumb, focus, "⋯"), `page-floating-bar.tsx` (change, words, undo/redo, lock, settings), `page-menu.tsx`, `page-chrome-types.ts`                                                             |
@@ -45,8 +45,8 @@ Markdown and the calm-document views ([message-view.tsx](ai/message-view.tsx),
 [provider-icon.tsx](ai/provider-icon.tsx), [empty-chat.tsx](ai/empty-chat.tsx)). Proposal cards: [proposal-cards.tsx](ai/proposal-cards.tsx). The [storage boundary](../../lib/storage/MAP.md) persists chats and
 consent; Rust owns the read-only tool loop and vault authorization.
 
-Archive: [archive-panel.tsx](panels/archive-panel.tsx) lists `.amby/archive/` (`listArchive`, К6), owns actions and errors;
-[archive-model.ts](panels/archive-model.ts): labels, local-calendar grouping. [archive-preview.tsx](panels/archive-preview.tsx): read-only preview through storage, drops stale results.
+Archive: [archive-panel.tsx](panels/archive-panel.tsx) lists `.amby/archive/` (К6), owns actions, errors; [staging](panels/archive-staging-section.tsx): crash-recovered files;
+[archive-model.ts](panels/archive-model.ts): labels, day grouping. [archive-preview.tsx](panels/archive-preview.tsx): read-only preview.
 
 Panel sections: [store](panels/panel-sections-store.ts), [drag](panels/panel-section-frame.tsx), [setup](panels/panel-settings-view.tsx).
 
@@ -74,4 +74,4 @@ The root `sidebar-tree.tsx`, `document-editor.tsx`, `canvas-editor.tsx` and
 [Vault settings](app-config.ts) seed new vaults from the welcome preference.
 See [storage](../../lib/storage/MAP.md) and [tests](../../../tests/MAP.md).
 
-Backup recovery: [map](backup/MAP.md). Notification centre: [map](notices/MAP.md).
+Backup recovery: [map](backup/MAP.md). Notification centre: [map](notices/MAP.md). Mobile shell: [map](mobile/MAP.md).

@@ -2,6 +2,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { KeyRound, Laptop, LogOut, Pencil, RefreshCw, UserRound, ShieldCheck } from "lucide-react"
 
+import { isAndroidShell } from "@/lib/platform"
 import { isAmbyServer } from "@/lib/sync/amby-server"
 import { Button } from "@/components/ui/button"
 import { syncErrorMessage } from "@/lib/sync/sync-errors"
@@ -17,6 +18,7 @@ import { ChangePasswordForm } from "./change-password"
 import { DisconnectOthers } from "./disconnect-others"
 import { RenameIdentityForm } from "./rename-identity"
 import { AccountStorage } from "./account-storage"
+import { ResetSecureStorage } from "./reset-secure-storage"
 import { ConnectWizard } from "./connect-wizard"
 import { useVaultStore } from "../use-vault-store"
 import { SyncVaultPanel } from "./sync-vault-panel"
@@ -29,7 +31,20 @@ export interface SyncSettingsProps {
 }
 
 /** The "Synchronization" section of the settings (docs/sync-plan.md, Р12). */
-export function SyncSettings({ port: given, vault: givenVault }: SyncSettingsProps) {
+export function SyncSettings(props: SyncSettingsProps) {
+  const [resetRevision, reloadConnection] = React.useReducer((n: number) => n + 1, 0)
+  const port = React.useMemo(() => props.port ?? resolveSyncPort(), [props.port])
+  return (
+    <>
+      <SyncSettingsBody key={resetRevision} {...props} port={port} />
+      {isAndroidShell() && port !== unavailableSyncPort && (
+        <ResetSecureStorage port={port} onAttempt={reloadConnection} />
+      )}
+    </>
+  )
+}
+
+function SyncSettingsBody({ port: given, vault: givenVault }: SyncSettingsProps) {
   const { t, i18n } = useTranslation()
   const storedVault = useVaultStore((state) => state.vault)
   const vault = givenVault === undefined ? storedVault : givenVault

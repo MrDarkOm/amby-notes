@@ -64,6 +64,16 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   created when standalone note properties are removed while the note enters a
   database. Each file records the destination note ID, creation time, complete
   property values, and a completed outcome marker so recovery remains possible.
+- `recovery/staging/` — stale atomic-write staging files (`.<name>.amby-tmp-<pid>-<n>`,
+  `.amby-tmp-cli-<ULID>`) older than 24 hours, found outside `.amby/` and `.git/` when the vault
+  opens or sync checks for interrupted writes. They are moved here with a no-replace rename, never deleted; `<id>.origin.txt` names the
+  original relative path. Files named by a pending structural journal stay for that journal.
+  Sync never uploads or deletes staging files, including `.amby-tmp-cli-<ULID>`; only this
+  recovery moves them.
+  The archive panel lists these entries (original path, recovery time from the ULID, size, a text
+  preview). "Restore as a copy" writes the bytes next to the original path as `Name (recovered).ext`
+  (`(recovered 2)`, …) with a no-replace write and keeps the entry; "Delete" removes one entry and its
+  label after a confirmation and is the only deletion. Commands accept only the listed ULID.
 - `recovery/` — versioned crash-recovery journal for editor and canvas drafts
   that have not reached the filesystem yet, keyed by stable note ID or canvas path.
 - `recovery/database_relations/` — durable version-1 Relation journals and raw

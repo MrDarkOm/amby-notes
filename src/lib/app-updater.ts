@@ -4,6 +4,7 @@ import packageJson from "../../package.json"
 import { commands } from "@/lib/bindings"
 import { errorType, logger } from "@/lib/logger"
 import { useNoticeJournalStore } from "@/lib/notices/use-notice-journal-store"
+import { isMobileShell } from "@/lib/platform"
 import { isTauri } from "@/lib/storage"
 import { flushEditingWindows } from "@/lib/flush-all-windows"
 
@@ -42,7 +43,7 @@ export interface AvailableAppUpdate {
 export function isAppUpdaterAvailable(): boolean {
   // Manual checks are useful in Tauri dev builds too. Automatic installation
   // remains disabled below while Vite is running in development mode.
-  return isTauri()
+  return isTauri() && !isMobileShell()
 }
 
 export async function getCurrentAppVersion(): Promise<string> {
@@ -174,7 +175,10 @@ let automaticUpdateTask: Promise<StartupUpdateResult> | null = null
 export function runAutomaticAppUpdate(
   channel: UpdateChannelPref = "stable",
 ): Promise<StartupUpdateResult> {
-  if (import.meta.env.DEV || !isAppUpdaterAvailable()) return Promise.resolve("ready")
+  // Mobile shells have no desktop updater (the plugin is desktop-only there): nothing to check or journal.
+  if (import.meta.env.DEV || isMobileShell() || !isAppUpdaterAvailable()) {
+    return Promise.resolve("ready")
+  }
   automaticUpdateTask ??= installStartupUpdate(channel)
   return automaticUpdateTask
 }
