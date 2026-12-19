@@ -29,9 +29,12 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    31.1 to 7.7 ms. That is one debug-profile run of `npm run db:benchmark -- --size 10000 --properties 60`
    on one host. Rust tests cover membership, order, totals, revisions, inverse relations, empty
    projections and stale cursors. Native contract tests cover the desktop adapter.
-3. **Next — full database workspace (12).** Refetch complete rows for peek and CSV before enabling
-   projection there. Cover hidden grouping fields, gallery covers, automatic card fields and stale edits.
-   Preserve malformed-file errors before changing parsing. Treat index redesign as a separate schema decision.
+3. **Partly done — full database workspace (12).** Table, list, gallery, board and chart views request
+   visible, grouping, chart-category and card fields, plus every files property while gallery covers show.
+   Other layouts keep full rows. Peek and the row menu reload one row by exact `path` and accept it only
+   with the same note ID and revision. Exports replay full rows. Open: a native check of the peek reload
+   and a payload measurement. Preserve malformed-file errors before changing parsing.
+   Treat index redesign as a separate schema decision.
    **Rebuild profile (19 December).** `npm run db:benchmark -- --size 10000 --properties 60 --profile scale`
    now reports `rebuildPhasesMs`. Three scale runs took 7.7–9.7 s. `replaceProjection` took 65–67%:
    about 600k `db_values` and FTS inserts, per-record revision inserts and formula and rollup passes.

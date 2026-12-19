@@ -11,7 +11,7 @@ import { type DatabaseRow, type DatabasePropertySummary } from "@/lib/storage"
 
 import type { CardCellEdit } from "./database-value-cell"
 import { applyCellValue } from "./database-cell-value"
-import { PeekProperties } from "./peek/peek-properties"
+import { FullRowProperties } from "./peek/full-row-properties"
 
 import {
   useDeleteRows,
@@ -46,6 +46,8 @@ interface UseRowEditingParams {
   openRow: (row: DatabaseRow) => void
   setMutationError: React.Dispatch<React.SetStateAction<string | null>>
   displayRows: DatabaseRow[]
+  /** The loaded rows carry only some values: peek and the row menu reload one in full. */
+  rowsProjected?: boolean
   updateViewSettings: (patch: SettingsPatch) => void
 }
 
@@ -69,6 +71,7 @@ export function useRowEditing({
   setMutationError,
   displayRows,
   updateViewSettings,
+  rowsProjected = false,
 }: UseRowEditingParams) {
   const cardEdit = React.useMemo<CardCellEdit | undefined>(
     () =>
@@ -107,7 +110,8 @@ export function useRowEditing({
   // The grip of a row: drag to place it by hand (while no sort decides the order), press for its menu.
   const renderRowProperties = React.useCallback(
     (row: DatabaseRow) => (
-      <PeekProperties
+      <FullRowProperties
+        projected={rowsProjected}
         row={row}
         properties={database?.properties ?? EMPTY_PROPERTIES}
         databases={databases}
@@ -130,6 +134,7 @@ export function useRowEditing({
       handleOpenNote,
       isDatabaseLocked,
       pendingCells,
+      rowsProjected,
     ],
   )
   const rowMenu = useRowMenu({

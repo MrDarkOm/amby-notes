@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook } from "@testing-library/react"
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useDatabaseQuery, _clearInFlightQueriesForTesting } from "./use-database-query"
 import { useDatabaseStore } from "./database-store"
 import * as storage from "@/lib/storage"
 import { databaseFailure } from "@/lib/test-utils/errors"
+import { exportDatabaseCsv } from "../editor/layer-export"
 
 describe("useDatabaseQuery", () => {
   beforeEach(() => {
@@ -53,8 +54,50 @@ describe("useDatabaseQuery", () => {
       undefined,
       [],
       ["status"],
-      ["status", "due"],
+      ["due", "status"],
     ])
+  })
+
+  it("shares one cache entry and one request between reordered and repeated property IDs", () => {
+    const query = vi.spyOn(storage, "queryDatabase").mockImplementation(() => new Promise(() => {}))
+    const { rerender } = renderHook(
+      (propertyIds: string[] | undefined) =>
+        useDatabaseQuery({ databaseId: "db-1", vaultGeneration: 1, enabled: true, propertyIds }),
+      { initialProps: ["status", "due"] as string[] | undefined },
+    )
+    rerender(["due", "status"])
+    rerender(["due", "status", "due"])
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(query.mock.calls[0][0].propertyIds).toEqual(["due", "status"])
+    expect(Object.keys(useDatabaseStore.getState().hosts)).toHaveLength(1)
+  })
+
+  it("keeps the projected query on the host so a workspace export replays full rows", async () => {
+    const projected = { noteId: "n1", rowRevision: "r1", title: "A", relativePath: "A.md" }
+    const page = (valuesJson: string) =>
+      ({
+        rows: [{ ...projected, parentNoteId: null, depth: 0, categoryPath: [], valuesJson }],
+        nextCursor: null,
+        totalCount: 1,
+        projection: { epoch: "e", seq: 1 },
+        diagnostics: [],
+      }) as unknown as storage.DatabaseQueryResult
+    const query = vi.spyOn(storage, "queryDatabase").mockResolvedValue(page("{}"))
+    const save = vi.spyOn(storage, "exportTextFile").mockResolvedValue(null)
+    const { result } = renderHook(() =>
+      useDatabaseQuery({
+        databaseId: "db-1",
+        vaultGeneration: 1,
+        enabled: true,
+        propertyIds: ["status"],
+      }),
+    )
+    await waitFor(() => expect(result.current.host?.status).toBe("ready"))
+    expect(result.current.host?.projectedQuery?.propertyIds).toEqual(["status"])
+    query.mockResolvedValue(page('{"hidden":{"type":"text","value":"Secret"}}'))
+    await exportDatabaseCsv("db-1")
+    expect(query.mock.calls[query.mock.calls.length - 1]?.[0].propertyIds).toBeUndefined()
+    expect(save).toHaveBeenCalledTimes(1)
   })
 
   it("loads the first page of rows and transitions to ready", async () => {

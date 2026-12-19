@@ -2022,3 +2022,100 @@ fn property_ids_handles_more_than_sqlite_variable_limit() {
     assert_eq!(vals["text"]["value"], "Alpha");
     assert!(vals.get("number").is_none());
 }
+
+#[test]
+fn system_path_equals_returns_exactly_the_one_row_even_beside_case_and_prefix_variants() {
+    let conn = connection();
+    for (id, path) in [
+        ("01J00000000000000000000004", "alpha.md"),
+        ("01J00000000000000000000005", "Alpha copy.md"),
+    ] {
+        conn.execute(
+            "INSERT INTO notes (id, path, title, mtime, size, content, word_count, created_at, updated_at) VALUES (?1, ?2, ?2, 0, 0, '', 0, 0, 0)",
+            params![id, path],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO db_members (database_id, note_id, relative_path, category_path, depth, title_sort_key) VALUES ('01J00000000000000000000000', ?1, ?2, '[]', 0, ?3)",
+            params![id, path, path.to_lowercase().into_bytes()],
+        )
+        .unwrap();
+    }
+    property(
+        &conn,
+        "text",
+        &[
+            Some(serde_json::json!({"value": "Alpha text"})),
+            Some(serde_json::json!({"value": "Beta text"})),
+            Some(serde_json::json!({"value": "Gamma text"})),
+            Some(serde_json::json!({"value": "alpha lower"})),
+            Some(serde_json::json!({"value": "Alpha copy text"})),
+        ],
+    );
+    property(
+        &conn,
+        "number",
+        &[
+            Some(serde_json::json!({"decimal": "10"})),
+            Some(serde_json::json!({"decimal": "20"})),
+            Some(serde_json::json!({"decimal": "30"})),
+            Some(serde_json::json!({"decimal": "40"})),
+            Some(serde_json::json!({"decimal": "50"})),
+        ],
+    );
+    for (index, id) in [
+        "01J00000000000000000000001",
+        "01J00000000000000000000002",
+        "01J00000000000000000000003",
+        "01J00000000000000000000004",
+        "01J00000000000000000000005",
+    ]
+    .iter()
+    .enumerate()
+    {
+        conn.execute(
+            "INSERT INTO db_record_revisions (database_id, note_id, revision) VALUES ('01J00000000000000000000000', ?1, ?2)",
+            params![id, format!("rev-{}", index + 1)],
+        )
+        .unwrap();
+    }
+    let page = |limit| DatabasePageRequest {
+        limit,
+        cursor: None,
+    };
+    let by_path = |path: &str| {
+        let mut req = request(None, page(1));
+        req.filter = Some(DatabaseFilterNode::Condition {
+            field: DatabaseFieldRef::System {
+                field: "path".to_owned(),
+            },
+            operator: "equals".to_owned(),
+            value: Some(serde_json::json!(path).to_string()),
+        });
+        query_database(&conn, &req).unwrap()
+    };
+
+    let full = query_database(&conn, &request(None, page(10))).unwrap();
+    let expected = full
+        .rows
+        .iter()
+        .find(|row| row.note_id == "01J00000000000000000000001")
+        .unwrap();
+
+    let hit = by_path("Alpha.md");
+    assert_eq!(hit.rows.len(), 1);
+    assert_eq!(hit.rows[0].note_id, "01J00000000000000000000001");
+    assert_eq!(hit.rows[0].row_revision, expected.row_revision);
+    assert_eq!(hit.rows[0].row_revision, "rev-1");
+    let values: JsonValue = serde_json::from_str(&hit.rows[0].values_json).unwrap();
+    assert_eq!(values.as_object().unwrap().len(), 2);
+    assert_eq!(values["text"]["value"], "Alpha text");
+    assert_eq!(hit.rows[0].values_json, expected.values_json);
+
+    let lower = by_path("alpha.md");
+    assert_eq!(lower.rows.len(), 1);
+    assert_eq!(lower.rows[0].note_id, "01J00000000000000000000004");
+    assert!(by_path("ALPHA.md").rows.is_empty());
+    assert!(by_path("Alpha").rows.is_empty());
+    assert!(by_path("Alpha.m").rows.is_empty());
+}

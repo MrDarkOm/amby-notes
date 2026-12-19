@@ -11,7 +11,6 @@ import {
   PeekHeaderControls,
   type PeekOpenModeOption,
 } from "./peek/database-side-peek"
-import { PeekProperties } from "./peek/peek-properties"
 import { PeekRowEditor } from "./database-peek-editor"
 import type { DocumentEditorProps } from "../document-editor"
 import { WorkspaceSurfacePortalContext } from "../editor/workspace-surface-context"
@@ -64,6 +63,8 @@ import { useDatabaseViewActions } from "./use-database-view-actions"
 import { useDatabaseRowActions } from "./use-database-row-actions"
 import { useDatabasePropertyActions } from "./use-database-property-actions"
 import { useViewGrouping } from "./use-view-grouping"
+import { selectViewPropertyIds } from "./view-property-selection"
+import { FullRowProperties } from "./peek/full-row-properties"
 import { useSelectedRow } from "./use-selected-row"
 import { useRowEditing } from "./use-row-editing"
 import { useViewStateStore } from "../use-view-state-store"
@@ -266,6 +267,30 @@ export function DatabaseWorkspace({
       viewSettings,
       selectedView,
     })
+  // Only the values the layout reads are loaded; peek and the row menu reload one full row.
+  const propertyIds = React.useMemo(
+    () =>
+      selectViewPropertyIds({
+        layout: selectedView?.layout,
+        properties: database?.properties ?? EMPTY_PROPERTIES,
+        hiddenIds: activeHiddenPropertyIds,
+        groupFieldId: groupField?.kind === "property" ? groupField.propertyId : null,
+        boardGroupId: boardGroupProperty?.propertyId,
+        chartCategoryId: chartCategory?.propertyId,
+        cardFieldIds,
+        coverVisible: viewSettings.coverVisible,
+      }),
+    [
+      activeHiddenPropertyIds,
+      boardGroupProperty?.propertyId,
+      cardFieldIds,
+      chartCategory?.propertyId,
+      database?.properties,
+      groupField,
+      selectedView?.layout,
+      viewSettings.coverVisible,
+    ],
+  )
   const [queryPanel, setQueryPanel] = React.useState<"filter" | "sort" | null>(null)
   const [requestedFilterField, setRequestedFilterField] = React.useState<string | null>(null)
   const queriesEnabled =
@@ -286,6 +311,7 @@ export function DatabaseWorkspace({
     filter: queryFilter,
     sorts: querySorts,
     manualOrder: queryManualOrder,
+    propertyIds,
   })
   const activeHost = queriedHost
   const computedErrors = React.useMemo(() => {
@@ -552,6 +578,7 @@ export function DatabaseWorkspace({
     setMutationError,
     displayRows,
     updateViewSettings,
+    rowsProjected: propertyIds !== undefined,
   })
   const surfacePortal = React.useContext(WorkspaceSurfacePortalContext)
   const [peekVariantOverride, setPeekVariantOverride] = React.useState<"side" | "center" | null>(
@@ -1066,7 +1093,8 @@ export function DatabaseWorkspace({
           const peekPropertiesList = database?.properties ?? EMPTY_PROPERTIES
           const fallbackPeekProperties =
             !onLoadRowDocument && peekPropertiesList.length > 0 ? (
-              <PeekProperties
+              <FullRowProperties
+                projected={propertyIds !== undefined}
                 row={renderedPeekRow}
                 properties={peekPropertiesList}
                 databases={databases}

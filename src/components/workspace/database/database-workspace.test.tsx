@@ -13,16 +13,21 @@ const storage = vi.hoisted(() => ({
   renameDatabase: vi.fn(),
   createDatabaseRow: vi.fn(),
   listDatabases: vi.fn(async () => []),
+  queryDatabase: vi.fn(),
 }))
-const query = vi.hoisted(() => ({ host: null as unknown, retry: vi.fn(async () => {}) }))
+const query = vi.hoisted(() => ({
+  host: null as unknown,
+  retry: vi.fn(async () => {}),
+  options: [] as Array<{ propertyIds?: string[] }>,
+}))
 
 vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
   ...storage,
 }))
 vi.mock("./use-database-query", () => ({
-  useDatabaseQuery: () => ({
-    host: query.host,
+  useDatabaseQuery: (options: { propertyIds?: string[] }) => ({
+    host: (query.options.push(options), query.host),
     loadNextPage: vi.fn(async () => {}),
     retry: query.retry,
   }),
@@ -75,6 +80,7 @@ const row = (noteId: string, title: string) =>
   }) as DatabaseRow
 
 function setup() {
+  query.options.length = 0
   useDatabaseStore.getState().reset(1)
   useDatabaseStore.getState().setRuntime({ enabled: true, vaultGeneration: 1, projection: null })
   useDatabaseStore.getState().setCatalog([database])
@@ -179,6 +185,92 @@ describe("DatabaseWorkspace", () => {
     useDatabaseStore.getState().setCatalog([])
     renderWorkspace()
     expect(screen.getByText(i18n.t("databaseWorkspace.notFound"))).toBeTruthy()
+  })
+
+  describe("loads only the values the layout reads", () => {
+    const INTERNAL = "01J00000000000000000000021"
+    const NOTES = database.properties[0]!.propertyId
+    const withHidden = () => {
+      useDatabaseStore.getState().setCatalog([
+        {
+          ...database,
+          properties: [
+            ...database.properties,
+            { ...database.properties[0]!, propertyId: INTERNAL, name: "Internal" },
+          ],
+        },
+      ])
+      storage.getDatabaseView.mockResolvedValue({
+        revision: "doc-1",
+        configJson: JSON.stringify({
+          fields: [{ field: { kind: "property", propertyId: INTERNAL }, visible: false }],
+        }),
+      })
+    }
+    afterEach(() => {
+      storage.getDatabaseView.mockResolvedValue({ revision: "doc-1", configJson: "{}" })
+      storage.queryDatabase.mockReset()
+    })
+    const lastIds = () => query.options[query.options.length - 1]?.propertyIds
+    const projectedRow = row("n1", "Write report")
+    const fullRow = {
+      ...projectedRow,
+      valuesJson: JSON.stringify({ [INTERNAL]: { type: "text", value: "Secret" } }),
+    }
+    const queryResult = (rows: DatabaseRow[]) => ({
+      rows,
+      nextCursor: null,
+      totalCount: rows.length,
+      projection: { epoch: "e", seq: 1 },
+      diagnostics: [],
+    })
+
+    it("requests the visible properties of a table with a hidden column", async () => {
+      withHidden()
+      renderWorkspace()
+      await screen.findByText("Write report")
+      await waitFor(() => expect(lastIds()).toEqual([NOTES]))
+    })
+
+    it("keeps full rows while every column is visible", async () => {
+      renderWorkspace()
+      await screen.findByText("Write report")
+      expect(query.options.every((options) => options.propertyIds === undefined)).toBe(true)
+    })
+
+    it("loads the full row before the peek shows editable properties", async () => {
+      withHidden()
+      let resolve!: (value: ReturnType<typeof queryResult>) => void
+      storage.queryDatabase.mockImplementation(() => new Promise((done) => (resolve = done)))
+      renderWorkspace()
+      await screen.findByText("Write report")
+      fireEvent.click(
+        screen.getAllByRole("button", { name: i18n.t("databaseTable.openSidePeek") })[0]!,
+      )
+      expect(await screen.findByText(i18n.t("common.loading"))).toBeTruthy()
+      const request = storage.queryDatabase.mock.calls[0]![0] as {
+        propertyIds?: string[]
+        page: { limit: number }
+      }
+      expect(request.propertyIds).toBeUndefined()
+      expect(request.page.limit).toBe(1)
+      resolve(queryResult([fullRow]))
+      expect(await screen.findByText("Secret")).toBeTruthy()
+    })
+
+    it("does not show a peek row whose revision changed", async () => {
+      withHidden()
+      storage.queryDatabase.mockResolvedValue(queryResult([{ ...fullRow, rowRevision: "newer" }]))
+      renderWorkspace()
+      await screen.findByText("Write report")
+      fireEvent.click(
+        screen.getAllByRole("button", { name: i18n.t("databaseTable.openSidePeek") })[0]!,
+      )
+      expect(
+        await screen.findByText(i18n.t("databaseErrors.reason.revision_conflict")),
+      ).toBeTruthy()
+      expect(screen.queryByText("Secret")).toBeNull()
+    })
   })
 
   describe("a refusal says why in one place (docs/notices.md, section 8)", () => {

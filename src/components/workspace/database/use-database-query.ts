@@ -59,9 +59,17 @@ export function useDatabaseQuery({
   filter,
   sorts,
   manualOrder,
-  propertyIds,
+  propertyIds: requestedPropertyIds,
   contextPageId,
 }: UseDatabaseQueryOptions) {
+  // The same set in another order is the same query: one cache entry and one cursor shape.
+  const propertyIdsKey = requestedPropertyIds
+    ? JSON.stringify([...new Set(requestedPropertyIds)].sort())
+    : undefined
+  const propertyIds = React.useMemo(
+    () => (propertyIdsKey === undefined ? undefined : (JSON.parse(propertyIdsKey) as string[])),
+    [propertyIdsKey],
+  )
   const queryIdentity = React.useMemo(() => {
     return JSON.stringify({
       q: search.trim(),
