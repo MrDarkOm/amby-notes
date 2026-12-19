@@ -36,6 +36,7 @@
 
 ## For developers
 
+- **Import boundaries:** lint now fails when app code imports native file access or generated bindings outside the storage layer, when `src/lib` imports UI components, or when the plugin API imports app internals. Today's exceptions are listed in `eslint.config.js`.
 - **Dependency checks:** removed 15 obsolete Rust advisory exceptions. The three remaining exceptions have a review date.
 - **Native tests:** the storage check waits for a real batched watcher notification. Sync checks observe uploads and verify the peer's file contents.
 - **CI pins:** release and audit workflows take the Node version from `.nvmrc`, and the sync simulation gates build with `--locked`.
