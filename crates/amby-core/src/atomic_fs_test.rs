@@ -438,6 +438,7 @@ mod staged_publish {
     }
 }
 
+#[cfg(unix)]
 fn rename_test_dir(label: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "amby-{label}-{}-{}",
