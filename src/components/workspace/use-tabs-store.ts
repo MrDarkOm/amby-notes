@@ -18,8 +18,9 @@ import {
   type SplitDirection,
 } from "./split-tree"
 
-export type TabKind =
-  "document" | "folder" | "graph" | "canvas" | "database" | "sketch" | "creative"
+import type { TabKind } from "@/lib/modules/host/tab-types"
+
+export type { TabKind }
 
 /** The link graph is a page of its own: it has no file, so tabs and history name it by this id. */
 export const GRAPH_TAB_FILE_ID = "__graph__"

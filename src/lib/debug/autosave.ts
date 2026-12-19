@@ -1,5 +1,5 @@
 import { logger } from "@/lib/logger"
-import type { AutosaveDiagnostic } from "@/components/workspace/autosave/autosave-coordinator"
+import type { AutosaveDiagnostic } from "./autosave-types"
 
 export function recordAutosaveDiagnostic(event: AutosaveDiagnostic): void {
   const context = { operationId: event.operationId, subsystem: "autosave" }

@@ -1,11 +1,10 @@
-export type AutosaveDocumentKind = "markdown" | "canvas" | "sketch"
+import type {
+  AutosaveDiagnostic,
+  AutosaveDocumentKind,
+  AutosaveKey,
+} from "@/lib/debug/autosave-types"
 
-/** A stable identity for a saveable buffer. */
-export interface AutosaveKey {
-  generation: number
-  kind: AutosaveDocumentKind
-  documentId: string
-}
+export type { AutosaveDiagnostic, AutosaveDocumentKind, AutosaveKey }
 
 export interface AutosaveSnapshot<T> {
   key: AutosaveKey
@@ -13,14 +12,6 @@ export interface AutosaveSnapshot<T> {
   value: T
   /** Explicit correlation context, present only when diagnostics are attached. */
   operationId?: string
-}
-
-export interface AutosaveDiagnostic {
-  key: AutosaveKey
-  operationId: string
-  phase: "started" | "succeeded" | "failed"
-  queueWaitMs: number
-  durationMs?: number
 }
 
 export interface AutosavePendingState {

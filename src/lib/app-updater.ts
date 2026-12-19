@@ -2,11 +2,12 @@ import type { DownloadEvent, Update } from "@tauri-apps/plugin-updater"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import packageJson from "../../package.json"
 import { commands } from "@/lib/bindings"
-import type { UpdateChannelPref } from "@/components/workspace/app-config"
 import { errorType, logger } from "@/lib/logger"
 import { useNoticeJournalStore } from "@/lib/notices/use-notice-journal-store"
 import { isTauri } from "@/lib/storage"
 import { flushEditingWindows } from "@/lib/flush-all-windows"
+
+export type UpdateChannelPref = "stable" | "beta" | "dev"
 
 const CHECK_TIMEOUT_MS = 30_000
 const STARTUP_CHECK_TIMEOUT_MS = 5_000

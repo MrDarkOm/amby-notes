@@ -109,12 +109,8 @@ const nativeIoExceptions = [
 ]
 
 const libToComponentsExceptions = [
-  // Existing exception (2026-12-19): Type-only UpdateChannelPref import from app-config.
-  "src/lib/app-updater.ts",
   // Existing exception (2026-12-19): Reads useSettingsStore from workspace components.
   "src/lib/context-menu-guard.ts",
-  // Existing exception (2026-12-19): Type-only AutosaveDiagnostic import from autosave-coordinator.
-  "src/lib/debug/autosave.ts",
   // Existing exception (2026-12-19): Health diagnostics inspect workspace stores and markdown round-trip.
   "src/lib/debug/health.ts",
   // Existing exception (2026-12-19): Looks up module metadata via findModule.
@@ -133,8 +129,6 @@ const libToComponentsExceptions = [
   "src/lib/modules/host/registries.ts",
   // Existing exception (2026-12-19): Imports workspace editor/panel/tab types for SDK contract.
   "src/lib/modules/host/sdk.ts",
-  // Existing exception (2026-12-19): Type-only TabKind import from use-tabs-store.
-  "src/lib/modules/host/use-contributions.ts",
   // Existing exception (2026-12-19): Looks up module metadata via findModule.
   "src/lib/modules/plugin-state.ts",
 ]

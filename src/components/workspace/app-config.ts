@@ -335,10 +335,12 @@ export interface EditorPrefs {
   notePages: NotePagesPref
 }
 
+import type { UpdateChannelPref } from "@/lib/app-updater"
+export type { UpdateChannelPref }
+
 /** К4: `archive` is «Переносить в архив»; the former value `vault` is read as `archive`. */
 export type DeleteModePref = "system" | "archive" | "permanent"
 export const DELETE_MODES: DeleteModePref[] = ["system", "archive", "permanent"]
-export type UpdateChannelPref = "stable" | "beta" | "dev"
 
 export interface FilePrefs {
   /** Where deleting a file sends it. `permanent` always asks for confirmation. */

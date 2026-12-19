@@ -1,6 +1,6 @@
 import * as React from "react"
 import type { TreeItem } from "@/lib/storage"
-import type { TabKind } from "@/components/workspace/use-tabs-store"
+import type { TabKind } from "./tab-types"
 import { moduleHost } from "./module-host"
 import type {
   CreateSectionProvider,
