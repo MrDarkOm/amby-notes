@@ -1,15 +1,526 @@
 # Amby 0.1.11 — audit follow-up and Android work schedule
 
-Status on 2026-12-17 · Planned on dev at b2e844ae. No implementation or release is authorized by this file.
+Status on 2026-12-19 · Planned on dev at b2e844ae. No implementation or release is authorized by this file.
 Android remains the first product priority. The December audit is evidence at one revision. This plan
 supersedes its priority and effort estimates. It is self-contained even without the local Russian transcript.
 
 | Queue  | Outcome                                                                                 | Status                                            | Five-hour windows                  |
 | ------ | --------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------- |
-| F1–F4  | Preserve identity, report incomplete reads, handle bursts, review dependency exceptions | W2 validated in isolation                         | 1–2, reserve 1                     |
-| M0–M5  | Measure and trim startup during [Android development](mobile.md)                        | M0–M3 done, M1-B rejected, M4–M5 need a phone     | 3–5 distributed across mobile work |
+| F1–F4  | Preserve identity, report incomplete reads, handle bursts, review dependency exceptions | Ported to dev locally, uncommitted                | 1–2, reserve 1                     |
+| M0–M5  | Measure and trim startup during [Android development](mobile.md)                        | M1-B rejected, W6 lazy loading needs phone timing | 3–5 distributed across mobile work |
 | B1–B10 | Storage, editor, sync and maintenance work                                              | Deferred until triggered                          | Estimate per selected item         |
-| A1–A5  | Android product itself                                                                  | A2–A3 and A4-0 on emulator, A1 at Д.8, phone open | Separate forecast below            |
+| A1–A5  | Android product itself                                                                  | A1 shell and touch integrated, device retest open | Separate forecast below            |
+| P1–P4  | Whole-application audit, scale measurements and backlog (owner priority 2026-12-18)     | Local scale work on dev after `d1d81b6d`          | Next: device measurements          |
+
+### P-window whole-application audit · 2026-12-18 · android-0.1.11 (uncommitted)
+
+Owner priority: shared application quality, scale and debt before more mobile polish. No commit,
+push, merge into dev, version change or device install is authorized. Coordinator: Claude Opus in
+`../amby-worktrees/android-0.1.11`. Briefs, agent reports and raw evidence: ignored `target/audit-p1/`.
+
+- **Phase 1 inventory (Gemini Neon Low, `target/audit-p1/inventory.md`).** dev b2e844ae → working
+  tree: 347 paths (43 shared Rust, 106 shared frontend, 73 Android-only, 121 docs/tests/tooling,
+  4 prototype). F1 (`sync/core/src/engine/classify.rs` + `sync/sim/tests/folder_move_siblings.rs`),
+  F2 (`src-tauri/src/watcher.rs`), F3 (`crates/amby-core/src/database/query.rs`), F4
+  (`scripts/audit-rust.sh`) and the Lucide/emoji startup trims are present. All `w6-*` branches
+  and the `w6b-*` scratch worktrees are superseded by this tree. `beta` differs from dev only by a
+  0.1.10 release-note commit. The main checkout holds newer owner text in `docs/road/mobile.md`
+  (2026-12-14 decision) and `docs/MAP.md`, plus the untracked December audit: keep them at merge.
+- **Desktop-risk items to recheck before merging into dev:** `tauri.conf.json`
+  `dangerousDisableAssetCspModification: ["style-src"]` applies to desktop; view-position recording
+  runs on desktop too; `src/themes/areas/mobile.css` ships in desktop CSS (scoped selectors, size
+  only); `src/lib/platform.ts` falls back to the user agent when `TAURI_ENV_PLATFORM` is unset.
+- **Fixed C1 (correctness, large vaults).** Full index sync bound one SQL parameter per note in
+  `DELETE FROM notes WHERE id NOT IN (…)`; bundled SQLite allows 32,766, so vaults above that
+  failed every full sync. Now `delete_unseen_notes` binds one JSON array through `json_each`
+  (`crates/amby-core/src/index/sync.rs`, test `index/delete_unseen_tests.rs`, wiring in
+  `index/mod.rs`). Red on the old SQL ("too many SQL variables"), 130 `index` tests green,
+  amby-core strict Clippy clean. Other dynamic `IN` lists are bounded (≤200 page rows, ≤4 keys).
+- **Recovered from stash@{0} (sync data hygiene).** The CLI case-only rename staging file
+  `.amby-tmp-cli-<ULID>` was not excluded by `is_temporary_name` and could be uploaded as a file.
+  Applied the stash's rule and test (`sync/core/src/engine/rules.rs`,
+  `sync/core/tests/engine_rules.rs`, note in `docs/vault-format.md`). Red then green; 406
+  amby-sync-core tests pass; sync-core Clippy clean. The rest of that stash (`cleanup_staged`
+  deleting nothing) is superseded by the integrated staging recovery. Keep the stash until review.
+- **Backend scale findings (Claude Sonnet, `target/audit-p1/backend.md`, static analysis, ranked).**
+  C2 every open rebuilds the whole database projection; C3/C4 per-note scans of FTS and value
+  tables; C5 no index on `links.target_note_id` and other FK child columns; C6 bulk rename builds
+  the title/path lookup once per note; C8 open walks the vault at least six times; C9 cold index
+  holds all bodies (B1). Not yet measured — the scale harness below decides the order.
+- **Frontend findings (Gemini Neon Medium, `target/audit-p1/frontend.md`).** Static initial JS
+  is 2,940,280 bytes (53 files) at this tree. Tree rows count whole subtrees on every render; the
+  Links panel filters every graph edge per keystroke even with the all-links dialog closed; Quick
+  Open flattens the tree per keystroke; opening a note can parse the Markdown up to five times.
+  `vendor-tiptap` (497 KB) is static via `module-host`/`plugin-contributions` and
+  `use-property-actions` — bundle-only evidence, no startup claim until timed.
+- **Scale harness (Sonnet wrote, coordinator ran).** `npm run scale:benchmark -- --sizes
+1000,10000 [--profile scale|test] [--phases …]` generates deterministic vaults under ignored
+  `target/scale/<size>/vault` (frontmatter IDs, nested Unicode folders, ~5 wiki links per note,
+  tags, attachments, ~1% rows in 10 current-format databases with relation/formula/rollup) and runs
+  each phase of `crates/amby-core/src/scale_bench_tests.rs` (fixture: `scale_bench_fixture.rs`) as
+  its own process under `/usr/bin/time -l`. Profile `scale` = release without fat LTO. Results JSON:
+  `target/scale/results-*.json`. Fixtures: 29 MB at 1k, 144 MB at 10k. Known gaps: no SQL statement
+  counts; the fixture folder `target/scale/<size>` shares `target/scale/` with Cargo's profile dir.
+- **Baseline, profile scale, macOS (2026-12-18 14:11):**
+
+  | Phase (10k unless noted)                 | Wall        | Main steps                                                  |
+  | ---------------------------------------- | ----------- | ----------------------------------------------------------- |
+  | cold open                                | 3.15 s      | index sync 2.36 s, projection 0.29 s, discovery 0.26 s      |
+  | warm open                                | 0.79 s      | projection 0.28 s, discovery 0.25 s, tree 0.15 s            |
+  | 100 changed notes (point update)         | 1.69 s      | apply prepared updates 1.03 s                               |
+  | 2,000 changed notes                      | 31.6 s      | apply 21.2 s (1k vault: 1.2 s for 990) → O(changed × N)     |
+  | folder rename, 990 moved / 978 rewritten | 56.6 s each | link rewrites 31.5 s (~32 ms/note, fsync-bound), index 22 s |
+  | folder rename at 1k (990 moved / 652 rw) | 22.2 s each | link rewrites 19.8 s; user CPU 6 s of 44.5 s wall           |
+  | search, 50 terms                         | p95 27 ms   | p50 7 ms                                                    |
+  | tree build                               | 155 ms      | peak RSS 84 MB on cold open                                 |
+
+- **Measured causes.** (1) `links.target_note_id` has no index: `EXPLAIN QUERY PLAN` shows
+  `SCAN links` for the per-note UPDATE and the FK `ON DELETE SET NULL`; point updates also rebuild
+  the title/path lookup per note (`note_index.rs:806-815` → `links.rs:212`). (2) Each link rewrite
+  calls `history::snapshot_before_write`, which loads, validates and rewrites the whole
+  `history/manifest.json` (≈280 B per version, pretty JSON) plus a journal and the data file,
+  each fsynced, before the note's own atomic write — O(k × versions) bytes and ≥4 fsynced files per
+  rewritten note.
+- **P3-FE1 done (Gemini Neon Medium, reviewed, `target/audit-p1/fe-scale.md`).** Folder counts are
+  cached per immutable `TreeItem` (`folder-view-utils.ts`); rows receive `isSelected`,
+  `multiSelectCount` and a stable `getSelectedIds` (`tree/sidebar-tree.tsx`, `tree/tree-row.tsx`);
+  the Links panel memoizes its maps and filters and builds the all-links list only while that dialog
+  is open (`panels/links-panel.tsx`); Quick Open and `[[` suggestions flatten once per tree
+  (`sidebar-search.tsx`, `sidebar-search-tree.ts`, `orchestration/use-link-suggestion-sources.ts`).
+  Skipped benchmark `src/components/workspace/scale-render.bench.test.tsx` (`AMBY_SCALE_BENCH=1`),
+  happy-dom medians: Links filter, 10 keys 1,701 → 9 ms at 10k and 25,964 → 22 ms at 100k; Quick
+  Open 627 → 363 ms and `[[` 1,058 → 637 ms at 100k; tree selection 45 → 31 ms. Coordinator rerun:
+  120 tests in 15 files pass, `tsc --noEmit` and ESLint clean. Not yet checked in a browser.
+- **P3-B4 measured (GPT Luna, `target/audit-p1/b4-editor.md`).** jsdom, 10k-block note (370 KB):
+  compatibility admission 3.1–4.3 s, parse 0.66–0.85 s, unchanged serialize 1.1–1.6 s; repeat open
+  still reparses (~0.7 s). Unchanged output stayed byte-identical with BOM and CRLF. 1k → 10k blocks
+  costs 50–70× time for 10× input, so a step looks quadratic.
+- **FIX-A done (GPT Luna, reviewed, `target/audit-p1/fix-a.md`).** `index/schema.rs` adds
+  `idx_links_target_note` and indexes on the FK child columns `db_databases.attached_note_id`,
+  `db_members.parent_note_id`, `db_values.note_id`, `db_relation_edges.source_note_id`
+  (`CREATE INDEX IF NOT EXISTS`, rebuildable index only). `apply_prepared_index_updates` defers link
+  resolution and resolves all changed notes against one lookup after the batch
+  (`index/note_index.rs`); loop statements use the statement cache (`index/links.rs`). Tests
+  `index/incremental_equivalence_tests.rs`: batched point updates equal a fresh full sync, and the
+  reverse-link UPDATE uses the new index (EXPLAIN QUERY PLAN).
+- **FIX-B done (Claude Sonnet, reviewed, `target/audit-p1/fix-b.md`).**
+  `history::snapshot_batch_before_write` takes the lock, loads the manifest, writes one
+  `snapshot-batch-journal.json`, the data files and one manifest; `apply_planned_wiki_rewrites_recorded`
+  (`index/refactor.rs`) versions every planned note first and re-versions a note that changed since.
+  Crash recovery removes data the manifest does not name (those notes were not yet rewritten). 9 tests
+  in `history_batch_tests.rs`. Documented in `docs/vault-format.md` (Local history). Changed
+  semantics: a failure writing note j leaves versions for all planned notes. Risk: the history lock
+  is held for the whole snapshot phase (~10–30 s per 1,000 notes on this Mac), so a concurrent
+  autosave version waits. Remaining cost is one file + directory fsync per data file and per note.
+- **B4-FIX done (GPT Luna, reviewed, `target/audit-p1/b4-fix.md`).** CPU profile: table
+  normalization re-split the whole source for every table and list item collection used
+  `tokens.indexOf` per list (`tiptap/markdown-block-plugins.ts`). Now split once and pass the index.
+  A footnote note skips the whole-note read-back only when every block is kept in sequence (output
+  equals the source); any edit keeps the full read-back (`tiptap/markdown-block-source.ts`). New
+  1k-block byte guards for LF, CRLF+BOM, with/without footnotes and a single-block edit
+  (`markdown-block-source.test.ts`). jsdom 10k blocks (391 KB): parse 1,208 → 123 ms, unchanged
+  serialize 766 → 31 ms, admission 3,576 → 677 ms (admission still grows ~26× for 10× input).
+  Checks: 917 tiptap/editor tests, `tsc`, ESLint, 37 editor WebKit cases.
+- **After FIX-A/B, profile scale (14:42, quiet reruns for open):**
+
+  | Phase                          | Before      | After                 |
+  | ------------------------------ | ----------- | --------------------- |
+  | 10k: 2,000 changed notes       | 31.6 s      | 3.6 s                 |
+  | 10k: 100 changed notes         | 1.69 s      | 0.38 s                |
+  | 10k: folder rename (both)      | 110 s       | 30.4 s                |
+  | 1k: folder rename (both)       | 44.5 s      | 21.9 s                |
+  | 10k: rewrite per linked note   | ~32 ms      | ~10.5 ms (fsync)      |
+  | 10k: cold / warm open (3 runs) | 3.15/0.79 s | 3.18–3.89/0.71–0.73 s |
+
+  Index sync on cold open is ~6% slower with the extra indexes; acceptable for the point-update gain.
+
+- **C2 warm-open design (Claude Sonnet, `target/audit-p1/c2-design.md`, not implemented).** Open
+  walks the vault 8 times; discovery reads every `.md`. A stale projection is NOT display-only:
+  `database/mutations/support.rs:94-114` trusts `db_diagnostics` for duplicate note IDs, workshop page
+  moves trust `db_members`/`db_relation_edges` (`project/text.rs`). So skipping the rebuild needs a
+  fingerprint of stat tuples incl. ctime/inode, a dirty trigger, a code hash and a racy-timestamp
+  guard, and must stay off on Windows. Recommended first: (A) discovery reads only database
+  containers and takes other notes from the synced index; (B) one walk for discovery and the stamp.
+  Gain at 10k is at most ~0.28 s of 0.73 s; larger for database-heavy vaults.
+- **P4-DEPS (Gemini Neon Low, `target/audit-p1/deps.md`).** Tauri 2.12.5 and plugins aligned with
+  JS packages; bundled SQLite has FTS5/JSON1. Duplicates (Mermaid 11 inside
+  mermaid-to-excalidraw +836 KB, Excalidraw's nested Radix, markdown-it 14/15, highlight.js) are all
+  in deferred chunks: install size, not startup. `vendor-tiptap` (497 KB) is the only large static
+  duplicate-free chunk worth timing. CI: `release.yml` installs `stable` via dtolnay but
+  `rust-toolchain.toml` still pins 1.100.0 for cargo; `release.yml`/`audit.yml` use `node-version: 22`
+  instead of `.nvmrc`; `sync-gates.yml` lacks `--locked` in two steps. Recommendation: fix the CI
+  pins (done in this window: `.nvmrc` in release/audit, `--locked` in sync-gates); no dependency upgrades now.
+- **C12 done (Claude Sonnet, `target/audit-p1/open-walks.md`).** `vault/tree.rs` sorts with
+  `sort_by_cached_key` (one stat per entry instead of per comparison, same key); order pinned by
+  `vault/tree_order_test.rs`. **C2-B tried and reverted:** one listing for both discovery passes and
+  the stamp gave no measurable gain (content reads dominate) and changed edge behavior under
+  concurrent edits; `database/discovery.rs` and `database/projection.rs` equal HEAD again.
+- **B4-ADMISSION done (Gemini Neon Medium, reviewed, `target/audit-p1/admission.md`).** The
+  remaining quadratic step was `serializeFragment` (`tiptap/markdown-serializer.ts`): every block
+  appended to one growing string that later code copied. It now flushes completed top-level output
+  into chunks above 4 KB, keeping the last two characters (all `out` reads in prosemirror-markdown and
+  Amby's escapes use at most those) and clearing the heading/line offsets only between closed blocks.
+  `markdown-serializer-flush.test.ts` compares flush boundaries after headings, lists, tables, code,
+  hard breaks and footnotes, plus 8 large variants, byte-for-byte with the old algorithm. jsdom,
+  16k blocks (640–666 KB): normalization 1,250–2,500 → 34–36 ms; admission 1.8–3.3 → 0.56–0.60 s,
+  now linear.
+- **FIX-B lock hold reviewed (coordinator).** The batch keeps the history file lock while it
+  writes the journal, one fsynced data file per note and the manifest. In the app this adds no
+  wait: renames/moves (`commands/mutations.rs:1634`) and note saves (`commands/notes.rs:172,223`)
+  already hold `mutation_gate` for the whole operation, so autosave waited for the full rename
+  before FIX-B too, now for a 3.6× shorter one. Only a CLI/MCP history write that starts during an
+  app rename waits for the snapshot phase instead of interleaving. Accepted.
+- **COLD-INDEX v2 (Claude Sonnet, `target/audit-p1/cold-index.md`).** 50k cold sync split (ms, one
+  instrumented run): file reads 3,973; exists + delete-by-path 2,199; note upsert + FTS 2,968;
+  `resolve_links` 4,902; tags 1,057; links extract + SQL 1,396; parse 238; walk 175; commit 373. One
+  data transaction; pragmas WAL, `synchronous=2`, `cache_size=-2000`. The wall-vs-CPU gap is mostly
+  system time (user 9.0 s, sys 8.0 s); no major faults or block I/O. **Kept:** `prepare_cached` for
+  the per-note statements (user CPU after sync 7.9 → 5.4 s at 50k). **Rejected by the coordinator:**
+  a 32 MB page cache for large cold builds (+40 MB RSS, desktop-only branch and a magic threshold,
+  wall gain within noise; it works against B1). Next structural step: `index/links.rs:229-236` runs
+  one uncached UPDATE per link (250k at 50k) after a full `SET NULL` pass.
+- **REVIEW-P (GPT Luna, read-only, `target/audit-p1/review-p.md`):** no defect found in C1, FIX-A,
+  FIX-B, the sync rule, B4, the serializer flush, the frontend changes, C12 or the harness guard;
+  source review only. Added evidence: Gemini's corpus differential test runs every repository
+  Markdown fixture across flush boundaries (79 cases, 0 mismatches, admission decisions equal).
+- **Delivered to dev (owner's go-ahead 2026-12-18 late evening; pushed, CI Verify/Sync started).**
+  `b2e844ae..443a902b`, eight commits built in the temporary worktree `../scale-dev` (branch
+  `scale-fixes`, from dev) and fast-forwarded into dev in the main checkout: `e7bd2bf2` index (C1,
+  FIX-A, `prepare_cached`), `73ccc2ff` history (FIX-B), `d744b9fc` sync staging rule, `2cdfecd1`
+  editor (B4, B4-ADMISSION), `a4add2d2` workspace + tree (P3-FE1, C12), `bee72b6f` scale benchmark,
+  `e4af662e` CI pins, `443a902b` changelog. Android hunks were left out (`tree-row.tsx` touch handling,
+  `package.json` `test:browser:phone`, the staging-recovery part of `docs/vault-format.md`). Checks on
+  the dev-based tree: amby-core 1,210, amby-notes 1,058, amby-sync-core 406 passed; strict Clippy
+  for amby-core and sync; rustfmt; typecheck; lint; build; docs:check; Vitest 1,243; WebKit desktop
+  e2e 162. The main checkout's uncommitted `docs/MAP.md`, `docs/road/mobile.md`, its planning line
+  in `updates/upd_next.md` and the untracked `amby-audit-2026-12-15.md` and
+  `docs/road/audit-follow-up.md` (15 Dec copy) are untouched. This worktree still holds the same
+  changes uncommitted; they equal dev's commits, so a later merge of this branch only meets
+  identical hunks.
+- **Final quiet measurement, profile scale, 2026-12-18 ~18:40 (`target/scale/results-*.json`):**
+
+  | Phase                    | 10k before → after | 50k after           |
+  | ------------------------ | ------------------ | ------------------- |
+  | cold open                | 3.15 → 3.2–3.9 s   | 18.4–21.3 s, 331 MB |
+  | warm open                | 0.79 → 0.63 s      | 3.3 s               |
+  | 100 changed notes        | 1.69 → 0.26 s      | 0.67 s              |
+  | 2,000 changed notes      | 31.6 → 2.4 s       | 3.4 s               |
+  | folder rename, both ways | 110 → 30 s         | 41.5 s              |
+  | tree build               | 155 → 42 ms        | 206 ms (was 730)    |
+  | search p95 / p50         | 27 / 7 ms          | 67 / 31 ms          |
+
+  Before C1 a 50k vault could not finish a full index sync at all.
+
+- **Checks on the final tree (all pass):** `cargo test --locked -p amby-core` 1,248 passed;
+  `cargo test --locked -p amby-notes` 1,096 passed; amby-sync-core 406 passed; strict Clippy for
+  amby-core and sync-core; rustfmt on every touched Rust file; `node scripts/check-bindings.mjs`
+  (bindings unchanged by this window); `npm run typecheck`; `npm run lint`; `npm run build`;
+  `npm run docs:check`; Vitest 1,307 passed in editor/tiptap/tree/panels/search/orchestration;
+  Playwright WebKit desktop 163 passed and webkit-phone 23 passed. Not run: `npm run verify`,
+  native desktop build (no IPC, Tauri config or permission change in this window), device checks.
+- **Files changed in this window** (on top of the earlier uncommitted tree): Rust
+  `crates/amby-core/src/index/{sync,mod,schema,links,note_index,refactor}.rs`,
+  `index/{delete_unseen_tests,incremental_equivalence_tests}.rs`, `history.rs`,
+  `history_batch_tests.rs`, `vault/tree.rs`, `vault/tree_order_test.rs`,
+  `scale_bench_{tests,fixture}.rs`, `lib.rs`, `sync/core/src/engine/rules.rs`,
+  `sync/core/tests/engine_rules.rs`; frontend `folder-view-utils.ts`, `tree/{sidebar-tree,tree-row}.tsx`,
+  `panels/links-panel.tsx`, `sidebar-search.tsx`, `sidebar-search-tree.ts`,
+  `orchestration/use-link-suggestion-sources.ts`, `tiptap/markdown-block-{plugins,source}.ts`,
+  `tiptap/markdown-serializer.ts` and their new/extended tests, two skipped benchmarks; tooling
+  `scripts/run-scale-benchmark{,.test}.mjs`, `package.json` (`scale:benchmark`), root `Cargo.toml`
+  (`[profile.scale]`), `.github/workflows/{release,audit,sync-gates}.yml`; docs
+  `docs/vault-format.md`, `tests/MAP.md`, this file, `updates/upd_next.md`.
+- **2026-12-19 handoff.** Link resolution and its changelog landed on dev in `11942015` and
+  `d1d81b6d`. Claude reported a green Verify run and 125 passing index tests in this checkout.
+  The subsequent empty-index streaming change is local to the main dev checkout. On generated
+  vaults with IDs, peak process RSS for cold open fell from 324 to 141 MB at 50k. At 100k it was
+  274 MB cold and 266 MB warm, with 500,000 links, 663,519 tags and no warnings. Warm open took
+  4.07 s, including projection. Discovery alone measured separately took 2.61 s.
+- **2026-12-19 dev follow-up, uncommitted.** The main dev checkout has the shared fixes
+  only. No Android merge. Compare both worktrees before integrating. Keep the owner’s local docs.
+  - At 100k generated notes, four discovery workers reduced median reopen time from 4.39 to
+    3.19 s. Separate runs measured tree construction at 660 → 343 ms and unchanged index refresh
+    at 737 → 391 ms. Discovery still reads every Markdown file for duplicate-ID diagnostics.
+  - Empty indexes buffer a late missing-ID suffix of up to 256 notes and 8 MiB. A busy write lock
+    or a larger suffix rolls back to preflight. With the last ID missing in 2k notes the time fell
+    from 452 to 253 ms. For 100 notes at the history cap the batch now publishes two manifests
+    instead of 101. Directory fsync behavior is unchanged.
+  - Quick Open and wiki suggestions cache normalized keys and retain the best matches. They
+    still scan the candidates. Large Live documents reuse one exact admitted body with a private
+    copy per editor. Tree rows measure truncated names on hover.
+  - F1–F4 were ported selectively from `4f664f37`. Seven folder scenarios and four reciprocal
+    relation tests failed before the fixes. Afterward 406 sync-core tests, 71 simulation cases,
+    361 database tests, 19 watcher tests, 62 storage checks and 27 native peer checks passed.
+    In a debug benchmark, merging 10k unique events fell from 183 to 4.5 ms. Both Rust lockfiles
+    and production npm audit reported no vulnerabilities. Eight desktop warnings stay visible.
+- **Desktop review in the Android checkout.** The style exception applies to desktop. A new
+  macOS WebView check verified both style forms and blocked a nonce-free script (64 native
+  checks passed). Build platform takes precedence over user agent. Mobile CSS defines two
+  global safe-area variables. Position capture is shared, with throttling on mobile. The focused
+  suite passed 27 unit and 38 desktop and phone WebKit cases.
+- **Resume and connectivity.** Five host tests passed, including a new two-vault relay test
+  in `src-tauri/src/sync/session_tests.rs`. A root notification arrived while A was offline.
+  After reconnect the retry preserved independent edits on A and B. Further passes left the
+  server head unchanged. This covers the session after the Android resume notification.
+  The actual WebView lifecycle and handoff between Wi-Fi and cellular still need a device.
+- **Next actions.** Rebuild before device testing. Check three-button navigation contrast on
+  Android 36 and HyperOS, network transitions and startup/frame timing on disposable data.
+  Desktop simulations cover interrupted transfers and lost commit responses. They do not
+  establish mobile lifecycle behavior. Device installation and delivery remain separate decisions.
+- **Reproduce:** `npm run scale:benchmark -- --sizes 1000,10000 --profile scale` (add 50000 when
+  20+ GB are free; `--phases cold_open,warm_open,…`; `AMBY_SCALE_ROOT=target/<dir>` for a separate
+  fixture set, only inside `target/`). Frontend: `AMBY_SCALE_BENCH=1 npx vitest run
+src/components/workspace/scale-render.bench.test.tsx src/components/workspace/editor/large-note.bench.test.ts`.
+- **Agents (second pass, 2026-12-18 evening; all finished, none running):** GPT Luna `review-p` (read-only independent review of every P-window diff, `target/audit-p1/review-p.md`), Claude Sonnet `cold-index` (B1/B2 v2, fixtures in `target/scale-sonnet`). Earlier: Gemini Neon (agy `--sandbox`), Claude Sonnet (`claude -p` with rtk-aware
+  allowlists) and GPT Luna (`codex exec -s workspace-write`) all completed tasks; briefs and reports
+  stay in `target/audit-p1/`. Luna refused source edits until the common brief named the write scope
+  explicitly.
+- Free disk was 42 GB at start and 38 GB at the end. Scratch worktrees `w6b-*` hold ~172 GB of
+  Cargo targets; deleting them needs the owner's approval (auto mode refused).
+- **Integration strategy for the rest of this branch into dev (Android work; not merged — the shared P-window fixes already went in, see above).**
+  1. In this worktree, commit the uncommitted tree as reviewable commits, in order: shared Rust
+     correctness (C1, CLI staging rule, FIX-A, FIX-B), shared frontend scale fixes (P3-FE1, B4,
+     B4-ADMISSION, C12), scale tooling (harness, benchmarks, maps), then Android/mobile work (W6–W10), then
+     docs/changelog. Commit 4f664f37 already mixes W1–W5 shared fixes with Android; keep it whole.
+  2. Before merging, rerun on the integrated tree: `npm run build`, `npm run typecheck`,
+     `npm run lint`, `npm run docs:check`, `cargo test --locked -p amby-core`,
+     `cargo test --locked -p amby-notes` (src-tauri), sync workspace tests, desktop WebKit e2e
+     (`npx playwright test --project=webkit`, 163 passed on 2026-12-18), `npm run rust:test` to
+     confirm `src/lib/bindings.ts` regenerates unchanged, and one native desktop build.
+  3. Merge `android-0.1.11` into dev from the main checkout with its uncommitted
+     `docs/MAP.md`, `docs/road/mobile.md` (newer owner decision of 2026-12-14) and untracked
+     `amby-audit-2026-12-15.md` preserved. Take this worktree's `updates/upd_next.md` and
+     `docs/road/audit-follow-up.md`, then re-add the main checkout's `docs/MAP.md` link line.
+  4. Regenerate rather than hand-merge `src/lib/bindings.ts`, `src-tauri/gen/schemas/*`,
+     `lucide-catalog-data.ts` and `emoji-lookup-data.ts` if they conflict.
+  5. Keep `stash@{0}` until its remaining hunks (sim `vfs.rs`, `cleanup_staged` comments) are
+     confirmed superseded; its sync rule is already applied here.
+
+### W10 Android theme contrast, title motion and reading position · 2026-12-18 · android-0.1.11
+
+- Continue in `../amby-worktrees/android-0.1.11`. Keep accumulated changes. Use Herdr
+  `hc` with Gemini Neon and Claude Sonnet for implementation and review. No push or version bump.
+  W9 is installed on the Poco. W10 artifacts and emulator captures live in ignored `target/w10/`.
+- Checks passed with 111 targeted unit tests, 29 WebKit cases including reduced motion,
+  TypeScript, lint and the ARM64 build. On Android 36 the status icons changed correctly in
+  both mismatched themes. The three-button Taskbar still
+  draws white buttons on white in light mode. Disabling native contrast enforcement did not
+  correct it. That experiment was reverted in source. Rebuild before any device delivery.
+- Next project-wide checkpoint: compare F1–F4 in local commit `4f664f37` with `dev` at
+  `b2e844ae`, separate shared fixes from Android packaging and recheck desktop behavior.
+  Preserve local edits in both checkouts. B1–B10 remain conditional on measurements.
+
+- On the Android 36 emulator, a dark Amby theme with light Android settings made the status
+  icons nearly invisible. The shell now samples the editor background on theme changes and
+  tells Android which icon contrast to use. Older WebViews can still supply insets alone.
+- The title animates its two margins from the previous visual position. This keeps the text
+  and border proportional as the path opens or closes. WebKit checks intermediate widths in
+  both directions. The shell skips the tween under reduced motion.
+- The mobile position recorder saves the first offset immediately, then batches updates for
+  up to 100 ms. Background capture, note changes and unmount flush the last offset. Pending
+  writes check both the vault and the saved record. Desktop behavior stays unchanged.
+- Local comparison with fake timers and the same DocumentEditor harness, 60 events spaced
+  16 ms apart, followed by session capture. The workspace received 60 callbacks in both runs.
+  Position store notifications dropped from 60 to 11 and both final offsets were 300 px.
+  This measures store activity only. Keep startup and frame timing as separate measurements.
+
+### W9 Slow scrolling · 2026-12-18 · android-0.1.11
+
+- W6c already let the note fill the space under the islands. A slow drag on AmbyW4Arm
+  (97 px over 1.7 seconds) moved the note while leaving the islands visible. The previous
+  comparison required more than eight pixels in one scroll event.
+- Measure travel from the last turning point and keep the first 24 px clear. Duplicate
+  editor and capture events leave the distance unchanged. The header and bottom use the
+  same 210 ms phone transition and respect reduced motion.
+- The hook regression failed on the old implementation. The new WebKit case scrolls four
+  pixels per frame and reverses one pixel per frame, checking both opacity endpoints and
+  an unchanged viewport.
+- Android Back left both rows hidden after the editor scrolled to reveal a low caret. On keyboard
+  dismissal, resume from the last observed position and ignore resize scrolls until new input.
+  Tab changes still start from zero. The emulator reproduced the problem before the fix. After
+  the fix, the current line stayed above the toolbar, Back restored both rows and the same slow
+  drag hid and revealed them again.
+- All 79 mobile unit tests and 27 WebKit cases passed, including dismissal via the keyboard
+  toolbar. Typecheck, lint, maps and the production build passed. Installed the signed test APK
+  on the Poco in place and verified the package digest and cold launch. Gesture and typing
+  checks used the isolated Android 36 emulator.
+
+### W6c note chrome and motion · 2026-12-18 · android-0.1.11
+
+- Owner report: a background band under the header and bottom islands covered the note, and the
+  shell had almost no motion. Cause: the island clearance was padding on the content container,
+  and `MainActivity.kt` padded the WebView by the system bars. Clearance now lives inside each
+  scroller (`--amby-mobile-chrome-*`, plus scroll padding for caret reveal). The WebView is edge to
+  edge; a small bridge (`AmbyAndroid.insets()`, `native-insets.ts`) feeds the bar heights because
+  Android WebView reports zero safe-area insets. Opaque editor-coloured strips cover the status and
+  gesture bars, as in the prototype.
+- Motion: phone presets (160 / 210 / 270 ms, prototype ease) beside the desktop ones, applied to
+  sheets, side panel, keyboard toolbar, search, tab strip, islands, toasts and note switches.
+  Inventory: `target/w6b/kept/w6c-motion/motion-inventory.md` (local).
+- Verification: Vitest 4,954 in 573 files, phone WebKit 19, desktop WebKit 18, typecheck, lint,
+  docs, Android check. Release-type test APK (disposable key, versionCode 1011) checked on the
+  AmbyW4Arm emulator (text under islands, hide on scroll down, show on scroll up, sheet enter and
+  exit) and installed over the previous test build on the owner's Poco with the owner's explicit
+  permission (2026-12-18 00:31, checksum matched).
+- Open: status-bar icon colour follows the system night mode, not the app theme (dark app theme on
+  a light system gives dark icons on a dark strip); IME caret reveal under the new clearance needs a
+  device check; the title island width does not tween when the path expands.
+
+### W8 Android sync and provider checks · 2026-12-17 · android-0.1.11
+
+- Both an empty and a populated vault failed first activation with `backup_unsafe_entry`.
+  Inside the app process, Android exposed `/data/user/0` as a link. The missing backups folder
+  prevented canonicalization. Resolve its existing profile parent on a missing path and keep
+  link checks on receipt paths and vault contents. The Unix alias test failed before the fix.
+- Recheck with two disposable Android 36 ARM64 emulators and the debug APK. Start the repository
+  sync server on loopback with an empty data directory and temporary registration. Route each
+  emulator through its own loopback reverse port and a local HTTP test proxy. Create one throwaway
+  account, sign in on the other device and enable the same space. Verify a backup on each device.
+- Seed a small binary, wait for both copies and replace it with 10 MiB of random bytes. Hold the
+  first successful part response and force-stop the sender package. The server sequence stayed
+  at 2 and the receiver retained the old bytes. Restart the sender, pause the receiver after
+  about 1 MiB of the blob response and force-stop it. The published file still held the old bytes.
+  After restart both SHA-256 digests matched the replacement, the sequence was 3 and both clients
+  were idle with zero conflicts. The fresh temporary file stayed local to the receiver as expected.
+- A test DocumentsProvider returned valid JSON through the system picker. Back returned null.
+  Revoking the grant during open changed the permission check from granted to denied and rejected
+  the import without crashing. This checked the native command, not the wording of a UI notice.
+- Android instrumentation invalidated the test sync alias with populated encrypted preferences.
+  Status reported `keychain_unavailable`. Reset removed the connection and preserved the file hash.
+  A new local account remained signed in after restart. Reset also succeeded on healthy stores.
+  The test server, port forwards and helper apps were removed from service.
+- Host checks passed with 35 backup tests, one process restart test, ten import tests, strict
+  Clippy, Rustfmt, the production build and 21 WebKit cases. APFS skips the invalid UTF-8 test.
+  The Poco received the signed test build in place. Its APK digest matched and the activity opened.
+  No personal account, physical-device interruption or production server was used. Physical network
+  changes and vendor background restrictions remain untested.
+
+### W7 Android recovery and credentials (historical, see W8 above) · 2026-12-17 · android-0.1.11
+
+- Integrated the two W6b experiments from w6b-reset and w6b-recovered. Archive lists interrupted
+  writes by recovery ID. Restore creates a separate copy without replacing existing files and keeps
+  the recovery entry. Deletion requires its own confirmation.
+- Android Sync settings can stop sync and clear local sign-in and AI credentials. The keyring
+  library retains open stores. Reset enumerates and verifies deletion of their entries. For an
+  unopened store it uses the named store deletion API. Test destructive actions on disposable
+  devices only.
+- Host checks passed with 4,941 Vitest tests and 2,617 Rust tests, strict Clippy, TypeScript and ESLint.
+- Production build, binding export check, Rustfmt and maps passed. WebKit passed 15 phone cases
+  and six desktop settings cases. An obsolete SDK reference from a removed worktree blocked Java
+  compilation. Rebuilding the Tauri Java task without the Gradle daemon or configuration cache
+  resolved it. Android still reports unused Rust code and deprecated Java 8 source/target warnings.
+- AmbyW4Arm ran the signed ARM64 release build. Archive previewed a synthetic staging file,
+  restored a copy and kept the source until confirmed deletion. Secure reset succeeded with an
+  empty store. The restored note reopened with the expected text after both operations.
+- Updated the Poco in place with the same test key and verified the installed APK SHA-256 against
+  the build. Cold launch showed the existing note, two tabs and bottom controls. No credential
+  reset on the phone. This is a local test build only.
+- Follow-up checks need a disposable account for two-device sync across process death, a populated
+  Android Keystore with an invalidated key, and a document provider with revoked access.
+
+### W6b integrated handoff (historical, see W7 above) · 2026-12-17 · android-0.1.11
+
+- The integration checkout includes Android Back handling, the keyboard toolbar and caret reveal,
+  per-document position restoration, mobile search and files, shorter draft delays, failed-import
+  notices and native display-name lookup. The main window has Android-only listener permissions.
+  Keep desktop permissions unchanged. Do not copy the restore checkout's temporary console traces.
+- Two failures found during integration now have regression tests. Back mistook landscape height
+  for a keyboard after rotation. Restoring a scroll offset hid the header and bottom actions on a
+  cold start. A restore with the session option disabled intentionally opens no tabs. When enabled,
+  a transient empty tree cannot replace a nonempty saved session with an empty list.
+- Android 36, disposable AmbyW4Arm emulator, 320 × 640. Back dismissed the open menu without
+  leaving the app. A real IME displayed the formatting strip. Home immediately after typing saved
+  the test text to Markdown. The Photo action opened the system picker, called the display-info
+  plugin and inserted a PNG whose SHA-256 matched the source. A force-stop 350 ms after typing
+  left a recovery draft. On restart Restore wrote the text to the note and cleared the draft.
+  This single timing check gives no guarantee for termination before the first draft write.
+- The final debug APK reopened the scrolled note with both bars visible, opened the menu immediately,
+  closed it with Back and returned to the same note after backgrounding. The final Vitest run passed
+  4,925 tests in 566 files. Typecheck, lint, production build, Rustfmt, 10 import tests, strict Clippy
+  and project maps passed. The Android build retains nine unused-code warnings.
+- Mobile WebKit passed 15 scenarios including caret, rotation, tab switching and a relaunch with
+  visible controls. The desktop WebKit baseline in the same window passed 18 scenarios.
+- Remaining device work includes the full Android package force-stop against a second sync device,
+  revoked provider access and timing on physical hardware. The separate secure-store reset and
+  staging archive experiments remain isolated in w6b-reset and w6b-recovered. Neither is required
+  for the editor and lifecycle handoff. No installation on the owner's phone or publication.
+
+### W6 continuation (historical, see W6b above) · 2026-12-17 · android-0.1.11 at 79be581b
+
+The integration checkout already contains Android CI and the Keystore changes. The working tree
+includes the changes from 8ae17992 (recovery scope), ad7b0b6e (lazy startup), 75652cae (mobile shell),
+9aa0fa2d and the interrupted editor edits. Do not apply those patches twice. Preserve the separate
+uncommitted dev documents during any future integration.
+
+- The second review found two regressions. Sync cleanup now uses the shared 24-hour recovery policy
+  instead of deleting siblings. Canvas resets remove the matching legacy fallback only on an edited key.
+- A1 slices 1–2 now run together. The shell selects the touch profile and the active editor publishes
+  navigation, notices and history actions. A pointer that crossed the drag threshold remains a drag
+  even if it returns to its starting point. WebKit exercised note creation, undo, redo and a tab switch.
+- The startup candidate defers Source, AI and History and skips the phone emoji warmup. Remeasure the
+  combined app on a device before claiming a launch gain. The W6 measurements below predate these changes.
+- Integrated checks on December 17: 4,810 Vitest cases, 18 WebKit cases (two phone), 137 focused
+  Rust tests, strict Clippy for the desktop and core packages, lint, typecheck, docs and production build.
+  The unsigned ARM64 release APK built with nine Android unused-code warnings. Static JS was 2,918,116
+  bytes in 53 chunks. Device launch time for this version remains unmeasured.
+- A1 navigation now uses shared search, editor menu actions and on-demand side panels. The build
+  target takes precedence over user-agent detection. WebKit passed 21 scenarios including five phone
+  cases. The gesture case dispatches synthetic touch and context menu events.
+  The navigation build passed 4,817 Vitest cases, lint, typecheck and production build. The unsigned
+  ARM64 APK rebuilt with nine Rust warnings. The compiled shell check resolves to true on Android.
+- A1 drawer follow-up on December 17. Both panels track the finger after 8 CSS pixels, reserve
+  the outer 20 pixels for system navigation and settle by distance or flick speed. The release
+  threshold is 32% of drawer width or 0.45 CSS pixels/ms. The Android emulator showed partial
+  movement during Live drags and both panels opened and closed. WebKit passed 22 scenarios
+  including tracking and cancellation. The Poco allowed installation and screenshots but denied
+  ADB input injection. A repeated emulator swipe in wrapped Source now opens Files. Installed
+  the signed test build over the previous Poco app and verified the restored note and frameless
+  layout on its screen. Keep physical gesture feel and long-press dispatch on the device checklist.
+- Phone controls follow-up. The section chooser now overlays the open panel, and a long press
+  offers Move or Cancel. The native workspace picker uses saved records. The vault manager and
+  picker group matching owner-profile Android paths for display only. Arbitrary external folders
+  still require a separate Android storage design. Opening the Android folder command again would
+  only select the default private vault. WebKit exercised the tabs sheet and manager at 320 CSS
+  pixels. After isolating the file row hold timer, the emulator displayed the file actions,
+  the section move menu, a single private vault entry, the manager, and both tab close buttons.
+  Checks passed for 4,823 Vitest cases, 24 WebKit cases, lint, typecheck and the project map.
+  The select boundary permits the system picker only in the mobile vault selector.
+- W6 backend follow-up, 2026-12-17. Android photo, attachment and JSON pickers read transient
+  `content://` streams in Rust. Limits are 100 MiB per attachment and 8 MiB per text import.
+  Four anonymous files may wait for import for up to 15 minutes. A vault switch invalidates
+  existing handles. Opaque image IDs use a detected extension. Other opaque IDs fall back to
+  `asset.bin`. No persistent URI grant or external vault access was added.
+- The headless ARM64 emulator passed 25 atomic filesystem tests. The sync simulator passed 95
+  crash, folder and rule tests, including restart after commit and after local publication.
+  The host HTTP and SQLite scenario checks active staging, recovery after 24 hours and exclusion
+  of both from the second vault. AI and sync secrets already use separate Android namespaces.
+- Android main-window resume now queues a full content rescan on the active watcher generation.
+  A running sync session receives one root notification through its normal debounced scheduler.
+  Check a suspended WebView with a dirty note and a concurrent edit on the second device on the
+  next Android run. The index test fixtures use exclusive per-run directories after two parallel
+  tests picked the same timestamp and shared a SQLite database.
+- W6 process restart check, 2026-12-17. On macOS and the Android 36 ARM64 emulator, a local
+  HTTP server and two temporary vaults survived four child-process exits during one transfer.
+  The child exits after the first uploaded part, after server acceptance, after writing a partial
+  download and after local publication. The parent reopens SQLite and checks the old and new
+  bytes, one server change, one history snapshot, no conflict and no leaked staging file on
+  the sender. Test-only checkpoints are compiled out of the shipped application.
+- The wider Android 36 run passed 140 tests across the mobile commands, sync sessions, SQLite
+  state, vault filesystem, watcher batches and real-port scenarios. The two ignored entries
+  are a manual benchmark and the worker invoked four times by the restart test.
+- To repeat on the host, run `cargo test --locked -p amby-notes --lib interrupted_transfer_recovers`.
+  For a headless ARM64 emulator, configure the NDK compiler and linker and run
+  `TAURI_CONFIG='{"identifier":"local.amby.spike"}' CARGO_PROFILE_TEST_DEBUG=0 cargo test --locked --target aarch64-linux-android -p amby-notes --lib --no-run`.
+  Push the reported test executable to a disposable emulator under `/data/local/tmp`, make it
+  executable and set `TMPDIR` and `HOME` to that directory. Run it there with the same test filter.
+  Keep the server and client in the emulator. No app installation or access to a personal vault is needed.
+- Next: verify safe areas, keyboard, note notices and back navigation on an isolated Android device.
+  Verify long-press dispatch and the swipe threshold in WebView. Finish native Back handling and the
+  keyboard toolbar. Exercise a real Android provider (photo, JSON, cancel and revoked access).
+  Force-stop the app during upload and download against a disposable local sync server and check
+  convergence across two devices. The headless test covers the sync engine and the real Android filesystem.
+  It does not exercise Activity lifecycle callbacks, the WebView, or a full package force-stop.
+  No signing, device installation or publication is implied by this handoff.
 
 ### W5 handoff · 2026-12-16/17 · dev b2e844ae
 

@@ -35,6 +35,7 @@ const cases: Record<string, Case> = {
     ask: () => confirmations.deleteArchived({ name: "Черновик" }),
   },
   resetSettings: { destructive: true, ask: () => confirmations.resetSettings() },
+  resetSecureStorage: { destructive: true, ask: () => confirmations.resetSecureStorage() },
   deleteDebugHistory: { destructive: true, ask: () => confirmations.deleteDebugHistory() },
   deleteLayer: {
     destructive: true,

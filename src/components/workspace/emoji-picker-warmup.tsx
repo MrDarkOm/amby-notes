@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { loadEmojiPicker } from "@/lib/emoji/load-picker"
 import { errorType, logger } from "@/lib/logger"
 import { emojiPickerI18n } from "@/lib/emoji/picker-i18n"
+import { isMobileShell } from "@/lib/platform"
 
 /** Runs only after hydrated preferences and startup gates have mounted the workspace. */
 export function EmojiPickerWarmup() {
@@ -12,7 +13,7 @@ export function EmojiPickerWarmup() {
   const labels = React.useMemo(() => emojiPickerI18n(t), [t])
   const language = i18n.resolvedLanguage ?? i18n.language
   React.useEffect(() => {
-    if (!resolvedTheme) return
+    if (!resolvedTheme || isMobileShell()) return
     let cancelled = false
     const warm = () => {
       void loadEmojiPicker(language)

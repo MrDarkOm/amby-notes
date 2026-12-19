@@ -143,6 +143,8 @@ export interface SyncPort {
   listDevices(): Promise<DeviceView[]>
   disconnectDevice(deviceId: string): Promise<void>
   signOut(): Promise<SignOutResult>
+  /** Android only: empties the sync sign-in and the saved AI keys of the key store; notes and files stay. */
+  resetSecureStorage(): Promise<void>
   /** Changes the password of the account from this connected device; needs the old one. */
   changePassword(oldPassword: string, newPassword: string): Promise<void>
   /** Offers to save the recovery code as a text file; the path, or `null` when cancelled. */
@@ -284,6 +286,9 @@ export function createDesktopSyncPort(): SyncPort {
       await call(commands.syncDisconnectDevice(deviceId))
     },
     signOut: () => call(commands.syncSignOut()),
+    resetSecureStorage: async () => {
+      await call(commands.resetSecureStorage())
+    },
     changePassword: async (oldPassword, newPassword) => {
       await call(commands.syncChangePassword(oldPassword, newPassword))
     },
@@ -419,6 +424,7 @@ export const unavailableSyncPort: SyncPort = {
   listDevices: unavailable,
   disconnectDevice: unavailable,
   signOut: unavailable,
+  resetSecureStorage: unavailable,
   changePassword: unavailable,
   saveRecoveryCode: unavailable,
   vaultStatus: async () => ({

@@ -62,6 +62,7 @@ import {
 } from "@/lib/modules"
 import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
 import { findModule } from "./modules"
+import { sanitizeViewPositions, type ViewPosition } from "./editor/view-position"
 import type { DebugConfig } from "@/lib/debug/types"
 import {
   createOwnPreset,
@@ -360,7 +361,11 @@ export interface OnboardingPrefs {
 export interface StartupPrefs {
   reopenLastVault: boolean
   restoreSession: boolean
+  /** What the phone shows at launch: the note that was open, or the vault's file list. */
+  mobileStartView: MobileStartView
 }
+
+export type MobileStartView = "last-note" | "file-list"
 
 export interface UpdatePrefs {
   /** Check the selected release channel at launch and install a newer signed update. */
@@ -473,7 +478,7 @@ export const DEFAULT_PREFS: AppPreferences = {
     showAreaControls: true,
     notePages: "flagged",
   },
-  startup: { reopenLastVault: true, restoreSession: true },
+  startup: { reopenLastVault: true, restoreSession: true, mobileStartView: "last-note" },
   // A fresh install starts here; settings saved by an older build are read as finished.
   onboarding: {
     completed: false,
@@ -604,6 +609,11 @@ export function normalizeAppPreferences(
     startup: {
       reopenLastVault: typeof su.reopenLastVault === "boolean" ? su.reopenLastVault : true,
       restoreSession: typeof su.restoreSession === "boolean" ? su.restoreSession : true,
+      mobileStartView: oneOf<MobileStartView>(
+        su.mobileStartView,
+        ["last-note", "file-list"],
+        "last-note",
+      ),
     },
     onboarding: {
       // Saved settings without the field come from a build before the wizard: not a first launch.
@@ -1180,6 +1190,8 @@ export interface SessionFile {
   locked: string[]
   /** Optional for sessions saved before tree expansion was persisted. */
   closedTreeIds?: string[]
+  /** Optional: scroll offset and caret per note, written by the phone shell only. */
+  viewPositions?: Record<string, ViewPosition>
 }
 
 export async function loadSession(vaultPath: string): Promise<SessionFile> {
@@ -1226,6 +1238,7 @@ export async function loadSession(vaultPath: string): Promise<SessionFile> {
     closedTreeIds: Array.isArray(d.closedTreeIds)
       ? d.closedTreeIds.filter((id): id is string => typeof id === "string")
       : [],
+    viewPositions: sanitizeViewPositions(d.viewPositions),
   }
 }
 

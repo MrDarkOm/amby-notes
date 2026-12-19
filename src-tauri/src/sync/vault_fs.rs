@@ -354,7 +354,10 @@ impl StagedWrite for VaultStaged {
             return Err(FsError::Io("the write is over".into()));
         };
         file.write_all(bytes)
-            .map_err(|error| map_io(&self.rel, &error))
+            .map_err(|error| map_io(&self.rel, &error))?;
+        #[cfg(test)]
+        super::ports_scenarios_tests::process_restart::Boundary::Staged.checkpoint();
+        Ok(())
     }
 
     fn publish(
@@ -363,6 +366,10 @@ impl StagedWrite for VaultStaged {
         expected: ExpectedLocal,
     ) -> Result<(), FsError> {
         let result = self.publish_inner(snapshot, expected);
+        #[cfg(test)]
+        if result.is_ok() {
+            super::ports_scenarios_tests::process_restart::Boundary::Published.checkpoint();
+        }
         if result.is_err() {
             self.remove_temp();
         } else if self.rel.starts_with(".amby/") {
@@ -661,30 +668,9 @@ impl LocalFs for VaultFs {
     }
 
     fn cleanup_staged(&mut self) -> Result<(), FsError> {
-        let mut folders = vec![self.root.clone()];
-        while let Some(folder) = folders.pop() {
-            let Ok(entries) = fs::read_dir(&folder) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let Ok(kind) = entry.file_type() else {
-                    continue;
-                };
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if kind.is_dir() {
-                    // The folders the listing does not enter hold no temporary files of ours.
-                    let rel_parent = folder
-                        .strip_prefix(&self.root)
-                        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
-                        .unwrap_or_default();
-                    if !is_not_entered(&rel_parent, &name) {
-                        folders.push(entry.path());
-                    }
-                } else if kind.is_file() && name.starts_with('.') && name.contains(".amby-tmp-") {
-                    let _ = fs::remove_file(entry.path());
-                }
-            }
-        }
+        // Sync and local atomic writes share a naming scheme. A sibling can still
+        // be live or hold the only unpublished copy after a crash.
+        amby_core::staging_recovery::recover_stale_staging(&self.root);
         Ok(())
     }
 

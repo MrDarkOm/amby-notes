@@ -312,6 +312,42 @@ pub fn list_files(
     })
 }
 
+/// Capture the watcher identity on the event thread. Reading the vault connection
+/// can wait for SQLite, so do that on a worker and recheck the identity there.
+#[cfg(target_os = "android")]
+pub(crate) fn resume_vault(app: &tauri::AppHandle) {
+    let generation = app
+        .state::<WatcherState>()
+        .self_writes
+        .active_generation
+        .load(Ordering::Acquire);
+    if generation == 0 {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let context = app.state::<vault_context::VaultContext>();
+        let (root, index) = {
+            let conn = context.conn.lock_or_recover();
+            let Some(active) = conn.as_ref().filter(|v| v.generation == generation) else {
+                return;
+            };
+            (active.root.clone(), Arc::clone(&active.index_changes))
+        };
+        let state = app.state::<WatcherState>();
+        let Some(changes) = state.resume_changes(&root, generation, &index) else {
+            return;
+        };
+        if let Some(runtime) = app.try_state::<crate::sync::runtime::SyncRuntime>() {
+            runtime.notify_path(&root);
+        }
+        watcher::emit_workspace_config_changed(&app, generation);
+        for change in changes {
+            watcher::emit_external_change(&app, &root, generation, change);
+        }
+    });
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn start_vault_watcher(

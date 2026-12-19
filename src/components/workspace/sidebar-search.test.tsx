@@ -1,0 +1,80 @@
+// @vitest-environment happy-dom
+
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { SidebarSearch } from "./sidebar-search"
+import type { TreeItem } from "./sidebar-tree"
+
+const TREE: TreeItem[] = [
+  {
+    id: "projects",
+    path: "/vault/Projects",
+    name: "Projects",
+    type: "folder",
+    children: [
+      { id: "p1", path: "/vault/Projects/Roadmap.md", name: "Roadmap.md", type: "file" },
+      {
+        id: "p2",
+        path: "/vault/Projects/my-roadmap-notes.md",
+        name: "my-roadmap-notes.md",
+        type: "file",
+      },
+      { id: "p3", path: "/vault/Projects/road.md", name: "road.md", type: "file" },
+    ],
+  },
+  { id: "root-note", path: "/vault/road-summary.md", name: "road-summary.md", type: "file" },
+]
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+describe("SidebarSearch", () => {
+  it("ranks exact/prefix Quick Open matches ahead of substring matches", () => {
+    render(<SidebarSearch items={TREE} vault="/vault" onSelect={vi.fn()} onCreateNote={vi.fn()} />)
+
+    const input = screen.getByRole("combobox")
+    fireEvent.change(input, { target: { value: "road" } })
+
+    const options = screen.getAllByRole("option")
+    const labels = options.map((el) => el.textContent ?? "")
+    // Prefix matches rank ahead of substring matches, preserving rankQuickOpenFiles order.
+    expect(labels).toEqual([
+      "road-summary.md",
+      "Roadmap.mdProjects",
+      "road.mdProjects",
+      "my-roadmap-notes.mdProjects",
+    ])
+  })
+
+  it("merges index search results with tree paths after debounce", async () => {
+    vi.useFakeTimers()
+    const searchNotes = vi.fn(async () => [
+      {
+        note: { id: "p1", path: "/vault/Projects/Roadmap.md", title: "Roadmap.md", wordCount: 42 },
+        matchType: "content" as const,
+        snippet: "Q4 milestone",
+        score: 1,
+      },
+    ])
+
+    render(
+      <SidebarSearch items={TREE} vault="/vault" onSelect={vi.fn()} searchNotes={searchNotes} />,
+    )
+
+    const input = screen.getByRole("combobox")
+    fireEvent.change(input, { target: { value: "milestone" } })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250)
+    })
+
+    expect(searchNotes).toHaveBeenCalledWith("milestone")
+    const option = screen.getByRole("option")
+    expect(option.textContent).toContain("Roadmap.md")
+    expect(option.textContent).toContain("Projects")
+    expect(option.textContent).toContain("Q4 milestone")
+  })
+})

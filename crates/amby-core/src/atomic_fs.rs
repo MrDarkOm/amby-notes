@@ -11,6 +11,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub(crate) static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(test)]
+type FallbackPublishHook = Box<dyn FnMut(&Path) -> Result<(), String>>;
+
+#[cfg(test)]
 thread_local! {
     static FORCE_HARD_LINK_UNSUPPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static FAIL_NO_REPLACE_FALLBACK_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -18,6 +21,7 @@ thread_local! {
     static FAIL_STAGED_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static CREATE_TARGET_BEFORE_STAGED_RENAME: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
     static FORCE_RENAME_UNSUPPORTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static BEFORE_FALLBACK_PUBLISH: std::cell::RefCell<Option<FallbackPublishHook>> = const { std::cell::RefCell::new(None) };
     static FORCE_API_LEVEL: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
 }
 
@@ -183,6 +187,7 @@ fn create_hard_link(source: &Path, target: &Path) -> std::io::Result<()> {
     fs::hard_link(source, target)
 }
 
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn fallback_copy_temp_new(source: &Path, target: &Path) -> Result<(), AtomicCreateError> {
     let mut reader = fs::File::open(source).map_err(atomic_create_error)?;
     let mut created_target = false;
@@ -216,7 +221,10 @@ fn fallback_copy_temp_new(source: &Path, target: &Path) -> Result<(), AtomicCrea
 /// (`create_new`, never an existing name) and synced; then one exclusive rename
 /// (`RENAME_NOREPLACE`) publishes it. A process kill mid-copy leaves only the
 /// recognisable `.amby-tmp-*` staging file, never a truncated file at the final
-/// name, and a competing target is never replaced. `source` is left untouched
+/// name, and a competing target is never replaced. Where the kernel's exclusive
+/// rename is unavailable (Android API < 30) the staging file is published with
+/// "refuse anything at the target, then plain rename", never a copy under the
+/// final name. `source` is left untouched
 /// for the sync layer. Callers sync the parent directory afterwards, as for a
 /// hard-link publish. Compiled on every unix target so host tests exercise it;
 /// only Android selects it in [`publish_prepared_no_replace`].
@@ -265,16 +273,35 @@ fn publish_via_staged_rename(source: &Path, target: &Path) -> Result<(), AtomicC
     match rename_no_replace_kernel(&staging, target) {
         Ok(()) => Ok(()),
         Err(error) if rename_flag_is_unsupported(&error) => {
-            // No exclusive rename here: the last resort is the create_new
-            // reservation copy, which still never replaces a competitor.
-            let _ = fs::remove_file(&staging);
-            fallback_copy_temp_new(source, target)
+            // No exclusive rename here (Android API 24-29): keep the content in
+            // the complete, fsynced staging file and publish it with "refuse
+            // anything at the target, then plain rename". A kill can never leave
+            // partial content under the final name. The small window between
+            // the check and the rename can only lose to a writer outside Amby.
+            let published = publish_staging_check_then_rename(&staging, target);
+            if let Err(error) = published {
+                let _ = fs::remove_file(&staging);
+                return Err(atomic_create_error(error));
+            }
+            Ok(())
         }
         Err(error) => {
             let _ = fs::remove_file(&staging);
             Err(atomic_create_error(error))
         }
     }
+}
+
+/// Last-resort publish of a complete staging file: refuse anything at `target`,
+/// then a plain rename.
+#[cfg(unix)]
+#[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+fn publish_staging_check_then_rename(staging: &Path, target: &Path) -> std::io::Result<()> {
+    #[cfg(test)]
+    if let Some(mut hook) = BEFORE_FALLBACK_PUBLISH.with(|h| h.borrow_mut().take()) {
+        hook(staging).map_err(std::io::Error::other)?;
+    }
+    rename_check_then_move(staging, target)
 }
 
 /// Publish a fully prepared sibling file without replacing an existing target.
@@ -663,6 +690,18 @@ pub fn atomic_copy_file_new(
     path: &Path,
     max_bytes: u64,
 ) -> Result<u64, AtomicCreateError> {
+    let reader = fs::File::open(source).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+    atomic_copy_reader_new(reader, path, max_bytes, |_| {})
+}
+
+/// Stream an already-open source through the same no-replace publisher as a file copy.
+/// The observer can fingerprint the fully synced sibling before a watcher sees the final name.
+pub fn atomic_copy_reader_new(
+    mut reader: impl Read,
+    path: &Path,
+    max_bytes: u64,
+    before_publish: impl FnOnce(&Path),
+) -> Result<u64, AtomicCreateError> {
     let parent = path.parent().ok_or_else(|| {
         AtomicCreateError::Other(format!("Path has no parent: {}", path.display()))
     })?;
@@ -670,15 +709,12 @@ pub fn atomic_copy_file_new(
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 
+    let mut writer = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
     let copy_result = (|| -> Result<u64, AtomicCreateError> {
-        let mut reader =
-            fs::File::open(source).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
-        let mut writer = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)
-            .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
-
         let mut total_copied: u64 = 0;
         let mut buffer = [0u8; 64 * 1024];
         loop {
@@ -704,6 +740,7 @@ pub fn atomic_copy_file_new(
             .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
         drop(writer);
 
+        before_publish(&tmp);
         publish_prepared_no_replace(&tmp, path)?;
 
         let _ = fs::remove_file(&tmp);

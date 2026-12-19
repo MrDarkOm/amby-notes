@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import defaultCapability from "../../src-tauri/capabilities/default.json"
 import desktopCapability from "../../src-tauri/capabilities/main-desktop.json"
+import mobileCapability from "../../src-tauri/capabilities/main-mobile.json"
 import noteWindowCapability from "../../src-tauri/capabilities/note-window.json"
 
 const DESKTOP = ["macOS", "windows", "linux"]
@@ -14,7 +15,7 @@ const ANDROID_FORBIDDEN = [
 
 /** The permissions the main window receives on one platform. */
 function mainPermissions(platform: string): string[] {
-  return [defaultCapability, desktopCapability]
+  return [defaultCapability, desktopCapability, mobileCapability]
     .filter(
       (capability) =>
         (capability as { platforms?: string[] }).platforms?.includes(platform) ?? true,
@@ -74,6 +75,23 @@ describe("Tauri window capabilities", () => {
     }
     expect(android).toContain("core:event:default")
     expect(android.length).toBeLessThan(desktopMain.length)
+  })
+
+  // The phone shell handles Android Back in JS (`onBackButtonPress`, use-android-back.ts). Without
+  // the listener permission the registration is refused and every Back press sends the app to the
+  // background, even with a panel, sheet or the keyboard open. The desktop has no Back button.
+  it("lets the Android main window listen for the Back button, and only there", () => {
+    const android = mainPermissions("android")
+    expect(android).toContain("core:app:allow-register-listener")
+    expect(android).toContain("core:app:allow-remove-listener")
+    for (const permissions of [
+      desktopMain,
+      mainPermissions("iOS"),
+      noteWindowCapability.permissions,
+    ]) {
+      expect(permissions).not.toContain("core:app:allow-register-listener")
+      expect(permissions).not.toContain("core:app:allow-remove-listener")
+    }
   })
 
   // Opening a note's attachment or a web address is done by Amby's own commands

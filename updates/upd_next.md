@@ -2,6 +2,46 @@
 
 ## What's new
 
+- **Android app icon picker** — Added 3 alternate axolotl launcher icons (Writer, Minimal, Reading) alongside the main icon, cleaned for full-bleed Android launcher masks, with `<activity-alias>` switching via `MainActivity` and an icon picker under Mobile Settings → Appearance.
+
+- **Mobile header, menu, help, vaults and settings** — Combined the bottom navigation into one compact 48px icon-only floating island (Undo · Redo · Search · + · Tabs `[N]` · Menu) with always-visible disabled Undo/Redo and Back buttons, slimmed the header islands to 44px (with a bell for notifications or a cloud when sync is configured), removed visible title/close headers from bottom sheets, added a full-screen 2-column Tab Overview grid and New Tab screen, merged the side-panel section switcher popup into its bottom pill, reworked the bottom Menu with 2-column panel tiles, a Reading mode lock switch (removing Source mode on phones), and Help / Refresh / Settings tiles, pinned Sync status to the bottom of the Notifications sheet, replaced the native vault dropdown with a custom Vaults sheet, added a mobile Help sheet linking to Android docs with an offline gesture cheat-sheet, and mirrored desktop Settings sections on phones with UI/note font-size sliders and a drag-to-reorder (`⋮⋮`) keyboard toolbar configurator.
+
+- **Mobile note title** — Tap the title to expand the folder path. The title now widens and shrinks smoothly while the text and icons keep their proportions.
+
+- **Android system bars** — Status icons follow the background of your Amby theme, including when Android uses a different light or dark mode.
+
+- **Mobile scrolling** — Amby updates the saved reading position less often during a swipe. Switching notes or sending the app to the background still captures the latest position.
+
+- **Android sync** — Fixed a first-time backup failure that could prevent sync from starting even in an empty vault. Amby now resolves Android’s app data path before looking for a backup that has yet to be created.
+
+- **Interrupted writes** — Archive now shows temporary files recovered after an interrupted save. When Amby finds one older than 24 hours, you can preview it and restore a separate copy beside the original. Deleting the recovery entry requires confirmation.
+
+- **Android secure storage** — If saved credentials stop working, you can reset them in Sync settings. After confirmation, Amby stops sync, signs out locally and clears saved sync and AI keys on this device. Vault files and recovery copies stay in place.
+
+- **Android editing** — A formatting toolbar appears above the keyboard with lists, links, photos, headings, indentation, undo and redo. Returning to a note restores the cursor and scroll position. Restoring a scrolled note keeps navigation visible.
+
+- **Android navigation** — Back closes the current menu, search or panel before leaving the note. At the root it sends Amby to the background. Search uses the full screen and an empty workspace shows the vault files.
+
+- **Mobile recovery and attachments** — Amby writes recovery drafts sooner while typing. Android imports use the file name supplied by the document provider when available. Failed imports show a notice.
+
+- **Returning to Amby on Android** — Amby checks the active vault for missed edits when you return to the app. If sync is running, it schedules a pass using the usual safety checks.
+
+- **Android imports** — Amby can read photos, attachments and JSON settings from Android document providers. A picked attachment can be imported once and only into the vault where you picked it. Failed reads leave no partial attachment in the note.
+
+- **Sync recovery checks** — Added tests for interrupted uploads, downloads and recovery of temporary files. On Android and desktop, the tests stop the sync process during a transfer and after publication. They check that restarting preserves the original in history, creates one new version and keeps unfinished files local.
+
+- **Android controls** — Pull down to dismiss a bottom sheet. The open-tabs list keeps close buttons in view on narrow phones. A cloud shows sync status. Context menus have larger touch targets and Settings fills the screen. The system workspace picker lists saved vaults and opens vault management.
+
+- **Android note screen** — The header islands, tab strip and bottom islands float directly over the note, as in the approved design: the text fills the whole screen and passes under them, with plain strips behind the status bar and the gesture bar. The islands slide away when you scroll down and return when you scroll up, even during slow swipes. Small finger movements keep them steady. Closing the keyboard brings the controls back even if the editor scrolled to keep the cursor visible.
+
+- **Android motion** — Sheets, side panels, search, tabs, islands, notifications and note switches now enter and leave smoothly at the phone timings of the approved design. The system "remove animations" setting is respected and desktop timings are unchanged.
+
+- **Android side panels** — Drag across a note to pull a panel into view. Drag back to close it or flick to finish the movement. The note now uses the full width of the phone without the desktop frame.
+
+- **Android navigation** — Search opens vault results. The note menu switches between Live, Source and reading modes and offers Settings, Sync and Help. Swipe across the page or use the menu to open a side panel. The full-width section switcher opens over the panel. Hold a section to choose whether to move it.
+
+- **Android preview:** the phone workspace has a collapsible breadcrumb trail, a tab strip and a centered create button. The active note supplies touch-friendly undo and redo controls.
+
 - **Sync:** custom icons and favorites now sync between devices. They move from the device-only session file into `.amby/icons.jsonl` and `.amby/favorites.jsonl` once, with a backup; older Amby versions no longer see them in a vault opened by this version.
 - **Folders:** rename a folder right from its title on the folder page.
 - **Canvas:** cards now tint both the full border and background fill, render Markdown typography cleanly, and support horizontal/vertical text positioning, bold styling (`Cmd/Ctrl+B` while editing or via the selection bar), and text color.
@@ -9,6 +49,18 @@
 - **Excalidraw:** Obsidian `.excalidraw.md` files (`compressed-json` and `json` fences) now open directly in the Excalidraw editor and save edits back inside their Markdown wrapper without losing frontmatter or comments.
 
 ## Fixes
+
+- **Large vaults:** opening a vault with more than 32,766 notes no longer fails while Amby refreshes its search index.
+- **Large vaults:** building the search index writes each link's target once instead of clearing and rewriting every link. In a generated 10,000-note vault the index refresh took 1.8 seconds instead of 2.2.
+- **Large vaults:** when many notes change at once — a sync download, a folder move or edits from another app — Amby refreshes its index without rescanning every link for each note. In a generated 10,000-note vault, applying 2,000 changed notes fell from 32 seconds to 2.4.
+- **Sync:** a temporary file left by a command-line rename that changes only letter case is no longer uploaded as a separate file.
+- **Large notes:** long notes open and save much faster. Amby no longer splits the whole note into lines again for every table, and writing Markdown no longer copies everything written so far after each block. In tests a 390 KB note parsed in 0.12 seconds instead of 1.2, checking an unchanged note before saving took 31 ms instead of 0.77 seconds, and the compatibility check of a 640 KB note took 0.6 seconds instead of 1.8–3.3.
+- **Large vaults:** the file tree is built about three times faster, because Amby reads each entry's type once instead of at every comparison while sorting (50,000 notes: 0.7 → 0.2 seconds).
+- **Folder renames:** when renaming or moving a folder updates links in many notes, Amby now saves all their previous versions with one history update instead of rewriting the version list once per note. In a generated 10,000-note vault, renaming a folder and back fell from 110 seconds to 30.
+- **Large vaults:** filtering the Links panel, Quick Open and `[[` link suggestions no longer goes through the whole vault on every key press. In a generated 100,000-note test the Links filter fell from about 26 seconds for ten key presses to 22 ms.
+- **Recovery:** sync leaves recent temporary writes alone and moves stale staging files into local recovery with their original paths.
+- **Canvas:** resetting a style in a file with both legacy and Advanced Canvas settings now keeps the default when you reopen it.
+- **Startup:** Source mode, AI and History load on first use. Phones also defer loading the emoji picker.
 
 - **Sync:** moving a folder outside Amby keeps file identities when a nearby name such as `A.md` sorts before `A/`. An edit on another device follows the move.
 - **Databases:** if Amby cannot read reciprocal links, the view reports the failure and offers a retry instead of showing an incomplete list.
@@ -24,6 +76,10 @@
 - **Security policy:** styles that components add while running, such as the scroll lock under dialogs and menus, the emoji picker and the code editor, are no longer refused. Scripts are still limited to the app's own files.
 
 ## For developers
+
+- **Android sync tests** — A new two-vault check covers resuming offline, retrying after reconnect and preserving edits from both devices without sending them twice.
+
+- **Desktop WebView** — The native check verifies editor styles and blocks inline scripts without a nonce. The audit handoff records the shared fixes tested separately on dev.
 
 - **Android handoff:** recorded the isolated worktrees, verified results, remaining blockers and next checks after W5.
 - **Android build experiment:** use the kernel's exclusive rename for journaled moves on Android. A concurrent publication test checks that the losing source and winning destination both survive.
@@ -49,5 +105,7 @@
 - **Style scanning:** generated icon data is no longer scanned for Tailwind classes, so icon names stop adding unused utilities to the stylesheet. The style boundary test mirrors the exclusion.
 
 - **Dependency checks:** removed 15 obsolete RustSec exceptions and recorded the remaining warnings for review.
+- **CI pins:** release and audit workflows take the Node version from `.nvmrc`, and the sync simulation gates build with `--locked`.
+- **Scale benchmark:** `npm run scale:benchmark` builds deterministic vaults of 1,000 to 100,000 notes under `target/scale/` and times opening, indexing, point updates, folder renames, search, tree and database queries, with peak memory and CPU per phase. A skipped frontend benchmark covers tree, Links panel, Quick Open and link suggestions at 10,000 and 100,000 notes.
 
 - **Planning:** the December audit follow-up lists regression cases, review responsibilities and Android performance checks.

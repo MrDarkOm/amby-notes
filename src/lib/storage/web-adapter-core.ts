@@ -54,6 +54,7 @@ import type {
   SnapshotText,
   ArchiveEntry,
   DeleteMode,
+  StagingRecoveryEntry,
   TrashEntry,
   TrashPreview,
   TreeItem,
@@ -1741,6 +1742,18 @@ export class WebAdapterCore implements StoragePort {
 
   async listTrash(): Promise<TrashEntry[]> {
     return []
+  }
+
+  async listStagingRecovery(): Promise<StagingRecoveryEntry[]> {
+    return []
+  }
+
+  async restoreStagingRecoveryCopy(_id: string): Promise<string> {
+    return webTrashUnavailable()
+  }
+
+  async deleteStagingRecovery(_id: string): Promise<void> {
+    return webTrashUnavailable()
   }
 
   async restoreTrash(_trashId: string): Promise<FsMutationResult> {

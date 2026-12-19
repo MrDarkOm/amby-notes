@@ -8,6 +8,7 @@ import { compareNames } from "@/lib/sort-names"
 import type { FsMutationResult, PathChange } from "@/lib/storage"
 import type { SessionFile } from "./app-config"
 import type { TreeItem } from "./sidebar-tree"
+import { sanitizeViewPositions, type ViewPosition } from "./editor/view-position"
 import type { Tab } from "./use-tabs-store"
 import { flattenTree as collectTreeIds } from "./workspace-tree-utils"
 
@@ -167,6 +168,7 @@ export function applySessionRemap(
   nestedNotesPlacements: Record<string, string>
   lockedFileIds: string[]
   closedTreeIds: string[]
+  viewPositions: Record<string, ViewPosition>
   tabs: { fileId: string; title: string }[]
   activeFileId: string
 } {
@@ -212,6 +214,12 @@ export function applySessionRemap(
     databaseTitleLabels[remap(id)] = label
   }
 
+  const viewPositions: Record<string, ViewPosition> = {}
+  for (const [id, position] of Object.entries(sanitizeViewPositions(session.viewPositions))) {
+    const nextId = remap(id)
+    if (allIds.has(nextId)) viewPositions[nextId] = position
+  }
+
   // Tabs: remap then filter; honour the restoreSession setting.
   const tabs = restoreSession
     ? session.tabs
@@ -230,6 +238,7 @@ export function applySessionRemap(
     nestedNotesPlacements,
     lockedFileIds,
     closedTreeIds,
+    viewPositions,
     tabs,
     activeFileId,
   }

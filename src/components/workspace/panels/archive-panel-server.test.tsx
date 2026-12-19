@@ -6,7 +6,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
-import { listArchive, type ArchiveEntry } from "@/lib/storage"
+import { listArchive, listStagingRecovery, type ArchiveEntry } from "@/lib/storage"
 import type { DeletedFileView } from "@/lib/bindings"
 import { resolveSyncPort } from "@/lib/sync/sync-port"
 import {
@@ -20,6 +20,7 @@ import { ArchivePanel } from "./archive-panel"
 import type { PanelRenderProps } from "../panel-registry"
 
 vi.mock("@/lib/storage", () => ({
+  listStagingRecovery: vi.fn().mockResolvedValue([]),
   listArchive: vi.fn(),
   readArchivePreview: vi.fn(),
   restoreArchive: vi.fn(),
@@ -82,6 +83,7 @@ async function showServer() {
 beforeEach(async () => {
   vi.resetAllMocks()
   await i18n.changeLanguage("ru")
+  vi.mocked(listStagingRecovery).mockResolvedValue([])
   vi.mocked(listArchive).mockResolvedValue([local])
 })
 afterEach(cleanup)

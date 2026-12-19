@@ -20,6 +20,7 @@ import type { PanelRenderProps } from "../panel-registry"
 import { TreeIcon } from "../tree/tree-icons"
 import { ArchivePreview } from "./archive-preview"
 import { ArchiveServerSection } from "./archive-server-section"
+import { ArchiveStagingSection } from "./archive-staging-section"
 import { ArchiveViewSwitch } from "./archive-view-switch"
 import { useArchiveServer } from "./use-archive-server"
 import { useSettingsStore } from "../use-settings-store"
@@ -346,6 +347,7 @@ function ArchiveContents({ vault }: { vault: string }) {
             </section>
           ))
         )}
+        {!showServer && <ArchiveStagingSection query={normalizedQuery} />}
       </div>
       {previewEntry && (
         <ArchivePreview

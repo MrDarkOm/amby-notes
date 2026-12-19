@@ -89,6 +89,9 @@ export interface HistoryCleanupPreview {
 /** A file of the hidden archive `.amby/archive/` (docs/sync-plan.md, К6). */
 export type { ArchiveEntry } from "../bindings"
 
+/** A stale staging file kept in `.amby/recovery/staging/` after a crash. */
+export type { StagingRecoveryEntry } from "../bindings"
+
 export interface TrashEntry {
   id: string
   originalPath: string

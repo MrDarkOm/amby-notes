@@ -553,6 +553,17 @@ impl SyncService {
         Ok(had_any)
     }
 
+    /// The explicit "reset secure storage": drops a pending account preparation, empties the key
+    /// store (even when its key is broken) and removes the local connection record, so this device
+    /// is signed out without telling the server. The caller stops the running session first.
+    #[cfg(any(target_os = "android", test))]
+    pub fn wipe_secure_storage(&self) -> Result<(), SyncError> {
+        *lock(&self.pending) = None;
+        self.secrets.wipe()?;
+        self.connection.clear()?;
+        Ok(())
+    }
+
     /// Removes the local sync connection record (`sync-connection.json`) without contacting the server.
     pub fn clear_local_connection(&self) -> Result<bool, SyncError> {
         let had_record = self.connection.load()?.is_some();

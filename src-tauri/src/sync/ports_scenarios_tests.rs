@@ -234,15 +234,44 @@ fn p8_a_mass_change_stops_and_the_approval_lets_it_through() {
 }
 
 #[test]
-fn c3_a_leftover_temporary_file_is_cleaned_and_never_synchronised() {
-    // С3, Р4
+fn c3_fresh_staging_stays_local_and_stale_bytes_are_recovered_only_once() {
     let env = Env::new();
     let (a, b) = pair(&env);
-    a.vault.put("Notes/.half.md.amby-tmp-1-1", b"half written");
+    let sibling = "Notes/.half.md.amby-tmp-1-1";
+    let recovery = ".amby/recovery/staging";
+    let path = a.vault.put(sibling, b"half written");
+    a.vault.put("Notes/whole.md", b"complete");
     a.pass(&env);
     b.pass(&env);
-    assert!(!a.vault.exists("Notes/.half.md.amby-tmp-1-1"));
-    assert!(!b.vault.exists("Notes/.half.md.amby-tmp-1-1"));
+    assert_eq!(b.vault.text("Notes/whole.md").as_deref(), Some("complete"));
+    assert_eq!(a.vault.text(sibling).as_deref(), Some("half written"));
+    assert!(!b.vault.exists(sibling));
+
+    // A later pass may recover the sibling only after the live-writer grace period.
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000))
+        .unwrap();
+    a.pass(&env);
+    a.pass(&env);
+    b.pass(&env);
+    assert!(!a.vault.exists(sibling));
+    assert!(!b.vault.exists(sibling));
+    assert!(!b.vault.exists(recovery));
+    let mut files: Vec<_> = std::fs::read_dir(a.vault.root.join(recovery))
+        .unwrap()
+        .map(|entry| std::fs::read(entry.unwrap().path()).unwrap())
+        .collect();
+    files.sort();
+    assert_eq!(
+        files,
+        [
+            format!("{sibling}\n").into_bytes(),
+            b"half written".to_vec()
+        ]
+    );
 }
 
 #[test]
@@ -280,3 +309,6 @@ fn c4_a_file_the_system_refuses_does_not_stop_the_others() {
         );
     }
 }
+
+#[path = "process_restart_tests.rs"]
+pub(super) mod process_restart;

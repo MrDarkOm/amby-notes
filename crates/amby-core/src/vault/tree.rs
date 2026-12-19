@@ -77,7 +77,8 @@ fn read_visible_entries(dir: &Path) -> Result<Vec<fs::DirEntry>, String> {
         .filter_map(Result::ok)
         .filter(|e| !is_hidden_tree_name(&e.file_name().to_string_lossy()))
         .collect();
-    entries.sort_by_key(|e| {
+    // Cached: the key stats the entry, once each instead of once per comparison.
+    entries.sort_by_cached_key(|e| {
         let path = e.path();
         let is_file = path.is_file() as u8;
         let name = e.file_name().to_string_lossy().to_lowercase();
@@ -496,6 +497,10 @@ pub fn tree_item_for_entry(
 pub fn build_tree(vault: &Path, notes: &[IndexedNote]) -> Result<Vec<TreeItem>, String> {
     scan_tree_dir(vault, vault, &note_map(notes, vault), false)
 }
+
+#[cfg(test)]
+#[path = "tree_order_test.rs"]
+mod order_tests;
 
 #[cfg(test)]
 mod tests {

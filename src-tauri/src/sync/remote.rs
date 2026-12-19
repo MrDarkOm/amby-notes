@@ -158,7 +158,10 @@ impl Remote for HttpRemote {
                 part,
                 bytes.to_vec(),
             ))
-            .map_err(remote_error)
+            .map_err(remote_error)?;
+        #[cfg(test)]
+        super::ports_scenarios_tests::process_restart::Boundary::Uploaded.checkpoint();
+        Ok(())
     }
 
     fn blob_complete(&mut self, blob: &BodyId) -> Result<(), RemoteError> {
@@ -194,11 +197,17 @@ impl Remote for HttpRemote {
         commit_id: &[u8; 16],
         items: &[CommitItem],
     ) -> Result<CommitReply, RemoteError> {
-        self.handle
+        let reply = self
+            .handle
             .block_on(
                 self.client
                     .commit(&self.token, &self.space, commit_id, items),
             )
-            .map_err(remote_error)
+            .map_err(remote_error)?;
+        #[cfg(test)]
+        if matches!(reply, CommitReply::Accepted(_)) {
+            super::ports_scenarios_tests::process_restart::Boundary::Committed.checkpoint();
+        }
+        Ok(reply)
     }
 }

@@ -563,7 +563,7 @@ export function fromReactFlow(nodes: CanvasFlowNode[], edges: Edge[]): CanvasFil
       // Only the geometry may differ from what was read; everything else is the original.
       return { ...data.__canvasRaw, ...common } as unknown as CanvasNode
     }
-    const extras = data.__canvasExtras ?? {}
+    const extras = { ...data.__canvasExtras }
     const originalType = data.__canvasNodeType
     if (node.type === "group") {
       return { ...extras, ...common, type: "group", label: data.label, color: data.color }
@@ -585,13 +585,17 @@ export function fromReactFlow(nodes: CanvasFlowNode[], edges: Edge[]): CanvasFil
       ? { ...extras.styleAttributes }
       : undefined
     if (existingStyleAttrs) {
-      // Elements that use styleAttributes: write only changed choices, only there.
+      // A stale top-level fallback would revive a cleared choice on reload.
       const baseline = nodeStyleBaseline(extras)
       if (data.textAlign !== baseline.textAlign) {
+        delete extras.textAlign
         setStyleAttr(existingStyleAttrs, "textAlign", data.textAlign)
       }
       const nextShape = data.shape && data.shape !== "rectangle" ? data.shape : undefined
-      if (nextShape !== baseline.shape) setStyleAttr(existingStyleAttrs, "shape", nextShape)
+      if (nextShape !== baseline.shape) {
+        delete extras.shape
+        setStyleAttr(existingStyleAttrs, "shape", nextShape)
+      }
       return {
         ...extras,
         styleAttributes: existingStyleAttrs,
@@ -631,6 +635,7 @@ export function fromReactFlow(nodes: CanvasFlowNode[], edges: Edge[]): CanvasFil
       // Write only the choices the user changed, with exact Advanced Canvas values, only here.
       const baseline = edgeStyleBaseline(edgeExtras)
       if (d.pathStyle !== baseline.pathStyle) {
+        delete edgeExtras.pathStyle
         setStyleAttr(
           existingEdgeStyleAttrs,
           "pathfindingMethod",
@@ -638,9 +643,11 @@ export function fromReactFlow(nodes: CanvasFlowNode[], edges: Edge[]): CanvasFil
         )
       }
       if (d.lineStyle !== baseline.lineStyle) {
+        delete edgeExtras.lineStyle
         setStyleAttr(existingEdgeStyleAttrs, "path", toObsidianLinePath(d.lineStyle))
       }
       if (d.arrowStyle !== baseline.arrowStyle) {
+        delete edgeExtras.arrowStyle
         setStyleAttr(existingEdgeStyleAttrs, "arrow", toObsidianArrow(d.arrowStyle))
       }
       return {

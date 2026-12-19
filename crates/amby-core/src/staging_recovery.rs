@@ -151,6 +151,257 @@ fn move_into_recovery(
     Err("could not reserve a recovery name".into())
 }
 
+/// One recovered staging file as the Recovery list shows it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StagingRecoveryEntry {
+    /// The ULID that prefixes both files of the pair; the only handle commands accept.
+    pub id: String,
+    /// The vault-relative path the staging file had, when its label survived.
+    pub original_path: Option<String>,
+    pub file_name: String,
+    /// When the file was moved into recovery (the time of the ULID).
+    pub recovered_at_ms: u64,
+    pub size_bytes: u64,
+    /// The start of the content when it is UTF-8 text.
+    pub preview: Option<String>,
+}
+
+const ORIGIN_SUFFIX: &str = ".origin.txt";
+const ID_LEN: usize = 26;
+const PREVIEW_BYTES: usize = 600;
+
+fn parse_id(id: &str) -> Result<ulid::Ulid, String> {
+    let parsed = ulid::Ulid::from_string(id).map_err(|_| "Invalid recovery id".to_string())?;
+    if parsed.to_string() == id {
+        Ok(parsed)
+    } else {
+        Err("Invalid recovery id".to_string())
+    }
+}
+
+fn existing_directory(root: &Path) -> Result<Option<PathBuf>, String> {
+    let directory = durable::guarded_path(root, DESTINATION, "staging recovery")?;
+    match fs::symlink_metadata(&directory) {
+        Ok(metadata) if metadata.is_dir() => Ok(Some(directory)),
+        Ok(_) => Err("Staging recovery is not a folder".to_string()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+/// `(id, leaf)` of a recovered file name (`<ULID><leaf>`), never of an origin label.
+fn split_recovered_name(name: &str) -> Option<(String, String)> {
+    if name.len() <= ID_LEN || !name.is_char_boundary(ID_LEN) {
+        return None;
+    }
+    let (id, leaf) = name.split_at(ID_LEN);
+    if leaf == ORIGIN_SUFFIX || parse_id(id).is_err() {
+        return None;
+    }
+    Some((id.to_string(), leaf.to_string()))
+}
+
+fn is_regular(path: &Path) -> Option<fs::Metadata> {
+    fs::symlink_metadata(path)
+        .ok()
+        .filter(|metadata| metadata.is_file())
+}
+
+fn read_origin(directory: &Path, id: &str) -> Option<String> {
+    let origin = directory.join(format!("{id}{ORIGIN_SUFFIX}"));
+    if is_regular(&origin)?.len() > 32768 {
+        return None;
+    }
+    let text = fs::read_to_string(origin).ok()?;
+    let line = text.lines().next()?.trim();
+    (!line.is_empty()).then(|| line.to_string())
+}
+
+fn preview_of(path: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut buffer = Vec::new();
+    fs::File::open(path)
+        .ok()?
+        .take(PREVIEW_BYTES as u64)
+        .read_to_end(&mut buffer)
+        .ok()?;
+    let text = match std::str::from_utf8(&buffer) {
+        Ok(text) => text,
+        // A character cut by the preview limit is not a sign of binary content.
+        Err(error) if error.error_len().is_none() => {
+            std::str::from_utf8(&buffer[..error.valid_up_to()]).ok()?
+        }
+        Err(_) => return None,
+    };
+    if text.contains('\0') {
+        return None;
+    }
+    Some(text.to_string())
+}
+
+/// The recovered staging files, newest first.
+pub fn list_recovered_staging(root: &Path) -> Result<Vec<StagingRecoveryEntry>, String> {
+    let Some(directory) = existing_directory(root)? else {
+        return Ok(Vec::new());
+    };
+    let mut entries = Vec::new();
+    for item in fs::read_dir(&directory)
+        .map_err(|error| error.to_string())?
+        .flatten()
+    {
+        let Some(name) = item.file_name().to_str().map(str::to_string) else {
+            continue;
+        };
+        let Some((id, leaf)) = split_recovered_name(&name) else {
+            continue;
+        };
+        let Some(metadata) = is_regular(&item.path()) else {
+            continue;
+        };
+        let recovered_at_ms = parse_id(&id).map(|ulid| ulid.timestamp_ms()).unwrap_or(0);
+        entries.push(StagingRecoveryEntry {
+            original_path: read_origin(&directory, &id),
+            preview: preview_of(&item.path()),
+            file_name: leaf,
+            recovered_at_ms,
+            size_bytes: metadata.len(),
+            id,
+        });
+    }
+    entries.sort_by(|a, b| {
+        b.recovered_at_ms
+            .cmp(&a.recovered_at_ms)
+            .then_with(|| b.id.cmp(&a.id))
+    });
+    Ok(entries)
+}
+
+/// The data file of a pair, found through the listing of the folder, never by joining
+/// caller text onto a path.
+fn find_recovered(directory: &Path, id: &str) -> Result<PathBuf, String> {
+    parse_id(id)?;
+    let mut found_path = None;
+    for item in fs::read_dir(directory)
+        .map_err(|error| error.to_string())?
+        .flatten()
+    {
+        let Some(name) = item.file_name().to_str().map(str::to_string) else {
+            continue;
+        };
+        if split_recovered_name(&name).is_none_or(|(found, _)| found != id)
+            || is_regular(&item.path()).is_none()
+        {
+            continue;
+        }
+        if found_path.replace(item.path()).is_some() {
+            return Err("Ambiguous recovery id".into());
+        }
+    }
+    found_path.ok_or_else(|| "Recovered file not found".to_string())
+}
+
+/// `.a.md.amby-tmp-12-3` -> `a.md`; the CLI journal staging name has no target.
+fn target_name(original_leaf: &str) -> Option<String> {
+    if !is_staging_name(original_leaf)
+        || original_leaf.contains(['\\', ':'])
+        || original_leaf.chars().any(char::is_control)
+    {
+        return None;
+    }
+    let rest = original_leaf.strip_prefix('.')?;
+    let at = rest.rfind(MARKER)?;
+    let target = &rest[..at];
+    (!target.is_empty()).then(|| target.to_string())
+}
+
+fn copy_name(target: &str, attempt: u32) -> String {
+    let (stem, extension) = match target.rfind('.') {
+        Some(dot) if dot > 0 => (&target[..dot], &target[dot..]),
+        _ => (target, ""),
+    };
+    if attempt <= 1 {
+        format!("{stem} (recovered){extension}")
+    } else {
+        format!("{stem} (recovered {attempt}){extension}")
+    }
+}
+
+/// Where the copy goes: the folder the staging file was in when that is still a plain
+/// vault folder (not `.amby`/`.git`, no symlink), otherwise the vault root.
+fn restore_folder(root: &Path, original: Option<&str>) -> (PathBuf, String) {
+    let parent = original
+        .and_then(|path| path.rsplit_once('/'))
+        .map(|(parent, _)| parent)
+        .filter(|parent| {
+            !parent.is_empty()
+                && !parent.split('/').any(|part| {
+                    part.eq_ignore_ascii_case(".amby") || part.eq_ignore_ascii_case(".git")
+                })
+        });
+    if let Some(parent) = parent {
+        if let Ok(path) = durable::guarded_path(root, parent, "recovery restore") {
+            if fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_dir()) {
+                return (path, parent.to_string());
+            }
+        }
+    }
+    (root.to_path_buf(), String::new())
+}
+
+/// Write the recovered bytes next to the original path under a free name. Nothing is
+/// ever replaced and the recovered entry stays until the person deletes it. Returns the
+/// vault-relative path of the copy.
+pub fn restore_recovered_staging_copy(root: &Path, id: &str) -> Result<String, String> {
+    let directory =
+        existing_directory(root)?.ok_or_else(|| "Recovered file not found".to_string())?;
+    let source = find_recovered(&directory, id)?;
+
+    let original = read_origin(&directory, id);
+    let leaf = original
+        .as_deref()
+        .and_then(|path| path.rsplit('/').next())
+        .map(str::to_string);
+    let target = leaf
+        .as_deref()
+        .and_then(target_name)
+        .unwrap_or_else(|| "Recovered file".to_string());
+    let (folder, relative_folder) = restore_folder(root, original.as_deref());
+    for attempt in 1..=999 {
+        let name = copy_name(&target, attempt);
+        let path = durable::guarded_path(&folder, &name, "recovery copy")?;
+        if path.try_exists().map_err(|error| error.to_string())? {
+            continue;
+        }
+        match atomic_fs::atomic_copy_file_new(&source, &path, u64::MAX) {
+            Ok(_) => {
+                return Ok(if relative_folder.is_empty() {
+                    name
+                } else {
+                    format!("{relative_folder}/{name}")
+                });
+            }
+            Err(atomic_fs::AtomicCreateError::AlreadyExists) => continue,
+            Err(atomic_fs::AtomicCreateError::Other(error)) => return Err(error),
+        }
+    }
+    Err("No free name for the recovered copy".to_string())
+}
+
+/// Remove one recovered file and its origin label. The only deletion in this module;
+/// callers confirm it with the person first.
+pub fn delete_recovered_staging(root: &Path, id: &str) -> Result<(), String> {
+    let directory =
+        existing_directory(root)?.ok_or_else(|| "Recovered file not found".to_string())?;
+    let source = find_recovered(&directory, id)?;
+    fs::remove_file(&source).map_err(|error| error.to_string())?;
+    let origin = directory.join(format!("{id}{ORIGIN_SUFFIX}"));
+    if is_regular(&origin).is_some() {
+        fs::remove_file(origin).map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "staging_recovery_tests.rs"]
 mod tests;

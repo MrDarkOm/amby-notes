@@ -123,6 +123,7 @@ interface UsePaneRenderersParams {
   setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
   handleOpenCanvasNote: (file: string) => void
   scrollPositionsRef: React.RefObject<Record<string, number>>
+  primaryScrollListenerRef?: React.RefObject<((scrollTop: number) => void) | null>
   openTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   stableOpenTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   databaseTitleLabels: Record<string, string>
@@ -230,6 +231,7 @@ export function usePaneRenderers({
   setModuleEnabled,
   handleOpenCanvasNote,
   scrollPositionsRef,
+  primaryScrollListenerRef,
   openTab,
   stableOpenTab,
   databaseTitleLabels,
@@ -338,6 +340,7 @@ export function usePaneRenderers({
     setModuleEnabled,
     handleOpenCanvasNote,
     scrollPositionsRef,
+    primaryScrollListenerRef,
     stableOpenTab,
     databaseTitleLabels,
     setDatabaseTitleLabel,

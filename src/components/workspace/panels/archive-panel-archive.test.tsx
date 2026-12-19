@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import {
   listArchive,
+  listStagingRecovery,
   listTrash,
   purgeArchive,
   readArchivePreview,
@@ -23,6 +24,7 @@ import { ArchivePanel } from "./archive-panel"
 import type { PanelRenderProps } from "../panel-registry"
 
 vi.mock("@/lib/storage", () => ({
+  listStagingRecovery: vi.fn().mockResolvedValue([]),
   listArchive: vi.fn(),
   readArchivePreview: vi.fn(),
   restoreArchive: vi.fn(),
@@ -79,6 +81,7 @@ beforeEach(async () => {
   vi.resetAllMocks()
   await i18n.changeLanguage("ru")
   setDeleteMode("system")
+  vi.mocked(listStagingRecovery).mockResolvedValue([])
   vi.mocked(listArchive).mockResolvedValue([draft, idea])
   vi.mocked(listTrash).mockResolvedValue([
     {

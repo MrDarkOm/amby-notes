@@ -40,9 +40,17 @@ import type { EditorViewSession } from "../editor/editor-view-session"
 import { selectEndOfNote } from "./line-after-block"
 import { nearestLinePos } from "./nearest-line"
 import { useGapSelection } from "./use-gap-selection"
+import { blockAt, blockStartPosition } from "./view-block"
 import { isImageLinePos } from "./image-line"
 import { BlockHandles } from "./BlockHandles"
-import { blockHandlesEnabled } from "./block-handles-enabled"
+import {
+  useCaretAboveKeyboard,
+  useHistoryReport,
+  useKeyboardEditorBinding,
+  useTapScrollGuard,
+} from "./use-touch-editing"
+import { KEYBOARD_TOOLBAR_HEIGHT } from "../mobile/keyboard-store"
+import { blockHandlesEnabled, useEditorSurfaceProfile } from "../editor/editor-surface-profile"
 import { BlockInsertPanel } from "./BlockInsertPanel"
 import { WikiLinkContextMenu } from "./WikiLinkContextMenu"
 import { primeAssetConverter, setAssetContext } from "./asset-resolver"
@@ -86,6 +94,8 @@ interface TiptapEditorProps {
   onContentDirty?: () => void
   onContentClean?: () => void
   viewSession?: EditorViewSession
+  /** Touch: told after every transaction whether undo and redo have anything to do. */
+  onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void
 }
 
 interface MenuState {
@@ -155,6 +165,8 @@ function menuTop(selectionTop: number, selectionBottom: number, height: number):
 // re-serialized on every update.
 /** How far a press may move and still count as a click, in pixels. */
 const DRAG_DISTANCE = 4
+/** Room kept under the caret on touch: keyboard toolbar height plus a gap. */
+const TOUCH_SCROLL_MARGIN = KEYBOARD_TOOLBAR_HEIGHT + 16
 
 export function TiptapEditor({
   value,
@@ -172,6 +184,7 @@ export function TiptapEditor({
   fetchTransclusion,
   selection,
   onSelectionChange,
+  onHistoryChange,
   isReadOnly = false,
   onContentDirty,
   onContentClean,
@@ -230,14 +243,22 @@ export function TiptapEditor({
   // markdownToDoc(value) inline to useEditor made every parent render parse a
   // large note again, including a simple tab activation.
   const [initialContent] = React.useState(() => markdownToDoc(value))
+  const profile = useEditorSurfaceProfile()
+  const touch = profile === "touch"
   // useEditor compares option references on every React render. An inline
   // editorProps object reapplies DOM props and editor state even when only
   // autosave metadata changed. Leave the focused editor DOM untouched.
   // tabindex -1: Tab moves between the app's buttons and never lands in the text, where it
   // would type a tab. The text is entered by a click or from the title (Enter).
   const editorProps = React.useMemo(
-    () => ({ attributes: { class: "amby-tiptap-prose", tabindex: "-1" } }),
-    [],
+    () => ({
+      attributes: { class: "amby-tiptap-prose", tabindex: "-1" },
+      // Touch: keep the caret above the keyboard toolbar (the shell pads the page by the IME).
+      ...(touch
+        ? { scrollMargin: { top: 8, right: 8, bottom: TOUCH_SCROLL_MARGIN, left: 8 } }
+        : {}),
+    }),
+    [touch],
   )
 
   const pointerSelectingRef = React.useRef(false)
@@ -584,6 +605,15 @@ export function TiptapEditor({
     if (!editor || editor.isDestroyed || restoredSelectionRef.current) return
     restoredSelectionRef.current = true
     if (viewSession && viewSession.saved === savedView) delete viewSession.saved
+    if (savedView?.kind === "live" && savedView.stale) {
+      // The note changed since the caret was saved: only the block it was in can be trusted.
+      const { doc } = editor.state
+      const start = savedView.block ? blockStartPosition(doc, savedView.block) : null
+      if (start === null) return
+      const restored = TextSelection.near(doc.resolve(Math.min(start, doc.content.size)))
+      editor.view.dispatch(editor.state.tr.setSelection(restored).setMeta("addToHistory", false))
+      return
+    }
     if (savedView?.kind === "live") {
       const { doc } = editor.state
       const restored = TextSelection.between(
@@ -627,6 +657,7 @@ export function TiptapEditor({
         kind: "live",
         anchor: editor.state.selection.anchor,
         head: editor.state.selection.head,
+        block: blockAt(editor.state.doc, editor.state.selection.head),
       }),
     }
     viewSession.mounted = mounted
@@ -684,6 +715,10 @@ export function TiptapEditor({
   }, [closeMenu, editor, openSelectionMenu])
 
   useGapSelection(editor, wrapperRef)
+  useTapScrollGuard(wrapperRef, touch)
+  useHistoryReport(editor, touch ? onHistoryChange : undefined)
+  useCaretAboveKeyboard(editor, touch)
+  useKeyboardEditorBinding(editor, touch && editable)
 
   // Click in the empty page: the cursor goes to the nearest line, or to the end of the note.
   const focusAtPoint = React.useCallback(
@@ -948,6 +983,7 @@ export function TiptapEditor({
       className="amby-tiptap relative min-h-[360px] pb-24"
       data-editor-readonly={isReadOnly ? "true" : "false"}
       onClick={(event) => {
+        if (touch) return
         // The empty page inside the editor (under the last block, beside columns, or in
         // the inter-line gap between text lines): the cursor goes to the nearest line at X,
         // or to the end of the note.
@@ -999,7 +1035,7 @@ export function TiptapEditor({
           hidden={menu.hidden}
         />
       )}
-      {editor && editable && menu.open && !menu.image && (
+      {editor && editable && !touch && menu.open && !menu.image && (
         <BubbleToolbar
           key={menu.linkRequest ?? 0}
           editor={editor}
@@ -1030,7 +1066,7 @@ export function TiptapEditor({
           </Button>,
           document.body,
         )}
-      {editor && editable && !isReadOnly && blockHandlesEnabled() && (
+      {editor && editable && !isReadOnly && blockHandlesEnabled(profile) && (
         <BlockHandles editor={editor} vaultPath={vaultPath} notePath={notePath} />
       )}
       {notePages ? (
@@ -1040,6 +1076,7 @@ export function TiptapEditor({
           noteId={noteId}
           notePath={notePath}
           vaultPath={vaultPath}
+          dragEnabled={!touch}
         >
           <EditorContent editor={editor} />
         </NotePageControls>
@@ -1069,7 +1106,7 @@ export function TiptapEditor({
         />
       )}
       {editor && editable && <InlineSuggestPanel editor={editor} />}
-      {editor && editable && !isReadOnly && <TableControls editor={editor} />}
+      {editor && editable && !isReadOnly && !touch && <TableControls editor={editor} />}
       {editor &&
         !editor.isDestroyed &&
         editorExtensionContributions.map((contribution) =>

@@ -210,6 +210,40 @@ pub fn list_recovery(
     crate::recovery::list_recovery(&vault)
 }
 
+/// Staging files a crash left behind, kept in `.amby/recovery/staging/` (see
+/// `amby_core::staging_recovery`).
+#[tauri::command]
+#[specta::specta]
+pub fn list_staging_recovery(
+    scope: tauri::State<paths::VaultScope>,
+) -> Result<Vec<amby_core::staging_recovery::StagingRecoveryEntry>, String> {
+    let _mutation_guard = scope.mutation_gate.lock_or_recover();
+    amby_core::staging_recovery::list_recovered_staging(&scope.get()?)
+}
+
+/// Writes the recovered bytes as a new file next to the original path; never replaces
+/// anything and keeps the recovered entry. Returns the vault-relative path of the copy.
+#[tauri::command]
+#[specta::specta]
+pub fn restore_staging_recovery_copy(
+    scope: tauri::State<paths::VaultScope>,
+    id: String,
+) -> Result<String, String> {
+    let _mutation_guard = scope.mutation_gate.lock_or_recover();
+    amby_core::staging_recovery::restore_recovered_staging_copy(&scope.get()?, &id)
+}
+
+/// Removes one recovered file and its label. The frontend asks the person first.
+#[tauri::command]
+#[specta::specta]
+pub fn delete_staging_recovery(
+    scope: tauri::State<paths::VaultScope>,
+    id: String,
+) -> Result<(), String> {
+    let _mutation_guard = scope.mutation_gate.lock_or_recover();
+    amby_core::staging_recovery::delete_recovered_staging(&scope.get()?, &id)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn list_trash(

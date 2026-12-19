@@ -27,8 +27,8 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    // Audit snippets that are pasted into the browser console of the running app.
-    files: ["docs/audit/**/scripts/*.js"],
+    // Standalone browser scripts used by the prototype and the audit tools.
+    files: ["docs/audit/**/scripts/*.js", "design/mobile-prototype/*.js"],
     languageOptions: { sourceType: "script", globals: { ...globals.browser } },
   },
   {

@@ -1,6 +1,10 @@
+import * as React from "react"
 import { Bot } from "lucide-react"
-import { AiPanel } from "../ai-panel"
 import type { ModuleDefinition } from "@/lib/modules/host"
+
+const lazyAiPanel = React.lazy(() =>
+  import("../ai-panel").then((module) => ({ default: module.AiPanel })),
+)
 
 export const AI_MODULE_DEFINITION: ModuleDefinition = {
   manifest: {
@@ -22,7 +26,9 @@ export const AI_MODULE_DEFINITION: ModuleDefinition = {
       labelKey: "panels.ai",
       icon: Bot,
       kind: "view",
-      render: (props) => <AiPanel {...props} />,
+      render: (props) => (
+        <React.Suspense fallback={null}>{React.createElement(lazyAiPanel, props)}</React.Suspense>
+      ),
     })
   },
   deactivate: () => {

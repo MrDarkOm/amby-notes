@@ -11,6 +11,13 @@ lto = "fat"
 codegen-units = 1
 strip = "symbols"
 
+# The scale benchmark (`npm run scale:benchmark`): close to the shipped build without fat LTO.
+[profile.scale]
+inherits = "release"
+lto = false
+codegen-units = 16
+strip = false
+
 # Argon2id uses 64 MiB per derivation: optimised even in debug and test builds, otherwise every
 # test that signs in would take seconds (the same rule as in sync/Cargo.toml).
 [profile.dev.package.argon2]

@@ -91,6 +91,19 @@ impl AiCredentials {
         self.0.delete(name).map_err(|_| KEYCHAIN_ERROR.into())
     }
 
+    /// Empties the AI key store and starts it over; only the explicit "reset secure storage"
+    /// action uses this.
+    #[cfg(any(target_os = "android", test))]
+    pub(crate) fn wipe(&self) -> Result<(), SecretError> {
+        self.0.wipe()
+    }
+
+    /// A store over given secrets (tests).
+    #[cfg(test)]
+    pub(crate) fn over(store: Arc<dyn SecretStore>) -> Self {
+        Self(store)
+    }
+
     fn inspect(&self, name: &str) -> Result<CredentialInfo, String> {
         let secret = self.get(name).map_err(|_| KEYCHAIN_ERROR)?;
         Ok(CredentialInfo {

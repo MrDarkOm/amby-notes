@@ -144,6 +144,33 @@ impl SecretStore for AndroidKeystoreSecrets {
         }
     }
 
+    fn wipe(&self) -> Result<(), SecretError> {
+        // The Android crate retains opened vaults globally, even after dropping Store.
+        // Its delete-by-name operation refuses those vaults. Enumerating IDs and deleting
+        // their entries requires no decryption and stays within this dedicated namespace.
+        let slot = self.store.lock().map_err(|_| SecretError)?;
+        catch_unwind(AssertUnwindSafe(|| {
+            if let Some(store) = slot.as_ref() {
+                let all = HashMap::new();
+                for entry in store.search(&all).map_err(|_| SecretError)? {
+                    match entry.delete_credential() {
+                        Ok(()) | Err(Error::NoEntry) => {}
+                        Err(_) => return Err(SecretError),
+                    }
+                }
+                if !store.search(&all).map_err(|_| SecretError)?.is_empty() {
+                    return Err(SecretError);
+                }
+            } else {
+                // A missing Keystore key prevents opening the store in the first place.
+                Store::delete(&HashMap::from([("name", self.store_name)]))
+                    .map_err(|_| SecretError)?;
+            }
+            Ok(())
+        }))
+        .map_err(|_| SecretError)?
+    }
+
     fn delete(&self, name: &str) -> Result<(), SecretError> {
         let entry = match self.entry(name) {
             Ok(entry) => entry,

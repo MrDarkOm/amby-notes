@@ -12,11 +12,14 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
-import { SourceEditor } from "../source-editor"
 import type { EditorViewSession } from "./editor-view-session"
 import { TiptapEditor } from "../tiptap/TiptapEditor"
 import { useScrollbarCompensation } from "./use-scrollbar-compensation"
 import { ModuleRequiredFallback } from "./module-required-fallback"
+
+const LazySourceEditor = React.lazy(() =>
+  import("../source-editor").then((m) => ({ default: m.SourceEditor })),
+)
 
 const LazyCanvasEditor = React.lazy(() =>
   import("../canvas-editor").then((m) => ({ default: m.CanvasEditor })),
@@ -35,8 +38,10 @@ import type { RenameOutcome } from "../file-actions/rename-outcome"
 import { DocumentTitle } from "./document-title"
 import { NotePagesSlotContext } from "./note-pages-context"
 import { DocumentAreaControls } from "./document-area-controls"
+import { useEditorSurfaceProfile } from "./editor-surface-profile"
 import { LAYER_OPTIONS, type DocumentViewMode, type EditorLayer } from "./use-document-view-mode"
 import { useViewStateStore, isLayerLocked } from "../use-view-state-store"
+import { isMobileShell } from "@/lib/platform"
 import { useSettingsStore } from "../use-settings-store"
 import { useHeldDraftGate } from "../held-drafts-store"
 import { canvasLayerPath, sketchLayerPath } from "../workspace-tree-utils"
@@ -45,6 +50,9 @@ import { Spinner } from "@/components/ui/primitives"
 import type { ContentWidth } from "../app-config"
 import { CANONICAL_EMPTY_CANVAS } from "@/lib/canvas-format"
 import { defaultSketchJson } from "@/lib/sketch-format"
+
+/** Frames a relaunched note gets to lay out before a saved scroll offset is given up on. */
+const RESTORE_SCROLL_FRAMES = 40
 
 export interface DocumentBodyProps {
   docId: string
@@ -90,6 +98,8 @@ export interface DocumentBodyProps {
   databaseBody?: React.ReactNode
   /** Wraps the note's editor (the creative dossier). It keeps the editor in one place of the tree. */
   editorFrame?: React.ComponentType<EditorFrameProps>
+  /** Touch: told after every transaction whether undo and redo have anything to do. */
+  onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void
   hasUnterminatedFrontmatter?: boolean
   editorSelection: MarkdownSelection | null
   onEditorSelectionChange: (selection: MarkdownSelection) => void
@@ -167,6 +177,7 @@ export function DocumentBody({
   onEnableModule,
   databaseBody,
   editorFrame,
+  onHistoryChange,
   hasUnterminatedFrontmatter,
   editorSelection,
   onEditorSelectionChange,
@@ -182,6 +193,7 @@ export function DocumentBody({
   embedded = false,
   treeItems,
 }: DocumentBodyProps) {
+  const profile = useEditorSurfaceProfile()
   const notePagesMode = useSettingsStore((state) => state.prefs.editor.notePages)
   const [notePagesSlot, setNotePagesSlot] = React.useState<HTMLDivElement | null>(null)
   const { t } = useTranslation()
@@ -205,6 +217,10 @@ export function DocumentBody({
     if (scrollPosition !== undefined) lastScrollTopRef.current = Math.max(0, scrollPosition)
   }, [scrollPosition])
 
+  // While a saved offset is being applied (the note may still be laying out) the scroll events
+  // it causes are not the person's, so they must not overwrite the saved offset.
+  const restoringRef = React.useRef(false)
+  const mobile = React.useMemo(() => isMobileShell(), [])
   React.useLayoutEffect(() => {
     if (activeLayer !== "editor") return
     const element = scrollRef.current
@@ -214,8 +230,68 @@ export function DocumentBody({
     const frame = requestAnimationFrame(() => {
       element.scrollTop = top
     })
-    return () => cancelAnimationFrame(frame)
-  }, [scrollPositionKey, activeLayer, scrollPosition])
+    if (!mobile || top === 0) return () => cancelAnimationFrame(frame)
+    // On the phone a relaunched note lays out after it mounts: keep applying the offset until the
+    // page is tall enough to hold it, and stop the moment the person touches it.
+    restoringRef.current = true
+    let frames = 0
+    let retry = 0
+    const stop = () => {
+      restoringRef.current = false
+      cancelAnimationFrame(retry)
+      element.removeEventListener("touchstart", stop)
+      element.removeEventListener("wheel", stop)
+    }
+    const apply = () => {
+      element.scrollTop = top
+      frames += 1
+      if (Math.abs(element.scrollTop - top) < 1 || frames >= RESTORE_SCROLL_FRAMES) {
+        stop()
+        return
+      }
+      retry = requestAnimationFrame(apply)
+    }
+    element.addEventListener("touchstart", stop, { passive: true })
+    element.addEventListener("wheel", stop, { passive: true })
+    retry = requestAnimationFrame(apply)
+    return () => {
+      cancelAnimationFrame(frame)
+      stop()
+    }
+  }, [scrollPositionKey, activeLayer, scrollPosition, mobile])
+
+  // Rotating the phone re-wraps the text. Keep the same share of the note in view rather than
+  // the same pixel offset, which would land somewhere else in the text.
+  const scrollRatioRef = React.useRef(0)
+  React.useEffect(() => {
+    if (!mobile) return
+    let width = window.innerWidth
+    let frame = 0
+    const onResize = () => {
+      if (window.innerWidth === width) return
+      width = window.innerWidth
+      // Read now: the browser may clamp the offset and report it before the next frame.
+      const ratio = scrollRatioRef.current
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const element = scrollRef.current
+        if (!element || element.offsetParent === null) return
+        restoringRef.current = true
+        element.scrollTop = ratio * (element.scrollHeight - element.clientHeight)
+        lastScrollTopRef.current = element.scrollTop
+        scrollRatioRef.current = ratio
+        requestAnimationFrame(() => {
+          restoringRef.current = false
+          onScrollPositionChangeRef.current?.(lastScrollTopRef.current)
+        })
+      })
+    }
+    window.addEventListener("resize", onResize)
+    return () => {
+      window.removeEventListener("resize", onResize)
+      cancelAnimationFrame(frame)
+    }
+  }, [mobile])
 
   const deferredContent = React.useDeferredValue(content)
   const liveWordCount = React.useMemo(
@@ -334,20 +410,28 @@ export function DocumentBody({
 
   const editor =
     viewMode === "source" ? (
-      <SourceEditor
-        key={docId}
-        value={content}
-        onChange={onContentChange}
-        onLocalEdit={onContentDirty}
-        onTagClick={onTagClick}
-        onWikiLinkClick={onWikiLinkClick}
-        editorRef={editorRef}
-        viewSession={viewSession}
-        placeholder={t("editor.placeholder")}
-        selection={editorSelection}
-        onSelectionChange={onEditorSelectionChange}
-        editable={!isLocked}
-      />
+      <React.Suspense
+        fallback={
+          <div className="flex min-h-[360px] w-full items-center justify-center">
+            <Spinner className="[&_svg]:size-5" />
+          </div>
+        }
+      >
+        <LazySourceEditor
+          key={docId}
+          value={content}
+          onChange={onContentChange}
+          onLocalEdit={onContentDirty}
+          onTagClick={onTagClick}
+          onWikiLinkClick={onWikiLinkClick}
+          editorRef={editorRef}
+          viewSession={viewSession}
+          placeholder={t("editor.placeholder")}
+          selection={editorSelection}
+          onSelectionChange={onEditorSelectionChange}
+          editable={!isLocked}
+        />
+      </React.Suspense>
     ) : (
       <TiptapEditor
         key={docId}
@@ -370,6 +454,7 @@ export function DocumentBody({
         noteId={docId}
         selection={editorSelection}
         onSelectionChange={onEditorSelectionChange}
+        onHistoryChange={onHistoryChange}
       />
     )
   const Frame = editorFrame
@@ -435,7 +520,11 @@ export function DocumentBody({
               event.currentTarget.offsetParent === null
             )
               return
-            lastScrollTopRef.current = event.currentTarget.scrollTop
+            if (restoringRef.current) return
+            const scroller = event.currentTarget
+            lastScrollTopRef.current = scroller.scrollTop
+            const room = scroller.scrollHeight - scroller.clientHeight
+            scrollRatioRef.current = room > 0 ? scroller.scrollTop / room : 0
             onScrollPositionChangeRef.current?.(lastScrollTopRef.current)
           }}
         >
@@ -480,24 +569,26 @@ export function DocumentBody({
         </div>
 
         {/* Floating Area Controls widget (Canvas benchmark style) */}
-        <DocumentAreaControls
-          docModified={docModified}
-          wordCount={liveWordCount}
-          viewMode={viewMode}
-          onViewModeChange={onViewModeChange}
-          viewModeMenuOpen={viewModeMenuOpen}
-          onViewModeMenuOpenChange={onViewModeMenuOpenChange}
-          isLocked={isLocked}
-          onToggleLock={onToggleLock}
-          onUndo={() => editorRef.current?.undo()}
-          onRedo={() => editorRef.current?.redo()}
-          contentWidth={contentWidth}
-          onContentWidthChange={onContentWidthChange}
-          nestedNotes={nestedNotes}
-          nestedNotesPlacement={nestedNotesPlacement}
-          onNestedNotesPlacementChange={onNestedNotesPlacementChange}
-          notices={notices}
-        />
+        {profile === "desktop" && (
+          <DocumentAreaControls
+            docModified={docModified}
+            wordCount={liveWordCount}
+            viewMode={viewMode}
+            onViewModeChange={onViewModeChange}
+            viewModeMenuOpen={viewModeMenuOpen}
+            onViewModeMenuOpenChange={onViewModeMenuOpenChange}
+            isLocked={isLocked}
+            onToggleLock={onToggleLock}
+            onUndo={() => editorRef.current?.undo()}
+            onRedo={() => editorRef.current?.redo()}
+            contentWidth={contentWidth}
+            onContentWidthChange={onContentWidthChange}
+            nestedNotes={nestedNotes}
+            nestedNotesPlacement={nestedNotesPlacement}
+            onNestedNotesPlacementChange={onNestedNotesPlacementChange}
+            notices={notices}
+          />
+        )}
       </div>
 
       {/* Database Layer */}

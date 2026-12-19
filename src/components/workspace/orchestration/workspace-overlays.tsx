@@ -31,6 +31,8 @@ export interface WorkspaceOverlaysProps {
   currentHelpContext: HelpContext
   /** Only the normal layout can save a preset; the focus layout has no such dialog. */
   savePresetAs?: (label: string) => void
+  /** The phone has its own full-screen search and no quick switcher, so those dialogs stay unmounted. */
+  mobile?: boolean
 }
 
 /**
@@ -39,12 +41,13 @@ export interface WorkspaceOverlaysProps {
  */
 export function WorkspaceOverlays({
   savePresetAs,
+  mobile = false,
   ...props
 }: WorkspaceOverlaysProps): React.JSX.Element {
   return (
     <>
-      <QuickOpenOverlay {...props} />
-      <SearchOverlay {...props} />
+      {!mobile && <QuickOpenOverlay {...props} />}
+      {!mobile && <SearchOverlay {...props} />}
       <VaultManagerOverlay {...props} />
       <HelpOverlay {...props} />
       {savePresetAs && <PresetNameOverlay savePresetAs={savePresetAs} />}

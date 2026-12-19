@@ -1,12 +1,17 @@
-/**
- * Whether the app runs in a mobile Tauri shell (Android or iOS WebView).
- *
- * Read from the WebView user agent: it is synchronous, needs no IPC command and no plugin, and works
- * the same in tests. The Android System WebView always carries "Android" and WKWebView on iPhone/iPad
- * carries "iPhone" or "iPad"; desktop shells (WebView2, WKWebView on macOS, WebKitGTK) carry none of
- * them. An iPad that asks for a desktop site is not detected, which is acceptable until an iOS shell exists.
- */
+/** Tauri supplies the target at build time. Browser previews use their simulated device. */
 export function isMobileShell(): boolean {
+  const platform = import.meta.env.AMBY_SHELL_PLATFORM
+  if (platform === "android" || platform === "ios") return true
+  if (platform === "macos" || platform === "windows" || platform === "linux") return false
   const userAgent = typeof navigator === "undefined" ? "" : (navigator.userAgent ?? "")
   return /Android|iPhone|iPad|iPod/u.test(userAgent)
+}
+
+/** The Android app (or an Android browser preview): the only place with the Keystore-backed secure storage. */
+export function isAndroidShell(): boolean {
+  const platform = import.meta.env.AMBY_SHELL_PLATFORM
+  if (platform === "android") return true
+  if (platform) return false
+  const userAgent = typeof navigator === "undefined" ? "" : (navigator.userAgent ?? "")
+  return /Android/u.test(userAgent)
 }

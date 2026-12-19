@@ -934,6 +934,26 @@ fn bursts_of_changes_make_few_passes() {
 }
 
 #[test]
+fn a_resume_root_notification_syncs_edits_without_individual_file_events() {
+    let env = Env::new();
+    let (a, b) = (TempVault::new("a"), TempVault::new("b"));
+    a.put("seed.md", b"seed");
+    let (sa, _) = env.start(&a, &env.account);
+    let (sb, _) = env.start(&b, &env.another_computer("B"));
+    settle(&sa, &sb);
+    a.put("seed.md", b"updated during suspension");
+    a.put("Notes/missed.md", b"new during suspension");
+    sa.notify_path(&a.root);
+    wait_for(&sb, seconds(30), |_| {
+        b.text("seed.md").as_deref() == Some("updated during suspension")
+            && b.text("Notes/missed.md").as_deref() == Some("new during suspension")
+    })
+    .expect("one resume notification must cover edits and creations");
+    sa.stop();
+    sb.stop();
+}
+
+#[test]
 fn a_change_on_disk_starts_a_pass_by_itself() {
     // Р10: the watcher drives the sync; nobody presses a button
     let env = Env::new();
@@ -1046,6 +1066,52 @@ fn config_through(
     )
     .unwrap();
     config
+}
+
+#[test]
+fn resume_while_offline_reconciles_both_peers_after_reconnect() {
+    let env = Env::new();
+    let (a, b) = (TempVault::new("a"), TempVault::new("b"));
+    a.put("local.md", b"before suspension");
+    a.put("remote.md", b"before suspension");
+    let relay = Relay::start(env.target.api.base());
+    let sa = SyncSession::start(config_through(&env, &a.root, &relay, Arc::default())).unwrap();
+    pass(&sa);
+    let (sb, _) = env.start(&b, &env.another_computer("B"));
+    settle(&sa, &sb);
+    assert_eq!(b.text("remote.md").as_deref(), Some("before suspension"));
+
+    // Only the vault root is reported on Android resume. No per-file events or
+    // manual pass on A should be necessary, even if the network returns later.
+    relay.cut();
+    a.put("local.md", b"offline on A");
+    b.put("remote.md", b"online on B");
+    assert_eq!(pass(&sb).phase, SyncPhase::Idle);
+    sa.notify_path(&a.root);
+    wait_for(&sa, seconds(20), |s| {
+        s.phase == SyncPhase::Waiting && s.error_code.as_deref() == Some("network")
+    })
+    .expect("resume must detect the outage");
+    assert_eq!(a.text("local.md").as_deref(), Some("offline on A"));
+    assert_eq!(a.text("remote.md").as_deref(), Some("before suspension"));
+
+    relay.restore();
+    wait_for(&sa, seconds(30), |s| {
+        s.phase == SyncPhase::Idle
+            && s.error_code.is_none()
+            && a.text("remote.md").as_deref() == Some("online on B")
+    })
+    .expect("the automatic retry must download the peer edit");
+    pass(&sb);
+    for vault in [&a, &b] {
+        assert_eq!(vault.text("local.md").as_deref(), Some("offline on A"));
+        assert_eq!(vault.text("remote.md").as_deref(), Some("online on B"));
+    }
+    let head = env.head();
+    settle(&sa, &sb);
+    assert_eq!(env.head(), head, "settled edits must not be sent again");
+    sa.stop();
+    sb.stop();
 }
 
 #[test]

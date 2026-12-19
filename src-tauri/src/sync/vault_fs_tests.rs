@@ -647,16 +647,55 @@ fn an_empty_folder_is_removed_and_a_full_or_missing_one_is_not() {
 // ----- leftovers, journals, rules, batches -----
 
 #[test]
-fn leftover_temporary_files_are_removed_everywhere_and_nothing_else() {
+fn sync_cleanup_leaves_recent_writes_and_unrelated_lookalikes_alone() {
+    let vault = Vault::new();
+    vault.put(".a.md.amby-tmp-1-1", b"unpublished");
+    vault.put(".personal.amby-tmp-backup", b"mine");
+    let mut staged = vault.fs().begin_write("live.md").unwrap();
+    staged.write(b"active").unwrap();
+    vault.fs().cleanup_staged().unwrap();
+    assert_eq!(vault.read(".a.md.amby-tmp-1-1").unwrap(), b"unpublished");
+    assert_eq!(vault.read(".personal.amby-tmp-backup").unwrap(), b"mine");
+    staged.publish(None, ExpectedLocal::Any).unwrap();
+    assert_eq!(vault.read("live.md").unwrap(), b"active");
+}
+
+#[test]
+fn sync_cleanup_moves_stale_files_out_of_the_tree_without_losing_bytes() {
     // С3, Д10
     let vault = Vault::new();
-    vault.put(".a.md.amby-tmp-1-1", b"half");
-    vault.put("Deep/er/.b.md.amby-tmp-77-3", b"half");
+    for path in [
+        vault.put(".a.md.amby-tmp-1-1", b"half"),
+        vault.put("Deep/er/.b.md.amby-tmp-77-3", b"other"),
+    ] {
+        fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000))
+            .unwrap();
+    }
     vault.put("keep.md", b"keep");
     vault.put(".hidden-but-ours", b"keep");
     vault.put("Deep/er/c.md", b"keep");
     vault.fs().cleanup_staged().unwrap();
-    assert!(vault.temp_files().is_empty());
+    vault.fs().cleanup_staged().unwrap();
+    assert!(vault.read(".a.md.amby-tmp-1-1").is_none());
+    assert!(vault.read("Deep/er/.b.md.amby-tmp-77-3").is_none());
+    let mut recovered: Vec<_> = fs::read_dir(vault.root.join(".amby/recovery/staging"))
+        .unwrap()
+        .map(|entry| fs::read(entry.unwrap().path()).unwrap())
+        .collect();
+    recovered.sort();
+    assert_eq!(
+        recovered,
+        [
+            b".a.md.amby-tmp-1-1\n".to_vec(),
+            b"Deep/er/.b.md.amby-tmp-77-3\n".to_vec(),
+            b"half".to_vec(),
+            b"other".to_vec()
+        ]
+    );
     assert!(vault.read("keep.md").is_some());
     assert!(vault.read(".hidden-but-ours").is_some());
     assert!(vault.read("Deep/er/c.md").is_some());
@@ -973,4 +1012,35 @@ fn a_file_rename_moves_the_same_file_without_copying_and_refuses_a_taken_name() 
     );
     let leftovers = fs::read_dir(vault.root.join("Sub")).unwrap().count();
     assert_eq!(leftovers, 1, "no staging or temp sibling is left");
+}
+
+#[test]
+fn recovered_staging_files_are_never_listed_or_synchronised() {
+    // The recovery area (`.amby/recovery/`, including `staging/`) stays on this computer.
+    let vault = Vault::new();
+    vault.put("note.md", b"x");
+    vault.put(
+        ".amby/recovery/staging/01ARZ3NDEKTSV4RRFFQ69G5FAV.note.md.amby-tmp-1-2",
+        b"unsaved",
+    );
+    vault.put(
+        ".amby/recovery/staging/01ARZ3NDEKTSV4RRFFQ69G5FAV.origin.txt",
+        b"note.md\n",
+    );
+    let listing = vault.fs().list().unwrap();
+    assert!(
+        listing
+            .entries
+            .iter()
+            .all(|entry| !entry.path.starts_with(".amby/recovery/")),
+        "recovery content was listed: {:?}",
+        listing.entries
+    );
+    for path in [
+        ".amby/recovery/staging/01ARZ3NDEKTSV4RRFFQ69G5FAV.origin.txt",
+        ".amby/recovery/staging/01ARZ3NDEKTSV4RRFFQ69G5FAV.x.amby-tmp-1-2",
+        ".amby/recovery/staging",
+    ] {
+        assert!(is_excluded_path(path), "{path} must be excluded");
+    }
 }

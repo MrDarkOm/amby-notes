@@ -37,6 +37,7 @@ import { insertFootnote } from "./footnote-nodes"
 import { insertMathBlock } from "./math-block"
 import { importImageFromClipboard } from "./media-drop"
 import { attachmentKind } from "./attachment-kind"
+import { reportFileFailure, reportImageFailure } from "./image-failure"
 import { importAsset, pickAssetFile } from "@/lib/storage"
 import type { DatabaseViewChoice } from "@/components/workspace/database/database-view-picker-model"
 import { useDatabaseStore } from "@/components/workspace/database/database-store"
@@ -128,21 +129,32 @@ export function wrapSelectionInCallout(editor: Editor) {
 
 async function pickAndImportImage(ctx?: BlockMediaContext): Promise<string | null> {
   if (!ctx?.vaultPath || !ctx.notePath) return null
-  const src = await pickAssetFile(true)
-  if (!src) return null
-  const result = await importAsset(ctx.vaultPath, ctx.notePath, src)
-  return result?.relPath ?? null
+  try {
+    const src = await pickAssetFile(true)
+    if (!src) return null
+    const result = await importAsset(ctx.vaultPath, ctx.notePath, src)
+    if (!result) throw new Error("The picture was not imported")
+    return result.relPath
+  } catch {
+    reportImageFailure()
+    return null
+  }
 }
 
 async function pickAndImportFile(
   ctx?: BlockMediaContext,
 ): Promise<{ relPath: string; fileName: string } | null> {
   if (!ctx?.vaultPath || !ctx.notePath) return null
-  const src = await pickAssetFile(false)
-  if (!src) return null
-  const result = await importAsset(ctx.vaultPath, ctx.notePath, src)
-  if (!result) return null
-  return { relPath: result.relPath, fileName: result.fileName }
+  try {
+    const src = await pickAssetFile(false)
+    if (!src) return null
+    const result = await importAsset(ctx.vaultPath, ctx.notePath, src)
+    if (!result) throw new Error("The file was not imported")
+    return { relPath: result.relPath, fileName: result.fileName }
+  } catch {
+    reportFileFailure()
+    return null
+  }
 }
 
 /**

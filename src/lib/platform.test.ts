@@ -16,9 +16,24 @@ function withUserAgent(userAgent: string | undefined) {
   vi.stubGlobal("navigator", userAgent === undefined ? undefined : { userAgent })
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 describe("isMobileShell", () => {
+  it.each(["android", "ios"])("honours a %s build with a desktop user agent", (target) => {
+    vi.stubEnv("AMBY_SHELL_PLATFORM", target)
+    withUserAgent(MAC_WEBVIEW)
+    expect(isMobileShell()).toBe(true)
+  })
+
+  it.each(["windows", "linux", "macos"])("honours a %s build with a phone user agent", (target) => {
+    vi.stubEnv("AMBY_SHELL_PLATFORM", target)
+    withUserAgent(ANDROID_WEBVIEW)
+    expect(isMobileShell()).toBe(false)
+  })
+
   it("is true in an Android WebView", () => {
     withUserAgent(ANDROID_WEBVIEW)
     expect(isMobileShell()).toBe(true)

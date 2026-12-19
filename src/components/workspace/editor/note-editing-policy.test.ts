@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import type { NoteProperties } from "@/lib/storage"
 import { inspectMarkdownCompatibility, noteEditingPolicy } from "./note-editing-policy"
@@ -86,6 +88,112 @@ describe("Live Preview admission for text with a space at the end", () => {
     expect(noteEditingPolicy(undefined, compatibility)).toMatchObject({
       sourceOnly: true,
       warningKey: "workspace.losslessSourceOnly",
+    })
+  })
+})
+
+function generatedMixedNote(blocks: number, footnotes: boolean): string {
+  const rows: string[] = []
+  for (let i = 0; i < blocks; i++) {
+    switch (i % 8) {
+      case 0:
+        rows.push(`## Heading ${i}`)
+        break
+      case 1:
+        rows.push(`Paragraph ${i} with **bold**, *italic* and [[Page ${i}|link]].`)
+        break
+      case 2:
+        rows.push(`- item ${i} a\n- item ${i} b`)
+        break
+      case 3:
+        rows.push(`| A${i} | B |\n| --- | --- |\n| value | ${i} |`)
+        break
+      case 4:
+        rows.push(`> [!NOTE] Callout ${i}\n> body ${i}`)
+        break
+      case 5:
+        rows.push(`\`\`\`ts\nconst value${i} = ${i}\n\`\`\``)
+        break
+      case 6:
+        rows.push(`1. first ${i}\n2. second ${i}`)
+        break
+      default:
+        rows.push(
+          footnotes
+            ? `Text ${i} with footnote [^${i}].\n\n[^${i}]: reference ${i}`
+            : `Text ${i} with footnote [^${i}].`,
+        )
+    }
+  }
+  return rows.join("\n\n")
+}
+
+describe("admission compatibility guards", () => {
+  const fixturesDir = resolve(__dirname, "../tiptap/fixtures")
+
+  it("admits existing Live Preview and Obsidian compatibility fixtures", () => {
+    const liveSafe = readFileSync(resolve(fixturesDir, "live-preview-safe.md"), "utf8")
+    const obsidianRaw = readFileSync(resolve(fixturesDir, "obsidian-compat.md"), "utf8")
+    const obsidianBody = obsidianRaw.replace(/^---\n[\s\S]*?\n---\n/u, "")
+
+    for (const [label, body, source] of [
+      ["live-preview-safe", liveSafe, liveSafe],
+      ["obsidian-compat", obsidianBody, obsidianRaw],
+    ] as const) {
+      const compatibility = inspectMarkdownCompatibility(body, source)
+      expect(compatibility, label).toEqual({ ok: true })
+      expect(noteEditingPolicy(undefined, compatibility), label).toEqual({
+        readOnly: false,
+        sourceOnly: false,
+        warningKey: null,
+      })
+    }
+  })
+
+  it("refuses mixed line endings and link definitions with stable reason codes", () => {
+    for (const [label, body, source, reason] of [
+      ["mixed CRLF+LF in source", "a\nb\n", "a\r\nb\n", "mixed_line_endings"],
+      ["lone CR in body", "a\rb", "a\rb", "mixed_line_endings"],
+      [
+        "unused link definition",
+        "Intro\n\n[ref]: https://example.com",
+        undefined,
+        "round_trip_mismatch",
+      ],
+      [
+        "reference link",
+        "See [x][ref].\n\n[ref]: https://example.com",
+        undefined,
+        "round_trip_mismatch",
+      ],
+    ] as const) {
+      const compatibility = inspectMarkdownCompatibility(body, source)
+      expect(compatibility, label).toEqual({ ok: false, reason })
+      expect(noteEditingPolicy(undefined, compatibility), label).toEqual({
+        readOnly: false,
+        sourceOnly: true,
+        warningKey: "workspace.losslessSourceOnly",
+      })
+    }
+  })
+
+  it("preserves admission decisions across large generated mixed variants", () => {
+    const plain = generatedMixedNote(400, false)
+    const withFootnotes = generatedMixedNote(400, true)
+    const crlfBomSource = `\uFEFF---\r\ntitle: Scale\r\n---\r\n${withFootnotes.replace(/\n/g, "\r\n")}`
+
+    expect(inspectMarkdownCompatibility(plain, plain)).toEqual({ ok: true })
+    expect(inspectMarkdownCompatibility(withFootnotes, withFootnotes)).toEqual({ ok: true })
+    expect(inspectMarkdownCompatibility(withFootnotes, crlfBomSource)).toEqual({ ok: true })
+    expect(inspectMarkdownCompatibility(withFootnotes, `${crlfBomSource}\n`)).toEqual({
+      ok: false,
+      reason: "mixed_line_endings",
+    })
+    expect(
+      inspectMarkdownCompatibility(`${plain}\n\n[ref]: https://example.com`, undefined),
+    ).toEqual({
+      ok: false,
+      reason: "round_trip_mismatch",
     })
   })
 })

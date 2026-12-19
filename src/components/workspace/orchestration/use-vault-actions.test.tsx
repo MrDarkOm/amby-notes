@@ -22,6 +22,7 @@ vi.mock("@tauri-apps/api/window", () => ({
 vi.mock("@/lib/storage", () => ({ isTauri: () => true, openVault: vi.fn() }))
 import { openVault } from "@/lib/storage"
 import { useVaultActions } from "./use-vault-actions"
+import { useOverlaysStore } from "../use-overlays-store"
 import { useVaultStore } from "../use-vault-store"
 beforeEach(() => {
   vi.clearAllMocks()
@@ -62,3 +63,20 @@ it.each([false, true])(
     expect(native.stop).toHaveBeenCalledTimes(1)
   },
 )
+
+it("offers the vault manager instead of reopening the private Android vault", async () => {
+  vi.stubGlobal("navigator", { userAgent: "Android" })
+  try {
+    const loadVault = vi.fn(async () => {})
+    const { result } = renderHook(() =>
+      useVaultActions({ loadVault, setVaults: vi.fn(), vault: "/active", vaults: [] }),
+    )
+    await act(() => result.current.handleOpenVault())
+    expect(useOverlaysStore.getState().vaultManagerOpen).toBe(true)
+    expect(openVault).not.toHaveBeenCalled()
+    expect(loadVault).not.toHaveBeenCalled()
+  } finally {
+    vi.unstubAllGlobals()
+    useOverlaysStore.getState().reset()
+  }
+})

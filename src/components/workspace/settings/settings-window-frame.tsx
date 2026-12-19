@@ -4,6 +4,7 @@ import { Maximize, Minimize, X } from "lucide-react"
 import { animate, type AnimationPlaybackControls } from "motion/react"
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { isMobileShell } from "@/lib/platform"
 import { IconButton } from "@/components/ui/icon-button"
 import { useSettingsStore } from "../use-settings-store"
 import {
@@ -47,6 +48,7 @@ export function SettingsWindowFrame({
   children: React.ReactNode
 }) {
   const { t } = useTranslation()
+  const mobile = isMobileShell()
   const geometry = useSettingsStore((s) => s.settingsWindowGeometry)
   const saveGeometry = useSettingsStore((s) => s.setSettingsWindowGeometry)
   const gesture = React.useRef<Gesture | null>(null)
@@ -168,6 +170,10 @@ export function SettingsWindowFrame({
         showCloseButton={false}
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
+          if (mobile) {
+            event.preventDefault()
+            return
+          }
           if (!searchInputRef.current?.getClientRects().length) return
           event.preventDefault()
           searchInputRef.current.focus()
@@ -192,30 +198,38 @@ export function SettingsWindowFrame({
         onLostPointerCapture={cancel}
         onPointerCancel={cancel}
         className="settings-window-frame flex max-w-none flex-col gap-0 overflow-hidden rounded-xl border-line bg-surface p-0 shadow-4 sm:max-w-none"
-        style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+        style={
+          mobile
+            ? { inset: 0, width: "100%", height: "100%" }
+            : { left: rect.x, top: rect.y, width: rect.width, height: rect.height }
+        }
       >
         <header
           data-settings-titlebar=""
           className="flex h-11 shrink-0 touch-none select-none items-center gap-2 px-3"
-          onPointerDown={(event) => start(event)}
+          onPointerDown={mobile ? undefined : (event) => start(event)}
           onDoubleClick={(event) => {
-            if (!(event.target as Element).closest("button, input")) toggleMaximize()
+            if (!mobile && !(event.target as Element).closest("button, input")) toggleMaximize()
           }}
         >
           <DialogTitle className="sr-only">{t("settings.window.title")}</DialogTitle>
           {toolbar}
           {/* The buttons end at the content panel's right edge, below them. */}
           <div className="ml-auto flex items-center gap-1">
-            <IconButton
-              label={t(geometry.maximized ? "settings.window.restore" : "settings.window.maximize")}
-              onClick={toggleMaximize}
-            >
-              {geometry.maximized ? (
-                <Minimize className="size-4" />
-              ) : (
-                <Maximize className="size-4" />
-              )}
-            </IconButton>
+            {!mobile && (
+              <IconButton
+                label={t(
+                  geometry.maximized ? "settings.window.restore" : "settings.window.maximize",
+                )}
+                onClick={toggleMaximize}
+              >
+                {geometry.maximized ? (
+                  <Minimize className="size-4" />
+                ) : (
+                  <Maximize className="size-4" />
+                )}
+              </IconButton>
+            )}
             <DialogClose asChild>
               <IconButton
                 label={t("settings.window.close")}
@@ -227,14 +241,15 @@ export function SettingsWindowFrame({
           </div>
         </header>
         {children}
-        {EDGES.map((edge) => (
-          <span
-            key={edge}
-            data-settings-resize={edge}
-            aria-hidden="true"
-            onPointerDown={(event) => start(event, edge)}
-          />
-        ))}
+        {!mobile &&
+          EDGES.map((edge) => (
+            <span
+              key={edge}
+              data-settings-resize={edge}
+              aria-hidden="true"
+              onPointerDown={(event) => start(event, edge)}
+            />
+          ))}
       </DialogContent>
     </Dialog>
   )

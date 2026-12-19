@@ -1,6 +1,6 @@
 # Storage boundary map
 
-Frontend I/O uses [storage.ts](../storage.ts) and [index.ts](index.ts). Icons and favorites use dedicated IPC and a localStorage fallback.
+[storage.ts](../storage.ts) → [index.ts](index.ts). Icons and favorites use IPC or localStorage. [Crash recovery](staging-recovery-port.ts).
 
 | Concern                                      | Owner                                                                                                                                                                                                                                          |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

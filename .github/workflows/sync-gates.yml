@@ -246,7 +246,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Rust (rust-toolchain.toml)
         run: rustup toolchain install
-      - run: cargo build --release --manifest-path sync/Cargo.toml -p amby-sync-simrun
+      - run: cargo build --locked --release --manifest-path sync/Cargo.toml -p amby-sync-simrun
       # Seeds do not overlap between runners: runner g = job * SIM_PROCESSES + process takes
       # 1 + g * SIM_SCENARIOS .. (g + 1) * SIM_SCENARIOS in both modes. A failure is reproduced
       # alone with `cargo run --release --manifest-path sync/Cargo.toml -p amby-sync-simrun -- <seed> 1 <mode>`.
@@ -294,7 +294,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Rust (rust-toolchain.toml)
         run: rustup toolchain install
-      - run: cargo test --release --manifest-path sync/Cargo.toml -p amby-sync-sim --test self_check
+      - run: cargo test --locked --release --manifest-path sync/Cargo.toml -p amby-sync-sim --test self_check
         env:
           AMBY_SIM_SEED: ${{ matrix.seed }}
 

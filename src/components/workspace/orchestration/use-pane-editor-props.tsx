@@ -50,6 +50,7 @@ import { copyDatabaseAgentGuide } from "../database/copy-agent-guide"
 import { showInFileManager } from "../show-in-file-manager"
 import { workspaceRelativePath } from "../vault/use-vault-session"
 import { useOverlaysStore } from "../use-overlays-store"
+import { restoredViewScroll } from "../editor/use-view-position"
 
 interface UsePaneEditorPropsParams {
   treeItemById: Map<string, TreeItem>
@@ -125,6 +126,7 @@ interface UsePaneEditorPropsParams {
   setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
   handleOpenCanvasNote: (file: string) => void
   scrollPositionsRef: React.RefObject<Record<string, number>>
+  primaryScrollListenerRef?: React.RefObject<((scrollTop: number) => void) | null>
   stableOpenTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   databaseTitleLabels: Record<string, string>
   setDatabaseTitleLabel: (id: string, label: string) => void
@@ -208,6 +210,7 @@ export function usePaneEditorProps({
   setModuleEnabled,
   handleOpenCanvasNote,
   scrollPositionsRef,
+  primaryScrollListenerRef,
   stableOpenTab,
   databaseTitleLabels,
   setDatabaseTitleLabel,
@@ -532,13 +535,17 @@ export function usePaneEditorProps({
       scrollPositionKey,
       scrollPosition: scrollPositionKey
         ? (scrollPositionsRef.current[scrollPositionKey] ??
-          (baseScrollKey ? scrollPositionsRef.current[baseScrollKey] : undefined))
+          (baseScrollKey ? scrollPositionsRef.current[baseScrollKey] : undefined) ??
+          restoredViewScroll(doc?.id))
         : undefined,
       onScrollPositionChange: scrollPositionKey
         ? (position: number) => {
             scrollPositionsRef.current[scrollPositionKey] = position
             if (baseScrollKey && isPrimary) {
               scrollPositionsRef.current[baseScrollKey] = position
+            }
+            if (isPrimary) {
+              primaryScrollListenerRef?.current?.(position)
             }
           }
         : undefined,

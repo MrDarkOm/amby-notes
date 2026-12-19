@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core"
 import type { Transaction } from "@tiptap/pm/state"
 import * as React from "react"
 
+import { isMobileShell } from "@/lib/platform"
 import { requestSourceRewriteSnapshot } from "../autosave/source-rewrite"
 import { registerEditorSerialization } from "./editor-serialization-lifecycle"
 import { registerEditorUserIntent } from "./editor-user-intent"
@@ -9,6 +10,12 @@ import { composeMarkdown, restoreSourceFormatting } from "./markdown"
 
 /** How long after the last edit the document is serialized, in milliseconds. */
 export const SERIALIZE_DEBOUNCE_MS = 200
+/**
+ * On a phone the process can be force-stopped without a lifecycle event, so a pause in typing is serialized
+ * sooner (the crash-recovery draft follows it) and a long burst is serialized at least this often.
+ */
+const MOBILE_SERIALIZE_DEBOUNCE_MS = 50
+const MOBILE_SERIALIZE_MAX_WAIT_MS = 150
 
 export interface EditorSerializationOptions {
   /** The Markdown the parent holds; the editor compares what it writes against it. */
@@ -51,6 +58,7 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
   const onContentCleanRef = React.useRef(onContentClean)
   const noteIdRef = React.useRef(noteId)
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const maxTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const documentDirtyRef = React.useRef(false)
   // One request per loaded text: the first save that may rewrite a block's source.
   const rewriteSnapshotRequestedRef = React.useRef(false)
@@ -74,6 +82,10 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       if (timerRef.current) {
         clearTimeout(timerRef.current)
         timerRef.current = null
+      }
+      if (maxTimerRef.current) {
+        clearTimeout(maxTimerRef.current)
+        maxTimerRef.current = null
       }
     }
 
@@ -122,8 +134,13 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
         if (!isUserAction) return
         documentDirtyRef.current = true
         onContentDirtyRef.current?.()
-        clearTimer()
-        timerRef.current = setTimeout(() => flush(editor), SERIALIZE_DEBOUNCE_MS)
+        if (timerRef.current) clearTimeout(timerRef.current)
+        if (isMobileShell()) {
+          timerRef.current = setTimeout(() => flush(editor), MOBILE_SERIALIZE_DEBOUNCE_MS)
+          maxTimerRef.current ??= setTimeout(() => flush(editor), MOBILE_SERIALIZE_MAX_WAIT_MS)
+        } else {
+          timerRef.current = setTimeout(() => flush(editor), SERIALIZE_DEBOUNCE_MS)
+        }
       },
       flush,
       acceptExternalValue: (next) => {

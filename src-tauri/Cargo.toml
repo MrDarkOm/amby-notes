@@ -75,6 +75,9 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 # instead (sync/secrets_android.rs, credentials.rs).
 [target.'cfg(target_os = "android")'.dependencies]
 android-native-keyring-store = "2.0.0"
+tauri-plugin-fs = "2"
+tempfile = "3"
+percent-encoding = "2"
 keyring-core = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -88,6 +91,8 @@ webview2-com = "0.39"
 windows-core = "0.62"
 
 [dev-dependencies]
+tempfile = "3"
+percent-encoding = "2"
 amby-core = { path = "../crates/amby-core", features = ["test-support"] }
 # The server of the sync workspace, started inside a test (stage Э4: the link against a real server).
 amby-sync-conformance = { path = "../sync/conformance" }

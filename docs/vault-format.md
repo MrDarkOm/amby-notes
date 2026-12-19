@@ -66,8 +66,14 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   property values, and a completed outcome marker so recovery remains possible.
 - `recovery/staging/` — stale atomic-write staging files (`.<name>.amby-tmp-<pid>-<n>`,
   `.amby-tmp-cli-<ULID>`) older than 24 hours, found outside `.amby/` and `.git/` when the vault
-  opens. They are moved here with a no-replace rename, never deleted; `<id>.origin.txt` names the
+  opens or sync checks for interrupted writes. They are moved here with a no-replace rename, never deleted; `<id>.origin.txt` names the
   original relative path. Files named by a pending structural journal stay for that journal.
+  Sync never uploads or deletes staging files, including `.amby-tmp-cli-<ULID>`; only this
+  recovery moves them.
+  The archive panel lists these entries (original path, recovery time from the ULID, size, a text
+  preview). "Restore as a copy" writes the bytes next to the original path as `Name (recovered).ext`
+  (`(recovered 2)`, …) with a no-replace write and keeps the entry; "Delete" removes one entry and its
+  label after a confirmation and is the only deletion. Commands accept only the listed ULID.
 - `recovery/` — versioned crash-recovery journal for editor and canvas drafts
   that have not reached the filesystem yet, keyed by stable note ID or canvas path.
 - `recovery/database_relations/` — durable version-1 Relation journals and raw
@@ -504,7 +510,11 @@ coalesces versions only: the Markdown/text file is still saved after the normal
 short editor debounce, recovery drafts remain durable, and no existing history
 entry is deleted. ID assignment, link refactor, restore, and other explicitly
 forced snapshots keep their recovery points regardless of the autosave interval;
-rename and move retain their existing rollback/recovery contracts. Versions are
+rename and move retain their existing rollback/recovery contracts. A link refactor
+that rewrites many notes stores all their versions first, under one
+`.amby/history/snapshot-batch-journal.json` and one manifest write, before the
+first note is overwritten; after a crash, data files the manifest does not name
+are removed (their notes were not yet rewritten) and the journal is cleared. Versions are
 kept by the note's vault-relative path, and a rename or move made in Amby carries
 them to the new path (one atomic manifest write), so a renamed note keeps its
 history and a new note at the old path starts with none. A failure to move them

@@ -22,7 +22,7 @@ use crate::vault_context::VaultContext;
 
 /// After the device signed in or out the sync of the open vault starts or stops with it: the
 /// session is made again from what the key store holds now.
-fn resume_open_vault(app: &tauri::AppHandle) {
+pub(super) fn resume_open_vault(app: &tauri::AppHandle) {
     use tauri::Manager;
     let root = app
         .try_state::<VaultContext>()

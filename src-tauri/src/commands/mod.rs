@@ -10,6 +10,8 @@ pub mod history;
 pub mod icons_favorites;
 pub mod import_files;
 pub mod mcp_clients;
+#[cfg(any(test, target_os = "android"))]
+pub(crate) mod mobile_import;
 pub mod mobile_vault;
 pub mod modules;
 pub mod mutations;
@@ -17,6 +19,7 @@ pub mod note_templates;
 pub mod notes;
 pub mod project;
 pub mod properties;
+pub mod secure_storage;
 pub mod start_over;
 pub mod sync;
 pub mod undo;

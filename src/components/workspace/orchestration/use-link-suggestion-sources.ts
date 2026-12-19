@@ -56,6 +56,11 @@ async function tagsFromNotes(items: TreeItem[]): Promise<string[]> {
  */
 export function useLinkSuggestionSources(vault: string | null, treeItems: TreeItem[]) {
   const itemsRef = React.useRef(treeItems)
+  const cachedNotesRef = React.useRef<{
+    items: TreeItem[]
+    vault: string | null
+    notes: NoteSuggestionSource[]
+  } | null>(null)
   React.useEffect(() => {
     itemsRef.current = treeItems
   }, [treeItems])
@@ -63,7 +68,14 @@ export function useLinkSuggestionSources(vault: string | null, treeItems: TreeIt
   React.useEffect(() => {
     let cached: { at: number; tags: Promise<string[]> } | null = null
     return setSuggestionSources({
-      notes: () => collectNotes(itemsRef.current, vault),
+      notes: () => {
+        const current = itemsRef.current
+        const hit = cachedNotesRef.current
+        if (hit && hit.items === current && hit.vault === vault) return hit.notes
+        const notes = collectNotes(current, vault)
+        cachedNotesRef.current = { items: current, vault, notes }
+        return notes
+      },
       tags: () => {
         if (cached && Date.now() - cached.at < TAGS_FRESH_MS) return cached.tags
         const tags =

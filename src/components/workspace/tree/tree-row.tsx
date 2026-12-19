@@ -53,6 +53,12 @@ import { treeItemLayers } from "../workspace-tree-utils"
 import { useVaultStore } from "../use-vault-store"
 import { useTreeContextMenuItems } from "@/lib/modules/host"
 
+type TreeRowProps = Omit<TreeNodeProps, "selectedIds"> & {
+  isSelected: boolean
+  multiSelectCount: number
+  getSelectedIds?: () => string[]
+}
+
 export const TreeNode = React.memo(
   function TreeNode({
     item,
@@ -63,7 +69,9 @@ export const TreeNode = React.memo(
     renameHint,
     onStartEdit,
     onFinishEdit,
-    selectedIds,
+    isSelected,
+    multiSelectCount,
+    getSelectedIds,
     isKeyboardFocused,
     onKeyboardFocus,
     onSelect,
@@ -94,7 +102,7 @@ export const TreeNode = React.memo(
     linkedLayersByDoc,
     canvasEnabled = true,
     sketchEnabled = true,
-  }: TreeNodeProps) {
+  }: TreeRowProps) {
     const { t } = useTranslation()
     const vault = useVaultStore((state) => state.vault)
     const contributedMenuItems = useTreeContextMenuItems(item, vault)
@@ -107,9 +115,7 @@ export const TreeNode = React.memo(
     const [nameIsTruncated, setNameIsTruncated] = React.useState(false)
 
     const hasChildren = treeItemHasChildren(item)
-    const isSelected = selectedIds.has(item.id)
-    const contextSelectionIds = isSelected ? [...selectedIds] : [item.id]
-    const isMultiSelection = contextSelectionIds.length > 1
+    const isMultiSelection = isSelected && multiSelectCount > 1
     const isDragSource = isPtrDragSource
     const isDirectoryTarget =
       item.type === "folder" || (item.type === "database" && !item.bundleMember)
@@ -177,6 +183,8 @@ export const TreeNode = React.memo(
     }
 
     function handlePointerDown(e: React.PointerEvent) {
+      // The row and the empty tree both have a Radix hold timer. Only arm the row on touch.
+      if (e.pointerType === "touch" && e.currentTarget.closest("[data-mobile-panel]")) return
       if (e.button === 0 && !isEditing) {
         const star = (e.target as Element).closest('[data-tree-file-status][role="button"]')
         if (star) {
@@ -290,7 +298,7 @@ export const TreeNode = React.memo(
       <ContextMenuContent className="w-60 border-line bg-surface-overlay text-fg">
         {isMultiSelection && (
           <ContextMenuLabel className="text-xs text-fg-muted">
-            {t("tree.selectedCount", { count: contextSelectionIds.length })}
+            {t("tree.selectedCount", { count: multiSelectCount })}
           </ContextMenuLabel>
         )}
         {/* Zone 1: actions affecting the selected file. */}
@@ -520,12 +528,16 @@ export const TreeNode = React.memo(
           <ContextMenuItem
             className="flex items-center gap-2 text-ui text-danger focus:bg-danger/10 focus:text-danger"
             onSelect={() => {
-              if (onDeleteMany) onDeleteMany(contextSelectionIds)
-              else onDelete?.(item.id)
+              if (onDeleteMany) {
+                const ids = getSelectedIds?.() ?? [item.id]
+                onDeleteMany(ids.length > 0 ? ids : [item.id])
+              } else {
+                onDelete?.(item.id)
+              }
             }}
           >
             <Trash2 className="size-3.5" />
-            {t("tree.deleteSelected", { count: contextSelectionIds.length })}
+            {t("tree.deleteSelected", { count: multiSelectCount })}
           </ContextMenuItem>
         ) : (
           <>
@@ -670,7 +682,16 @@ export const TreeNode = React.memo(
             className={cn(isDragTarget && "rounded bg-surface-hover ring-1 ring-inset ring-focus")}
           >
             <ContextMenu>
-              <ContextMenuTrigger asChild>
+              <ContextMenuTrigger
+                asChild
+                onPointerDown={(event) => {
+                  if (
+                    event.pointerType === "touch" &&
+                    event.currentTarget.closest("[data-mobile-panel]")
+                  )
+                    event.stopPropagation()
+                }}
+              >
                 <div
                   className={buttonCls}
                   style={
@@ -744,7 +765,16 @@ export const TreeNode = React.memo(
     return (
       <>
         <ContextMenu>
-          <ContextMenuTrigger asChild>
+          <ContextMenuTrigger
+            asChild
+            onPointerDown={(event) => {
+              if (
+                event.pointerType === "touch" &&
+                event.currentTarget.closest("[data-mobile-panel]")
+              )
+                event.stopPropagation()
+            }}
+          >
             <div
               data-drag-target={item.id}
               data-drag-target-path={canReceiveDrop ? item.path : undefined}
@@ -818,10 +848,9 @@ export const TreeNode = React.memo(
   (prev, next) =>
     prev.item === next.item &&
     prev.level === next.level &&
-    // The selection only matters to a row that is or was part of it (its own highlight and the
-    // context menu of a multi-selection); other rows skip the re-render a new set would cause.
-    (prev.selectedIds === next.selectedIds ||
-      (!prev.selectedIds.has(prev.item.id) && !next.selectedIds.has(next.item.id))) &&
+    prev.isSelected === next.isSelected &&
+    prev.multiSelectCount === next.multiSelectCount &&
+    prev.getSelectedIds === next.getSelectedIds &&
     prev.isKeyboardFocused === next.isKeyboardFocused &&
     prev.isOpen === next.isOpen &&
     prev.isEditing === next.isEditing &&

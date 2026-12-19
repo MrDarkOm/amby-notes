@@ -64,7 +64,7 @@ export function SideHandles({
 }) {
   if (disabled) return null
   const base = cn(
-    "z-20! size-3.5! rounded-full! border-2! border-surface! bg-accent! transition-all duration-150",
+    "z-20! size-3.5! rounded-full! border-2! border-surface! bg-accent!",
     forceVisible
       ? "opacity-85! hover:opacity-100! hover:scale-125"
       : "opacity-0! hover:opacity-100! hover:scale-125 [&.connectingto]:opacity-100! [&.connectingfrom]:opacity-100!",
@@ -229,7 +229,7 @@ export const TextNode = React.memo(function TextNode({ id, data, selected }: Nod
   return (
     <div
       className={cn(
-        "group relative flex h-full w-full flex-col text-fg transition-shadow duration-150",
+        "group relative flex h-full w-full flex-col text-fg",
         isSvgShape
           ? "overflow-visible bg-transparent"
           : cn(
@@ -396,7 +396,7 @@ export const FileNode = React.memo(function FileNode({ data, selected }: NodePro
   return (
     <div
       className={cn(
-        "group relative flex h-full w-full flex-col overflow-visible rounded-lg border-[1.5px] bg-surface-raised text-fg shadow-1 transition-shadow duration-150",
+        "group relative flex h-full w-full flex-col overflow-visible rounded-lg border-[1.5px] bg-surface-raised text-fg shadow-1",
         selected
           ? "border-2 border-accent shadow-2"
           : accent
@@ -626,7 +626,7 @@ export const GroupNode = React.memo(function GroupNode({ id, data, selected }: N
   return (
     <div
       className={cn(
-        "group relative flex h-full w-full flex-col rounded-lg border transition-colors duration-150",
+        "group relative flex h-full w-full flex-col rounded-lg border",
         collapsed
           ? "border-transparent bg-transparent"
           : selected

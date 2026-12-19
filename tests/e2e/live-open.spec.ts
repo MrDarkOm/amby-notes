@@ -71,6 +71,7 @@ test("the first active tab joins a newly opened page without a border or rounded
   page,
 }) => {
   await openInLive(page, "Links")
+  await expect(page.locator("[data-mobile-shell]")).toHaveCount(0)
   const tab = page.locator("header [data-active-tab]")
   const card = page.locator("main .amby-workspace-surface:has(.ProseMirror)")
   await expect(card).toHaveCSS("border-top-left-radius", "0px")

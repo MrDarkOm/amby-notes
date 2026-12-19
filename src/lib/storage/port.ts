@@ -1,3 +1,4 @@
+import type { StagingRecoveryPort } from "./staging-recovery-port"
 import type {
   IconsFavorites,
   CredentialInfo,
@@ -46,7 +47,8 @@ export interface WriteNoteOptions {
   rewritesSource?: boolean
 }
 
-export interface StoragePort extends DatabasePort, ProjectPort, NoteModulesPort, UndoPort {
+export interface StoragePort
+  extends DatabasePort, ProjectPort, NoteModulesPort, UndoPort, StagingRecoveryPort {
   // Vault Lifecycle & Index
   openVault(): Promise<string | null>
   startVaultWatcher(vaultPath: string): Promise<void>

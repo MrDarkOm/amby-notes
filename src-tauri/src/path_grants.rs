@@ -60,6 +60,8 @@ impl Grant {
 #[derive(Default)]
 pub struct PathGrants {
     entries: Mutex<Vec<Grant>>,
+    #[cfg(any(test, target_os = "android"))]
+    pub(crate) mobile: std::sync::Arc<crate::commands::mobile_import::Picks>,
     /// The native contract harness opens disposable vaults without a dialog.
     #[cfg(feature = "native-contract")]
     trust_everything: bool,
@@ -70,8 +72,8 @@ impl PathGrants {
     #[cfg(feature = "native-contract")]
     pub fn trust_everything() -> Self {
         Self {
-            entries: Mutex::new(Vec::new()),
             trust_everything: true,
+            ..Self::default()
         }
     }
 
@@ -106,6 +108,8 @@ impl PathGrants {
     /// The vault changed: nothing that was picked for the old one carries over.
     pub fn forget_all(&self) {
         self.entries.lock_or_recover().clear();
+        #[cfg(any(test, target_os = "android"))]
+        self.mobile.clear();
     }
 
     fn grant<P: AsRef<Path>>(&self, kind: Kind, paths: impl IntoIterator<Item = P>, now: Instant) {

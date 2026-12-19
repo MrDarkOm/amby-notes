@@ -392,10 +392,10 @@ describe("Obsidian .excalidraw.md text elements section", () => {
     )
   })
 
-  it("uses rawText when present and ignores deleted texts", () => {
+  it("uses originalText when present and ignores deleted texts", () => {
     const md = build("\n", entries)
     const out = save(md, [
-      { id: "a1", type: "text", text: "wrapped", rawText: "one" },
+      { id: "a1", type: "text", text: "wrapped", originalText: "one" },
       { id: "b2", type: "text", text: "gone", isDeleted: true },
       { id: "c3", type: "text", text: "three" },
     ])
@@ -409,6 +409,39 @@ describe("Obsidian .excalidraw.md text elements section", () => {
     expect(out.slice(0, out.indexOf("```json")).replace(/\r\n/g, "")).not.toContain("\n")
     expect(sectionOf(out)).toContain("two\r\nmore ^b2\r\n\r\n")
     expect(sectionOf(out)).toContain("## Embedded Files\r\nf1: [[pic.png]]\r\n")
+  })
+
+  it("is idempotent when a text line looks like a heading or a comment marker", () => {
+    const tricky = ["one ^a1", "", "# not a heading", "## h2 ^h2", "", "%% note ^p3", ""]
+    const md = build("\n", tricky, embedded)
+    const sceneEls = [
+      { id: "a1", type: "text", text: "one" },
+      { id: "h2", type: "text", text: "# not a heading\n## h2" },
+      { id: "p3", type: "text", text: "%% note" },
+    ]
+    const first = save(md, sceneEls)
+    expect(first.match(/\^h2/g)).toHaveLength(1)
+    expect(save(first, sceneEls)).toBe(first)
+    expect(sectionOf(first)).toBe(sectionOf(md))
+    const edited = [...sceneEls.slice(0, 2), { id: "p3", type: "text", text: "%% note 2" }]
+    const once = save(first, edited)
+    expect(once.match(/\^h2/g)).toHaveLength(1)
+    expect(save(once, edited)).toBe(once)
+  })
+
+  it("writes text edited over an Obsidian rawText and keeps rawText consistent", () => {
+    const md = build("\n", entries)
+    const out = save(md, [
+      { id: "a1", type: "text", text: "new", originalText: "new", rawText: "one" },
+    ])
+    expect(sectionOf(out)).toBe(["## Text Elements", "new ^a1", "", ""].join("\n"))
+    expect(parseSketch(out).elements[0]).toMatchObject({ rawText: "new" })
+  })
+
+  it("writes the unwrapped originalText of a wrapped container text", () => {
+    const md = build("\n", entries)
+    const out = save(md, [{ id: "a1", type: "text", text: "one\ntwo", originalText: "one two" }])
+    expect(sectionOf(out)).toBe(["## Text Elements", "one two ^a1", "", ""].join("\n"))
   })
 
   it("keeps the source text when the section cannot be parsed or is missing", () => {

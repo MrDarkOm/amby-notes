@@ -495,4 +495,33 @@ describe("an edit rewrites only the block it touches", () => {
     expect(doc.childCount).toBe(2)
     expect(doc.child(1).type.name).toBe("paragraph")
   })
+
+  it("keeps large LF and CRLF+BOM notes byte-identical, with and without footnotes", () => {
+    const make = (footnotes: boolean) =>
+      Array.from({ length: 1_000 }, (_, index) => `Paragraph ${index} with **bold** and text.`)
+        .concat(footnotes ? ["Reference [^audit].", "[^audit]: kept footnote text"] : [])
+        .join("\n\n")
+    for (const footnotes of [false, true]) {
+      const lf = make(footnotes)
+      for (const source of [lf, `\uFEFF${lf.replace(/\n/g, "\r\n")}`]) {
+        expect(restoreSourceFormatting(docToMarkdown(parse(source)), source)).toBe(source)
+      }
+    }
+  })
+
+  it("keeps the existing output when one block of a large note is edited", () => {
+    const source = Array.from(
+      { length: 1_000 },
+      (_, index) => `Paragraph ${index} with **bold** and text.`,
+    ).join("\n\n")
+    const doc = parse(source)
+    let position = 0
+    for (let block = 0; block < 517; block++) position += doc.child(block).nodeSize
+    const edited = doc.replace(
+      position + 1,
+      position + 1,
+      new Slice(Fragment.from(editorSchema.text("!")), 0, 0),
+    )
+    expect(docToMarkdown(edited)).toBe(source.replace("Paragraph 517", "!Paragraph 517"))
+  })
 })

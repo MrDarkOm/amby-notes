@@ -12,3 +12,13 @@ export function reportImageFailure(): void {
     lineKey: "notices.app.nothingChanged",
   })
 }
+
+/** A picked file could not be read, was too large or could not be copied; the note is not changed. */
+export function reportFileFailure(): void {
+  useAppNoticesStore.getState().post({
+    id: "file-failed",
+    level: "warning",
+    titleKey: "editorToolbar.fileFailed",
+    lineKey: "notices.app.nothingChanged",
+  })
+}

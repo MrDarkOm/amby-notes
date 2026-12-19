@@ -1,6 +1,7 @@
 import { emit, listen } from "@tauri-apps/api/event"
 import { getAllWindows, getCurrentWindow } from "@tauri-apps/api/window"
 import { errorType, logger } from "@/lib/logger"
+import { isMobileShell } from "@/lib/platform"
 
 /**
  * Flushing the pending edits of the main and detached note windows before an update or Start over (SAVE-04).
@@ -105,9 +106,13 @@ export async function answerFlushRequests(
 }
 
 async function flushAll(mode: FlushMode): Promise<boolean> {
+  // A mobile shell has exactly one window, and the window-listing permission is desktop-only.
+  const mobile = isMobileShell()
   const own = getCurrentWindow().label
   const expected = new Set(
-    (await getAllWindows()).map((window) => window.label).filter((label) => label !== own),
+    mobile
+      ? []
+      : (await getAllWindows()).map((window) => window.label).filter((label) => label !== own),
   )
   const ownHandler = mode === "disk" ? localDiskFlush : localSafeFlush
   const ownFlush = ownHandler

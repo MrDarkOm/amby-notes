@@ -45,8 +45,8 @@ Markdown and the calm-document views ([message-view.tsx](ai/message-view.tsx),
 [provider-icon.tsx](ai/provider-icon.tsx), [empty-chat.tsx](ai/empty-chat.tsx)). Proposal cards: [proposal-cards.tsx](ai/proposal-cards.tsx). The [storage boundary](../../lib/storage/MAP.md) persists chats and
 consent; Rust owns the read-only tool loop and vault authorization.
 
-Archive: [archive-panel.tsx](panels/archive-panel.tsx) lists `.amby/archive/` (`listArchive`, К6), owns actions and errors;
-[archive-model.ts](panels/archive-model.ts): labels, local-calendar grouping. [archive-preview.tsx](panels/archive-preview.tsx): read-only preview through storage, drops stale results.
+Archive: [archive-panel.tsx](panels/archive-panel.tsx) lists `.amby/archive/` (К6), owns actions, errors; [staging](panels/archive-staging-section.tsx): crash-recovered files;
+[archive-model.ts](panels/archive-model.ts): labels, day grouping. [archive-preview.tsx](panels/archive-preview.tsx): read-only preview.
 
 Panel sections: [store](panels/panel-sections-store.ts), [drag](panels/panel-section-frame.tsx), [setup](panels/panel-settings-view.tsx).
 
@@ -71,4 +71,4 @@ The root `sidebar-tree.tsx`, `document-editor.tsx`, `canvas-editor.tsx` and
 [Vault settings](app-config.ts) seed new vaults from the welcome preference.
 See [storage](../../lib/storage/MAP.md) and [tests](../../../tests/MAP.md).
 
-Backup recovery: [map](backup/MAP.md). Notification centre: [map](notices/MAP.md).
+Backup recovery: [map](backup/MAP.md). Notification centre: [map](notices/MAP.md). Mobile shell: [map](mobile/MAP.md).

@@ -9,7 +9,7 @@ Use this map for app bootstrap, permissions and packaging; use
 | Desktop manifest and workspace lockfile            | [Cargo.toml](Cargo.toml), [Cargo.lock](../Cargo.lock)                                                                                    |
 | App/window/security/bundle/updater configuration   | [tauri.conf.json](tauri.conf.json)                                                                                                       |
 | Platform bundle overrides                          | [tauri.macos.conf.json](tauri.macos.conf.json)                                                                                           |
-| Narrow capability declarations (`default` = all platforms; `main-desktop` and `note-window` = desktop only via `platforms`) | [capabilities/](capabilities/) |
+| Narrow capability declarations (`default` = all platforms; `main-desktop` and `note-window` = desktop only, `main-mobile` (Back button listener) = Android only, via `platforms`) | [capabilities/](capabilities/) |
 | Build hook                                         | [build.rs](build.rs)                                                                                                                     |
 | App icons                                          | [icons/](icons/)                                                                                                                         |
 | Frontend integration guards                        | [tauri-capabilities.test.ts](../src/lib/tauri-capabilities.test.ts), [tauri-build-config.test.ts](../src/lib/tauri-build-config.test.ts) |
@@ -45,3 +45,6 @@ work and [update-system.md](../docs/update-system.md) for release/updater change
 Configuration/plugins/permissions/IPC/packaging/updater changes require a native
 build (or a recorded reason it could not run), not only a Vite build.
 Never commit `target/` or generated bundles. Ordinary work does not bump versions.
+
+
+Android [MainActivity](gen/android/app/src/main/java/local/amby/spike/MainActivity.kt) owns keyboard insets and the native Back fallback. The [display info plugin](gen/android/app/src/main/java/local/amby/spike/DisplayInfoPlugin.kt) supplies optional document names and MIME types to the [Rust importer](src/commands/mobile_import.rs). Only the main Android window has permission to register and remove app listeners through [main-mobile.json](capabilities/main-mobile.json).

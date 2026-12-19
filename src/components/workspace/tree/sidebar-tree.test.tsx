@@ -2,6 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import i18n from "@/lib/i18n"
 import { SidebarTree } from "./sidebar-tree"
 import { useViewStateStore } from "../use-view-state-store"
 import { useSettingsStore } from "../use-settings-store"
@@ -784,5 +785,92 @@ describe("SidebarTree inside a shared scroller", () => {
     const tree = container.querySelector('[role="tree"]') as HTMLElement
     expect(tree.className).not.toContain("overflow-y-auto")
     expect(mockedVirtualizer.state.options?.scrollMargin).toBe(0)
+  })
+})
+
+describe("SidebarTree behavior guards (tooltip, selection, context menu)", () => {
+  const tree = [
+    {
+      id: "root-folder",
+      path: "/vault/Root",
+      name: "Root",
+      type: "folder" as const,
+      children: [
+        {
+          id: "nested-folder",
+          path: "/vault/Root/Nested",
+          name: "Nested",
+          type: "folder" as const,
+          children: [
+            { id: "n1", path: "/vault/Root/Nested/n1.md", name: "n1.md", type: "file" as const },
+            { id: "n2", path: "/vault/Root/Nested/n2.md", name: "n2.md", type: "file" as const },
+          ],
+        },
+        { id: "n3", path: "/vault/Root/n3.md", name: "n3.md", type: "file" as const },
+      ],
+    },
+    { id: "empty-folder", path: "/vault/Empty", name: "Empty", type: "folder" as const },
+    { id: "leaf", path: "/vault/leaf.md", name: "leaf.md", type: "file" as const },
+  ]
+
+  it("renders folder contents tooltip counts including nested folders", () => {
+    const { container } = render(<SidebarTree items={tree} selectedId={null} onSelect={vi.fn()} />)
+    const rootRow = container
+      .querySelector('[data-tree-item-id="root-folder"]')
+      ?.closest(".amby-tree-row") as HTMLElement
+    const nestedRow = container
+      .querySelector('[data-tree-item-id="nested-folder"]')
+      ?.closest(".amby-tree-row") as HTMLElement
+    const emptyWrapper = container
+      .querySelector('[data-tree-item-id="empty-folder"]')
+      ?.closest("[data-drag-target]") as HTMLElement
+
+    // Root has 3 notes (n1, n2, n3) and 1 nested folder; Nested has 2 notes and 0 folders.
+    expect(rootRow.getAttribute("title")).toContain("3")
+    expect(rootRow.getAttribute("title")).toContain("1")
+    expect(nestedRow.getAttribute("title")).toContain("2")
+    expect(nestedRow.getAttribute("title")).toContain("0")
+    expect(emptyWrapper.getAttribute("title")).toContain("0")
+  })
+
+  it("updates single and multi-selection highlighting accurately", () => {
+    const { container, rerender } = render(
+      <SidebarTree items={tree} selectedId="n1" onSelect={vi.fn()} />,
+    )
+    const item = (id: string) =>
+      container.querySelector(`[data-tree-item-id="${id}"]`) as HTMLElement
+
+    expect(item("n1").getAttribute("aria-selected")).toBe("true")
+    expect(item("n1").getAttribute("data-tree-selected")).toBe("true")
+    expect(item("n2").getAttribute("aria-selected")).toBe("false")
+    expect(item("n2").getAttribute("data-tree-selected")).toBeNull()
+
+    // Additive multi-selection via meta-click keeps both highlighted.
+    fireEvent.click(item("n2"), { metaKey: true })
+    expect(item("n1").getAttribute("aria-selected")).toBe("true")
+    expect(item("n2").getAttribute("aria-selected")).toBe("true")
+
+    // External selectedId change resets to the newly selected single item.
+    rerender(<SidebarTree items={tree} selectedId="leaf" onSelect={vi.fn()} />)
+    expect(item("n1").getAttribute("aria-selected")).toBe("false")
+    expect(item("n2").getAttribute("aria-selected")).toBe("false")
+    expect(item("leaf").getAttribute("aria-selected")).toBe("true")
+  })
+
+  it("opens the context menu per row", async () => {
+    const onOpenInNewTab = vi.fn()
+    const { container } = render(
+      <SidebarTree
+        items={tree}
+        selectedId={null}
+        onSelect={vi.fn()}
+        onOpenInNewTab={onOpenInNewTab}
+      />,
+    )
+    const leaf = container.querySelector('[data-tree-item-id="leaf"]') as HTMLElement
+    fireEvent.contextMenu(leaf)
+    const openItem = await screen.findByText(i18n.t("tree.openInNewTab"))
+    fireEvent.click(openItem)
+    expect(onOpenInNewTab).toHaveBeenCalledWith("leaf")
   })
 })

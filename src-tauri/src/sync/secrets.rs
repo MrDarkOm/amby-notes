@@ -36,6 +36,12 @@ pub trait SecretStore: Send + Sync {
     fn get_checked(&self, name: &str) -> Result<Option<String>, SecretFault> {
         self.get(name).map_err(|_| SecretFault::Unavailable)
     }
+    /// Removes every entry and starts the store over, even when its key is permanently broken.
+    /// Only the explicit "reset secure storage" action calls this; a store that cannot do it
+    /// reports an error and keeps everything.
+    fn wipe(&self) -> Result<(), SecretError> {
+        Err(SecretError)
+    }
 }
 
 /// Why a stored secret could not be read.
@@ -124,6 +130,11 @@ impl SecretStore for MemorySecrets {
     fn delete(&self, name: &str) -> Result<(), SecretError> {
         let mut values = self.0.lock().map_err(|_| SecretError)?;
         values.remove(name);
+        Ok(())
+    }
+
+    fn wipe(&self) -> Result<(), SecretError> {
+        self.0.lock().map_err(|_| SecretError)?.clear();
         Ok(())
     }
 }
@@ -239,6 +250,12 @@ impl<S: SecretStore> SecretStore for CachedSecrets<S> {
         self.inner.delete(name)?;
         memory.insert(name.to_string(), None);
         Ok(())
+    }
+
+    fn wipe(&self) -> Result<(), SecretError> {
+        let mut memory = self.memory();
+        memory.clear();
+        self.inner.wipe()
     }
 }
 
@@ -453,6 +470,12 @@ impl<S: SecretStore> SecretStore for BundledSecrets<S> {
         }
         *memory = Some(bundle);
         Ok(())
+    }
+
+    fn wipe(&self) -> Result<(), SecretError> {
+        let mut memory = self.memory();
+        *memory = None;
+        self.inner.wipe()
     }
 }
 

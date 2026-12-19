@@ -355,6 +355,40 @@ describe("canvas round trip keeps what it does not understand (CRE-02)", () => {
       })
     })
 
+    it("does not revive a legacy style after clearing a mixed-format choice", () => {
+      const file = canvas()
+      Object.assign(file.edges[0], {
+        lineStyle: "dashed",
+        arrowStyle: "diamond",
+        pathStyle: "step",
+        styleAttributes: { extra: true },
+      })
+      Object.assign(file.nodes[0], {
+        textAlign: "right",
+        shape: "diamond",
+        styleAttributes: { extra: true },
+      })
+      const flow = toReactFlow(parseCanvas(JSON.stringify(file)))
+      Object.assign(flow.edges[0].data!, {
+        lineStyle: "solid",
+        arrowStyle: undefined,
+        pathStyle: undefined,
+      })
+      Object.assign(flow.nodes[0].data, { textAlign: undefined, shape: "rectangle" })
+      const out = fromReactFlow(flow.nodes, flow.edges)
+      const reopened = toReactFlow(parseCanvas(JSON.stringify(out)))
+      for (const key of ["lineStyle", "arrowStyle", "pathStyle"])
+        expect(reopened.edges[0].data).not.toHaveProperty(key)
+      for (const key of ["shape", "textAlign"])
+        expect(reopened.nodes[0].data).not.toHaveProperty(key)
+      expect(sa(out.edges[0])).toEqual({ extra: true })
+      expect(sa(out.nodes[0])).toEqual({ extra: true })
+      expect(flow.nodes[0].data.__canvasExtras).toMatchObject({
+        shape: "diamond",
+        textAlign: "right",
+      })
+    })
+
     it("writes a user style change only into styleAttributes", () => {
       const out = roundTrip((flow) => {
         const d = flow.edges[0].data as Record<string, unknown>

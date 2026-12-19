@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# Loaded by name from Rust (register_android_plugin); its @Command methods are found by reflection.
+-keep class local.amby.spike.DisplayInfoPlugin { *; }
+-keep class local.amby.spike.DisplayInfoArgs { *; }

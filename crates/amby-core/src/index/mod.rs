@@ -29,6 +29,12 @@ pub use tags::*;
 mod compatibility_fixtures_test;
 
 #[cfg(test)]
+mod delete_unseen_tests;
+
+#[cfg(test)]
+mod incremental_equivalence_tests;
+
+#[cfg(test)]
 mod history_follow_tests;
 
 #[cfg(test)]
@@ -39,6 +45,9 @@ mod refactor_scope_tests;
 
 #[cfg(test)]
 mod line_ending_tests;
+
+#[cfg(test)]
+mod link_resolution_tests;
 
 #[cfg(test)]
 mod malformed_tests;

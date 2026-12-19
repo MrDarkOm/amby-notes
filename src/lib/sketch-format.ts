@@ -439,24 +439,59 @@ export function serializeSketchWithTemplate(
       template.backgroundShownAsTransparent = false
     }
   }
-  const json = serializeSketch({ ...template.extras, ...data, appState })
+  const elements = data.elements
+  const json = serializeSketch({
+    ...template.extras,
+    ...data,
+    appState,
+    ...(template.obsidianEnvelope && elements ? { elements: elements.map(syncRawText) } : {}),
+  })
   if (template.obsidianEnvelope) {
     const { prefix, suffix, encoding, eol } = template.obsidianEnvelope
     const encoded = encodeObsidianPayload(json, encoding, eol)
-    const elements = data.elements ?? []
-    return `${syncTextElementsSection(prefix, elements, eol)}${encoded}${suffix}`
+    return `${syncTextElementsSection(prefix, elements ?? [], eol)}${encoded}${suffix}`
   }
   return json
 }
 
+/** Keeps a loaded `rawText` equal to the current original text, so Obsidian does not restore old text. */
+function syncRawText(el: Record<string, unknown>): Record<string, unknown> {
+  if (el.type !== "text" || typeof el.rawText !== "string") return el
+  const current = typeof el.originalText === "string" ? el.originalText : el.text
+  return typeof current === "string" && current !== el.rawText ? { ...el, rawText: current } : el
+}
+
 const TEXT_ELEMENTS_HEADING_RE = /^#{1,2}[ \t]+Text Elements[ \t]*\r?$/m
-const TEXT_ELEMENTS_END_RE = /^(?:#{1,2}[ \t]|%%)/m
+/** Lines that end the section when they start a new entry: the `%%` before the drawing or a known heading. */
+const TEXT_ELEMENTS_END_LINE_RE =
+  /^(?:%%|#{1,2}[ \t]+(?:Embedded Files|Element Links|Text Elements|Excalidraw Data|Drawing))[ \t]*$/
 const TEXT_ENTRY_END_RE = /^([\s\S]*?) \^([A-Za-z0-9_-]+)$/
 
 interface TextElementsEntry {
   id: string
   text: string
   raw: string
+}
+
+/**
+ * Finds where the entries end, scanning by entry so that a line inside an entry's text that looks
+ * like a heading or `%%` does not end the section. Null when no terminator follows complete entries.
+ */
+function findTextElementsEnd(source: string, start: number): number | null {
+  let offset = start
+  let buffer: string[] = []
+  for (const line of source.slice(start).match(/[^\n]*\n|[^\n]+$/g) ?? []) {
+    const clean = line.replace(/\r?\n$/, "")
+    if (buffer.length === 0) {
+      if (TEXT_ELEMENTS_END_LINE_RE.test(clean)) return offset
+      if (clean !== "") buffer.push(clean)
+    } else {
+      buffer.push(clean)
+    }
+    if (buffer.length > 0 && TEXT_ENTRY_END_RE.test(buffer.join("\n"))) buffer = []
+    offset += line.length
+  }
+  return null
 }
 
 /** Parses the lines of a `## Text Elements` body; null when it is not plain `text ^id` entries. */
@@ -500,9 +535,8 @@ function syncTextElementsSection(
   if (!heading) return prefix
   const bodyStart =
     heading.index + heading[0].length + (prefix[heading.index + heading[0].length] === "\n" ? 1 : 0)
-  const endMatch = TEXT_ELEMENTS_END_RE.exec(prefix.slice(bodyStart))
-  if (!endMatch) return prefix
-  const bodyEnd = bodyStart + endMatch.index
+  const bodyEnd = findTextElementsEnd(prefix, bodyStart)
+  if (bodyEnd === null) return prefix
   const body = prefix.slice(bodyStart, bodyEnd)
   const existing = parseTextElementsBody(body)
   if (!existing) return prefix
@@ -510,7 +544,8 @@ function syncTextElementsSection(
   const wanted: { id: string; text: string }[] = []
   for (const el of elements) {
     if (el.type !== "text" || el.isDeleted === true || typeof el.id !== "string") continue
-    const source = typeof el.rawText === "string" ? el.rawText : el.text
+    // originalText is the unwrapped text the person typed; `text` may have soft wraps as newlines.
+    const source = typeof el.originalText === "string" ? el.originalText : el.text
     if (typeof source !== "string" || source === "") continue
     wanted.push({ id: el.id, text: source.replace(/\r\n/g, "\n") })
   }

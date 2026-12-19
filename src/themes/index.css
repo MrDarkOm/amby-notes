@@ -49,6 +49,7 @@
 @import "./areas/history.css";
 @import "./components/overlays.css";
 @import "./areas/sync-account.css";
+@import "./areas/mobile.css";
 
 @source "../../index.html";
 @source "..";

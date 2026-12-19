@@ -562,10 +562,24 @@ export function createSerializerState(): SerializerState {
   return state
 }
 
+const SERIALIZE_CHUNK_FLUSH_BYTES = 4096
+
 export function serializeFragment(content: PMNode): string {
   const state = createSerializerState()
-  state.renderContent(content)
-  return state.out
+  const escapeState = state as unknown as EscapeState
+  const chunks: string[] = []
+  content.forEach((node, _offset, index) => {
+    state.render(node, content, index)
+    if (state.out.length > SERIALIZE_CHUNK_FLUSH_BYTES) {
+      chunks.push(state.out.slice(0, -2))
+      state.out = state.out.slice(-2)
+      escapeState.headingStartAt = undefined
+      escapeState.lineStartAt = undefined
+    }
+  })
+  if (chunks.length === 0) return state.out
+  chunks.push(state.out)
+  return chunks.join("")
 }
 
 // Render a single table cell's content to inline markdown, collapsed onto one

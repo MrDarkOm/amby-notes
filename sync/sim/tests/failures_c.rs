@@ -138,6 +138,36 @@ fn c2_a_commit_that_is_lost_with_its_record_is_recognised_in_the_feed(_b: Engine
     w.finish(false);
 }
 
+fn c2_a_process_crash_around_commit_retries_without_adding_a_version(_b: EngineBuilder) {
+    // Rebuild the engine after every possible interruption of an outgoing commit.
+    // Whether the server accepted the commit or not, retrying converges to one new version.
+    let mut reached_commit = false;
+    for crash_at in 1..100 {
+        let w = pair_with_a(Engine::boxed);
+        w.save(0, "Notes/a.md", "base");
+        w.pass(0);
+        w.save(0, "Notes/a.md", "version two");
+        w.dev(0).faults.crash_at(crash_at);
+        let _ = w.dev(0).sync();
+        let calls = w.dev(0).faults.calls();
+        reached_commit |= w.remote_calls(0, RemoteKind::Commit) > 0;
+
+        // sync() constructs the engine afresh on each invocation. Persistent state and the
+        // server survive, matching a process restart at this boundary.
+        w.pass(0);
+        assert_eq!(w.versions_at("Notes/a.md").len(), 2, "crash at {crash_at}");
+        assert_eq!(w.server_files()["Notes/a.md"], b"version two");
+        w.pass(1);
+        assert_eq!(w.read(1, "Notes/a.md").as_deref(), Some("version two"));
+        w.finish_light();
+        if calls < crash_at {
+            assert!(reached_commit, "the sweep must include the commit boundary");
+            return;
+        }
+    }
+    panic!("the crash sweep never reached an uninterrupted pass");
+}
+
 fn c3_a_crash_at_any_moment_leaves_the_old_or_the_new_file(_b: EngineBuilder) {
     // С3, Д4, Д17: the process dies at every possible call while a large file is replaced: the
     // file is whole, old or new, a temporary file may remain, and the next pass finishes the job.
@@ -159,7 +189,18 @@ fn c3_a_crash_at_any_moment_leaves_the_old_or_the_new_file(_b: EngineBuilder) {
             "a crash at call {crash_at} left a broken file ({} bytes)",
             now.len()
         );
+        let already_applied = now == new;
+        w.dev(1).fs.clear_events();
         w.pass(1);
+        if already_applied {
+            assert!(
+                !w.dev(1).fs.events().iter().any(
+                    |event| matches!(event, FsEvent::Publish { path, .. } if path == "Notes/a.md")
+                ),
+                "restart reapplied an already-published file at call {crash_at}: {:?}",
+                w.dev(1).fs.events()
+            );
+        }
         assert!(
             w.dev(1).fs.tmp_files().is_empty(),
             "temporary files are cleaned (call {crash_at})"
@@ -458,6 +499,7 @@ both!(
 
 real_only!(
     c1_an_interrupted_upload_continues_with_the_same_body,
+    c2_a_process_crash_around_commit_retries_without_adding_a_version,
     c1_a_file_edited_after_the_break_gets_a_new_body,
     c13_a_record_of_a_newer_format_is_read_only,
 );

@@ -528,7 +528,7 @@ fn unsupported_exclusive_rename_keeps_the_inode_of_a_moved_file() {
 
 #[cfg(unix)]
 #[test]
-fn staged_publish_on_old_android_uses_the_reservation_copy_and_never_replaces() {
+fn staged_publish_on_old_android_uses_check_then_rename_and_never_replaces() {
     let dir = rename_test_dir("api29-staged");
     let (source, target) = (dir.join("prepared"), dir.join("target"));
     fs::write(&source, "new").unwrap();
@@ -548,5 +548,115 @@ fn staged_publish_on_old_android_uses_the_reservation_copy_and_never_replaces() 
         2,
         "no staging leftovers"
     );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn streamed_import_never_publishes_partial_or_replaces_existing_bytes() {
+    let dir = std::env::temp_dir().join(format!(
+        "amby-stream-test-{}-{}",
+        std::process::id(),
+        TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("image.jpg");
+    let bytes = b"original";
+    let mut observed = false;
+    atomic_copy_reader_new(&bytes[..], &path, 8, |tmp| {
+        assert_eq!(fs::read(tmp).unwrap(), bytes);
+        assert!(!path.exists());
+        observed = true;
+    })
+    .unwrap();
+    assert!(observed);
+    assert!(matches!(
+        atomic_copy_reader_new(&b"new"[..], &path, 8, |_| {}),
+        Err(AtomicCreateError::AlreadyExists)
+    ));
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    let other = dir.join("other.jpg");
+    assert!(atomic_copy_reader_new(&bytes[..], &other, 7, |_| panic!("over limit")).is_err());
+    struct Broken;
+    impl Read for Broken {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("provider disconnected"))
+        }
+    }
+    assert!(
+        atomic_copy_reader_new((&bytes[..]).chain(Broken), &other, 99, |_| panic!(
+            "truncated"
+        ))
+        .is_err()
+    );
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn old_android_new_file_publish_only_renames_a_complete_staging_file() {
+    let dir = rename_test_dir("api26-whole");
+    let (source, target) = (dir.join("prepared"), dir.join("target"));
+    fs::write(&source, "complete content").unwrap();
+    let observed = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = observed.clone();
+    let watched_dir = dir.clone();
+    BEFORE_FALLBACK_PUBLISH.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move |staging: &Path| {
+            let target_exists = watched_dir.join("target").exists();
+            let staged = fs::read(staging).ok();
+            seen.borrow_mut().push((target_exists, staged));
+            Ok(())
+        }));
+    });
+    FORCE_API_LEVEL.with(|level| level.set(Some(26)));
+    let result = publish_via_staged_rename(&source, &target);
+    FORCE_API_LEVEL.with(|level| level.set(None));
+    BEFORE_FALLBACK_PUBLISH.with(|hook| *hook.borrow_mut() = None);
+    result.unwrap();
+    assert_eq!(
+        observed.borrow().as_slice(),
+        &[(false, Some(b"complete content".to_vec()))],
+        "the final name must not exist while the content is still being staged"
+    );
+    assert_eq!(fs::read_to_string(&target).unwrap(), "complete content");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn old_android_failure_before_publish_leaves_no_target_and_no_temp() {
+    let dir = rename_test_dir("api26-fail");
+    let (source, target) = (dir.join("prepared"), dir.join("target"));
+    fs::write(&source, "content").unwrap();
+    BEFORE_FALLBACK_PUBLISH.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(|_: &Path| Err("injected".to_string())));
+    });
+    FORCE_API_LEVEL.with(|level| level.set(Some(26)));
+    let result = publish_via_staged_rename(&source, &target);
+    FORCE_API_LEVEL.with(|level| level.set(None));
+    BEFORE_FALLBACK_PUBLISH.with(|hook| *hook.borrow_mut() = None);
+    assert!(matches!(result, Err(AtomicCreateError::Other(_))));
+    assert!(!target.exists());
+    assert_eq!(fs::read_to_string(&source).unwrap(), "content");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn old_android_publish_refuses_a_competing_target_and_cleans_staging() {
+    let dir = rename_test_dir("api26-race");
+    let (source, target) = (dir.join("prepared"), dir.join("target"));
+    fs::write(&source, "new").unwrap();
+    CREATE_TARGET_BEFORE_STAGED_RENAME.with(|pending| pending.replace(Some(b"late".to_vec())));
+    FORCE_API_LEVEL.with(|level| level.set(Some(26)));
+    let result = publish_via_staged_rename(&source, &target);
+    FORCE_API_LEVEL.with(|level| level.set(None));
+    CREATE_TARGET_BEFORE_STAGED_RENAME.with(|pending| pending.replace(None));
+    assert_eq!(result, Err(AtomicCreateError::AlreadyExists));
+    assert_eq!(fs::read_to_string(&target).unwrap(), "late");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
     fs::remove_dir_all(dir).unwrap();
 }

@@ -10,9 +10,138 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import type { LinkGraphEdge, PanelRenderProps } from "../panel-registry"
+import type { LinkGraphEdge, LinkGraphNode, PanelRenderProps } from "../panel-registry"
 import { useLinkGraph } from "../use-link-graph-store"
 import { PanelHeader, PanelSearch } from "./panel-header"
+
+const EMPTY_NODES: LinkGraphNode[] = []
+const EMPTY_EDGES: LinkGraphEdge[] = []
+
+function filterEdges(
+  list: LinkGraphEdge[],
+  needle: string,
+  nodeById: ReadonlyMap<string, LinkGraphNode>,
+): LinkGraphEdge[] {
+  if (!needle) return list
+  return list.filter((edge) => {
+    const from = nodeById.get(edge.source)?.label ?? edge.source
+    const to = nodeById.get(edge.target)?.label ?? edge.label
+    return `${from} ${to} ${edge.label}`.toLocaleLowerCase().includes(needle)
+  })
+}
+
+interface LinkRowProps {
+  edge: LinkGraphEdge
+  direction: "out" | "in" | "all"
+  nodeById: ReadonlyMap<string, LinkGraphNode>
+  onSelectLink?: (id: string) => void
+  onOpenInNewTab?: (id: string) => void
+  unresolvedLabel: string
+  backlinkLabel: string
+  wikiLinkLabel: string
+}
+
+const LinkRow = React.memo(function LinkRow({
+  edge,
+  direction,
+  nodeById,
+  onSelectLink,
+  onOpenInNewTab,
+  unresolvedLabel,
+  backlinkLabel,
+  wikiLinkLabel,
+}: LinkRowProps) {
+  const source = nodeById.get(edge.source)
+  const target = nodeById.get(edge.target)
+  const clickableId = direction === "in" ? edge.source : edge.target
+  const clickableNode = nodeById.get(clickableId)
+  return (
+    <button
+      disabled={!clickableNode || clickableNode.unresolved}
+      onClick={() => clickableNode && !clickableNode.unresolved && onSelectLink?.(clickableNode.id)}
+      onMouseDown={(event) => {
+        if (event.button === 1 && clickableNode && !clickableNode.unresolved && onOpenInNewTab) {
+          event.preventDefault()
+        }
+      }}
+      onAuxClick={(event) => {
+        if (event.button !== 1 || !clickableNode || clickableNode.unresolved || !onOpenInNewTab) {
+          return
+        }
+        event.preventDefault()
+        event.stopPropagation()
+        onOpenInNewTab(clickableNode.id)
+      }}
+      className={
+        /* The link card is the hit area for both the title and context, with middle-click support. */ "flex w-full items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-surface-hover disabled:cursor-default disabled:hover:bg-transparent"
+      }
+    >
+      <LinkIcon
+        className={cn(
+          "mt-0.5 size-3.5 shrink-0",
+          edge.unresolved ? "text-fg-muted" : "text-accent",
+        )}
+      />
+      <div className="min-w-0 flex-1">
+        <p
+          className={cn(
+            "text-xs leading-4 wrap-anywhere",
+            edge.unresolved ? "text-fg-muted" : "text-fg",
+          )}
+        >
+          {direction === "all"
+            ? `${source?.label ?? edge.source} → ${target?.label ?? edge.label}`
+            : (clickableNode?.label ?? edge.label)}
+        </p>
+        <p className="text-3xs leading-4 text-fg-muted wrap-anywhere">
+          {edge.unresolved ? unresolvedLabel : direction === "in" ? backlinkLabel : wikiLinkLabel}
+        </p>
+      </div>
+    </button>
+  )
+})
+
+interface SectionProps {
+  list: LinkGraphEdge[]
+  direction: "out" | "in" | "all"
+  nodeById: ReadonlyMap<string, LinkGraphNode>
+  onSelectLink?: (id: string) => void
+  onOpenInNewTab?: (id: string) => void
+  emptyLabel: string
+  unresolvedLabel: string
+  backlinkLabel: string
+  wikiLinkLabel: string
+}
+
+const Section = React.memo(function Section({
+  list,
+  direction,
+  nodeById,
+  onSelectLink,
+  onOpenInNewTab,
+  emptyLabel,
+  unresolvedLabel,
+  backlinkLabel,
+  wikiLinkLabel,
+}: SectionProps) {
+  return list.length ? (
+    list.map((edge, i) => (
+      <LinkRow
+        key={`${edge.source}-${edge.target}-${direction}-${i}`}
+        edge={edge}
+        direction={direction}
+        nodeById={nodeById}
+        onSelectLink={onSelectLink}
+        onOpenInNewTab={onOpenInNewTab}
+        unresolvedLabel={unresolvedLabel}
+        backlinkLabel={backlinkLabel}
+        wikiLinkLabel={wikiLinkLabel}
+      />
+    ))
+  ) : (
+    <p className="px-2 py-1 text-2xs text-fg-muted">{emptyLabel}</p>
+  )
+})
 
 export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: PanelRenderProps) {
   const linkGraph = useLinkGraph()
@@ -20,104 +149,40 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
   const [query, setQuery] = React.useState("")
   const [allOpen, setAllOpen] = React.useState(false)
   const [allQuery, setAllQuery] = React.useState("")
-  const nodes = linkGraph?.nodes ?? []
-  const edges = linkGraph?.edges ?? []
-  const nodeById = new Map(nodes.map((node) => [node.id, node]))
-  const q = query.trim().toLocaleLowerCase()
   const [activeTab, setActiveTab] = React.useState("outgoing")
-  const outgoing = currentDocId ? edges.filter((e) => e.source === currentDocId) : []
-  const backlinks = currentDocId ? edges.filter((e) => e.target === currentDocId) : []
-  const matchesQuery = (edge: LinkGraphEdge) => {
-    if (!q) return true
-    const from = nodeById.get(edge.source)?.label ?? edge.source
-    const to = nodeById.get(edge.target)?.label ?? edge.label
-    return `${from} ${to} ${edge.label}`.toLocaleLowerCase().includes(q)
-  }
-  const visibleOutgoing = outgoing.filter(matchesQuery)
-  const visibleBacklinks = backlinks.filter(matchesQuery)
+
+  const nodes = linkGraph?.nodes ?? EMPTY_NODES
+  const edges = linkGraph?.edges ?? EMPTY_EDGES
+  const nodeById = React.useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes])
+  const outgoing = React.useMemo(
+    () => (currentDocId ? edges.filter((e) => e.source === currentDocId) : EMPTY_EDGES),
+    [edges, currentDocId],
+  )
+  const backlinks = React.useMemo(
+    () => (currentDocId ? edges.filter((e) => e.target === currentDocId) : EMPTY_EDGES),
+    [edges, currentDocId],
+  )
+
+  const q = query.trim().toLocaleLowerCase()
+  const visibleOutgoing = React.useMemo(
+    () => filterEdges(outgoing, q, nodeById),
+    [outgoing, q, nodeById],
+  )
+  const visibleBacklinks = React.useMemo(
+    () => filterEdges(backlinks, q, nodeById),
+    [backlinks, q, nodeById],
+  )
+
   const allSearch = allQuery.trim().toLocaleLowerCase()
-  const allLinks = edges.filter((edge) => {
-    const from = nodeById.get(edge.source)?.label ?? edge.source
-    const to = nodeById.get(edge.target)?.label ?? edge.label
-    return `${from} ${to} ${edge.label}`.toLocaleLowerCase().includes(allSearch)
-  })
+  const allLinks = React.useMemo(
+    () => (allOpen ? filterEdges(edges, allSearch, nodeById) : EMPTY_EDGES),
+    [allOpen, edges, allSearch, nodeById],
+  )
 
-  function LinkRow({ edge, direction }: { edge: LinkGraphEdge; direction: "out" | "in" | "all" }) {
-    const source = nodeById.get(edge.source)
-    const target = nodeById.get(edge.target)
-    const clickableId = direction === "in" ? edge.source : edge.target
-    const clickableNode = nodeById.get(clickableId)
-    return (
-      <button
-        disabled={!clickableNode || clickableNode.unresolved}
-        onClick={() =>
-          clickableNode && !clickableNode.unresolved && onSelectLink?.(clickableNode.id)
-        }
-        onMouseDown={(event) => {
-          if (event.button === 1 && clickableNode && !clickableNode.unresolved && onOpenInNewTab) {
-            event.preventDefault()
-          }
-        }}
-        onAuxClick={(event) => {
-          if (event.button !== 1 || !clickableNode || clickableNode.unresolved || !onOpenInNewTab) {
-            return
-          }
-          event.preventDefault()
-          event.stopPropagation()
-          onOpenInNewTab(clickableNode.id)
-        }}
-        className={
-          /* The link card is the hit area for both the title and context, with middle-click support. */ "flex w-full items-start gap-2 rounded px-2 py-1.5 text-left hover:bg-surface-hover disabled:cursor-default disabled:hover:bg-transparent"
-        }
-      >
-        <LinkIcon
-          className={cn(
-            "mt-0.5 size-3.5 shrink-0",
-            edge.unresolved ? "text-fg-muted" : "text-accent",
-          )}
-        />
-        <div className="min-w-0 flex-1">
-          <p
-            className={cn(
-              "text-xs leading-4 wrap-anywhere",
-              edge.unresolved ? "text-fg-muted" : "text-fg",
-            )}
-          >
-            {direction === "all"
-              ? `${source?.label ?? edge.source} → ${target?.label ?? edge.label}`
-              : (clickableNode?.label ?? edge.label)}
-          </p>
-          <p className="text-3xs leading-4 text-fg-muted wrap-anywhere">
-            {edge.unresolved
-              ? t("linksPanel.unresolved")
-              : direction === "in"
-                ? t("linksPanel.backlink")
-                : t("linksPanel.wikiLink")}
-          </p>
-        </div>
-      </button>
-    )
-  }
-
-  function Section({
-    list,
-    direction,
-  }: {
-    list: LinkGraphEdge[]
-    direction: "out" | "in" | "all"
-  }) {
-    return list.length ? (
-      list.map((edge, i) => (
-        <LinkRow
-          key={`${edge.source}-${edge.target}-${direction}-${i}`}
-          edge={edge}
-          direction={direction}
-        />
-      ))
-    ) : (
-      <p className="px-2 py-1 text-2xs text-fg-muted">{t("graph.noLinks")}</p>
-    )
-  }
+  const emptyLabel = t("graph.noLinks")
+  const unresolvedLabel = t("linksPanel.unresolved")
+  const backlinkLabel = t("linksPanel.backlink")
+  const wikiLinkLabel = t("linksPanel.wikiLink")
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -159,14 +224,34 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
         <TabsContent value="outgoing" className="min-h-0">
           <ScrollArea className="h-full">
             <div className="space-y-1 px-4 pb-4">
-              <Section list={visibleOutgoing} direction="out" />
+              <Section
+                list={visibleOutgoing}
+                direction="out"
+                nodeById={nodeById}
+                onSelectLink={onSelectLink}
+                onOpenInNewTab={onOpenInNewTab}
+                emptyLabel={emptyLabel}
+                unresolvedLabel={unresolvedLabel}
+                backlinkLabel={backlinkLabel}
+                wikiLinkLabel={wikiLinkLabel}
+              />
             </div>
           </ScrollArea>
         </TabsContent>
         <TabsContent value="incoming" className="min-h-0">
           <ScrollArea className="h-full">
             <div className="space-y-1 px-4 pb-4">
-              <Section list={visibleBacklinks} direction="in" />
+              <Section
+                list={visibleBacklinks}
+                direction="in"
+                nodeById={nodeById}
+                onSelectLink={onSelectLink}
+                onOpenInNewTab={onOpenInNewTab}
+                emptyLabel={emptyLabel}
+                unresolvedLabel={unresolvedLabel}
+                backlinkLabel={backlinkLabel}
+                wikiLinkLabel={wikiLinkLabel}
+              />
             </div>
           </ScrollArea>
         </TabsContent>

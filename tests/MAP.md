@@ -107,3 +107,10 @@ builds, alternating order with a new disposable UI profile per launch. The
 [probe](native/startup-probe.mjs) runs only in the instrumented build. Keep the system awake,
 close unrelated heavy jobs, and serialize with other native builds. Measurements and raw samples
 stay under `target/startup-*`. Do not distribute those binaries.
+
+`npm run scale:benchmark -- --sizes 1000,10000` ([driver](../scripts/run-scale-benchmark.mjs),
+[phases](../crates/amby-core/src/scale_bench_tests.rs), [fixture](../crates/amby-core/src/scale_bench_fixture.rs))
+generates deterministic vaults under `target/scale/<size>/` and times open, point updates, folder
+renames, search, tree and database queries, one process per phase with peak RSS and CPU. Frontend
+counterparts run with `AMBY_SCALE_BENCH=1`: [tree, links and search](../src/components/workspace/scale-render.bench.test.tsx)
+and [large notes](../src/components/workspace/editor/large-note.bench.test.ts).

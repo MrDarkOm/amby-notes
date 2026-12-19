@@ -1,5 +1,7 @@
 "use client"
 
+import { mobileVaultList } from "../mobile/mobile-vault-list"
+import { isMobileShell } from "@/lib/platform"
 import { Badge } from "@/components/ui/primitives"
 import { IconButton } from "@/components/ui/icon-button"
 import { Button } from "@/components/ui/button"
@@ -65,6 +67,8 @@ export function VaultManager({
   onRevealVault,
 }: VaultManagerProps) {
   const { t } = useTranslation()
+  const mobile = isMobileShell()
+  const visibleVaults = mobile ? mobileVaultList(vaults, currentPath) : vaults
   const language = useSettingsStore((s) => s.prefs.language)
   const setPrefs = useSettingsStore((s) => s.setPrefs)
   const [renamingId, setRenamingId] = React.useState<string | null>(null)
@@ -94,18 +98,18 @@ export function VaultManager({
   }
 
   return (
-    <div className="flex w-full flex-col gap-4">
+    <div data-vault-manager="" className="flex min-w-0 w-full flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <p className="text-2xs font-medium uppercase tracking-wider text-fg">
           {t("startScreen.recent")}
         </p>
-        {vaults.length === 0 ? (
+        {visibleVaults.length === 0 ? (
           <p className="rounded-lg border border-dashed border-line px-3 py-3 text-xs/[inherit] text-fg">
             {t("startScreen.noRecent")}
           </p>
         ) : (
           <ul className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
-            {vaults.map((vault) => {
+            {visibleVaults.map((vault) => {
               const isCurrent = vault.path === currentPath
               return (
                 <li
@@ -147,7 +151,9 @@ export function VaultManager({
                           </Badge>
                         )}
                       </span>
-                      <span className="block truncate text-3xs text-fg">{vault.path}</span>
+                      {!mobile && (
+                        <span className="block truncate text-3xs text-fg">{vault.path}</span>
+                      )}
                     </button>
                   )}
                   <DropdownMenu modal={false}>
@@ -176,17 +182,21 @@ export function VaultManager({
                         <PenLine className="size-3.5 text-fg-muted" />
                         {t("vaultPicker.rename")}
                       </DropdownMenuItem>
-                      <DropdownMenuItem className={MENU_ITEM} onSelect={() => onMove(vault.id)}>
-                        <FolderTree className="size-3.5 text-fg-muted" />
-                        {t("vaultPicker.move")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className={MENU_ITEM}
-                        onSelect={() => void revealVault(vault.id)}
-                      >
-                        <FolderOpen className="size-3.5 text-fg-muted" />
-                        {t("vaultPicker.showInExplorer", { place: fileManagerPlace() })}
-                      </DropdownMenuItem>
+                      {!mobile && (
+                        <>
+                          <DropdownMenuItem className={MENU_ITEM} onSelect={() => onMove(vault.id)}>
+                            <FolderTree className="size-3.5 text-fg-muted" />
+                            {t("vaultPicker.move")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className={MENU_ITEM}
+                            onSelect={() => void revealVault(vault.id)}
+                          >
+                            <FolderOpen className="size-3.5 text-fg-muted" />
+                            {t("vaultPicker.showInExplorer", { place: fileManagerPlace() })}
+                          </DropdownMenuItem>
+                        </>
+                      )}
                       {!vault.detached && (
                         <>
                           <DropdownMenuSeparator className="bg-surface-hover" />
@@ -211,16 +221,18 @@ export function VaultManager({
         )}
       </div>
 
-      <Button
-        variant="outline"
-        size={null}
-        type="button"
-        onClick={onOpenVault}
-        className="h-auto min-w-0 shrink rounded-lg border-line bg-surface-raised px-4 py-2 text-left font-normal whitespace-normal text-fg shadow-none focus-visible:ring-focus dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover"
-      >
-        <FolderOpen className="size-4" />
-        {t("vaultPicker.choose")}
-      </Button>
+      {(!mobile || !currentPath) && (
+        <Button
+          variant="outline"
+          size={null}
+          type="button"
+          onClick={onOpenVault}
+          className="h-auto min-w-0 shrink rounded-lg border-line bg-surface-raised px-4 py-2 text-left font-normal whitespace-normal text-fg shadow-none focus-visible:ring-focus dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover"
+        >
+          <FolderOpen className="size-4" />
+          {t("vaultPicker.choose")}
+        </Button>
+      )}
 
       <div className="flex flex-col gap-1.5">
         <span className="text-xs/[inherit] font-medium text-fg">

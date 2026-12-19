@@ -306,6 +306,14 @@ pub fn apply_prepared_note_index(
     tx: &rusqlite::Transaction<'_>,
     prepared: &PreparedNoteIndex,
 ) -> Result<(), String> {
+    apply_prepared_note_index_inner(tx, prepared, true)
+}
+
+fn apply_prepared_note_index_inner(
+    tx: &rusqlite::Transaction<'_>,
+    prepared: &PreparedNoteIndex,
+    resolve_links: bool,
+) -> Result<(), String> {
     let note_id = &prepared.note_id;
 
     tx.execute(
@@ -365,7 +373,9 @@ pub fn apply_prepared_note_index(
     check_index_failure(3)?;
 
     check_index_failure(4)?;
-    resolve_links_for_note(tx, note_id)?;
+    if resolve_links {
+        resolve_links_for_note(tx, note_id)?;
+    }
 
     Ok(())
 }
@@ -810,9 +820,15 @@ pub fn apply_prepared_index_updates(
 ) -> Result<(), String> {
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
     for prepared in prepared_notes {
-        apply_prepared_note_index(&tx, prepared)?;
+        apply_prepared_note_index_inner(&tx, prepared, false)?;
     }
     apply_deleted_ids(&tx, deleted_ids)?;
+    if !prepared_notes.is_empty() {
+        let lookup = super::links::build_note_lookup(&tx)?;
+        for prepared in prepared_notes {
+            super::links::resolve_links_for_note_with(&tx, &prepared.note_id, &lookup)?;
+        }
+    }
     tx.commit().map_err(|e| e.to_string())
 }
 

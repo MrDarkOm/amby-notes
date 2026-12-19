@@ -405,3 +405,20 @@ fn a_mid_copy_failure_preserves_the_source_and_a_retry_can_finish() {
         b"original"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn first_receipt_uses_the_same_key_directory_through_an_app_data_alias() {
+    let temp = TestDir::new();
+    let profile = temp.path().join("profile");
+    fs::create_dir(&profile).unwrap();
+    let alias = temp.path().join("user-zero");
+    std::os::unix::fs::symlink(&profile, &alias).unwrap();
+    let home = alias.join("backups");
+    let vault = vault_at(temp.path(), "notes");
+    let before = backup::key_dir_in(&home, &vault).unwrap();
+    assert!(!home.exists(), "a lookup must not create backup folders");
+    fs::create_dir(&home).unwrap();
+    assert_eq!(before, backup::key_dir_in(&home, &vault).unwrap());
+    assert!(before.starts_with(profile.canonicalize().unwrap()));
+}
