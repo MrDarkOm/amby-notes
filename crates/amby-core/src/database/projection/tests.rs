@@ -671,6 +671,8 @@ fn measure_rebuild_phases(root: &Path) -> Value {
     tx.commit().unwrap();
     let commit_ms = ms(start);
 
+    let compute_phases_ms = measure_compute_phases(&phase_conn, &discovery, &inputs, state, &kept);
+
     let _ = phase_conn.execute_batch(&format!("PRAGMA cache_size = {previous_cache}"));
     drop(phase_conn);
     let _ = fs::remove_dir_all(phase_dir);
@@ -692,8 +694,155 @@ fn measure_rebuild_phases(root: &Path) -> Value {
         "loadInputs": load_inputs_ms,
         "sourceStamp": source_stamp_ms,
         "replaceProjection": replace_projection_ms,
+        "computePhasesMs": compute_phases_ms,
         "commit": commit_ms,
         "sum": sum,
+    })
+}
+
+fn measure_compute_phases(
+    conn: &Connection,
+    discovery: &DiscoveryResult,
+    inputs: &[DatabaseInput],
+    state: &str,
+    kept: &HashSet<String>,
+) -> Value {
+    let ms = |start: std::time::Instant| start.elapsed().as_secs_f64() * 1000.0;
+    let tx = conn.unchecked_transaction().unwrap();
+    let inserts_start = std::time::Instant::now();
+    drop_db_values_secondary_indexes(&tx).unwrap();
+    for table in [
+        "db_value_files",
+        "db_value_options",
+        "db_relation_edges",
+        "db_values_fts",
+        "db_values",
+        "db_record_revisions",
+        "db_yaml_conflicts",
+        "db_members",
+        "db_options",
+        "db_properties",
+        "db_views",
+        "db_templates",
+        "db_databases",
+        "db_diagnostics",
+    ] {
+        tx.execute(&format!("DELETE FROM {table}"), []).unwrap();
+    }
+    let note_by_path = discovery
+        .notes
+        .iter()
+        .map(|note| (note.relative_path.as_str(), note))
+        .collect::<HashMap<_, _>>();
+    let note_by_id = discovery
+        .notes
+        .iter()
+        .filter_map(|note| note.note_id.as_deref().map(|id| (id, note)))
+        .collect::<HashMap<_, _>>();
+    let mut known_note_ids = HashSet::new();
+    let mut owner_by_note_id = HashMap::new();
+    for note in &discovery.notes {
+        if let (Some(note_id), Some(database_id)) =
+            (note.note_id.as_deref(), note.owner_database_id.as_deref())
+        {
+            owner_by_note_id.insert(note_id.to_owned(), database_id.to_owned());
+        }
+    }
+    for input in inputs {
+        insert_database(&tx, input, state, &note_by_path).unwrap();
+        insert_properties(&tx, input).unwrap();
+        insert_views_and_templates(&tx, input, state).unwrap();
+        for note in discovery.notes.iter().filter(|note| {
+            note.owner_database_id.as_deref() == Some(input.manifest.value.database_id.as_str())
+        }) {
+            if let Some(note_id) = note.note_id.as_deref() {
+                if note_exists(&tx, note_id).unwrap() && known_note_ids.insert(note_id.to_owned()) {
+                    insert_member(&tx, input, note).unwrap();
+                }
+            }
+        }
+        for record in &input.records {
+            let Some(note) = note_by_id.get(record.value.note_id.as_str()) else {
+                continue;
+            };
+            if note.owner_database_id.as_deref() != Some(input.manifest.value.database_id.as_str())
+                || !note_exists(&tx, &record.value.note_id).unwrap()
+            {
+                continue;
+            }
+            tx.execute(
+                "INSERT INTO db_record_revisions (database_id, note_id, revision) VALUES (?1, ?2, ?3)",
+                params![
+                    input.manifest.value.database_id,
+                    record.value.note_id,
+                    record.revision,
+                ],
+            )
+            .unwrap();
+            insert_record_values(&tx, input, record, &owner_by_note_id, &note_by_id).unwrap();
+            insert_yaml_conflicts(&tx, input, record, note).unwrap();
+        }
+    }
+    let inserts_ms = ms(inserts_start);
+
+    let indexes_start = std::time::Instant::now();
+    create_db_values_secondary_indexes(&tx).unwrap();
+    let indexes_ms = ms(indexes_start);
+
+    replace_diagnostics(&tx, &discovery.diagnostics).unwrap();
+
+    let formulas_start = std::time::Instant::now();
+    for input in inputs {
+        let member_note_ids = discovery
+            .notes
+            .iter()
+            .filter(|note| {
+                note.owner_database_id.as_deref() == Some(input.manifest.value.database_id.as_str())
+            })
+            .filter_map(|note| note.note_id.clone())
+            .collect::<Vec<_>>();
+        crate::database::formula::compute_formulas_for_notes(
+            &tx,
+            &input.manifest.value.database_id,
+            &member_note_ids,
+            &input.manifest.value,
+        )
+        .unwrap();
+    }
+    let formulas_ms = ms(formulas_start);
+
+    let rollups_start = std::time::Instant::now();
+    for input in inputs {
+        let member_note_ids = discovery
+            .notes
+            .iter()
+            .filter(|note| {
+                note.owner_database_id.as_deref() == Some(input.manifest.value.database_id.as_str())
+            })
+            .filter_map(|note| note.note_id.clone())
+            .collect::<Vec<_>>();
+        crate::database::formula::compute_rollups_for_notes(
+            &tx,
+            &input.manifest.value.database_id,
+            &member_note_ids,
+            &input.manifest.value,
+        )
+        .unwrap();
+    }
+    let rollups_ms = ms(rollups_start);
+
+    let yaml_diag_start = std::time::Instant::now();
+    append_yaml_conflict_diagnostics(&tx, kept).unwrap();
+    let yaml_diag_ms = ms(yaml_diag_start);
+
+    tx.rollback().unwrap();
+
+    json!({
+        "inserts": inserts_ms,
+        "createIndexes": indexes_ms,
+        "formulas": formulas_ms,
+        "rollups": rollups_ms,
+        "appendYamlDiagnostics": yaml_diag_ms,
     })
 }
 

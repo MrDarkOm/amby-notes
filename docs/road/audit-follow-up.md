@@ -44,8 +44,10 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    A `sample` profile put 72% of `replaceProjection` in value inserts that maintain seven secondary indexes.
    Full rebuilds now drop those indexes inside the transaction and recreate them before formulas run:
    clean-run median `rebuildMs` 8.1 → 6.6 s (−18%), `projectionChecksum` unchanged. Cached revision
-   inserts gained under 5% and were reverted. Next: batch formula and rollup passes (about 27% of
-   `replaceProjection`), then reuse discovery's parsed frontmatter if diagnostics stay identical.
+   inserts gained under 5% and were reverted. `computePhasesMs` now splits the rest: value inserts and
+   index creation take about 2.1 s each, formulas 0.6 s and rollups 0.45 s. Skipping the per-note DELETEs of
+   computed rows in full rebuilds gained 3.7% and was not kept. Per-note savepoints and upserts dominate the
+   compute passes. Next: reuse discovery's parsed frontmatter if diagnostics stay identical.
    The debug profile is 3–4× slower, so measure with `--profile scale`.
 4. **Started — typed database errors (14).** Property delete, reorder and rename return a `Refusal` with
    its reason (`failure.rs`). Desktop, CLI and MCP read that reason; wire formats and sentences are unchanged.
