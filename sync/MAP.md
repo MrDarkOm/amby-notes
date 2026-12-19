@@ -128,6 +128,7 @@ rules, sync; the rest is private to the engine):
 | [sync.rs](core/src/engine/sync.rs)                                     | the `SyncEngine` trait, the real `Engine` and the steps of a pass (Д10): protections, cursor, report     |
 | [scan.rs](core/src/engine/scan.rs)                                     | the local overview: listing, fast check, hashes, links and odd names (Д12, Д61, Д64)                     |
 | [classify.rs](core/src/engine/classify.rs)                             | untouched, edited, moved, gone: renames by unique hash, by whole folder, by hint (Д13, Д70)              |
+| [folder_move_siblings.rs](sim/tests/folder_move_siblings.rs)           | External folder moves, sibling ordering, identity and concurrent edits (Д13, Р7)                         |
 | [feed.rs](core/src/engine/feed.rs)                                     | reading the change feed, opening headers, forged, contradicting and newer-format records (Д14, Д65, Д66) |
 | [decide.rs](core/src/engine/decide.rs)                                 | the table Р7 as one function of base, local and server (Д16, Д21–Д47); no I/O                            |
 | [plan.rs](core/src/engine/plan.rs)                                     | the server version of an item and the actions the decisions produce                                      |
