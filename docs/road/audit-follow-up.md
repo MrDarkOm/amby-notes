@@ -17,11 +17,13 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
 
 ### Execution order
 
-1. **Now — measure regressions (6).** Compare matching phases and sizes on the same host and profile with
+1. **Done — measure regressions (6).** Compare matching phases and sizes on the same host and profile with
    `node scripts/compare-scale-benchmark.mjs baseline.json candidate.json`. Re-run wall time or peak RSS increases
    over 10% under quiet conditions. Compare medians before making a decision. A single slow run is advisory.
-   In two existing scale reports for 50k notes the cold process took 13.22 → 15.59 s and peak RSS fell
-   from 324 → 141 MB. Repeat the timing before attributing the difference to streaming.
+   **Resolved 19 December:** three quiet 50k runs on `084ab384` took 15.58, 11.24 and 11.40 s for the
+   cold open. The median of 11.40 s is 13.8% faster than the 13.22 s baseline, and peak RSS fell from 324 to 132 MB.
+   Warm open fell from 3.07 to 1.77 s. The earlier 15.59 s was a first run with a cold OS file cache,
+   which the first new run repeated. Discard the first run after generating a fixture.
 2. **Done — narrow database pages (12, audit 7.3).** Queries accept optional `propertyIds`; omitted still
    returns full rows. Embedded tables with hidden columns request visible values only, existence checks
    request none, and CSV/SQL exports replay the query without a projection. On the 10k-row, 60-property
