@@ -4,6 +4,7 @@
 //! and querying, so every operation below validates and publishes the source
 //! files before a projection refresh is requested by the command layer.
 
+use crate::database::failure::{FailureReason, Refusal};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -23,13 +24,13 @@ use super::validation::validate_view;
 use crate::frontmatter::{self, AtomicCreateError};
 use crate::self_write::{self, SelfWriteTracker};
 
-fn database_container(vault: &Path, database_id: &str) -> Result<PathBuf, String> {
+fn database_container(vault: &Path, database_id: &str) -> Result<PathBuf, Refusal> {
     discover_vault(vault)?
         .databases
         .into_iter()
         .find(|database| database.database_id == database_id)
         .map(|database| database.container_path)
-        .ok_or_else(|| "Database was not found".to_owned())
+        .ok_or_else(|| Refusal::new(FailureReason::NotFound, "Database was not found"))
 }
 
 fn read_manifest(
@@ -41,56 +42,66 @@ fn read_manifest(
         Vec<u8>,
         super::format::ParsedJson<DatabaseManifest>,
     ),
-    String,
+    Refusal,
 > {
     let container = database_container(vault, database_id)?;
     let path = super::discovery::manifest_path_for_container(&container);
-    let bytes = fs::read(&path).map_err(|error| error.to_string())?;
-    let parsed = parse_manifest(&bytes).map_err(|error| error.to_string())?;
+    let bytes = fs::read(&path).map_err(Refusal::io)?;
+    let parsed = parse_manifest(&bytes)?;
     if parsed.value.database_id != database_id {
-        return Err("Database manifest identity mismatch".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "Database manifest identity mismatch",
+        ));
     }
     Ok((container, bytes, parsed))
 }
 
-fn json_bytes(value: &Value) -> Result<Vec<u8>, String> {
+fn json_bytes(value: &Value) -> Result<Vec<u8>, Refusal> {
     let mut bytes = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
     bytes.push(b'\n');
     if bytes.len() > super::format::MAX_JSON_BYTES {
-        return Err("Generated database JSON is too large".to_owned());
+        return Err(Refusal::new(
+            FailureReason::TooLarge,
+            "Generated database JSON is too large",
+        ));
     }
     Ok(bytes)
 }
 
-fn publish_existing(watcher: &SelfWriteTracker, path: &Path, bytes: &[u8]) -> Result<(), String> {
+fn publish_existing(watcher: &SelfWriteTracker, path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
     let prepared = watcher.prepare_write([(path, self_write::fingerprint_for_bytes(bytes))]);
     if let Err(error) = frontmatter::atomic_write_bytes(path, bytes) {
         watcher.cancel_prepared_write(&prepared);
-        return Err(error);
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&prepared);
     Ok(())
 }
 
-fn publish_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+fn publish_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
     match frontmatter::atomic_write_bytes_new(path, bytes) {
         Ok(()) => Ok(()),
-        Err(AtomicCreateError::AlreadyExists) => {
-            Err(format!("File already exists: {}", path.display()))
-        }
-        Err(AtomicCreateError::Other(error)) => Err(error),
+        Err(AtomicCreateError::AlreadyExists) => Err(Refusal::new(
+            FailureReason::NameTaken,
+            format!("File already exists: {}", path.display()),
+        )),
+        Err(AtomicCreateError::Other(error)) => Err(error.into()),
     }
 }
 
 fn ensure_writable_manifest(
     parsed: &super::format::ParsedJson<DatabaseManifest>,
     expected_revision: &str,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     if parsed.revision != expected_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     if parsed.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
     Ok(())
 }
@@ -98,12 +109,18 @@ fn ensure_writable_manifest(
 fn ensure_writable_view(
     view: &super::format::ParsedJson<DatabaseViewFile>,
     expected_revision: &str,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     if view.revision != expected_revision {
-        return Err("View revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "View revision conflict",
+        ));
     }
     if view.read_only.is_some() {
-        return Err("View is read-only because its format is unsupported".to_owned());
+        return Err(Refusal::new(
+            FailureReason::ReadOnly,
+            "View is read-only because its format is unsupported",
+        ));
     }
     Ok(())
 }
@@ -114,8 +131,8 @@ fn view_path(container: &Path, view_id: &str) -> PathBuf {
         .join(format!("{view_id}.json"))
 }
 
-fn document(database_id: &str, bytes: &[u8]) -> Result<DatabaseViewDocument, String> {
-    let parsed = parse_view(bytes).map_err(|error| error.to_string())?;
+fn document(database_id: &str, bytes: &[u8]) -> Result<DatabaseViewDocument, Refusal> {
+    let parsed = parse_view(bytes)?;
     Ok(DatabaseViewDocument {
         database_id: database_id.to_owned(),
         view_id: parsed.value.view_id.clone(),
@@ -129,7 +146,7 @@ fn document(database_id: &str, bytes: &[u8]) -> Result<DatabaseViewDocument, Str
 pub fn get_view(
     vault: &Path,
     request: &DatabaseViewRequest,
-) -> Result<DatabaseViewDocument, String> {
+) -> Result<DatabaseViewDocument, Refusal> {
     let (container, _, parsed_manifest) = read_manifest(vault, &request.database_id)?;
     if let Some(view) = parsed_manifest
         .value
@@ -138,19 +155,27 @@ pub fn get_view(
         .find(|v| v.view_id == request.view_id)
     {
         if !matches_view_revision(view, &request.expected_view_revision) {
-            return Err("View revision conflict".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "View revision conflict",
+            ));
         }
         let bytes = view_bytes(view)?;
         return document(&request.database_id, &bytes);
     }
-    let bytes =
-        fs::read(view_path(&container, &request.view_id)).map_err(|error| error.to_string())?;
-    let parsed = parse_view(&bytes).map_err(|error| error.to_string())?;
+    let bytes = fs::read(view_path(&container, &request.view_id)).map_err(Refusal::io)?;
+    let parsed = parse_view(&bytes)?;
     if parsed.value.database_id != request.database_id || parsed.value.view_id != request.view_id {
-        return Err("View identity mismatch".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "View identity mismatch",
+        ));
     }
     if parsed.revision != request.expected_view_revision {
-        return Err("View revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "View revision conflict",
+        ));
     }
     document(&request.database_id, &bytes)
 }
@@ -159,7 +184,7 @@ pub fn create_view(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &CreateDatabaseViewRequest,
-) -> Result<DatabaseViewDocument, String> {
+) -> Result<DatabaseViewDocument, Refusal> {
     create_view_grouped(vault, watcher, request, None)
 }
 
@@ -170,7 +195,7 @@ pub fn create_view_grouped(
     watcher: &SelfWriteTracker,
     request: &CreateDatabaseViewRequest,
     group_property_id: Option<&str>,
-) -> Result<DatabaseViewDocument, String> {
+) -> Result<DatabaseViewDocument, Refusal> {
     create_view_inner(vault, Some(watcher), request, group_property_id)
 }
 
@@ -179,7 +204,7 @@ pub fn preview_view_grouped(
     vault: &Path,
     request: &CreateDatabaseViewRequest,
     group_property_id: Option<&str>,
-) -> Result<DatabaseViewDocument, String> {
+) -> Result<DatabaseViewDocument, Refusal> {
     create_view_inner(vault, None, request, group_property_id)
 }
 
@@ -188,16 +213,22 @@ fn create_view_inner(
     watcher: Option<&SelfWriteTracker>,
     request: &CreateDatabaseViewRequest,
     group_property_id: Option<&str>,
-) -> Result<DatabaseViewDocument, String> {
+) -> Result<DatabaseViewDocument, Refusal> {
     let name = request.name.trim();
     if name.is_empty() || name.contains(['/', '\\', '\n', '\r']) {
-        return Err("View name is invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidName,
+            "View name is invalid",
+        ));
     }
     if !matches!(
         request.layout.as_str(),
         "table" | "board" | "list" | "gallery" | "chart"
     ) {
-        return Err("Unsupported view layout".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Unsupported view layout",
+        ));
     }
     let (container, _original_manifest, parsed_manifest) =
         read_manifest(vault, &request.database_id)?;
@@ -207,9 +238,10 @@ fn create_view_inner(
             property.id() == Some(group) && matches!(property.kind(), "select" | "status")
         });
         if !groups {
-            return Err(
-                "Unknown property: only a Select or Status property can group a view".to_owned(),
-            );
+            return Err(Refusal::new(
+                FailureReason::InvalidConfig,
+                "Unknown property: only a Select or Status property can group a view",
+            ));
         }
     }
     let view_id = ulid::Ulid::generate().to_string();
@@ -236,7 +268,10 @@ fn create_view_inner(
         serde_json::from_value(view_json).map_err(|error| error.to_string())?;
     let report = validate_view(&view_file, Some(&parsed_manifest.value));
     if !report.errors.is_empty() {
-        return Err("View would make the database configuration invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "View would make the database configuration invalid",
+        ));
     }
     let view_bytes = view_bytes(&view_file)?;
     let Some(watcher) = watcher else {
@@ -260,14 +295,17 @@ pub fn rename_view(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &RenameDatabaseViewRequest,
-) -> Result<DatabaseViewMutationResult, String> {
+) -> Result<DatabaseViewMutationResult, Refusal> {
     let name = request.name.trim();
     if name.is_empty() || name.contains(['/', '\\', '\n', '\r']) {
-        return Err("View name is invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidName,
+            "View name is invalid",
+        ));
     }
     let (container, _, parsed_manifest) = read_manifest(vault, &request.database_id)?;
     if parsed_manifest.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
     let mut manifest = parsed_manifest.value.clone();
     let manifest_path = super::discovery::manifest_path_for_container(&container);
@@ -278,7 +316,10 @@ pub fn rename_view(
         .position(|v| v.view_id == request.view_id)
     {
         if !matches_view_revision(&manifest.views[pos], &request.expected_view_revision) {
-            return Err("View revision conflict".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "View revision conflict",
+            ));
         }
         manifest.views[pos].name = name.to_owned();
         let next_view_bytes = view_bytes(&manifest.views[pos])?;
@@ -301,8 +342,8 @@ pub fn rename_view(
     }
 
     let path = view_path(&container, &request.view_id);
-    let bytes = fs::read(&path).map_err(|error| error.to_string())?;
-    let parsed = parse_view(&bytes).map_err(|error| error.to_string())?;
+    let bytes = fs::read(&path).map_err(Refusal::io)?;
+    let parsed = parse_view(&bytes)?;
     ensure_writable_view(&parsed, &request.expected_view_revision)?;
     let mut value = serde_json::to_value(parsed.value).map_err(|error| error.to_string())?;
     value["name"] = Value::String(name.to_owned());
@@ -322,19 +363,29 @@ pub fn update_view_config(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &UpdateDatabaseViewConfigRequest,
-) -> Result<DatabaseViewMutationResult, String> {
+) -> Result<DatabaseViewMutationResult, Refusal> {
     let (container, _, parsed_manifest) = read_manifest(vault, &request.database_id)?;
     if parsed_manifest.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
-    let next: DatabaseViewFile = serde_json::from_str(&request.config_json)
-        .map_err(|error| format!("View config is invalid JSON: {error}"))?;
+    let next: DatabaseViewFile = serde_json::from_str(&request.config_json).map_err(|error| {
+        Refusal::new(
+            FailureReason::InvalidConfig,
+            format!("View config is invalid JSON: {error}"),
+        )
+    })?;
     if next.database_id != request.database_id || next.view_id != request.view_id {
-        return Err("View config identity does not match the request".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "View config identity does not match the request",
+        ));
     }
     let report = validate_view(&next, Some(&parsed_manifest.value));
     if !report.errors.is_empty() {
-        return Err("View configuration is invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "View configuration is invalid",
+        ));
     }
     let mut manifest = parsed_manifest.value.clone();
     let manifest_path = super::discovery::manifest_path_for_container(&container);
@@ -345,7 +396,10 @@ pub fn update_view_config(
         .position(|v| v.view_id == request.view_id)
     {
         if !matches_view_revision(&manifest.views[pos], &request.expected_view_revision) {
-            return Err("View revision conflict".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "View revision conflict",
+            ));
         }
         manifest.views[pos] = next.clone();
         let next_view_bytes = view_bytes(&next)?;
@@ -368,8 +422,8 @@ pub fn update_view_config(
     }
 
     let path = view_path(&container, &request.view_id);
-    let current = fs::read(&path).map_err(|error| error.to_string())?;
-    let parsed = parse_view(&current).map_err(|error| error.to_string())?;
+    let current = fs::read(&path).map_err(Refusal::io)?;
+    let parsed = parse_view(&current)?;
     ensure_writable_view(&parsed, &request.expected_view_revision)?;
     let next_bytes = json_bytes(&serde_json::to_value(&next).map_err(|error| error.to_string())?)?;
     crate::history::snapshot_before_write(vault, &path, &next_bytes, "database-view")?;
@@ -387,7 +441,7 @@ pub fn duplicate_view(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &DatabaseViewRequest,
-) -> Result<DatabaseViewDocument, String> {
+) -> Result<DatabaseViewDocument, Refusal> {
     let (container, _original_manifest, manifest) = read_manifest(vault, &request.database_id)?;
     let expected_manifest = request
         .expected_manifest_revision
@@ -404,7 +458,10 @@ pub fn duplicate_view(
         .find(|v| v.view_id == request.view_id)
     {
         if !matches_view_revision(src_view, &request.expected_view_revision) {
-            return Err("View revision conflict".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "View revision conflict",
+            ));
         }
         let mut dup_view = src_view.clone();
         dup_view.view_id = new_id.clone();
@@ -425,8 +482,8 @@ pub fn duplicate_view(
     }
 
     let source_path = view_path(&container, &request.view_id);
-    let source = fs::read(&source_path).map_err(|error| error.to_string())?;
-    let parsed = parse_view(&source).map_err(|error| error.to_string())?;
+    let source = fs::read(&source_path).map_err(Refusal::io)?;
+    let parsed = parse_view(&source)?;
     ensure_writable_view(&parsed, &request.expected_view_revision)?;
     let mut value = serde_json::to_value(parsed.value).map_err(|error| error.to_string())?;
     value["viewId"] = Value::String(new_id.clone());
@@ -453,7 +510,7 @@ pub fn duplicate_view(
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &next_manifest) {
         let _ = fs::remove_file(&path);
         watcher.cancel_prepared_write(&prepared);
-        return Err(error);
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&prepared);
     document(&request.database_id, &next_view)
@@ -463,11 +520,14 @@ pub fn delete_view(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &DeleteDatabaseViewRequest,
-) -> Result<DatabaseViewMutationResult, String> {
+) -> Result<DatabaseViewMutationResult, Refusal> {
     let (container, original_manifest, manifest) = read_manifest(vault, &request.database_id)?;
     ensure_writable_manifest(&manifest, &request.expected_manifest_revision)?;
     if manifest.value.view_order.len() <= 1 {
-        return Err("The last database view cannot be deleted".to_owned());
+        return Err(Refusal::new(
+            FailureReason::LastView,
+            "The last database view cannot be deleted",
+        ));
     }
     if !manifest
         .value
@@ -475,7 +535,10 @@ pub fn delete_view(
         .iter()
         .any(|id| id == &request.view_id)
     {
-        return Err("View was not found in the manifest".to_owned());
+        return Err(Refusal::new(
+            FailureReason::NotFound,
+            "View was not found in the manifest",
+        ));
     }
     let mut next_manifest = manifest.value.clone();
     let manifest_path = super::discovery::manifest_path_for_container(&container);
@@ -486,7 +549,10 @@ pub fn delete_view(
         .position(|v| v.view_id == request.view_id)
     {
         if !matches_view_revision(&next_manifest.views[pos], &request.expected_view_revision) {
-            return Err("View revision conflict".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "View revision conflict",
+            ));
         }
         let view_rev = view_revision(&next_manifest.views[pos])?;
         next_manifest.views.remove(pos);
@@ -517,8 +583,8 @@ pub fn delete_view(
     }
 
     let path = view_path(&container, &request.view_id);
-    let current = fs::read(&path).map_err(|error| error.to_string())?;
-    let parsed = parse_view(&current).map_err(|error| error.to_string())?;
+    let current = fs::read(&path).map_err(Refusal::io)?;
+    let parsed = parse_view(&current)?;
     ensure_writable_view(&parsed, &request.expected_view_revision)?;
     next_manifest.view_order.retain(|id| id != &request.view_id);
     if next_manifest.default_view_id.as_deref() == Some(request.view_id.as_str()) {
@@ -536,7 +602,7 @@ pub fn delete_view(
     frontmatter::atomic_write_bytes(&manifest_path, &next_manifest_bytes)?;
     if let Err(error) = fs::remove_file(&path) {
         let _ = frontmatter::atomic_write_bytes(&manifest_path, &original_manifest);
-        return Err(error.to_string());
+        return Err(Refusal::new(FailureReason::Io, error.to_string()));
     }
     let _ = watcher;
     Ok(DatabaseViewMutationResult {
@@ -552,7 +618,7 @@ pub fn reorder_views(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &ReorderDatabaseViewsRequest,
-) -> Result<DatabaseViewMutationResult, String> {
+) -> Result<DatabaseViewMutationResult, Refusal> {
     let (container, _, manifest) = read_manifest(vault, &request.database_id)?;
     ensure_writable_manifest(&manifest, &request.expected_manifest_revision)?;
     let existing = manifest.value.view_order.clone();
@@ -565,7 +631,10 @@ pub fn reorder_views(
         || requested.len() != request.view_ids.len()
         || existing.iter().any(|id| !requested.contains(id))
     {
-        return Err("View order must contain every view exactly once".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "View order must contain every view exactly once",
+        ));
     }
     if existing == request.view_ids {
         return Ok(DatabaseViewMutationResult {
@@ -595,7 +664,7 @@ pub fn set_default_view(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &DatabaseViewRequest,
-) -> Result<DatabaseViewMutationResult, String> {
+) -> Result<DatabaseViewMutationResult, Refusal> {
     let (container, _, manifest) = read_manifest(vault, &request.database_id)?;
     let expected_manifest = request
         .expected_manifest_revision
@@ -608,7 +677,10 @@ pub fn set_default_view(
         .iter()
         .any(|id| id == &request.view_id)
     {
-        return Err("View was not found in the manifest".to_owned());
+        return Err(Refusal::new(
+            FailureReason::NotFound,
+            "View was not found in the manifest",
+        ));
     }
     if let Some(view) = manifest
         .value
@@ -617,12 +689,14 @@ pub fn set_default_view(
         .find(|v| v.view_id == request.view_id)
     {
         if !matches_view_revision(view, &request.expected_view_revision) {
-            return Err("View revision conflict".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "View revision conflict",
+            ));
         }
     } else {
-        let view_bytes =
-            fs::read(view_path(&container, &request.view_id)).map_err(|error| error.to_string())?;
-        let view = parse_view(&view_bytes).map_err(|error| error.to_string())?;
+        let view_bytes = fs::read(view_path(&container, &request.view_id)).map_err(Refusal::io)?;
+        let view = parse_view(&view_bytes)?;
         ensure_writable_view(&view, &request.expected_view_revision)?;
     }
     let mut next = manifest.value.clone();
@@ -883,5 +957,47 @@ mod tests {
         .unwrap();
         assert_eq!(deleted.view_id, second.view_id);
         let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn view_refusal_contract() {
+        use crate::database::failure::check_refusal;
+        let vault = temp_vault("refusals");
+        let watcher = SelfWriteTracker::new();
+        let created = create_database(
+            &vault,
+            &watcher,
+            &CreateDatabaseRequest {
+                expected_generation: 1,
+                mode: DatabaseCreateMode::Standalone,
+                parent_path: Some(vault.to_string_lossy().into_owned()),
+                note_path: None,
+                name: "Tasks".into(),
+            },
+        )
+        .unwrap();
+        let mut request = CreateDatabaseViewRequest {
+            expected_generation: 1,
+            database_id: created.database_id,
+            expected_manifest_revision: "stale".into(),
+            name: "Board".into(),
+            layout: "board".into(),
+        };
+        check_refusal(
+            create_view(&vault, &watcher, &request).unwrap_err(),
+            "databaseViewCreateFailed",
+            "Manifest revision conflict",
+            "revision_conflict",
+            "revisionConflict",
+        );
+        request.layout = "other".into();
+        check_refusal(
+            preview_view_grouped(&vault, &request, None).unwrap_err(),
+            "databaseViewCreateFailed",
+            "Unsupported view layout",
+            "invalid_config",
+            "invalidArguments",
+        );
+        fs::remove_dir_all(vault).unwrap();
     }
 }

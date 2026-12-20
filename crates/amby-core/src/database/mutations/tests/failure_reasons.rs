@@ -352,3 +352,39 @@ fn a_refusal_keeps_its_typed_reason_whatever_its_words() {
         "mutationConflict"
     );
 }
+
+#[test]
+fn database_refusal_contract() {
+    use crate::database::failure::check_refusal;
+    let vault = temp_vault();
+    let watcher = SelfWriteTracker::new();
+    let created = standalone(&vault, &watcher, "Tasks");
+    let invalid = CreateDatabaseRequest {
+        expected_generation: 1,
+        mode: DatabaseCreateMode::Standalone,
+        parent_path: None,
+        note_path: None,
+        name: "..".into(),
+    };
+    check_refusal(
+        create_database(&vault, &watcher, &invalid).unwrap_err(),
+        "databaseCreateFailed",
+        "Invalid database name",
+        "invalid_name",
+        "invalidArguments",
+    );
+    let rename = RenameDatabaseRequest {
+        expected_generation: 1,
+        database_id: created.database_id,
+        expected_manifest_revision: "stale".into(),
+        name: "Renamed".into(),
+    };
+    check_refusal(
+        rename_database(&vault, &watcher, &rename).unwrap_err(),
+        "databaseRenameFailed",
+        "Manifest revision conflict",
+        "revision_conflict",
+        "revisionConflict",
+    );
+    std::fs::remove_dir_all(vault).unwrap();
+}

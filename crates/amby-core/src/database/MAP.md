@@ -7,7 +7,7 @@ Owns database files, queries and projections. See [commands/database.rs](../../.
 - **Failure reasons (stable codes for the UI)** — [failure.rs](failure.rs): `FailureReason`, `Refusal` (typed, preferred), `classify` (text fallback); see docs/database-runtime.md §12
 - **Durable parse/validation/discovery** — [format.rs](format.rs), [validation.rs](validation.rs), [discovery.rs](discovery.rs)
 - **Schema/value mutations and write coordination** — [mutations/](mutations/) (one module per kind, see below), [mutation_state.rs](mutation_state.rs)
-- **Rows (create, duplicate) and attachments** — [rows.rs](rows.rs), [assets.rs](assets.rs)
+- **Rows (create, duplicate → `Refusal`) and attachments** — [rows.rs](rows.rs), [assets.rs](assets.rs)
 - **Saved view operations** — [views.rs](views.rs)
 - **SQLite projection / incremental publication** — [projection/](projection/mod.rs)
 - **Queries, reciprocal reads and aggregation** — [query.rs](query.rs)

@@ -1,6 +1,7 @@
 //! Creating and changing a Rollup property: a relation, a field of the related
 //! database, and an aggregation that suits that field's kind.
 
+use crate::database::failure::{FailureReason, Refusal};
 use std::fs;
 use std::path::Path;
 
@@ -45,7 +46,7 @@ pub(super) fn rollup_config_json(
     relation_property_id: &str,
     target_property_id: &str,
     aggregation: &str,
-) -> Result<serde_json::Value, String> {
+) -> Result<serde_json::Value, Refusal> {
     let relation = manifest
         .properties
         .iter()
@@ -55,26 +56,44 @@ pub(super) fn rollup_config_json(
             }
             _ => None,
         })
-        .ok_or_else(|| "The relation property was not found in this database".to_owned())?;
+        .ok_or_else(|| {
+            Refusal::new(
+                FailureReason::NotFound,
+                "The relation property was not found in this database",
+            )
+        })?;
     let target_database_id = &relation.config.target_database_id;
     let target_kind = if *target_database_id == manifest.database_id {
         target_kind(manifest, target_property_id)
     } else {
         let container = find_database_container(vault, target_database_id)?;
         let path = super::discovery::manifest_path_for_container(&container);
-        let bytes = fs::read(&path).map_err(|error| error.to_string())?;
-        let target = parse_manifest(&bytes).map_err(|error| error.to_string())?;
+        let bytes = fs::read(&path).map_err(Refusal::io)?;
+        let target = parse_manifest(&bytes)?;
         target_kind(&target.value, target_property_id)
     }
-    .ok_or_else(|| "The target property was not found in the related database".to_owned())?;
+    .ok_or_else(|| {
+        Refusal::new(
+            FailureReason::NotFound,
+            "The target property was not found in the related database",
+        )
+    })?;
     if own_property_id == Some(target_property_id) && *target_database_id == manifest.database_id {
-        return Err("A rollup cannot aggregate itself".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "A rollup cannot aggregate itself",
+        ));
     }
-    let canonical = super::rollup::canonical(aggregation)
-        .ok_or_else(|| format!("Unknown rollup aggregation: {aggregation}"))?;
+    let canonical = super::rollup::canonical(aggregation).ok_or_else(|| {
+        Refusal::new(
+            FailureReason::InvalidConfig,
+            format!("Unknown rollup aggregation: {aggregation}"),
+        )
+    })?;
     if !super::rollup::allowed(&target_kind, canonical) {
-        return Err(format!(
-            "Aggregation {canonical} does not apply to a {target_kind} property"
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            format!("Aggregation {canonical} does not apply to a {target_kind} property"),
         ));
     }
     Ok(serde_json::json!({
@@ -96,16 +115,19 @@ pub fn configure_database_rollup(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &ConfigureDatabaseRollupRequest,
-) -> Result<ConfiguredDatabaseRollup, String> {
+) -> Result<ConfiguredDatabaseRollup, Refusal> {
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = super::discovery::manifest_path_for_container(&container);
-    let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
+    let original = fs::read(&manifest_path).map_err(Refusal::io)?;
+    let parsed = parse_manifest(&original)?;
     if parsed.revision != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     if parsed.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
     let config = rollup_config_json(
         vault,
@@ -120,9 +142,12 @@ pub fn configure_database_rollup(
         .properties
         .iter_mut()
         .find(|property| property.id() == Some(request.property_id.as_str()))
-        .ok_or_else(|| "Property was not found".to_owned())?;
+        .ok_or_else(|| Refusal::new(FailureReason::NotFound, "Property was not found"))?;
     let PropertyDefinition::Rollup(fields) = slot else {
-        return Err("The property is not a rollup".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "The property is not a rollup",
+        ));
     };
     fields.config.relation_property_id = request.relation_property_id.clone();
     fields.config.target_property_id = request.target_property_id.clone();
@@ -131,13 +156,19 @@ pub fn configure_database_rollup(
         .unwrap_or_default()
         .to_owned();
     if !validate_manifest(&manifest).errors.is_empty() {
-        return Err("The rollup would make the manifest invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "The rollup would make the manifest invalid",
+        ));
     }
-    let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
-    if raw_revision(&fs::read(&manifest_path).map_err(|error| error.to_string())?)
+    let prepared = prepare_json(&parsed, &manifest)?;
+    if raw_revision(&fs::read(&manifest_path).map_err(Refusal::io)?)
         != request.expected_manifest_revision
     {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     crate::history::snapshot_before_write(
         vault,
@@ -151,7 +182,7 @@ pub fn configure_database_rollup(
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error);
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&write);
     Ok(ConfiguredDatabaseRollup {

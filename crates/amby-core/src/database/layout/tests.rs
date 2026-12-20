@@ -71,7 +71,13 @@ fn collision_rejects_the_whole_preflight_without_touching_sources() {
     let destination = fixture.0.join("Db/assets/01J00000000000000000000002/a.png");
     fs::create_dir_all(destination.parent().unwrap()).unwrap();
     fs::write(&destination, b"different").unwrap();
-    assert!(upgrade(&fixture.0).is_err());
+    crate::database::failure::check_refusal(
+        upgrade(&fixture.0).unwrap_err(),
+        "databaseLayoutFailed",
+        "An asset destination contains different bytes",
+        "failed",
+        "unavailable",
+    );
     assert_eq!(fs::read(path).unwrap(), original);
     assert_eq!(fs::read(destination).unwrap(), b"different");
 }
@@ -83,12 +89,24 @@ fn preflight_keeps_unknown_numbers_exact_and_rejects_legacy_record_values() {
     let original = fs::read_to_string(&path).unwrap();
     let changed = original.replacen('{', "{\"unknownDecimal\":0.10000000000000000000001,", 1);
     fs::write(&path, &changed).unwrap();
-    assert!(upgrade(&fixture.0).is_err());
+    crate::database::failure::check_refusal(
+        upgrade(&fixture.0).unwrap_err(),
+        "databaseLayoutFailed",
+        "Conversion would round an unknown numeric field",
+        "invalid_config",
+        "invalidArguments",
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), changed);
     fs::write(&path, original.as_bytes()).unwrap();
     fs::create_dir_all(fixture.0.join("Db/.ambd/records")).unwrap();
     fs::write(fixture.0.join("Db/.ambd/records/old.json"), b"legacy data").unwrap();
-    assert!(upgrade(&fixture.0).is_err());
+    crate::database::failure::check_refusal(
+        upgrade(&fixture.0).unwrap_err(),
+        "databaseLayoutFailed",
+        "Legacy record values require a separate reviewed conversion",
+        "failed",
+        "unavailable",
+    );
     assert_eq!(fs::read_to_string(path).unwrap(), original);
 }
 

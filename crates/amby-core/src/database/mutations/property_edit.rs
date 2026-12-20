@@ -18,8 +18,8 @@ pub fn delete_database_property(
 ) -> Result<DeletedDatabaseProperty, Refusal> {
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
+    let original = fs::read(&manifest_path).map_err(Refusal::io)?;
+    let parsed = parse_manifest(&original)?;
     if parsed.revision != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
@@ -48,8 +48,8 @@ pub fn delete_database_property(
             "Property deletion would make the database manifest invalid",
         ));
     }
-    let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
-    let current = fs::read(&manifest_path).map_err(|error| error.to_string())?;
+    let prepared = prepare_json(&parsed, &manifest)?;
+    let current = fs::read(&manifest_path).map_err(Refusal::io)?;
     if raw_revision(&current) != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
@@ -86,8 +86,8 @@ pub fn reorder_database_properties(
 ) -> Result<ReorderedDatabaseProperties, Refusal> {
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
+    let original = fs::read(&manifest_path).map_err(Refusal::io)?;
+    let parsed = parse_manifest(&original)?;
     if parsed.revision != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
@@ -154,8 +154,8 @@ pub fn reorder_database_properties(
             "Property reorder would make the database manifest invalid",
         ));
     }
-    let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
-    let current = fs::read(&manifest_path).map_err(|error| error.to_string())?;
+    let prepared = prepare_json(&parsed, &manifest)?;
+    let current = fs::read(&manifest_path).map_err(Refusal::io)?;
     if raw_revision(&current) != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
@@ -247,8 +247,8 @@ pub fn rename_database_property(
     }
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
+    let original = fs::read(&manifest_path).map_err(Refusal::io)?;
+    let parsed = parse_manifest(&original)?;
     if parsed.revision != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
@@ -364,8 +364,8 @@ pub fn rename_database_property(
         }
         preflight_renamed_property_values(&container, previous_property, renamed_property)?;
     }
-    let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
-    let current = fs::read(&manifest_path).map_err(|error| error.to_string())?;
+    let prepared = prepare_json(&parsed, &manifest)?;
+    let current = fs::read(&manifest_path).map_err(Refusal::io)?;
     if raw_revision(&current) != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,

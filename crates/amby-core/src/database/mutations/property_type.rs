@@ -28,8 +28,8 @@ pub fn change_database_property_type(
 
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
+    let original = fs::read(&manifest_path).map_err(Refusal::io)?;
+    let parsed = parse_manifest(&original)?;
     if parsed.revision != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
@@ -193,8 +193,8 @@ pub fn change_database_property_type(
         let related_container = find_database_container(vault, database_id)?;
         let related_path =
             crate::database::discovery::manifest_path_for_container(&related_container);
-        let related_bytes = fs::read(&related_path).map_err(|error| error.to_string())?;
-        let related_parsed = parse_manifest(&related_bytes).map_err(|error| error.to_string())?;
+        let related_bytes = fs::read(&related_path).map_err(Refusal::io)?;
+        let related_parsed = parse_manifest(&related_bytes)?;
         if related_parsed.revision != *expected {
             return Err(Refusal::new(
                 FailureReason::RevisionConflict,
@@ -442,8 +442,7 @@ pub fn change_database_property_type(
         .values()
         .map(|(path, original, _, manifest)| (path.clone(), original.clone(), manifest.clone()))
         .collect::<Vec<_>>();
-    let source_prepared =
-        prepare_json(&parsed, &source_manifest).map_err(|error| error.to_string())?;
+    let source_prepared = prepare_json(&parsed, &source_manifest)?;
     let mut writes = vec![
         crate::database::relation_schema_recovery::SchemaPlannedWrite {
             database_id: request.database_id.clone(),
@@ -460,7 +459,7 @@ pub fn change_database_property_type(
         if manifest == parsed.value {
             continue;
         }
-        let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
+        let prepared = prepare_json(&parsed, &manifest)?;
         writes.push(
             crate::database::relation_schema_recovery::SchemaPlannedWrite {
                 database_id: database_id.clone(),
@@ -507,7 +506,7 @@ pub fn change_database_property_type(
         return Ok(result);
     }
     if old_relation.is_none() && !new_relation {
-        let current = fs::read(&writes[0].path).map_err(|error| error.to_string())?;
+        let current = fs::read(&writes[0].path).map_err(Refusal::io)?;
         if current != writes[0].pre_bytes {
             return Err(Refusal::new(
                 FailureReason::RevisionConflict,

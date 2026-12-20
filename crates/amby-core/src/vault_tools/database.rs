@@ -153,7 +153,7 @@ pub fn create(
         kind,
         labels,
     )
-    .map_err(domain_error)?;
+    .map_err(refusal_error)?;
     let mut output = json!({
         "databaseId": result.database_id, "name": result.title,
         "revision": result.manifest_revision, "viewId": result.view_id,
@@ -177,7 +177,7 @@ pub fn preview_create(
     let (parent, name, path) = new_container(root, scope, parent, name)?;
     let kind = kind.unwrap_or_default();
     let plan = preview_database_of_kind(root, &create_request(&parent, &name)?, kind, labels)
-        .map_err(domain_error)?;
+        .map_err(refusal_error)?;
     Ok(json!({
         "dryRun": true, "name": name, "path": path, "kind": kind,
         "properties": plan["properties"], "views": plan["views"], "templates": plan["templates"],
@@ -252,7 +252,7 @@ pub fn create_view(
         &view_request(&database, request),
         group.as_deref(),
     )
-    .map_err(domain_error)?;
+    .map_err(refusal_error)?;
     let revision = crate::database::format::raw_revision(
         &fs::read(&database.manifest_path).map_err(|_| "unavailable")?,
     );
@@ -284,7 +284,7 @@ pub fn preview_create_view(
         &view_request(&database, request),
         group.as_deref(),
     )
-    .map_err(domain_error)?;
+    .map_err(refusal_error)?;
     Ok(json!({
         "dryRun": true, "databaseId": database.database_id, "name": view.title,
         "layout": view.layout, "groupPropertyId": group,
@@ -315,7 +315,7 @@ pub fn create_row(
             lane: None,
         },
     )
-    .map_err(domain_error)?;
+    .map_err(refusal_error)?;
     let path = std::path::PathBuf::from(result.note_path);
     // The legacy record-shard revision can be empty for a Markdown row.
     let revision =
@@ -527,7 +527,7 @@ pub fn rename(
         ..request.clone()
     };
     let result = crate::database::mutations::rename_database(root, watcher, &request)
-        .map_err(domain_error)?;
+        .map_err(refusal_error)?;
     Ok(Published::one(
         json!({
             "databaseId":result.database_id, "name":result.title,
@@ -623,7 +623,7 @@ pub fn row_path(
         &database.container_path,
         note_id,
     )
-    .map_err(domain_error)?;
+    .map_err(refusal_error)?;
     allowed(scope, &path)?;
     super::relative(root, &path)
 }
@@ -815,10 +815,6 @@ pub fn set_relation(
         archive_changed: false,
         properties_changed: false,
     })
-}
-
-pub(super) fn domain_error(message: String) -> &'static str {
-    refusal_error(crate::database::failure::Refusal::classified(message))
 }
 
 /// The code of a refusal that carries its own reason: the sentence is not read.

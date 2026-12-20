@@ -7,7 +7,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-use super::database::{domain_error, writable_database};
+use super::database::{refusal_error, writable_database};
 use super::database_values::{
     self as values, convert, convert_for_write, find_database, find_property, is_scalar, names,
     options, stored, Found,
@@ -279,7 +279,7 @@ fn planned_note(
     description: Option<&str>,
 ) -> Result<crate::database::rows::PlannedRow, &'static str> {
     let mut row =
-        plan_database_row(root, &plan.request, &plan.initial, None).map_err(domain_error)?;
+        plan_database_row(root, &plan.request, &plan.initial, None).map_err(refusal_error)?;
     if let Some(description) = description {
         let source = std::str::from_utf8(&row.bytes).map_err(|_| "invalidEncoding")?;
         let heading = first_matching_heading(source, |name| {
@@ -324,7 +324,7 @@ pub fn create(
         "values": display(&plan.properties, &planned.bytes), "dryRun": false
     });
     let created = publish_database_row(watcher, &plan.database.database_id, &planned)
-        .map_err(domain_error)?;
+        .map_err(refusal_error)?;
     Ok(Published::one(output, created.note_path.into()))
 }
 

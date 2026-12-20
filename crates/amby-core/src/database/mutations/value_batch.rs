@@ -182,8 +182,8 @@ fn apply_value_batch_inner(
     }
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let manifest_bytes = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let manifest = parse_manifest(&manifest_bytes).map_err(|error| error.to_string())?;
+    let manifest_bytes = fs::read(&manifest_path).map_err(Refusal::io)?;
+    let manifest = parse_manifest(&manifest_bytes).map_err(Refusal::from)?;
 
     let mut cells_by_note =
         std::collections::BTreeMap::<String, Vec<&DatabaseValueMutation>>::new();
@@ -229,7 +229,7 @@ fn apply_value_batch_inner(
     for (note_id, cells) in cells_by_note {
         let note_path =
             resolve_note_path_for_id_hinted(hint.as_ref(), vault, &container, &note_id)?;
-        let original_bytes = fs::read(&note_path).map_err(|error| error.to_string())?;
+        let original_bytes = fs::read(&note_path).map_err(Refusal::io)?;
         let original_rev = raw_revision(&original_bytes);
         let mut content =
             String::from_utf8(original_bytes.clone()).map_err(|error| error.to_string())?;
@@ -400,14 +400,20 @@ fn apply_value_batch_inner(
 
     if let Some(error) = write_error {
         watcher.cancel_prepared_write(&prepared_writes);
-        return Err(match recovery.roll_back() {
-            Ok(()) => format!("Batch write failed; rolled back written notes: {error}"),
-            Err(rollback_error) => format!(
-                "Batch write failed ({error}) and the rollback is incomplete; the recovery \
-                 journal and backups were kept: {rollback_error}"
+        let refusal = match recovery.roll_back() {
+            Ok(()) => Refusal::new(
+                FailureReason::RolledBack,
+                format!("Batch write failed; rolled back written notes: {error}"),
             ),
-        }
-        .into());
+            Err(rollback_error) => Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!(
+                    "Batch write failed ({error}) and the rollback is incomplete; the recovery \
+                 journal and backups were kept: {rollback_error}"
+                ),
+            ),
+        };
+        return Err(refusal.into());
     }
     watcher.confirm_prepared_write(&prepared_writes);
 

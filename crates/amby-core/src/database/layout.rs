@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use walkdir::WalkDir;
 
 use super::discovery::{discover_vault, manifest_path_for_container};
+use super::failure::{FailureReason, Refusal};
 use super::format::{parse_manifest, parse_template, parse_view, raw_revision, MAX_JSON_BYTES};
 use crate::{frontmatter, paths};
 
@@ -42,13 +43,18 @@ struct Plan {
     updated: Vec<u8>,
 }
 
-fn relative(vault: &Path, path: &Path) -> Result<String, String> {
+fn relative(vault: &Path, path: &Path) -> Result<String, Refusal> {
     path.strip_prefix(vault)
         .map(|path| path.to_string_lossy().replace('\\', "/"))
-        .map_err(|_| "Database layout path is outside the vault".to_owned())
+        .map_err(|_| {
+            Refusal::new(
+                FailureReason::Failed,
+                "Database layout path is outside the vault",
+            )
+        })
 }
 
-fn checked(vault: &Path, relative: &str) -> Result<PathBuf, String> {
+fn checked(vault: &Path, relative: &str) -> Result<PathBuf, Refusal> {
     let rel = Path::new(relative);
     if relative.is_empty()
         || rel.is_absolute()
@@ -56,45 +62,48 @@ fn checked(vault: &Path, relative: &str) -> Result<PathBuf, String> {
             .components()
             .any(|part| !matches!(part, Component::Normal(_)))
     {
-        return Err("Unsafe database layout path".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "Unsafe database layout path",
+        ));
     }
     let mut path = vault.to_path_buf();
     for part in rel.components() {
         path.push(part);
         if fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_type().is_symlink()) {
-            return Err("Database layout cannot traverse a symbolic link".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Database layout cannot traverse a symbolic link",
+            ));
         }
     }
-    paths::confine(vault, &path)
+    paths::confine(vault, &path).map_err(Refusal::from)
 }
 
-pub fn scan(vault: &Path) -> Result<LayoutStatus, String> {
+pub fn scan(vault: &Path) -> Result<LayoutStatus, Refusal> {
     let discovery = discover_vault(vault)?;
     let mut pending = 0;
     for database in discovery.databases {
-        let parsed =
-            parse_manifest(&fs::read(&database.manifest_path).map_err(|error| error.to_string())?)
-                .map_err(|error| error.to_string())?;
+        let parsed = parse_manifest(&fs::read(&database.manifest_path).map_err(Refusal::io)?)?;
         if parsed.value.format_version == 1 {
             pending += 1;
         }
     }
     let journals = checked(vault, JOURNALS)?;
     if journals.exists() {
-        for entry in fs::read_dir(&journals).map_err(|error| error.to_string())? {
-            let path = entry
-                .map_err(|error| error.to_string())?
-                .path()
-                .join("plan.json");
+        for entry in fs::read_dir(&journals).map_err(Refusal::io)? {
+            let path = entry.map_err(Refusal::io)?.path().join("plan.json");
             let path = checked(vault, &relative(vault, &path)?)?;
             if !path.exists() {
                 continue;
             }
-            let journal: Journal =
-                serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
-                    .map_err(|error| error.to_string())?;
+            let journal: Journal = serde_json::from_slice(&fs::read(path).map_err(Refusal::io)?)
+                .map_err(|error| error.to_string())?;
             if journal.version != 1 {
-                return Err("Unsupported database layout journal".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::InvalidConfig,
+                    "Unsupported database layout journal",
+                ));
             }
             if journal.status == "inProgress" {
                 pending += 1;
@@ -106,7 +115,7 @@ pub fn scan(vault: &Path) -> Result<LayoutStatus, String> {
     })
 }
 
-fn regular_files(root: &Path) -> Result<Vec<PathBuf>, String> {
+fn regular_files(root: &Path) -> Result<Vec<PathBuf>, Refusal> {
     if !root.exists() {
         return Ok(Vec::new());
     }
@@ -114,12 +123,18 @@ fn regular_files(root: &Path) -> Result<Vec<PathBuf>, String> {
     for entry in WalkDir::new(root).follow_links(false) {
         let entry = entry.map_err(|error| error.to_string())?;
         if entry.file_type().is_symlink() {
-            return Err("Legacy database files contain a symbolic link".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Legacy database files contain a symbolic link",
+            ));
         }
         if entry.file_type().is_file() {
             files.push(entry.into_path());
         } else if !entry.file_type().is_dir() {
-            return Err("Legacy database files contain an unsupported entry".to_owned());
+            return Err(Refusal::new(
+                FailureReason::InvalidConfig,
+                "Legacy database files contain an unsupported entry",
+            ));
         }
     }
     files.sort();
@@ -128,7 +143,7 @@ fn regular_files(root: &Path) -> Result<Vec<PathBuf>, String> {
 
 // Unknown fields may contain decimals outside serde_json's exact numeric range. Refuse
 // conversion instead of rounding such a value while embedding a legacy document.
-fn ensure_lossless_numbers(bytes: &[u8]) -> Result<(), String> {
+fn ensure_lossless_numbers(bytes: &[u8]) -> Result<(), Refusal> {
     let mut index = 0;
     let mut quoted = false;
     while index < bytes.len() {
@@ -150,14 +165,23 @@ fn ensure_lossless_numbers(bytes: &[u8]) -> Result<(), String> {
                 let number: serde_json::Number =
                     serde_json::from_str(raw).map_err(|error| error.to_string())?;
                 let original = super::validation::canonical_decimal(raw).map_err(|_| {
-                    "Unsupported numeric precision in database configuration".to_owned()
+                    Refusal::new(
+                        FailureReason::InvalidConfig,
+                        "Unsupported numeric precision in database configuration",
+                    )
                 })?;
                 let encoded =
                     super::validation::canonical_decimal(&number.to_string()).map_err(|_| {
-                        "Unsupported numeric precision in database configuration".to_owned()
+                        Refusal::new(
+                            FailureReason::InvalidConfig,
+                            "Unsupported numeric precision in database configuration",
+                        )
                     })?;
                 if original != encoded {
-                    return Err("Conversion would round an unknown numeric field".to_owned());
+                    return Err(Refusal::new(
+                        FailureReason::InvalidConfig,
+                        "Conversion would round an unknown numeric field",
+                    ));
                 }
                 continue;
             }
@@ -168,23 +192,29 @@ fn ensure_lossless_numbers(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-fn plan(vault: &Path, container: &Path) -> Result<Plan, String> {
+fn plan(vault: &Path, container: &Path) -> Result<Plan, Refusal> {
     let source = manifest_path_for_container(container);
     let source = checked(vault, &relative(vault, &source)?)?;
-    let original = fs::read(&source).map_err(|error| error.to_string())?;
+    let original = fs::read(&source).map_err(Refusal::io)?;
     ensure_lossless_numbers(&original)?;
-    let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
+    let parsed = parse_manifest(&original)?;
     if !parsed.is_writable() || parsed.value.format_version != 1 {
-        return Err("Database layout is not eligible for conversion".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "Database layout is not eligible for conversion",
+        ));
     }
     if !regular_files(&container.join(".ambd/records"))?.is_empty() {
-        return Err("Legacy record values require a separate reviewed conversion".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "Legacy record values require a separate reviewed conversion",
+        ));
     }
     let destination = container.join(format!(
         "{}.json",
         container
             .file_name()
-            .ok_or("Database container has no name")?
+            .ok_or_else(|| Refusal::new(FailureReason::Failed, "Database container has no name"))?
             .to_string_lossy()
     ));
     for candidate in [
@@ -193,16 +223,25 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, String> {
             "{}.database",
             container
                 .file_name()
-                .ok_or("Database container has no name")?
+                .ok_or_else(|| Refusal::new(
+                    FailureReason::Failed,
+                    "Database container has no name"
+                ))?
                 .to_string_lossy()
         )),
     ] {
         if candidate != source && candidate.exists() {
-            return Err("Multiple database manifests require review before conversion".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Multiple database manifests require review before conversion",
+            ));
         }
     }
     if destination != source && destination.exists() {
-        return Err("Database manifest destination already exists".to_owned());
+        return Err(Refusal::new(
+            FailureReason::NameTaken,
+            "Database manifest destination already exists",
+        ));
     }
     let mut value: Value = serde_json::from_slice(&original).map_err(|error| error.to_string())?;
     if let Some(path) = value.pointer("/cover/relativePath").and_then(Value::as_str) {
@@ -222,27 +261,39 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, String> {
     for (directory, template) in [("templates", true), ("views", false)] {
         for path in regular_files(&container.join(".ambd").join(directory))? {
             let path = checked(vault, &relative(vault, &path)?)?;
-            let bytes = fs::read(&path).map_err(|error| error.to_string())?;
+            let bytes = fs::read(&path).map_err(Refusal::io)?;
             ensure_lossless_numbers(&bytes)?;
             if template {
-                let item = parse_template(&bytes).map_err(|error| error.to_string())?;
+                let item = parse_template(&bytes)?;
                 if !item.is_writable() || item.value.database_id != parsed.value.database_id {
-                    return Err("Legacy template cannot be safely converted".to_owned());
+                    return Err(Refusal::new(
+                        FailureReason::Failed,
+                        "Legacy template cannot be safely converted",
+                    ));
                 }
                 if templates
                     .iter()
                     .any(|old| old.template_id == item.value.template_id)
                 {
-                    return Err("Duplicate legacy template identity".to_owned());
+                    return Err(Refusal::new(
+                        FailureReason::Failed,
+                        "Duplicate legacy template identity",
+                    ));
                 }
                 templates.push(item.value);
             } else {
-                let item = parse_view(&bytes).map_err(|error| error.to_string())?;
+                let item = parse_view(&bytes)?;
                 if !item.is_writable() || item.value.database_id != parsed.value.database_id {
-                    return Err("Legacy view cannot be safely converted".to_owned());
+                    return Err(Refusal::new(
+                        FailureReason::Failed,
+                        "Legacy view cannot be safely converted",
+                    ));
                 }
                 if views.iter().any(|old| old.view_id == item.value.view_id) {
-                    return Err("Duplicate legacy view identity".to_owned());
+                    return Err(Refusal::new(
+                        FailureReason::Failed,
+                        "Duplicate legacy view identity",
+                    ));
                 }
                 views.push(item.value);
             }
@@ -257,14 +308,14 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, String> {
     }
     for path in regular_files(&container.join(".ambd/assets"))? {
         let path = checked(vault, &relative(vault, &path)?)?;
-        if fs::metadata(&path)
-            .map_err(|error| error.to_string())?
-            .len()
-            > crate::bundle::MAX_ATTACHMENT_FILE_SIZE
+        if fs::metadata(&path).map_err(Refusal::io)?.len() > crate::bundle::MAX_ATTACHMENT_FILE_SIZE
         {
-            return Err("A legacy asset exceeds the supported size limit".to_owned());
+            return Err(Refusal::new(
+                FailureReason::TooLarge,
+                "A legacy asset exceeds the supported size limit",
+            ));
         }
-        let bytes = fs::read(&path).map_err(|error| error.to_string())?;
+        let bytes = fs::read(&path).map_err(Refusal::io)?;
         let tail = path
             .strip_prefix(container.join(".ambd/assets"))
             .map_err(|error| error.to_string())?;
@@ -272,8 +323,11 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, String> {
             vault,
             &relative(vault, &container.join("assets").join(tail))?,
         )?;
-        if target.exists() && fs::read(&target).map_err(|error| error.to_string())? != bytes {
-            return Err("An asset destination contains different bytes".to_owned());
+        if target.exists() && fs::read(&target).map_err(Refusal::io)? != bytes {
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "An asset destination contains different bytes",
+            ));
         }
         files.push(FileBackup {
             source: relative(vault, &path)?,
@@ -291,7 +345,10 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, String> {
             .map_err(|error| error.to_string())?
             .contains(".ambd/assets/")
         {
-            return Err("Custom configuration links to legacy assets require review".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Custom configuration links to legacy assets require review",
+            ));
         }
         for note in discover_vault(vault)?
             .notes
@@ -299,22 +356,31 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, String> {
             .filter(|note| note.path.starts_with(container))
         {
             if fs::read_to_string(&note.path)
-                .map_err(|error| error.to_string())?
+                .map_err(Refusal::io)?
                 .contains(".ambd/assets/")
             {
-                return Err("Custom Markdown links to legacy assets require review".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::Failed,
+                    "Custom Markdown links to legacy assets require review",
+                ));
             }
         }
     }
     let mut updated = serde_json::to_vec_pretty(&value).map_err(|error| error.to_string())?;
     updated.push(b'\n');
     if updated.len() > MAX_JSON_BYTES {
-        return Err("Combined database configuration exceeds the size limit".to_owned());
+        return Err(Refusal::new(
+            FailureReason::TooLarge,
+            "Combined database configuration exceeds the size limit",
+        ));
     }
-    let manifest = parse_manifest(&updated).map_err(|error| error.to_string())?;
+    let manifest = parse_manifest(&updated)?;
     let validation = super::validation::validate_manifest(&manifest.value);
     if validation.read_only || !validation.errors.is_empty() {
-        return Err("Combined database configuration is invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Combined database configuration is invalid",
+        ));
     }
     Ok(Plan {
         journal: Journal {
@@ -329,49 +395,64 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, String> {
     })
 }
 
-fn save_journal(directory: &Path, journal: &Journal) -> Result<(), String> {
+fn save_journal(directory: &Path, journal: &Journal) -> Result<(), Refusal> {
     let bytes = serde_json::to_vec_pretty(journal).map_err(|error| error.to_string())?;
-    frontmatter::atomic_write_bytes(&directory.join("plan.json"), &bytes)
+    frontmatter::atomic_write_bytes(&directory.join("plan.json"), &bytes).map_err(Refusal::from)
 }
 
-fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, String> {
+fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, Refusal> {
     match fs::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.to_string()),
+        Err(error) => Err(Refusal::io(error)),
     }
 }
 
-fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(), String> {
+fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(), Refusal> {
     if journal.version != 1 || journal.files.is_empty() {
-        return Err("Unsupported database layout journal".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Unsupported database layout journal",
+        ));
     }
     let container = checked(vault, &journal.container)?;
     // Validate every original and destination before restoring any of them.
     for (index, file) in journal.files.iter().enumerate() {
         let source = checked(vault, &file.source)?;
         if !source.starts_with(&container) {
-            return Err("Layout journal source escapes its container".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Layout journal source escapes its container",
+            ));
         }
         if index == 0 {
             if source.parent() != Some(container.as_path())
                 || !super::discovery::is_manifest_file_candidate(&source)
             {
-                return Err("Invalid manifest in layout journal".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::InvalidValue,
+                    "Invalid manifest in layout journal",
+                ));
             }
         } else if !["templates", "views", "assets"]
             .iter()
             .any(|name| source.starts_with(container.join(".ambd").join(name)))
         {
-            return Err("Invalid auxiliary source in layout journal".to_owned());
+            return Err(Refusal::new(
+                FailureReason::InvalidValue,
+                "Invalid auxiliary source in layout journal",
+            ));
         }
         let backup = checked(
             vault,
             &relative(vault, &directory.join(format!("{index}.backup")))?,
         )?;
-        let bytes = fs::read(backup).map_err(|error| error.to_string())?;
+        let bytes = fs::read(backup).map_err(Refusal::io)?;
         if raw_revision(&bytes) != file.revision {
-            return Err("Database layout backup is damaged".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Database layout backup is damaged",
+            ));
         }
         let current = read_optional(&source)?;
         if current.as_ref().is_some_and(|current| {
@@ -380,19 +461,28 @@ fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(),
                     && file.destination.as_ref() == Some(&file.source)
                     && raw_revision(current) == journal.updated_revision)
         }) {
-            return Err("Database changed after an interrupted conversion".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Database changed after an interrupted conversion",
+            ));
         }
         if let Some(destination) = &file.destination {
             let destination = checked(vault, destination)?;
             if !destination.starts_with(&container) {
-                return Err("Layout journal destination escapes its container".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::Failed,
+                    "Layout journal destination escapes its container",
+                ));
             }
             if (index == 0
                 && (destination.parent() != Some(container.as_path())
                     || !super::discovery::is_manifest_file_candidate(&destination)))
                 || (index > 0 && !destination.starts_with(container.join("assets")))
             {
-                return Err("Invalid destination in layout journal".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::InvalidValue,
+                    "Invalid destination in layout journal",
+                ));
             }
             if destination != source {
                 if let Some(current) = read_optional(&destination)? {
@@ -402,7 +492,10 @@ fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(),
                         &file.revision
                     };
                     if raw_revision(&current) != *expected {
-                        return Err("Database conversion destination was changed".to_owned());
+                        return Err(Refusal::new(
+                            FailureReason::Failed,
+                            "Database conversion destination was changed",
+                        ));
                     }
                 }
             }
@@ -424,14 +517,14 @@ fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(),
                 .map_err(|error| format!("Could not restore database asset: {error:?}"))?;
             }
         } else {
-            let bytes = fs::read(backup).map_err(|error| error.to_string())?;
+            let bytes = fs::read(backup).map_err(Refusal::io)?;
             frontmatter::atomic_write_bytes(&source, &bytes)?;
         }
         if !file.destination_existed {
             if let Some(destination) = &file.destination {
                 let destination = checked(vault, destination)?;
                 if destination != source && destination.exists() {
-                    fs::remove_file(destination).map_err(|error| error.to_string())?;
+                    fs::remove_file(destination).map_err(Refusal::io)?;
                 }
             }
         }
@@ -440,7 +533,7 @@ fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(),
     save_journal(directory, journal)
 }
 
-fn prune_empty_directories(root: &Path) -> Result<(), String> {
+fn prune_empty_directories(root: &Path) -> Result<(), Refusal> {
     if !root.exists() {
         return Ok(());
     }
@@ -457,23 +550,23 @@ fn prune_empty_directories(root: &Path) -> Result<(), String> {
                     error.kind(),
                     std::io::ErrorKind::DirectoryNotEmpty | std::io::ErrorKind::NotFound
                 ) => {}
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(Refusal::io(error)),
         }
     }
     Ok(())
 }
 
-pub fn upgrade(vault: &Path) -> Result<LayoutStatus, String> {
+pub fn upgrade(vault: &Path) -> Result<LayoutStatus, Refusal> {
     let root = checked(vault, JOURNALS)?;
     if root.exists() {
-        for entry in fs::read_dir(&root).map_err(|error| error.to_string())? {
-            let directory = entry.map_err(|error| error.to_string())?.path();
+        for entry in fs::read_dir(&root).map_err(Refusal::io)? {
+            let directory = entry.map_err(Refusal::io)?.path();
             let journal_path = checked(vault, &relative(vault, &directory.join("plan.json"))?)?;
             if !journal_path.exists() {
                 continue;
             }
             let mut journal: Journal =
-                serde_json::from_slice(&fs::read(journal_path).map_err(|error| error.to_string())?)
+                serde_json::from_slice(&fs::read(journal_path).map_err(Refusal::io)?)
                     .map_err(|error| error.to_string())?;
             if journal.status == "inProgress" {
                 rollback(vault, &directory, &mut journal)?;
@@ -483,9 +576,7 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, String> {
     let discovery = discover_vault(vault)?;
     let mut plans = Vec::new();
     for database in discovery.databases {
-        let parsed =
-            parse_manifest(&fs::read(&database.manifest_path).map_err(|error| error.to_string())?)
-                .map_err(|error| error.to_string())?;
+        let parsed = parse_manifest(&fs::read(&database.manifest_path).map_err(Refusal::io)?)?;
         if parsed.value.format_version == 1 {
             plans.push(plan(vault, &database.container_path)?);
         }
@@ -493,7 +584,7 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, String> {
     // No vault file has changed until every database passed preflight.
     for mut plan in plans {
         let directory = root.join(ulid::Ulid::generate().to_string());
-        fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+        fs::create_dir_all(&directory).map_err(Refusal::io)?;
         for (index, bytes) in plan.originals.iter().enumerate() {
             let backup = directory.join(format!("{index}.backup"));
             if let Some(bytes) = bytes {
@@ -509,18 +600,23 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, String> {
                 )
                 .map_err(|error| format!("Could not publish database asset backup: {error:?}"))?;
             }
-            let bytes = fs::read(&backup).map_err(|error| error.to_string())?;
+            let bytes = fs::read(&backup).map_err(Refusal::io)?;
             if raw_revision(&bytes) != plan.journal.files[index].revision {
-                return Err("Database source changed while its backup was copied".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::Failed,
+                    "Database source changed while its backup was copied",
+                ));
             }
         }
         save_journal(&directory, &plan.journal)?;
         let result = (|| {
             for file in &plan.journal.files {
-                let bytes =
-                    fs::read(checked(vault, &file.source)?).map_err(|error| error.to_string())?;
+                let bytes = fs::read(checked(vault, &file.source)?).map_err(Refusal::io)?;
                 if raw_revision(&bytes) != file.revision {
-                    return Err("Database changed during conversion preflight".to_owned());
+                    return Err(Refusal::new(
+                        FailureReason::Failed,
+                        "Database changed during conversion preflight",
+                    ));
                 }
             }
             for (index, file) in plan.journal.files.iter().enumerate().skip(1) {
@@ -533,21 +629,21 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, String> {
                             crate::bundle::MAX_ATTACHMENT_FILE_SIZE,
                         )
                         .map_err(|error| format!("Could not copy database asset: {error:?}"))?;
-                    } else if raw_revision(&fs::read(&path).map_err(|error| error.to_string())?)
-                        != file.revision
+                    } else if raw_revision(&fs::read(&path).map_err(Refusal::io)?) != file.revision
                     {
-                        return Err(
-                            "Database asset destination changed during conversion".to_owned()
-                        );
+                        return Err(Refusal::new(
+                            FailureReason::Failed,
+                            "Database asset destination changed during conversion",
+                        ));
                     }
                 }
             }
             let file = &plan.journal.files[0];
             let destination = checked(
                 vault,
-                file.destination
-                    .as_ref()
-                    .ok_or("Manifest destination is missing")?,
+                file.destination.as_ref().ok_or_else(|| {
+                    Refusal::new(FailureReason::Failed, "Manifest destination is missing")
+                })?,
             )?;
             if file.destination_existed {
                 frontmatter::atomic_write_bytes(&destination, &plan.updated)?;
@@ -560,12 +656,13 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, String> {
                     continue;
                 }
                 let source = checked(vault, &file.source)?;
-                if raw_revision(&fs::read(&source).map_err(|error| error.to_string())?)
-                    != file.revision
-                {
-                    return Err("Database source changed during conversion".to_owned());
+                if raw_revision(&fs::read(&source).map_err(Refusal::io)?) != file.revision {
+                    return Err(Refusal::new(
+                        FailureReason::Failed,
+                        "Database source changed during conversion",
+                    ));
                 }
-                fs::remove_file(source).map_err(|error| error.to_string())?;
+                fs::remove_file(source).map_err(Refusal::io)?;
             }
             prune_empty_directories(&checked(
                 vault,
@@ -577,7 +674,10 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, String> {
         if let Err(error) = result {
             plan.journal.status = "inProgress".to_owned();
             rollback(vault, &directory, &mut plan.journal).map_err(|rollback_error| {
-                format!("{error}; rollback retained for review: {rollback_error}")
+                Refusal::new(
+                    error.reason.combine(rollback_error.reason),
+                    format!("{error}; rollback retained for review: {rollback_error}"),
+                )
             })?;
             return Err(error);
         }

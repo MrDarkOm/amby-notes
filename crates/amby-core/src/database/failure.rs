@@ -4,10 +4,9 @@
 //! this code.
 //!
 //! Preferred: a write path returns a [`Refusal`], which carries its reason next to the sentence, so
-//! rewording the sentence cannot change what the person is told. Property creation, type changes,
-//! settings, edits, option edits and value writes carry typed refusals. Other
-//! write paths still report `Result<_, String>`
-//! and their sentence is classified by [`classify`] at the command boundary. A sentence nobody
+//! rewording the sentence cannot change what the person is told.
+//! Database mutations, lookups and recovery carry typed refusals. Legacy helper errors still use
+//! [`classify`] when crossing into a typed path. A sentence nobody
 //! classified is `Failed`, which the interface words as a general failure with the command's own
 //! code beside it.
 //!
@@ -64,6 +63,40 @@ pub enum FailureReason {
     Io,
     /// Nothing more specific is known.
     Failed,
+}
+
+impl FailureReason {
+    /// Match the legacy precedence for a compound failure without scanning
+    /// interpolated paths or diagnostics. Recovery always takes priority.
+    pub(super) fn combine(self, other: Self) -> Self {
+        use FailureReason::*;
+        [
+            RecoveryRequired,
+            RolledBack,
+            RevisionConflict,
+            Locked,
+            ReadOnly,
+            StatusRequired,
+            ValuesNotEmpty,
+            HasDependents,
+            FormulaInvalid,
+            LastView,
+            NameTaken,
+            InvalidName,
+            YamlConflict,
+            NotFound,
+            RelationInvalid,
+            TooLarge,
+            InvalidConfig,
+            InvalidValue,
+            Io,
+            StaleCursor,
+            Failed,
+        ]
+        .into_iter()
+        .find(|&r| r == self || r == other)
+        .unwrap_or(self)
+    }
 }
 
 /// The refusals of an option edit whose CLI and MCP code is finer than any [`FailureReason`]
@@ -191,6 +224,10 @@ pub struct Refusal {
 }
 
 impl Refusal {
+    pub(super) fn io(error: std::io::Error) -> Self {
+        Self::new(FailureReason::Io, error.to_string())
+    }
+
     pub fn new(reason: FailureReason, message: impl Into<String>) -> Self {
         Self {
             reason,
@@ -250,6 +287,26 @@ impl std::error::Error for Refusal {}
 impl From<Refusal> for String {
     fn from(refusal: Refusal) -> Self {
         refusal.message
+    }
+}
+
+impl From<super::format::FormatError> for Refusal {
+    fn from(error: super::format::FormatError) -> Self {
+        use super::format::FormatError::*;
+        // Preserve the wire categories, including the generic size and depth
+        // errors. Only opaque serde diagnostics still need the legacy fallback.
+        let reason = match &error {
+            ReadOnly(_) | UnsupportedFormatVersion { .. } => FailureReason::ReadOnly,
+            NotAnObject | InvalidFormatVersion => FailureReason::InvalidValue,
+            InvalidJson(_) | Serialization(_) => return Self::classified(error.to_string()),
+            Empty
+            | TooLarge { .. }
+            | TooDeep { .. }
+            | InvalidUtf8
+            | MissingField(_)
+            | WrongFormat { .. } => FailureReason::Failed,
+        };
+        Self::new(reason, error.to_string())
     }
 }
 
@@ -404,6 +461,16 @@ pub fn classify(message: &str) -> FailureReason {
         return FailureReason::Io;
     }
     FailureReason::Failed
+}
+
+/// Check both public representations against fixed expectations, independent of the classifier.
+#[cfg(test)]
+pub(super) fn check_refusal(refusal: Refusal, code: &str, message: &str, reason: &str, tool: &str) {
+    assert_eq!(
+        serde_json::to_value(super::model::DatabaseError::refused(code, refusal.clone())).unwrap(),
+        serde_json::json!({"kind":"failed","code":code,"message":message,"reason":reason})
+    );
+    assert_eq!(crate::vault_tools::database::refusal_error(refusal), tool);
 }
 
 #[cfg(test)]

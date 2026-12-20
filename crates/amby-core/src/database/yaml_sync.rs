@@ -5,6 +5,7 @@
 //! blocked as a conflict, so a last-writer-wins shortcut cannot be introduced
 //! by a UI caller.
 
+use crate::database::failure::{FailureReason, Refusal};
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
@@ -244,7 +245,7 @@ pub fn sync_note(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &DatabaseYamlSyncRequest,
-) -> Result<DatabaseYamlSyncResult, String> {
+) -> Result<DatabaseYamlSyncResult, Refusal> {
     sync_note_with_resolution(vault, watcher, request, None, None)
 }
 
@@ -252,7 +253,7 @@ pub fn resolve_yaml_conflict(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &DatabaseYamlResolveRequest,
-) -> Result<DatabaseYamlSyncResult, String> {
+) -> Result<DatabaseYamlSyncResult, Refusal> {
     let sync_request = DatabaseYamlSyncRequest {
         expected_generation: request.expected_generation,
         database_id: request.database_id.clone(),
@@ -285,31 +286,43 @@ fn sync_note_with_resolution(
     request: &DatabaseYamlSyncRequest,
     forced_resolution: Option<ForcedResolution<'_>>,
     expected_note_revision: Option<&str>,
-) -> Result<DatabaseYamlSyncResult, String> {
+) -> Result<DatabaseYamlSyncResult, Refusal> {
     if ulid::Ulid::from_string(&request.database_id).is_err()
         || ulid::Ulid::from_string(&request.note_id).is_err()
     {
-        return Err("databaseId and noteId must be canonical ULIDs".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidValue,
+            "databaseId and noteId must be canonical ULIDs",
+        ));
     }
     let discovery = super::discovery::discover_vault(vault)?;
     let database = discovery
         .databases
         .iter()
         .find(|database| database.database_id == request.database_id)
-        .ok_or_else(|| "Database was not found".to_owned())?;
+        .ok_or_else(|| Refusal::new(FailureReason::NotFound, "Database was not found"))?;
     if database.read_only {
-        return Err("Database is read-only".to_owned());
+        return Err(Refusal::new(
+            FailureReason::ReadOnly,
+            "Database is read-only",
+        ));
     }
-    let manifest_bytes = fs::read(&database.manifest_path).map_err(|error| error.to_string())?;
-    let manifest = parse_manifest(&manifest_bytes).map_err(|error| error.to_string())?;
+    let manifest_bytes = fs::read(&database.manifest_path).map_err(Refusal::io)?;
+    let manifest = parse_manifest(&manifest_bytes)?;
     if manifest.value.format_version >= 2 {
-        return Err("The current database format stores values only in Markdown".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "The current database format stores values only in Markdown",
+        ));
     }
     if !super::validation::validate_manifest(&manifest.value)
         .errors
         .is_empty()
     {
-        return Err("Database manifest is invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidValue,
+            "Database manifest is invalid",
+        ));
     }
     let note = discovery
         .notes
@@ -318,31 +331,41 @@ fn sync_note_with_resolution(
             note.note_id.as_deref() == Some(request.note_id.as_str())
                 && note.owner_database_id.as_deref() == Some(request.database_id.as_str())
         })
-        .ok_or_else(|| "Database row was not found".to_owned())?;
+        .ok_or_else(|| Refusal::new(FailureReason::NotFound, "Database row was not found"))?;
     let note_path = &note.path;
-    let original_note_bytes = fs::read(note_path).map_err(|error| error.to_string())?;
+    let original_note_bytes = fs::read(note_path).map_err(Refusal::io)?;
     let source = String::from_utf8(original_note_bytes.clone())
         .map_err(|_| "Note source is not valid UTF-8".to_owned())?;
     let initial_note_revision = crate::index::note_index::body_revision(&source);
     if let Some(expected_note_revision) = expected_note_revision {
         if expected_note_revision != initial_note_revision {
-            return Err("Note revision changed during YAML sync".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "Note revision changed during YAML sync",
+            ));
         }
     }
-    let mapping = crate::frontmatter::frontmatter_yaml_mapping(&source)?
-        .ok_or_else(|| "YAML sync requires a closed frontmatter envelope".to_owned())?;
+    let mapping = crate::frontmatter::frontmatter_yaml_mapping(&source)?.ok_or_else(|| {
+        Refusal::new(
+            FailureReason::Failed,
+            "YAML sync requires a closed frontmatter envelope",
+        )
+    })?;
 
     let record_path = database
         .container_path
         .join(".ambd/records")
         .join(format!("{}.json", request.note_id));
     let (original_record_bytes, parsed_record, record_was_new) = if record_path.exists() {
-        let bytes = fs::read(&record_path).map_err(|error| error.to_string())?;
-        let parsed = parse_record(&bytes).map_err(|error| error.to_string())?;
+        let bytes = fs::read(&record_path).map_err(Refusal::io)?;
+        let parsed = parse_record(&bytes)?;
         if parsed.value.database_id != request.database_id
             || parsed.value.note_id != request.note_id
         {
-            return Err("Record does not belong to the requested database row".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "Record does not belong to the requested database row",
+            ));
         }
         (bytes, Some(parsed), false)
     } else {
@@ -357,7 +380,10 @@ fn sync_note_with_resolution(
         .map(|record| record.revision.as_str())
         .unwrap_or_default();
     if expected_record_revision != request.expected_record_revision {
-        return Err("Record revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Record revision conflict",
+        ));
     }
     let mut record = parsed_record
         .as_ref()
@@ -385,7 +411,10 @@ fn sync_note_with_resolution(
             continue;
         }
         if !seen_keys.insert(binding.key.clone()) {
-            return Err(format!("YAML binding key is duplicated: {}", binding.key));
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                format!("YAML binding key is duplicated: {}", binding.key),
+            ));
         }
         let property_id = property.id().unwrap_or_default();
         let mut shard = record.values.get(property_id).cloned();
@@ -416,17 +445,26 @@ fn sync_note_with_resolution(
                     let manual_value = forced
                         .manual_value_json
                         .ok_or_else(|| {
-                            "Manual YAML resolution requires a property value".to_owned()
+                            Refusal::new(
+                                FailureReason::Failed,
+                                "Manual YAML resolution requires a property value",
+                            )
                         })
                         .and_then(|value| {
                             serde_json::from_str::<PropertyValue>(value).map_err(|error| {
-                                format!("Manual property value is invalid: {error}")
+                                Refusal::new(
+                                    FailureReason::InvalidValue,
+                                    format!("Manual property value is invalid: {error}"),
+                                )
                             })
                         })?;
                     if manual_value.kind() != property.kind() {
-                        return Err(format!(
-                            "Manual property value type does not match {}",
-                            property.kind()
+                        return Err(Refusal::new(
+                            FailureReason::Failed,
+                            format!(
+                                "Manual property value type does not match {}",
+                                property.kind()
+                            ),
                         ));
                     }
                     property_value_to_yaml(property, &manual_value)?;
@@ -536,14 +574,20 @@ fn sync_note_with_resolution(
     }
 
     if forced_resolution.is_some() && !forced_applied {
-        return Err("YAML conflict property is not a supported two-way binding".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "YAML conflict property is not a supported two-way binding",
+        ));
     }
 
     if !validate_record(&record, Some(&manifest.value))
         .errors
         .is_empty()
     {
-        return Err("YAML sync produced an invalid record".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidValue,
+            "YAML sync produced an invalid record",
+        ));
     }
     let note_changed = next_note.as_bytes() != original_note_bytes.as_slice();
     let record_bytes = if record_changed {
@@ -553,9 +597,7 @@ fn sync_note_with_resolution(
             bytes.push(b'\n');
             bytes
         } else {
-            prepare_json(parsed_record.as_ref().expect("existing record"), &record)
-                .map_err(|error| error.to_string())?
-                .bytes
+            prepare_json(parsed_record.as_ref().expect("existing record"), &record)?.bytes
         }
     } else {
         original_record_bytes.clone()
@@ -573,15 +615,24 @@ fn sync_note_with_resolution(
         });
     }
 
-    if fs::read(note_path).map_err(|error| error.to_string())? != original_note_bytes {
-        return Err("Note changed during YAML sync".to_owned());
+    if fs::read(note_path).map_err(Refusal::io)? != original_note_bytes {
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Note changed during YAML sync",
+        ));
     }
     if record_was_new {
         if record_path.exists() {
-            return Err("Record appeared during YAML sync".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "Record appeared during YAML sync",
+            ));
         }
-    } else if fs::read(&record_path).map_err(|error| error.to_string())? != original_record_bytes {
-        return Err("Record changed during YAML sync".to_owned());
+    } else if fs::read(&record_path).map_err(Refusal::io)? != original_record_bytes {
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Record changed during YAML sync",
+        ));
     }
     if record_changed {
         crate::history::snapshot_before_write(
@@ -619,10 +670,11 @@ fn sync_note_with_resolution(
             if record_was_new {
                 frontmatter::atomic_write_bytes_new(&record_path, &record_bytes).map_err(
                     |error| match error {
-                        AtomicCreateError::AlreadyExists => {
-                            "Record appeared during YAML sync".to_owned()
-                        }
-                        AtomicCreateError::Other(error) => error,
+                        AtomicCreateError::AlreadyExists => Refusal::new(
+                            FailureReason::RevisionConflict,
+                            "Record appeared during YAML sync",
+                        ),
+                        AtomicCreateError::Other(error) => error.into(),
                     },
                 )?;
             } else {
@@ -633,7 +685,7 @@ fn sync_note_with_resolution(
         if note_changed {
             frontmatter::atomic_write_bytes(note_path, next_note.as_bytes())?;
         }
-        Ok::<(), String>(())
+        Ok::<(), Refusal>(())
     })();
     if let Err(error) = write_result {
         if wrote_record {
@@ -954,5 +1006,34 @@ mod tests {
         assert!(result.conflicts.is_empty());
         assert_eq!(record["values"][property_id]["decimal"], "4");
         assert!(note.contains("count: '4'") || note.contains("count: \"4\""));
+    }
+
+    #[test]
+    fn yaml_refusal_contract() {
+        use crate::database::failure::check_refusal;
+        let (vault, database_id, _) = sync_fixture("1", "1", "2");
+        let mut request = DatabaseYamlSyncRequest {
+            expected_generation: 1,
+            database_id,
+            note_id: "01J00000000000000000000001".into(),
+            expected_record_revision: "stale".into(),
+        };
+        let watcher = SelfWriteTracker::new();
+        check_refusal(
+            sync_note(&vault, &watcher, &request).unwrap_err(),
+            "databaseYamlSyncFailed",
+            "Record revision conflict",
+            "revision_conflict",
+            "revisionConflict",
+        );
+        request.note_id.clear();
+        check_refusal(
+            sync_note(&vault, &watcher, &request).unwrap_err(),
+            "databaseYamlSyncFailed",
+            "databaseId and noteId must be canonical ULIDs",
+            "invalid_value",
+            "invalidValue",
+        );
+        std::fs::remove_dir_all(vault).unwrap();
     }
 }

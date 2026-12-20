@@ -1,3 +1,4 @@
+use crate::database::failure::{FailureReason, Refusal};
 use std::fs;
 use std::path::Path;
 
@@ -34,36 +35,54 @@ pub fn import_database_asset(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &ImportDatabaseAssetRequest,
-) -> Result<ImportedDatabaseAsset, String> {
+) -> Result<ImportedDatabaseAsset, Refusal> {
     if ulid::Ulid::from_string(&request.database_id).is_err()
         || ulid::Ulid::from_string(&request.note_id).is_err()
     {
-        return Err("databaseId and noteId must be canonical ULIDs".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidValue,
+            "databaseId and noteId must be canonical ULIDs",
+        ));
     }
     let discovery = discover_vault(vault)?;
     let database = discovery
         .databases
         .iter()
         .find(|database| database.database_id == request.database_id)
-        .ok_or_else(|| "Database was not found".to_owned())?;
+        .ok_or_else(|| Refusal::new(FailureReason::NotFound, "Database was not found"))?;
     if database.read_only {
-        return Err("Database is read-only".to_owned());
+        return Err(Refusal::new(
+            FailureReason::ReadOnly,
+            "Database is read-only",
+        ));
     }
     if !discovery.notes.iter().any(|note| {
         note.note_id.as_deref() == Some(request.note_id.as_str())
             && note.owner_database_id.as_deref() == Some(request.database_id.as_str())
     }) {
-        return Err("Row does not belong to database".to_owned());
+        return Err(Refusal::new(
+            FailureReason::NotFound,
+            "Row does not belong to database",
+        ));
     }
     let source = Path::new(&request.source_path);
-    let metadata = source
-        .metadata()
-        .map_err(|error| format!("Could not read source asset: {error}"))?;
+    let metadata = source.metadata().map_err(|error| {
+        Refusal::new(
+            FailureReason::Io,
+            format!("Could not read source asset: {error}"),
+        )
+    })?;
     if !metadata.is_file() {
-        return Err("Source asset is not a file".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "Source asset is not a file",
+        ));
     }
     if metadata.len() > MAX_ATTACHMENT_FILE_SIZE {
-        return Err("Source asset exceeds the attachment size limit".to_owned());
+        return Err(Refusal::new(
+            FailureReason::TooLarge,
+            "Source asset exceeds the attachment size limit",
+        ));
     }
     let original_name = source
         .file_name()
@@ -90,7 +109,7 @@ pub fn import_database_asset(
         assets_dir.join(&request.note_id)
     };
     let assets_dir = paths::confine(vault, &assets_dir)?;
-    fs::create_dir_all(&assets_dir).map_err(|error| error.to_string())?;
+    fs::create_dir_all(&assets_dir).map_err(Refusal::io)?;
     for _ in 0..1_000 {
         let name = random_asset_name(&extension);
         let destination = paths::confine(vault, &assets_dir.join(&name))?;
@@ -116,11 +135,14 @@ pub fn import_database_asset(
             Err(AtomicCreateError::AlreadyExists) => watcher.cancel_prepared_write(&prepared),
             Err(AtomicCreateError::Other(error)) => {
                 watcher.cancel_prepared_write(&prepared);
-                return Err(error);
+                return Err(error.into());
             }
         }
     }
-    Err("Could not allocate a unique database asset filename".to_owned())
+    Err(Refusal::new(
+        FailureReason::Failed,
+        "Could not allocate a unique database asset filename",
+    ))
 }
 
 const MAX_RESOLVED_ASSETS: usize = 200;
@@ -149,10 +171,11 @@ pub struct ResolvedDatabaseAssetPaths {
 pub fn resolve_database_asset_paths(
     vault: &Path,
     request: &ResolveDatabaseAssetPathsRequest,
-) -> Result<ResolvedDatabaseAssetPaths, String> {
+) -> Result<ResolvedDatabaseAssetPaths, Refusal> {
     if request.relative_paths.len() > MAX_RESOLVED_ASSETS {
-        return Err(format!(
-            "At most {MAX_RESOLVED_ASSETS} assets can be resolved at once"
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            format!("At most {MAX_RESOLVED_ASSETS} assets can be resolved at once"),
         ));
     }
     let container = super::mutations::find_database_container(vault, &request.database_id)?;

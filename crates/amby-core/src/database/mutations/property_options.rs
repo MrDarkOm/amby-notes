@@ -137,8 +137,8 @@ pub fn update_database_property_options(
     let inputs = normalize_option_inputs(&request.options)?;
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
+    let original = fs::read(&manifest_path).map_err(Refusal::io)?;
+    let parsed = parse_manifest(&original)?;
     if parsed.revision != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
@@ -264,8 +264,8 @@ pub fn update_database_property_options(
             "Option update would make the database manifest invalid",
         ));
     }
-    let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
-    let current = fs::read(&manifest_path).map_err(|error| error.to_string())?;
+    let prepared = prepare_json(&parsed, &manifest)?;
+    let current = fs::read(&manifest_path).map_err(Refusal::io)?;
     if raw_revision(&current) != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
@@ -418,8 +418,8 @@ pub fn add_database_property_option(
 ) -> Result<DatabaseOptionResult, Refusal> {
     let container = find_database_container(vault, database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
+    let original = fs::read(&manifest_path).map_err(Refusal::io)?;
+    let parsed = parse_manifest(&original)?;
     if parsed.revision != expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
@@ -448,5 +448,5 @@ pub fn add_database_property_option(
         .options
         .into_iter()
         .last()
-        .ok_or_else(|| Refusal::classified("The option list is empty"))
+        .ok_or_else(|| Refusal::new(FailureReason::Failed, "The option list is empty"))
 }

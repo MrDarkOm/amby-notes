@@ -3,6 +3,7 @@
 //! Searching and resolving are separate operations: a selected page must be
 //! named even when it is far outside any loaded search page.
 
+use crate::database::failure::{FailureReason, Refusal};
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
@@ -82,27 +83,30 @@ fn encode_cursor(sort_key: &[u8], note_id: &str) -> String {
     format!("{hex}:{note_id}")
 }
 
-fn decode_cursor(cursor: &str) -> Result<(Vec<u8>, String), String> {
+fn decode_cursor(cursor: &str) -> Result<(Vec<u8>, String), Refusal> {
     let (hex, note_id) = cursor
         .split_once(':')
-        .ok_or_else(|| "cursor is malformed".to_owned())?;
-    if hex.len() % 2 != 0 || ulid::Ulid::from_string(note_id).is_err() {
-        return Err("cursor is malformed".to_owned());
+        .ok_or_else(|| Refusal::new(FailureReason::Failed, "cursor is malformed"))?;
+    if !hex.is_ascii() || hex.len() % 2 != 0 || ulid::Ulid::from_string(note_id).is_err() {
+        return Err(Refusal::new(FailureReason::Failed, "cursor is malformed"));
     }
     let bytes = (0..hex.len())
         .step_by(2)
         .map(|index| u8::from_str_radix(&hex[index..index + 2], 16))
         .collect::<Result<Vec<_>, _>>()
-        .map_err(|_| "cursor is malformed".to_owned())?;
+        .map_err(|_| Refusal::new(FailureReason::Failed, "cursor is malformed"))?;
     Ok((bytes, note_id.to_owned()))
 }
 
 pub fn search_relation_candidates(
     conn: &Connection,
     request: &SearchRelationCandidatesRequest,
-) -> Result<RelationCandidatePage, String> {
+) -> Result<RelationCandidatePage, Refusal> {
     if ulid::Ulid::from_string(&request.database_id).is_err() {
-        return Err("databaseId must be a canonical ULID".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidValue,
+            "databaseId must be a canonical ULID",
+        ));
     }
     let exists = conn
         .query_row(
@@ -113,7 +117,10 @@ pub fn search_relation_candidates(
         .optional()
         .map_err(|error| error.to_string())?;
     if exists.is_none() {
-        return Err("Database was not found".to_owned());
+        return Err(Refusal::new(
+            FailureReason::NotFound,
+            "Database was not found",
+        ));
     }
     let limit = request
         .limit
@@ -185,10 +192,11 @@ pub fn search_relation_candidates(
 pub fn resolve_record_references(
     conn: &Connection,
     request: &ResolveRecordReferencesRequest,
-) -> Result<ResolvedRecordReferences, String> {
+) -> Result<ResolvedRecordReferences, Refusal> {
     if request.note_ids.len() > MAX_RESOLVED_REFERENCES {
-        return Err(format!(
-            "At most {MAX_RESOLVED_REFERENCES} references can be resolved at once"
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            format!("At most {MAX_RESOLVED_REFERENCES} references can be resolved at once"),
         ));
     }
     if request
@@ -196,7 +204,10 @@ pub fn resolve_record_references(
         .iter()
         .any(|id| ulid::Ulid::from_string(id).is_err())
     {
-        return Err("noteIds must be canonical ULIDs".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidValue,
+            "noteIds must be canonical ULIDs",
+        ));
     }
     let mut statement = conn
         .prepare("SELECT title, path FROM notes WHERE id = ?1")

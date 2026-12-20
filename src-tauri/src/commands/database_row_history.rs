@@ -125,7 +125,7 @@ pub(crate) fn redo_created_row(
     let _text_write = crate::paths::lock_text_write(&scope.active.root)
         .map_err(failed("redoDatabaseMutationFailed"))?;
     let restored = redo_row(&scope.active.root, &watcher.self_writes, database_id, row)
-        .map_err(failed("redoDatabaseMutationFailed"))?;
+        .map_err(|error| DatabaseError::refused("redoDatabaseMutationFailed", error))?;
     match restored {
         Err(refusal) => Ok(history.result(database_id, Vec::new(), Some(refusal))),
         Ok(mut created) => {

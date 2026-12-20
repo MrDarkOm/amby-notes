@@ -1,3 +1,4 @@
+use crate::database::failure::{FailureReason, Refusal};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -33,7 +34,7 @@ pub fn create_database(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &CreateDatabaseRequest,
-) -> Result<CreatedDatabase, String> {
+) -> Result<CreatedDatabase, Refusal> {
     create_database_with_ids(vault, watcher, request, None, &NewDatabaseExtras::default())
 }
 
@@ -154,34 +155,41 @@ pub(crate) fn create_database_with_ids(
     request: &CreateDatabaseRequest,
     planned: Option<&PlannedDatabaseIds>,
     extras: &NewDatabaseExtras,
-) -> Result<CreatedDatabase, String> {
+) -> Result<CreatedDatabase, Refusal> {
     let name = request.name.trim();
     if name.is_empty() || name.contains('/') || name.contains('\\') || name == "." || name == ".." {
-        return Err("Invalid database name".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidName,
+            "Invalid database name",
+        ));
     }
 
     let mut promoted_from: Option<(PathBuf, PathBuf)> = None;
     let mut created_note_path: Option<String> = None;
     let container = match request.mode {
         DatabaseCreateMode::Standalone => {
-            let parent = request
-                .parent_path
-                .as_deref()
-                .ok_or("Standalone database requires a parent path")?;
+            let parent = request.parent_path.as_deref().ok_or_else(|| {
+                Refusal::new(
+                    FailureReason::Failed,
+                    "Standalone database requires a parent path",
+                )
+            })?;
             let parent = Path::new(parent);
             if !parent.is_dir() {
-                return Err(format!(
-                    "Database parent is not a directory: {}",
-                    parent.display()
+                return Err(Refusal::new(
+                    FailureReason::Failed,
+                    format!("Database parent is not a directory: {}", parent.display()),
                 ));
             }
             parent.join(name)
         }
         DatabaseCreateMode::Attached => {
-            let note_path = request
-                .note_path
-                .as_deref()
-                .ok_or("Attached database requires a note path")?;
+            let note_path = request.note_path.as_deref().ok_or_else(|| {
+                Refusal::new(
+                    FailureReason::Failed,
+                    "Attached database requires a note path",
+                )
+            })?;
             let note_path = Path::new(note_path);
             let original = note_path.to_path_buf();
             let (main_note, _) = ensure_bundle_path(note_path)?;
@@ -191,12 +199,17 @@ pub(crate) fn create_database_with_ids(
             created_note_path = Some(main_note.to_string_lossy().to_string());
             main_note
                 .parent()
-                .ok_or("Attached note has no bundle parent")?
+                .ok_or_else(|| {
+                    Refusal::new(FailureReason::Failed, "Attached note has no bundle parent")
+                })?
                 .to_path_buf()
         }
     };
     if !container.starts_with(vault) {
-        return Err("Database container escapes vault".to_owned());
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            "Database container escapes vault",
+        ));
     }
     let ids = planned
         .cloned()
@@ -215,19 +228,22 @@ pub(crate) fn create_database_with_ids(
         Ok(bytes) => bytes,
         Err(error) => {
             rollback_promotion(promoted_from.as_ref())?;
-            return Err(error);
+            return Err(error.into());
         }
     };
     if manifest_path.exists() || container.join("ambd.json").exists() {
         rollback_promotion(promoted_from.as_ref())?;
-        return Err(format!(
-            "Database manifest already exists: {}",
-            manifest_path.display()
+        return Err(Refusal::new(
+            FailureReason::NameTaken,
+            format!(
+                "Database manifest already exists: {}",
+                manifest_path.display()
+            ),
         ));
     }
     let made_container = !container.exists();
     if made_container {
-        crate::atomic_fs::create_dir_with_retry(&container).map_err(|error| error.to_string())?;
+        crate::atomic_fs::create_dir_with_retry(&container).map_err(Refusal::io)?;
     }
     let prepared = watcher.prepare_write([(
         &manifest_path,
@@ -240,7 +256,7 @@ pub(crate) fn create_database_with_ids(
             let _ = fs::remove_dir(&container);
         }
         rollback_promotion(promoted_from.as_ref())?;
-        return Err(error);
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&prepared);
 
@@ -261,20 +277,26 @@ pub fn rename_database(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &RenameDatabaseRequest,
-) -> Result<RenamedDatabase, String> {
+) -> Result<RenamedDatabase, Refusal> {
     let name = request.name.trim();
     if name.is_empty() || name.contains('/') || name.contains('\\') || name == "." || name == ".." {
-        return Err("Invalid database name".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidName,
+            "Invalid database name",
+        ));
     }
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
+    let original = fs::read(&manifest_path).map_err(Refusal::io)?;
+    let parsed = parse_manifest(&original)?;
     if parsed.revision != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     if parsed.value.locked {
-        return Err("Database is locked".to_owned());
+        return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
     if parsed.value.name == name {
         return Ok(RenamedDatabase {
@@ -288,12 +310,18 @@ pub fn rename_database(
     manifest.name = name.to_owned();
     let report = validate_manifest(&manifest);
     if !report.errors.is_empty() {
-        return Err("Database name would make the manifest invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "Database name would make the manifest invalid",
+        ));
     }
-    let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
-    let current = fs::read(&manifest_path).map_err(|error| error.to_string())?;
+    let prepared = prepare_json(&parsed, &manifest)?;
+    let current = fs::read(&manifest_path).map_err(Refusal::io)?;
     if raw_revision(&current) != request.expected_manifest_revision {
-        return Err("Manifest revision conflict".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ));
     }
     crate::history::snapshot_before_write(
         vault,
@@ -307,7 +335,7 @@ pub fn rename_database(
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error);
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&write);
     Ok(RenamedDatabase {

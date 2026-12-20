@@ -261,3 +261,61 @@ fn query_failures_keep_their_own_code_and_get_a_reason() {
         }
     ));
 }
+
+#[test]
+fn format_refusals_preserve_desktop_and_tool_codes() {
+    use crate::database::format::{FormatError::*, ReadOnlyReason};
+    for (error, reason, tool) in [
+        (Empty, "failed", "unavailable"),
+        (TooLarge { bytes: 4, limit: 3 }, "failed", "unavailable"),
+        (TooDeep { depth: 4, limit: 3 }, "failed", "unavailable"),
+        (InvalidUtf8, "failed", "unavailable"),
+        (
+            InvalidJson("unexpected token".into()),
+            "invalid_value",
+            "invalidValue",
+        ),
+        (
+            InvalidJson("unknown field".into()),
+            "invalid_config",
+            "invalidArguments",
+        ),
+        (NotAnObject, "invalid_value", "invalidValue"),
+        (MissingField("format"), "failed", "unavailable"),
+        (
+            WrongFormat {
+                expected: "manifest",
+                actual: "other".into(),
+            },
+            "failed",
+            "unavailable",
+        ),
+        (InvalidFormatVersion, "invalid_value", "invalidValue"),
+        (
+            UnsupportedFormatVersion { actual: 99 },
+            "read_only",
+            "readOnly",
+        ),
+        (ReadOnly(ReadOnlyReason::Utf8Bom), "read_only", "readOnly"),
+        (Serialization("non-finite".into()), "failed", "unavailable"),
+    ] {
+        let message = error.to_string();
+        check_refusal(
+            Refusal::classified(&message),
+            "databaseRenameFailed",
+            &message,
+            reason,
+            tool,
+        );
+        check_refusal(error.into(), "databaseRenameFailed", &message, reason, tool);
+    }
+}
+
+#[test]
+fn a_format_name_cannot_impersonate_a_database_conflict() {
+    let refusal = Refusal::from(crate::database::format::FormatError::WrongFormat {
+        expected: "manifest",
+        actual: "revision conflict".into(),
+    });
+    assert_eq!(refusal.reason, FailureReason::Failed);
+}

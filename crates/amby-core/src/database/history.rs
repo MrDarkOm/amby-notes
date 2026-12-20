@@ -1,3 +1,4 @@
+use crate::database::failure::{FailureReason, Refusal};
 use crate::database::format::raw_revision;
 use crate::frontmatter;
 use crate::lock_util::LockExt;
@@ -261,15 +262,15 @@ impl DatabaseHistoryState {
         vault_root: &std::path::Path,
         watcher: &SelfWriteTracker,
         database_id: &str,
-    ) -> Result<DatabaseUndoRedoResult, String> {
+    ) -> Result<DatabaseUndoRedoResult, Refusal> {
         let entry = {
             let mut undo = self.undo_stacks.lock_or_recover();
-            let stack = undo
-                .get_mut(database_id)
-                .ok_or_else(|| "No undo history for database".to_owned())?;
+            let stack = undo.get_mut(database_id).ok_or_else(|| {
+                Refusal::new(FailureReason::Failed, "No undo history for database")
+            })?;
             stack
                 .pop()
-                .ok_or_else(|| "No mutations to undo".to_owned())?
+                .ok_or_else(|| Refusal::new(FailureReason::Failed, "No mutations to undo"))?
         };
         if entry.created.is_some() {
             // A creation is undone by the command that can remove a file restorably.
@@ -278,19 +279,30 @@ impl DatabaseHistoryState {
                 .entry(database_id.to_owned())
                 .or_default()
                 .push(entry);
-            return Err("The creation of a row is undone through the row path".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "The creation of a row is undone through the row path",
+            ));
         }
 
         // 0. Confinement check: all files must belong to active vault
         for file in &entry.files {
-            crate::paths::confine(vault_root, &file.path)
-                .map_err(|e| format!("File does not belong to active vault: {e}"))?;
+            crate::paths::confine(vault_root, &file.path).map_err(|e| {
+                Refusal::new(
+                    FailureReason::Io,
+                    format!("File does not belong to active vault: {e}"),
+                )
+            })?;
         }
 
         // 1. CAS check: every file must match its post_revision
         for file in &entry.files {
-            let current = std::fs::read(&file.path)
-                .map_err(|e| format!("Failed to read {}: {e}", file.path.display()))?;
+            let current = std::fs::read(&file.path).map_err(|e| {
+                Refusal::new(
+                    FailureReason::Io,
+                    format!("Failed to read {}: {e}", file.path.display()),
+                )
+            })?;
             let current_rev = raw_revision(&current);
             if current_rev != file.post_revision {
                 let err = format!(
@@ -300,7 +312,7 @@ impl DatabaseHistoryState {
                 );
                 let mut undo = self.undo_stacks.lock_or_recover();
                 undo.entry(database_id.to_owned()).or_default().push(entry);
-                return Err(err);
+                return Err(Refusal::new(FailureReason::Failed, err));
             }
         }
 
@@ -330,7 +342,10 @@ impl DatabaseHistoryState {
             }
             let mut undo = self.undo_stacks.lock_or_recover();
             undo.entry(database_id.to_owned()).or_default().push(entry);
-            return Err(format!("Undo failed during atomic write; rolled back: {e}"));
+            return Err(Refusal::new(
+                FailureReason::RolledBack,
+                format!("Undo failed during atomic write; rolled back: {e}"),
+            ));
         }
         watcher.confirm_prepared_write(&prepared_writes);
 
@@ -354,15 +369,15 @@ impl DatabaseHistoryState {
         vault_root: &std::path::Path,
         watcher: &SelfWriteTracker,
         database_id: &str,
-    ) -> Result<DatabaseUndoRedoResult, String> {
+    ) -> Result<DatabaseUndoRedoResult, Refusal> {
         let entry = {
             let mut redo = self.redo_stacks.lock_or_recover();
-            let stack = redo
-                .get_mut(database_id)
-                .ok_or_else(|| "No redo history for database".to_owned())?;
+            let stack = redo.get_mut(database_id).ok_or_else(|| {
+                Refusal::new(FailureReason::Failed, "No redo history for database")
+            })?;
             stack
                 .pop()
-                .ok_or_else(|| "No mutations to redo".to_owned())?
+                .ok_or_else(|| Refusal::new(FailureReason::Failed, "No mutations to redo"))?
         };
         if entry.created.is_some() {
             self.redo_stacks
@@ -370,19 +385,30 @@ impl DatabaseHistoryState {
                 .entry(database_id.to_owned())
                 .or_default()
                 .push(entry);
-            return Err("The creation of a row is redone through the row path".to_owned());
+            return Err(Refusal::new(
+                FailureReason::Failed,
+                "The creation of a row is redone through the row path",
+            ));
         }
 
         // 0. Confinement check: all files must belong to active vault
         for file in &entry.files {
-            crate::paths::confine(vault_root, &file.path)
-                .map_err(|e| format!("File does not belong to active vault: {e}"))?;
+            crate::paths::confine(vault_root, &file.path).map_err(|e| {
+                Refusal::new(
+                    FailureReason::Io,
+                    format!("File does not belong to active vault: {e}"),
+                )
+            })?;
         }
 
         // 1. CAS check: every file must match its pre_revision
         for file in &entry.files {
-            let current = std::fs::read(&file.path)
-                .map_err(|e| format!("Failed to read {}: {e}", file.path.display()))?;
+            let current = std::fs::read(&file.path).map_err(|e| {
+                Refusal::new(
+                    FailureReason::Io,
+                    format!("Failed to read {}: {e}", file.path.display()),
+                )
+            })?;
             let current_rev = raw_revision(&current);
             if current_rev != file.pre_revision {
                 let err = format!(
@@ -392,7 +418,7 @@ impl DatabaseHistoryState {
                 );
                 let mut redo = self.redo_stacks.lock_or_recover();
                 redo.entry(database_id.to_owned()).or_default().push(entry);
-                return Err(err);
+                return Err(Refusal::new(FailureReason::Failed, err));
             }
         }
 
@@ -422,7 +448,10 @@ impl DatabaseHistoryState {
             }
             let mut redo = self.redo_stacks.lock_or_recover();
             redo.entry(database_id.to_owned()).or_default().push(entry);
-            return Err(format!("Redo failed during atomic write; rolled back: {e}"));
+            return Err(Refusal::new(
+                FailureReason::RolledBack,
+                format!("Redo failed during atomic write; rolled back: {e}"),
+            ));
         }
         watcher.confirm_prepared_write(&prepared_writes);
 
@@ -625,7 +654,7 @@ mod tests {
         });
 
         let err = history.undo(&temp, &watcher, db_id).unwrap_err();
-        assert!(err.contains("CAS conflict on undo"));
+        assert!(err.message.contains("CAS conflict on undo"));
         // File remains unchanged with external bytes
         assert_eq!(std::fs::read(&file_path).unwrap(), external_bytes);
         // History entry was preserved

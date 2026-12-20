@@ -28,6 +28,7 @@ fn board(vault: &Path, name: &str, labels: &KindLabels) -> Result<CreatedDatabas
         DatabaseKind::TaskBoard,
         labels,
     )
+    .map_err(String::from)
 }
 
 fn manifest_json(created: &CreatedDatabase) -> Value {

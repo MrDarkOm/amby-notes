@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::discovery::discover_vault;
+use super::failure::Refusal;
 use super::format::raw_revision;
 use super::history::{DatabaseCreatedRow, RowUndoRefusal};
 use super::rows::{publish_database_row, CreatedDatabaseRow, PlannedRow};
@@ -77,7 +78,7 @@ pub fn redo_row(
     watcher: &SelfWriteTracker,
     database_id: &str,
     row: &DatabaseCreatedRow,
-) -> Result<Result<CreatedDatabaseRow, RowUndoRefusal>, String> {
+) -> Result<Result<CreatedDatabaseRow, RowUndoRefusal>, Refusal> {
     if crate::paths::confine(vault, &row.path).is_err() {
         return Ok(Err(RowUndoRefusal::Occupied));
     }

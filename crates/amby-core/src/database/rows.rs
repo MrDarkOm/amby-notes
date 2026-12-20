@@ -1,6 +1,7 @@
 //! Structural row operations. A database row remains an ordinary Markdown
 //! note; its values live in frontmatter (legacy record shards are read-only input).
 
+use crate::database::failure::{FailureReason, Refusal};
 use std::fs;
 use std::path::Path;
 
@@ -113,7 +114,7 @@ pub fn create_database_row(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &CreateDatabaseRowRequest,
-) -> Result<CreatedDatabaseRow, String> {
+) -> Result<CreatedDatabaseRow, Refusal> {
     create_database_row_with_values(vault, watcher, request, &Default::default())
 }
 
@@ -125,7 +126,7 @@ pub fn create_database_row_recorded(
     watcher: &SelfWriteTracker,
     request: &CreateDatabaseRowRequest,
     history: &super::history::DatabaseHistoryState,
-) -> Result<CreatedDatabaseRow, String> {
+) -> Result<CreatedDatabaseRow, Refusal> {
     let planned = plan_database_row(vault, request, &Default::default(), None)?;
     let created = publish_database_row(watcher, &request.database_id, &planned)?;
     history.push_created(
@@ -146,7 +147,7 @@ pub(crate) fn create_database_row_with_values(
     watcher: &SelfWriteTracker,
     request: &CreateDatabaseRowRequest,
     initial: &std::collections::BTreeMap<String, PropertyValue>,
-) -> Result<CreatedDatabaseRow, String> {
+) -> Result<CreatedDatabaseRow, Refusal> {
     create_database_row_in_directory(vault, watcher, request, initial, None)
 }
 
@@ -159,7 +160,7 @@ pub(crate) fn create_database_row_in_directory(
     request: &CreateDatabaseRowRequest,
     initial: &std::collections::BTreeMap<String, PropertyValue>,
     directory: Option<&Path>,
-) -> Result<CreatedDatabaseRow, String> {
+) -> Result<CreatedDatabaseRow, Refusal> {
     let initial = initial
         .iter()
         .map(|(id, value)| (id.clone(), Some(value.clone())))
@@ -183,7 +184,7 @@ pub(crate) fn plan_database_row(
     request: &CreateDatabaseRowRequest,
     initial: &Overrides,
     directory: Option<&Path>,
-) -> Result<PlannedRow, String> {
+) -> Result<PlannedRow, Refusal> {
     let title = request.title.trim();
     if title.is_empty()
         || title.contains('/')
@@ -191,15 +192,21 @@ pub(crate) fn plan_database_row(
         || title == "."
         || title == ".."
     {
-        return Err("Invalid row title".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidName,
+            "Invalid row title",
+        ));
     }
     let database = discover_vault(vault)?
         .databases
         .into_iter()
         .find(|database| database.database_id == request.database_id)
-        .ok_or_else(|| "Database was not found".to_owned())?;
+        .ok_or_else(|| Refusal::new(FailureReason::NotFound, "Database was not found"))?;
     if database.read_only {
-        return Err("Database is read-only".to_owned());
+        return Err(Refusal::new(
+            FailureReason::ReadOnly,
+            "Database is read-only",
+        ));
     }
     let note_id = ulid::Ulid::generate().to_string();
     // The stable ID belongs to the row metadata, not the user's filename.
@@ -214,7 +221,10 @@ pub(crate) fn plan_database_row(
                     .any(|part| matches!(part, std::path::Component::ParentDir))
                 || !directory.is_dir()
             {
-                return Err("The folder is not inside the database".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::Failed,
+                    "The folder is not inside the database",
+                ));
             }
             directory
         }
@@ -222,7 +232,10 @@ pub(crate) fn plan_database_row(
     };
     let note_path = unique_row_path(parent, &stem)?;
     if note_path.exists() {
-        return Err("A row with this title or ID already exists".to_owned());
+        return Err(Refusal::new(
+            FailureReason::NameTaken,
+            "A row with this title or ID already exists",
+        ));
     }
     let (template_body, mut template_values) = match &request.template {
         DatabaseRowTemplate::Empty => (String::new(), std::collections::BTreeMap::new()),
@@ -262,7 +275,9 @@ pub(crate) fn plan_database_row(
                     .iter()
                     .find(|property| property.id() == Some(lane.property_id.as_str()))
             })
-            .ok_or_else(|| "The lane's property was not found".to_owned())?;
+            .ok_or_else(|| {
+                Refusal::new(FailureReason::NotFound, "The lane's property was not found")
+            })?;
         match (&lane.option_id, property) {
             (None, PropertyDefinition::Select(_) | PropertyDefinition::Status(_)) => {
                 template_values.remove(&lane.property_id);
@@ -270,7 +285,10 @@ pub(crate) fn plan_database_row(
             }
             (Some(option_id), PropertyDefinition::Select(fields)) => {
                 if !fields.config.options.iter().any(|o| &o.id == option_id) {
-                    return Err("The lane's option was not found".to_owned());
+                    return Err(Refusal::new(
+                        FailureReason::NotFound,
+                        "The lane's option was not found",
+                    ));
                 }
                 template_values.insert(
                     lane.property_id.clone(),
@@ -282,7 +300,10 @@ pub(crate) fn plan_database_row(
             }
             (Some(option_id), PropertyDefinition::Status(fields)) => {
                 if !fields.config.options.iter().any(|o| &o.id == option_id) {
-                    return Err("The lane's option was not found".to_owned());
+                    return Err(Refusal::new(
+                        FailureReason::NotFound,
+                        "The lane's option was not found",
+                    ));
                 }
                 template_values.insert(
                     lane.property_id.clone(),
@@ -292,7 +313,12 @@ pub(crate) fn plan_database_row(
                     },
                 );
             }
-            _ => return Err("The lane's property cannot group a board".to_owned()),
+            _ => {
+                return Err(Refusal::new(
+                    FailureReason::Failed,
+                    "The lane's property cannot group a board",
+                ))
+            }
         }
         lane_property = Some(lane.property_id.as_str());
     }
@@ -332,14 +358,21 @@ pub(crate) fn plan_database_row(
                 Some((key, value))
             });
         match written {
-            None if asked => return Err(format!("Property cannot be written: {prop_id}")),
+            None if asked => {
+                return Err(Refusal::new(
+                    FailureReason::Failed,
+                    format!("Property cannot be written: {prop_id}"),
+                ))
+            }
             // An empty value has no line, like a cleared cell.
             None | Some((_, None)) => {}
             Some((key, Some(value))) => {
                 match frontmatter::replace_yaml_binding_lossless(&note_content, key, &value) {
                     Ok(updated) => note_content = updated,
                     Err(error) if asked => {
-                        return Err(format!("Value cannot be written under {key}: {error}"))
+                        return Err(Refusal::classified(format!(
+                            "Value cannot be written under {key}: {error}"
+                        )))
                     }
                     Err(_) => {}
                 }
@@ -361,7 +394,7 @@ pub(crate) fn create_database_row_with_overrides(
     request: &CreateDatabaseRowRequest,
     initial: &Overrides,
     directory: Option<&Path>,
-) -> Result<CreatedDatabaseRow, String> {
+) -> Result<CreatedDatabaseRow, Refusal> {
     let planned = plan_database_row(vault, request, initial, directory)?;
     publish_database_row(watcher, &request.database_id, &planned)
 }
@@ -371,7 +404,7 @@ pub(crate) fn publish_database_row(
     watcher: &SelfWriteTracker,
     database_id: &str,
     planned: &PlannedRow,
-) -> Result<CreatedDatabaseRow, String> {
+) -> Result<CreatedDatabaseRow, Refusal> {
     let prepared = watcher.prepare_write([(
         &planned.note_path,
         self_write::fingerprint_for_bytes(&planned.bytes),
@@ -409,7 +442,7 @@ pub fn duplicate_database_row(
     vault: &Path,
     watcher: &SelfWriteTracker,
     request: &DuplicateDatabaseRowRequest,
-) -> Result<CreatedDatabaseRow, String> {
+) -> Result<CreatedDatabaseRow, Refusal> {
     duplicate_database_row_in(vault, watcher, request, None)
 }
 
@@ -419,7 +452,7 @@ pub fn duplicate_database_row_recorded(
     watcher: &SelfWriteTracker,
     request: &DuplicateDatabaseRowRequest,
     history: &super::history::DatabaseHistoryState,
-) -> Result<CreatedDatabaseRow, String> {
+) -> Result<CreatedDatabaseRow, Refusal> {
     duplicate_database_row_in(vault, watcher, request, Some(history))
 }
 
@@ -428,7 +461,7 @@ fn duplicate_database_row_in(
     watcher: &SelfWriteTracker,
     request: &DuplicateDatabaseRowRequest,
     history: Option<&super::history::DatabaseHistoryState>,
-) -> Result<CreatedDatabaseRow, String> {
+) -> Result<CreatedDatabaseRow, Refusal> {
     let title = request.title.trim();
     if title.is_empty()
         || title.contains('/')
@@ -436,16 +469,22 @@ fn duplicate_database_row_in(
         || title == "."
         || title == ".."
     {
-        return Err("Invalid row title".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidName,
+            "Invalid row title",
+        ));
     }
     let discovery = discover_vault(vault)?;
     let database = discovery
         .databases
         .iter()
         .find(|database| database.database_id == request.database_id)
-        .ok_or_else(|| "Database was not found".to_owned())?;
+        .ok_or_else(|| Refusal::new(FailureReason::NotFound, "Database was not found"))?;
     if database.read_only {
-        return Err("Database is read-only".to_owned());
+        return Err(Refusal::new(
+            FailureReason::ReadOnly,
+            "Database is read-only",
+        ));
     }
     let source = discovery
         .notes
@@ -454,11 +493,16 @@ fn duplicate_database_row_in(
             note.note_id.as_deref() == Some(request.note_id.as_str())
                 && note.owner_database_id.as_deref() == Some(request.database_id.as_str())
         })
-        .ok_or_else(|| "Row was not found in this database".to_owned())?;
+        .ok_or_else(|| {
+            Refusal::new(
+                FailureReason::NotFound,
+                "Row was not found in this database",
+            )
+        })?;
     let directory = source
         .path
         .parent()
-        .ok_or_else(|| "Row has no parent folder".to_owned())?;
+        .ok_or_else(|| Refusal::new(FailureReason::Failed, "Row has no parent folder"))?;
     let content = fs::read_to_string(&source.path)
         .map_err(|error| format!("Could not read the row: {error}"))?;
     let note_id = ulid::Ulid::generate().to_string();
@@ -633,7 +677,7 @@ fn truncate_row_stem(stem: &str, limit: usize) -> &str {
         })
 }
 
-fn unique_row_path(container: &Path, stem: &str) -> Result<std::path::PathBuf, String> {
+fn unique_row_path(container: &Path, stem: &str) -> Result<std::path::PathBuf, Refusal> {
     for number in 1..=10_000_u32 {
         let suffix = if number == 1 {
             String::new()
@@ -646,16 +690,20 @@ fn unique_row_path(container: &Path, stem: &str) -> Result<std::path::PathBuf, S
             return Ok(candidate);
         }
     }
-    Err("Could not find an available filename for the database row".to_owned())
+    Err(Refusal::new(
+        FailureReason::Failed,
+        "Could not find an available filename for the database row",
+    ))
 }
 
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+fn write_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
     match frontmatter::atomic_write_bytes_new(path, bytes) {
         Ok(()) => Ok(()),
-        Err(AtomicCreateError::AlreadyExists) => {
-            Err(format!("File already exists: {}", path.display()))
-        }
-        Err(AtomicCreateError::Other(error)) => Err(error),
+        Err(AtomicCreateError::AlreadyExists) => Err(Refusal::new(
+            FailureReason::NameTaken,
+            format!("File already exists: {}", path.display()),
+        )),
+        Err(AtomicCreateError::Other(error)) => Err(error.into()),
     }
 }
 
@@ -1288,7 +1336,7 @@ mod tests {
             &initial,
             None,
         );
-        assert!(result.unwrap_err().contains("cannot be written"));
+        assert!(result.unwrap_err().message.contains("cannot be written"));
         assert_eq!(rows_in(&vault), 0);
         // So does a value for a property the database does not have.
         let initial = std::collections::BTreeMap::from([(P9.to_owned(), Some(selected(O1)))]);
@@ -1299,7 +1347,7 @@ mod tests {
             &initial,
             None,
         );
-        assert!(result.unwrap_err().contains("cannot be written"));
+        assert!(result.unwrap_err().message.contains("cannot be written"));
         assert_eq!(rows_in(&vault), 0);
         let _ = fs::remove_dir_all(vault);
     }
@@ -1342,5 +1390,47 @@ mod tests {
         assert!(planned.note_path.ends_with("Later.md"));
         assert_eq!(rows_in(&vault), 0);
         let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn row_refusal_contract() {
+        use crate::database::failure::check_refusal;
+        let vault = temp_vault();
+        let watcher = SelfWriteTracker::new();
+        let (id, _) = database_with(&vault, serde_json::json!([]));
+        check_refusal(
+            create_database_row(&vault, &watcher, &request(&id, "../escape")).unwrap_err(),
+            "databaseRowCreateFailed",
+            "Invalid row title",
+            "invalid_name",
+            "invalidArguments",
+        );
+        let mut lane = request(&id, "Task");
+        lane.lane = Some(NewRowLane {
+            property_id: P9.into(),
+            option_id: None,
+        });
+        check_refusal(
+            create_database_row(&vault, &watcher, &lane).unwrap_err(),
+            "databaseRowCreateFailed",
+            "The lane's property was not found",
+            "not_found",
+            "notFound",
+        );
+        let copy = DuplicateDatabaseRowRequest {
+            expected_generation: 1,
+            database_id: id,
+            note_id: P9.into(),
+            title: "Copy".into(),
+        };
+        check_refusal(
+            duplicate_database_row(&vault, &watcher, &copy).unwrap_err(),
+            "databaseRowDuplicateFailed",
+            "Row was not found in this database",
+            "not_found",
+            "notFound",
+        );
+        assert_eq!(rows_in(&vault), 0);
+        fs::remove_dir_all(vault).unwrap();
     }
 }

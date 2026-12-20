@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
-use super::database::{domain_error, refusal_error, writable_database};
+use super::database::{refusal_error, writable_database};
 use super::{allowed, relative, Mutation, Published};
 use crate::database::discovery::{discover_vault, find_manifest_path, DiscoveredDatabase};
 use crate::database::format::{
@@ -145,7 +145,7 @@ fn find_row(
 ) -> Result<Found<(String, String)>, &'static str> {
     if ulid::Ulid::from_string(input).is_ok() {
         let path = resolve_note_path_for_id(root, &database.container_path, input)
-            .map_err(domain_error)?;
+            .map_err(refusal_error)?;
         return Ok(Found::One((input.to_owned(), relative(root, &path)?)));
     }
     let rows = rows(root, database)?;
@@ -221,7 +221,7 @@ pub(super) fn row(
     };
     // The ID must lead to one file of this database, whatever a path or a title said.
     let path =
-        resolve_note_path_for_id(root, &database.container_path, &id).map_err(domain_error)?;
+        resolve_note_path_for_id(root, &database.container_path, &id).map_err(refusal_error)?;
     Ok((id, path))
 }
 

@@ -218,12 +218,19 @@ fn configure_changes_a_rollup_in_place_with_the_same_checks() {
             aggregation: aggregation.to_owned(),
         };
     // Incompatible: rejected, nothing written.
-    assert!(configure_database_rollup(
+    let refusal = configure_database_rollup(
         &fixture.vault,
         &fixture.watcher,
-        &request(&done, "sum", &revision)
+        &request(&done, "sum", &revision),
     )
-    .is_err());
+    .unwrap_err();
+    crate::database::failure::check_refusal(
+        refusal,
+        "databaseRollupConfigureFailed",
+        "Aggregation sum does not apply to a checkbox property",
+        "failed",
+        "unavailable",
+    );
     // A stale revision is a conflict.
     assert!(configure_database_rollup(
         &fixture.vault,
@@ -231,6 +238,7 @@ fn configure_changes_a_rollup_in_place_with_the_same_checks() {
         &request(&hours, "max", "stale")
     )
     .unwrap_err()
+    .message
     .contains("conflict"));
     let changed = configure_database_rollup(
         &fixture.vault,

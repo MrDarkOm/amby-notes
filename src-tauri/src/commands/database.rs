@@ -72,8 +72,7 @@ pub fn database_layout_status(
             actual_generation: active.generation,
         });
     }
-    crate::database::layout::scan(&active.root)
-        .map_err(|message| DatabaseError::failed("databaseLayoutFailed", message))
+    crate::database::layout::scan(&active.root).map_err(refused("databaseLayoutFailed"))
 }
 
 #[tauri::command]
@@ -102,7 +101,7 @@ pub async fn upgrade_database_layout(
             sync.deactivate_vault();
         }
         let mut result = crate::database::layout::upgrade(&root)
-            .map_err(|message| DatabaseError::failed("databaseLayoutFailed", message));
+            .map_err(refused("databaseLayoutFailed"));
         if result.is_ok() {
             let guard = context.conn.lock_or_recover();
             if let Some(active) = guard.as_ref() {
@@ -386,7 +385,7 @@ pub fn create_database(
             }
             let mut created =
                 crate::database::mutations::create_database(root, &watcher.self_writes, &request)
-                    .map_err(failed("databaseCreateFailed"))?;
+                    .map_err(refused("databaseCreateFailed"))?;
             scope.rebuild_or_warn(&mut created.warnings);
             Ok(created)
         },
@@ -426,7 +425,7 @@ pub fn create_database_of_kind(
                 request.kind,
                 &request.labels,
             )
-            .map_err(failed("databaseCreateFailed"))?;
+            .map_err(refused("databaseCreateFailed"))?;
             scope.rebuild_or_warn(&mut created.warnings);
             Ok(created)
         },
@@ -581,7 +580,7 @@ pub fn rename_database(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseRenameFailed"))?;
+            .map_err(refused("databaseRenameFailed"))?;
             scope.rebuild_or_warn(&mut renamed.warnings);
             Ok(renamed)
         },
@@ -706,7 +705,7 @@ pub fn configure_database_rollup(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseRollupConfigureFailed"))?;
+            .map_err(refused("databaseRollupConfigureFailed"))?;
             scope.rebuild_databases_or_warn(
                 &[request.database_id.as_str()],
                 &mut configured.warnings,
@@ -736,7 +735,7 @@ pub fn apply_database_value_batch(
             mutation_state.reset_for_generation(scope.generation);
             let cached = mutation_state
                 .get(scope.generation, &request)
-                .map_err(failed("databaseValueBatchFailed"))?;
+                .map_err(refused("databaseValueBatchFailed"))?;
             let mut result = match cached {
                 Some(result) => result,
                 None => crate::database::mutations::apply_value_batch_typed(
@@ -858,7 +857,7 @@ pub fn undo_database_mutation(
         |scope| {
             let result = history
                 .undo(&scope.active.root, &watcher.self_writes, &database_id)
-                .map_err(failed("undoDatabaseMutationFailed"))?;
+                .map_err(refused("undoDatabaseMutationFailed"))?;
             scope.refresh_after_history(&database_id, &result);
             Ok(result)
         },
@@ -892,7 +891,7 @@ pub fn redo_database_mutation(
             }
             let result = history
                 .redo(&scope.active.root, &watcher.self_writes, &database_id)
-                .map_err(failed("redoDatabaseMutationFailed"))?;
+                .map_err(refused("redoDatabaseMutationFailed"))?;
             scope.refresh_after_history(&database_id, &result);
             Ok(result)
         },
@@ -932,7 +931,7 @@ pub fn create_database_row(
                 &request,
                 &history,
             )
-            .map_err(failed("databaseRowCreateFailed"))?;
+            .map_err(refused("databaseRowCreateFailed"))?;
             scope.index_created_row(&mut created);
             scope.rebuild_databases_or_warn(&[request.database_id.as_str()], &mut created.warnings);
             tracing::info!(
@@ -968,7 +967,7 @@ pub fn duplicate_database_row(
                 &request,
                 &history,
             )
-            .map_err(failed("databaseRowDuplicateFailed"))?;
+            .map_err(refused("databaseRowDuplicateFailed"))?;
             scope.index_created_row(&mut created);
             scope.rebuild_databases_or_warn(&[request.database_id.as_str()], &mut created.warnings);
             tracing::info!(
@@ -1002,7 +1001,7 @@ pub fn import_database_asset(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseAssetImportFailed"))
+            .map_err(refused("databaseAssetImportFailed"))
         },
     )
 }
@@ -1020,7 +1019,7 @@ pub fn resolve_database_asset_paths(
         Some(request.expected_generation),
         |scope| {
             crate::database::assets::resolve_database_asset_paths(&scope.active.root, &request)
-                .map_err(failed("databaseAssetResolveFailed"))
+                .map_err(refused("databaseAssetResolveFailed"))
         },
     )
 }
@@ -1041,7 +1040,7 @@ pub fn search_relation_candidates(
                 &scope.active.connection,
                 &request,
             )
-            .map_err(failed("relationSearchFailed"))
+            .map_err(refused("relationSearchFailed"))
         },
     )
 }
@@ -1078,7 +1077,7 @@ pub fn resolve_record_references(
                 &scope.active.connection,
                 &request,
             )
-            .map_err(failed("recordReferenceResolveFailed"))
+            .map_err(refused("recordReferenceResolveFailed"))
         },
     )
 }
@@ -1103,7 +1102,7 @@ pub fn sync_database_yaml(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseYamlSyncFailed"))?;
+            .map_err(refused("databaseYamlSyncFailed"))?;
             if result.changed {
                 scope.rebuild();
             }
@@ -1132,7 +1131,7 @@ pub fn resolve_database_yaml_conflict(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseYamlConflictResolutionFailed"))?;
+            .map_err(refused("databaseYamlConflictResolutionFailed"))?;
             if result.changed {
                 scope.rebuild();
             }
@@ -1154,7 +1153,7 @@ pub fn get_database_view(
         Some(request.expected_generation),
         |scope| {
             crate::database::views::get_view(&scope.active.root, &request)
-                .map_err(failed("databaseViewReadFailed"))
+                .map_err(refused("databaseViewReadFailed"))
         },
     )
 }
@@ -1179,7 +1178,7 @@ pub fn create_database_view(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseViewCreateFailed"))?;
+            .map_err(refused("databaseViewCreateFailed"))?;
             scope.refresh_views(&request.database_id);
             Ok(result)
         },
@@ -1206,7 +1205,7 @@ pub fn rename_database_view(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseViewRenameFailed"))?;
+            .map_err(refused("databaseViewRenameFailed"))?;
             scope.refresh_views(&request.database_id);
             Ok(result)
         },
@@ -1233,7 +1232,7 @@ pub fn update_database_view_config(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseViewUpdateFailed"))?;
+            .map_err(refused("databaseViewUpdateFailed"))?;
             scope.refresh_views(&request.database_id);
             Ok(result)
         },
@@ -1260,7 +1259,7 @@ pub fn duplicate_database_view(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseViewDuplicateFailed"))?;
+            .map_err(refused("databaseViewDuplicateFailed"))?;
             scope.refresh_views(&request.database_id);
             Ok(result)
         },
@@ -1287,7 +1286,7 @@ pub fn delete_database_view(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseViewDeleteFailed"))?;
+            .map_err(refused("databaseViewDeleteFailed"))?;
             scope.refresh_views(&request.database_id);
             Ok(result)
         },
@@ -1314,7 +1313,7 @@ pub fn reorder_database_views(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseViewReorderFailed"))?;
+            .map_err(refused("databaseViewReorderFailed"))?;
             scope.refresh_views(&request.database_id);
             Ok(result)
         },
@@ -1341,7 +1340,7 @@ pub fn set_default_database_view(
                 &watcher.self_writes,
                 &request,
             )
-            .map_err(failed("databaseViewDefaultFailed"))?;
+            .map_err(refused("databaseViewDefaultFailed"))?;
             scope.refresh_views(&request.database_id);
             Ok(result)
         },

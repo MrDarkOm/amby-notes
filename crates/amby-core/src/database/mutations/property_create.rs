@@ -32,8 +32,8 @@ pub fn create_database_property(
     }
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
+    let original = fs::read(&manifest_path).map_err(Refusal::io)?;
+    let parsed = parse_manifest(&original)?;
     if parsed.revision != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
@@ -147,10 +147,8 @@ pub fn create_database_property(
             let target_container = find_database_container(vault, target_database_id)?;
             let target_manifest_path =
                 crate::database::discovery::manifest_path_for_container(&target_container);
-            let target_original =
-                fs::read(&target_manifest_path).map_err(|error| error.to_string())?;
-            let target_parsed =
-                parse_manifest(&target_original).map_err(|error| error.to_string())?;
+            let target_original = fs::read(&target_manifest_path).map_err(Refusal::io)?;
+            let target_parsed = parse_manifest(&target_original)?;
             if request.expected_target_manifest_revision.as_deref() != Some(&target_parsed.revision)
             {
                 return Err(Refusal::new(
@@ -194,8 +192,7 @@ pub fn create_database_property(
                     "Inverse property would make target manifest invalid",
                 ));
             }
-            let target_prepared = prepare_json(&target_parsed, &target_manifest)
-                .map_err(|error| error.to_string())?;
+            let target_prepared = prepare_json(&target_parsed, &target_manifest)?;
             target_write = Some(
                 crate::database::relation_schema_recovery::SchemaPlannedWrite {
                     database_id: target_database_id.to_owned(),
@@ -214,7 +211,7 @@ pub fn create_database_property(
             "Property would make the database manifest invalid",
         ));
     }
-    let prepared = prepare_json(&parsed, &manifest).map_err(|error| error.to_string())?;
+    let prepared = prepare_json(&parsed, &manifest)?;
     let mut result = CreatedDatabaseProperty {
         database_id: request.database_id.clone(),
         property_id,
@@ -253,7 +250,7 @@ pub fn create_database_property(
         )?;
         return Ok(result);
     }
-    let current = fs::read(&manifest_path).map_err(|error| error.to_string())?;
+    let current = fs::read(&manifest_path).map_err(Refusal::io)?;
     if raw_revision(&current) != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,

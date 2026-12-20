@@ -5,6 +5,7 @@
 //! the same no-replace creation, so a failure leaves nothing behind. The names come from the
 //! caller (the interface language); the English ones here are for callers without a language.
 
+use crate::database::failure::{FailureReason, Refusal};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -127,12 +128,15 @@ const STATUS_COLORS: [&str; 4] = ["#94a3b8", "#3b82f6", "#f59e0b", "#22c55e"];
 
 const MAX_LABEL_CHARS: usize = 100;
 
-fn invalid_label(key: &str, reason: &str) -> String {
-    format!("Label name is invalid: {key} ({reason})")
+fn invalid_label(key: &str, reason: &str) -> Refusal {
+    Refusal::new(
+        FailureReason::InvalidName,
+        format!("Label name is invalid: {key} ({reason})"),
+    )
 }
 
 /// The name for `key`: the caller's, else the English one. Names are plain one-line text.
-fn label(labels: &KindLabels, key: &str) -> Result<String, String> {
+fn label(labels: &KindLabels, key: &str) -> Result<String, Refusal> {
     let name = labels
         .get(key)
         .map(String::as_str)
@@ -152,7 +156,7 @@ fn label(labels: &KindLabels, key: &str) -> Result<String, String> {
 }
 
 /// Names that must differ inside one list, in any case and script.
-fn ensure_distinct(key: &str, names: &[&str]) -> Result<(), String> {
+fn ensure_distinct(key: &str, names: &[&str]) -> Result<(), Refusal> {
     for (index, name) in names.iter().enumerate() {
         let lower = name.to_lowercase();
         if names[..index]
@@ -171,7 +175,7 @@ pub fn create_database_of_kind(
     request: &CreateDatabaseRequest,
     kind: DatabaseKind,
     labels: &KindLabels,
-) -> Result<CreatedDatabase, String> {
+) -> Result<CreatedDatabase, Refusal> {
     create_database_of_kind_with_ids(
         vault,
         watcher,
@@ -189,22 +193,28 @@ pub fn preview_database_of_kind(
     request: &CreateDatabaseRequest,
     kind: DatabaseKind,
     labels: &KindLabels,
-) -> Result<Value, String> {
+) -> Result<Value, Refusal> {
     let planned = PlannedDatabaseIds::generate();
     let extras = match kind {
         DatabaseKind::Empty => NewDatabaseExtras::default(),
         DatabaseKind::TaskBoard => {
             if request.mode != DatabaseCreateMode::Standalone {
-                return Err("Unsupported database kind for an attached database".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::InvalidConfig,
+                    "Unsupported database kind for an attached database",
+                ));
             }
             task_board_extras(vault, request.name.trim(), &planned, labels)?
         }
     };
     let name = request.name.trim();
     let bytes = new_database_manifest_bytes(name, "standalone", &planned, &extras)?;
-    let parsed = parse_manifest(&bytes).map_err(|error| error.to_string())?;
+    let parsed = parse_manifest(&bytes)?;
     if !validate_manifest(&parsed.value).errors.is_empty() {
-        return Err("The database kind would make the manifest invalid".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            "The database kind would make the manifest invalid",
+        ));
     }
     let list = |values: Vec<Option<&str>>| -> Vec<String> {
         values.into_iter().flatten().map(str::to_owned).collect()
@@ -223,7 +233,7 @@ pub(crate) fn create_database_of_kind_with_ids(
     kind: DatabaseKind,
     labels: &KindLabels,
     planned: &PlannedDatabaseIds,
-) -> Result<CreatedDatabase, String> {
+) -> Result<CreatedDatabase, Refusal> {
     match kind {
         DatabaseKind::Empty => create_database_with_ids(
             vault,
@@ -234,16 +244,22 @@ pub(crate) fn create_database_of_kind_with_ids(
         ),
         DatabaseKind::TaskBoard => {
             if request.mode != DatabaseCreateMode::Standalone {
-                return Err("Unsupported database kind for an attached database".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::InvalidConfig,
+                    "Unsupported database kind for an attached database",
+                ));
             }
             let name = request.name.trim();
             let extras = task_board_extras(vault, name, planned, labels)?;
             // The whole manifest is checked as the database layer will read it, before anything
             // is written.
             let bytes = new_database_manifest_bytes(name, "standalone", planned, &extras)?;
-            let parsed = parse_manifest(&bytes).map_err(|error| error.to_string())?;
+            let parsed = parse_manifest(&bytes)?;
             if !validate_manifest(&parsed.value).errors.is_empty() {
-                return Err("The database kind would make the manifest invalid".to_owned());
+                return Err(Refusal::new(
+                    FailureReason::InvalidConfig,
+                    "The database kind would make the manifest invalid",
+                ));
             }
             create_database_with_ids(vault, watcher, request, Some(planned), &extras)
         }
@@ -252,7 +268,7 @@ pub(crate) fn create_database_of_kind_with_ids(
 
 /// A property whose header key is no safe key can never be written: refuse its name now, not
 /// when its first value is set (the same rule `amby db set` applies).
-fn ensure_writable(name: &str, definition: &PropertyDefinition) -> Result<(), String> {
+fn ensure_writable(name: &str, definition: &PropertyDefinition) -> Result<(), Refusal> {
     match definition.frontmatter_key() {
         Some(key) if crate::frontmatter::is_safe_binding_key(key) => Ok(()),
         _ => Err(invalid_label(name, "not a usable header key")),
@@ -274,7 +290,7 @@ impl Schema<'_> {
         name: &str,
         options: &[&str],
         two_way: bool,
-    ) -> Result<Value, String> {
+    ) -> Result<Value, Refusal> {
         if is_reserved_system_key(name) {
             return Err(invalid_label(name, "reserved header key"));
         }
@@ -305,7 +321,7 @@ impl Schema<'_> {
     }
 
     /// Records a definition built by hand (the other side of a relation).
-    fn push(&mut self, value: Value) -> Result<(), String> {
+    fn push(&mut self, value: Value) -> Result<(), Refusal> {
         let definition =
             serde_json::from_value(value.clone()).map_err(|error| error.to_string())?;
         self.manifest.properties.push(definition);
@@ -319,7 +335,7 @@ fn task_board_extras(
     name: &str,
     ids: &PlannedDatabaseIds,
     labels: &KindLabels,
-) -> Result<NewDatabaseExtras, String> {
+) -> Result<NewDatabaseExtras, Refusal> {
     let allowed = kind_label_keys(DatabaseKind::TaskBoard);
     if let Some(key) = labels.keys().find(|key| !allowed.contains(&key.as_str())) {
         return Err(invalid_label(key, "unknown"));
@@ -366,9 +382,7 @@ fn task_board_extras(
     let mut schema = Schema {
         vault,
         database_id: ids.database_id.clone(),
-        manifest: parse_manifest(&base)
-            .map_err(|error| error.to_string())?
-            .value,
+        manifest: parse_manifest(&base)?.value,
         properties: Vec::new(),
     };
 

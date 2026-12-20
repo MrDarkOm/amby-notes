@@ -588,11 +588,12 @@ for support and the log. `reason` is a stable, human-meaningful cause
 `not_found`, `name_taken`, `invalid_name`, `values_not_empty`, `has_dependents`,
 `formula_invalid`, `last_view`, `invalid_config`, `relation_invalid`, `invalid_value`,
 `too_large`, `rolled_back`, `recovery_required`, `stale_cursor`, `yaml_conflict`, `io`,
-`failed` (the cause is unknown). The cause is determined once by
-`database/failure.rs::classify` from the phrase returned by the write layer
-(`Result<_, String>`), while query errors carry it themselves (`QueryFailure::reason`). A new
-failure phrase that a person can do something about gets a variant, a pattern in
-`classify`, a text in `databaseErrors.reason.*` and a line in `failure_test.rs`.
+`failed` (the cause is unknown). Writes carry the cause in `Refusal.reason` and queries use
+`QueryFailure::reason`. CLI and MCP can use `Refusal.detail` for more specific codes.
+Format errors use their variant. A user-supplied format name cannot select a conflict code.
+`database/failure.rs::classify` still handles opaque JSON diagnostics and older string helpers.
+For a new actionable cause, add the variant, dictionary entries in `databaseErrors.reason.*`
+and a test of the serialized reason and tool code at the operation boundary.
 `message` is a phrase for the developer: the interface does not show it
 (see [docs/notices.md](notices.md), section 10), it is good only for logs. The interface
 picks the text by `reason` (`src/lib/database-errors.ts`); an unknown reason gets a generic

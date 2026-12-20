@@ -221,3 +221,37 @@ fn relation_search_p95_on_10k_records() {
     );
     assert!(p(0.95) <= 150.0);
 }
+
+#[test]
+fn lookup_refusal_contract() {
+    use crate::database::failure::check_refusal;
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    let request = SearchRelationCandidatesRequest {
+        expected_generation: 1,
+        database_id: "bad".into(),
+        search: None,
+        cursor: None,
+        limit: None,
+    };
+    check_refusal(
+        search_relation_candidates(&conn, &request).unwrap_err(),
+        "relationSearchFailed",
+        "databaseId must be a canonical ULID",
+        "invalid_value",
+        "invalidValue",
+    );
+    check_refusal(
+        decode_cursor("bad").unwrap_err(),
+        "relationSearchFailed",
+        "cursor is malformed",
+        "failed",
+        "unavailable",
+    );
+}
+
+#[test]
+fn rejects_multibyte_cursor_before_slicing_hex_pairs() {
+    let refusal = decode_cursor(&format!("aé0:{DB}")).unwrap_err();
+    assert_eq!(refusal.reason, FailureReason::Failed);
+    assert_eq!(refusal.message, "cursor is malformed");
+}

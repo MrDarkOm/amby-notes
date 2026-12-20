@@ -802,7 +802,7 @@ pub(super) fn create_workshop_of(
                 Some(&planned_ids(section)),
                 &section.extras,
             )
-            .map_err(Interrupt::Error)?;
+            .map_err(|refusal| Interrupt::Error(refusal.message))?;
 
             if let Some(template) = &section.template {
                 write_template(env, &workshop_dir.join(&section.path), section, template)?;
@@ -1153,7 +1153,7 @@ pub fn create_story(env: &Env, request: &CreateStoryRequest) -> Result<CreatedSt
                 ..NewDatabaseExtras::default()
             },
         )
-        .map_err(Interrupt::Error)?;
+        .map_err(|refusal| Interrupt::Error(refusal.message))?;
         checkpoint(Step::TextDatabaseCreated)?;
 
         // Write amby-story.json (commit point!)
@@ -1362,7 +1362,7 @@ pub fn create_workshop_section(
             Some(&planned_ids(&planned_section)),
             &planned_section.extras,
         )
-        .map_err(Interrupt::Error)?;
+        .map_err(|refusal| Interrupt::Error(refusal.message))?;
 
         if let Some(template) = &planned_section.template {
             write_template(

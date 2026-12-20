@@ -377,7 +377,7 @@ fn v2_readonly_related_edit_before_completion_rolls_back_source_and_preserves_ex
         },
     )
     .unwrap_err();
-    assert!(error.contains("revision conflict"), "{error}");
+    assert!(error.message.contains("revision conflict"), "{error}");
     assert_eq!(
         fs::read(&fixture.writes[0].path).unwrap(),
         fixture.pre_bytes[0]
@@ -476,7 +476,13 @@ fn completed_schema_replay_returns_persisted_result_without_manifest_reads() {
     );
     let mut mismatch = fixture.request.clone();
     mismatch.name = "Different".to_owned();
-    assert!(replay(&fixture.vault, &mismatch).is_err());
+    crate::database::failure::check_refusal(
+        replay(&fixture.vault, &mismatch).unwrap_err(),
+        "databasePropertyCreateFailed",
+        "Relation schema operationId was already used for a different request",
+        "relation_invalid",
+        "operationIdReused",
+    );
     assert!(!fixture.source_path.exists());
     assert!(!fixture.target_path.exists());
     let _ = fs::remove_dir_all(fixture.vault);
@@ -543,7 +549,7 @@ fn schema_publish_error_rolls_back_written_source_and_records_rolled_back_outcom
         &[0],
         &watcher,
         &prepared,
-        "injected source failure".to_owned(),
+        "injected source failure".into(),
     )
     .is_err());
     assert_eq!(fs::read(&fixture.source_path).unwrap(), fixture.source_pre);
@@ -582,11 +588,12 @@ fn schema_publish_error_preserves_external_source_and_rolls_back_target() {
         &[0, 1],
         &watcher,
         &prepared,
-        "injected target failure".to_owned(),
+        "injected target failure".into(),
     )
     .unwrap_err();
+    assert_eq!(error.reason, FailureReason::RecoveryRequired);
     assert!(
-        error.contains("rollback incomplete"),
+        error.message.contains("rollback incomplete"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(&fixture.source_path).unwrap(), source_external);
@@ -626,11 +633,12 @@ fn schema_publish_error_refuses_all_rollback_after_journal_metadata_edit() {
         &[0],
         &watcher,
         &prepared,
-        "injected failure".to_owned(),
+        "injected failure".into(),
     )
     .unwrap_err();
+    assert_eq!(error.reason, FailureReason::RecoveryRequired);
     assert!(
-        error.to_ascii_lowercase().contains("journal"),
+        error.message.to_ascii_lowercase().contains("journal"),
         "unexpected error: {error}"
     );
     assert_eq!(fs::read(&fixture.source_path).unwrap(), fixture.source_post);
@@ -704,7 +712,10 @@ fn schema_recovery_rejects_symlinked_manifest_path_before_restore() {
     std::os::unix::fs::symlink(&copy, &fixture.source_path).unwrap();
 
     let error = recover_pending_relation_schemas(&fixture.vault).unwrap_err();
-    assert!(error.contains("Symlink"), "unexpected error: {error}");
+    assert!(
+        error.message.contains("Symlink"),
+        "unexpected error: {error}"
+    );
     assert_eq!(fs::read(&fixture.source_path).unwrap(), fixture.source_post);
     assert_eq!(fs::read(&fixture.target_path).unwrap(), fixture.target_post);
     let _ = fs::remove_dir_all(fixture.vault);

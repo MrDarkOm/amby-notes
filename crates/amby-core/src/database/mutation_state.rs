@@ -1,3 +1,4 @@
+use crate::database::failure::{Refusal, ValueRefusal};
 use crate::lock_util::LockExt;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
@@ -21,16 +22,17 @@ impl DatabaseMutationState {
         &self,
         generation: u64,
         request: &DatabaseValueBatchRequest,
-    ) -> Result<Option<DatabaseValueBatchResult>, String> {
+    ) -> Result<Option<DatabaseValueBatchResult>, Refusal> {
         let completed = self
             .completed
             .lock_or_recover()
             .get(&(generation, request.operation_id.clone()))
             .cloned();
         match completed {
-            Some(completed) if completed.request != *request => {
-                Err("operationId was already used for a different batch".to_owned())
-            }
+            Some(completed) if completed.request != *request => Err(Refusal::value(
+                ValueRefusal::OperationIdReused,
+                "operationId was already used for a different batch",
+            )),
             Some(completed) => Ok(Some(completed.result)),
             None => Ok(None),
         }
@@ -90,7 +92,13 @@ mod tests {
         assert_eq!(state.get(7, &request), Ok(Some(result)));
         let mut different = request.clone();
         different.database_id = "db-2".to_owned();
-        assert!(state.get(7, &different).is_err());
+        crate::database::failure::check_refusal(
+            state.get(7, &different).unwrap_err(),
+            "databaseValueBatchFailed",
+            "operationId was already used for a different batch",
+            "failed",
+            "operationIdReused",
+        );
         state.reset_for_generation(8);
         assert_eq!(state.get(7, &request), Ok(None));
     }

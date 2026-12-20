@@ -1,3 +1,4 @@
+use crate::database::failure::{FailureReason, Refusal};
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OpenFlags};
@@ -50,7 +51,7 @@ pub fn resolve_note_path_for_id(
     vault: &Path,
     container: &Path,
     note_id: &str,
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, Refusal> {
     resolve_note_path_for_id_hinted(
         open_hint_connection(vault).as_ref(),
         vault,
@@ -66,11 +67,14 @@ pub(crate) fn resolve_note_path_for_id_hinted(
     vault: &Path,
     container: &Path,
     note_id: &str,
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, Refusal> {
     resolve_note_path_for_id_optional_hinted(hint, vault, container, note_id)?.ok_or_else(|| {
-        format!(
-            "Note not found for ID {note_id} in database container {}",
-            container.display()
+        Refusal::new(
+            FailureReason::NotFound,
+            format!(
+                "Note not found for ID {note_id} in database container {}",
+                container.display()
+            ),
         )
     })
 }
@@ -79,7 +83,7 @@ pub(super) fn resolve_note_path_for_id_optional(
     vault: &Path,
     container: &Path,
     note_id: &str,
-) -> Result<Option<PathBuf>, String> {
+) -> Result<Option<PathBuf>, Refusal> {
     resolve_note_path_for_id_optional_hinted(
         open_hint_connection(vault).as_ref(),
         vault,
@@ -143,7 +147,7 @@ pub(crate) fn resolve_note_path_for_id_optional_hinted(
     vault: &Path,
     container: &Path,
     note_id: &str,
-) -> Result<Option<PathBuf>, String> {
+) -> Result<Option<PathBuf>, Refusal> {
     if let Some(path) = hint.and_then(|conn| indexed_note_hint(conn, vault, container, note_id)) {
         return Ok(Some(path));
     }
@@ -203,9 +207,12 @@ pub(crate) fn resolve_note_path_for_id_optional_hinted(
         return Ok(Some(matches.remove(0)));
     }
     if matches.len() > 1 {
-        return Err(format!(
-            "Ambiguous note ID: {note_id} found in multiple notes under {}",
-            container.display()
+        return Err(Refusal::new(
+            FailureReason::Failed,
+            format!(
+                "Ambiguous note ID: {note_id} found in multiple notes under {}",
+                container.display()
+            ),
         ));
     }
 
@@ -217,8 +224,12 @@ pub(crate) fn resolve_note_path_for_id_optional_hinted(
         if let Ok(rel) = rel_path {
             let full = vault.join(&rel);
             if full.is_file() && full.starts_with(container) {
-                let parsed = frontmatter::read_markdown(&full)
-                    .map_err(|error| format!("Note {note_id} is not readable: {error}"))?;
+                let parsed = frontmatter::read_markdown(&full).map_err(|error| {
+                    Refusal::new(
+                        FailureReason::Io,
+                        format!("Note {note_id} is not readable: {error}"),
+                    )
+                })?;
                 if parsed.note_id() == Some(note_id) {
                     return Ok(Some(full));
                 }
@@ -226,10 +237,10 @@ pub(crate) fn resolve_note_path_for_id_optional_hinted(
         }
     }
     if let Some(error) = unreadable_entry {
-        return Err(format!(
+        return Err(Refusal::new(FailureReason::Io, format!(
             "Cannot resolve note {note_id}: an entry in database container {} is not readable: {error}",
             container.display()
-        ));
+        )));
     }
     Ok(None)
 }
@@ -239,7 +250,7 @@ pub(crate) fn resolve_note_path_for_id_optional_hinted(
 /// `db_databases.container_path` is only a hint: it is trusted after reading that one manifest and
 /// finding the same database ID in a valid manifest inside the vault. A moved, renamed, broken or
 /// unindexed database scans the vault, as before.
-pub fn find_database_container(vault: &Path, database_id: &str) -> Result<PathBuf, String> {
+pub fn find_database_container(vault: &Path, database_id: &str) -> Result<PathBuf, Refusal> {
     if let Some(container) = open_hint_connection(vault)
         .and_then(|conn| indexed_database_container(&conn, vault, database_id))
     {
@@ -251,7 +262,7 @@ pub fn find_database_container(vault: &Path, database_id: &str) -> Result<PathBu
         .into_iter()
         .find(|database| database.database_id == database_id)
         .map(|database| database.container_path)
-        .ok_or_else(|| "Database was not found".to_owned())
+        .ok_or_else(|| Refusal::new(FailureReason::NotFound, "Database was not found"))
 }
 
 fn indexed_database_container(

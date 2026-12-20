@@ -85,8 +85,8 @@ fn run_relation_value(
     crate::database::relation_schema_recovery::ensure_no_pending(vault)?;
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let manifest_bytes = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let manifest = parse_manifest(&manifest_bytes).map_err(|error| error.to_string())?;
+    let manifest_bytes = fs::read(&manifest_path).map_err(Refusal::io)?;
+    let manifest = parse_manifest(&manifest_bytes)?;
     let mut manifest_inputs = vec![(manifest_path, manifest_bytes)];
     if manifest.value.locked {
         return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
@@ -166,7 +166,7 @@ fn run_relation_value(
         vault,
         &resolve_note_path_for_id(vault, &container, &request.note_id)?,
     )?;
-    let original_bytes = fs::read(&note_path).map_err(|e| e.to_string())?;
+    let original_bytes = fs::read(&note_path).map_err(Refusal::io)?;
     if raw_revision(&original_bytes) != request.expected_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
@@ -205,8 +205,8 @@ fn run_relation_value(
     if let (Some(inv_prop_id), Some(target_container)) = (inverse_property_id, target_container) {
         let target_manifest_path =
             crate::database::discovery::manifest_path_for_container(&target_container);
-        let target_bytes = fs::read(&target_manifest_path).map_err(|e| e.to_string())?;
-        let target_manifest = parse_manifest(&target_bytes).map_err(|e| e.to_string())?;
+        let target_bytes = fs::read(&target_manifest_path).map_err(Refusal::io)?;
+        let target_manifest = parse_manifest(&target_bytes)?;
         manifest_inputs.push((target_manifest_path, target_bytes));
         if target_manifest.value.locked {
             return Err(Refusal::new(
