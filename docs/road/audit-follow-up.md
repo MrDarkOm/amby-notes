@@ -7,13 +7,13 @@ The Android branch is merged. Keep mobile regression coverage while working on s
 The historical windows below explain earlier decisions. Use this table for scheduling.
 The numbers refer to the 17 items in section 18 of the 15 December audit.
 
-| Cycle                      | Done on dev through `481f64d2`                                                                                                                                           | Remaining work                                                                                                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Stability               | 1–4. Sync preserves folder identity when siblings intervene. Reciprocal SQL errors surface. Rust advisories were reviewed. Watcher batches merge in linear time.         | Keep the regression tests. Fix confirmed data-loss or correctness issues before optimization.                                                                                 |
-| 2. Startup                 | 5, 9–10. Measured chunk alternatives, deferred Lucide and reduced emoji data. The CodeMirror split did not improve time to edit and was dropped.                         | 6. Compare repeatable timings and memory. Revisit startup only with a measured bottleneck.                                                                                    |
-| 3. Large vaults            | 7–8, 13. Cached folder counts, batched path queries, streamed cold indexing, link resolution, bounded search ranking. Tested synthetic 50k and 100k vaults.              | Repeat the cold-open comparison and keep the memory gain. Check warm opens with missing and duplicate IDs before changing discovery.                                          |
-| 4. Documents and databases | 11–12, partly complete. Live admission reuse, one-pass word counts, page counts in cursors, batched reciprocal reads, prepared projection inserts, formulas and rollups. | Workspace projections and rebuild timings are below. Keep footnotes low priority unless save latency becomes visible.                                                         |
-| 5. Architecture            | 15 complete. Package manager and projection split. 16–17 partial. Idle sync uses one listing and ESLint enforces import boundaries.                                      | 14. Type database errors one family at a time. Keep sync checks. Retire 24 dated import exceptions as dependencies move. Check adapter and plugin contracts at each boundary. |
+| Cycle                      | Progress on dev                                                                                                                                                          | Remaining work                                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Stability               | 1–4. Sync preserves folder identity when siblings intervene. Reciprocal SQL errors surface. Rust advisories were reviewed. Watcher batches merge in linear time.         | Keep the regression tests. Fix confirmed data-loss or correctness issues before optimization.                                                                       |
+| 2. Startup                 | 5, 9–10. Measured chunk alternatives, deferred Lucide and reduced emoji data. The CodeMirror split did not improve time to edit and was dropped.                         | 6. Compare repeatable timings and memory. Revisit startup only with a measured bottleneck.                                                                          |
+| 3. Large vaults            | 7–8, 13. Cached folder counts, batched path queries, streamed cold indexing, link resolution, bounded search ranking. Tested synthetic 50k and 100k vaults.              | Cold and warm comparisons below. ID assignment batches history writes. Keep the existing discovery and conflict checks.                                             |
+| 4. Documents and databases | 11–12, partly complete. Live admission reuse, one-pass word counts, page counts in cursors, batched reciprocal reads, prepared projection inserts, formulas and rollups. | Workspace projections and rebuild timings are below. Keep footnotes low priority unless save latency becomes visible.                                               |
+| 5. Architecture            | 15 complete. Package manager and projection split. 16–17 partial. Idle sync uses one listing and ESLint enforces import boundaries.                                      | Typed database operations and all 24 import exceptions addressed below. Keep sync and cross-adapter checks. Review remaining low-level string errors incrementally. |
 
 ### Execution order
 
@@ -77,14 +77,16 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    A failed rollup still clears only that note's rollup and publishes its diagnostic.
    Revisit index design only with a separate schema and query plan review.
 
-4. **Started — typed database errors (14).** Property delete, reorder and rename return a `Refusal` with
-   its reason (`failure.rs`). Desktop, CLI and MCP read that reason; wire formats and sentences are unchanged.
-   Option edits and value writes (batches and relation updates) follow. `Refusal.detail` holds the finer
-   CLI/MCP kinds (`OptionRefusal`, `ValueRefusal`). Property creation, type and settings now carry
-   the reason too, including the durable-value guard. Tests pin desktop JSON and tool codes. Still classified:
-   rows, views, database create and rename, YAML sync, relation-schema recovery, and lookup, I/O and
-   rollback sentences. Next family: rows. Convert one family per change.
-   Remove related import exceptions when their dependencies move.
+4. **Typed database operations (14).** Property and option edits, values, row creation and duplication,
+   views, database creation and rename, YAML sync, relation schema recovery, lookups, assets,
+   rollups and undo/redo carry `Refusal`. Desktop reads the reason and CLI/MCP use the same
+   reason or a more specific option/value code. Tests pin JSON, tool codes and messages.
+   Format errors and direct filesystem reads now carry typed reasons. Layout upgrades and
+   value-batch rollbacks are typed too. A failed history version no longer leaves a value batch
+   journal behind, so the same operation can be retried. Still classified from text: relation
+   write rollbacks, the lossless YAML write in row creation, the relation journal result,
+   `DatabaseError::failed` in desktop commands and `summary.rs`, and helper strings reaching
+   `From<String> for Refusal`. Keep those paths covered when replacing them.
 5. **Measured follow-ups (11, 16, 17), first pass complete.** Keep full reconciliation when state is
    uncertain. Continue shared adapter and public plugin checks one boundary at a time.
 
@@ -121,9 +123,41 @@ Native allocation stays in Rust. Browser persistence is still limited to localSt
 `propertyIds`. A bridge test checks type parity, omitted / empty / selected IDs through the host
 registry and the browser port's typed refusal. An actual `instanceof` check threw when a proxy
 returned a different prototype for a class target. Bound constructors now allow the host prototype
-for all three public error types. No IPC or API version change. Keep the dated import exceptions
-until the corresponding dependencies move. Remaining work includes the other plugin and storage
-boundaries and typed row refusals (4).
+for all three public error types. No IPC or API version change.
+
+**Import boundaries and folder creation (17).** Removed 13 native import exceptions and 11
+library-to-component exceptions. Storage owns generated command calls. The workspace registers
+built-ins and supplies the public plugin runtime. The SDK and registries share view contracts
+without importing UI implementations. Both adapters reject separators in a folder name before
+creating it. The public plugin test exercises the same refusal through the shared registry.
+
+**Warm opens after external edits (7–8, 13).** Run the ignored test
+`AMBY_SCALE_SIZE=50000 cargo test --locked --profile scale -p amby-core --lib scale_bench_tests::warm_open_identity_changes -- --exact --ignored --nocapture`
+on an idle host. A synthetic 50k vault retained all notes and all 500 database rows.
+Three unchanged opens had a median of 1.381 s. Removing 500 IDs and duplicating 500 others
+made the first open take 19.703 s, including 18.645 s in index sync. The next three opens
+had a median of 1.804 s (sync 0.689 s vs 0.217 s before edits). Discovery alone took
+0.747 s vs 0.800 s. The 500 warnings persisted until the fixture was restored. Profile
+ID reconciliation separately before considering a discovery cache. This is one host and
+one distribution of edits.
+
+**ID assignment, 20 December.** Repeated the 50k test above on two fresh synthetic vaults
+with separate `AMBY_SCALE_ROOT` directories under `target/`. Temporary timers around ID
+assignment and SQL upserts isolated the first open after 500 missing IDs and 500 duplicates.
+
+| Phase (seconds)                | Single snapshots | Batched snapshots |
+| ------------------------------ | ---------------: | ----------------: |
+| First open after edits         |           19.145 |            10.591 |
+| ID assignment within that open |           16.955 |             8.372 |
+| SQL upserts within that open   |            0.450 |             0.431 |
+| Median of three later opens    |            1.754 |             1.774 |
+
+Keep the existing history journal and atomic file writes. Publish versions in groups of up
+to 64 files or 4 MiB of replacement text, with oversized notes handled alone. Recheck
+each source before replacing it. The first open fell by 44.7% in this paired run. All
+500 duplicate warnings remained and cleared after restoration. Later opens were similar.
+SQL accounted for less than half a second, so leave the schema and duplicate checks alone.
+No conclusion about other filesystems or edit distributions follows from one pair.
 
 ### Android maintenance and release gates
 

@@ -139,3 +139,11 @@
 - **Editor:** new large-note checks verify that editing one heading leaves the other 9,999 blocks intact, including distant footnotes and original line endings.
 - **Browser workspace:** new canvases and sketches avoid names already used by notes, folders and drawings, matching desktop behavior.
 - **Plugins:** database queries can specify which properties to load in TypeScript, and plugins can reliably recognize host errors with `instanceof`.
+- **Database rows:** creating or duplicating a row reports consistent error codes in the desktop app, CLI and MCP.
+- **Database errors:** views, database setup, YAML sync, relations, assets, rollups and history preserve error categories across wording changes. Malformed relation cursors are rejected safely.
+- **Architecture:** desktop commands now live behind storage ports. The workspace supplies plugin UI and shares its contracts with the host. Removed all 24 dated import exceptions.
+- **Folders:** creating a folder from the app or plugin API refuses names containing path separators on desktop and in the browser.
+- **Benchmarks:** added a repeatable warm-open check for missing and duplicate note IDs and recorded results for 50,000 notes.
+- **Indexing:** opening a vault after many notes lose their Amby IDs now saves history in bounded groups and checks each file again before writing.
+- **Database errors:** file format and read failures carry typed reasons. An unexpected format name can no longer be mistaken for a revision conflict.
+- **Database values:** if a version cannot be saved to history, a batch edit now changes nothing and can be retried right away.
