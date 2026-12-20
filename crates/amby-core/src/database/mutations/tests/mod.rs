@@ -29,9 +29,11 @@ mod property_type;
 mod property_type_relation;
 mod property_type_relation_guards;
 mod relation_schema;
+mod relation_schema_crash;
 mod relation_value;
 mod relation_value_two_way;
 mod value_batch;
+mod value_batch_crash;
 mod value_batch_index;
 mod value_refusals;
 
