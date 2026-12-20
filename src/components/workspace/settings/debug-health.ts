@@ -1,4 +1,4 @@
-import type { DebugBackendStatus } from "./types"
+import type { DebugBackendStatus } from "@/lib/debug/types"
 import { getDebugStatus, isTauri } from "@/lib/storage"
 import { inspectRecoveryQueue } from "@/lib/recovery-drafts"
 import { inspectAutosaveGeneration } from "@/components/workspace/autosave/autosave-lifecycle"

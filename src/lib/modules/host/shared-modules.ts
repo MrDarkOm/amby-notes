@@ -11,7 +11,7 @@
 import * as m_react from "react"
 import * as m_react_dom from "react-dom"
 import * as m_react_jsx_runtime from "react/jsx-runtime"
-import * as m_plugin_api from "./plugin-api-runtime"
+import * as m_plugin_api from "@amby/plugin-api"
 
 export const SHARED_MODULES_GLOBAL_KEY = "__AMBY_SHARED_MODULES__"
 

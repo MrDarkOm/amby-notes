@@ -1,5 +1,6 @@
+import type { NoteTrailProps } from "@/lib/modules/host/editor-types"
 import { IconButton } from "@/components/ui/icon-button"
-import { useMemo, type ComponentType, type ReactElement, type ReactNode } from "react"
+import { useMemo, type ComponentType, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, Database, FileText, LayoutGrid, PenLine } from "lucide-react"
 
@@ -28,17 +29,7 @@ import { cn } from "@/lib/utils"
  * What a module may hand the header to replace the folder path of a note by a path of its own
  * (the workshop's). It is rendered in the header's place and calls `render` with the crumbs to show.
  */
-export interface NoteTrailProps {
-  noteId: string | undefined
-  /** The note's folders: what the header shows when there is no path of the module's own. */
-  folderCrumbs: PageCrumb[]
-  /** Opens a page of the module in place (a history step). */
-  onOpenPage?: (pageId: string, sectionId?: string) => void
-  /** Opens any tab target through the workspace tab strip. */
-  onOpenTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
-  onOpenNote?: (noteId: string) => void
-  render: (crumbs: PageCrumb[]) => ReactElement | null
-}
+export type { NoteTrailProps } from "@/lib/modules/host/editor-types"
 
 export interface DocumentHeaderProps {
   /** The module's path for the note, in place of its folders. */

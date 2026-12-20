@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { ModuleHost } from "@/lib/modules/host/module-host"
 import { moduleHost } from "@/lib/modules/host/module-host"
-import "@/lib/modules/host/builtins"
+import "@/components/workspace/plugins/builtins"
 import { MODULE_ID_MAP } from "@/lib/modules/types"
 import { STANDARD_MODULES } from "@/lib/modules/profiles"
 import { findModule, MODULE_REGISTRY } from "@/components/workspace/modules"

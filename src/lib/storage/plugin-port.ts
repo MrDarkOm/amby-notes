@@ -1,0 +1,57 @@
+import { commands } from "../bindings"
+
+export type {
+  CommunityInstallResult,
+  CommunityPluginPreview,
+  PluginPackageError,
+  VerifiedCommunityModuleBundle,
+  VerifiedOfficialModuleBundle,
+  ModuleManifest,
+} from "../bindings"
+
+export const downloadAndStageModulePackage = (
+  ...args: Parameters<typeof commands.downloadAndStageModulePackage>
+) => commands.downloadAndStageModulePackage(...args)
+export const fetchCommunityPluginRegistry = (
+  ...args: Parameters<typeof commands.fetchCommunityPluginRegistry>
+) => commands.fetchCommunityPluginRegistry(...args)
+export const fetchPluginManifest = (...args: Parameters<typeof commands.fetchPluginManifest>) =>
+  commands.fetchPluginManifest(...args)
+export const fetchPluginReadmeImage = (
+  ...args: Parameters<typeof commands.fetchPluginReadmeImage>
+) => commands.fetchPluginReadmeImage(...args)
+export const fetchPluginRegistry = (...args: Parameters<typeof commands.fetchPluginRegistry>) =>
+  commands.fetchPluginRegistry(...args)
+export const fetchPluginStoreDetails = (
+  ...args: Parameters<typeof commands.fetchPluginStoreDetails>
+) => commands.fetchPluginStoreDetails(...args)
+export const fetchPluginVersions = (...args: Parameters<typeof commands.fetchPluginVersions>) =>
+  commands.fetchPluginVersions(...args)
+export const inspectCommunityPluginFile = (
+  ...args: Parameters<typeof commands.inspectCommunityPluginFile>
+) => commands.inspectCommunityPluginFile(...args)
+export const installCommunityPluginFile = (
+  ...args: Parameters<typeof commands.installCommunityPluginFile>
+) => commands.installCommunityPluginFile(...args)
+export const installCommunityPluginFromGithub = (
+  ...args: Parameters<typeof commands.installCommunityPluginFromGithub>
+) => commands.installCommunityPluginFromGithub(...args)
+export const listInstalledModulePackages = (
+  ...args: Parameters<typeof commands.listInstalledModulePackages>
+) => commands.listInstalledModulePackages(...args)
+export const pickPluginPackageFile = (...args: Parameters<typeof commands.pickPluginPackageFile>) =>
+  commands.pickPluginPackageFile(...args)
+export const publishStagedModule = (...args: Parameters<typeof commands.publishStagedModule>) =>
+  commands.publishStagedModule(...args)
+export const readCommunityModule = (...args: Parameters<typeof commands.readCommunityModule>) =>
+  commands.readCommunityModule(...args)
+export const readVerifiedOfficialModule = (
+  ...args: Parameters<typeof commands.readVerifiedOfficialModule>
+) => commands.readVerifiedOfficialModule(...args)
+export const rollbackModule = (...args: Parameters<typeof commands.rollbackModule>) =>
+  commands.rollbackModule(...args)
+export const stageModulePackage = (...args: Parameters<typeof commands.stageModulePackage>) =>
+  commands.stageModulePackage(...args)
+export const uninstallModulePackage = (
+  ...args: Parameters<typeof commands.uninstallModulePackage>
+) => commands.uninstallModulePackage(...args)

@@ -1,9 +1,9 @@
+import * as pluginPort from "@/lib/storage/plugin-port"
 import {
-  commands,
   type CommunityInstallResult,
   type CommunityPluginPreview,
   type PluginPackageError,
-} from "@/lib/bindings"
+} from "@/lib/storage/plugin-port"
 import { errorType, logger } from "@/lib/logger"
 import { isTauri } from "@/lib/storage"
 import { updateGlobalModulesRegistry } from "../global-registry"
@@ -69,7 +69,7 @@ async function recordCommunityInstall(
 /** Opens the native file dialog restricted to `.zip` and `.amby-pkg` plugin packages. */
 export async function pickPluginPackageFile(): Promise<string | null> {
   if (!isTauri()) return null
-  const res = await commands.pickPluginPackageFile()
+  const res = await pluginPort.pickPluginPackageFile()
   if (res.status === "error") {
     throw new Error(res.error)
   }
@@ -85,7 +85,7 @@ export async function inspectCommunityPluginFile(path: string): Promise<Communit
       detail: "Local plugin file inspection requires the desktop app",
     }
   }
-  const res = await commands.inspectCommunityPluginFile(path)
+  const res = await pluginPort.inspectCommunityPluginFile(path)
   if (res.status === "error") {
     return {
       ok: false,
@@ -105,7 +105,7 @@ export async function installCommunityPluginFile(path: string): Promise<Communit
       detail: "Local plugin file installation requires the desktop app",
     }
   }
-  const res = await commands.installCommunityPluginFile(path)
+  const res = await pluginPort.installCommunityPluginFile(path)
   if (res.status === "error") {
     return {
       ok: false,
@@ -131,7 +131,7 @@ export async function installCommunityPluginFromGithub(
       detail: "GitHub plugin installation requires the desktop app",
     }
   }
-  const res = await commands.installCommunityPluginFromGithub(
+  const res = await pluginPort.installCommunityPluginFromGithub(
     repo,
     version,
     expectedModuleId ?? null,

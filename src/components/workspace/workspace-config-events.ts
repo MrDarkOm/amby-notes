@@ -1,4 +1,4 @@
-import { isTauri } from "@tauri-apps/api/core"
+import { isTauri } from "@/lib/storage"
 import { listen } from "@tauri-apps/api/event"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { errorType, logger } from "@/lib/logger"

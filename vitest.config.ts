@@ -23,14 +23,14 @@ export default defineConfig({
         find: "@amby/plugin-api/testing",
         replacement: path.resolve(
           import.meta.dirname,
-          "./src/lib/modules/host/plugin-api-testing.ts",
+          "./src/components/workspace/plugins/plugin-api-testing.ts",
         ),
       },
       {
         find: "@amby/plugin-api",
         replacement: path.resolve(
           import.meta.dirname,
-          "./src/lib/modules/host/plugin-api-runtime.ts",
+          "./src/components/workspace/plugins/plugin-api-runtime.ts",
         ),
       },
       { find: "@", replacement: path.resolve(import.meta.dirname, "./src") },

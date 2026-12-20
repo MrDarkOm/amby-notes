@@ -3,10 +3,9 @@ import type { AnyExtension, Editor as TiptapEditorInstance } from "@tiptap/core"
 import type { TFunction } from "i18next"
 import type React from "react"
 import type { PathChange, TreeItem } from "@/lib/storage"
-import type { EditorFrameProps } from "@/components/workspace/editor/document-body"
-import type { NoteTrailProps } from "@/components/workspace/editor/document-header"
-import type { ActionDef, PanelDef, PanelId } from "@/components/workspace/panel-registry"
-import type { Tab, TabKind, TabTarget } from "@/components/workspace/use-tabs-store"
+import type { EditorFrameProps, NoteTrailProps } from "./editor-types"
+import type { ActionDef, PanelDef, PanelId } from "./panel-types"
+import type { Tab, TabKind, TabTarget } from "./tab-types"
 import type {
   BackgroundTaskHandle,
   CreateSectionProvider,

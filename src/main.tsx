@@ -8,7 +8,7 @@ import "./themes/index.css"
 import { initFocusModality } from "./lib/focus-modality"
 import { errorType, initBackendLogListener, logger, syncBackendLogs } from "./lib/logger"
 import { isTauri } from "./lib/storage"
-import { installContextMenuGuard } from "./lib/context-menu-guard"
+import { installContextMenuGuard } from "@/components/workspace/context-menu-guard"
 import { installSettingsSaveErrorListener } from "./components/workspace/settings/settings-save-errors"
 
 initFocusModality()

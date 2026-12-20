@@ -1,4 +1,4 @@
-import { findModule } from "@/components/workspace/modules"
+import { findModule } from "@/lib/modules/catalog"
 import { isPackagedPluginInstall } from "./package-manager/controls"
 import { toCanonicalModuleId, type GlobalModulesRegistry, type InstalledModule } from "./types"
 

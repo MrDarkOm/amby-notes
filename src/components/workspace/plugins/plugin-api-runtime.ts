@@ -173,7 +173,7 @@ import { EDITOR_CONTENT_WIDTH } from "@/lib/themes"
 import { cn } from "@/lib/utils"
 import { ARC_COLORS } from "@/themes/palettes"
 
-import { PLUGIN_API_VERSION } from "../package-manager/validator"
+import { PLUGIN_API_VERSION } from "@/lib/modules/package-manager/validator"
 import type {
   HostEvent,
   PluginI18nTools,
@@ -402,5 +402,5 @@ export function emitEvent(event: string, payload?: unknown): Promise<void> {
   return tauriEmit(event, payload)
 }
 
-export { PluginRoot } from "./plugin-root"
-export { usePluginPortalContainer } from "./plugin-portals"
+export { PluginRoot } from "@/lib/modules/host/plugin-root"
+export { usePluginPortalContainer } from "@/lib/modules/host/plugin-portals"

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { describe, expect, it } from "vitest"
-import * as pluginApiRuntime from "./plugin-api-runtime"
+import * as pluginApiRuntime from "@/components/workspace/plugins/plugin-api-runtime"
 import {
   SHARED_MODULES,
   SHARED_MODULES_GLOBAL_KEY,

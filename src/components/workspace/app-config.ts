@@ -340,7 +340,9 @@ import type { UpdateChannelPref } from "@/lib/app-updater"
 export type { UpdateChannelPref }
 
 /** К4: `archive` is «Переносить в архив»; the former value `vault` is read as `archive`. */
-export type DeleteModePref = "system" | "archive" | "permanent"
+import type { DeleteModePref } from "@/lib/modules/host/panel-types"
+export type { DeleteModePref } from "@/lib/modules/host/panel-types"
+
 export const DELETE_MODES: DeleteModePref[] = ["system", "archive", "permanent"]
 
 export interface FilePrefs {

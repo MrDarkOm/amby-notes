@@ -92,7 +92,11 @@ Database layout upgrade: [database-layout-repository.ts](database-layout-reposit
 
 Forwarding budget (IPC-10): [forwarding-budget.test.ts](forwarding-budget.test.ts) counts one-line `this.port().x()` forwarders in `*-repository.ts` and repository calls in `index.ts`, and fails when either grows (and when it shrinks, asking to lower the base). A new capability is a port in the style of [database-port.ts](database-port.ts) / [project-port.ts](project-port.ts), not another forwarder through a repository and `index.ts`.
 
-Deliberate exceptions to "only `src/lib/storage/` talks to `bindings.ts`" (IPC-09): [recovery-drafts.ts](../recovery-drafts.ts) and [property-groups-port.ts](../properties/property-groups-port.ts) call `commands.*` through `unwrapCommand` themselves. The recovery journal owns its localStorage fallback, the per-vault generation scope and the SAVE-08 failure reporting, which would be split across two modules by a move; the properties port is already a self-contained desktop/browser port of one area (`null` in the browser). Both take the result only through `unwrapCommand`. A new IPC area still gets its own port in `src/lib/storage/`; do not add a third exception.
+[Recovery drafts](recovery-drafts.ts) retain localStorage fallback, per-vault generations and SAVE-08 reporting.
+[Property groups](property-groups-port.ts) return null in the browser. [Sync](sync-port.ts)
+and [AI](ai-port.ts) own their command adapters. Existing domain imports re-export these ports.
+[Plugins](plugin-port.ts) and [updates](updater-port.ts) expose only named commands.
+[Asset URLs](asset-url.ts) use the synchronous bridge while the converter loads.
 
 The main window consumes validated CLI launch requests through `takeCliOpen`.
 [CLI open hook](../../components/workspace/windows/use-cli-open-requests.ts)

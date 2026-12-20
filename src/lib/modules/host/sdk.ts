@@ -3,16 +3,9 @@ import type { Extension as CodeMirrorExtension } from "@codemirror/state"
 import type { AnyExtension, Editor as TiptapEditorInstance } from "@tiptap/core"
 import type { TFunction } from "i18next"
 import type { PathChange, TreeItem } from "@/lib/storage"
-import type { EditorFrameProps } from "@/components/workspace/editor/document-body"
-import type { NoteTrailProps } from "@/components/workspace/editor/document-header"
-import type { PageFocusTabs } from "@/components/workspace/page-chrome/page-chrome-types"
-import type {
-  ActionDef,
-  PanelDef,
-  PanelId,
-  PanelRenderProps,
-} from "@/components/workspace/panel-registry"
-import type { Tab, TabKind, TabTarget } from "@/components/workspace/use-tabs-store"
+import type { EditorFrameProps, NoteTrailProps, PageFocusTabs } from "./editor-types"
+import type { ActionDef, PanelDef, PanelId, PanelRenderProps } from "./panel-types"
+import type { Tab, TabKind, TabTarget } from "./tab-types"
 import type { ModuleManifest, ModulePermission } from "../types"
 
 export const AMBY_SDK_VERSION = "0.1.0"

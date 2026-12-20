@@ -148,7 +148,7 @@ describe("workspace startup update gate", () => {
   it("suppresses the default system context menu across the window", async () => {
     startup.autoUpdate = false
     // The entry point (main.tsx) installs the one window-level guard for every window.
-    const { installContextMenuGuard } = await import("@/lib/context-menu-guard")
+    const { installContextMenuGuard } = await import("@/components/workspace/context-menu-guard")
     const removeGuard = installContextMenuGuard()
     const { default: App } = await import("@/App")
     render(<App />)

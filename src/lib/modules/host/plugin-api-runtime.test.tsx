@@ -8,8 +8,8 @@ import { SHARED_MODULES, SHARED_MODULES_GLOBAL_KEY } from "./shared-modules"
 import i18n, { setLanguage } from "@/lib/i18n"
 import * as pluginApiContract from "../../../../packages/plugin-api/src/index"
 import * as pluginApiTestingContract from "../../../../packages/plugin-api/src/testing"
-import * as pluginApiRuntime from "./plugin-api-runtime"
-import * as pluginApiTestingRuntime from "./plugin-api-testing"
+import * as pluginApiRuntime from "@/components/workspace/plugins/plugin-api-runtime"
+import * as pluginApiTestingRuntime from "@/components/workspace/plugins/plugin-api-testing"
 import { ModuleHost } from "./module-host"
 import { QuarantineManager, SafeModeState } from "./safe-mode"
 import type { ModuleDefinition } from "./sdk"
@@ -86,6 +86,24 @@ describe("@amby/plugin-api host runtime", () => {
       expect(query.mock.calls).toStrictEqual(requests.map((request) => [request]))
     } finally {
       query.mockRestore()
+      setStorageAdapter(null)
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("passes the folder parent and single name unchanged and preserves adapter refusals", async () => {
+    expectTypeOf(pluginApiContract.createFolder).toEqualTypeOf(pluginApiRuntime.createFolder)
+    const adapter = new WebAdapter()
+    const create = vi.spyOn(adapter, "createFolder")
+    vi.stubGlobal(SHARED_MODULES_GLOBAL_KEY, SHARED_MODULES)
+    setStorageAdapter(adapter)
+    try {
+      await expect(
+        pluginApiContract.createFolder("/Projects", "Résumé/Extra"),
+      ).rejects.toMatchObject({ code: "invalidPath" })
+      expect(create.mock.calls).toStrictEqual([["/Projects", "Résumé/Extra"]])
+    } finally {
+      create.mockRestore()
       setStorageAdapter(null)
       vi.unstubAllGlobals()
     }

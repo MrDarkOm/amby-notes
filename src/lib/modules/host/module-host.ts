@@ -1,19 +1,19 @@
+import * as pluginPort from "@/lib/storage/plugin-port"
 import { validatePluginTokens } from "@/themes/plugin-tokens"
 import { removePluginPortal } from "./plugin-portals"
 import { scopePluginEditor, scopePluginRender, scopePluginTab } from "./plugin-contributions"
 import type { PluginTokenDeclaration } from "../types"
 import { create } from "zustand"
 import packageJson from "../../../../package.json"
-import { findModule } from "@/components/workspace/modules"
-import { useAppNoticesStore } from "@/components/workspace/notices/use-app-notices-store"
+import { findModule } from "@/lib/modules/catalog"
+import { useAppNoticesStore } from "@/lib/notices/use-app-notices-store"
 import { isTauri, type DevelopmentPlugin } from "@/lib/storage"
 import type { Result } from "@/lib/storage/ipc-result"
 import {
-  commands,
   type PluginPackageError,
   type VerifiedCommunityModuleBundle,
   type VerifiedOfficialModuleBundle,
-} from "@/lib/bindings"
+} from "@/lib/storage/plugin-port"
 import i18n from "@/lib/i18n"
 import { errorType, logger } from "@/lib/logger"
 import { OFFICIAL_TRUST_ANCHOR, type OfficialTrustAnchor } from "../package-manager/validator"
@@ -613,7 +613,7 @@ export class ModuleHost {
   private async loadTrustedOfficialModule(canonicalId: string): Promise<ModuleDefinition | null> {
     const reader =
       this.readOfficialBundle ??
-      (isTauri() ? (id: string) => commands.readVerifiedOfficialModule(id) : null)
+      (isTauri() ? (id: string) => pluginPort.readVerifiedOfficialModule(id) : null)
     if (!reader) {
       return null
     }
@@ -671,7 +671,7 @@ export class ModuleHost {
   private async loadCommunityModule(
     canonicalId: string,
     reader = this.readCommunityBundle ??
-      (isTauri() ? (id: string) => commands.readCommunityModule(id) : null),
+      (isTauri() ? (id: string) => pluginPort.readCommunityModule(id) : null),
   ): Promise<ModuleDefinition | null> {
     if (!reader) {
       return null

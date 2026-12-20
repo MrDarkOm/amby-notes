@@ -1,4 +1,4 @@
-import { commands } from "@/lib/bindings"
+import * as pluginPort from "@/lib/storage/plugin-port"
 import { errorType, logger } from "@/lib/logger"
 import { isTauri, loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
 import {
@@ -297,7 +297,7 @@ export async function refreshPluginRegistry(
     options?.fetchRegistry ??
     (isTauri()
       ? async () => {
-          const res = await commands.fetchPluginRegistry()
+          const res = await pluginPort.fetchPluginRegistry()
           if (res.status !== "ok") throw new Error(res.error)
           return res.data
         }
@@ -435,7 +435,7 @@ export async function refreshCommunityPluginRegistry(
     options?.fetchCommunityRegistry ??
     (isTauri()
       ? async () => {
-          const res = await commands.fetchCommunityPluginRegistry()
+          const res = await pluginPort.fetchCommunityPluginRegistry()
           if (res.status !== "ok") throw new Error(res.error)
           return res.data
         }
@@ -507,7 +507,7 @@ export async function resolvePluginForApp(
     options?.fetchManifest ??
     (isTauri()
       ? async (repo: string) => {
-          const res = await commands.fetchPluginManifest(repo)
+          const res = await pluginPort.fetchPluginManifest(repo)
           if (res.status !== "ok") throw new Error(res.error)
           return normalizeRepoManifest(res.data)
         }
@@ -516,7 +516,7 @@ export async function resolvePluginForApp(
     options?.fetchVersions ??
     (isTauri()
       ? async (repo: string) => {
-          const res = await commands.fetchPluginVersions(repo)
+          const res = await pluginPort.fetchPluginVersions(repo)
           if (res.status !== "ok") throw new Error(res.error)
           const map: PluginVersionsMap = {}
           for (const [k, v] of Object.entries(res.data)) {
@@ -685,7 +685,7 @@ export async function resolveCommunityGithubPlugin(
     options?.fetchManifest ??
     (isTauri()
       ? async (r: string) => {
-          const res = await commands.fetchPluginManifest(r)
+          const res = await pluginPort.fetchPluginManifest(r)
           if (res.status !== "ok") throw new Error(res.error)
           return normalizeRepoManifest(res.data)
         }
@@ -694,7 +694,7 @@ export async function resolveCommunityGithubPlugin(
     options?.fetchVersions ??
     (isTauri()
       ? async (r: string) => {
-          const res = await commands.fetchPluginVersions(r)
+          const res = await pluginPort.fetchPluginVersions(r)
           if (res.status !== "ok") throw new Error(res.error)
           const map: PluginVersionsMap = {}
           for (const [k, v] of Object.entries(res.data)) {

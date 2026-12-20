@@ -25,18 +25,8 @@ export type { TabKind }
 /** The link graph is a page of its own: it has no file, so tabs and history name it by this id. */
 export const GRAPH_TAB_FILE_ID = "__graph__"
 
-export interface Tab {
-  key: string
-  kind: TabKind
-  fileId: string
-  title: string
-  history: string[]
-  historyIndex: number
-}
-
-export type TabTarget = Pick<Tab, "fileId" | "title"> & {
-  kind: TabKind
-}
+import type { Tab, TabTarget } from "@/lib/modules/host/tab-types"
+export type { Tab, TabTarget } from "@/lib/modules/host/tab-types"
 
 interface ClosedTab {
   tab: Omit<Tab, "key">

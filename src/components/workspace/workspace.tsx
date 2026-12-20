@@ -1,3 +1,4 @@
+import "./plugins/builtins"
 import { NoticesHost } from "./notices/notices-host"
 import { SyncNoticesHost } from "./sync/sync-notices-host"
 import { WorkspaceOrchestration } from "./workspace-orchestration"

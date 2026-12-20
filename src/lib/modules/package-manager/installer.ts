@@ -1,7 +1,8 @@
+import * as pluginPort from "@/lib/storage/plugin-port"
 import { getCurrentAppVersion } from "@/lib/app-updater"
 import { errorType } from "@/lib/logger"
 import { isTauri } from "@/lib/storage"
-import { commands, type ModuleManifest as BindingModuleManifest } from "@/lib/bindings"
+import { type ModuleManifest as BindingModuleManifest } from "@/lib/storage/plugin-port"
 import { loadGlobalModulesRegistry, updateGlobalModulesRegistry } from "../global-registry"
 import { isReservedBuiltinPackageId, toCanonicalModuleId, type InstalledModule } from "../types"
 import { getCatalogModule } from "./catalog"
@@ -111,7 +112,7 @@ export async function stagePackage(
 
   // 5. If running in Tauri desktop, stage on disk via Rust backend
   if (isTauri()) {
-    const res = await commands.stageModulePackage(
+    const res = await pluginPort.stageModulePackage(
       stagingId,
       validManifest as unknown as BindingModuleManifest,
       files,
@@ -176,7 +177,7 @@ export async function publishStagedPackage(
 
   let installPath: string | undefined
   if (isTauri()) {
-    const res = await commands.publishStagedModule(
+    const res = await pluginPort.publishStagedModule(
       staged.stagingId,
       canonicalId,
       manifest.version,
@@ -283,7 +284,7 @@ export async function rollbackModule(moduleId: string): Promise<InstallResult> {
   }
 
   if (isTauri()) {
-    const res = await commands.rollbackModule(canonicalId)
+    const res = await pluginPort.rollbackModule(canonicalId)
     if (res.status === "error") {
       return {
         success: false,
@@ -380,7 +381,7 @@ export async function uninstallModule(
   }
 
   if (isTauri()) {
-    const res = await commands.uninstallModulePackage(canonicalId)
+    const res = await pluginPort.uninstallModulePackage(canonicalId)
     if (res.status === "error") {
       return { success: false, error: res.error, errorCode: "UNINSTALL_FAILED" }
     }
@@ -419,7 +420,7 @@ export async function getModuleUsage(
   let installedVersions: string[] = []
 
   if (isTauri()) {
-    const listRes = await commands.listInstalledModulePackages()
+    const listRes = await pluginPort.listInstalledModulePackages()
     if (listRes.status === "ok") {
       const match = listRes.data.find((m) => m.moduleId === canonicalId)
       if (match) {
@@ -497,7 +498,7 @@ export async function installFromRemoteUrl(
     }
   }
 
-  const res = await commands.downloadAndStageModulePackage(url)
+  const res = await pluginPort.downloadAndStageModulePackage(url)
   if (res.status === "error") {
     return {
       success: false,

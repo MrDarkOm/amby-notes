@@ -1,26 +1,17 @@
 import { findModule } from "./modules"
 
-export const SETTINGS_SECTION_IDS = [
-  "general",
-  "appearance",
-  "interface",
-  "editor",
-  "shortcuts",
-  "modules",
-  "plugins",
-  "sync",
-  "about",
-] as const
-
-export type SettingsSectionId = (typeof SETTINGS_SECTION_IDS)[number]
-
+import {
+  SETTINGS_SECTION_IDS,
+  type SettingsSectionId,
+  type SettingsNavigationTarget,
+} from "@/lib/modules/host/settings-target"
+export {
+  SETTINGS_SECTION_IDS,
+  type SettingsSectionId,
+  type SettingsNavigationTarget,
+} from "@/lib/modules/host/settings-target"
 /** A part of the interface that has no access to the workspace asks for Settings with this event. */
 export const OPEN_SETTINGS_REQUEST_EVENT = "amby:open-settings-request"
-
-export interface SettingsNavigationTarget {
-  section: SettingsSectionId
-  moduleId?: string
-}
 
 export function isSettingsSectionId(value: string | null): value is SettingsSectionId {
   return SETTINGS_SECTION_IDS.some((section) => section === value)

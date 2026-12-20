@@ -1,7 +1,7 @@
+import * as updaterPort from "@/lib/storage/updater-port"
 import { useEffect, useState } from "react"
 import { listen } from "@tauri-apps/api/event"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
-import { commands } from "@/lib/bindings"
 import { errorType, logger } from "@/lib/logger"
 import { isTauri } from "@/lib/storage"
 
@@ -13,7 +13,7 @@ export function useDevUpdatesLaunch(): boolean {
     let active = true
     const refresh = () => {
       if (!active) return
-      void commands
+      void updaterPort
         .devUpdatesLaunchEnabled()
         .then((value) => {
           if (active && value) setEnabled(true)

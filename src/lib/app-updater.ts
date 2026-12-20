@@ -1,7 +1,7 @@
+import * as updaterPort from "@/lib/storage/updater-port"
 import type { DownloadEvent, Update } from "@tauri-apps/plugin-updater"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import packageJson from "../../package.json"
-import { commands } from "@/lib/bindings"
 import { errorType, logger } from "@/lib/logger"
 import { useNoticeJournalStore } from "@/lib/notices/use-notice-journal-store"
 import { isMobileShell } from "@/lib/platform"
@@ -49,7 +49,7 @@ export function isAppUpdaterAvailable(): boolean {
 export async function getCurrentAppVersion(): Promise<string> {
   if (!isTauri()) return packageJson.version
   try {
-    const result = await commands.appReleaseVersion()
+    const result = await updaterPort.appReleaseVersion()
     if (result.status === "error") throw new Error(result.error)
     return result.data
   } catch (error) {
@@ -155,7 +155,7 @@ export async function checkForAppUpdate(
   timeoutMs = CHECK_TIMEOUT_MS,
 ): Promise<AvailableAppUpdate | null> {
   if (!isAppUpdaterAvailable()) return null
-  const result = await commands.checkAppUpdate(channel, timeoutMs)
+  const result = await updaterPort.checkAppUpdate(channel, timeoutMs)
   if (result.status === "error") throw new Error(result.error)
   if (!result.data) return null
   const { Update } = await import("@tauri-apps/plugin-updater")

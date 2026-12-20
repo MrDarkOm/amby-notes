@@ -1,4 +1,4 @@
-import { commands } from "@/lib/bindings"
+import * as pluginPort from "@/lib/storage/plugin-port"
 import { errorType, logger } from "@/lib/logger"
 import { isTauri } from "@/lib/storage"
 
@@ -16,7 +16,7 @@ type Fetcher = (repo: string) => Promise<PluginStoreDetails>
 const EMPTY: PluginStoreDetails = { readmeHtml: null, updatedAt: null, packageSize: null }
 
 async function fetchFromDesktop(repo: string): Promise<PluginStoreDetails> {
-  const res = await commands.fetchPluginStoreDetails(repo)
+  const res = await pluginPort.fetchPluginStoreDetails(repo)
   if (res.status !== "ok") throw new Error(res.error)
   return {
     readmeHtml: res.data.readmeHtml,
@@ -54,7 +54,7 @@ export function loadReadmeImage(url: string): Promise<string> {
   if (!isTauri()) return Promise.reject(new Error("unsupported"))
   const cached = readmeImages.get(url)
   if (cached) return cached
-  const pending = commands.fetchPluginReadmeImage(url).then((res) => {
+  const pending = pluginPort.fetchPluginReadmeImage(url).then((res) => {
     if (res.status !== "ok") throw new Error(res.error)
     return res.data
   })

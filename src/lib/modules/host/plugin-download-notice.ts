@@ -1,9 +1,6 @@
 import packageJson from "../../../../package.json"
-import { findModule } from "@/components/workspace/modules"
-import {
-  useAppNoticesStore,
-  type AppNotice,
-} from "@/components/workspace/notices/use-app-notices-store"
+import { findModule } from "@/lib/modules/catalog"
+import { useAppNoticesStore, type AppNotice } from "@/lib/notices/use-app-notices-store"
 import { installPluginPackage } from "@/lib/modules/package-manager/install-plugin-package"
 import i18n from "@/lib/i18n"
 import { logger } from "@/lib/logger"

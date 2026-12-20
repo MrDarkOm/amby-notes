@@ -5,14 +5,8 @@ import type { RenameOutcome } from "../file-actions/rename-outcome"
 
 export type { TreeItem }
 
-export type AttachableLayer = "canvas" | "database" | "sketch" | "note"
-
-export interface NodeLayers {
-  canvas: boolean
-  database: boolean
-  sketch: boolean
-  note: boolean
-}
+import type { AttachableLayer, NodeLayers } from "@/lib/modules/host/panel-types"
+export type { AttachableLayer, NodeLayers } from "@/lib/modules/host/panel-types"
 
 export const KNOWN_ICONS = new Set([
   "folder",

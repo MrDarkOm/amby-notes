@@ -1,4 +1,4 @@
-import { findModule } from "@/components/workspace/modules"
+import { findModule } from "@/lib/modules/catalog"
 import { OFFICIAL_PLUGIN_CATALOG } from "./package-manager/catalog"
 import { globalFileMissing, loadGlobalJSON, saveGlobalJSON } from "@/lib/storage"
 import { isPackagedPluginInstall } from "./package-manager/controls"

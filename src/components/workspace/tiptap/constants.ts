@@ -12,7 +12,8 @@ export const SAFE_UNDERLINE_RE = /^<u>(.*?)<\/u>$/is
 
 export const EMOJIS = ["✨", "✅", "🔥", "💡", "📌", "⭐", "❤️", "🚀", "🧠", "🎯", "⚠️", "📝"]
 
-export type AppendHeadingsResult = "added" | "unchanged" | "blocked"
+import type { AppendHeadingsResult } from "@/lib/modules/host/editor-types"
+export type { AppendHeadingsResult } from "@/lib/modules/host/editor-types"
 
 export interface EditorHandle {
   /** Append headings still missing from the current, possibly unpublished editor text. */

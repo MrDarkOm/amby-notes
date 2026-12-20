@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { projectDebugDocuments } from "./health"
+import { projectDebugDocuments } from "@/components/workspace/settings/debug-health"
 
 describe("debug health projection", () => {
   it("returns only counters and reason codes, keeping note identities and content private", () => {

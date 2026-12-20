@@ -1,5 +1,7 @@
 "use client"
 
+import type { EditorFrameProps } from "@/lib/modules/host/editor-types"
+
 import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
@@ -28,7 +30,7 @@ const LazyCanvasEditor = React.lazy(() =>
 const LazySketchEditor = React.lazy(() =>
   import("../sketch-editor").then((m) => ({ default: m.SketchEditor })),
 )
-import type { AppendHeadingsResult, EditorHandle } from "../tiptap/constants"
+import type { EditorHandle } from "../tiptap/constants"
 import type { MarkdownSelection } from "../tiptap/markdown-selection"
 import { KNOWN_ICONS } from "../tree/tree-types"
 import { TreeIcon } from "../tree/tree-icons"
@@ -121,20 +123,7 @@ export interface DocumentBodyProps {
 }
 
 /** What a frame around the note's editor is given. */
-export interface EditorFrameProps {
-  noteId: string
-  vaultPath?: string
-  locked?: boolean
-  content: string
-  /** Scrolls the page to its n-th heading. */
-  scrollToHeading: (index: number) => void
-  /** False where headings are not on screen to jump to (the source editor). */
-  canJump: boolean
-  /** Available on an editable text layer and applied to its current editor buffer. */
-  appendMissingHeadings?: (titles: readonly string[]) => AppendHeadingsResult
-  onOpenNote?: (noteId: string) => void
-  children: React.ReactNode
-}
+export type { EditorFrameProps } from "@/lib/modules/host/editor-types"
 
 export function DocumentBody({
   docId,

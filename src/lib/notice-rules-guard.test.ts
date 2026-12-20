@@ -126,7 +126,7 @@ export const RAW_ERROR_TEXT_EXCEPTIONS: Record<string, string> = {
   // Own text, chosen from the dictionary
   "src/lib/operation-errors.ts":
     "`ShownError` carries a text that was already taken from the dictionary where the failure was found.",
-  "src/lib/ai.ts":
+  "src/lib/storage/ai-port.ts":
     "`AiRequestError` builds its message from the `ai.errors.*` dictionary in its constructor.",
   "src/components/workspace/tree/tree-message.tsx":
     "`state.message` is the line under the tree: keys of the locale, not a failure.",
@@ -581,7 +581,7 @@ describe("failures of actions are not left to the console (audit UI-02)", () => 
 
 const TOAST_LIBRARIES = /["'](?:sonner|react-hot-toast|react-toastify|@radix-ui\/react-toast)["']/u
 const TOAST_HOST = "src/components/workspace/notices/notice-toasts-host.tsx"
-const TOAST_STORE = "src/components/workspace/notices/use-notice-toasts-store.ts"
+const TOAST_STORE = "src/lib/notices/use-notice-toasts-store.ts"
 
 describe("toasts (docs/notices.md §6)", () => {
   it("has the shared host and no other", () => {

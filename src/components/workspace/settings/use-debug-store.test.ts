@@ -61,7 +61,7 @@ vi.mock("@/lib/logger", () => ({
   }),
 }))
 
-vi.mock("@/lib/debug/health", () => {
+vi.mock("@/components/workspace/settings/debug-health", () => {
   mocks.healthLoaded()
   return {
     collectDebugHealth: vi.fn(async () => ({

@@ -79,67 +79,6 @@ const dynamicNativeIoSelector = {
 
 const nativeIoAllowedFiles = ["src/lib/storage.ts", "src/lib/storage/**"]
 
-const nativeIoExceptions = [
-  // Existing exception (2026-12-19): AI commands call generated bindings directly.
-  "src/lib/ai.ts",
-  // Existing exception (2026-12-19): Updater commands call generated bindings directly.
-  "src/lib/app-updater.ts",
-  // Existing exception (2026-12-19): Module host IPC calls generated bindings directly.
-  "src/lib/modules/host/module-host.ts",
-  // Existing exception (2026-12-19): Community plugin install IPC calls bindings directly.
-  "src/lib/modules/package-manager/community-install.ts",
-  // Existing exception (2026-12-19): Plugin installer IPC calls bindings directly.
-  "src/lib/modules/package-manager/installer.ts",
-  // Existing exception (2026-12-19): Plugin registry IPC calls bindings directly.
-  "src/lib/modules/package-manager/registry.ts",
-  // Existing exception (2026-12-19): Plugin store details IPC calls bindings directly.
-  "src/lib/modules/package-manager/store-details.ts",
-  // Existing exception (2026-12-19): Property groups port calls bindings directly.
-  "src/lib/properties/property-groups-port.ts",
-  // Existing exception (2026-12-19): Recovery drafts IPC calls bindings directly.
-  "src/lib/recovery-drafts.ts",
-  // Existing exception (2026-12-19): Sync port calls bindings directly.
-  "src/lib/sync/sync-port.ts",
-  // Existing exception (2026-12-19): Dev updates launch IPC calls bindings directly.
-  "src/lib/use-dev-updates-launch.ts",
-  // Existing exception (2026-12-19): Dynamic convertFileSrc import from @tauri-apps/api/core.
-  "src/components/workspace/tiptap/asset-resolver.ts",
-  // Existing exception (2026-12-19): Uses isTauri from @tauri-apps/api/core.
-  "src/components/workspace/workspace-config-events.ts",
-]
-
-const libToComponentsExceptions = [
-  // Existing exception (2026-12-19): Reads useSettingsStore from workspace components.
-  "src/lib/context-menu-guard.ts",
-  // Existing exception (2026-12-19): Health diagnostics inspect workspace stores and markdown round-trip.
-  "src/lib/debug/health.ts",
-  // Existing exception (2026-12-19): Looks up module metadata via findModule.
-  "src/lib/modules/global-registry.ts",
-  // Existing exception (2026-12-19): Registers built-in module definitions from components.
-  "src/lib/modules/host/builtins.ts",
-  // Existing exception (2026-12-19): Reads module metadata and notice store from components.
-  "src/lib/modules/host/module-host.ts",
-  // Existing exception (2026-12-19): Bridges UI kit and workspace runtime into @amby/plugin-api.
-  "src/lib/modules/host/plugin-api-runtime.ts",
-  // Existing exception (2026-12-19): Imports shortcut formatting helpers for plugin testing harness.
-  "src/lib/modules/host/plugin-api-testing.ts",
-  // Existing exception (2026-12-19): Reads module metadata and notice store from components.
-  "src/lib/modules/host/plugin-download-notice.ts",
-  // Existing exception (2026-12-19): Imports workspace editor/panel/tab types.
-  "src/lib/modules/host/registries.ts",
-  // Existing exception (2026-12-19): Imports workspace editor/panel/tab types for SDK contract.
-  "src/lib/modules/host/sdk.ts",
-  // Existing exception (2026-12-19): Looks up module metadata via findModule.
-  "src/lib/modules/plugin-state.ts",
-]
-
-const nativeIoAllowedLibFiles = [
-  ...nativeIoAllowedFiles,
-  ...nativeIoExceptions.filter(
-    (file) => file.startsWith("src/lib/") && !libToComponentsExceptions.includes(file),
-  ),
-]
-
 export default tseslint.config(
   {
     // Generated bindings, build output, and the Rust crate are out of scope.
@@ -207,15 +146,10 @@ export default tseslint.config(
     },
   },
   {
-    // Block dynamic import() of native IO/bindings outside storage and existing exceptions.
+    // Block dynamic import() of native IO/bindings outside storage.
     // Repeat imeEnterSelectors because flat config replaces no-restricted-syntax per file.
     files: ["src/**/*.{ts,tsx}"],
-    ignores: [
-      "src/lib/keyboard.ts",
-      ...nativeIoAllowedFiles,
-      ...nativeIoExceptions,
-      "**/*.test.{ts,tsx}",
-    ],
+    ignores: ["src/lib/keyboard.ts", ...nativeIoAllowedFiles, "**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": ["error", ...imeEnterSelectors, dynamicNativeIoSelector],
     },
@@ -231,7 +165,7 @@ export default tseslint.config(
     // Rule 1: Frontend filesystem and native IPC go through src/lib/storage.ts -> src/lib/storage/.
     // Repeat Creative Workshop pattern because flat config replaces no-restricted-imports per file.
     files: ["src/**/*.{ts,tsx}"],
-    ignores: [...nativeIoAllowedFiles, ...nativeIoExceptions, "**/*.test.{ts,tsx}"],
+    ignores: [...nativeIoAllowedFiles, "**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -243,12 +177,7 @@ export default tseslint.config(
     // Rule 2: src/lib/** must not import from src/components/**.
     // Repeat Creative Workshop and Rule 1 patterns for lib files that are not Rule 1 exceptions.
     files: ["src/lib/**/*.{ts,tsx}"],
-    ignores: [
-      ...nativeIoAllowedFiles,
-      ...nativeIoExceptions,
-      ...libToComponentsExceptions,
-      "**/*.test.{ts,tsx}",
-    ],
+    ignores: [...nativeIoAllowedFiles, "**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -263,8 +192,8 @@ export default tseslint.config(
     },
   },
   {
-    // Rule 2 for storage and Rule 1-only lib exceptions (still enforce Creative Workshop and Rule 2).
-    files: nativeIoAllowedLibFiles,
+    // Rule 2 for storage (still enforce Creative Workshop and Rule 2).
+    files: nativeIoAllowedFiles,
     ignores: ["**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [

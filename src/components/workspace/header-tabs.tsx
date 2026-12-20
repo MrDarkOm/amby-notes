@@ -80,14 +80,8 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 
-export interface HeaderTab {
-  key: string
-  fileId: string
-  title: string
-  icon?: string
-  /** A vector icon shown instead of `icon`; set when the tab has no emoji of its own. */
-  Icon?: React.ComponentType<{ className?: string }>
-}
+import type { HeaderTab } from "@/lib/modules/host/editor-types"
+export type { HeaderTab } from "@/lib/modules/host/editor-types"
 
 function tabEmoji(icon?: string) {
   return Boolean(icon && (isRichIconValue(icon) || !KNOWN_ICONS.has(icon)))

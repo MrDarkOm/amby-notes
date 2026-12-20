@@ -12,7 +12,7 @@ import {
   TEMPLATES_MODULE_DEFINITION,
 } from "@/components/workspace/note-modules/note-modules"
 import { SUPERNOTES_MODULE_DEFINITION } from "@/components/workspace/supernotes-module"
-import { moduleHost } from "./module-host"
+import { moduleHost } from "@/lib/modules/host/module-host"
 
 export function registerBuiltinModules(): void {
   moduleHost.registerModule(TAGS_MODULE_DEFINITION)

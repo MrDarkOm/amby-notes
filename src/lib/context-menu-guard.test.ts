@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { useSettingsStore } from "@/components/workspace/use-settings-store"
 import { DEFAULT_PREFS } from "@/components/workspace/app-config"
-import { handleContextMenu, installContextMenuGuard } from "./context-menu-guard"
+import {
+  handleContextMenu,
+  installContextMenuGuard,
+} from "@/components/workspace/context-menu-guard"
 
 function fire(handled = false): MouseEvent {
   const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true })

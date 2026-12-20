@@ -1,15 +1,6 @@
 import type * as React from "react"
-import type { HeaderTab } from "../header-tabs"
 
-/** One step of a page's breadcrumb. The last crumb is the page itself and is never a link. */
-export interface PageCrumb {
-  key: string
-  label: string
-  /** A small glyph in front of the label (already sized: `size-3`). */
-  icon?: React.ReactNode
-  /** Makes the crumb a link; the last crumb ignores it. */
-  onOpen?: () => void
-}
+export type { PageCrumb } from "@/lib/modules/host/editor-types"
 
 /** One row of the "⋯" menu of a page. */
 export interface PageMenuItem {
@@ -36,13 +27,4 @@ export interface PageMenuItem {
 export type PageMenuGroup = PageMenuItem[]
 
 /** The tab menu that names the page in focus mode, where there is no tab bar. */
-export interface PageFocusTabs {
-  title: string
-  tabs: HeaderTab[]
-  activeTabKey?: string
-  activeFileId?: string
-  favorites?: Set<string>
-  onTabChange?: (key: string) => void
-  onToggleFavorite?: (id: string) => void
-  onCloseAllTabs?: () => void
-}
+export type { PageFocusTabs } from "@/lib/modules/host/editor-types"
