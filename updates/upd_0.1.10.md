@@ -66,6 +66,7 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Large vaults:** vaults with more than 32,766 notes are indexed completely, and many changed notes are refreshed in seconds instead of half a minute.
 - **History:** renaming or moving a folder that updates links in many notes is much faster and keeps every version safe if Amby stops halfway.
 - **Databases:** a table reports an error instead of showing incomplete related rows when they cannot be read, and a batch edit that could not save a version can be retried at once.
+- **Databases:** if Amby stops while creating a two-way relation or changing related rows, the same action can be repeated afterwards instead of failing.
 - **Folders:** a new folder's name can no longer contain `/` or `..`, so it is always created where you asked, including through plugins.
 
 ## Security

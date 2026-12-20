@@ -270,6 +270,118 @@ pub(super) fn ensure_no_pending(vault: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn quarantine_orphan_dir(recovery_root: &Path, dir: &Path) -> Result<PathBuf, String> {
+    use crate::recovery_quarantine::{move_into_quarantine, QuarantineError};
+
+    let name = dir
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .ok_or_else(|| {
+            "Cannot quarantine orphan Relation backup directory without a name".to_owned()
+        })?;
+    if name == "quarantine" {
+        return Err("Refusing to quarantine the Relation quarantine directory itself".to_owned());
+    }
+    let quarantine = recovery_root.join("quarantine");
+    let mut targets = move_into_quarantine(&quarantine, &[dir]).map_err(|error| match error {
+        QuarantineError::MissingName => {
+            "Cannot quarantine orphan Relation backup directory without a name".to_owned()
+        }
+        QuarantineError::CreateDir(_) => {
+            format!("Cannot create Relation quarantine directory for '{name}'")
+        }
+        QuarantineError::ExhaustedNames => {
+            format!("No free quarantine name for orphan Relation backup directory '{name}'")
+        }
+        QuarantineError::Rename(_) => {
+            format!("Cannot quarantine orphan Relation backup directory '{name}'")
+        }
+    })?;
+    let target = targets
+        .pop()
+        .ok_or_else(|| format!("Cannot quarantine orphan Relation backup directory '{name}'"))?;
+    tracing::warn!(
+        event = "relation_orphan_backup_quarantined",
+        operation_id = %name,
+        target = %target.display()
+    );
+    Ok(target)
+}
+
+fn quarantine_orphan_backup_dirs(vault: &Path) -> Result<(), String> {
+    let vault = vault.canonicalize().map_err(|error| error.to_string())?;
+    let root = guarded_path(&vault, RECOVERY_ROOT)?;
+    if !root.try_exists().map_err(|error| error.to_string())? {
+        return Ok(());
+    }
+    let mut paths = fs::read_dir(&root)
+        .map_err(|error| error.to_string())?
+        .map(|entry| {
+            entry
+                .map(|entry| entry.path())
+                .map_err(|error| error.to_string())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    paths.sort();
+    for path in paths {
+        if !path.is_dir() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if name == "quarantine" {
+            continue;
+        }
+        let relative = relative_string(&vault, &path)?;
+        guarded_path(&vault, &relative)?;
+        let journal = root.join(format!("{name}.json"));
+        if journal.try_exists().map_err(|error| error.to_string())? {
+            continue;
+        }
+        quarantine_orphan_dir(&root, &path)?;
+    }
+    Ok(())
+}
+
+fn prepare_backup_directory(
+    vault: &Path,
+    recovery_root: &Path,
+    backup_root_relative: &str,
+    backup_root: &Path,
+    journal_path: &Path,
+) -> Result<(), String> {
+    fs::create_dir_all(recovery_root).map_err(|error| error.to_string())?;
+    guarded_path(vault, RECOVERY_ROOT)?;
+    // Publishing a synced file is insufficient if a newly created ancestor's
+    // directory entry has not reached disk yet.
+    for relative in [".amby", ".amby/recovery", RECOVERY_ROOT] {
+        let directory = guarded_path(vault, relative)?;
+        sync_directory(
+            directory
+                .parent()
+                .ok_or("Invalid Relation recovery directory")?,
+        )?;
+    }
+    if backup_root
+        .try_exists()
+        .map_err(|error| error.to_string())?
+    {
+        if journal_path
+            .try_exists()
+            .map_err(|error| error.to_string())?
+        {
+            return Err("Relation operation requires recovery before retrying".to_owned());
+        }
+        quarantine_orphan_dir(recovery_root, backup_root)?;
+    }
+    crate::atomic_fs::create_dir_with_retry(backup_root)
+        .map_err(|error| format!("Cannot create Relation backup directory: {error}"))?;
+    guarded_path(vault, backup_root_relative)?;
+    sync_directory(recovery_root)?;
+    Ok(())
+}
+
 pub(super) fn prepare(
     vault: &Path,
     request: &UpdateDatabaseRelationValueRequest,
@@ -319,22 +431,13 @@ pub(super) fn prepare(
         }
     }
     let recovery_root = guarded_path(&vault, RECOVERY_ROOT)?;
-    fs::create_dir_all(&recovery_root).map_err(|error| error.to_string())?;
-    guarded_path(&vault, RECOVERY_ROOT)?;
-    // Publishing a synced file is insufficient if a newly created ancestor's
-    // directory entry has not reached disk yet.
-    for relative in [".amby", ".amby/recovery", RECOVERY_ROOT] {
-        let directory = guarded_path(&vault, relative)?;
-        sync_directory(
-            directory
-                .parent()
-                .ok_or("Invalid Relation recovery directory")?,
-        )?;
-    }
-    crate::atomic_fs::create_dir_with_retry(&backup_root)
-        .map_err(|error| format!("Cannot create Relation backup directory: {error}"))?;
-    guarded_path(&vault, &backup_root_relative)?;
-    sync_directory(&recovery_root)?;
+    prepare_backup_directory(
+        &vault,
+        &recovery_root,
+        &backup_root_relative,
+        &backup_root,
+        &path,
+    )?;
     for (step, write) in journal.steps.iter().zip(writes) {
         let backup = guarded_path(&vault, &step.backup_path)?;
         create_new(&backup, &write.pre_bytes)?;
@@ -500,6 +603,14 @@ pub(crate) fn prepare_pending_relations(
             }
         }
         pending.push(PendingRelationRecovery { journal, restore });
+    }
+    // Orphans only hold copies of notes that were never replaced. Moving
+    // them is housekeeping and must never block opening the vault.
+    if let Err(error) = quarantine_orphan_backup_dirs(vault) {
+        tracing::warn!(
+            event = "relation_orphan_backup_quarantine_failed",
+            detail = %error
+        );
     }
     Ok(pending)
 }
