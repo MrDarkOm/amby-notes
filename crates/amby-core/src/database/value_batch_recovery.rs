@@ -379,6 +379,17 @@ impl BatchRecovery {
             });
         }
 
+        // A failed history snapshot must not leave a live journal for a batch
+        // that never started writing notes. Preserve the existing backup-first order.
+        for (path, bytes, _, _) in planned {
+            if let Err(error) =
+                crate::history::snapshot_before_write(vault, path, bytes, "database-value")
+            {
+                discard_partial(&backup_dir);
+                return Err(error);
+            }
+        }
+
         let journal = BatchRecoveryJournal {
             format: "amby-database-recovery".to_owned(),
             format_version: 1,
@@ -390,7 +401,11 @@ impl BatchRecovery {
             result: None,
         };
         if let Err(error) = write_batch_journal(&journal_path, &journal) {
-            discard_partial(&backup_dir);
+            // A directory sync can fail after the rename has published the
+            // journal. Only remove backups when we know there is no journal.
+            if matches!(journal_path.try_exists(), Ok(false)) {
+                discard_partial(&backup_dir);
+            }
             return Err(format!(
                 "Cannot publish the batch recovery journal; nothing was changed: {error}"
             ));
