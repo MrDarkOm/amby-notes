@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest"
 
+import { setStorageAdapter, type DatabaseQueryRequest } from "@/lib/storage"
+import { WebAdapter } from "@/lib/storage/web-adapter"
+import { SHARED_MODULES, SHARED_MODULES_GLOBAL_KEY } from "./shared-modules"
 import i18n, { setLanguage } from "@/lib/i18n"
 import * as pluginApiContract from "../../../../packages/plugin-api/src/index"
 import * as pluginApiTestingContract from "../../../../packages/plugin-api/src/testing"
@@ -27,6 +30,65 @@ describe("@amby/plugin-api host runtime", () => {
     const contractKeys = Object.keys(pluginApiTestingContract).sort()
     const runtimeKeys = Object.keys(pluginApiTestingRuntime).sort()
     expect(runtimeKeys).toEqual(contractKeys)
+  })
+
+  it("shares error prototypes and constructor arguments with the host", () => {
+    vi.stubGlobal(SHARED_MODULES_GLOBAL_KEY, SHARED_MODULES)
+    try {
+      const shown = new pluginApiContract.ShownError("Already reported")
+      const project = new pluginApiContract.ProjectOperationError("failed", "Failed", {
+        kind: "failed",
+        code: "read",
+        message: "Failed",
+      })
+      const database = new pluginApiContract.DatabaseOperationError("failed", "Failed", "write")
+      expect(shown).toBeInstanceOf(pluginApiRuntime.ShownError)
+      expect(project).toBeInstanceOf(pluginApiRuntime.ProjectOperationError)
+      expect(database).toBeInstanceOf(pluginApiRuntime.DatabaseOperationError)
+      expect(shown.message).toBe("Already reported")
+      expect(project.error).toMatchObject({ code: "read" })
+      expect(database.code).toBe("write")
+      expect(shown instanceof pluginApiContract.ShownError).toBe(true)
+      expect(project instanceof pluginApiContract.ProjectOperationError).toBe(true)
+      expect(database instanceof pluginApiContract.DatabaseOperationError).toBe(true)
+      expect(project instanceof pluginApiContract.DatabaseOperationError).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("passes omitted, empty and selected database fields through the public bridge", async () => {
+    expectTypeOf<pluginApiContract.DatabaseQueryRequest>().toEqualTypeOf<DatabaseQueryRequest>()
+    const adapter = new WebAdapter()
+    const query = vi.spyOn(adapter, "queryDatabase")
+    vi.stubGlobal(SHARED_MODULES_GLOBAL_KEY, SHARED_MODULES)
+    setStorageAdapter(adapter)
+    try {
+      const base: pluginApiContract.DatabaseQueryRequest = {
+        expectedGeneration: 7,
+        databaseId: "tasks",
+        source: { kind: "inline", spec: { sorts: [] } },
+        page: { limit: 100 },
+      }
+      const requests: pluginApiContract.DatabaseQueryRequest[] = [
+        base,
+        { ...base, propertyIds: [] },
+        { ...base, propertyIds: ["status", "due"] },
+      ]
+      for (const request of requests) {
+        // The real browser port refuses database queries. Preserve its typed error.
+        const error = await pluginApiContract
+          .queryDatabase(structuredClone(request))
+          .catch((cause: unknown) => cause)
+        expect(error instanceof pluginApiContract.DatabaseOperationError).toBe(true)
+        expect(error).toMatchObject({ kind: "moduleDisabled" })
+      }
+      expect(query.mock.calls).toStrictEqual(requests.map((request) => [request]))
+    } finally {
+      query.mockRestore()
+      setStorageAdapter(null)
+      vi.unstubAllGlobals()
+    }
   })
 
   it("registers plugin i18n bundles via api.i18n.addResources, scopes useT/getT, falls back to host keys, and cleans up on deactivate", async () => {

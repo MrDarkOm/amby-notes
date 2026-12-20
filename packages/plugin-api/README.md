@@ -22,6 +22,13 @@ Plugins may import only `@amby/plugin-api` (plus `@amby/plugin-api/testing` in t
 
 ### Storage Facade (Vault, Databases, Workshop Format)
 
+`queryDatabase` accepts optional `propertyIds`. Omit it for all values, use `[]` for row metadata
+only, or pass IDs to limit `valuesJson`. Selection does not filter rows. A missing field in a
+projected row may still contain data. Reload the full row before editing hidden values.
+
+Errors from the host can be checked with `instanceof DatabaseOperationError`,
+`instanceof ProjectOperationError` and `instanceof ShownError` through the public package.
+
 | Export                                                                                                                                                                                                                                                                                                                                                                                                                                             | Contract                                                                                      |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `isTauri()`                                                                                                                                                                                                                                                                                                                                                                                                                                        | Returns whether the host is running in the native desktop runtime.                            |

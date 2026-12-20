@@ -138,3 +138,4 @@
 - **Sync:** regression tests now check that moving many folders preserves their files and picks up edits made during sync.
 - **Editor:** new large-note checks verify that editing one heading leaves the other 9,999 blocks intact, including distant footnotes and original line endings.
 - **Browser workspace:** new canvases and sketches avoid names already used by notes, folders and drawings, matching desktop behavior.
+- **Plugins:** database queries can specify which properties to load in TypeScript, and plugins can reliably recognize host errors with `instanceof`.

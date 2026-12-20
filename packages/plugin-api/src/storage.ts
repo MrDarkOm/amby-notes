@@ -237,6 +237,8 @@ export interface DatabaseQueryRequest {
     | { kind: "inline"; spec: DatabaseQuerySpec }
   page: { limit: number; cursor?: string }
   contextPageId?: string
+  /** Restrict returned values only. Omit for all properties or pass [] for metadata only. */
+  propertyIds?: string[]
   manualOrder?: string[]
 }
 

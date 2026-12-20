@@ -5,7 +5,7 @@ Feature UI lives under [workspace](../../components/workspace/MAP.md).
 
 - **Public module API / types** — [index.ts](index.ts), [types.ts](types.ts)
 - **Module activation / deactivation** — [host/module-host.ts](host/module-host.ts), [host/execution-policy.ts](host/execution-policy.ts), [host/plugin-download-notice.ts](host/plugin-download-notice.ts)
-- **Shared-module bridge and plugin API** — [host/shared-modules.ts](host/shared-modules.ts), [host/plugin-api-runtime.ts](host/plugin-api-runtime.ts), [host/plugin-api-testing.ts](host/plugin-api-testing.ts), [packages/plugin-api](../../../packages/plugin-api/README.md)
+- **Shared-module bridge and plugin API** (query projection and error identity in [runtime tests](host/plugin-api-runtime.test.tsx)) — [host/shared-modules.ts](host/shared-modules.ts), [host/plugin-api-runtime.ts](host/plugin-api-runtime.ts), [host/plugin-api-testing.ts](host/plugin-api-testing.ts), [packages/plugin-api](../../../packages/plugin-api/README.md)
 - **Plugin scopes, portals and tokens** — [host/plugin-root.tsx](host/plugin-root.tsx), [host/plugin-portals.ts](host/plugin-portals.ts), [host/plugin-contributions.tsx](host/plugin-contributions.tsx), [theme token validation](../../themes/plugin-tokens.ts), [native token validation](../../../src-tauri/src/package_manager/plugin_tokens.rs)
 - **Registries / SDK / capabilities / hooks** — [host/registries.ts](host/registries.ts), [host/sdk.ts](host/sdk.ts), [host/use-contributions.ts](host/use-contributions.ts), [host/capability-broker.ts](host/capability-broker.ts)
 - **Built-in feature definitions** — [host/builtins.ts](host/builtins.ts), workspace feature `*-module.tsx` files

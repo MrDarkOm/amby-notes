@@ -7,13 +7,13 @@ The Android branch is merged. Keep mobile regression coverage while working on s
 The historical windows below explain earlier decisions. Use this table for scheduling.
 The numbers refer to the 17 items in section 18 of the 15 December audit.
 
-| Cycle                      | Done on dev through `481f64d2`                                                                                                                                           | Remaining work                                                                                                                                                                                                    |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Stability               | 1–4. Sync preserves folder identity when siblings intervene. Reciprocal SQL errors surface. Rust advisories were reviewed. Watcher batches merge in linear time.         | Keep the regression tests. Fix confirmed data-loss or correctness issues before optimization.                                                                                                                     |
-| 2. Startup                 | 5, 9–10. Measured chunk alternatives, deferred Lucide and reduced emoji data. The CodeMirror split did not improve time to edit and was dropped.                         | 6. Compare repeatable timings and memory. Revisit startup only with a measured bottleneck.                                                                                                                        |
-| 3. Large vaults            | 7–8, 13. Cached folder counts, batched path queries, streamed cold indexing, link resolution, bounded search ranking. Tested synthetic 50k and 100k vaults.              | Repeat the cold-open comparison and keep the memory gain. Check warm opens with missing and duplicate IDs before changing discovery.                                                                              |
-| 4. Documents and databases | 11–12, partly complete. Live admission reuse, one-pass word counts, page counts in cursors, batched reciprocal reads, prepared projection inserts, formulas and rollups. | Workspace projections and rebuild timings are below. Keep footnotes low priority unless save latency becomes visible.                                                                                             |
-| 5. Architecture            | 15 complete. Package manager and projection split. 16–17 partial. Idle sync uses one listing and ESLint enforces import boundaries.                                      | 14. Replace text-based database error classification in small groups. Measure remaining sync scans. Retire 24 dated import exceptions. Check browser adapter and plugin contracts when changing their boundaries. |
+| Cycle                      | Done on dev through `481f64d2`                                                                                                                                           | Remaining work                                                                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Stability               | 1–4. Sync preserves folder identity when siblings intervene. Reciprocal SQL errors surface. Rust advisories were reviewed. Watcher batches merge in linear time.         | Keep the regression tests. Fix confirmed data-loss or correctness issues before optimization.                                                                                 |
+| 2. Startup                 | 5, 9–10. Measured chunk alternatives, deferred Lucide and reduced emoji data. The CodeMirror split did not improve time to edit and was dropped.                         | 6. Compare repeatable timings and memory. Revisit startup only with a measured bottleneck.                                                                                    |
+| 3. Large vaults            | 7–8, 13. Cached folder counts, batched path queries, streamed cold indexing, link resolution, bounded search ranking. Tested synthetic 50k and 100k vaults.              | Repeat the cold-open comparison and keep the memory gain. Check warm opens with missing and duplicate IDs before changing discovery.                                          |
+| 4. Documents and databases | 11–12, partly complete. Live admission reuse, one-pass word counts, page counts in cursors, batched reciprocal reads, prepared projection inserts, formulas and rollups. | Workspace projections and rebuild timings are below. Keep footnotes low priority unless save latency becomes visible.                                                         |
+| 5. Architecture            | 15 complete. Package manager and projection split. 16–17 partial. Idle sync uses one listing and ESLint enforces import boundaries.                                      | 14. Type database errors one family at a time. Keep sync checks. Retire 24 dated import exceptions as dependencies move. Check adapter and plugin contracts at each boundary. |
 
 ### Execution order
 
@@ -85,10 +85,8 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    rows, views, database create and rename, YAML sync, relation-schema recovery, and lookup, I/O and
    rollback sentences. Next family: rows. Convert one family per change.
    Remove related import exceptions when their dependencies move.
-5. **Then — measured follow-ups (11, 16, 17).** Compare remote-change and bulk-move sync passes with
-   the idle baseline. Keep full reconciliation when state is uncertain. Check 10k-block Markdown
-   round trips with and without footnotes before optimizing save. Reduce remaining adapter duplication
-   and test public plugin contracts one boundary at a time.
+5. **Measured follow-ups (11, 16, 17), first pass complete.** Keep full reconciliation when state is
+   uncertain. Continue shared adapter and public plugin checks one boundary at a time.
 
 **Sync pass counts, 20 December (16).** Two simulated devices with 300 files in 20 folders.
 Counts are listings / entries / content reads at the receiving filesystem port.
@@ -118,6 +116,14 @@ when a note and folder occupied the first two names. One browser helper now hand
 and sketch creation, using shared item validation and path joining. Both adapters skip the
 note, folder and first drawing, create beside a selected note, and refuse invalid names.
 Native allocation stays in Rust. Browser persistence is still limited to localStorage.
+
+**Public plugin bridge, 20 December (17).** The package query type lacked the host's optional
+`propertyIds`. A bridge test checks type parity, omitted / empty / selected IDs through the host
+registry and the browser port's typed refusal. An actual `instanceof` check threw when a proxy
+returned a different prototype for a class target. Bound constructors now allow the host prototype
+for all three public error types. No IPC or API version change. Keep the dated import exceptions
+until the corresponding dependencies move. Remaining work includes the other plugin and storage
+boundaries and typed row refusals (4).
 
 ### Android maintenance and release gates
 

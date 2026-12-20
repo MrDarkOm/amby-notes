@@ -180,44 +180,25 @@ export interface ShownErrorConstructor {
   readonly prototype: ShownErrorLike
 }
 
-export const ShownError: ShownErrorConstructor = new Proxy(
-  class ShownErrorPlaceholder extends Error {},
-  {
-    construct(_target, args) {
-      const Ctor = getHostExport<ShownErrorConstructor>("ShownError")
-      return new Ctor(args[0] as string)
+// A class target has a fixed prototype. A bound constructor has no own
+// prototype, so the proxy can expose the host prototype for instanceof.
+function hostError<T extends new (...args: never[]) => Error>(name: string): T {
+  const target = class extends Error {}.bind(null)
+  return new Proxy(target, {
+    construct(_target, args, newTarget) {
+      return Reflect.construct(getHostExport<T>(name), args, newTarget)
     },
     get(_target, prop) {
-      return Reflect.get(getHostExport<object>("ShownError"), prop)
+      return Reflect.get(getHostExport<T>(name), prop)
     },
-  },
-) as unknown as ShownErrorConstructor
+  }) as unknown as T
+}
 
-export const ProjectOperationError: ProjectOperationErrorConstructor = new Proxy(
-  class ProjectOperationErrorPlaceholder extends Error {},
-  {
-    construct(_target, args) {
-      const Ctor = getHostExport<ProjectOperationErrorConstructor>("ProjectOperationError")
-      return new Ctor(args[0] as never, args[1] as string, args[2] as never)
-    },
-    get(_target, prop) {
-      return Reflect.get(getHostExport<object>("ProjectOperationError"), prop)
-    },
-  },
-) as unknown as ProjectOperationErrorConstructor
-
-export const DatabaseOperationError: DatabaseOperationErrorConstructor = new Proxy(
-  class DatabaseOperationErrorPlaceholder extends Error {},
-  {
-    construct(_target, args) {
-      const Ctor = getHostExport<DatabaseOperationErrorConstructor>("DatabaseOperationError")
-      return new Ctor(args[0] as never, args[1] as string, args[2] as never, args[3] as never)
-    },
-    get(_target, prop) {
-      return Reflect.get(getHostExport<object>("DatabaseOperationError"), prop)
-    },
-  },
-) as unknown as DatabaseOperationErrorConstructor
+export const ShownError = hostError<ShownErrorConstructor>("ShownError")
+export const ProjectOperationError =
+  hostError<ProjectOperationErrorConstructor>("ProjectOperationError")
+export const DatabaseOperationError =
+  hostError<DatabaseOperationErrorConstructor>("DatabaseOperationError")
 
 export function operationErrorText(error: unknown, t?: TFunction): string {
   return getHostExport<typeof operationErrorText>("operationErrorText")(error, t)
