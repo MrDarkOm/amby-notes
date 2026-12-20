@@ -485,3 +485,129 @@ fn a_typed_value_refusal_keeps_its_reason_and_code_whatever_its_words() {
     );
     assert_eq!(batch_error(untyped), "locked");
 }
+
+#[test]
+fn property_keys_cannot_impersonate_reasons_on_refused_yaml_writes() {
+    for key in ["revision conflict", "not found", "rolled back"] {
+        let vault = temp_vault();
+        let watcher = SelfWriteTracker::new();
+        let created = create_database(
+            &vault,
+            &watcher,
+            &CreateDatabaseRequest {
+                expected_generation: 1,
+                mode: DatabaseCreateMode::Standalone,
+                parent_path: Some(vault.to_string_lossy().to_string()),
+                note_path: None,
+                name: "Tasks".to_owned(),
+            },
+        )
+        .unwrap();
+        let prop = create_database_property(
+            &vault,
+            &watcher,
+            &CreateDatabasePropertyRequest {
+                expected_generation: 1,
+                database_id: created.database_id.clone(),
+                expected_manifest_revision: created.manifest_revision.clone(),
+                name: key.to_owned(),
+                property_type: "text".to_owned(),
+                options: Vec::new(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        // 1. Row creation: a multiline text value is refused as UnsupportedValue.
+        let mut initial = std::collections::BTreeMap::new();
+        initial.insert(
+            prop.property_id.clone(),
+            Some(PropertyValue::Text {
+                value: "line1\nline2".to_owned(),
+                extra: Default::default(),
+            }),
+        );
+        let row_err = crate::database::rows::create_database_row_with_overrides(
+            &vault,
+            &watcher,
+            &crate::database::rows::CreateDatabaseRowRequest {
+                expected_generation: 1,
+                database_id: created.database_id.clone(),
+                title: "Bad Row".to_owned(),
+                template: crate::database::rows::DatabaseRowTemplate::Empty,
+                lane: None,
+            },
+            &initial,
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(row_err.reason, FailureReason::InvalidValue, "row {key}");
+        assert_eq!(refusal_error(row_err.clone()), "invalidValue", "row {key}");
+        assert!(
+            row_err
+                .message
+                .starts_with(&format!("Value cannot be written under {key}: ")),
+            "row {key}: {}",
+            row_err.message
+        );
+
+        // 2. Value batch: updating a block scalar is refused as ComplexValue.
+        let row = crate::database::rows::create_database_row(
+            &vault,
+            &watcher,
+            &crate::database::rows::CreateDatabaseRowRequest {
+                expected_generation: 1,
+                database_id: created.database_id.clone(),
+                title: "Entry".to_owned(),
+                template: crate::database::rows::DatabaseRowTemplate::Empty,
+                lane: None,
+            },
+        )
+        .unwrap();
+        let note_path = PathBuf::from(&row.note_path);
+        let block_note = format!(
+            "---\namby-id: {}\namby-title: \"Entry\"\n{key}: |\n  line1\n  line2\n---\nBody\n",
+            row.note_id
+        );
+        fs::write(&note_path, &block_note).unwrap();
+        let revision = raw_revision(block_note.as_bytes());
+        let batch_err = refusal(
+            apply_value_batch_typed(
+                &vault,
+                &watcher,
+                &DatabaseValueBatchRequest {
+                    expected_generation: 1,
+                    database_id: created.database_id,
+                    operation_id: ulid::Ulid::generate().to_string(),
+                    cells: vec![DatabaseValueMutation {
+                        note_id: row.note_id,
+                        property_id: prop.property_id,
+                        value_json: Some(TEXT.to_owned()),
+                        expected_revision: revision,
+                    }],
+                },
+                None,
+            )
+            .unwrap_err(),
+        );
+        assert_eq!(
+            batch_err.reason,
+            FailureReason::InvalidConfig,
+            "batch {key}"
+        );
+        assert_eq!(
+            refusal_error(batch_err.clone()),
+            "invalidArguments",
+            "batch {key}"
+        );
+        assert!(
+            batch_err
+                .message
+                .contains("has an unsupported, anchored, or multiline value"),
+            "batch {key}: {}",
+            batch_err.message
+        );
+
+        let _ = fs::remove_dir_all(&vault);
+    }
+}

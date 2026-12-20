@@ -162,6 +162,54 @@ enum YamlValueKind {
     Complex,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum YamlBindingErrorKind {
+    UnsafeKey,
+    ValueSerialize,
+    UnsupportedValue,
+    MissingEnvelope,
+    FrontmatterTooLarge,
+    InconsistentBoundary,
+    InvalidYaml,
+    NonMappingRoot,
+    UnsupportedKey,
+    DuplicateKey,
+    UnsupportedMapping,
+    ComplexValue,
+    InvalidResultEnvelope,
+    InvalidResultYaml,
+    UnexpectedChange,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct YamlBindingError {
+    pub kind: YamlBindingErrorKind,
+    pub message: String,
+}
+
+impl YamlBindingError {
+    fn new(kind: YamlBindingErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+}
+
+impl std::fmt::Display for YamlBindingError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for YamlBindingError {}
+
+impl From<YamlBindingError> for String {
+    fn from(error: YamlBindingError) -> Self {
+        error.message
+    }
+}
+
 /// Replace or append one top-level YAML binding without serializing the
 /// surrounding document. The source is scanned only for mapping entries at
 /// column zero; nested mappings and block scalar contents therefore remain
@@ -172,16 +220,39 @@ pub fn replace_yaml_binding_lossless(
     key: &str,
     value: &Value,
 ) -> Result<String, String> {
+    replace_yaml_binding_lossless_typed(content, key, value).map_err(String::from)
+}
+
+/// [`replace_yaml_binding_lossless`] with a typed error so database callers do
+/// not have to classify sentences that contain user-chosen property keys.
+pub fn replace_yaml_binding_lossless_typed(
+    content: &str,
+    key: &str,
+    value: &Value,
+) -> Result<String, YamlBindingError> {
     validate_binding_key(key)?;
     let scalar = yaml_inline_value(value)?;
-    let (yaml, _) = split_frontmatter(content)
-        .ok_or_else(|| "YAML binding requires a closed frontmatter envelope".to_owned())?;
+    let (yaml, _) = split_frontmatter(content).ok_or_else(|| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::MissingEnvelope,
+            "YAML binding requires a closed frontmatter envelope",
+        )
+    })?;
     let (yaml_start, yaml_end, envelope_end) = frontmatter_yaml_offsets(content, yaml)?;
-    let original =
-        parse_yaml(yaml).map_err(|error| format!("Invalid frontmatter YAML: {error}"))?;
+    let original = parse_yaml(yaml).map_err(|error| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::InvalidYaml,
+            format!("Invalid frontmatter YAML: {error}"),
+        )
+    })?;
     let mut original_mapping = match original {
         Value::Mapping(mapping) => mapping,
-        _ => return Err("YAML binding requires a mapping frontmatter root".to_owned()),
+        _ => {
+            return Err(YamlBindingError::new(
+                YamlBindingErrorKind::NonMappingRoot,
+                "YAML binding requires a mapping frontmatter root",
+            ))
+        }
     };
     let entries = scan_top_level_yaml_entries(yaml)?;
     validate_mapping_entries(&original_mapping, &entries)?;
@@ -192,15 +263,21 @@ pub fn replace_yaml_binding_lossless(
         .filter(|entry| entry.key == target)
         .collect::<Vec<_>>();
     if matching.len() > 1 {
-        return Err(format!("YAML binding key '{key}' is duplicated"));
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::DuplicateKey,
+            format!("YAML binding key '{key}' is duplicated"),
+        ));
     }
     if matching.is_empty() {
         original_mapping.insert(target, value.clone());
     } else {
         let entry = matching[0];
         if entry.value_kind == YamlValueKind::Complex {
-            return Err(format!(
-                "YAML binding key '{key}' has an unsupported, anchored, or multiline value"
+            return Err(YamlBindingError::new(
+                YamlBindingErrorKind::ComplexValue,
+                format!(
+                    "YAML binding key '{key}' has an unsupported, anchored, or multiline value"
+                ),
             ));
         }
         if original_mapping.get(&target) == Some(value) {
@@ -236,7 +313,7 @@ pub fn replace_yaml_binding_lossless(
     validate_yaml_mapping_change(&next, &original_mapping)
 }
 
-fn validate_binding_key(key: &str) -> Result<(), String> {
+fn validate_binding_key(key: &str) -> Result<(), YamlBindingError> {
     if key.is_empty()
         || !key.chars().all(|character| {
             character.is_alphanumeric()
@@ -244,15 +321,26 @@ fn validate_binding_key(key: &str) -> Result<(), String> {
                 || unicode_normalization::char::is_combining_mark(character)
         })
     {
-        return Err("YAML binding key is not a safe top-level key".to_owned());
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnsafeKey,
+            "YAML binding key is not a safe top-level key",
+        ));
     }
     Ok(())
 }
 
-fn frontmatter_yaml_offsets(content: &str, yaml: &str) -> Result<(usize, usize, usize), String> {
+fn frontmatter_yaml_offsets(
+    content: &str,
+    yaml: &str,
+) -> Result<(usize, usize, usize), YamlBindingError> {
     let envelope = split_frontmatter_envelope(content)
         .map(|(envelope, _)| envelope)
-        .ok_or_else(|| "YAML binding requires a closed frontmatter envelope".to_owned())?;
+        .ok_or_else(|| {
+            YamlBindingError::new(
+                YamlBindingErrorKind::MissingEnvelope,
+                "YAML binding requires a closed frontmatter envelope",
+            )
+        })?;
     let without_bom = content.strip_prefix('\u{feff}').unwrap_or(content);
     let bom_len = content.len() - without_bom.len();
     let opening_len = bom_len
@@ -262,11 +350,17 @@ fn frontmatter_yaml_offsets(content: &str, yaml: &str) -> Result<(usize, usize, 
             4
         };
     let yaml_start = opening_len;
-    let yaml_end = yaml_start
-        .checked_add(yaml.len())
-        .ok_or_else(|| "YAML frontmatter is too large".to_owned())?;
+    let yaml_end = yaml_start.checked_add(yaml.len()).ok_or_else(|| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::FrontmatterTooLarge,
+            "YAML frontmatter is too large",
+        )
+    })?;
     if yaml_end > envelope.len() {
-        return Err("YAML frontmatter boundary is inconsistent".to_owned());
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::InconsistentBoundary,
+            "YAML frontmatter boundary is inconsistent",
+        ));
     }
     Ok((yaml_start, yaml_end, envelope.len()))
 }
@@ -280,7 +374,7 @@ fn frontmatter_eol(content: &str) -> &'static str {
     }
 }
 
-fn scan_top_level_yaml_entries(yaml: &str) -> Result<Vec<TopLevelYamlEntry>, String> {
+fn scan_top_level_yaml_entries(yaml: &str) -> Result<Vec<TopLevelYamlEntry>, YamlBindingError> {
     let mut entries = Vec::new();
     let mut ranges = Vec::new();
     let mut line_start = 0;
@@ -540,22 +634,36 @@ fn top_level_key_colon(line: &str) -> Option<(&str, usize)> {
     None
 }
 
-fn parse_top_level_key(key_text: &str) -> Result<Value, String> {
+fn parse_top_level_key(key_text: &str) -> Result<Value, YamlBindingError> {
     let source = format!("{key_text}: null");
-    let value = serde_yaml::from_str::<Value>(&source)
-        .map_err(|error| format!("Unsupported top-level YAML key '{key_text}': {error}"))?;
+    let value = serde_yaml::from_str::<Value>(&source).map_err(|error| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::UnsupportedKey,
+            format!("Unsupported top-level YAML key '{key_text}': {error}"),
+        )
+    })?;
     let Value::Mapping(mapping) = value else {
-        return Err(format!("Unsupported top-level YAML key '{key_text}'"));
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnsupportedKey,
+            format!("Unsupported top-level YAML key '{key_text}'"),
+        ));
     };
     let Some((key, value)) = mapping.into_iter().next() else {
-        return Err(format!("Unsupported top-level YAML key '{key_text}'"));
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnsupportedKey,
+            format!("Unsupported top-level YAML key '{key_text}'"),
+        ));
     };
     if value != Value::Null {
-        return Err(format!("Unsupported top-level YAML key '{key_text}'"));
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnsupportedKey,
+            format!("Unsupported top-level YAML key '{key_text}'"),
+        ));
     }
     if !matches!(key, Value::String(_)) {
-        return Err(format!(
-            "Unsupported non-string top-level YAML key '{key_text}'"
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnsupportedKey,
+            format!("Unsupported non-string top-level YAML key '{key_text}'"),
         ));
     }
     Ok(key)
@@ -625,21 +733,27 @@ fn yaml_value_limit(value: &str) -> Option<usize> {
 fn validate_mapping_entries(
     mapping: &Mapping,
     entries: &[TopLevelYamlEntry],
-) -> Result<(), String> {
+) -> Result<(), YamlBindingError> {
     for (index, left) in entries.iter().enumerate() {
         if entries[..index].iter().any(|right| right.key == left.key) {
-            return Err("YAML binding key is duplicated".to_owned());
+            return Err(YamlBindingError::new(
+                YamlBindingErrorKind::DuplicateKey,
+                "YAML binding key is duplicated",
+            ));
         }
     }
     if entries.len() != mapping.len() {
-        return Err(
-            "Unsupported YAML mapping representation; only explicit top-level entries can be mutated"
-                .to_owned(),
-        );
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnsupportedMapping,
+            "Unsupported YAML mapping representation; only explicit top-level entries can be mutated",
+        ));
     }
     for left in entries {
         if !mapping.contains_key(&left.key) {
-            return Err("Unsupported YAML mapping key representation".to_owned());
+            return Err(YamlBindingError::new(
+                YamlBindingErrorKind::UnsupportedMapping,
+                "Unsupported YAML mapping key representation",
+            ));
         }
     }
     Ok(())
@@ -648,19 +762,30 @@ fn validate_mapping_entries(
 fn validate_yaml_mapping_change(
     content: &str,
     expected_mapping: &Mapping,
-) -> Result<String, String> {
-    let (yaml, _) = split_frontmatter(content)
-        .ok_or_else(|| "YAML binding update produced an invalid frontmatter envelope".to_owned())?;
-    let actual = parse_yaml(yaml)
-        .map_err(|error| format!("YAML binding update produced invalid frontmatter: {error}"))?;
+) -> Result<String, YamlBindingError> {
+    let (yaml, _) = split_frontmatter(content).ok_or_else(|| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::InvalidResultEnvelope,
+            "YAML binding update produced an invalid frontmatter envelope",
+        )
+    })?;
+    let actual = parse_yaml(yaml).map_err(|error| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::InvalidResultYaml,
+            format!("YAML binding update produced invalid frontmatter: {error}"),
+        )
+    })?;
     if actual == Value::Mapping(expected_mapping.clone()) {
         Ok(content.to_owned())
     } else {
-        Err("YAML binding update changed more than the requested top-level key".to_owned())
+        Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnexpectedChange,
+            "YAML binding update changed more than the requested top-level key",
+        ))
     }
 }
 
-fn yaml_inline_value(value: &Value) -> Result<String, String> {
+fn yaml_inline_value(value: &Value) -> Result<String, YamlBindingError> {
     if let Value::Sequence(items) = value {
         let rendered = items
             .iter()
@@ -687,20 +812,23 @@ fn yaml_inline_value(value: &Value) -> Result<String, String> {
             .map(|(k, v)| {
                 let k_str = yaml_inline_value(k)?;
                 let v_str = yaml_inline_value(v)?;
-                Ok::<String, String>(format!("{k_str}: {v_str}"))
+                Ok::<String, YamlBindingError>(format!("{k_str}: {v_str}"))
             })
             .collect::<Result<Vec<_>, _>>()?
             .join(", ");
         return Ok(format!("{{{rendered}}}"));
     }
     let scalar = serde_yaml::to_string(value)
-        .map_err(|error| error.to_string())?
+        .map_err(|error| {
+            YamlBindingError::new(YamlBindingErrorKind::ValueSerialize, error.to_string())
+        })?
         .trim()
         .to_owned();
     if scalar.is_empty() || scalar.contains(['\n', '\r']) {
-        return Err(
-            "YAML binding value must be a scalar, inline sequence, or inline mapping".to_owned(),
-        );
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnsupportedValue,
+            "YAML binding value must be a scalar, inline sequence, or inline mapping",
+        ));
     }
     Ok(scalar)
 }
@@ -709,15 +837,37 @@ fn yaml_inline_value(value: &Value) -> Result<String, String> {
 /// in the frontmatter envelope. A missing key is a no-op; duplicate keys are
 /// refused rather than guessing which user value should be removed.
 pub(crate) fn remove_yaml_binding_lossless(content: &str, key: &str) -> Result<String, String> {
+    remove_yaml_binding_lossless_typed(content, key).map_err(String::from)
+}
+
+/// [`remove_yaml_binding_lossless`] with a typed error so database callers do
+/// not have to classify sentences that contain user-chosen property keys.
+pub(crate) fn remove_yaml_binding_lossless_typed(
+    content: &str,
+    key: &str,
+) -> Result<String, YamlBindingError> {
     validate_binding_key(key)?;
-    let (yaml, _) = split_frontmatter(content)
-        .ok_or_else(|| "YAML binding requires a closed frontmatter envelope".to_owned())?;
+    let (yaml, _) = split_frontmatter(content).ok_or_else(|| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::MissingEnvelope,
+            "YAML binding requires a closed frontmatter envelope",
+        )
+    })?;
     let (yaml_start, yaml_end, envelope_end) = frontmatter_yaml_offsets(content, yaml)?;
-    let original =
-        parse_yaml(yaml).map_err(|error| format!("Invalid frontmatter YAML: {error}"))?;
+    let original = parse_yaml(yaml).map_err(|error| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::InvalidYaml,
+            format!("Invalid frontmatter YAML: {error}"),
+        )
+    })?;
     let mut expected = match original {
         Value::Mapping(mapping) => mapping,
-        _ => return Err("YAML binding requires a mapping frontmatter root".to_owned()),
+        _ => {
+            return Err(YamlBindingError::new(
+                YamlBindingErrorKind::NonMappingRoot,
+                "YAML binding requires a mapping frontmatter root",
+            ))
+        }
     };
     let entries = scan_top_level_yaml_entries(yaml)?;
     validate_mapping_entries(&expected, &entries)?;
@@ -727,14 +877,18 @@ pub(crate) fn remove_yaml_binding_lossless(content: &str, key: &str) -> Result<S
         .filter(|entry| entry.key == target)
         .collect::<Vec<_>>();
     if matching.len() > 1 {
-        return Err(format!("YAML binding key '{key}' is duplicated"));
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::DuplicateKey,
+            format!("YAML binding key '{key}' is duplicated"),
+        ));
     }
     let Some(entry) = matching.first() else {
         return Ok(content.to_owned());
     };
     if entry.value_kind == YamlValueKind::Complex {
-        return Err(format!(
-            "YAML binding key '{key}' has an unsupported, anchored, or multiline value"
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::ComplexValue,
+            format!("YAML binding key '{key}' has an unsupported, anchored, or multiline value"),
         ));
     }
     expected.remove(&target);
@@ -979,7 +1133,7 @@ pub(crate) fn rename_yaml_key_lossless(
         &content[yaml_end..envelope_end],
         &content[envelope_end..]
     );
-    validate_yaml_mapping_change(&next, &expected)
+    validate_yaml_mapping_change(&next, &expected).map_err(String::from)
 }
 
 pub fn property_value_to_yaml_value(value: &str, property_type: &str) -> Value {

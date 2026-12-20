@@ -436,3 +436,208 @@ fn explicit_reasons_keep_what_the_old_sentences_classified_to() {
         );
     }
 }
+
+#[test]
+fn yaml_binding_helper_sentences_are_pinned() {
+    let cases = [
+        // validate_binding_key
+        (
+            "YAML binding key is not a safe top-level key",
+            FailureReason::Failed,
+        ),
+        // yaml_inline_value
+        (
+            "YAML binding value must be a scalar, inline sequence, or inline mapping",
+            FailureReason::InvalidValue,
+        ),
+        // split_frontmatter / frontmatter_yaml_offsets
+        (
+            "YAML binding requires a closed frontmatter envelope",
+            FailureReason::Failed,
+        ),
+        ("YAML frontmatter is too large", FailureReason::TooLarge),
+        (
+            "YAML frontmatter boundary is inconsistent",
+            FailureReason::Failed,
+        ),
+        // parse_yaml
+        (
+            "Invalid frontmatter YAML: did not find expected key",
+            FailureReason::InvalidValue,
+        ),
+        // non-mapping root
+        (
+            "YAML binding requires a mapping frontmatter root",
+            FailureReason::Failed,
+        ),
+        // parse_top_level_key
+        (
+            "Unsupported top-level YAML key 'bad': unexpected token",
+            FailureReason::InvalidConfig,
+        ),
+        (
+            "Unsupported top-level YAML key 'bad'",
+            FailureReason::InvalidConfig,
+        ),
+        (
+            "Unsupported non-string top-level YAML key '1'",
+            FailureReason::InvalidConfig,
+        ),
+        // validate_mapping_entries
+        ("YAML binding key is duplicated", FailureReason::Failed),
+        (
+            "Unsupported YAML mapping representation; only explicit top-level entries can be mutated",
+            FailureReason::InvalidConfig,
+        ),
+        (
+            "Unsupported YAML mapping key representation",
+            FailureReason::InvalidConfig,
+        ),
+        // duplicate key in replace/remove
+        ("YAML binding key 'status' is duplicated", FailureReason::Failed),
+        // complex / anchored / multiline value
+        (
+            "YAML binding key 'status' has an unsupported, anchored, or multiline value",
+            FailureReason::InvalidConfig,
+        ),
+        // validate_yaml_mapping_change
+        (
+            "YAML binding update produced an invalid frontmatter envelope",
+            FailureReason::InvalidValue,
+        ),
+        (
+            "YAML binding update produced invalid frontmatter: unexpected token",
+            FailureReason::InvalidValue,
+        ),
+        (
+            "YAML binding update changed more than the requested top-level key",
+            FailureReason::Failed,
+        ),
+    ];
+
+    for (sentence, expected_reason) in cases {
+        assert_eq!(classify(sentence), expected_reason, "{sentence}");
+    }
+}
+
+#[test]
+fn yaml_binding_error_kinds_preserve_pinned_reasons_and_ignore_key_words() {
+    use crate::frontmatter::{YamlBindingError, YamlBindingErrorKind::*};
+    for (kind, message, reason, tool_code) in [
+        (
+            UnsafeKey,
+            "YAML binding key is not a safe top-level key",
+            FailureReason::Failed,
+            "unavailable",
+        ),
+        (
+            ValueSerialize,
+            "serialization error",
+            FailureReason::Failed,
+            "unavailable",
+        ),
+        (
+            UnsupportedValue,
+            "YAML binding value must be a scalar, inline sequence, or inline mapping",
+            FailureReason::InvalidValue,
+            "invalidValue",
+        ),
+        (
+            MissingEnvelope,
+            "YAML binding requires a closed frontmatter envelope",
+            FailureReason::Failed,
+            "unavailable",
+        ),
+        (
+            FrontmatterTooLarge,
+            "YAML frontmatter is too large",
+            FailureReason::TooLarge,
+            "unavailable",
+        ),
+        (
+            InconsistentBoundary,
+            "YAML frontmatter boundary is inconsistent",
+            FailureReason::Failed,
+            "unavailable",
+        ),
+        (
+            InvalidYaml,
+            "Invalid frontmatter YAML: did not find expected key",
+            FailureReason::InvalidValue,
+            "invalidValue",
+        ),
+        (
+            NonMappingRoot,
+            "YAML binding requires a mapping frontmatter root",
+            FailureReason::Failed,
+            "unavailable",
+        ),
+        (
+            UnsupportedKey,
+            "Unsupported top-level YAML key 'bad': unexpected token",
+            FailureReason::InvalidConfig,
+            "invalidArguments",
+        ),
+        (
+            DuplicateKey,
+            "YAML binding key 'revision conflict' is duplicated",
+            FailureReason::Failed,
+            "unavailable",
+        ),
+        (
+            UnsupportedMapping,
+            "Unsupported YAML mapping representation; only explicit top-level entries can be mutated",
+            FailureReason::InvalidConfig,
+            "invalidArguments",
+        ),
+        (
+            ComplexValue,
+            "YAML binding key 'not found' has an unsupported, anchored, or multiline value",
+            FailureReason::InvalidConfig,
+            "invalidArguments",
+        ),
+        (
+            InvalidResultEnvelope,
+            "YAML binding update produced an invalid frontmatter envelope",
+            FailureReason::InvalidValue,
+            "invalidValue",
+        ),
+        (
+            InvalidResultYaml,
+            "YAML binding update produced invalid frontmatter: unexpected token",
+            FailureReason::InvalidValue,
+            "invalidValue",
+        ),
+        (
+            UnexpectedChange,
+            "YAML binding update changed more than the requested top-level key",
+            FailureReason::Failed,
+            "unavailable",
+        ),
+    ] {
+        let error = YamlBindingError {
+            kind,
+            message: message.to_owned(),
+        };
+        assert_eq!(FailureReason::from(&error), reason, "{kind:?}");
+        let refusal = Refusal::from(error.clone());
+        assert_eq!(refusal.reason, reason, "{kind:?}");
+        assert_eq!(refusal.message, message, "{kind:?}");
+        assert_eq!(
+            crate::vault_tools::database::refusal_error(refusal),
+            tool_code,
+            "{kind:?}"
+        );
+
+        let wrapped = Refusal::yaml_binding(
+            &error,
+            format!("Value cannot be written under revision conflict not found rolled back: {error}"),
+        );
+        assert_eq!(wrapped.reason, reason, "{kind:?}");
+        assert_eq!(
+            crate::vault_tools::database::refusal_error(wrapped),
+            tool_code,
+            "{kind:?}"
+        );
+    }
+}

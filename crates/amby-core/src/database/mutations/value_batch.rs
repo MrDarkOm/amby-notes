@@ -89,6 +89,12 @@ impl From<Refusal> for ValueBatchError {
     }
 }
 
+impl From<frontmatter::YamlBindingError> for ValueBatchError {
+    fn from(error: frontmatter::YamlBindingError) -> Self {
+        ValueBatchError::Failed(Refusal::from(error))
+    }
+}
+
 /// A stale revision is a revision conflict, with the sentence it always had.
 impl From<ValueBatchError> for Refusal {
     fn from(error: ValueBatchError) -> Self {
@@ -307,7 +313,7 @@ fn apply_value_batch_inner(
                     if !crate::database::validation::is_valid_assignment(&prop_val, prop_def) {
                         return Err(invalid_value(&cell.property_id).into());
                     }
-                    let next = frontmatter::replace_yaml_binding_lossless(
+                    let next = frontmatter::replace_yaml_binding_lossless_typed(
                         &updated_content,
                         prop_name,
                         &yaml_val,
@@ -317,15 +323,18 @@ fn apply_value_batch_inner(
                         updated_content = next;
                     }
                 } else {
-                    let next =
-                        frontmatter::remove_yaml_binding_lossless(&updated_content, prop_name)?;
+                    let next = frontmatter::remove_yaml_binding_lossless_typed(
+                        &updated_content,
+                        prop_name,
+                    )?;
                     if next != updated_content {
                         all_already_matched = false;
                         updated_content = next;
                     }
                 }
             } else {
-                let next = frontmatter::remove_yaml_binding_lossless(&updated_content, prop_name)?;
+                let next =
+                    frontmatter::remove_yaml_binding_lossless_typed(&updated_content, prop_name)?;
                 if next != updated_content {
                     all_already_matched = false;
                     updated_content = next;

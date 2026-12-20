@@ -259,6 +259,15 @@ impl Refusal {
         }
     }
 
+    /// A refusal of a YAML binding edit with a caller-supplied message (for example, prefixed with
+    /// the property key). The reason comes from `error.kind`, never from the message words.
+    pub(crate) fn yaml_binding(
+        error: &crate::frontmatter::YamlBindingError,
+        message: impl Into<String>,
+    ) -> Self {
+        Self::new(FailureReason::from(error), message)
+    }
+
     /// An untyped sentence: the reason is read from its words, as before. A sentence that is only
     /// a tool code also carries it.
     pub fn classified(message: impl Into<String>) -> Self {
@@ -307,6 +316,27 @@ impl From<super::format::FormatError> for Refusal {
             | WrongFormat { .. } => FailureReason::Failed,
         };
         Self::new(reason, error.to_string())
+    }
+}
+
+impl From<&crate::frontmatter::YamlBindingError> for FailureReason {
+    fn from(error: &crate::frontmatter::YamlBindingError) -> Self {
+        use crate::frontmatter::YamlBindingErrorKind::*;
+        match error.kind {
+            UnsafeKey | ValueSerialize | MissingEnvelope | InconsistentBoundary
+            | NonMappingRoot | DuplicateKey | UnexpectedChange => FailureReason::Failed,
+            UnsupportedValue | InvalidYaml | InvalidResultEnvelope | InvalidResultYaml => {
+                FailureReason::InvalidValue
+            }
+            FrontmatterTooLarge => FailureReason::TooLarge,
+            UnsupportedKey | UnsupportedMapping | ComplexValue => FailureReason::InvalidConfig,
+        }
+    }
+}
+
+impl From<crate::frontmatter::YamlBindingError> for Refusal {
+    fn from(error: crate::frontmatter::YamlBindingError) -> Self {
+        Self::new(FailureReason::from(&error), error.message)
     }
 }
 

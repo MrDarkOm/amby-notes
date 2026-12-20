@@ -87,9 +87,11 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    value-batch UTF-8 and storage-key errors and four fixed desktop command errors now name their
    reason too; a test pins each against the old classification. The rest stays classified on
    purpose, because one path can produce sentences with different reasons: relation write
-   rollbacks, the lossless YAML write in row creation, the stored relation result, opaque SQLite,
-   JSON and filesystem errors in desktop commands, `summary.rs` and row history. Convert those
-   only when the underlying helper returns a typed error. A pending relation journal reports
+   rollbacks, the stored relation result, opaque SQLite, JSON and filesystem errors in desktop
+   commands, `summary.rs` and row history. Convert those only when the underlying helper returns
+   a typed error. The lossless YAML helpers now do: row creation and duplication, value batches
+   and relation writes take the reason from `YamlBindingError`, so a property name such as
+   "revision conflict" can no longer change it. YAML sync still uses the string wrappers. A pending relation journal reports
    `relation_invalid`; `recovery_required` would describe it better but changes the tool code.
 5. **Measured follow-ups (11, 16, 17), first pass complete.** Keep full reconciliation when state is
    uncertain. Continue shared adapter and public plugin checks one boundary at a time.

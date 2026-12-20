@@ -367,12 +367,13 @@ pub(crate) fn plan_database_row(
             // An empty value has no line, like a cleared cell.
             None | Some((_, None)) => {}
             Some((key, Some(value))) => {
-                match frontmatter::replace_yaml_binding_lossless(&note_content, key, &value) {
+                match frontmatter::replace_yaml_binding_lossless_typed(&note_content, key, &value) {
                     Ok(updated) => note_content = updated,
                     Err(error) if asked => {
-                        return Err(Refusal::classified(format!(
-                            "Value cannot be written under {key}: {error}"
-                        )))
+                        return Err(Refusal::yaml_binding(
+                            &error,
+                            format!("Value cannot be written under {key}: {error}"),
+                        ))
                     }
                     Err(_) => {}
                 }
@@ -506,12 +507,12 @@ fn duplicate_database_row_in(
     let content = fs::read_to_string(&source.path)
         .map_err(|error| format!("Could not read the row: {error}"))?;
     let note_id = ulid::Ulid::generate().to_string();
-    let with_id = frontmatter::replace_yaml_binding_lossless(
+    let with_id = frontmatter::replace_yaml_binding_lossless_typed(
         &content,
         frontmatter::AMBY_ID_FIELD,
         &serde_yaml::Value::String(note_id.clone()),
     )?;
-    let note_content = frontmatter::replace_yaml_binding_lossless(
+    let note_content = frontmatter::replace_yaml_binding_lossless_typed(
         &with_id,
         frontmatter::AMBY_TITLE_FIELD,
         &serde_yaml::Value::String(title.to_owned()),
