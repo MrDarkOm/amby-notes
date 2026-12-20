@@ -319,3 +319,120 @@ fn a_format_name_cannot_impersonate_a_database_conflict() {
     });
     assert_eq!(refusal.reason, FailureReason::Failed);
 }
+
+#[test]
+fn explicit_reasons_keep_what_the_old_sentences_classified_to() {
+    let utf8_err = String::from_utf8(vec![0xff]).unwrap_err().to_string();
+    let completion_err = "Relation files were written but completion could not be recorded for operation op-1: disk full; recovery journal retained";
+    let cases = [
+        // relation_value: completion not recorded
+        (
+            completion_err,
+            "databaseRelationWriteFailed",
+            FailureReason::RecoveryRequired,
+            "recovery_required",
+            "recoveryRequired",
+        ),
+        // relation_recovery::replay
+        (
+            "Relation operation is marked completed but its result was not recorded",
+            "databaseRelationWriteFailed",
+            FailureReason::RelationInvalid,
+            "relation_invalid",
+            "invalidRelation",
+        ),
+        (
+            "Relation operation was rolled back; use a new operationId",
+            "databaseRelationWriteFailed",
+            FailureReason::RolledBack,
+            "rolled_back",
+            "rolledBack",
+        ),
+        (
+            "Relation operation requires recovery before retrying",
+            "databaseRelationWriteFailed",
+            FailureReason::RelationInvalid,
+            "relation_invalid",
+            "invalidRelation",
+        ),
+        // value_batch
+        (
+            utf8_err.as_str(),
+            "databaseValueWriteFailed",
+            FailureReason::InvalidValue,
+            "invalid_value",
+            "invalidValue",
+        ),
+        (
+            "Property has no storage key or name",
+            "databaseValueWriteFailed",
+            FailureReason::Failed,
+            "failed",
+            "unavailable",
+        ),
+        // desktop commands
+        (
+            "Unknown database watcher change kind",
+            "invalidDatabaseChange",
+            FailureReason::InvalidConfig,
+            "invalid_config",
+            "invalidArguments",
+        ),
+        (
+            "moduleDisabled",
+            "databaseCreateFailed",
+            FailureReason::Failed,
+            "failed",
+            "unavailable",
+        ),
+        (
+            "invalidDatabase",
+            "databaseGuideFailed",
+            FailureReason::Failed,
+            "failed",
+            "unavailable",
+        ),
+        (
+            "notFound",
+            "databaseGuideFailed",
+            FailureReason::Failed,
+            "failed",
+            "unavailable",
+        ),
+        (
+            "ambiguousDatabase",
+            "databaseGuideFailed",
+            FailureReason::Failed,
+            "failed",
+            "unavailable",
+        ),
+        (
+            "unavailable",
+            "databaseGuideFailed",
+            FailureReason::Failed,
+            "failed",
+            "unavailable",
+        ),
+        (
+            "noteId must be a canonical ULID",
+            "invalidNoteId",
+            FailureReason::InvalidValue,
+            "invalid_value",
+            "invalidValue",
+        ),
+    ];
+
+    for (sentence, code, expected_reason, reason_wire, tool_code) in cases {
+        assert_eq!(classify(sentence), expected_reason, "{sentence}");
+        let classified = Refusal::classified(sentence);
+        assert_eq!(classified.tool_code(), None, "{sentence}");
+        check_refusal(classified, code, sentence, reason_wire, tool_code);
+        check_refusal(
+            Refusal::new(expected_reason, sentence),
+            code,
+            sentence,
+            reason_wire,
+            tool_code,
+        );
+    }
+}

@@ -83,10 +83,14 @@ The numbers refer to the 17 items in section 18 of the 15 December audit.
    reason or a more specific option/value code. Tests pin JSON, tool codes and messages.
    Format errors and direct filesystem reads now carry typed reasons. Layout upgrades and
    value-batch rollbacks are typed too. A failed history version no longer leaves a value batch
-   journal behind, so the same operation can be retried. Still classified from text: relation
-   write rollbacks, the lossless YAML write in row creation, the relation journal result,
-   `DatabaseError::failed` in desktop commands and `summary.rs`, and helper strings reaching
-   `From<String> for Refusal`. Keep those paths covered when replacing them.
+   journal behind, so the same operation can be retried. Relation completion and journal replay,
+   value-batch UTF-8 and storage-key errors and four fixed desktop command errors now name their
+   reason too; a test pins each against the old classification. The rest stays classified on
+   purpose, because one path can produce sentences with different reasons: relation write
+   rollbacks, the lossless YAML write in row creation, the stored relation result, opaque SQLite,
+   JSON and filesystem errors in desktop commands, `summary.rs` and row history. Convert those
+   only when the underlying helper returns a typed error. A pending relation journal reports
+   `relation_invalid`; `recovery_required` would describe it better but changes the tool code.
 5. **Measured follow-ups (11, 16, 17), first pass complete.** Keep full reconciliation when state is
    uncertain. Continue shared adapter and public plugin checks one boundary at a time.
 

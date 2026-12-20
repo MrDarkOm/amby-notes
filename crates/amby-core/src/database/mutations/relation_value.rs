@@ -564,10 +564,13 @@ fn run_relation_value(
     }
     if let Err(error) = journal.completed() {
         watcher.cancel_prepared_write(&write);
-        return Err(Refusal::classified(format!(
-            "Relation files were written but completion could not be recorded for operation {}: {error}; recovery journal retained",
-            request.operation_id
-        )));
+        return Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            format!(
+                "Relation files were written but completion could not be recorded for operation {}: {error}; recovery journal retained",
+                request.operation_id
+            ),
+        ));
     }
     watcher.confirm_prepared_write(&write);
 

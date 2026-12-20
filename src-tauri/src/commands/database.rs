@@ -7,6 +7,7 @@ use crate::database::assets::{
 };
 use crate::database::discovery;
 use crate::database::events::DatabaseChangeKind;
+use crate::database::failure::{FailureReason, Refusal};
 use crate::database::history::{
     DatabaseHistoryState, DatabaseHistoryStatus, DatabaseUndoRedoResult, HistoryTop,
 };
@@ -55,7 +56,7 @@ fn failed(code: &'static str) -> impl Fn(String) -> DatabaseError {
 }
 
 /// `.map_err(refused("code"))` for a refusal that carries its own reason.
-fn refused(code: &'static str) -> impl Fn(crate::database::failure::Refusal) -> DatabaseError {
+fn refused(code: &'static str) -> impl Fn(Refusal) -> DatabaseError {
     move |refusal| DatabaseError::refused(code, refusal)
 }
 
@@ -211,9 +212,12 @@ pub fn refresh_database_change(
             "note" => DatabaseChangeKind::Note,
             "container" => DatabaseChangeKind::Container,
             _ => {
-                return Err(DatabaseError::failed(
+                return Err(DatabaseError::refused(
                     "invalidDatabaseChange",
-                    "Unknown database watcher change kind".to_owned(),
+                    Refusal::new(
+                        FailureReason::InvalidConfig,
+                        "Unknown database watcher change kind",
+                    ),
                 ));
             }
         };
@@ -380,8 +384,12 @@ pub fn create_database(
                 .map(|path| path.to_string_lossy().to_string());
             if request.mode == crate::database::mutations::DatabaseCreateMode::Attached {
                 use amby_core::vault_tools::modules::{Module, Modules};
-                Modules::require(root, Module::Supernotes)
-                    .map_err(|code| failed("databaseCreateFailed")(code.to_owned()))?;
+                Modules::require(root, Module::Supernotes).map_err(|code| {
+                    DatabaseError::refused(
+                        "databaseCreateFailed",
+                        Refusal::new(FailureReason::Failed, code),
+                    )
+                })?;
             }
             let mut created =
                 crate::database::mutations::create_database(root, &watcher.self_writes, &request)
@@ -1056,8 +1064,14 @@ pub fn get_database_agent_guide(
     database_id: String,
 ) -> Result<crate::database::agent_guide::AgentGuide, DatabaseError> {
     run_database_read(&context, &runtime, Some(expected_generation), |scope| {
-        amby_core::vault_tools::database_guide::read(&scope.active.root, &database_id)
-            .map_err(|code| DatabaseError::failed("databaseGuideFailed", code.to_owned()))
+        amby_core::vault_tools::database_guide::read(&scope.active.root, &database_id).map_err(
+            |code| {
+                DatabaseError::refused(
+                    "databaseGuideFailed",
+                    Refusal::new(FailureReason::Failed, code),
+                )
+            },
+        )
     })
 }
 
@@ -1390,9 +1404,12 @@ pub(crate) fn database_note_context_inner(
     }
     let vault_generation = state.vault_generation.ok_or(DatabaseError::VaultNotOpen)?;
     if ulid::Ulid::from_string(&note_id).is_err() {
-        return Err(DatabaseError::failed(
+        return Err(DatabaseError::refused(
             "invalidNoteId",
-            "noteId must be a canonical ULID".to_owned(),
+            Refusal::new(
+                FailureReason::InvalidValue,
+                "noteId must be a canonical ULID",
+            ),
         ));
     }
     let active = context.conn.lock_or_recover();

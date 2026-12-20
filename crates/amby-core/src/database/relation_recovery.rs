@@ -257,12 +257,23 @@ pub(super) fn replay(
     }
     match journal.status.as_str() {
         "completed" => serde_json::from_value(journal.result.ok_or_else(|| {
-            "Relation operation is marked completed but its result was not recorded".to_owned()
+            Refusal::new(
+                FailureReason::RelationInvalid,
+                "Relation operation is marked completed but its result was not recorded",
+            )
         })?)
         .map(Some)
         .map_err(|error| Refusal::classified(error.to_string())),
-        "rolledBack" => Err("Relation operation was rolled back; use a new operationId".into()),
-        _ => Err("Relation operation requires recovery before retrying".into()),
+        "rolledBack" => Err(Refusal::new(
+            FailureReason::RolledBack,
+            "Relation operation was rolled back; use a new operationId",
+        )),
+        // Keeps the code the sentence classified to. RecoveryRequired would describe it
+        // better but changes the CLI/MCP tool code.
+        _ => Err(Refusal::new(
+            FailureReason::RelationInvalid,
+            "Relation operation requires recovery before retrying",
+        )),
     }
 }
 

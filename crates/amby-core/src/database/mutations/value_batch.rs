@@ -231,8 +231,8 @@ fn apply_value_batch_inner(
             resolve_note_path_for_id_hinted(hint.as_ref(), vault, &container, &note_id)?;
         let original_bytes = fs::read(&note_path).map_err(Refusal::io)?;
         let original_rev = raw_revision(&original_bytes);
-        let mut content =
-            String::from_utf8(original_bytes.clone()).map_err(|error| error.to_string())?;
+        let mut content = String::from_utf8(original_bytes.clone())
+            .map_err(|error| Refusal::new(FailureReason::InvalidValue, error.to_string()))?;
 
         // Ensure frontmatter envelope and amby-id exist
         if frontmatter::frontmatter_yaml_mapping(&content)
@@ -270,9 +270,9 @@ fn apply_value_batch_inner(
                         format!("Property does not belong to database: {}", cell.property_id),
                     )
                 })?;
-            let prop_name = prop_def
-                .frontmatter_key()
-                .ok_or_else(|| "Property has no storage key or name".to_owned())?;
+            let prop_name = prop_def.frontmatter_key().ok_or_else(|| {
+                Refusal::new(FailureReason::Failed, "Property has no storage key or name")
+            })?;
 
             // A Status that has options always has a value: nobody clears it (undo restores bytes
             // through the history, not through this batch).

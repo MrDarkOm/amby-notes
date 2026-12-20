@@ -147,3 +147,4 @@
 - **Indexing:** opening a vault after many notes lose their Amby IDs now saves history in bounded groups and checks each file again before writing.
 - **Database errors:** file format and read failures carry typed reasons. An unexpected format name can no longer be mistaken for a revision conflict.
 - **Database values:** if a version cannot be saved to history, a batch edit now changes nothing and can be retried right away.
+- **Database errors:** relation recovery, value writes and several desktop commands now report their failure reason directly. Codes and messages are unchanged.
