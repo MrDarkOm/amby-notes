@@ -149,4 +149,4 @@
 - **Database values:** if a version cannot be saved to history, a batch edit now changes nothing and can be retried right away.
 - **Database errors:** relation recovery, value writes and several desktop commands now report their failure reason directly. Codes and messages are unchanged.
 - **Database errors:** a property whose name contains words such as "not found" or "revision conflict" no longer changes the reported error when its YAML value cannot be written.
-- **Databases:** if Amby stops while creating a two-way relation, the same action can be repeated afterwards instead of failing. New tests stop the process at every write of multi-file database edits and check that recovery leaves each file whole.
+- **Databases:** if Amby stops while creating a two-way relation or changing relation values, the same action can be repeated afterwards instead of failing. New tests stop the process at every write of multi-file database edits and check that recovery leaves each file whole.

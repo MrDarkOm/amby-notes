@@ -171,8 +171,10 @@ publication, then run activation recovery. Value batches passed 34 of 34 runs an
 Relation schema creation left an empty backup directory when killed before its journal was published, and a
 retry with the same operation ID then failed with a raw `File exists`. History versions are now taken before
 the directory is created, and activation or a retry moves such an orphan into `quarantine/`, never deleting it.
-All 24 runs pass. Relation value journals have the same unpublished-backup window outside `atomic_write_bytes`,
-which the hook cannot reach; leave it until the shared journal work. The inventory of seven recovery journals
+All 24 runs pass. Relation value journals had the same unpublished-backup window outside `atomic_write_bytes`,
+which the hook cannot reach: a test that builds the orphan directly failed the same way and now passes with the
+same quarantine. One `recovery_quarantine` helper now serves value batches, creative projects and both Relation
+namespaces, keeping each caller's names (value batches `.1`, the others `-2`). The inventory of seven recovery journals
 and the recommendation for a shared journal type are in the ignored `target/audit-p15/helium-report.md`.
 
 ### Android maintenance and release gates

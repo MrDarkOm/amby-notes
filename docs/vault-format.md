@@ -91,7 +91,8 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   restore. Completed IDs replay the original property IDs without another write.
   A backup directory without its journal is left by a crash before publication;
   its manifests were never replaced. Activation and a retry of that operation ID
-  move it into `quarantine/` instead of deleting it.
+  move it into `quarantine/` instead of deleting it. Relation value journals in
+  `recovery/database_relations/` handle such a directory the same way.
   Configuration changes may affect up to three manifests and preserve the old
   inverse property when disconnecting a pair. Version-1 remains readable.
 - `sync/` — the state of encrypted synchronisation **of this device** (see

@@ -479,3 +479,100 @@ fn st04_self_relation_updates_single_file_without_conflict() {
 
     let _ = fs::remove_dir_all(vault);
 }
+
+#[test]
+fn relation_value_orphan_backup_dir_is_quarantined_at_activation_and_retry_succeeds() {
+    let fixture = two_way_relation_fixture();
+    let root = fixture.vault.join(".amby/recovery/database_relations");
+    let orphan_dir = root.join(&fixture.request.operation_id);
+    fs::create_dir_all(&orphan_dir).unwrap();
+    fs::write(orphan_dir.join("0.bin"), &fixture.original_task).unwrap();
+    fs::write(orphan_dir.join("1.bin"), &fixture.original_project).unwrap();
+    assert!(!root
+        .join(format!("{}.json", fixture.request.operation_id))
+        .exists());
+
+    let canonical = fixture.vault.canonicalize().unwrap();
+    let (conn, notices) = crate::vault_context::recover_before_load(&canonical).unwrap();
+    drop(conn);
+    assert!(notices.is_empty(), "unexpected notices: {notices:?}");
+    assert!(!orphan_dir.exists(), "orphan dir should have been moved");
+    let quarantined = root.join("quarantine").join(&fixture.request.operation_id);
+    assert!(quarantined.is_dir(), "orphan dir missing from quarantine");
+    assert_eq!(
+        fs::read(quarantined.join("0.bin")).unwrap(),
+        fixture.original_task
+    );
+    assert_eq!(
+        fs::read(quarantined.join("1.bin")).unwrap(),
+        fixture.original_project
+    );
+
+    let updated =
+        update_database_relation_value(&fixture.vault, &fixture.watcher, &fixture.request, None)
+            .unwrap();
+    assert_eq!(updated.operation_id, fixture.request.operation_id);
+    assert_eq!(updated.target_note_ids, vec![fixture.project_id.clone()]);
+    assert_eq!(updated.affected_notes.len(), 2);
+    let replayed =
+        update_database_relation_value(&fixture.vault, &fixture.watcher, &fixture.request, None)
+            .unwrap();
+    assert_eq!(replayed.operation_id, updated.operation_id);
+    assert_eq!(replayed.revisions, updated.revisions);
+
+    let _ = fs::remove_dir_all(fixture.vault);
+}
+
+#[test]
+fn relation_value_orphan_backup_dir_is_quarantined_with_collision_safe_name_on_direct_retry() {
+    let fixture = two_way_relation_fixture();
+    let root = fixture.vault.join(".amby/recovery/database_relations");
+    let orphan_dir = root.join(&fixture.request.operation_id);
+    let existing_quarantine = root.join("quarantine").join(&fixture.request.operation_id);
+    fs::create_dir_all(&orphan_dir).unwrap();
+    fs::write(orphan_dir.join("0.bin"), b"second-orphan").unwrap();
+    fs::create_dir_all(&existing_quarantine).unwrap();
+    fs::write(existing_quarantine.join("0.bin"), b"first-orphan").unwrap();
+
+    let updated =
+        update_database_relation_value(&fixture.vault, &fixture.watcher, &fixture.request, None)
+            .unwrap();
+    assert_eq!(updated.operation_id, fixture.request.operation_id);
+    assert_eq!(
+        fs::read(existing_quarantine.join("0.bin")).unwrap(),
+        b"first-orphan"
+    );
+    let suffixed = root
+        .join("quarantine")
+        .join(format!("{}-2", fixture.request.operation_id));
+    assert_eq!(fs::read(suffixed.join("0.bin")).unwrap(), b"second-orphan");
+
+    let _ = fs::remove_dir_all(fixture.vault);
+}
+
+#[test]
+fn relation_value_backup_dir_with_matching_journal_is_not_quarantined_at_activation() {
+    let fixture = two_way_relation_fixture();
+    let updated =
+        update_database_relation_value(&fixture.vault, &fixture.watcher, &fixture.request, None)
+            .unwrap();
+    assert_eq!(updated.target_note_ids, vec![fixture.project_id.clone()]);
+    assert_eq!(updated.affected_notes.len(), 2);
+    let root = fixture.vault.join(".amby/recovery/database_relations");
+    let backup_dir = root.join(&fixture.request.operation_id);
+    let journal = root.join(format!("{}.json", fixture.request.operation_id));
+    assert!(backup_dir.is_dir());
+    assert!(journal.is_file());
+
+    let canonical = fixture.vault.canonicalize().unwrap();
+    let (conn, notices) = crate::vault_context::recover_before_load(&canonical).unwrap();
+    drop(conn);
+    assert!(notices.is_empty(), "unexpected notices: {notices:?}");
+    assert!(backup_dir.is_dir(), "live backup dir must be left alone");
+    assert!(
+        !root.join("quarantine").exists(),
+        "quarantine should not be created when no orphans exist"
+    );
+
+    let _ = fs::remove_dir_all(fixture.vault);
+}
