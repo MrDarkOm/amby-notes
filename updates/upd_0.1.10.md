@@ -62,6 +62,11 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Settings backups** of a damaged settings file go to the right vault.
 - **Properties:** the "old version of Amby" card disappears once the check is done and has a "Got it" button, so it no longer stays in a note forever.
 - **Tabs:** an open folder tab follows its folder when you rename the folder, instead of showing an empty page.
+- **Sync:** moving a folder keeps all of its files together when another folder sorts between its old and new names, and the command line's temporary files from a letter-case rename are never synced.
+- **Large vaults:** vaults with more than 32,766 notes are indexed completely, and many changed notes are refreshed in seconds instead of half a minute.
+- **History:** renaming or moving a folder that updates links in many notes is much faster and keeps every version safe if Amby stops halfway.
+- **Databases:** a table reports an error instead of showing incomplete related rows when they cannot be read, and a batch edit that could not save a version can be retried at once.
+- **Folders:** a new folder's name can no longer contain `/` or `..`, so it is always created where you asked, including through plugins.
 
 ## Security
 
