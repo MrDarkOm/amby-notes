@@ -165,6 +165,16 @@ each source before replacing it. The first open fell by 44.7% in this paired run
 SQL accounted for less than half a second, so leave the schema and duplicate checks alone.
 No conclusion about other filesystems or edit distributions follows from one pair.
 
+**Process-kill matrices, 20 December (data safety).** Value batches, reciprocal Relation schema creation
+and two-way Relation value updates now abort a real child process at every atomic write, before and after
+publication, then run activation recovery. Value batches passed 34 of 34 runs and Relation values 22 of 22.
+Relation schema creation left an empty backup directory when killed before its journal was published, and a
+retry with the same operation ID then failed with a raw `File exists`. History versions are now taken before
+the directory is created, and activation or a retry moves such an orphan into `quarantine/`, never deleting it.
+All 24 runs pass. Relation value journals have the same unpublished-backup window outside `atomic_write_bytes`,
+which the hook cannot reach; leave it until the shared journal work. The inventory of seven recovery journals
+and the recommendation for a shared journal type are in the ignored `target/audit-p15/helium-report.md`.
+
 ### Android maintenance and release gates
 
 The phone shell, native build, private vault, recovery and sync reached dev in `2915be31`.

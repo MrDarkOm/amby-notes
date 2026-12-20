@@ -720,3 +720,127 @@ fn schema_recovery_rejects_symlinked_manifest_path_before_restore() {
     assert_eq!(fs::read(&fixture.target_path).unwrap(), fixture.target_post);
     let _ = fs::remove_dir_all(fixture.vault);
 }
+
+#[test]
+fn orphan_backup_dir_is_quarantined_at_activation_with_bytes_intact() {
+    let fixture = schema_recovery_fixture();
+    let root = fixture
+        .vault
+        .join(".amby/recovery/database_relation_schemas");
+    let orphan_dir = root.join(&fixture.operation_id);
+    fs::create_dir_all(&orphan_dir).unwrap();
+    fs::write(orphan_dir.join("0.bin"), &fixture.source_pre).unwrap();
+    fs::write(orphan_dir.join("1.bin"), &fixture.target_pre).unwrap();
+    assert!(!journal_path(&fixture).exists());
+
+    // Activation must quarantine the orphan directory without deleting bytes or emitting notices.
+    let (conn, notices) = crate::vault_context::recover_before_load(&fixture.vault).unwrap();
+    drop(conn);
+    assert!(notices.is_empty(), "unexpected notices: {notices:?}");
+    assert!(!orphan_dir.exists(), "orphan dir should have been moved");
+    let quarantined = root.join("quarantine").join(&fixture.operation_id);
+    assert!(quarantined.is_dir(), "orphan dir missing from quarantine");
+    assert_eq!(
+        fs::read(quarantined.join("0.bin")).unwrap(),
+        fixture.source_pre
+    );
+    assert_eq!(
+        fs::read(quarantined.join("1.bin")).unwrap(),
+        fixture.target_pre
+    );
+
+    // Retry with the same operationId succeeds and creates the Relation once.
+    let watcher = SelfWriteTracker::new();
+    let created = super::super::mutations::create_database_property(
+        &fixture.vault,
+        &watcher,
+        &fixture.request,
+    )
+    .unwrap();
+    assert_eq!(
+        created.operation_id.as_deref(),
+        Some(fixture.operation_id.as_str())
+    );
+    assert!(created.inverse_property_id.is_some());
+    let replayed = super::super::mutations::create_database_property(
+        &fixture.vault,
+        &watcher,
+        &fixture.request,
+    )
+    .unwrap();
+    assert_eq!(replayed.property_id, created.property_id);
+    assert_eq!(replayed.inverse_property_id, created.inverse_property_id);
+    let source_parsed = parse_manifest(&fs::read(&fixture.source_path).unwrap()).unwrap();
+    assert_eq!(
+        source_parsed
+            .value
+            .properties
+            .iter()
+            .filter(|p| p.name() == Some("Related"))
+            .count(),
+        1
+    );
+    let _ = fs::remove_dir_all(fixture.vault);
+}
+
+#[test]
+fn orphan_backup_dir_is_quarantined_with_collision_safe_name_on_direct_retry() {
+    let fixture = schema_recovery_fixture();
+    let root = fixture
+        .vault
+        .join(".amby/recovery/database_relation_schemas");
+    let orphan_dir = root.join(&fixture.operation_id);
+    let existing_quarantine = root.join("quarantine").join(&fixture.operation_id);
+    fs::create_dir_all(&orphan_dir).unwrap();
+    fs::write(orphan_dir.join("0.bin"), b"second-orphan").unwrap();
+    fs::create_dir_all(&existing_quarantine).unwrap();
+    fs::write(existing_quarantine.join("0.bin"), b"first-orphan").unwrap();
+
+    let watcher = SelfWriteTracker::new();
+    let created = super::super::mutations::create_database_property(
+        &fixture.vault,
+        &watcher,
+        &fixture.request,
+    )
+    .unwrap();
+    assert_eq!(
+        created.operation_id.as_deref(),
+        Some(fixture.operation_id.as_str())
+    );
+    // Earlier quarantined directory is untouched; new orphan got a collision-safe suffix.
+    assert_eq!(
+        fs::read(existing_quarantine.join("0.bin")).unwrap(),
+        b"first-orphan"
+    );
+    let suffixed = root
+        .join("quarantine")
+        .join(format!("{}-2", fixture.operation_id));
+    assert_eq!(fs::read(suffixed.join("0.bin")).unwrap(), b"second-orphan");
+    let _ = fs::remove_dir_all(fixture.vault);
+}
+
+#[test]
+fn backup_dir_with_matching_journal_is_not_quarantined_at_activation() {
+    let fixture = schema_recovery_fixture();
+    publish_fixture(&fixture);
+    rewrite_journal(&fixture, mark_completed);
+    let backup_dir = fixture
+        .vault
+        .join(".amby/recovery/database_relation_schemas")
+        .join(&fixture.operation_id);
+    assert!(backup_dir.is_dir());
+    assert!(journal_path(&fixture).is_file());
+
+    let (conn, notices) = crate::vault_context::recover_before_load(&fixture.vault).unwrap();
+    drop(conn);
+    assert!(notices.is_empty(), "unexpected notices: {notices:?}");
+    assert!(backup_dir.is_dir(), "live backup dir must be left alone");
+    assert!(
+        !fixture
+            .vault
+            .join(".amby/recovery/database_relation_schemas/quarantine")
+            .exists(),
+        "quarantine should not be created when no orphans exist"
+    );
+    let _ = fs::remove_dir_all(fixture.vault);
+}

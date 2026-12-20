@@ -1062,6 +1062,131 @@ fn preflight_schema_writes(
     Ok(())
 }
 
+fn quarantine_orphan_dir(recovery_root: &Path, dir: &Path) -> Result<PathBuf, Refusal> {
+    let name = dir
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .ok_or_else(|| {
+            Refusal::new(
+                FailureReason::RecoveryRequired,
+                "Cannot quarantine orphan Relation schema backup directory without a name",
+            )
+        })?;
+    if name == "quarantine" {
+        return Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            "Refusing to quarantine the Relation schema quarantine directory itself",
+        ));
+    }
+    let quarantine = recovery_root.join("quarantine");
+    fs::create_dir_all(&quarantine).map_err(|_| {
+        Refusal::new(
+            FailureReason::RecoveryRequired,
+            format!("Cannot create Relation schema quarantine directory for '{name}'"),
+        )
+    })?;
+    let mut target = quarantine.join(&name);
+    let mut counter = 1_u32;
+    loop {
+        match crate::atomic_fs::rename_no_replace(dir, &target) {
+            Ok(()) => {
+                tracing::warn!(
+                    event = "relation_schema_orphan_backup_quarantined",
+                    operation_id = %name,
+                    target = %target.display()
+                );
+                return Ok(target);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                counter += 1;
+                if counter > 10_000 {
+                    return Err(Refusal::new(
+                        FailureReason::RecoveryRequired,
+                        format!("No free quarantine name for orphan Relation schema backup directory '{name}'"),
+                    ));
+                }
+                target = quarantine.join(format!("{name}-{counter}"));
+            }
+            Err(_) => {
+                return Err(Refusal::new(
+                    FailureReason::RecoveryRequired,
+                    format!("Cannot quarantine orphan Relation schema backup directory '{name}'"),
+                ));
+            }
+        }
+    }
+}
+
+fn quarantine_orphan_backup_dirs(vault: &Path) -> Result<(), Refusal> {
+    let vault = vault.canonicalize().map_err(Refusal::io)?;
+    let root = guarded_path(&vault, RECOVERY_ROOT)?;
+    if !root.try_exists().map_err(Refusal::io)? {
+        return Ok(());
+    }
+    let mut paths = fs::read_dir(&root)
+        .map_err(|error| error.to_string())?
+        .map(|entry| {
+            entry
+                .map(|entry| entry.path())
+                .map_err(|error| error.to_string())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    paths.sort();
+    for path in paths {
+        if !path.is_dir() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if name == "quarantine" {
+            continue;
+        }
+        let relative = relative_string(&vault, &path)?;
+        guarded_path(&vault, &relative)?;
+        let journal = root.join(format!("{name}.json"));
+        if journal.try_exists().map_err(Refusal::io)? {
+            continue;
+        }
+        quarantine_orphan_dir(&root, &path)?;
+    }
+    Ok(())
+}
+
+fn prepare_backup_directory(
+    vault: &Path,
+    recovery_root: &Path,
+    backup_root_relative: &str,
+    backup_root: &Path,
+    journal_path: &Path,
+) -> Result<(), Refusal> {
+    fs::create_dir_all(recovery_root).map_err(|error| error.to_string())?;
+    if backup_root.try_exists().map_err(Refusal::io)? {
+        if journal_path.try_exists().map_err(Refusal::io)? {
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                "Relation schema operation requires recovery before retrying",
+            ));
+        }
+        quarantine_orphan_dir(recovery_root, backup_root)?;
+    }
+    crate::atomic_fs::create_dir_with_retry(backup_root)
+        .map_err(|error| format!("Cannot create Relation schema backup directory: {error}"))?;
+    guarded_path(vault, backup_root_relative)?;
+    // Flush newly-created recovery ancestors before publishing backup files.
+    for relative in [".amby", ".amby/recovery", RECOVERY_ROOT] {
+        let directory = guarded_path(vault, relative)?;
+        sync_directory(directory.parent().ok_or_else(|| {
+            Refusal::new(
+                FailureReason::RelationInvalid,
+                "Invalid Relation schema recovery directory",
+            )
+        })?)?;
+    }
+    sync_directory(backup_root)?;
+    Ok(())
+}
+
 fn prepare_journal(
     vault: &Path,
     request: &CreateDatabasePropertyRequest,
@@ -1072,16 +1197,10 @@ fn prepare_journal(
     let (journal, path) = build_journal(&vault, request, writes, result)?;
     preflight_publication(&vault, request, writes, &journal)?;
     let bytes = journal_bytes(&journal)?;
-    let backup_root_relative = format!("{RECOVERY_ROOT}/{}", journal.operation_id);
-    let backup_root = guarded_path(&vault, &backup_root_relative)?;
-    let recovery_root = guarded_path(&vault, RECOVERY_ROOT)?;
-    fs::create_dir_all(&recovery_root).map_err(|error| error.to_string())?;
-    crate::atomic_fs::create_dir_with_retry(&backup_root)
-        .map_err(|error| format!("Cannot create Relation schema backup directory: {error}"))?;
-    guarded_path(&vault, &backup_root_relative)?;
     // Preserve the same raw history snapshots as ordinary schema writes. A
     // snapshot is created only after every planned manifest has passed its
-    // preflight check and before any manifest replacement.
+    // preflight check and before creating any recovery directory or replacing
+    // any manifest, so a crash during snapshotting leaves no orphan backup dir.
     for write in writes {
         crate::history::snapshot_before_write(
             &vault,
@@ -1090,17 +1209,16 @@ fn prepare_journal(
             "database-schema",
         )?;
     }
-    // Flush newly-created recovery ancestors before publishing backup files.
-    for relative in [".amby", ".amby/recovery", RECOVERY_ROOT] {
-        let directory = guarded_path(&vault, relative)?;
-        sync_directory(directory.parent().ok_or_else(|| {
-            Refusal::new(
-                FailureReason::RelationInvalid,
-                "Invalid Relation schema recovery directory",
-            )
-        })?)?;
-    }
-    sync_directory(&backup_root)?;
+    let backup_root_relative = format!("{RECOVERY_ROOT}/{}", journal.operation_id);
+    let backup_root = guarded_path(&vault, &backup_root_relative)?;
+    let recovery_root = guarded_path(&vault, RECOVERY_ROOT)?;
+    prepare_backup_directory(
+        &vault,
+        &recovery_root,
+        &backup_root_relative,
+        &backup_root,
+        &path,
+    )?;
     for (step, write) in journal.steps.iter().zip(writes) {
         let backup = guarded_path(&vault, &step.backup_path)?;
         create_new(&backup, &write.pre_bytes)?;
@@ -1136,13 +1254,6 @@ fn prepare_type_change_journal(
     let (journal, path) = build_type_change_journal(&vault, request, writes, result)?;
     preflight_schema_writes(&vault, writes, &journal)?;
     let bytes = journal_bytes(&journal)?;
-    let backup_root_relative = format!("{RECOVERY_ROOT}/{}", journal.operation_id);
-    let backup_root = guarded_path(&vault, &backup_root_relative)?;
-    let recovery_root = guarded_path(&vault, RECOVERY_ROOT)?;
-    fs::create_dir_all(&recovery_root).map_err(|error| error.to_string())?;
-    crate::atomic_fs::create_dir_with_retry(&backup_root)
-        .map_err(|error| format!("Cannot create Relation schema backup directory: {error}"))?;
-    guarded_path(&vault, &backup_root_relative)?;
     for write in writes {
         crate::history::snapshot_before_write(
             &vault,
@@ -1151,16 +1262,16 @@ fn prepare_type_change_journal(
             "database-schema",
         )?;
     }
-    for relative in [".amby", ".amby/recovery", RECOVERY_ROOT] {
-        let directory = guarded_path(&vault, relative)?;
-        sync_directory(directory.parent().ok_or_else(|| {
-            Refusal::new(
-                FailureReason::RelationInvalid,
-                "Invalid Relation schema recovery directory",
-            )
-        })?)?;
-    }
-    sync_directory(&backup_root)?;
+    let backup_root_relative = format!("{RECOVERY_ROOT}/{}", journal.operation_id);
+    let backup_root = guarded_path(&vault, &backup_root_relative)?;
+    let recovery_root = guarded_path(&vault, RECOVERY_ROOT)?;
+    prepare_backup_directory(
+        &vault,
+        &recovery_root,
+        &backup_root_relative,
+        &backup_root,
+        &path,
+    )?;
     for (step, write) in journal.steps.iter().zip(writes) {
         let backup = guarded_path(&vault, &step.backup_path)?;
         create_new(&backup, &write.pre_bytes)?;
@@ -1587,6 +1698,14 @@ pub(crate) fn prepare_pending_relation_schemas(
             }
         }
         pending.push(PendingSchemaRecovery { journal, restore });
+    }
+    // Orphans only hold copies of manifests that were never replaced. Moving
+    // them is housekeeping and must never block opening the vault.
+    if let Err(error) = quarantine_orphan_backup_dirs(vault) {
+        tracing::warn!(
+            event = "relation_schema_orphan_backup_quarantine_failed",
+            detail = %error.message
+        );
     }
     Ok(pending)
 }

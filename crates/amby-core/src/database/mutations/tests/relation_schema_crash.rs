@@ -183,7 +183,6 @@ fn relation_schema_crash_child() {
 }
 
 #[test]
-#[ignore = "P15 finding: crash at nth=1..6 leaves orphan backup dir with no journal; retrying same operationId returns RelationInvalid (File exists, os error 17) instead of RecoveryRequired"]
 fn relation_schema_survives_real_process_abort_at_each_write() {
     // 1. Measure the atomic write count of one uninterrupted reciprocal creation.
     let probe = relation_schema_crash_fixture();
