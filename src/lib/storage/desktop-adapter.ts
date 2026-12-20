@@ -1,6 +1,7 @@
 import { commands, type DatabaseSummary as BindingDatabaseSummary } from "@/lib/bindings"
 import { unwrapCommand } from "./ipc-result"
-import { desktopOperationError } from "./operation-error"
+import { isValidItemName } from "./item-name"
+import { desktopOperationError, StorageOperationError } from "./operation-error"
 import { joinStoragePath } from "./storage-path"
 import type { StoragePort, WriteNoteOptions } from "./port"
 import { FileRevisionConflictError, NoteRevisionConflictError } from "./types"
@@ -971,6 +972,11 @@ export class DesktopAdapter implements StoragePort {
   }
 
   async createFolder(_vaultPath: string, name: string): Promise<string> {
+    // The native command receives a full path. Refuse separators before joining so
+    // a name cannot select a different parent, including through the plugin API.
+    if (!isValidItemName(name)) {
+      throw new StorageOperationError("invalidPath", "Invalid folder name")
+    }
     const path = _vaultPath ? joinStoragePath(_vaultPath, name) : name
     await unwrapCommand(commands.createFolder(path))
     return path

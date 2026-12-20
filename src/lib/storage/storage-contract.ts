@@ -150,6 +150,21 @@ export const storageContractCases: Array<{
     },
   },
   {
+    name: "folder creation accepts a single name and preserves existing children",
+    async run({ adapter, vaultPath }) {
+      const parent = await adapter.createFolder(vaultPath, "Projects")
+      const child = await adapter.createFolder(parent, "Résumé")
+      const note = await adapter.createNote(vaultPath, child, "Draft")
+      check(note.primaryPath, "Nested note has a path")
+      await adapter.writeFile(note.primaryPath, "Keep the draft")
+      await rejects(adapter.createFolder(parent, "Résumé"), "alreadyExists")
+      for (const name of ["Résumé/Extra", "Résumé\\Extra", "../Sibling", "  ", ".amby"]) {
+        await rejects(adapter.createFolder(parent, name), "invalidPath")
+      }
+      check((await adapter.readFile(note.primaryPath)) === "Keep the draft", "Child is unchanged")
+    },
+  },
+  {
     name: "canvas and sketch creation avoid notes, directories and existing drawings",
     async run({ adapter, vaultPath }) {
       const folder = await adapter.createFolder(vaultPath, "Drawings")
