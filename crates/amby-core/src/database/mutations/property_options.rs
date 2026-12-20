@@ -135,6 +135,10 @@ pub fn update_database_property_options(
     request: &UpdateDatabasePropertyOptionsRequest,
 ) -> Result<UpdatedDatabasePropertyOptions, Refusal> {
     let inputs = normalize_option_inputs(&request.options)?;
+    crate::database::recovery_scope::ensure_databases_writable(
+        vault,
+        &[request.database_id.as_str()],
+    )?;
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
     let original = fs::read(&manifest_path).map_err(Refusal::io)?;
@@ -416,6 +420,7 @@ pub fn add_database_property_option(
     color: Option<&str>,
     group: Option<&str>,
 ) -> Result<DatabaseOptionResult, Refusal> {
+    crate::database::recovery_scope::ensure_databases_writable(vault, &[database_id])?;
     let container = find_database_container(vault, database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
     let original = fs::read(&manifest_path).map_err(Refusal::io)?;

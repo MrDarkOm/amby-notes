@@ -2375,6 +2375,10 @@ export const ptBR = {
         title: "Operações inacabadas encontradas: {{count}}",
         line: "Os dados foram mantidos e nada foi excluído — não há nada a fazer. Os detalhes estão no log de depuração.",
       },
+      recoveryBlockedDatabases: {
+        title: "Alguns bancos de dados estão somente leitura",
+        line: "Uma alteração anterior neles não foi concluída. Os dados foram mantidos e o Amby tenta novamente toda vez que o cofre é aberto. Os detalhes estão no log de depuração.",
+      },
       propertiesCheckFailed: {
         title: "Não foi possível verificar o formato das propriedades",
         line: "As notas e as propriedades não foram alteradas. A verificação será feita de novo na próxima abertura do cofre.",

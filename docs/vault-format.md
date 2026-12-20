@@ -93,6 +93,9 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   its manifests were never replaced. Activation and a retry of that operation ID
   move it into `quarantine/` instead of deleting it. Relation value journals in
   `recovery/database_relations/` handle such a directory the same way.
+  A journal that cannot be read or restored does not stop the vault from
+  opening: the databases it names (every database if unreadable) stay read-only
+  until a later activation recovers it, and the journal and backups are kept.
   Configuration changes may affect up to three manifests and preserve the old
   inverse property when disconnecting a pair. Version-1 remains readable.
 - `sync/` — the state of encrypted synchronisation **of this device** (see

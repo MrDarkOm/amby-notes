@@ -400,9 +400,28 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       }
       setVault(activePath)
       setBackendGeneration(loaded.generation)
-      const recoveryNotices = (loaded.sync.warnings ?? []).filter((warning) =>
+      const allRecoveryNotices = (loaded.sync.warnings ?? []).filter((warning) =>
         warning.startsWith("recovery:"),
       )
+      const isBlockedDatabaseNotice = (warning: string) =>
+        warning.startsWith("recovery:relation-blocked:") ||
+        warning.startsWith("recovery:relation-schema-blocked:")
+      const blockedDatabaseNotices = allRecoveryNotices.filter(isBlockedDatabaseNotice)
+      const recoveryNotices = allRecoveryNotices.filter(
+        (warning) => !isBlockedDatabaseNotice(warning),
+      )
+      if (blockedDatabaseNotices.length > 0) {
+        logger.warn("vault_open.recovery_notices", {
+          count: blockedDatabaseNotices.length,
+          kinds: blockedDatabaseNotices.map((notice) => notice.split(":")[1] ?? "unknown"),
+        })
+        useAppNoticesStore.getState().post({
+          id: "recovery-blocked-databases",
+          level: "warning",
+          titleKey: "notices.app.recoveryBlockedDatabases.title",
+          lineKey: "notices.app.recoveryBlockedDatabases.line",
+        })
+      }
       if (recoveryNotices.length > 0) {
         // Stuck recovery data was preserved, not applied or deleted. Nothing is lost and nothing waits for the
         // person, so it is a warning in the centre (docs/notices.md, section 2.1); the kinds go to the log.

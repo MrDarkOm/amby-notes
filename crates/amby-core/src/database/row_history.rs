@@ -79,6 +79,7 @@ pub fn redo_row(
     database_id: &str,
     row: &DatabaseCreatedRow,
 ) -> Result<Result<CreatedDatabaseRow, RowUndoRefusal>, Refusal> {
+    super::recovery_scope::ensure_databases_writable(vault, &[database_id])?;
     if crate::paths::confine(vault, &row.path).is_err() {
         return Ok(Err(RowUndoRefusal::Occupied));
     }

@@ -81,8 +81,10 @@ fn run_relation_value(
             });
         }
     }
-    crate::database::relation_recovery::ensure_no_pending(vault)?;
-    crate::database::relation_schema_recovery::ensure_no_pending(vault)?;
+    crate::database::recovery_scope::ensure_databases_writable(
+        vault,
+        &[request.database_id.as_str()],
+    )?;
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
     let manifest_bytes = fs::read(&manifest_path).map_err(Refusal::io)?;
@@ -112,6 +114,12 @@ fn run_relation_value(
     let target_database_id = rel_prop.config.target_database_id.clone();
     let max_items = rel_prop.config.max_items;
     let inverse_property_id = rel_prop.config.inverse_property_id.clone();
+    if inverse_property_id.is_some() {
+        crate::database::recovery_scope::ensure_databases_writable(
+            vault,
+            &[request.database_id.as_str(), target_database_id.as_str()],
+        )?;
+    }
 
     // Respect max_items == Some(1)
     if request

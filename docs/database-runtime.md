@@ -526,7 +526,10 @@ the same ID with a different payload is rejected.
 Relation values use `.amby/recovery/database_relations`, and creating and
 changing the Relation schema uses `.amby/recovery/database_relation_schemas` from the format
 contract. A durable commit is considered complete after the final journal marker;
-pending operations block conflicting Relation mutations until recovery.
+an unfinished or unreadable journal makes the databases it names read-only (every database
+if it cannot be read): database writes and moves, renames, deletions or archiving of their files
+are refused with `recovery_required` until a later activation recovers it. Activation never fails
+on these journals, and the journal and its backups are left as they are.
 An ordinary value batch keeps the separate earlier `.ambd/recovery` protocol.
 The common protocol for CSV and filesystem moves remains a target contract.
 

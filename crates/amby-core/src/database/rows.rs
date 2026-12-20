@@ -197,6 +197,10 @@ pub(crate) fn plan_database_row(
             "Invalid row title",
         ));
     }
+    crate::database::recovery_scope::ensure_databases_writable(
+        vault,
+        &[request.database_id.as_str()],
+    )?;
     let database = discover_vault(vault)?
         .databases
         .into_iter()
@@ -463,6 +467,10 @@ fn duplicate_database_row_in(
     request: &DuplicateDatabaseRowRequest,
     history: Option<&super::history::DatabaseHistoryState>,
 ) -> Result<CreatedDatabaseRow, Refusal> {
+    crate::database::recovery_scope::ensure_databases_writable(
+        vault,
+        &[request.database_id.as_str()],
+    )?;
     let title = request.title.trim();
     if title.is_empty()
         || title.contains('/')

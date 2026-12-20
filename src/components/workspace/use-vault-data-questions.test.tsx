@@ -212,6 +212,48 @@ describe("what is said in the centre", () => {
     await load()
     expect(useAppNoticesStore.getState().notices).toEqual([])
   })
+
+  it("posts blocked relation journals only to the read-only databases warning", async () => {
+    vi.mocked(storage.loadVaultData).mockResolvedValue(
+      loaded(["recovery:relation-blocked:op-1", "recovery:relation-schema-blocked:op-2", "other"]),
+    )
+    await load()
+    const notices = useAppNoticesStore.getState().notices
+    expect(notices).toHaveLength(1)
+    expect(notices[0]).toMatchObject({
+      id: "recovery-blocked-databases",
+      level: "warning",
+      titleKey: "notices.app.recoveryBlockedDatabases.title",
+      lineKey: "notices.app.recoveryBlockedDatabases.line",
+    })
+    expect(useNoticeToastStore.getState().toasts).toEqual([])
+  })
+
+  it("posts both warnings when blocked relation journals and other recovery notices exist", async () => {
+    vi.mocked(storage.loadVaultData).mockResolvedValue(
+      loaded([
+        "recovery:relation-blocked:op-1",
+        "recovery:batch:/Users/me/x",
+        "recovery:trash:1:Missing",
+      ]),
+    )
+    await load()
+    const notices = useAppNoticesStore.getState().notices
+    const blocked = notices.find((notice) => notice.id === "recovery-blocked-databases")
+    const general = notices.find((notice) => notice.id === "recovery-notices")
+    expect(blocked).toMatchObject({
+      level: "warning",
+      titleKey: "notices.app.recoveryBlockedDatabases.title",
+      lineKey: "notices.app.recoveryBlockedDatabases.line",
+    })
+    expect(general).toMatchObject({
+      level: "warning",
+      titleKey: "notices.app.recoveryNotices.title",
+      lineKey: "notices.app.recoveryNotices.line",
+      params: { count: 2 },
+    })
+    expect(useNoticeToastStore.getState().toasts).toEqual([])
+  })
 })
 
 // SAVE-02: closing the window must not lose text that is neither in its file nor in a recovery draft.

@@ -129,13 +129,14 @@ restoration. `relation_recovery.rs` persists versioned journals, no-replace raw
 backups and completed outcomes before history/watcher confirmation. Operation-ID
 replay must compare the payload, ignoring only vault generation. Activation in
 `vault_context.rs` validates all pending operations before any restore or index
-load; external edits or corrupt recovery data must block activation without being
-overwritten. Do not apply editor draft retention to Relation recovery data.
-Mutations also return `affectedNotes` from successfully written files,
-including removed inverse targets. `src-tauri/src/commands/database.rs` refreshes these groups
-through `projection::update_relation_values_incremental`, reports per-database
-failures, and publishes the last successful projection version. Never refresh
-only the requested new targets or rely on watcher events to repair unlink.
+load and never overwrites external edits or corrupt recovery data: such a journal
+makes only its databases read-only (all if unreadable) via
+[recovery_scope.rs](recovery_scope.rs). No editor draft retention for this data.
+Mutations also return `affectedNotes` (written files, removed inverse targets).
+`src-tauri/src/commands/database.rs` refreshes them through
+`projection::update_relation_values_incremental`, reports per-database failures
+and publishes the last good projection. Never refresh only the new targets or
+rely on watcher events to repair unlink.
 
 Reciprocal property creation prepares source and target schemas before writing.
 It requires an operation ID and both raw manifest revisions (one for a self-pair).

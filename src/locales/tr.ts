@@ -2333,6 +2333,10 @@ export const tr = {
         title: "Yarım kalan işlemler bulundu: {{count}}",
         line: "Veriler saklanıyor ve hiçbir şey silinmedi — yapılacak bir şey yok. Ayrıntılar hata ayıklama günlüğünde.",
       },
+      recoveryBlockedDatabases: {
+        title: "Bazı veritabanları salt okunur",
+        line: "Bunlardaki önceki bir değişiklik tamamlanamadı. Verileri saklanıyor ve Amby kasa her açıldığında yeniden deniyor. Ayrıntılar hata ayıklama günlüğünde.",
+      },
       propertiesCheckFailed: {
         title: "Özelliklerin biçimi denetlenemedi",
         line: "Notlara ve özelliklere dokunulmadı. Denetim kasa bir sonraki açıldığında yeniden çalışır.",

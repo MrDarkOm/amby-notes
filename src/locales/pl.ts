@@ -2376,6 +2376,10 @@ export const pl = {
         title: "Znaleziono niedokończone operacje: {{count}}",
         line: "Dane są zachowane i nic nie zostało usunięte — nie musisz nic robić. Szczegóły są w logu debugowania.",
       },
+      recoveryBlockedDatabases: {
+        title: "Niektóre bazy są tylko do odczytu",
+        line: "Poprzednia zmiana w nich nie została ukończona. Dane są zachowane, a Amby próbuje ponownie przy każdym otwarciu sejfu. Szczegóły są w logu debugowania.",
+      },
       propertiesCheckFailed: {
         title: "Nie udało się sprawdzić formatu właściwości",
         line: "Notatki i właściwości są nietknięte. Sprawdzenie zostanie powtórzone przy następnym otwarciu sejfu.",

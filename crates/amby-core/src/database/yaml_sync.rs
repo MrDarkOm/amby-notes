@@ -295,6 +295,7 @@ fn sync_note_with_resolution(
             "databaseId and noteId must be canonical ULIDs",
         ));
     }
+    super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
     let discovery = super::discovery::discover_vault(vault)?;
     let database = discovery
         .databases

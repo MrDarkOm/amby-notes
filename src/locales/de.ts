@@ -2406,6 +2406,10 @@ export const de = {
         title: "Unterbrochene Vorgänge gefunden: {{count}}",
         line: "Die Daten sind erhalten und nichts wurde gelöscht – Sie müssen nichts tun. Details stehen im Debug-Protokoll.",
       },
+      recoveryBlockedDatabases: {
+        title: "Einige Datenbanken sind schreibgeschützt",
+        line: "Eine frühere Änderung an ihnen wurde nicht abgeschlossen. Ihre Daten bleiben erhalten, und Amby versucht es bei jedem Öffnen des Tresors erneut. Details stehen im Debug-Protokoll.",
+      },
       propertiesCheckFailed: {
         title: "Das Format der Eigenschaften konnte nicht geprüft werden",
         line: "Notizen und Eigenschaften sind unberührt. Die Prüfung läuft beim nächsten Öffnen des Vaults erneut.",

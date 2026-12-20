@@ -285,6 +285,10 @@ pub fn rename_database(
             "Invalid database name",
         ));
     }
+    crate::database::recovery_scope::ensure_databases_writable(
+        vault,
+        &[request.database_id.as_str()],
+    )?;
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
     let original = fs::read(&manifest_path).map_err(Refusal::io)?;

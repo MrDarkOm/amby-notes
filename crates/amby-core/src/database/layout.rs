@@ -557,6 +557,7 @@ fn prune_empty_directories(root: &Path) -> Result<(), Refusal> {
 }
 
 pub fn upgrade(vault: &Path) -> Result<LayoutStatus, Refusal> {
+    super::recovery_scope::ensure_all_databases_writable(vault)?;
     let root = checked(vault, JOURNALS)?;
     if root.exists() {
         for entry in fs::read_dir(&root).map_err(Refusal::io)? {

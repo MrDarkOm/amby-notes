@@ -9,6 +9,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::database::recovery_scope::StructuralGuard;
+
 #[derive(Clone, Copy)]
 pub enum Operation<'a> {
     Rename { path: &'a str, name: &'a str },
@@ -133,6 +135,17 @@ fn execute_with_scope(
         crate::icons_favorites::migrate_under_lock(root).map_err(|_| "unavailable")?;
     }
     let (mut outcome, steps) = plan::prepare(root, operation)?;
+    if let Some(guard) = StructuralGuard::load(root) {
+        if guard.blocks(&outcome.source)
+            || guard.blocks(&outcome.destination)
+            || steps.iter().any(|step| match step {
+                journal::Step::Move { from, to, .. } => guard.blocks(from) || guard.blocks(to),
+                _ => false,
+            })
+        {
+            return Err("recoveryRequired");
+        }
+    }
     if let Some(scope) = scope {
         // Tool output includes the affected-path list. Keep it within the
         // response budget before publishing anything.

@@ -2382,6 +2382,10 @@ export const it = {
         title: "Operazioni incomplete trovate: {{count}}",
         line: "I dati sono conservati e non è stato eliminato nulla: non c'è nulla da fare. I dettagli sono nel log di debug.",
       },
+      recoveryBlockedDatabases: {
+        title: "Alcuni database sono di sola lettura",
+        line: "Una modifica precedente non è stata completata. I dati sono conservati e Amby riprova ogni volta che il vault viene aperto. I dettagli sono nel log di debug.",
+      },
       propertiesCheckFailed: {
         title: "Impossibile controllare il formato delle proprietà",
         line: "Note e proprietà non sono state toccate. Il controllo verrà ripetuto alla prossima apertura del vault.",

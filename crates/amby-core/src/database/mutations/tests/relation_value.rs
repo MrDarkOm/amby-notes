@@ -701,7 +701,7 @@ fn vault_activation_recovers_pending_relation_before_projection() {
 }
 
 #[test]
-fn vault_activation_refuses_late_external_target_without_restoring_notes() {
+fn vault_activation_blocks_only_the_databases_of_a_late_external_target() {
     let fixture = relation_fixture();
     let request = relation_request(
         &fixture,
@@ -712,26 +712,58 @@ fn vault_activation_refuses_late_external_target_without_restoring_notes() {
     let source_post = fs::read(&fixture.source_note_path).unwrap();
     let external_target = b"---\namby-id: external-target\n---\nExternal target\n".to_vec();
     fs::write(&fixture.target_note_path, &external_target).unwrap();
-    let journal_path = fixture
-        .vault
-        .join(".amby/recovery/database_relations")
-        .join(format!("{}.json", request.operation_id));
+    let recovery_dir = fixture.vault.join(".amby/recovery/database_relations");
+    let journal_path = recovery_dir.join(format!("{}.json", request.operation_id));
     let mut journal: serde_json::Value =
         serde_json::from_slice(&fs::read(&journal_path).unwrap()).unwrap();
     journal["status"] = json!("inProgress");
     fs::write(&journal_path, serde_json::to_vec_pretty(&journal).unwrap()).unwrap();
     let journal_before_activation = fs::read(&journal_path).unwrap();
+    let backup0_path = recovery_dir.join(&request.operation_id).join("0.bin");
+    let backup1_path = recovery_dir.join(&request.operation_id).join("1.bin");
+    let backup0_before = fs::read(&backup0_path).unwrap();
+    let backup1_before = fs::read(&backup1_path).unwrap();
 
-    let prepared = VaultContext::prepare_activation(fixture.vault.to_str().unwrap());
+    let prepared = VaultContext::prepare_activation(fixture.vault.to_str().unwrap()).unwrap();
+    let expected_warning = format!("recovery:relation-blocked:{}", request.operation_id);
     assert!(
-        prepared.is_err(),
-        "activation must stop before projection when a pending target changed"
+        prepared.warnings().iter().any(|w| w == &expected_warning),
+        "expected {expected_warning} in {:?}",
+        prepared.warnings()
     );
+    drop(prepared);
+
     assert_eq!(fs::read(&fixture.source_note_path).unwrap(), source_post);
     assert_eq!(
         fs::read(&fixture.target_note_path).unwrap(),
         external_target
     );
     assert_eq!(fs::read(&journal_path).unwrap(), journal_before_activation);
+    assert_eq!(fs::read(&backup0_path).unwrap(), backup0_before);
+    assert_eq!(fs::read(&backup1_path).unwrap(), backup1_before);
+
+    let target_database_id =
+        crate::database::format::parse_manifest(&fixture.target_manifest_bytes)
+            .unwrap()
+            .value
+            .database_id;
+    for database_id in [&fixture.source_database_id, &target_database_id] {
+        let err = crate::database::rows::create_database_row(
+            &fixture.vault,
+            &fixture.watcher,
+            &crate::database::rows::CreateDatabaseRowRequest {
+                expected_generation: 1,
+                database_id: database_id.clone(),
+                title: "Blocked Row".to_owned(),
+                template: crate::database::rows::DatabaseRowTemplate::Empty,
+                lane: None,
+            },
+        )
+        .unwrap_err();
+        assert_eq!(
+            err.reason,
+            crate::database::failure::FailureReason::RecoveryRequired
+        );
+    }
     let _ = fs::remove_dir_all(fixture.vault);
 }

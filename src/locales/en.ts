@@ -2320,6 +2320,10 @@ export const en = {
         title: "Unfinished operations found: {{count}}",
         line: "The data is kept and nothing was deleted — there is nothing to do. Details are in the debug log.",
       },
+      recoveryBlockedDatabases: {
+        title: "Some databases are read-only",
+        line: "An earlier change to them was not finished. Their data is kept, and Amby tries again each time the vault opens. Details are in the debug log.",
+      },
       propertiesCheckFailed: {
         title: "Could not check the format of the properties",
         line: "Notes and properties are untouched. The check runs again when the vault is opened next.",

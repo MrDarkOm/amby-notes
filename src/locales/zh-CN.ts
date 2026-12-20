@@ -2230,6 +2230,10 @@ export const zhCN = {
         title: "发现未完成的操作：{{count}}",
         line: "数据已保留，没有删除任何内容，无需你做任何事。详情见调试日志。",
       },
+      recoveryBlockedDatabases: {
+        title: "部分数据库为只读",
+        line: "之前对它们的更改未完成。数据已保留，Amby 会在每次打开仓库时重试。详情见调试日志。",
+      },
       propertiesCheckFailed: {
         title: "无法检查属性的格式",
         line: "笔记和属性未受影响。下次打开库时会再次检查。",

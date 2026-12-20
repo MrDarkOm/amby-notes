@@ -2400,6 +2400,10 @@ export const fr = {
         title: "Opérations inachevées trouvées : {{count}}",
         line: "Les données sont conservées et rien n’a été supprimé : il n’y a rien à faire. Les détails sont dans le journal de débogage.",
       },
+      recoveryBlockedDatabases: {
+        title: "Certaines bases de données sont en lecture seule",
+        line: "Une modification précédente ne s’est pas terminée. Leurs données sont conservées et Amby réessaie à chaque ouverture du coffre. Les détails sont dans le journal de débogage.",
+      },
       propertiesCheckFailed: {
         title: "Impossible de vérifier le format des propriétés",
         line: "Les notes et les propriétés sont intactes. La vérification sera relancée à la prochaine ouverture du coffre.",

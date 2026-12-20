@@ -127,6 +127,13 @@ pub struct PreparedVault {
     loaded: vault_index::LoadVaultResult,
 }
 
+#[cfg(test)]
+impl PreparedVault {
+    pub(crate) fn warnings(&self) -> &[String] {
+        &self.loaded.sync.warnings
+    }
+}
+
 /// The only managed backend state for an open vault. Root and SQLite
 /// connection are always read under one mutex, so a command cannot observe a
 /// new root paired with the prior vault's index connection.
@@ -342,21 +349,76 @@ pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String
         ));
     }
     // Read and validate every pending value and reciprocal-schema journal
-    // before restoring either namespace. The two plans touch disjoint
-    // user-owned paths, but a corrupt journal in either namespace must
-    // still block activation before any recovery write occurs.
-    let pending_relations = crate::database::relation_recovery::prepare_pending_relations(root)
-        .map_err(|error| format!("Relation recovery blocked vault activation: {error}"))?;
-    let pending_relation_schemas =
-        crate::database::relation_schema_recovery::prepare_pending_relation_schemas(root).map_err(
-            |error| format!("Relation schema recovery blocked vault activation: {error}"),
-        )?;
-    crate::database::relation_recovery::restore_prepared_relations(pending_relations)
-        .map_err(|error| format!("Relation recovery blocked vault activation: {error}"))?;
-    crate::database::relation_schema_recovery::restore_prepared_relation_schemas(
-        pending_relation_schemas,
-    )
-    .map_err(|error| format!("Relation schema recovery blocked vault activation: {error}"))?;
+    // before restoring either namespace. A failed or unreadable journal never
+    // blocks opening the vault: its affected databases (or every database when
+    // unreadable) stay read-only and any other journal touching them is
+    // deferred until a later activation recovers them.
+    let (mut pending_relations, mut blocked_relations) =
+        crate::database::relation_recovery::prepare_pending_relations(root);
+    let (mut pending_relation_schemas, blocked_schemas) =
+        crate::database::relation_schema_recovery::prepare_pending_relation_schemas(root);
+    blocked_relations.extend(blocked_schemas);
+    let mut blocked_scope = crate::database::recovery_scope::BlockedDatabaseScope::default();
+    for entry in &blocked_relations {
+        blocked_scope.merge(&entry.scope);
+    }
+    // Propagate blocked databases to a fixed point before any restore write.
+    loop {
+        let mut moved = false;
+        let mut kept_relations = Vec::with_capacity(pending_relations.len());
+        for entry in pending_relations {
+            let db_ids = entry.database_ids();
+            if blocked_scope.blocks_any(db_ids.iter().map(String::as_str)) {
+                blocked_scope.extend_databases(db_ids.iter().cloned());
+                blocked_relations.push(crate::database::recovery_scope::BlockedRecoveryJournal {
+                    namespace: crate::database::recovery_scope::RecoveryNamespace::Relation,
+                    operation_id: entry.operation_id().to_owned(),
+                    scope: crate::database::recovery_scope::BlockedDatabaseScope::Databases(db_ids),
+                    detail: "Deferred because an affected database has a blocked recovery journal"
+                        .to_owned(),
+                });
+                moved = true;
+            } else {
+                kept_relations.push(entry);
+            }
+        }
+        pending_relations = kept_relations;
+
+        let mut kept_schemas = Vec::with_capacity(pending_relation_schemas.len());
+        for entry in pending_relation_schemas {
+            let db_ids = entry.database_ids();
+            if blocked_scope.blocks_any(db_ids.iter().map(String::as_str)) {
+                blocked_scope.extend_databases(db_ids.iter().cloned());
+                blocked_relations.push(crate::database::recovery_scope::BlockedRecoveryJournal {
+                    namespace: crate::database::recovery_scope::RecoveryNamespace::RelationSchema,
+                    operation_id: entry.operation_id().to_owned(),
+                    scope: crate::database::recovery_scope::BlockedDatabaseScope::Databases(db_ids),
+                    detail: "Deferred because an affected database has a blocked recovery journal"
+                        .to_owned(),
+                });
+                moved = true;
+            } else {
+                kept_schemas.push(entry);
+            }
+        }
+        pending_relation_schemas = kept_schemas;
+
+        if !moved {
+            break;
+        }
+    }
+    let (_, restore_blocked_relations) =
+        crate::database::relation_recovery::restore_prepared_relations(
+            pending_relations,
+            &mut blocked_scope,
+        );
+    blocked_relations.extend(restore_blocked_relations);
+    let (_, restore_blocked_schemas) =
+        crate::database::relation_schema_recovery::restore_prepared_relation_schemas(
+            pending_relation_schemas,
+            &mut blocked_scope,
+        );
+    blocked_relations.extend(restore_blocked_schemas);
     let connection = vault_index::open_connection(root)?;
     // What this device began before it stopped is finished first (З29); then the mirror.
     if property_groups::in_groups(root) {
@@ -368,6 +430,22 @@ pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String
     // Notices for the user, prefixed `recovery:` so the renderer shows only
     // these from the sync warnings. Evidence is always preserved.
     let mut recovery_notices: Vec<String> = Vec::new();
+    for entry in &blocked_relations {
+        let event = match entry.namespace {
+            crate::database::recovery_scope::RecoveryNamespace::Relation => {
+                "relation_recovery_blocked"
+            }
+            crate::database::recovery_scope::RecoveryNamespace::RelationSchema => {
+                "relation_schema_recovery_blocked"
+            }
+        };
+        tracing::error!(
+            event = event,
+            operation_id = %entry.operation_id,
+            detail = %entry.detail
+        );
+        recovery_notices.push(entry.notice());
+    }
     for anomaly in crate::recycle_bin::detect_anomalies(root) {
         tracing::warn!(
             event = "trash_anomaly",

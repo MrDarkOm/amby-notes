@@ -150,3 +150,4 @@
 - **Database errors:** relation recovery, value writes and several desktop commands now report their failure reason directly. Codes and messages are unchanged.
 - **Database errors:** a property whose name contains words such as "not found" or "revision conflict" no longer changes the reported error when its YAML value cannot be written.
 - **Databases:** if Amby stops while creating a two-way relation or changing relation values, the same action can be repeated afterwards instead of failing. New tests stop the process at every write of multi-file database edits and check that recovery leaves each file whole.
+- **Databases:** if an interrupted change to linked databases cannot be finished, the vault still opens. Only those databases become read-only, with a notice, and Amby tries again each time the vault opens.

@@ -13,6 +13,9 @@ use super::format::{raw_revision, ExtraFields, MAX_JSON_BYTES};
 use super::mutations::{
     RelationPlannedWrite, UpdateDatabaseRelationValueRequest, UpdateDatabaseRelationValueResult,
 };
+use super::recovery_scope::{
+    BlockedDatabaseScope, BlockedRecoveryJournal, PendingJournalSummary, RecoveryNamespace,
+};
 use crate::frontmatter;
 
 const RECOVERY_ROOT: &str = ".amby/recovery/database_relations";
@@ -277,14 +280,58 @@ pub(super) fn replay(
     }
 }
 
-pub(super) fn ensure_no_pending(vault: &Path) -> Result<(), String> {
-    if journals(vault)?
-        .iter()
-        .any(|journal| matches!(journal.journal.status.as_str(), "planned" | "inProgress"))
-    {
-        return Err("An unfinished Relation operation requires vault recovery".to_owned());
+pub(super) fn pending_summary(vault: &Path) -> PendingJournalSummary {
+    let mut summary = PendingJournalSummary::default();
+    let Ok(vault) = vault.canonicalize() else {
+        summary.scope = BlockedDatabaseScope::All;
+        return summary;
+    };
+    match super::recovery_scope::recovery_parent_absent_or_file(&vault) {
+        Ok(true) => return summary,
+        Ok(false) => {}
+        Err(()) => {
+            summary.scope = BlockedDatabaseScope::All;
+            return summary;
+        }
     }
-    Ok(())
+    let Ok(root) = guarded_path(&vault, RECOVERY_ROOT) else {
+        summary.scope = BlockedDatabaseScope::All;
+        return summary;
+    };
+    let paths = match super::recovery_scope::list_recovery_entries(&vault, &root) {
+        Ok(Some(paths)) => paths,
+        Ok(None) => return summary,
+        Err(()) => {
+            summary.scope = BlockedDatabaseScope::All;
+            return summary;
+        }
+    };
+    for path in paths {
+        if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
+            continue;
+        }
+        let Ok(relative) = relative_string(&vault, &path) else {
+            summary.scope = BlockedDatabaseScope::All;
+            return summary;
+        };
+        if guarded_path(&vault, &relative).is_err() {
+            summary.scope = BlockedDatabaseScope::All;
+            return summary;
+        }
+        let Ok((journal, _)) = read_journal_with_revision(&path) else {
+            summary.scope = BlockedDatabaseScope::All;
+            return summary;
+        };
+        if !matches!(journal.status.as_str(), "planned" | "inProgress") {
+            continue;
+        }
+        for step in &journal.steps {
+            summary.scope.extend_databases([step.database_id.clone()]);
+            summary.paths.insert(step.record_path.clone());
+            summary.paths.insert(step.backup_path.clone());
+        }
+    }
+    summary
 }
 
 fn quarantine_orphan_dir(recovery_root: &Path, dir: &Path) -> Result<PathBuf, Refusal> {
@@ -525,37 +572,125 @@ impl RelationJournal {
     }
 }
 
-fn journals(vault: &Path) -> Result<Vec<RelationJournal>, String> {
-    let vault = vault.canonicalize().map_err(|error| error.to_string())?;
-    let root = guarded_path(&vault, RECOVERY_ROOT)?;
-    if !root.try_exists().map_err(|error| error.to_string())? {
-        return Ok(Vec::new());
+fn journal_database_ids(journal: &RelationRecoveryJournal) -> BTreeSet<String> {
+    journal
+        .steps
+        .iter()
+        .map(|step| step.database_id.clone())
+        .collect()
+}
+
+fn read_journal_entries(vault: &Path) -> (Vec<RelationJournal>, Vec<BlockedRecoveryJournal>) {
+    let mut loaded = Vec::new();
+    let mut blocked = Vec::new();
+    let vault = match vault.canonicalize() {
+        Ok(vault) => vault,
+        Err(error) => {
+            blocked.push(BlockedRecoveryJournal {
+                namespace: RecoveryNamespace::Relation,
+                operation_id: "unknown".to_owned(),
+                scope: BlockedDatabaseScope::All,
+                detail: error.to_string(),
+            });
+            return (loaded, blocked);
+        }
+    };
+    let root = match guarded_path(&vault, RECOVERY_ROOT) {
+        Ok(root) => root,
+        Err(error) => {
+            blocked.push(BlockedRecoveryJournal {
+                namespace: RecoveryNamespace::Relation,
+                operation_id: "unknown".to_owned(),
+                scope: BlockedDatabaseScope::All,
+                detail: error,
+            });
+            return (loaded, blocked);
+        }
+    };
+    match root.try_exists() {
+        Ok(false) => return (loaded, blocked),
+        Ok(true) => {}
+        Err(error) => {
+            blocked.push(BlockedRecoveryJournal {
+                namespace: RecoveryNamespace::Relation,
+                operation_id: "unknown".to_owned(),
+                scope: BlockedDatabaseScope::All,
+                detail: error.to_string(),
+            });
+            return (loaded, blocked);
+        }
     }
-    let mut paths = fs::read_dir(root)
-        .map_err(|error| error.to_string())?
-        .map(|entry| {
-            entry
-                .map(|entry| entry.path())
-                .map_err(|error| error.to_string())
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let entries = match fs::read_dir(&root) {
+        Ok(entries) => entries,
+        Err(error) => {
+            blocked.push(BlockedRecoveryJournal {
+                namespace: RecoveryNamespace::Relation,
+                operation_id: "unknown".to_owned(),
+                scope: BlockedDatabaseScope::All,
+                detail: error.to_string(),
+            });
+            return (loaded, blocked);
+        }
+    };
+    let mut paths = Vec::new();
+    for entry in entries {
+        match entry {
+            Ok(entry) => paths.push(entry.path()),
+            Err(error) => blocked.push(BlockedRecoveryJournal {
+                namespace: RecoveryNamespace::Relation,
+                operation_id: "unknown".to_owned(),
+                scope: BlockedDatabaseScope::All,
+                detail: error.to_string(),
+            }),
+        }
+    }
     paths.sort();
-    let mut journals = Vec::new();
     for path in paths {
         if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
             continue;
         }
-        let relative = relative_string(&vault, &path)?;
-        guarded_path(&vault, &relative)?;
-        let (journal, persisted_revision) = read_journal_with_revision(&path)?;
-        journals.push(RelationJournal {
-            vault: vault.clone(),
-            path,
-            persisted_revision,
-            journal,
-        });
+        let op_id = path
+            .file_stem()
+            .and_then(|name| name.to_str())
+            .unwrap_or("unknown")
+            .to_owned();
+        let relative = match relative_string(&vault, &path) {
+            Ok(relative) => relative,
+            Err(error) => {
+                blocked.push(BlockedRecoveryJournal {
+                    namespace: RecoveryNamespace::Relation,
+                    operation_id: op_id,
+                    scope: BlockedDatabaseScope::All,
+                    detail: error,
+                });
+                continue;
+            }
+        };
+        if let Err(error) = guarded_path(&vault, &relative) {
+            blocked.push(BlockedRecoveryJournal {
+                namespace: RecoveryNamespace::Relation,
+                operation_id: op_id,
+                scope: BlockedDatabaseScope::All,
+                detail: error,
+            });
+            continue;
+        }
+        match read_journal_with_revision(&path) {
+            Ok((journal, persisted_revision)) => loaded.push(RelationJournal {
+                vault: vault.clone(),
+                path,
+                persisted_revision,
+                journal,
+            }),
+            Err(error) => blocked.push(BlockedRecoveryJournal {
+                namespace: RecoveryNamespace::Relation,
+                operation_id: op_id,
+                scope: BlockedDatabaseScope::All,
+                detail: error,
+            }),
+        }
     }
-    Ok(journals)
+    (loaded, blocked)
 }
 
 struct RestoreStep {
@@ -570,6 +705,16 @@ struct RestoreStep {
 pub(crate) struct PendingRelationRecovery {
     journal: RelationJournal,
     restore: Vec<RestoreStep>,
+}
+
+impl PendingRelationRecovery {
+    pub(crate) fn operation_id(&self) -> &str {
+        &self.journal.journal.operation_id
+    }
+
+    pub(crate) fn database_ids(&self) -> BTreeSet<String> {
+        journal_database_ids(&self.journal.journal)
+    }
 }
 
 fn preflight_restore(journal: &RelationJournal) -> Result<Vec<RestoreStep>, String> {
@@ -613,23 +758,45 @@ fn preflight_restore(journal: &RelationJournal) -> Result<Vec<RestoreStep>, Stri
     Ok(restore)
 }
 
-/// Validate every pending operation before any restoration. Restore exact pre
-/// bytes, not a reserialized YAML value; completed outcomes remain untouched.
+/// Validate every pending operation independently before any restoration.
+/// Failed journals are returned as blocked entries (preserving journal and
+/// backup bytes untouched); completed outcomes remain untouched.
 pub(crate) fn prepare_pending_relations(
     vault: &Path,
-) -> Result<Vec<PendingRelationRecovery>, String> {
-    let journals = journals(vault)?;
+) -> (Vec<PendingRelationRecovery>, Vec<BlockedRecoveryJournal>) {
+    let (journals, mut blocked) = read_journal_entries(vault);
     let mut pending = Vec::new();
     let mut records = BTreeSet::new();
     for journal in journals {
         if !matches!(journal.journal.status.as_str(), "planned" | "inProgress") {
             continue;
         }
-        let restore = preflight_restore(&journal)?;
-        for step in &restore {
-            if !records.insert(step.path.clone()) {
-                return Err("Overlapping pending Relation journals".to_owned());
+        let op_id = journal.journal.operation_id.clone();
+        let db_ids = journal_database_ids(&journal.journal);
+        let restore = match preflight_restore(&journal) {
+            Ok(restore) => restore,
+            Err(error) => {
+                blocked.push(BlockedRecoveryJournal {
+                    namespace: RecoveryNamespace::Relation,
+                    operation_id: op_id,
+                    scope: BlockedDatabaseScope::Databases(db_ids),
+                    detail: error,
+                });
+                continue;
             }
+        };
+        let overlaps = restore.iter().any(|step| records.contains(&step.path));
+        if overlaps {
+            blocked.push(BlockedRecoveryJournal {
+                namespace: RecoveryNamespace::Relation,
+                operation_id: op_id,
+                scope: BlockedDatabaseScope::Databases(db_ids),
+                detail: "Overlapping pending Relation journals".to_owned(),
+            });
+            continue;
+        }
+        for step in &restore {
+            records.insert(step.path.clone());
         }
         pending.push(PendingRelationRecovery { journal, restore });
     }
@@ -641,41 +808,83 @@ pub(crate) fn prepare_pending_relations(
             detail = %error.message
         );
     }
-    Ok(pending)
+    (pending, blocked)
+}
+
+fn restore_single_relation(
+    journal: &mut RelationJournal,
+    restore: Vec<RestoreStep>,
+) -> Result<(), String> {
+    for (index, step) in restore.into_iter().enumerate().rev() {
+        journal.check_revision()?;
+        let relative = relative_string(&journal.vault, &step.path)?;
+        let path = guarded_path(&journal.vault, &relative)?;
+        let current = fs::read(&path).map_err(|error| error.to_string())?;
+        if raw_revision(&current) != step.current_revision {
+            return Err("Relation record changed during recovery".to_owned());
+        }
+        if current != step.original {
+            frontmatter::atomic_write_bytes(&path, &step.original)?;
+        }
+        journal.journal.steps[index].status = "rolledBack".to_owned();
+        journal.write()?;
+    }
+    journal.rolled_back()?;
+    Ok(())
 }
 
 pub(crate) fn restore_prepared_relations(
     pending: Vec<PendingRelationRecovery>,
-) -> Result<usize, String> {
-    let count = pending.len();
+    blocked_scope: &mut BlockedDatabaseScope,
+) -> (usize, Vec<BlockedRecoveryJournal>) {
+    let mut restored = 0;
+    let mut blocked = Vec::new();
     for PendingRelationRecovery {
         mut journal,
         restore,
     } in pending
     {
-        for (index, step) in restore.into_iter().enumerate().rev() {
-            journal.check_revision()?;
-            let relative = relative_string(&journal.vault, &step.path)?;
-            let path = guarded_path(&journal.vault, &relative)?;
-            let current = fs::read(&path).map_err(|error| error.to_string())?;
-            if raw_revision(&current) != step.current_revision {
-                return Err("Relation record changed during recovery".to_owned());
-            }
-            if current != step.original {
-                frontmatter::atomic_write_bytes(&path, &step.original)?;
-            }
-            journal.journal.steps[index].status = "rolledBack".to_owned();
-            journal.write()?;
+        let op_id = journal.journal.operation_id.clone();
+        let db_ids = journal_database_ids(&journal.journal);
+        if blocked_scope.blocks_any(db_ids.iter().map(String::as_str)) {
+            blocked.push(BlockedRecoveryJournal {
+                namespace: RecoveryNamespace::Relation,
+                operation_id: op_id,
+                scope: BlockedDatabaseScope::Databases(db_ids),
+                detail: "Deferred because an affected database has a blocked recovery journal"
+                    .to_owned(),
+            });
+            continue;
         }
-        journal.rolled_back()?;
+        match restore_single_relation(&mut journal, restore) {
+            Ok(()) => restored += 1,
+            Err(error) => {
+                blocked_scope.extend_databases(db_ids.iter().cloned());
+                blocked.push(BlockedRecoveryJournal {
+                    namespace: RecoveryNamespace::Relation,
+                    operation_id: op_id,
+                    scope: BlockedDatabaseScope::Databases(db_ids),
+                    detail: error,
+                });
+            }
+        }
     }
-    Ok(count)
+    (restored, blocked)
 }
 
 #[cfg(test)]
 pub fn recover_pending_relations(vault: &Path) -> Result<usize, String> {
-    let pending = prepare_pending_relations(vault)?;
-    restore_prepared_relations(pending)
+    let (pending, mut blocked) = prepare_pending_relations(vault);
+    if let Some(first) = blocked.first() {
+        return Err(first.detail.clone());
+    }
+    let mut scope = BlockedDatabaseScope::default();
+    let (count, restore_blocked) = restore_prepared_relations(pending, &mut scope);
+    blocked.extend(restore_blocked);
+    if let Some(first) = blocked.first() {
+        return Err(first.detail.clone());
+    }
+    Ok(count)
 }
 
 #[cfg(test)]

@@ -116,6 +116,7 @@ pub fn configure_database_rollup(
     watcher: &SelfWriteTracker,
     request: &ConfigureDatabaseRollupRequest,
 ) -> Result<ConfiguredDatabaseRollup, Refusal> {
+    super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = super::discovery::manifest_path_for_container(&container);
     let original = fs::read(&manifest_path).map_err(Refusal::io)?;

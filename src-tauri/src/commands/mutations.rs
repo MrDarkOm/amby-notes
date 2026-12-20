@@ -1122,6 +1122,22 @@ pub(crate) fn rename_operation_path(vault: &Path, path: &Path) -> Result<PathBuf
     Ok(path.to_path_buf())
 }
 
+/// Refuse desktop structural operations that touch a blocked database or a path
+/// named by an unfinished Relation recovery journal, using the same error code
+/// as `amby_core::structural`.
+fn reject_blocked_database_paths<'a>(
+    vault: &Path,
+    paths: impl IntoIterator<Item = &'a Path>,
+) -> Result<(), String> {
+    let Some(guard) = amby_core::structural::StructuralGuard::load(vault) else {
+        return Ok(());
+    };
+    if paths.into_iter().any(|path| guard.blocks_path(path)) {
+        return Err("recoveryRequired".to_owned());
+    }
+    Ok(())
+}
+
 /// The body of `move_item` without the Tauri state wrappers (see `rename_item_inner`).
 pub(crate) fn move_item_inner(
     db: &VaultContext,
@@ -1138,6 +1154,17 @@ pub(crate) fn move_item_inner(
     require_supernotes_move_target(&vault, &target_path)?;
     require_supernotes_item_root(&vault, &source_path)?;
     let preview = preview_move_item(&vault, &source_path, &target_path)?;
+    reject_blocked_database_paths(
+        &vault,
+        [source_path.as_path(), target_path.as_path()]
+            .into_iter()
+            .chain(
+                preview
+                    .path_changes
+                    .iter()
+                    .flat_map(|change| [Path::new(&change.old_path), Path::new(&change.new_path)]),
+            ),
+    )?;
     // Synchronisation learns that this is a move, before the change reaches the disk (Д70).
     if let Ok(root) = db.root() {
         note_renames(&root, &preview.path_changes);
@@ -1637,6 +1664,17 @@ pub(crate) fn rename_item_inner(
     require_supernotes_item_root(&vault, &path)?;
     let operation_path = rename_operation_path(&vault, &path)?;
     let preview = preview_rename_item(&vault, &operation_path, &new_name)?;
+    reject_blocked_database_paths(
+        &vault,
+        [path.as_path(), operation_path.as_path()]
+            .into_iter()
+            .chain(
+                preview
+                    .path_changes
+                    .iter()
+                    .flat_map(|change| [Path::new(&change.old_path), Path::new(&change.new_path)]),
+            ),
+    )?;
     // Synchronisation learns that this is a rename, before the change reaches the disk (Д70).
     if let Ok(root) = db.root() {
         note_renames(&root, &preview.path_changes);
@@ -1926,6 +1964,12 @@ pub(crate) fn delete_item_locked(
     let vault = db.root()?;
     let scope = removal_scope(&vault, &path)?;
     let preview = recycle_bin::preview_move_to_trash_scoped(&vault, &path, scope)?;
+    reject_blocked_database_paths(
+        &vault,
+        [path.as_path(), preview.original_path.as_path()]
+            .into_iter()
+            .chain(preview.deleted_paths.iter().map(PathBuf::as_path)),
+    )?;
     let mut writes = vec![(preview.original_path.clone(), PathFingerprint::Missing)];
     writes.extend(
         preview
@@ -2023,6 +2067,12 @@ pub(crate) fn archive_item_locked(
     let vault = db.root()?;
     let scope = removal_scope(&vault, &path)?;
     let preview = recycle_bin::preview_move_to_trash_scoped(&vault, &path, scope)?;
+    reject_blocked_database_paths(
+        &vault,
+        [path.as_path(), preview.original_path.as_path()]
+            .into_iter()
+            .chain(preview.deleted_paths.iter().map(PathBuf::as_path)),
+    )?;
     let mut writes = vec![(preview.original_path.clone(), PathFingerprint::Missing)];
     writes.extend(
         preview
@@ -2181,5 +2231,181 @@ mod watcher_fingerprint_tests {
             1
         ));
         fs::remove_dir_all(moved.root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod blocked_database_guard_tests {
+    use super::*;
+    use amby_core::database::mutations::{
+        create_database, CreateDatabaseRequest, DatabaseCreateMode,
+    };
+    use amby_core::database::rows::{
+        create_database_row, CreateDatabaseRowRequest, DatabaseRowTemplate,
+    };
+    use amby_core::self_write::SelfWriteTracker;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct GuardVault {
+        root: PathBuf,
+        row_path: PathBuf,
+        outside_path: PathBuf,
+        dest_dir: PathBuf,
+        context: VaultContext,
+    }
+
+    impl GuardVault {
+        fn new() -> Self {
+            let root =
+                std::env::temp_dir().join(format!("amby-desktop-guard-{}", ulid::Ulid::generate()));
+            fs::create_dir_all(&root).unwrap();
+            let root = root.canonicalize().unwrap();
+            let tracker = SelfWriteTracker::new();
+            let created = create_database(
+                &root,
+                &tracker,
+                &CreateDatabaseRequest {
+                    expected_generation: 1,
+                    mode: DatabaseCreateMode::Standalone,
+                    parent_path: Some(root.to_string_lossy().into_owned()),
+                    note_path: None,
+                    name: "Alpha".to_owned(),
+                },
+            )
+            .unwrap();
+            let row = create_database_row(
+                &root,
+                &tracker,
+                &CreateDatabaseRowRequest {
+                    expected_generation: 1,
+                    database_id: created.database_id,
+                    title: "Alpha Row".to_owned(),
+                    template: DatabaseRowTemplate::Empty,
+                    lane: None,
+                },
+            )
+            .unwrap();
+            let row_path = PathBuf::from(&row.note_path);
+            let outside_path = root.join("Outside.md");
+            fs::write(&outside_path, "---\namby-id: outside-note\n---\nOutside\n").unwrap();
+            let dest_dir = root.join("Dest");
+            fs::create_dir_all(&dest_dir).unwrap();
+            let recovery_dir = root.join(".amby/recovery/database_relations");
+            fs::create_dir_all(&recovery_dir).unwrap();
+            fs::write(recovery_dir.join("broken.json"), b"{ not json").unwrap();
+
+            let context = VaultContext::new();
+            context
+                .activate(root.to_str().unwrap(), |_| Ok(()), |_, _| ())
+                .unwrap();
+            Self {
+                root,
+                row_path,
+                outside_path,
+                dest_dir,
+                context,
+            }
+        }
+    }
+
+    impl Drop for GuardVault {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+
+    #[test]
+    fn desktop_commands_refuse_blocked_row_note_and_allow_outside_note() {
+        let vault = GuardVault::new();
+        let runtime = DatabaseRuntimeState::default();
+        let watcher = WatcherState::new();
+        let sync_calls = AtomicUsize::new(0);
+        let note_renames = |_root: &Path, _changes: &[PathChange]| {
+            sync_calls.fetch_add(1, Ordering::SeqCst);
+        };
+
+        let row = vault.row_path.to_string_lossy().into_owned();
+        let dest = vault.dest_dir.to_string_lossy().into_owned();
+
+        assert_eq!(
+            move_item_inner(
+                &vault.context,
+                &runtime,
+                &watcher,
+                &note_renames,
+                row.clone(),
+                dest.clone(),
+            )
+            .err()
+            .as_deref(),
+            Some("recoveryRequired")
+        );
+        assert_eq!(
+            rename_item_inner(
+                &vault.context,
+                &runtime,
+                &watcher,
+                &note_renames,
+                row.clone(),
+                "Renamed".to_owned(),
+            )
+            .err()
+            .as_deref(),
+            Some("recoveryRequired")
+        );
+        assert_eq!(
+            delete_item_inner(
+                &vault.context,
+                &watcher,
+                Some(&runtime),
+                row.clone(),
+                recycle_bin::DeleteMode::Permanent,
+            )
+            .err()
+            .as_deref(),
+            Some("recoveryRequired")
+        );
+        assert_eq!(
+            archive_item_inner(&vault.context, &watcher, Some(&runtime), row)
+                .err()
+                .as_deref(),
+            Some("recoveryRequired")
+        );
+        assert_eq!(
+            sync_calls.load(Ordering::SeqCst),
+            0,
+            "sync must not be notified for refused moves or renames"
+        );
+        assert!(vault.row_path.exists());
+
+        let outside = vault.outside_path.to_string_lossy().into_owned();
+        let moved = move_item_inner(
+            &vault.context,
+            &runtime,
+            &watcher,
+            &note_renames,
+            outside,
+            dest,
+        )
+        .unwrap();
+        let moved_path = moved.mutation.primary_path.unwrap();
+        let renamed = rename_item_inner(
+            &vault.context,
+            &runtime,
+            &watcher,
+            &note_renames,
+            moved_path,
+            "OutsideRenamed".to_owned(),
+        )
+        .unwrap();
+        let renamed_path = renamed.mutation.primary_path.unwrap();
+        archive_item_inner(
+            &vault.context,
+            &watcher,
+            Some(&runtime),
+            renamed_path.clone(),
+        )
+        .unwrap();
+        assert!(!Path::new(&renamed_path).exists());
     }
 }

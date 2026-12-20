@@ -22,7 +22,21 @@ pub fn create_database_property(
             return Ok(result);
         }
     }
-    crate::database::relation_schema_recovery::ensure_no_pending(vault)?;
+    if let Some(target) = request
+        .relation_target_database_id
+        .as_deref()
+        .filter(|_| two_way)
+    {
+        crate::database::recovery_scope::ensure_databases_writable(
+            vault,
+            &[request.database_id.as_str(), target],
+        )?;
+    } else {
+        crate::database::recovery_scope::ensure_databases_writable(
+            vault,
+            &[request.database_id.as_str()],
+        )?;
+    }
     let name = request.name.trim();
     if name.is_empty() {
         return Err(Refusal::new(

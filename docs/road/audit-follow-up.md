@@ -174,7 +174,11 @@ the directory is created, and activation or a retry moves such an orphan into `q
 All 24 runs pass. Relation value journals had the same unpublished-backup window outside `atomic_write_bytes`,
 which the hook cannot reach: a test that builds the orphan directly failed the same way and now passes with the
 same quarantine. One `recovery_quarantine` helper now serves value batches, creative projects and both Relation
-namespaces, keeping each caller's names (value batches `.1`, the others `-2`). The inventory of seven recovery journals
+namespaces, keeping each caller's names (value batches `.1`, the others `-2`). A Relation journal that cannot be read or restored no longer stops the vault from
+opening (owner's decision, 20 December): the databases it names become read-only for database writes and for
+moving, renaming, deleting or archiving their files, in the core and the desktop commands, until a later
+activation recovers it; an unreadable journal blocks every database but not notes outside them. Desktop file
+commands refuse with the generic translated failure sentence; a dedicated storage code is still to do. The inventory of seven recovery journals
 and the recommendation for a shared journal type are in the ignored `target/audit-p15/helium-report.md`.
 
 ### Android maintenance and release gates

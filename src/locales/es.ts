@@ -2389,6 +2389,10 @@ export const es = {
         title: "Se encontraron operaciones sin terminar: {{count}}",
         line: "Los datos se conservan y no se eliminó nada: no hay nada que hacer. Los detalles están en el registro de depuración.",
       },
+      recoveryBlockedDatabases: {
+        title: "Algunas bases de datos son de solo lectura",
+        line: "Un cambio anterior en ellas no se completó. Sus datos se conservan y Amby lo intenta de nuevo cada vez que se abre el almacén. Los detalles están en el registro de depuración.",
+      },
       propertiesCheckFailed: {
         title: "No se pudo comprobar el formato de las propiedades",
         line: "Las notas y las propiedades no se han tocado. La comprobación se repite la próxima vez que se abra la bóveda.",

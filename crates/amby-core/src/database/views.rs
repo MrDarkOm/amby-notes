@@ -214,6 +214,9 @@ fn create_view_inner(
     request: &CreateDatabaseViewRequest,
     group_property_id: Option<&str>,
 ) -> Result<DatabaseViewDocument, Refusal> {
+    if watcher.is_some() {
+        super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
+    }
     let name = request.name.trim();
     if name.is_empty() || name.contains(['/', '\\', '\n', '\r']) {
         return Err(Refusal::new(
@@ -296,6 +299,7 @@ pub fn rename_view(
     watcher: &SelfWriteTracker,
     request: &RenameDatabaseViewRequest,
 ) -> Result<DatabaseViewMutationResult, Refusal> {
+    super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
     let name = request.name.trim();
     if name.is_empty() || name.contains(['/', '\\', '\n', '\r']) {
         return Err(Refusal::new(
@@ -364,6 +368,7 @@ pub fn update_view_config(
     watcher: &SelfWriteTracker,
     request: &UpdateDatabaseViewConfigRequest,
 ) -> Result<DatabaseViewMutationResult, Refusal> {
+    super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
     let (container, _, parsed_manifest) = read_manifest(vault, &request.database_id)?;
     if parsed_manifest.value.locked {
         return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
@@ -442,6 +447,7 @@ pub fn duplicate_view(
     watcher: &SelfWriteTracker,
     request: &DatabaseViewRequest,
 ) -> Result<DatabaseViewDocument, Refusal> {
+    super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
     let (container, _original_manifest, manifest) = read_manifest(vault, &request.database_id)?;
     let expected_manifest = request
         .expected_manifest_revision
@@ -521,6 +527,7 @@ pub fn delete_view(
     watcher: &SelfWriteTracker,
     request: &DeleteDatabaseViewRequest,
 ) -> Result<DatabaseViewMutationResult, Refusal> {
+    super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
     let (container, original_manifest, manifest) = read_manifest(vault, &request.database_id)?;
     ensure_writable_manifest(&manifest, &request.expected_manifest_revision)?;
     if manifest.value.view_order.len() <= 1 {
@@ -619,6 +626,7 @@ pub fn reorder_views(
     watcher: &SelfWriteTracker,
     request: &ReorderDatabaseViewsRequest,
 ) -> Result<DatabaseViewMutationResult, Refusal> {
+    super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
     let (container, _, manifest) = read_manifest(vault, &request.database_id)?;
     ensure_writable_manifest(&manifest, &request.expected_manifest_revision)?;
     let existing = manifest.value.view_order.clone();
@@ -665,6 +673,7 @@ pub fn set_default_view(
     watcher: &SelfWriteTracker,
     request: &DatabaseViewRequest,
 ) -> Result<DatabaseViewMutationResult, Refusal> {
+    super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
     let (container, _, manifest) = read_manifest(vault, &request.database_id)?;
     let expected_manifest = request
         .expected_manifest_revision

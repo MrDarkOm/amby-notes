@@ -393,13 +393,16 @@ fn activation_rejects_corrupt_schema_journal_before_restoring_pending_relation_n
         .vault
         .join(".amby/recovery/database_relation_schemas");
     fs::create_dir_all(&schema_root).unwrap();
-    fs::write(
-        schema_root.join("corrupt-schema-operation.json"),
-        b"{ this is not a recovery journal }",
-    )
-    .unwrap();
+    let corrupt_path = schema_root.join("corrupt-schema-operation.json");
+    let corrupt_bytes = b"{ this is not a recovery journal }";
+    fs::write(&corrupt_path, corrupt_bytes).unwrap();
 
-    assert!(VaultContext::prepare_activation(fixture.vault.to_str().unwrap()).is_err());
+    let prepared = VaultContext::prepare_activation(fixture.vault.to_str().unwrap()).unwrap();
+    assert!(prepared
+        .warnings()
+        .iter()
+        .any(|warning| warning == "recovery:relation-schema-blocked:corrupt-schema-operation"));
+    assert_eq!(fs::read(&corrupt_path).unwrap(), corrupt_bytes);
     assert_eq!(fs::read(&fixture.source_path).unwrap(), fixture.source_post);
     assert_eq!(fs::read(&fixture.target_path).unwrap(), fixture.target_post);
     let _ = fs::remove_dir_all(fixture.vault);
