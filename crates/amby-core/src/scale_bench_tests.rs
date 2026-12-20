@@ -185,6 +185,69 @@ fn warm_open() {
     open_vault(Run::new("warm_open"));
 }
 
+/// Compare repeated opens before and after external identity edits on ordinary notes.
+/// The dirty marker keeps a killed benchmark from contaminating the next phase.
+#[test]
+#[ignore = "set AMBY_SCALE_SIZE and run warm_open_identity_changes with --nocapture"]
+fn warm_open_identity_changes() {
+    let run = Run::new("prime");
+    let size = run.size;
+    let vault = run.vault.clone();
+    open_vault(run);
+    let repeat = |phase| {
+        open_vault(Run {
+            size,
+            vault: vault.clone(),
+            phase,
+            timings: Map::new(),
+        });
+    };
+    for _ in 0..3 {
+        repeat("unchanged");
+    }
+    let dirty = fixture::dirty_marker(size);
+    fs::write(&dirty, b"identity changes").unwrap();
+    let mut originals = Vec::new();
+    for index in (0..size).step_by(100) {
+        for offset in [1, 2] {
+            let n = index + offset;
+            assert!(!fixture::is_row(n));
+            let path = fixture::note_path(&vault, n);
+            let original = fs::read_to_string(&path).unwrap();
+            let id = fixture::note_id(n);
+            let edited = if offset == 1 {
+                original.replacen(&format!("amby-id: {id}\n"), "", 1)
+            } else {
+                original.replacen(&id, &fixture::note_id(index + 3), 1)
+            };
+            assert_ne!(edited, original);
+            fs::write(&path, &edited).unwrap();
+            originals.push((path, original, edited, offset));
+        }
+    }
+    repeat("external_edits");
+    for _ in 0..3 {
+        repeat("reopen");
+    }
+    for (path, original, edited, offset) in originals {
+        let current = fs::read_to_string(&path).unwrap();
+        if offset == 2 {
+            assert_eq!(current, edited);
+        } else {
+            assert_eq!(
+                current
+                    .lines()
+                    .filter(|line| !line.starts_with("amby-id: "))
+                    .collect::<Vec<_>>(),
+                edited.lines().collect::<Vec<_>>()
+            );
+        }
+        fs::write(path, original).unwrap();
+    }
+    repeat("restored");
+    fs::remove_file(dirty).unwrap();
+}
+
 fn incremental(phase: &'static str, wanted: usize) {
     let mut run = Run::new(phase);
     let size = run.size;

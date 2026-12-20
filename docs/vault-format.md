@@ -336,7 +336,12 @@ insertion succeed. It validates the resulting YAML against the original
 mapping plus the new ID before writing any bytes.
 
 ID assignment uses the atomic raw-byte writer, with the existing history
-snapshot or migration backup. The body editor's dominant-line-ending conversion
+snapshot or migration backup. During indexing, missing IDs share the existing history
+batch journal. Each group publishes its snapshots before the first note write, subject to
+the vault's history setting. The indexer checks source bytes again before each write.
+If it stops partway, already assigned IDs remain, and a later scan can resume with the
+remaining notes. A published version can exist for a note that was never rewritten.
+The body editor's dominant-line-ending conversion
 does not run for this metadata-only operation.
 
 ### Lossless YAML property bindings

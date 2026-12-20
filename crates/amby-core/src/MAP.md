@@ -46,7 +46,8 @@ or 2,000 matching notes request a full scan.
 [Index sync](index/sync.rs) reserves the SQLite writer before assigning IDs and streams an empty-index build in identity order. A missing ID
 defers the remaining notes until the scan finishes. A large suffix or a busy text lock
 rolls back to normal preflight. A warm scan can skip writes only for a complete match
-of unique paths and stable stamps without conflict copies.
+of unique paths and stable stamps without conflict copies. ID assignment batches history
+versions and checks each source again before replacement.
 [History](history.rs) uses the existing batch journal for automatic retention after publication.
 Recovery keeps every journaled version that the manifest still names.
 

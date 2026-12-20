@@ -238,10 +238,11 @@ fn assign_identities_locked(
     _text_write: fs::File,
 ) -> Result<(), String> {
     crate::structural::ensure_clean_for_text_edit(vault).map_err(str::to_owned)?;
-    for note in notes.iter_mut() {
-        if !needs_identity(note) {
-            continue;
-        }
+    // Bound the extra text retained while sharing a history manifest write. A
+    // single large note gets its own batch. Keep scan order across batches.
+    let mut batch = Vec::new();
+    let mut bytes = 0;
+    for note in notes.iter_mut().filter(|note| needs_identity(note)) {
         let id = Ulid::generate().to_string();
         let content = fs::read_to_string(&note.path).map_err(|e| e.to_string())?;
         let next = match frontmatter::body_with_id(&content, &id) {
@@ -251,7 +252,54 @@ fn assign_identities_locked(
                 continue;
             }
         };
-        history::snapshot_before_write(vault, &note.path, next.as_bytes(), "id-assignment")?;
+        if !batch.is_empty() && (batch.len() >= 64 || bytes + next.len() > 4 * 1024 * 1024) {
+            publish_identities(vault, &mut batch)?;
+            bytes = 0;
+        }
+        bytes += next.len();
+        batch.push(IdentityWrite {
+            note,
+            id,
+            content,
+            next,
+        });
+    }
+    publish_identities(vault, &mut batch)
+}
+
+struct IdentityWrite<'a> {
+    note: &'a mut ScannedNote,
+    id: String,
+    content: String,
+    next: String,
+}
+
+fn publish_identities(vault: &Path, batch: &mut Vec<IdentityWrite<'_>>) -> Result<(), String> {
+    if batch.is_empty() {
+        return Ok(());
+    }
+    let items = batch
+        .iter()
+        .map(|write| (write.note.path.as_path(), write.next.as_bytes()))
+        .collect::<Vec<_>>();
+    let snapshots = history::snapshot_batch_before_write(vault, &items, "id-assignment")?;
+    for (write, snapshot) in batch.drain(..).zip(snapshots) {
+        let IdentityWrite {
+            note,
+            id,
+            content,
+            next,
+        } = write;
+        // Other editors do not hold our text lock. Never publish over a change
+        // since planning, including when history is disabled or a file vanished.
+        if snapshot.is_some_and(|s| s.bytes != content.as_bytes())
+            || fs::read(&note.path).map_err(|e| e.to_string())? != content.as_bytes()
+        {
+            return Err(format!(
+                "Note changed during ID assignment: {}",
+                note.rel_path
+            ));
+        }
         frontmatter::atomic_write_bytes(&note.path, next.as_bytes())?;
         let parsed = frontmatter::parse_markdown(&next);
         let FileStamp {
@@ -800,4 +848,50 @@ pub fn load_vault_read_only(conn: &Connection, vault: &Path) -> Result<LoadVault
         notes,
         sync,
     })
+}
+
+#[cfg(test)]
+mod identity_write_tests {
+    use super::*;
+
+    #[test]
+    fn external_change_or_deletion_during_id_planning_survives_publication() {
+        let vault = std::env::temp_dir().join(format!("amby-id-race-{}", Ulid::generate()));
+        fs::create_dir_all(vault.join(".amby")).unwrap();
+        let path = vault.join("Plan.md");
+        for enabled in [true, false] {
+            fs::write(
+                vault.join(".amby/workspace.json"),
+                format!(r#"{{"history":{{"enabled":{enabled}}}}}"#),
+            )
+            .unwrap();
+            for deleted in [false, true] {
+                let content = "original".to_owned();
+                fs::write(&path, &content).unwrap();
+                let mut note =
+                    read_scanned_note(&path, "Plan.md".into(), 0, None, 8, &mut Vec::new())
+                        .unwrap();
+                let id = Ulid::generate().to_string();
+                let next = frontmatter::body_with_id(&content, &id).unwrap();
+                let mut batch = vec![IdentityWrite {
+                    note: &mut note,
+                    id,
+                    content,
+                    next,
+                }];
+                if deleted {
+                    fs::remove_file(&path).unwrap();
+                } else {
+                    fs::write(&path, "external").unwrap();
+                }
+                assert!(publish_identities(&vault, &mut batch).is_err());
+                if deleted {
+                    assert!(!path.exists());
+                } else {
+                    assert_eq!(fs::read_to_string(&path).unwrap(), "external");
+                }
+            }
+        }
+        fs::remove_dir_all(vault).unwrap();
+    }
 }

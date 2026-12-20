@@ -431,3 +431,56 @@ fn missing_snapshot_keeps_its_record_without_blocking_other_removals() {
     assert!(!snapshot_data_path(&root, &current.snapshots[1].id).exists());
     assert!(!batch_journal_path(&root).exists());
 }
+
+#[test]
+fn assigning_ids_batches_versions_and_preserves_every_original() {
+    let vault = Vault::new();
+    let paths = (0..65).map(|i| vault.note(i)).collect::<Vec<_>>();
+    let conn = crate::index::open_connection(&vault.0).unwrap();
+    MANIFEST_WRITES.with(|count| count.set(0));
+    let report = crate::index::sync_vault(&conn, &vault.0).unwrap();
+    assert_eq!(report.inserted, paths.len());
+    // An empty manifest, then two bounded publications.
+    assert_eq!(MANIFEST_WRITES.with(|count| count.get()), 3);
+    for (index, path) in paths.iter().enumerate() {
+        let versions = list_snapshots(&vault.0, path).unwrap();
+        assert_eq!(versions.len(), 1);
+        assert_eq!(versions[0].reason, "id-assignment");
+        assert_eq!(
+            read_snapshot_bytes(&vault.0, &versions[0].id).unwrap(),
+            before(index).as_bytes()
+        );
+        let id = &report.path_to_id[path.to_str().unwrap()];
+        assert_eq!(
+            read(path),
+            crate::frontmatter::body_with_id(&before(index), id).unwrap()
+        );
+    }
+    assert_eq!(
+        crate::index::sync_vault(&conn, &vault.0).unwrap().updated,
+        0
+    );
+    assert_eq!(manifest(&vault.0).len(), paths.len());
+}
+
+#[test]
+fn failed_identity_snapshot_publication_leaves_the_batch_untouched() {
+    let vault = Vault::new();
+    let paths = (0..3).map(|i| vault.note(i)).collect::<Vec<_>>();
+    let conn = crate::index::open_connection(&vault.0).unwrap();
+    snapshot_before_write(&vault.0, &paths[0], b"older", "edit").unwrap();
+    FAIL_MANIFEST_WRITE.with(|fail| fail.set(true));
+    let result = crate::index::sync_vault(&conn, &vault.0);
+    FAIL_MANIFEST_WRITE.with(|fail| fail.set(false));
+    assert!(result.is_err());
+    for (index, path) in paths.iter().enumerate() {
+        assert_eq!(read(path), before(index));
+    }
+    assert_eq!(manifest(&vault.0).len(), 1);
+    assert_eq!(files_with_extension(&vault.0, "snapshot"), 1);
+    assert!(!batch_journal_path(&history_root(&vault.0)).exists());
+    assert_eq!(
+        crate::index::sync_vault(&conn, &vault.0).unwrap().inserted,
+        3
+    );
+}
