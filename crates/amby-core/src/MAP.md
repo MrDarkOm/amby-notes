@@ -50,6 +50,7 @@ of unique paths and stable stamps without conflict copies. ID assignment batches
 versions and checks each source again before replacement.
 [History](history.rs) uses the existing batch journal for automatic retention after publication.
 Recovery keeps every journaled version that the manifest still names.
+[Quarantine](recovery_quarantine.rs) moves stuck journals and orphan backups aside, never deleting.
 
 Markdown, attachments and durable sidecars are authoritative; index computations
 must not rewrite them, except `assign_missing_identities` in the scan (a note without

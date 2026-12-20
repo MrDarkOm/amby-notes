@@ -357,3 +357,47 @@ fn failure_after_journal_publication_retains_recoverable_backups() {
     assert_eq!(fs::read(&fixture.note_path).unwrap(), fixture.original);
     assert_eq!(read_batch_journal(&path).unwrap().status, "rolledBack");
 }
+
+#[test]
+fn quarantine_batch_journal_uses_shared_dot_suffixes_for_collisions() {
+    let fixture = Fixture::new();
+    let root = recovery_root(&fixture.vault);
+    let quarantine = root.join("quarantine");
+    let stem = "same-batch";
+
+    for (index, label) in ["first", "second", "third"].iter().enumerate() {
+        let journal = root.join(format!("{stem}.json"));
+        let backup_dir = root.join(stem);
+        fs::create_dir_all(&backup_dir).unwrap();
+        fs::write(&journal, format!("journal-{index}-{label}")).unwrap();
+        fs::write(backup_dir.join("0.bin"), format!("backup-{index}-{label}")).unwrap();
+        quarantine_batch_journal(&root, &journal).unwrap();
+        assert!(!journal.exists());
+        assert!(!backup_dir.exists());
+    }
+
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch.json")).unwrap(),
+        "journal-0-first"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch").join("0.bin")).unwrap(),
+        "backup-0-first"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch.1.json")).unwrap(),
+        "journal-1-second"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch.1").join("0.bin")).unwrap(),
+        "backup-1-second"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch.2.json")).unwrap(),
+        "journal-2-third"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch.2").join("0.bin")).unwrap(),
+        "backup-2-third"
+    );
+}
