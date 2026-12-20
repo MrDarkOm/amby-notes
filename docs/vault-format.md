@@ -79,6 +79,9 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   the same retention and conflict policy as Relation value journals; self-pairs
   change a single manifest. Activation preflights both namespaces before any
   restore. Completed IDs replay the original property IDs without another write.
+  A backup directory without its journal is left by a crash before publication;
+  its manifests were never replaced. Activation and a retry of that operation ID
+  move it into `quarantine/` instead of deleting it.
   Configuration changes may affect up to three manifests and preserve the old
   inverse property when disconnecting a pair. Version-1 remains readable.
 - `sync/` — the state of encrypted synchronisation **of this device** (see

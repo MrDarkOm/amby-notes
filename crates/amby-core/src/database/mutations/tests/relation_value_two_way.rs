@@ -201,10 +201,28 @@ fn relation_crash_child() {
 /// error return), then a fresh "activation" must recover consistent notes.
 #[test]
 fn relation_value_update_survives_real_process_abort_at_each_write() {
+    // 1. Measure the atomic write count of one uninterrupted two-way update.
+    let probe = two_way_relation_fixture();
+    frontmatter::inject_nth_atomic_write_failure(u64::MAX, false);
+    let probe_res =
+        update_database_relation_value(&probe.vault, &probe.watcher, &probe.request, None);
+    let write_count = frontmatter::clear_atomic_write_failure();
+    assert!(
+        probe_res.is_ok(),
+        "probe two-way relation update must succeed: {probe_res:?}"
+    );
+    let _ = fs::remove_dir_all(&probe.vault);
+    assert!(
+        write_count >= 2,
+        "expected at least 2 atomic writes for two-way relation update, got {write_count}"
+    );
+    eprintln!("relation_value atomic write count: {write_count}");
+
     let exe = std::env::current_exe().unwrap();
-    let mut killed = 0;
+    let mut killed = 0usize;
+    let total_runs = (write_count as usize) * 2;
     for after_publish in [false, true] {
-        for nth in [1u64, 3, 5, 7, 9, 11] {
+        for nth in 1..=write_count {
             let fixture = two_way_relation_fixture();
             let request_file = fixture.vault.join(".crash-request.json");
             fs::write(&request_file, serde_json::to_vec(&fixture.request).unwrap()).unwrap();
@@ -223,18 +241,43 @@ fn relation_value_update_survives_real_process_abort_at_each_write() {
                 .stderr(std::process::Stdio::null())
                 .status()
                 .unwrap();
-            if !status.success() {
+            let was_killed = !status.success();
+            if was_killed {
                 killed += 1;
             }
             let _ = fs::remove_file(&request_file);
-            assert_relation_notes_consistent(
-                &fixture,
-                &format!("process abort nth={nth}, after_publish={after_publish}"),
+            let ctx = format!(
+                "process abort nth={nth}/{write_count}, after_publish={after_publish}, killed={was_killed}"
             );
+            assert_relation_notes_consistent(&fixture, &ctx);
+
+            // Retry with the same operationId: returns recorded result or refuses with a recovery reason.
+            let retry_same = update_database_relation_value(
+                &fixture.vault,
+                &fixture.watcher,
+                &fixture.request,
+                None,
+            );
+            if let Err(ref err) = retry_same {
+                let lower = err.to_string().to_lowercase();
+                assert!(
+                    crate::database::failure::classify(err)
+                        == crate::database::failure::FailureReason::RecoveryRequired
+                        || lower.contains("recovery")
+                        || lower.contains("rolled back")
+                        || lower.contains("already")
+                        || lower.contains("unfinished"),
+                    "same operationId refused without recovery reason ({ctx}): {err:?}"
+                );
+            }
             let _ = fs::remove_dir_all(&fixture.vault);
         }
     }
-    assert!(killed >= 6, "only {killed} child runs were actually killed");
+    eprintln!("relation_value crash matrix killed {killed}/{total_runs} child runs");
+    assert!(
+        killed * 2 >= total_runs,
+        "expected at least half of runs killed, got {killed}/{total_runs}"
+    );
 }
 
 #[test]
