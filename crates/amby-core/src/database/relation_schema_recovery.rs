@@ -864,6 +864,8 @@ fn preflight_schema_writes(
 }
 
 fn quarantine_orphan_dir(recovery_root: &Path, dir: &Path) -> Result<PathBuf, String> {
+    use crate::recovery_quarantine::{move_into_quarantine, QuarantineError};
+
     let name = dir
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
@@ -876,34 +878,29 @@ fn quarantine_orphan_dir(recovery_root: &Path, dir: &Path) -> Result<PathBuf, St
         );
     }
     let quarantine = recovery_root.join("quarantine");
-    fs::create_dir_all(&quarantine)
-        .map_err(|_| format!("Cannot create Relation schema quarantine directory for '{name}'"))?;
-    let mut target = quarantine.join(&name);
-    let mut counter = 1_u32;
-    loop {
-        match crate::atomic_fs::rename_no_replace(dir, &target) {
-            Ok(()) => {
-                tracing::warn!(
-                    event = "relation_schema_orphan_backup_quarantined",
-                    operation_id = %name,
-                    target = %target.display()
-                );
-                return Ok(target);
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                counter += 1;
-                if counter > 10_000 {
-                    return Err(format!("No free quarantine name for orphan Relation schema backup directory '{name}'"));
-                }
-                target = quarantine.join(format!("{name}-{counter}"));
-            }
-            Err(_) => {
-                return Err(format!(
-                    "Cannot quarantine orphan Relation schema backup directory '{name}'"
-                ));
-            }
+    let mut targets = move_into_quarantine(&quarantine, &[dir]).map_err(|error| match error {
+        QuarantineError::MissingName => {
+            "Cannot quarantine orphan Relation schema backup directory without a name".to_owned()
         }
-    }
+        QuarantineError::CreateDir(_) => {
+            format!("Cannot create Relation schema quarantine directory for '{name}'")
+        }
+        QuarantineError::ExhaustedNames => {
+            format!("No free quarantine name for orphan Relation schema backup directory '{name}'")
+        }
+        QuarantineError::Rename(_) => {
+            format!("Cannot quarantine orphan Relation schema backup directory '{name}'")
+        }
+    })?;
+    let target = targets.pop().ok_or_else(|| {
+        format!("Cannot quarantine orphan Relation schema backup directory '{name}'")
+    })?;
+    tracing::warn!(
+        event = "relation_schema_orphan_backup_quarantined",
+        operation_id = %name,
+        target = %target.display()
+    );
+    Ok(target)
 }
 
 fn quarantine_orphan_backup_dirs(vault: &Path) -> Result<(), String> {

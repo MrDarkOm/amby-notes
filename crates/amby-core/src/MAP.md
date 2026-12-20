@@ -39,6 +39,8 @@ read the [vault format](../../../docs/vault-format.md) and
 - **Read-only catalog and note tools** — [index/read_only.rs](index/read_only.rs), [index/snapshot.rs](index/snapshot.rs), [ai_tools.rs](ai_tools.rs) (the panel's `ToolScope`, `ToolBudget` and its tool list, `panel_definitions`), [tool_set/](tool_set/mod.rs) (one definition and one implementation of every MCP tool: schemas in `definitions.rs`, read dispatch in `reads.rs` and `extra_reads.rs`, write dispatch in `writes.rs` (`call_write` over a `WriteHost`) with `edit.rs` and `daily.rs`; used by the CLI server, the desktop bridge and API providers), [ai_proposals/](ai_proposals/mod.rs) (AI proposals to notes: write scope, propose, apply, undo; move, rename, archive and delete with the affected-files list; [tool.rs](ai_proposals/tool.rs): every other write tool as a generic proposal, its approval kind and scope table), [mcp.rs](mcp.rs) (tools and optional note resources). See the [CLI map](../../amby-cli/MAP.md).
 - **Shared IPC data types** — [model.rs](model.rs) and the owning modules
 
+[Quarantine](recovery_quarantine.rs) moves stuck journals and orphan backups aside, never deleting.
+
 Markdown, attachments and durable sidecars are authoritative; index computations
 must not rewrite them, except `assign_missing_identities` in the scan (a note without
 `amby-id` gets one after an `id-assignment` snapshot). Preserve unknown YAML and Markdown,

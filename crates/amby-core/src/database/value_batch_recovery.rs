@@ -163,36 +163,30 @@ pub fn recover_pending_batches(vault: &Path) -> Result<BatchRecoveryReport, Stri
 /// Moves a stuck journal (and its backup directory, when present) under
 /// `quarantine/`. Nothing is deleted. A name collision gets a numeric suffix.
 pub(super) fn quarantine_batch_journal(root: &Path, journal: &Path) -> Result<(), String> {
+    use crate::recovery_quarantine::{
+        move_into_quarantine_with_style, QuarantineError, SuffixStyle,
+    };
+
     let quarantine = root.join("quarantine");
-    fs::create_dir_all(&quarantine).map_err(|error| error.to_string())?;
     let stem = journal
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .ok_or("Journal has no name")?;
-    let mut suffix = 0u32;
-    let dir_name = |suffix: u32| {
-        if suffix == 0 {
-            stem.clone()
-        } else {
-            format!("{stem}.{suffix}")
-        }
-    };
-    // Pick a suffix free for BOTH the journal file and its backup directory.
-    let target_json = loop {
-        let candidate = quarantine.join(format!("{}.json", dir_name(suffix)));
-        if !candidate.exists() && !quarantine.join(dir_name(suffix)).exists() {
-            break candidate;
-        }
-        suffix += 1;
-    };
     let backups = root.join(&stem);
     // A journal literally named `quarantine` would own the quarantine folder
     // itself; never move that directory into itself.
+    let mut items = Vec::with_capacity(2);
     if backups.is_dir() && stem != "quarantine" {
-        fs::rename(&backups, quarantine.join(dir_name(suffix)))
-            .map_err(|error| error.to_string())?;
+        items.push(backups.as_path());
     }
-    fs::rename(journal, target_json).map_err(|error| error.to_string())
+    items.push(journal);
+    move_into_quarantine_with_style(&quarantine, &items, SuffixStyle::DotFromOne)
+        .map(|_| ())
+        .map_err(|error| match error {
+            QuarantineError::MissingName => "Journal has no name".to_owned(),
+            QuarantineError::CreateDir(error) | QuarantineError::Rename(error) => error.to_string(),
+            QuarantineError::ExhaustedNames => "No free name in the quarantine".to_owned(),
+        })
 }
 
 /// All-or-nothing: every step is checked (record revision, backup hash) before

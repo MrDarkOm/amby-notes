@@ -295,39 +295,20 @@ pub struct ProjectRecoveryReport {
 }
 
 fn quarantine(path: &Path) -> Result<(), String> {
+    use crate::recovery_quarantine::{move_into_quarantine, QuarantineError};
+
     let directory = path
         .parent()
         .ok_or_else(|| "journal has no directory".to_owned())?
         .join("quarantine");
-    fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    let name = path
-        .file_name()
-        .ok_or_else(|| "journal has no name".to_owned())?;
     // Quarantined files are recovery data: a taken name gets the next free one, never replaced.
-    let name = Path::new(name);
-    let stem = name
-        .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let extension = name
-        .extension()
-        .map(|extension| format!(".{}", extension.to_string_lossy()))
-        .unwrap_or_default();
-    let mut target = directory.join(name);
-    let mut counter = 1_u32;
-    loop {
-        match crate::atomic_fs::rename_no_replace(path, &target) {
-            Ok(()) => return Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                counter += 1;
-                if counter > 10_000 {
-                    return Err("no free name in the quarantine".to_owned());
-                }
-                target = directory.join(format!("{stem}-{counter}{extension}"));
-            }
-            Err(error) => return Err(error.to_string()),
-        }
-    }
+    move_into_quarantine(&directory, &[path])
+        .map(|_| ())
+        .map_err(|error| match error {
+            QuarantineError::MissingName => "journal has no name".to_owned(),
+            QuarantineError::ExhaustedNames => "no free name in the quarantine".to_owned(),
+            QuarantineError::CreateDir(error) | QuarantineError::Rename(error) => error.to_string(),
+        })
 }
 
 /// A completed journal only answers a repeat of its own operation ID, which a client sends

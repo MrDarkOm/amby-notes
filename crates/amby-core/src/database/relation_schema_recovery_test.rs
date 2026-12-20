@@ -833,3 +833,35 @@ fn backup_dir_with_matching_journal_is_not_quarantined_at_activation() {
     );
     let _ = fs::remove_dir_all(fixture.vault);
 }
+
+#[test]
+fn quarantine_orphan_dir_uses_dash_suffixes_for_collisions() {
+    let fixture = schema_recovery_fixture();
+    let root = fixture
+        .vault
+        .join(".amby/recovery/database_relation_schemas");
+    let quarantine = root.join("quarantine");
+    let name = "same-schema-op";
+
+    for (index, label) in ["first", "second", "third"].iter().enumerate() {
+        let dir = root.join(name);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("0.bin"), format!("orphan-{index}-{label}")).unwrap();
+        quarantine_orphan_dir(&root, &dir).unwrap();
+        assert!(!dir.exists());
+    }
+
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-schema-op").join("0.bin")).unwrap(),
+        "orphan-0-first"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-schema-op-2").join("0.bin")).unwrap(),
+        "orphan-1-second"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-schema-op-3").join("0.bin")).unwrap(),
+        "orphan-2-third"
+    );
+    let _ = fs::remove_dir_all(fixture.vault);
+}
