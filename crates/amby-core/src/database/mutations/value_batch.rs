@@ -384,10 +384,6 @@ fn apply_value_batch_inner(
         recover_other,
     )?;
 
-    for (path, bytes, _, _) in &planned_writes {
-        crate::history::snapshot_before_write(vault, path, bytes, "database-value")?;
-    }
-
     let prepared_writes = watcher.prepare_write(
         planned_writes
             .iter()
