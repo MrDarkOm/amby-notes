@@ -131,6 +131,9 @@ rules, sync; the rest is private to the engine):
 | [folder_move_siblings.rs](sim/tests/folder_move_siblings.rs)           | External folder moves, sibling ordering, identity and concurrent edits (Д13, Р7)                         |
 | [scan_counts.rs](sim/tests/scan_counts.rs)                             | Pinned vault listings and content reads per cycle (idle, local edit, remote edit, folder move)           |
 | [idle_cycle_listing.rs](sim/tests/idle_cycle_listing.rs)               | An idle cycle lists the vault once, applied changes list twice, late edits upload the sent bytes' hash   |
+| [late_write_after_apply.rs](sim/tests/late_write_after_apply.rs)       | A file written while remote changes are applied is never lost and is uploaded once                       |
+| [icons_favorites_sync.rs](sim/tests/icons_favorites_sync.rs)           | Icons, favourites and icon images end to end: merge by key, conflicts, unknown fields, byte-exact images |
+| [conflict_set_crash_g23.rs](sim/tests/conflict_set_crash_g23.rs)       | A crash between the files of a conflict set, a set that arrives in pieces, a set of a newer format       |
 | [feed.rs](core/src/engine/feed.rs)                                     | reading the change feed, opening headers, forged, contradicting and newer-format records (Д14, Д65, Д66) |
 | [decide.rs](core/src/engine/decide.rs)                                 | the table Р7 as one function of base, local and server (Д16, Д21–Д47); no I/O                            |
 | [plan.rs](core/src/engine/plan.rs)                                     | the server version of an item and the actions the decisions produce                                      |
