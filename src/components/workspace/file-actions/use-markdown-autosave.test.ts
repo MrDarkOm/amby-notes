@@ -96,6 +96,60 @@ describe("useMarkdownAutosave", () => {
     result.current.autosave.cancelGeneration(1)
   })
 
+  it("clears the recovery draft in the active vault when the coordinator predates activation", async () => {
+    const doc: Document = {
+      id: "note-scope",
+      title: "Note",
+      path: "/vault/Note.md",
+      content: "saved",
+      source: "saved",
+      revision: "before",
+      created: "",
+      modified: "",
+      wordCount: 1,
+    }
+    useDocStore.getState().setDoc(doc.id, doc)
+    vi.spyOn(storage, "writeNote").mockResolvedValue({
+      path: doc.path,
+      revision: "after",
+      indexState: "healthy",
+      warnings: [],
+    })
+    vi.spyOn(storage, "getNoteProperties").mockResolvedValue({
+      hasFrontmatter: false,
+      properties: [],
+      customProperties: [],
+    })
+    const discard = vi.spyOn(recoveryDrafts, "discardRecoveryDraft").mockResolvedValue()
+    const initialProps: { vault: string | null; backendGeneration: number | null } = {
+      vault: null,
+      backendGeneration: null,
+    }
+    const { result, rerender } = renderHook(
+      ({ vault, backendGeneration }) =>
+        useMarkdownAutosave({
+          vault,
+          autosaveGeneration: 1,
+          backendGeneration,
+          windowLabel: "main",
+          applyMutationResult: vi.fn(),
+        }),
+      { initialProps },
+    )
+
+    // The workspace hook is created before the vault activation completes. A later successful save
+    // must clean the scoped journal entry written after activation.
+    rerender({ vault: "/vault", backendGeneration: 7 })
+    act(() => result.current.handleContentChange(doc.id, "new text"))
+    await act(async () => {
+      await result.current.autosave.flush(result.current.autosaveKey(doc.id))
+    })
+
+    expect(discard).toHaveBeenCalledWith(doc.id, { vault: "/vault", generation: 7 })
+    expect(discard).toHaveBeenCalledWith(doc.path, { vault: "/vault", generation: 7 })
+    result.current.autosave.cancelGeneration(1)
+  })
+
   // SAVE-03: a finished save whose text equals the buffer must not mark the note clean while a newer
   // snapshot (here: type, then undo back to the same text) is still queued. A clean-looking buffer is
   // replaced by the next external change, and the queued save then writes over that change.
