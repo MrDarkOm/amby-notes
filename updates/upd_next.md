@@ -50,6 +50,12 @@
 
 ## Fixes
 
+- **File tree:** Changing only the case of a file or folder name on a case-insensitive Windows or macOS volume can trigger a full refresh to avoid duplicate entries. Tab enters the tree at one row, arrows move between rows, and Escape reduces a multiple selection to the focused item.
+- **Editor:** Pasted links keep their original destination even when the visible label looks like an image URL. Clipboard images can also be read from the file list when the WebView supplies no image items.
+- **Images** — Click just outside the right edge of a standalone picture to place the caret. Typing or pressing Enter starts a line below. Drag the handle inside the picture to resize it.
+- **Large notes** — Amby can now check edits to footnote definitions and nearby paragraphs without reparsing the entire note.
+- **Draft recovery** — After a successful save, Amby clears the draft in the active vault even when the editor started before the vault opened.
+
 - **Indexing:** Amby checks up to 512 changed paths in one database query and skips repeated folder scans when a parent already covers the change. It also checks for a busy database before adding missing IDs during a rebuild.
 - **History:** a missing snapshot file keeps its history entry and no longer blocks automatic cleanup for other notes.
 - **Sync:** moving a folder now includes all its contents even when a sibling such as `A-old` sorts between `A` and `A/`.
@@ -87,6 +93,13 @@
 - **Large notes:** long notes open and save much faster. Amby no longer splits the whole note into lines again for every table, and writing Markdown no longer copies everything written so far after each block. In tests a 390 KB note parsed in 0.12 seconds instead of 1.2, checking an unchanged note before saving took 31 ms instead of 0.77 seconds, and the compatibility check of a 640 KB note took 0.6 seconds instead of 1.8–3.3.
 - **Sync:** a temporary file left by a command-line rename that changes only letter case is no longer uploaded as a separate file.
 - **Security policy:** styles that components add while running, such as the scroll lock under dialogs and menus, the emoji picker and the code editor, are no longer refused. Scripts are still limited to the app's own files.
+- **Database and property recovery:** Interrupted database edits now hold only the affected databases read-only until recovered, retry safely without overwriting recovery records, and show a clear message when recovery is needed. Unreadable or unrecognized property-edit recovery files are kept safely in quarantine and reported when opening the vault instead of being deleted.
+- **Database undo and redo:** If Amby stops in the middle of undoing or redoing a change to several linked rows, the next opening puts all of them back together. A note edited elsewhere in the meantime is never overwritten, and undo waits while a database needs recovery.
+- **Databases:** On narrow windows, tables, lists, boards, galleries, charts, and the floating toolbar keep their controls and values readable without collapsing or clipping, and views restart cleanly from page one if pagination resets. Opening a note or the info panel now includes linked records from the reverse side of two-way relations.
+- **Mobile search:** Panel search styling no longer triggers expensive page-wide style recalculations while keeping icon alignment and touch-target sizes unchanged.
+- **Plugins and open notes:** Enabling, reloading, or disabling plugins no longer remounts open notes, shifts scroll position, or clears undo history across single or split panes. Cross-pane sync updates only changed blocks so local edits stay independently undoable while keeping exact external Markdown formatting on untouched blocks.
+- **Long notes:** Scrolling down a long note no longer jumps backwards when delayed saved scroll positions arrive, while reopening tabs and switching views still restore the right position.
+- **Database exports:** Exporting a database to CSV or SQLite now includes all pages of filtered and sorted results, refuses incomplete or stale snapshots safely, and targets the exact view open in the current pane even when the same document is open in split panes.
 
 ## For developers
 
@@ -151,3 +164,7 @@
 - **Database errors:** a property whose name contains words such as "not found" or "revision conflict" no longer changes the reported error when its YAML value cannot be written.
 - **Databases:** if Amby stops while creating a two-way relation or changing relation values, the same action can be repeated afterwards instead of failing. New tests stop the process at every write of multi-file database edits and check that recovery leaves each file whole.
 - **Databases:** if an interrupted change to linked databases cannot be finished, the vault still opens. Only those databases become read-only, with a notice, and Amby tries again each time the vault opens.
+- **Planning:** The task board now tracks release dependencies, review assignments, regression cases and hands-on Android checks. Earlier audits are archived for reference.
+- **Typing speed:** menu and dialog styles of the phone layout use a marker on the page body instead of a page-wide `:has()` rule. On Windows that rule restyled the whole page each time the unsaved dot of a tab appeared or disappeared. A test refuses new rules of this kind.
+- **Databases:** new tests pin how option names, former names and old option IDs are read in Select, Multi-select and Status after an option is renamed and its old name is used again.
+- **Sync:** new tests cover icons, favourites and icon images between devices, a crash while a conflict copy is written, a conflict copy that arrives in pieces, and files saved while remote changes are applied. Behaviour did not change.
