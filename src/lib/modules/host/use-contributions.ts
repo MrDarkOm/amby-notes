@@ -2,6 +2,7 @@ import * as React from "react"
 import type { TreeItem } from "@/lib/storage"
 import type { TabKind } from "./tab-types"
 import { moduleHost } from "./module-host"
+import { createStableEditorHostContribution } from "./plugin-contributions"
 import type {
   CreateSectionProvider,
   EditorExtensionContribution,
@@ -13,6 +14,9 @@ import type {
 
 const NOOP_UNSUBSCRIBE = () => () => {}
 const ZERO_SNAPSHOT = () => 0
+const stableEditorHostContribution = createStableEditorHostContribution(
+  () => moduleHost?.editorExtensions,
+)
 
 export function usePanelContributionsVersion(): number {
   const panels = moduleHost?.panels
@@ -124,11 +128,14 @@ export function useEditorExtensionsVersion(): number {
 
 export function useEditorExtensions(): EditorExtensionContribution[] {
   const version = useEditorExtensionsVersion()
-  return React.useMemo(
-    () => (moduleHost?.editorExtensions ? moduleHost.editorExtensions.getAll() : []),
+  return React.useMemo(() => {
+    const raw = moduleHost?.editorExtensions ? moduleHost.editorExtensions.getAll() : []
+    const normalized = raw.map(
+      ({ NoteProvider: _np, EditorFrame: _ef, NoteTrail: _nt, ...rest }) => rest,
+    )
+    return [stableEditorHostContribution, ...normalized]
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version tracks registry & provider updates
-    [version],
-  )
+  }, [version])
 }
 
 export function useHiddenDatabasePropertyIds(databaseId: string | null): Set<string> {

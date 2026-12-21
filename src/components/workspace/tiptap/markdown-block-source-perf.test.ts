@@ -115,6 +115,56 @@ describe("EDIT-06 live save on a large note", () => {
     expect(fullParses).toBe(0)
     expect(serialized).toBe(0)
   })
+
+  it("does not parse the whole note for an ordinary edit far from a footnote", () => {
+    const source = `${note}\n\nSee [^end].\n\n[^end]: A distant definition.`
+    const withFootnote = open(source)
+    const edited = typeInto(withFootnote, "Paragraph 801 ")
+    const parse = vi.spyOn(getMarkdownParser(), "parse")
+    const markdown = docToMarkdown(edited)
+    const fullParses = parse.mock.calls.filter(([text]) => String(text).length > 50_000).length
+    parse.mockRestore()
+
+    expect(markdown).toBe(source.replace("Paragraph 801 with", "!Paragraph 801 with"))
+    expect(fullParses).toBe(0)
+  })
+
+  it("does not parse the whole note when a footnote block is edited", () => {
+    const source = `${note}\n\nSee [^end].\n\n[^end]: A distant definition.`
+    const withFootnote = open(source)
+    const edited = typeInto(withFootnote, "A distant definition")
+    const parse = vi.spyOn(getMarkdownParser(), "parse")
+    const markdown = docToMarkdown(edited)
+    const fullParses = parse.mock.calls.filter(([text]) => String(text).length > 50_000).length
+    parse.mockRestore()
+
+    expect(markdown).toBe(source.replace("A distant definition", "!A distant definition"))
+    expect(fullParses).toBe(0)
+  })
+
+  it("keeps repeated footnote definitions local on a 10k-block note", () => {
+    const source = Array.from(
+      { length: 5_000 },
+      (_, index) =>
+        `Paragraph ${index} with a [^fn-${index}] reference.\n\n[^fn-${index}]: Definition ${index}.`,
+    ).join("\n\n")
+    const repeated = open(source)
+    const edited = typeInto(repeated, "Definition 2500.")
+    const parse = vi.spyOn(getMarkdownParser(), "parse")
+    const t0 = performance.now()
+    const markdown = docToMarkdown(edited)
+    const ms = performance.now() - t0
+    const fullParses = parse.mock.calls.filter(([text]) => String(text).length > 50_000).length
+    parse.mockRestore()
+    process.stderr.write(
+      `EDIT-06 repeated footnotes on ${source.length} bytes, ${repeated.childCount} blocks: ` +
+        `${ms.toFixed(1)} ms, full parses ${fullParses}\n`,
+    )
+    expect(markdown).toBe(source.replace("Definition 2500.", "!Definition 2500."))
+    expect(sameDocument(open(markdown), edited)).toBe(true)
+    expect(markdown).toBe(composeMarkdown(edited, { forceFullReadBack: true }).markdown)
+    expect(fullParses).toBe(0)
+  })
 })
 
 // An edit that changes how other blocks read must give the bytes the full read-back gives.

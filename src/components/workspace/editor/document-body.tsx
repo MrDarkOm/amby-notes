@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/context-menu"
 import type { EditorViewSession } from "./editor-view-session"
 import { TiptapEditor } from "../tiptap/TiptapEditor"
+import { StableEditorFrame } from "./stable-editor-frame"
 import { useScrollbarCompensation } from "./use-scrollbar-compensation"
 import { ModuleRequiredFallback } from "./module-required-fallback"
 
@@ -198,13 +199,31 @@ export function DocumentBody({
   }, [])
   const lastScrollTopRef = React.useRef(scrollPosition ?? 0)
   const onScrollPositionChangeRef = React.useRef(onScrollPositionChange)
+  // Track which key/layer was last restored and whether the user has scrolled since. A throttled
+  // scrollPosition echo from the store during active scrolling must never overwrite scrollTop
+  // backwards, while note switches, layer returns, and genuine initial restores still apply.
+  const scrollRestoreStateRef = React.useRef<{
+    initialized: boolean
+    key: string | undefined
+    layer: EditorLayer
+    userScrolled: boolean
+    appliedOffset: number | undefined
+  }>({
+    initialized: false,
+    key: scrollPositionKey,
+    layer: activeLayer,
+    userScrolled: false,
+    appliedOffset: undefined,
+  })
 
   React.useEffect(() => {
     onScrollPositionChangeRef.current = onScrollPositionChange
   }, [onScrollPositionChange])
 
   React.useEffect(() => {
-    if (scrollPosition !== undefined) lastScrollTopRef.current = Math.max(0, scrollPosition)
+    if (scrollPosition !== undefined && !scrollRestoreStateRef.current.userScrolled) {
+      lastScrollTopRef.current = Math.max(0, scrollPosition)
+    }
   }, [scrollPosition])
 
   // While a saved offset is being applied (the note may still be laying out) the scroll events
@@ -212,27 +231,96 @@ export function DocumentBody({
   const restoringRef = React.useRef(false)
   const mobile = React.useMemo(() => isMobileShell(), [])
   React.useLayoutEffect(() => {
-    if (activeLayer !== "editor") return
+    const state = scrollRestoreStateRef.current
+    const keyChanged = state.key !== scrollPositionKey
+    const layerChanged = state.layer !== activeLayer
+    if (activeLayer !== "editor") {
+      if (keyChanged) {
+        state.key = scrollPositionKey
+        state.userScrolled = false
+        state.appliedOffset = undefined
+        lastScrollTopRef.current = Math.max(0, scrollPosition ?? 0)
+      }
+      state.layer = activeLayer
+      return
+    }
     const element = scrollRef.current
     if (!element) return
-    const top = Math.max(0, scrollPosition ?? lastScrollTopRef.current)
-    element.scrollTop = top
-    const frame = requestAnimationFrame(() => {
-      element.scrollTop = top
-    })
-    if (!mobile || top === 0) return () => cancelAnimationFrame(frame)
-    // On the phone a relaunched note lays out after it mounts: keep applying the offset until the
-    // page is tall enough to hold it, and stop the moment the person touches it.
+
+    let top: number
+    if (!state.initialized || keyChanged) {
+      state.initialized = true
+      state.key = scrollPositionKey
+      state.layer = activeLayer
+      state.userScrolled = false
+      top = Math.max(0, scrollPosition ?? (keyChanged ? 0 : lastScrollTopRef.current))
+      state.appliedOffset = scrollPosition
+      lastScrollTopRef.current = top
+    } else if (layerChanged) {
+      state.layer = activeLayer
+      top = state.userScrolled
+        ? Math.max(0, lastScrollTopRef.current)
+        : Math.max(0, scrollPosition ?? lastScrollTopRef.current)
+      lastScrollTopRef.current = top
+    } else {
+      // Same key and layer: ignore throttled echoes once the user has scrolled.
+      if (state.userScrolled) return
+      // Skip no-op reruns, while still re-applying if StrictMode/layout cancelled the first restore.
+      if (
+        scrollPosition === state.appliedOffset &&
+        Math.abs(element.scrollTop - lastScrollTopRef.current) < 1
+      ) {
+        return
+      }
+      top = Math.max(0, scrollPosition ?? lastScrollTopRef.current)
+      state.appliedOffset = scrollPosition
+      lastScrollTopRef.current = top
+    }
+
+    if (top === 0) {
+      element.scrollTop = 0
+      const frame = requestAnimationFrame(() => {
+        if (!state.userScrolled) element.scrollTop = 0
+      })
+      return () => cancelAnimationFrame(frame)
+    }
+
+    // Guard against synthetic or layout-clamped scroll events emitted by our own non-zero restore
+    // write before the rAF reapplies `top`, while letting any real user scroll interrupt immediately.
     restoringRef.current = true
-    let frames = 0
+    let frame = 0
     let retry = 0
     const stop = () => {
       restoringRef.current = false
+      cancelAnimationFrame(frame)
       cancelAnimationFrame(retry)
-      element.removeEventListener("touchstart", stop)
-      element.removeEventListener("wheel", stop)
+      element.removeEventListener("touchstart", onUserInteract)
+      element.removeEventListener("wheel", onUserInteract)
+      element.removeEventListener("pointerdown", onUserInteract)
     }
+    const onUserInteract = () => {
+      state.userScrolled = true
+      stop()
+    }
+    element.addEventListener("touchstart", onUserInteract, { passive: true })
+    element.addEventListener("wheel", onUserInteract, { passive: true })
+    element.addEventListener("pointerdown", onUserInteract, { passive: true })
+    element.scrollTop = top
+    if (!mobile) {
+      frame = requestAnimationFrame(() => {
+        if (!state.userScrolled) element.scrollTop = top
+        stop()
+      })
+      return stop
+    }
+    // On the phone a relaunched note lays out after it mounts: keep applying the offset until the
+    // page is tall enough to hold it, and stop the moment the person touches it.
+    let frames = 0
     const apply = () => {
+      if (state.userScrolled) {
+        stop()
+        return
+      }
       element.scrollTop = top
       frames += 1
       if (Math.abs(element.scrollTop - top) < 1 || frames >= RESTORE_SCROLL_FRAMES) {
@@ -241,13 +329,8 @@ export function DocumentBody({
       }
       retry = requestAnimationFrame(apply)
     }
-    element.addEventListener("touchstart", stop, { passive: true })
-    element.addEventListener("wheel", stop, { passive: true })
     retry = requestAnimationFrame(apply)
-    return () => {
-      cancelAnimationFrame(frame)
-      stop()
-    }
+    return stop
   }, [scrollPositionKey, activeLayer, scrollPosition, mobile])
 
   // Rotating the phone re-wraps the text. Keep the same share of the note in view rather than
@@ -443,26 +526,27 @@ export function DocumentBody({
         onHistoryChange={onHistoryChange}
       />
     )
-  const Frame = editorFrame
-  const framedEditor = Frame ? (
-    <Frame
-      noteId={docId}
-      vaultPath={vault}
-      locked={isLocked}
-      content={content}
-      canJump={viewMode !== "source"}
-      scrollToHeading={scrollToHeading}
-      appendMissingHeadings={
-        !isLocked && !hasUnterminatedFrontmatter && activeLayer === "editor" && viewMode !== "read"
-          ? (titles) => editorRef.current?.appendMissingHeadings(titles) ?? "blocked"
-          : undefined
-      }
-      onOpenNote={onOpenItem}
-    >
-      {editor}
-    </Frame>
-  ) : (
-    editor
+  const framedEditor = (
+    <StableEditorFrame
+      editorFrame={editorFrame}
+      frameProps={{
+        noteId: docId,
+        vaultPath: vault,
+        locked: isLocked,
+        content,
+        canJump: viewMode !== "source",
+        scrollToHeading,
+        appendMissingHeadings:
+          !isLocked &&
+          !hasUnterminatedFrontmatter &&
+          activeLayer === "editor" &&
+          viewMode !== "read"
+            ? (titles) => editorRef.current?.appendMissingHeadings(titles) ?? "blocked"
+            : undefined,
+        onOpenNote: onOpenItem,
+      }}
+      editor={editor}
+    />
   )
 
   return (
@@ -508,10 +592,15 @@ export function DocumentBody({
               return
             if (restoringRef.current) return
             const scroller = event.currentTarget
-            lastScrollTopRef.current = scroller.scrollTop
+            const nextTop = scroller.scrollTop
+            const state = scrollRestoreStateRef.current
+            if (Math.abs(nextTop - (state.appliedOffset ?? 0)) > 1) {
+              state.userScrolled = true
+            }
+            lastScrollTopRef.current = nextTop
             const room = scroller.scrollHeight - scroller.clientHeight
-            scrollRatioRef.current = room > 0 ? scroller.scrollTop / room : 0
-            onScrollPositionChangeRef.current?.(lastScrollTopRef.current)
+            scrollRatioRef.current = room > 0 ? nextTop / room : 0
+            onScrollPositionChangeRef.current?.(nextTop)
           }}
         >
           <div

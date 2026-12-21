@@ -20,6 +20,17 @@ Plugins may import only `@amby/plugin-api` (plus `@amby/plugin-api/testing` in t
 | `ModuleDefinition`, `ModuleManifest`, `ModulePermission`, `ModuleHostContext`, `ExtensionApi`                                                                                                                                                                                                                                                                                                                                                    | Plugin lifecycle and host contribution API (`files`, `panels`, `commands`, `tasks`, `treeDecorations`, `tabKinds`, `editorExtensions`, `workspaceEvents`, `i18n.addResources`). All registrations and i18n bundles are cleaned up automatically on deactivate. |
 | `PanelDef`, `ActionDef`, `PanelRenderProps`, `PanelId`, `ActionContext`, `Tab`, `TabKind`, `TabTarget`, `TabRenderHost`, `TabKindContribution`, `TreeDecorationProvider`, `FilesPanelViewContribution`, `CreateSectionProvider`, `EmptyTabSection`, `EditorExtensionContribution`, `EditorFrameProps`, `NoteTrailProps`, `NoteProviderProps`, `AppendHeadingsResult`, `PageCrumb`, `PageMenuItem`, `PageMenuGroup`, `PageFocusTabs`, `HeaderTab` | Typed host integration contracts for contributed panels, commands, tabs, tree decorations, and editor extensions.                                                                                                                                              |
 
+Editor contributions keep the open editors alive while plugins are enabled, updated or disabled.
+A `NoteProvider` is context only: the editor is not rendered inside it, and DOM it renders next to
+`children` is not shown (it sits in a hidden container). Frames, note trails and `TiptapPluginBridge`
+components render inside the providers and see the contexts they provide. An `EditorFrame` receives
+the editor as `children`; React events from the editor do not bubble through the frame's own
+elements (use native listeners to observe them). A `tiptapExtensions` entry that adds only
+ProseMirror plugins, shortcuts or input and paste rules is applied to open editors in place, with
+the precedence Tiptap gives it (priority first, then the later registration first); one that adds
+a node, mark, global attribute, command or other schema-level hook makes each open editor rebuild
+once, keeping its Markdown, selection and scroll but not its undo history.
+
 ### Storage Facade (Vault, Databases, Workshop Format)
 
 `queryDatabase` accepts optional `propertyIds`. Omit it for all values, use `[]` for row metadata

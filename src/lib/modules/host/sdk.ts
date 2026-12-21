@@ -221,9 +221,20 @@ export interface EditorExtensionContribution {
   TiptapPluginBridge?: React.ComponentType<{ editor: TiptapEditorInstance }>
   /** CodeMirror extensions added to the source editor while active. */
   codeMirrorExtensions?: CodeMirrorExtension[]
-  /** Optional React context provider wrapping a mounted DocumentEditor. */
+  /**
+   * Optional React context provider for a mounted note. Context only: the editor is not rendered
+   * inside it (it stays mounted while plugins come and go), so `children` is not the editor, and
+   * any DOM the provider renders next to `children` is not shown (it lives in a hidden
+   * container). The frame, trail and editor bridges of every plugin do render inside the
+   * providers, so they see the contexts provided here.
+   */
   NoteProvider?: React.ComponentType<NoteProviderProps>
-  /** Optional frame wrapping the note editor body (e.g. dossier header/aside). */
+  /**
+   * Optional frame around the note editor body (e.g. dossier header/aside). The editor is
+   * placed inside the `children` it receives. React events of the editor do not bubble through
+   * the frame's own elements (the editor is rendered elsewhere in the React tree); the DOM
+   * nesting is unchanged, so use native listeners on frame elements to observe editor events.
+   */
   EditorFrame?: React.ComponentType<EditorFrameProps>
   /** Optional breadcrumb trail override for the note header. */
   NoteTrail?: React.ComponentType<NoteTrailProps>

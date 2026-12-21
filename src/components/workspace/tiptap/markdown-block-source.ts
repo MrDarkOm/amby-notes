@@ -102,7 +102,7 @@ const isList = (node: PMNode) => node.type.name.endsWith("List")
 const BLANK_LINES = /^[ \t\n]*$/u
 
 /** The kept text of a block the editor would still write as it did when it read it. */
-function keptSource(block: PMNode): string | null {
+export function keptSource(block: PMNode): string | null {
   const source = block.attrs.markdownBlockSource
   const signature = block.attrs.markdownBlockSignature
   if (typeof source !== "string" || typeof signature !== "string") return null
@@ -342,9 +342,10 @@ function readsBackLocally(
   if (count === 0 || isEmptyParagraph(doc.child(0)) || isEmptyParagraph(doc.child(count - 1))) {
     return false
   }
-  // A footnote can be defined far from where it is used. It only requires a whole-note
-  // read-back if an edit disturbed the kept sequence. A frontmatter-looking prefix is
-  // kept on the conservative path because Live Preview receives its body separately.
+  // A footnote can be defined far from where it is used, but the custom footnote rules
+  // produce independent block nodes. The same local read-back therefore applies to a
+  // footnote reference or definition edit. A frontmatter-looking prefix is kept on the
+  // conservative path because Live Preview receives its body separately.
   const hasFootnotes = text.includes("[^")
   const hasFrontmatter = /^\uFEFF?---\r?\n/u.test(text)
   const blocks: number[] = []
@@ -364,10 +365,7 @@ function readsBackLocally(
     return true
   }
   const dirty = blocks.map((_block, position) => !clean(position))
-  if (hasFootnotes) {
-    if (hasFrontmatter || dirty.some(Boolean)) return false
-    return true
-  }
+  if (hasFootnotes && hasFrontmatter) return false
   const parser = getMarkdownParser()
   let position = 0
   while (position < blocks.length) {

@@ -1,20 +1,33 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { NodeSelection } from "@tiptap/pm/state"
+import { NodeSelection, type Selection, TextSelection } from "@tiptap/pm/state"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { Link2Off } from "lucide-react"
 import i18n from "@/lib/i18n"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
+import type { AnyExtension, JSONContent } from "@tiptap/core"
+import type { Node as PMNode } from "@tiptap/pm/model"
 
 import { HeadingHintsContext } from "../editor/heading-hints-context"
+import { HostSurfaceContexts, useHostSurfaceContexts } from "../editor/host-surface-contexts"
 import { headingHintsKey, headingHintsPlugin } from "./heading-hints"
-import { moduleHost, useEditorExtensions } from "@/lib/modules/host"
+import { moduleHost, useEditorExtensionsVersion } from "@/lib/modules/host"
+import { useNoteProviderOutlet } from "@/lib/modules/host/plugin-contributions"
 import { NotePageControls, type NotePagesSource } from "./note-page-controls"
 import { appendMissingHeadings, revealNotePageAt } from "./note-pages"
 import { buildExtensions } from "./extensions"
+import {
+  applyRuntimePluginExtensions,
+  classifyPluginTiptapExtensions,
+  createPluginBoundaryExtensions,
+  disposeRuntimePluginExtensions,
+  sameExtensionList,
+  type AppliedRuntimeExtension,
+} from "./plugin-extensions"
 import { markdownToDoc } from "./markdown"
+import { keptSource, sameDocument } from "./markdown-block-source"
 import { useEditorSerialization, useEditorSerializationLifecycle } from "./use-editor-serialization"
 import { clamp, type EditorHandle } from "./constants"
 import {
@@ -35,12 +48,11 @@ import { ImageLightbox } from "./ImageLightbox"
 import { collectPictures, type LightboxPicture } from "./image-gallery"
 import { CROP_IMAGE_EVENT, OPEN_IMAGE_VIEWER_EVENT } from "./image-commands"
 import { attachmentKind, localFileKind } from "./attachment-kind"
-import { TextSelection } from "@tiptap/pm/state"
 import type { EditorViewSession } from "../editor/editor-view-session"
 import { selectEndOfNote } from "./line-after-block"
 import { nearestLinePos } from "./nearest-line"
 import { useGapSelection } from "./use-gap-selection"
-import { blockAt, blockStartPosition } from "./view-block"
+import { blockAt, blockStartPosition, type ViewBlock } from "./view-block"
 import { isImageLinePos } from "./image-line"
 import { BlockHandles } from "./BlockHandles"
 import {
@@ -124,6 +136,131 @@ interface InlineUnlinkState {
   replacement: string
   left: number
   top: number
+}
+
+interface SchemaRebuildRestore {
+  anchor: number
+  head: number
+  docSize: number
+  isNodeSelection: boolean
+  nodeType: string | null
+  block: ViewBlock | null
+  markdown: string
+  markdownSelection: MarkdownSelection | null
+  wasFocused: boolean
+  scrollContainer: HTMLElement | null
+  scrollTop: number | null
+}
+
+function sameViewBlock(a: ViewBlock | null, b: ViewBlock | null): boolean {
+  return Boolean(a && b && a.index === b.index && a.head === b.head)
+}
+
+function sameExternalBlock(current: PMNode, next: PMNode): boolean {
+  if (current.eq(next)) return true
+  if (!sameDocument(current, next)) return false
+  // A locally edited block no longer matches its kept source signature; skip replacing it with
+  // a round-tripped copy from another pane so the local undo step is not mapped away. For
+  // untouched blocks (including textblocks with spelling-only changes like `*em*` -> `_em_`),
+  // replace the block so exact Markdown bytes stay in sync.
+  return keptSource(current) === null
+}
+
+function applyExternalDoc(editor: Editor, nextDoc: PMNode): void {
+  const { doc } = editor.state
+  // When the top-level block count matches, replace only individual changed blocks so a
+  // locally edited block sitting between two external edits keeps its undo history intact.
+  if (doc.childCount === nextDoc.childCount) {
+    const replacements: Array<{ from: number; to: number; node: PMNode }> = []
+    let offset = 0
+    for (let i = 0; i < doc.childCount; i += 1) {
+      const current = doc.child(i)
+      const next = nextDoc.child(i)
+      if (!sameExternalBlock(current, next)) {
+        replacements.push({ from: offset, to: offset + current.nodeSize, node: next })
+      }
+      offset += current.nodeSize
+    }
+    if (replacements.length === 0) return
+    const tr = editor.state.tr
+    for (let i = replacements.length - 1; i >= 0; i -= 1) {
+      const { from, to, node } = replacements[i]!
+      tr.replaceWith(from, to, node)
+    }
+    editor.view.dispatch(tr.setMeta("addToHistory", false).setMeta("preventUpdate", true))
+    return
+  }
+
+  let prefix = 0
+  const maxPrefix = Math.min(doc.childCount, nextDoc.childCount)
+  while (prefix < maxPrefix && sameExternalBlock(doc.child(prefix), nextDoc.child(prefix))) {
+    prefix += 1
+  }
+  if (prefix === doc.childCount && prefix === nextDoc.childCount) return
+
+  let suffix = 0
+  const maxSuffix = Math.min(doc.childCount - prefix, nextDoc.childCount - prefix)
+  while (
+    suffix < maxSuffix &&
+    sameExternalBlock(
+      doc.child(doc.childCount - 1 - suffix),
+      nextDoc.child(nextDoc.childCount - 1 - suffix),
+    )
+  ) {
+    suffix += 1
+  }
+
+  let fromA = 0
+  for (let i = 0; i < prefix; i += 1) fromA += doc.child(i).nodeSize
+  let toA = doc.content.size
+  for (let i = 0; i < suffix; i += 1) toA -= doc.child(doc.childCount - 1 - i).nodeSize
+
+  const changed: PMNode[] = []
+  for (let i = prefix; i < nextDoc.childCount - suffix; i += 1) {
+    changed.push(nextDoc.child(i))
+  }
+  editor.view.dispatch(
+    editor.state.tr
+      .replaceWith(fromA, toA, changed)
+      .setMeta("addToHistory", false)
+      .setMeta("preventUpdate", true),
+  )
+}
+
+function findEditorScrollContainer(element: HTMLElement | null): HTMLElement | null {
+  return element?.closest<HTMLElement>(".amby-editor-scroll") ?? null
+}
+
+function PluginBridgeSlot({
+  bridgeId,
+  Component,
+  editor,
+}: {
+  bridgeId: string
+  Component: React.ComponentType<{ editor: Editor }>
+  editor: Editor
+}) {
+  const targetRef = React.useRef<HTMLDivElement>(null)
+  const slotId = React.useId()
+  const { surfacePortal, notePagesSlot } = useHostSurfaceContexts()
+  const renderBridge = React.useCallback(
+    () => (
+      <HostSurfaceContexts values={{ surfacePortal, notePagesSlot }}>
+        <Component editor={editor} />
+      </HostSurfaceContexts>
+    ),
+    [Component, editor, notePagesSlot, surfacePortal],
+  )
+  const renderedInOutlet = useNoteProviderOutlet(
+    `tiptap-bridge:${bridgeId}:${slotId}`,
+    targetRef,
+    renderBridge,
+    "frame",
+  )
+  if (renderedInOutlet) {
+    return <div ref={targetRef} className="contents" />
+  }
+  return <Component editor={editor} />
 }
 
 const MENU_HEIGHT = 44
@@ -224,25 +361,53 @@ export function TiptapEditor({
     callbacksRef.current = { onTagClick, onWikiLinkClick, resolveWikiLinkTarget }
   }, [onTagClick, onWikiLinkClick, resolveWikiLinkTarget])
 
-  const editorExtensionContributions = useEditorExtensions()
-  const extensions = React.useMemo(
-    () => [
-      ...buildExtensions({
-        placeholder,
-        callbacks: callbacksRef,
-      }),
-      ...moduleHost.editorExtensions.getTiptapExtensions(),
-    ],
-    // placeholder is effectively static per mount; callbacks flow through the ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+  const editorExtensionsVersion = useEditorExtensionsVersion()
+  const classifiedPluginExtensions = React.useMemo(
+    () =>
+      classifyPluginTiptapExtensions(
+        moduleHost?.editorExtensions ? moduleHost.editorExtensions.getTiptapExtensions() : [],
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- editorExtensionsVersion tracks registry updates
+    [editorExtensionsVersion],
   )
+  const tiptapPluginBridges = React.useMemo(
+    () =>
+      moduleHost?.editorExtensions ? moduleHost.editorExtensions.getTiptapPluginBridges() : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- editorExtensionsVersion tracks registry updates
+    [editorExtensionsVersion],
+  )
+
   // Parsing Markdown is proportional to the whole note size. The component is
   // kept mounted per document, so only parse its initial value once; external
-  // content replacements are handled by the guarded effect below. Passing
-  // markdownToDoc(value) inline to useEditor made every parent render parse a
-  // large note again, including a simple tab activation.
-  const [initialContent] = React.useState(() => markdownToDoc(value))
+  // content replacements are handled by the guarded effect below, and a schema
+  // rebuild only runs when a plugin adds, updates or removes a schema extension.
+  const [schemaState, setSchemaState] = React.useState<{
+    revision: number
+    extensions: AnyExtension[]
+    content: JSONContent
+  }>(() => ({
+    revision: 0,
+    extensions: classifiedPluginExtensions.schemaExtensions,
+    content: markdownToDoc(value),
+  }))
+
+  const extensions = React.useMemo(
+    () => {
+      const own = [
+        ...buildExtensions({
+          placeholder,
+          callbacks: callbacksRef,
+        }),
+        ...schemaState.extensions,
+      ]
+      // Markers that let runtime plugin extensions, registered later, take the place in the
+      // plugin order that Tiptap would give them at creation.
+      return [...own, ...createPluginBoundaryExtensions(own)]
+    },
+    // placeholder is effectively static per mount; callbacks flow through the ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [schemaState.revision],
+  )
   const profile = useEditorSurfaceProfile()
   const touch = profile === "touch"
   // useEditor compares option references on every React render. An inline
@@ -351,64 +516,268 @@ export function TiptapEditor({
   )
 
   const headingHints = React.useContext(HeadingHintsContext)
-  const editor = useEditor({
-    // The base rules are in themes/base/prosemirror-base.css: the same on every system.
-    injectCSS: false,
-    editable,
-    extensions,
-    content: initialContent,
-    onCreate: ({ editor }) => {
-      // Make the asset context available before image NodeViews paint. The
-      // effect below still handles vault/note changes for a mounted editor.
-      setAssetContext(editor, { vaultPath: vaultPath ?? "", notePath: notePath ?? "", noteId })
+  const editor = useEditor(
+    {
+      // The base rules are in themes/base/prosemirror-base.css: the same on every system.
+      injectCSS: false,
+      editable,
+      extensions,
+      content: schemaState.content,
+      onCreate: ({ editor }) => {
+        // Make the asset context available before image NodeViews paint. The
+        // effect below still handles vault/note changes for a mounted editor.
+        setAssetContext(editor, { vaultPath: vaultPath ?? "", notePath: notePath ?? "", noteId })
+      },
+      editorProps,
+      onTransaction: ({ transaction }) => serialization.handleTransaction(transaction),
+      onUpdate: ({ editor, transaction }) => serialization.handleUpdate(editor, transaction),
+      onSelectionUpdate: ({ editor }) => {
+        if (!editor.isEditable) return
+        if (suppressSelectionMenuRef.current) {
+          closeMenu()
+          return
+        }
+        const { empty } = editor.state.selection
+        const selection = editor.state.selection
+        // A selected database block has no text to format.
+        if (
+          empty ||
+          (selection instanceof NodeSelection && selection.node.type.name === "ambyBlock")
+        ) {
+          closeMenu()
+          return
+        }
+        // While dragging the pointer to select text, wait until pointerup before showing the toolbar.
+        if (pointerSelectingRef.current) {
+          return
+        }
+        if (selectionSettleTimerRef.current) {
+          clearTimeout(selectionSettleTimerRef.current)
+        }
+        selectionSettleTimerRef.current = setTimeout(() => {
+          selectionSettleTimerRef.current = null
+          openSelectionMenu(editor)
+        }, 160)
+      },
+      onBlur: ({ editor }) => {
+        serialization.flush(editor)
+        setInlineUnlink(null)
+        if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current)
+        blurTimerRef.current = window.setTimeout(() => {
+          blurTimerRef.current = null
+          // Don't close if focus moved into the floating bubble toolbar (e.g. an
+          // input field for tag / link / wikilink panels).
+          const floatingMenu = document.querySelector(".amby-floating-menu")
+          if (floatingMenu?.contains(document.activeElement)) return
+          // The focus came back (a field of the toolbar handed it over): the menu stays.
+          if (!editor.isDestroyed && editor.view.hasFocus()) return
+          closeMenu()
+        }, 180)
+      },
     },
-    editorProps,
-    onTransaction: ({ transaction }) => serialization.handleTransaction(transaction),
-    onUpdate: ({ editor, transaction }) => serialization.handleUpdate(editor, transaction),
-    onSelectionUpdate: ({ editor }) => {
-      if (!editor.isEditable) return
-      if (suppressSelectionMenuRef.current) {
-        closeMenu()
+    [schemaState.revision],
+  )
+
+  const composingRef = React.useRef(false)
+  const pendingSchemaExtensionsRef = React.useRef<AnyExtension[] | null>(null)
+  const pendingRuntimeExtensionsRef = React.useRef<AnyExtension[] | null>(null)
+  const pendingSchemaRestoreRef = React.useRef<SchemaRebuildRestore | null>(null)
+  const appliedRuntimeRef = React.useRef<AppliedRuntimeExtension[]>([])
+  const compositionFlushTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const triggerSchemaRebuild = React.useCallback(
+    (nextSchemaExtensions: AnyExtension[]) => {
+      if (!editor || editor.isDestroyed) {
+        pendingSchemaExtensionsRef.current = null
+        setSchemaState((prev) => ({
+          revision: prev.revision + 1,
+          extensions: nextSchemaExtensions,
+          content: markdownToDoc(serialization.currentValue()),
+        }))
         return
       }
-      const { empty } = editor.state.selection
-      const selection = editor.state.selection
-      // A selected database block has no text to format.
-      if (
-        empty ||
-        (selection instanceof NodeSelection && selection.node.type.name === "ambyBlock")
-      ) {
-        closeMenu()
+      if (editor.view.composing || composingRef.current) {
+        pendingSchemaExtensionsRef.current = nextSchemaExtensions
         return
       }
-      // While dragging the pointer to select text, wait until pointerup before showing the toolbar.
-      if (pointerSelectingRef.current) {
-        return
-      }
-      if (selectionSettleTimerRef.current) {
-        clearTimeout(selectionSettleTimerRef.current)
-      }
-      selectionSettleTimerRef.current = setTimeout(() => {
-        selectionSettleTimerRef.current = null
-        openSelectionMenu(editor)
-      }, 160)
-    },
-    onBlur: ({ editor }) => {
+      pendingSchemaExtensionsRef.current = null
+      // Flush pending debounced edits before rebuilding so unedited blocks stay byte-exact
+      // and no dirty text is lost across the new ProseMirror schema.
       serialization.flush(editor)
-      setInlineUnlink(null)
-      if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current)
-      blurTimerRef.current = window.setTimeout(() => {
-        blurTimerRef.current = null
-        // Don't close if focus moved into the floating bubble toolbar (e.g. an
-        // input field for tag / link / wikilink panels).
-        const floatingMenu = document.querySelector(".amby-floating-menu")
-        if (floatingMenu?.contains(document.activeElement)) return
-        // The focus came back (a field of the toolbar handed it over): the menu stays.
-        if (!editor.isDestroyed && editor.view.hasFocus()) return
-        closeMenu()
-      }, 180)
+      const latestMarkdown = serialization.currentValue()
+      const scrollContainer = findEditorScrollContainer(editor.view.dom)
+      const selection = editor.state.selection
+      const isNodeSelection = selection instanceof NodeSelection
+      pendingSchemaRestoreRef.current = {
+        anchor: selection.anchor,
+        head: selection.head,
+        docSize: editor.state.doc.content.size,
+        isNodeSelection,
+        nodeType: isNodeSelection ? selection.node.type.name : null,
+        block: blockAt(editor.state.doc, selection.head),
+        markdown: latestMarkdown,
+        markdownSelection: docSelectionToMarkdownSelection(
+          editor.state.doc,
+          latestMarkdown,
+          selection,
+        ),
+        wasFocused: editor.view.hasFocus(),
+        scrollContainer,
+        scrollTop: scrollContainer ? scrollContainer.scrollTop : null,
+      }
+      setSchemaState((prev) => ({
+        revision: prev.revision + 1,
+        extensions: nextSchemaExtensions,
+        content: markdownToDoc(latestMarkdown),
+      }))
     },
-  })
+    [editor, serialization],
+  )
+
+  React.useEffect(() => {
+    if (sameExtensionList(classifiedPluginExtensions.schemaExtensions, schemaState.extensions)) {
+      pendingSchemaExtensionsRef.current = null
+      return
+    }
+    triggerSchemaRebuild(classifiedPluginExtensions.schemaExtensions)
+  }, [classifiedPluginExtensions.schemaExtensions, schemaState.extensions, triggerSchemaRebuild])
+
+  // Dynamically register/unregister runtime-only plugin extensions (ProseMirror plugins,
+  // keymaps, input/paste rules) without rebuilding the editor or losing undo history.
+  React.useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    if (editor.view.composing || composingRef.current) {
+      pendingRuntimeExtensionsRef.current = classifiedPluginExtensions.runtimeExtensions
+      return
+    }
+    pendingRuntimeExtensionsRef.current = null
+    appliedRuntimeRef.current = applyRuntimePluginExtensions(
+      editor,
+      appliedRuntimeRef.current,
+      classifiedPluginExtensions.runtimeExtensions,
+    )
+  }, [classifiedPluginExtensions.runtimeExtensions, editor])
+
+  React.useEffect(() => {
+    if (!editor) return
+    return () => {
+      disposeRuntimePluginExtensions(editor, appliedRuntimeRef.current)
+      appliedRuntimeRef.current = []
+    }
+  }, [editor])
+
+  // Track IME composition and apply any deferred schema rebuild or runtime plugin update
+  // once composition completes.
+  React.useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    const dom = editor.view.dom
+    const onCompositionStart = () => {
+      composingRef.current = true
+      if (compositionFlushTimerRef.current !== null) {
+        clearTimeout(compositionFlushTimerRef.current)
+        compositionFlushTimerRef.current = null
+      }
+    }
+    const onCompositionEnd = () => {
+      composingRef.current = false
+      if (compositionFlushTimerRef.current !== null) {
+        clearTimeout(compositionFlushTimerRef.current)
+      }
+      compositionFlushTimerRef.current = setTimeout(() => {
+        compositionFlushTimerRef.current = null
+        if (editor.isDestroyed || editor.view.composing || composingRef.current) return
+        if (pendingSchemaExtensionsRef.current !== null) {
+          const nextSchema = pendingSchemaExtensionsRef.current
+          pendingSchemaExtensionsRef.current = null
+          triggerSchemaRebuild(nextSchema)
+          return
+        }
+        if (pendingRuntimeExtensionsRef.current !== null) {
+          const nextRuntime = pendingRuntimeExtensionsRef.current
+          pendingRuntimeExtensionsRef.current = null
+          appliedRuntimeRef.current = applyRuntimePluginExtensions(
+            editor,
+            appliedRuntimeRef.current,
+            nextRuntime,
+          )
+        }
+      }, 0)
+    }
+    dom.addEventListener("compositionstart", onCompositionStart)
+    dom.addEventListener("compositionend", onCompositionEnd)
+    return () => {
+      dom.removeEventListener("compositionstart", onCompositionStart)
+      dom.removeEventListener("compositionend", onCompositionEnd)
+      if (compositionFlushTimerRef.current !== null) {
+        clearTimeout(compositionFlushTimerRef.current)
+        compositionFlushTimerRef.current = null
+      }
+    }
+  }, [editor, triggerSchemaRebuild])
+
+  // Restore selection, focus and scroll position right after a schema rebuild creates
+  // the new editor instance.
+  React.useLayoutEffect(() => {
+    const saved = pendingSchemaRestoreRef.current
+    if (!saved || !editor || editor.isDestroyed) return
+    pendingSchemaRestoreRef.current = null
+    const { doc } = editor.state
+    let restored: Selection | null = null
+    if (saved.isNodeSelection && saved.anchor < doc.content.size) {
+      const node = doc.nodeAt(saved.anchor)
+      if (node && node.type.name === saved.nodeType && NodeSelection.isSelectable(node)) {
+        restored = NodeSelection.create(doc, saved.anchor)
+      }
+    }
+    if (
+      !restored &&
+      saved.anchor <= doc.content.size &&
+      saved.head <= doc.content.size &&
+      (doc.content.size === saved.docSize || sameViewBlock(saved.block, blockAt(doc, saved.head)))
+    ) {
+      restored = TextSelection.between(doc.resolve(saved.anchor), doc.resolve(saved.head))
+    }
+    if (!restored && saved.block) {
+      const start = blockStartPosition(doc, saved.block)
+      if (start !== null) {
+        restored = TextSelection.near(doc.resolve(clamp(start, 0, doc.content.size)))
+      }
+    }
+    if (!restored) {
+      const mapped = markdownSelectionToDocSelection(doc, saved.markdown, saved.markdownSelection)
+      if (mapped) {
+        restored = TextSelection.between(
+          doc.resolve(clamp(mapped.from, 0, doc.content.size)),
+          doc.resolve(clamp(mapped.to, 0, doc.content.size)),
+        )
+      }
+    }
+    if (restored) {
+      revealNotePageAt(editor, restored.from)
+      editor.view.dispatch(editor.state.tr.setSelection(restored).setMeta("addToHistory", false))
+    }
+    const scroller = saved.scrollContainer ?? findEditorScrollContainer(editor.view.dom)
+    if (saved.wasFocused) {
+      editor.view.focus()
+    }
+    if (scroller && saved.scrollTop !== null) {
+      const top = saved.scrollTop
+      scroller.scrollTop = top
+      const frame = requestAnimationFrame(() => {
+        scroller.scrollTop = top
+      })
+      return () => cancelAnimationFrame(frame)
+    }
+  }, [editor])
+
+  // Keep editorProps in sync when touch surface profile changes (useEditor with non-empty deps
+  // skips automatic setOptions on render).
+  React.useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    if (editor.options.editorProps !== editorProps) {
+      editor.setOptions({ editorProps })
+    }
+  }, [editor, editorProps])
 
   React.useEffect(() => {
     if (!editor || editor.isDestroyed || !headingHints) return
@@ -590,12 +959,14 @@ export function TiptapEditor({
   }, [editor, openFind])
 
   // Sync external `value` changes when a mounted tab changes its document
-  // (history navigation) or a parent-driven content reset arrives.
+  // (history navigation, cross-pane edits) or a parent-driven content reset arrives.
+  // Replace only the changed top-level blocks outside undo history so another pane's
+  // edit never clobbers this pane's undo stack or cursor in untouched blocks.
   React.useEffect(() => {
     if (!editor || editor.isDestroyed) return
     if (!serialization.acceptExternalValue(value)) return
     setInlineUnlink(null)
-    editor.commands.setContent(markdownToDoc(value), { emitUpdate: false })
+    applyExternalDoc(editor, editor.schema.nodeFromJSON(markdownToDoc(value)))
   }, [value, editor, serialization])
 
   // A Source <-> Live transition remounts the editor. Restore the source
@@ -1109,11 +1480,9 @@ export function TiptapEditor({
       {editor && editable && !isReadOnly && !touch && <TableControls editor={editor} />}
       {editor &&
         !editor.isDestroyed &&
-        editorExtensionContributions.map((contribution) =>
-          contribution.TiptapPluginBridge ? (
-            <contribution.TiptapPluginBridge key={contribution.id} editor={editor} />
-          ) : null,
-        )}
+        tiptapPluginBridges.map(({ id, Component }) => (
+          <PluginBridgeSlot key={id} bridgeId={id} Component={Component} editor={editor} />
+        ))}
       {editor && editable && slashState?.open && slashState.range && slashAnchor && (
         <BlockInsertPanel
           editor={editor}

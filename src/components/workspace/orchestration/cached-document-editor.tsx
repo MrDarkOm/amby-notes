@@ -1,9 +1,12 @@
 import * as React from "react"
 import { useEditorExtensions } from "@/lib/modules/host"
+import { getManagedEditorFrameRegistry } from "@/lib/modules/host/plugin-contributions"
 import { useDocStore } from "../use-doc-store"
 import type { DocumentEditorProps } from "../document-editor"
 import type { HeaderTab } from "../header-tabs"
 import type { EditorViewSession } from "../editor/editor-view-session"
+// Eager on purpose: see the module's comment (the editor chunk below is lazy).
+import "../editor/register-host-editor-contexts"
 import {
   type DocumentEditorRetention,
   prepareMarkdownEditorEviction,
@@ -125,7 +128,11 @@ const CachedDocumentEditor = React.memo(
       />
     )
 
-    const noteIdForProviders = editorProps.editorFrame ? (editorProps.document?.id ?? null) : null
+    const managedRegistryGetter = getManagedEditorFrameRegistry(editorProps.editorFrame)
+    const hasEditorFrame = managedRegistryGetter
+      ? Boolean(managedRegistryGetter()?.getEditorFrames().length)
+      : Boolean(editorProps.editorFrame)
+    const noteIdForProviders = hasEditorFrame ? (editorProps.document?.id ?? null) : null
     const wrappedEditor = noteProviders.reduceRight<React.ReactNode>(
       (acc, { id, Component }) => (
         <Component key={id} noteId={noteIdForProviders}>
