@@ -61,6 +61,11 @@ export function useMarkdownAutosave({
   )
   const vaultRef = React.useRef(vault)
   vaultRef.current = vault
+  // The autosave coordinator is intentionally created once per renderer generation, while the
+  // backend vault scope is populated after the first render. Keep the cleanup scope live so a
+  // successful save removes the recovery entry written for the active vault.
+  const recoveryScopeRef = React.useRef(recoveryScope)
+  recoveryScopeRef.current = recoveryScope
   const generationRef = React.useRef(autosaveGeneration)
   const autosaveRef = React.useRef<AutosaveCoordinator<MarkdownAutosavePayload> | null>(null)
   if (generationRef.current !== autosaveGeneration) {
@@ -220,8 +225,8 @@ export function useMarkdownAutosave({
           autosaveRef.current?.inspect(snapshot.key)?.dirty
         )
           return
-        void discardRecoveryDraft(snapshot.value.fileId, recoveryScope)
-        void discardRecoveryDraft(current.path, recoveryScope)
+        void discardRecoveryDraft(snapshot.value.fileId, recoveryScopeRef.current)
+        void discardRecoveryDraft(current.path, recoveryScopeRef.current)
         useDocStore.getState().markSaved(snapshot.value.fileId)
       },
       onSaveFailure: (snapshot, error) => {
