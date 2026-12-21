@@ -11,6 +11,31 @@ import { errorType, logger } from "@/lib/logger"
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|avif)$/i
 const mediaDropSessions = new WeakMap<EditorView, AbortController>()
 
+/** HTML already carries its own links, image attributes and text formatting.
+ * Only turn a standalone plain-text image address into a Markdown image. */
+export function imageAddressFromClipboard(text: string, html: string): string | null {
+  const plain = text.trim()
+  if (html || !/^https?:\/\/[^\s]+$/iu.test(plain)) return null
+  try {
+    const url = new URL(plain)
+    return !url.username && !url.password && IMAGE_EXT_RE.test(url.pathname) ? plain : null
+  } catch {
+    return null
+  }
+}
+
+/** Some WebViews expose clipboard bytes only through files. Read synchronously
+ * before the paste event expires and never import both views of the same file. */
+export function clipboardImageFiles(data: Pick<DataTransfer, "files" | "items">): File[] {
+  const files = Array.from(data.files).filter((file) => file.type.startsWith("image/"))
+  if (files.length) return files
+  return Array.from(data.items).flatMap((item) => {
+    if (item.kind !== "file" || !item.type.startsWith("image/")) return []
+    const file = item.getAsFile()
+    return file ? [file] : []
+  })
+}
+
 function extFromMime(mime: string): string {
   if (mime === "image/jpeg") return "jpg"
   if (mime === "image/svg+xml") return "svg"
@@ -242,6 +267,9 @@ function sessionSignal(view: EditorView): AbortSignal {
 
 export const MediaDrop = Extension.create({
   name: "ambyMediaDrop",
+  // Import actual clipboard bytes ahead of the generic image-only HTML
+  // handler. ImageLine still moves the insertion point first.
+  priority: 150,
 
   addProseMirrorPlugins() {
     return [
@@ -274,40 +302,45 @@ export const MediaDrop = Extension.create({
             })
             return true
           },
-          handlePaste(view, event) {
+          handlePaste(view, event, slice) {
             const ce = event as ClipboardEvent
             const cd = ce.clipboardData
             if (!cd) return false
-            const imageItems = Array.from(cd.items).filter(
-              (it) => it.kind === "file" && it.type.startsWith("image/"),
-            )
-            if (imageItems.length > 0) {
+            const files = clipboardImageFiles(cd)
+            if (files.length > 0) {
+              // Preserve mixed rich content instead of replacing all of it
+              // with the clipboard's bitmap representation.
+              if (
+                cd.getData("text/html") &&
+                slice.content.textBetween(0, slice.content.size).trim()
+              ) {
+                return false
+              }
               const ctx = getImportContextForView(view)
               if (!ctx || !isTauri()) return false
               event.preventDefault()
               const signal = sessionSignal(view)
               void (async () => {
-                const files = imageItems.flatMap((item) => {
-                  const file = item.getAsFile()
-                  return file ? [file] : []
-                })
                 const imported = await importFiles(ctx, files, signal)
                 insertImportedAssets(view, view.state.selection.from, imported, signal)
-              })()
+              })().catch((error) =>
+                logger.warn("media_drop.import_failed", { errorType: errorType(error) }),
+              )
               return true
             }
-            const text = cd.getData("text/plain").trim()
-            if (text && /^https?:\/\//i.test(text) && !text.includes("\n")) {
-              if (IMAGE_EXT_RE.test(text)) {
-                event.preventDefault()
-                const image = createImageNode(view, text)
-                if (image) {
-                  const tr = view.state.tr
-                  insertImageBlock(tr, view.state.selection.from, image)
-                  view.dispatch(tr)
-                }
-                return true
+            const imageAddress = imageAddressFromClipboard(
+              cd.getData("text/plain"),
+              cd.getData("text/html"),
+            )
+            if (imageAddress) {
+              event.preventDefault()
+              const image = createImageNode(view, imageAddress)
+              if (image) {
+                const tr = view.state.tr
+                insertImageBlock(tr, view.state.selection.from, image)
+                view.dispatch(tr)
               }
+              return true
             }
             return false
           },

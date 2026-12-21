@@ -1,9 +1,23 @@
 /* ── Image NodeView ──────────────────────────────────────────────────────── */
 
-/* Beside a picture alone on its line nothing is typed or clicked: no cursor, no text pointer. */
+/* A picture-only line keeps its own insertion point at the right edge. */
 .ProseMirror .amby-image-line {
   caret-color: transparent;
-  cursor: default;
+  cursor: text;
+}
+
+.ProseMirror-focused
+  .amby-image-line--caret-after
+  :is(.amby-image-container, .amby-attachment)::before {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  display: block;
+  width: 1px;
+  height: 1.25em;
+  background: var(--color-editor-caret);
+  content: "";
+  pointer-events: none;
 }
 
 .amby-tiptap .ProseMirror p.amby-image-line {
@@ -437,6 +451,7 @@
 }
 
 .amby-attachment {
+  position: relative;
   display: block;
   max-width: 100%;
 }
@@ -591,7 +606,9 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 20px;
+  /* Keep the forgiving hit area inside the picture. A hit outside the final
+     picture must reach the image-line caret handler instead of starting a resize. */
+  width: 16px;
   height: 48px;
   cursor: ew-resize;
 }

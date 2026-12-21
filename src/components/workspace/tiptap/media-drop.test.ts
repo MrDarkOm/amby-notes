@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import type { Editor } from "@tiptap/core"
 import { EditorState } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
@@ -10,6 +12,8 @@ import { sameDocument } from "./markdown-block-source"
 import {
   getImportContextForView,
   getTauriDropPosForView,
+  imageAddressFromClipboard,
+  clipboardImageFiles,
   importImageFromClipboard,
   importDroppedPaths,
   insertImportedAssets,
@@ -17,6 +21,38 @@ import {
 } from "./media-drop"
 
 describe("media insertion context", () => {
+  it("preserves HTTP image addresses and accepts HTTPS image URLs with query strings", () => {
+    expect(imageAddressFromClipboard("https://example.com/photo.png?raw=1", "")).toBe(
+      "https://example.com/photo.png?raw=1",
+    )
+    expect(imageAddressFromClipboard("https://example.com/photo.txt", "")).toBeNull()
+    expect(imageAddressFromClipboard("http://example.com/photo.png", "")).toBe(
+      "http://example.com/photo.png",
+    )
+    expect(imageAddressFromClipboard("file:///private/photo.png", "")).toBeNull()
+  })
+
+  it("leaves rich links, multiple lines and non-image paths alone", () => {
+    const label = "https://cdn.example.test/image.png"
+    expect(imageAddressFromClipboard(label, '<a href="https://example.test/">label</a>')).toBeNull()
+    expect(imageAddressFromClipboard(label + "\nMore text", "")).toBeNull()
+    expect(imageAddressFromClipboard("https://example.test/?q=image.jpg", "")).toBeNull()
+    expect(imageAddressFromClipboard("https://user:pass@example.test/image.jpg", "")).toBeNull()
+  })
+
+  it("reads a WebView clipboard file even when items is empty and avoids duplicates", () => {
+    const file = new File(["image"], "photo.png", { type: "image/png" })
+    const data = new DataTransfer()
+    data.items.add(file)
+    expect(clipboardImageFiles({ files: data.files, items: new DataTransfer().items })).toEqual([
+      file,
+    ])
+    expect(clipboardImageFiles({ files: new DataTransfer().files, items: data.items })).toEqual([
+      file,
+    ])
+    expect(clipboardImageFiles(data)).toEqual([file])
+  })
+
   it("reads the Tiptap editor from the ProseMirror DOM element", () => {
     const editor = {} as Editor
     setAssetContext(editor, { vaultPath: "/vault", notePath: "/vault/note.md" })
