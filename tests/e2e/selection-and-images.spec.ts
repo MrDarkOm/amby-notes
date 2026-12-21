@@ -523,3 +523,57 @@ test("holding a lifted picture near the note edge scrolls and Escape cleans up",
   await expect(page.locator("body")).not.toHaveClass(/amby-image-dragging/)
   await expect(editor.locator(".amby-image-container img")).toHaveCount(1)
 })
+
+test("clicking after a final picture shows the caret and typing creates a line below", async ({
+  page,
+}) => {
+  const original = `![](${PNG})`
+  await seedVault(page, { Picture: original })
+  await openInLive(page, "Picture")
+  const editor = liveEditor(page)
+  const line = editor.locator("p.amby-image-line")
+  const image = line.locator(PICTURE)
+  await expect(image).toBeVisible()
+  const box = (await image.boundingBox())!
+  await page.mouse.click(box.x + box.width + 10, box.y + box.height / 2)
+  await expect(line.locator(".amby-image-line--caret-after")).toHaveCount(1)
+  await expect
+    .poll(() =>
+      line
+        .locator(".amby-image-container")
+        .evaluate((el) => getComputedStyle(el, "::before").backgroundColor),
+    )
+    .not.toBe("rgba(0, 0, 0, 0)")
+  await page.keyboard.type("After")
+  await expect.poll(() => storedMarkdown(page, "Picture")).toBe(original + "\n\nAfter")
+  await page.keyboard.press("Meta+z")
+  await expect.poll(() => storedMarkdown(page, "Picture")).toBe(original)
+})
+
+test("the picture resize handle stays usable while the outside edge places the caret", async ({
+  page,
+}) => {
+  const original = `![](${PNG})`
+  await seedVault(page, { Picture: original })
+  await openInLive(page, "Picture")
+  const editor = liveEditor(page)
+  const line = editor.locator("p.amby-image-line")
+  const image = line.locator(PICTURE)
+  const before = (await image.boundingBox())!
+  await page.mouse.click(before.x + before.width + 1, before.y + before.height / 2)
+  await expect(line.locator(".amby-image-line--caret-after")).toHaveCount(1)
+  const handle = (await line.locator(".amby-image-resizer--right").boundingBox())!
+
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(handle.x + handle.width / 2 + 24, handle.y + handle.height / 2, {
+    steps: 3,
+  })
+  await page.mouse.up()
+
+  await expect
+    .poll(async () => (await image.boundingBox())!.width)
+    .toBeGreaterThan(before.width + 10)
+  await waitForAutosaveWindow(page)
+  await expect.poll(() => storedMarkdown(page, "Picture")).toContain("![224](")
+})

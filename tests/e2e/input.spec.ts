@@ -1,8 +1,10 @@
 import { expect, type Page } from "@playwright/test"
+import { localeResources } from "../../src/locales/resources"
 import {
   expectResponsive,
   liveEditor,
   openInLive,
+  openNote,
   seedVault,
   storedMarkdown,
   waitForAutosaveWindow,
@@ -191,6 +193,17 @@ test("pasted plain text and pasted HTML keep working", async ({ page }) => {
   expect(await storedMarkdown(page, "Empty")).toBe("Just a sentence.\n\nRich **bold** text")
 })
 
+test("a rich link whose label looks like an image URL survives a reload", async ({ page }) => {
+  await openEmpty(page)
+  const label = "https://example.invalid/photo.png"
+  const href = "https://example.invalid/article"
+  await pasteHtml(page, `<p><a href="${href}">${label}</a></p>`, label)
+  await expect.poll(() => storedMarkdown(page, "Empty")).toBe(`[${label}](${href})`)
+  await page.reload()
+  await openInLive(page, "Empty")
+  await expect(liveEditor(page).locator(`a[href="${href}"]`)).toHaveText(label)
+})
+
 test("a paste that carries Markdown and its rendered copy keeps wikilinks and callouts", async ({
   page,
 }) => {
@@ -209,3 +222,50 @@ test("a paste that carries Markdown and its rendered copy keeps wikilinks and ca
     .poll(() => storedMarkdown(page, "Empty"))
     .toBe("### Plans\n\n[[Finance]]\n[[Schedule]]\n\n> [!ASK]\n> Why?")
 })
+
+for (const restore of [true, false]) {
+  test(`reopening a changed note offers the draft before ${restore ? "restoring" : "discarding"} it`, async ({
+    page,
+  }) => {
+    await expect(page.getByRole("tree")).toBeVisible()
+    const id = "web-vault/Input.md"
+    const key = "amby:recovery-draft:" + encodeURIComponent(["web-vault", "0", id].join("\u0000"))
+    const draft = "Local unsaved text"
+    await page.evaluate(
+      ({ id, key, draft }) => {
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            content: draft,
+            savedAt: Date.now(),
+            id,
+            documentKind: "markdown",
+            pathHint: id,
+          }),
+        )
+      },
+      { id, key, draft },
+    )
+    await page.reload()
+    await openNote(page, "Input")
+    const offer = page.getByTestId("note-notice-draft")
+    await expect(offer).toBeVisible()
+    expect(await storedMarkdown(page, "Input")).toBe(START)
+    const journal = () => page.evaluate((k) => localStorage.getItem(k), key)
+    expect(await journal()).toContain(draft)
+    const messages = localeResources.ru.translation.noteNotices
+    await offer
+      .getByRole("button", {
+        name: restore ? messages.draftRestore : messages.draftDiscard,
+        exact: true,
+      })
+      .click()
+    await expect(offer).toBeHidden()
+    await expect.poll(() => storedMarkdown(page, "Input")).toBe(restore ? draft : START)
+    await expect.poll(journal).toBeNull()
+    await page.reload()
+    await openNote(page, "Input")
+    await expect(liveEditor(page)).toContainText(restore ? draft : "First line")
+    await expect(offer).toHaveCount(0)
+  })
+}

@@ -1,4 +1,5 @@
 import { Extension } from "@tiptap/core"
+import { isEnterKey } from "@/lib/keyboard"
 import { blockAnchorSuffix } from "./block-anchors"
 import {
   Plugin,
@@ -14,9 +15,9 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
  * A line that holds only images (or attachments drawn from an image node). The
  * images are inline nodes, so the cursor can stand beside them; text typed or pasted
  * there goes to a new line instead: above when the cursor is before the first image,
- * below otherwise. The cursor is not drawn on such a line, the pointer is an arrow,
- * and a click beside the images does nothing (a click on an image selects it). Images that share a line with
- * text are left alone.
+ * below otherwise. A click beside the images places the cursor at the nearest useful
+ * edge, while a click on an image selects it. Images that share a line with text are
+ * left alone.
  */
 
 function isImageLine(node: PMNode): boolean {
@@ -31,17 +32,59 @@ export function isImageLinePos(state: EditorState, pos: number): boolean {
   return isImageLine(state.doc.resolve(pos).parent)
 }
 
-/** Whether a press landed on an image line itself, beside its images rather than on one. */
-export function isPressBesideImages(view: EditorView, target: EventTarget | null): boolean {
+function imageContentSize(node: PMNode): number {
+  return blockAnchorSuffix(node)?.offset ?? node.content.size
+}
+
+type ImageLineTarget = { element: HTMLElement; position: ReturnType<EditorState["doc"]["resolve"]> }
+
+function imageLineTarget(view: EditorView, target: EventTarget | null): ImageLineTarget | null {
   if (!(target instanceof HTMLElement) || !view.dom.contains(target) || target === view.dom) {
-    return false
+    return null
+  }
+  const element = target.closest("p")
+  if (
+    !(element instanceof HTMLElement) ||
+    element !== target ||
+    target.closest(".amby-image-wrap")
+  ) {
+    return null
   }
   try {
-    const $pos = view.state.doc.resolve(view.posAtDOM(target, 0))
-    return $pos.depth > 0 && isImageLine($pos.parent) && view.nodeDOM($pos.before()) === target
+    const position = view.state.doc.resolve(view.posAtDOM(element, 0))
+    if (
+      position.depth === 0 ||
+      !isImageLine(position.parent) ||
+      view.nodeDOM(position.before()) !== element
+    ) {
+      return null
+    }
+    return { element, position }
   } catch {
-    return false
+    return null
   }
+}
+
+/** Place a text cursor on the usable side of an image line after a click in its empty area. */
+export function placeCaretBesideImages(
+  view: EditorView,
+  target: EventTarget | null,
+  clientX = Number.POSITIVE_INFINITY,
+): boolean {
+  const imageTarget = imageLineTarget(view, target)
+  if (!imageTarget) return false
+
+  const { element, position } = imageTarget
+  const firstImage = element.querySelector<HTMLElement>(".amby-image-wrap")
+  const before = position.start()
+  const after = before + imageContentSize(position.parent)
+  const at = firstImage && clientX < firstImage.getBoundingClientRect().left ? before : after
+
+  view.dispatch(
+    view.state.tr.setSelection(TextSelection.create(view.state.doc, at)).scrollIntoView(),
+  )
+  view.focus()
+  return true
 }
 
 /** Adds an empty line next to the image line the cursor is on and moves the cursor into it. */
@@ -57,21 +100,37 @@ export function moveOffImageLine(state: EditorState): Transaction | null {
 }
 
 /**
- * Every image line, marked so that neither the text cursor nor the text pointer is
- * shown beside its images. Blocks are walked without their inline content.
+ * Every image line is marked, with an extra class when the selection is at its right
+ * edge so CSS can draw a reachable caret without adding bytes to the document.
+ * Blocks are walked without their inline content.
  */
 export function imageLineDecorations(doc: PMNode): DecorationSet {
   const decorations: Decoration[] = []
   doc.descendants((node, pos) => {
     if (node.isTextblock) {
       if (isImageLine(node)) {
-        decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: "amby-image-line" }))
+        decorations.push(
+          Decoration.node(pos, pos + node.nodeSize, {
+            class: "amby-image-line",
+          }),
+        )
       }
       return false
     }
     return node.isBlock
   })
   return DecorationSet.create(doc, decorations)
+}
+
+/** Selection-only caret decoration. It deliberately avoids walking the document. */
+function imageLineCaretDecoration(selection: EditorState["selection"]): Decoration | null {
+  if (!selection.empty || !isImageLine(selection.$from.parent)) return null
+  if (selection.$from.parentOffset !== imageContentSize(selection.$from.parent)) return null
+
+  const end = selection.$from.pos
+  return Decoration.node(end - 1, end, {
+    class: "amby-image-line--caret-after",
+  })
 }
 
 /** Text typed beside an image that stands alone on its line, written on a new line. */
@@ -95,16 +154,42 @@ export const ImageLine = Extension.create({
         key: imageLineKey,
         state: {
           init: (_config, state) => imageLineDecorations(state.doc),
-          apply: (tr, set) => (tr.docChanged ? imageLineDecorations(tr.doc) : set),
+          apply: (tr, previous) => (tr.docChanged ? imageLineDecorations(tr.doc) : previous),
         },
         props: {
-          decorations: (state) => imageLineKey.getState(state),
+          decorations: (state) => {
+            const pluginState = imageLineKey.getState(state)
+            if (!pluginState) return null
+            const caret = imageLineCaretDecoration(state.selection)
+            if (!caret) return pluginState
+            return pluginState.add(state.doc, [caret])
+          },
           handleDOMEvents: {
             mousedown(view, event) {
-              if (event.button !== 0 || !isPressBesideImages(view, event.target)) return false
+              if (
+                event.button !== 0 ||
+                !placeCaretBesideImages(view, event.target, event.clientX)
+              ) {
+                return false
+              }
               event.preventDefault()
               return true
             },
+          },
+          handleKeyDown(view, event) {
+            if (
+              !isEnterKey(event) ||
+              event.shiftKey ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.altKey
+            ) {
+              return false
+            }
+            const tr = moveOffImageLine(view.state)
+            if (!tr) return false
+            view.dispatch(tr)
+            return true
           },
           handleTextInput(view, from, to, text) {
             if (from !== to) return false
