@@ -36,4 +36,6 @@ pub mod yaml_sync;
 #[cfg(test)]
 mod mutation_run_test;
 #[cfg(test)]
+mod option_reuse_test;
+#[cfg(test)]
 mod status_default_test;
