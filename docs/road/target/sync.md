@@ -1,5 +1,7 @@
 # Sync: what remains
 
+> 20 December 2026 · The Android baseline uses the existing sync protocol. Use 02, 44, 50 and M09 for the current checks. Z06 and Z09 collect later proposals. The list below is historical.
+
 Status as of 12 November 2026. Plan and decisions: [../../sync-plan.md](../../sync-plan.md). Done: Э0–Э4б,
 appendix Е, gates, real vaults (27 October), the owner's server, key and token as one entry in the
 keychain, password change (4 November), note properties under appendix З (5–7 November), earlier versions and
@@ -70,7 +72,7 @@ Item 1 is done by the owner; it does not block items 2 and 3 — the rules and t
    It will reach the Omlet server with the next image update.
 6. **Э5: public documentation and security review.** The [protocol and format contract](../../sync-format.md)
    was written on November 13. The [sync plan](../../sync-plan.md#public-contract-november-13-2026) was
-   checked against the implementation on December 8. The [November 13 security review](sync-security-review.md)
+   checked against the implementation on December 8. The [November 13 security review](../../audit/archive/sync-security-review.md)
    tracked findings Б1–Б11. Publishing the Docker image and a release requires separate permission.
 7. **One's own server on the internet** (before giving sync to others). Conditions: **only after item 6**
    (the security review); the properties migration measurement was done on 6 November (З68) — other people

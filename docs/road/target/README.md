@@ -1,8 +1,9 @@
 # Deferred: "for later" goals
 
-This collects what was deliberately postponed or never started. Checked against the code and commits as of 2026-11-03.
-These are not contracts and not promised deadlines: check the current code before starting work. When an item is done, remove it
-from here and record the change in `updates/upd_next.md`.
+The board's Later column controls deferred scope. Z01–Z09 group editor additions,
+AI, boards, Workshop formats, sync extensions, dependencies, later platforms and publishing.
+Check the card before starting. The historical notes below include items already delivered,
+including Tailwind 4.3 and Android foundations. Use their technical detail after checking code.
 
 | File                                               | What is inside                                               |
 | -------------------------------------------------- | ------------------------------------------------------------ |
@@ -14,4 +15,4 @@ from here and record the change in `updates/upd_next.md`.
 | [IDEAS.md](IDEAS.md)                               | Product ideas with no decision                               |
 
 Plans sit alongside, by category: [AI](../ai.md), [mobile version](../mobile.md), [boards](../boards.md),
-[modules](../modules.md), [sync](../sync.md), [database stabilization audit](../../audit/database-stabilization.md).
+[modules](../modules.md), [sync](../sync.md), [database stabilization audit](../../audit/archive/database-stabilization.md).

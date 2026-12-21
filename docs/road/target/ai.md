@@ -1,5 +1,7 @@
 # AI: what is left
 
+> 20 December 2026 · Use 51 and M11 for current provider and access checks. Z02 and Z03 hold future panel and agent work. The list below is historical.
+
 Plans: [../ai-stage-1-plan.md](../ai.md), [../ai-provider-connections-plan.md](../ai.md),
 [../ai-harness-plan.md](../ai.md). Done: a panel with saved conversations, AI that only reads,
 provider connections (API, Codex, Claude Code CLI), settings migration with a backup, model catalogs.

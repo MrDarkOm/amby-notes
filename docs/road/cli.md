@@ -1,5 +1,7 @@
 # CLI and a core without Tauri: plan
 
+> 20 December 2026 · Absolute in-vault paths and task board commands are implemented. Cards 51 and M11 cover cross-platform acceptance. The following dated material is design history.
+
 Status as of 2026-11-18: **steps 0–4 implemented.** Open decisions are in
 section 8. Data work follows the "tests first" rule (section 6 of the [sync plan](../sync-plan.md)).
 

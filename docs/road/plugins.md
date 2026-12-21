@@ -1,5 +1,7 @@
 # Plugins section and plugin store: plan
 
+> 20 December 2026 · The store and developer workflow are implemented. Installed-client checks belong to 51, M03 and M10. The following dated material is design history.
+
 Status: plan, 2026-12-06. Owner decisions are final; do not re-ask them.
 
 ## Owner decisions

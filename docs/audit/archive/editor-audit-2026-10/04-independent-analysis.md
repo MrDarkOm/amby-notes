@@ -115,7 +115,7 @@ The direction is right. What to take into account before starting:
    a normalized block, when read again, gives the same document.
 5. **The contract changes.** Now: "Live only on a byte-for-byte match of the whole
    file". It will become: "untouched — byte for byte, an edited block — normalized".
-   [Markdown compatibility](../../markdown-compatibility.md) must be rewritten in the same
+   [Markdown compatibility](../../../markdown-compatibility.md) must be rewritten in the same
    package.
 6. **Insurance.** A snapshot into history before the first save that normalizes
    a note's block.
@@ -147,14 +147,14 @@ Accepted on October 7, 2026: a block that was edited is written in
 normalized form; untouched blocks are written byte for byte as they were. The conditions
 are mandatory and are met before enabling: 1 (losses of meaning removed), 4 (the test "opened
 and saved without edits — the file is the same") and 6 (a snapshot into history) from the section above.
-The contract in [Markdown compatibility](../../markdown-compatibility.md) changes in the same
+The contract in [Markdown compatibility](../../../markdown-compatibility.md) changes in the same
 package as the code.
 
 ## What was done after the audit
 
 Step 1 (link titles, alignment of numbered lists) and storing the source
 text of top-level blocks were done on October 7, 2026; the current contract is
-in [Markdown compatibility](../../markdown-compatibility.md). A measurement on the same vault:
+in [Markdown compatibility](../../../markdown-compatibility.md). A measurement on the same vault:
 3 notes of 106 in Source (was 53, after step 1 — 50), saving without edits
 gives the same bytes for all 106. The three remaining notes are nested emphasis,
 which the editor writes differently. Storing text per list item is not started.

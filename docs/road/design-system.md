@@ -1,5 +1,7 @@
 # Design system on Tailwind 4.3: tokens by category, shared components, themes and plugins
 
+> 20 December 2026 · Tailwind 4.3 and theme foundations are implemented. Cards 32 and M02 cover outstanding desktop acceptance. The following dated material is design history.
+
 Status as of 2026-12-09: **all stages (0–7) done and merged into `dev`** (visual baseline and audit; Tailwind 4.3.5;
 `app.css` split into `src/themes/index.css` and category folders; role-based colour tokens per
 [design-tokens.md](../design-tokens.md); theme format 2 with the one-time migration; plugin tokens, PluginRoot and scoped plugin

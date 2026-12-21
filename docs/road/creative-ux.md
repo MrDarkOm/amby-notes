@@ -1,5 +1,7 @@
 # Creative workshop: UX fix plan
 
+> 20 December 2026 · Card 33 covers story reconstruction. M02 and M10 cover installed presentation and behavior. Z05 holds later formats. The following dated material is design history.
+
 Status as of 2026-11-24: **two waves implemented (A, B items 4 and 15, C, D, E, F, G, H, I, J).**
 Native drag-and-drop checks for item 30 are pending. Source: a review of the workshop in the
 installed 0.1.9-beta.9 on the owner's vault (marked 👁, seen on screen) plus a reading of the maps,

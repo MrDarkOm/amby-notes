@@ -188,7 +188,7 @@ The owner checked Back on W13. W14 added missing translations and passed the emu
 Two disposable emulators covered interrupted transfers. Physical network transitions, background
 restrictions, desktop-to-phone convergence, conflicts and disconnect still need a disposable test vault.
 Release signing, APK updates and publication remain separate decisions. The local APK uses a test key.
-See the [mobile roadmap](mobile.md) for product scope. No release action is authorized by this plan.
+See the [mobile roadmap](../../road/mobile.md) for product scope. No release action is authorized by this plan.
 
 ## Historical evidence and working agreements
 
@@ -990,7 +990,7 @@ No runtime sync behavior changed in W2. Real suspend and resume was not forced.
   tree cases. The manifest analyzer passed three Node tests.
 
 **Android design inventory.** Gemini 4 Neon High drafted the
-[screen map](android-screen-inventory.md). Codex checked the desktop references
+[screen map](../../road/android-screen-inventory.md). Codex checked the desktop references
 and condensed the draft. The five design decisions and approval remain open.
 No shell implementation, phone installation or workshop changes.
 
@@ -1066,7 +1066,7 @@ audit and schedule remain in the main checkout. No release actions.
   Relation lookup p95 was 7.15 ms over 270 samples. These are local test-profile
   observations without a timing gate.
 - **F4** · Codex reviewed the all-target trees and both lockfiles. The
-  [policy](../security-advisories.md) records 15 removals, three retained IDs,
+  [policy](../../security-advisories.md) records 15 removals, three retained IDs,
   eight remaining maintenance warnings and the separate B9 dependency paths.
   Luna reviewed the exception list and final watcher index. Both audit scripts and the separate sync advisory check passed.
 
@@ -1102,8 +1102,8 @@ performance windows pending hardware measurements and the second window review.
 
 ## 1. Coordination checklist
 
-On an explicit request to implement, the designated coordinator reads the current AGENTS.md, [route map](../ai/MAP.md),
-[guidelines](../ai/agent-guidelines.md), this schedule and the latest handoff. Confirm dev, record HEAD and
+On an explicit request to implement, the designated coordinator reads the current AGENTS.md, [route map](../../ai/MAP.md),
+[guidelines](../../ai/agent-guidelines.md), this schedule and the latest handoff. Confirm dev, record HEAD and
 working changes. Preserve the owner's changes, especially mobile.md and the local audit. Check for fixes
 already landed. Use the current execution order at the top of this file. Select the first unfinished card with all prerequisites met. Reproduce before changing code.
 Do not start all backlog items when asked to run the first batch.
@@ -1113,8 +1113,8 @@ Do not start all backlog items when asked to run the first batch.
    when available. Otherwise use disjoint paths in the shared checkout and serialize integration tests.
    Never assume an uncommitted fixture in a different checkout is visible. Transfer the reviewed patch explicitly.
 3. Give each agent the common brief below plus its card, exact write scope, commands and stop time.
-   For persistence, indexing, moves or serialization, read [vault format](../vault-format.md) and
-   [Markdown compatibility](../markdown-compatibility.md). Sync work also follows [the sync plan](../sync-plan.md),
+   For persistence, indexing, moves or serialization, read [vault format](../../vault-format.md) and
+   [Markdown compatibility](../../markdown-compatibility.md). Sync work also follows [the sync plan](../../sync-plan.md),
    especially section 6. Use disposable fixtures. Never use a personal vault, production server or real credentials.
 4. Collect failing evidence before fixes to data behavior. Compare the diff with the contract. Reject weakened
    assertions, hidden errors and unrelated cleanups. Ask a different agent to review the highest-risk case.
@@ -1212,8 +1212,8 @@ take F1, F3, F2, F4 in that order. Continue mobile design or tooling while waiti
 ### F1 — preserve identity on a whole-folder move
 
 Owner Sonnet. Write scope: sync/core/src/engine/classify.rs and a focused regression under sync/sim/tests/.
-Read [sync map](../../sync/MAP.md), [classifier](../../sync/core/src/engine/classify.rs) and
-[existing simulator example](../../sync/sim/tests/quota_rename_regression.rs). No wire or database changes.
+Read [sync map](../../../sync/MAP.md), [classifier](../../../sync/core/src/engine/classify.rs) and
+[existing simulator example](../../../sync/sim/tests/quota_rename_regression.rs). No wire or database changes.
 
 1. Establish a synced base with A/x.md and A/y.md of identical bytes, no application rename hints.
    Move A to B externally. Compare Z.md control with unchanged siblings A.md, A-old, A-old.md,
@@ -1239,7 +1239,7 @@ cargo test --locked --manifest-path sync/Cargo.toml -p amby-sync-core
 
 ### F2 — merge watcher events in expected linear time
 
-Owner Luna. Write scope: [watcher.rs](../../src-tauri/src/watcher.rs) and its local tests.
+Owner Luna. Write scope: [watcher.rs](../../../src-tauri/src/watcher.rs) and its local tests.
 
 - Pin first-seen order, latest kind, independent generations for the same path, nested batches,
   unmatched end, empty input, outside-batch delivery and a new batch after release.
@@ -1253,9 +1253,9 @@ Owner Luna. Write scope: [watcher.rs](../../src-tauri/src/watcher.rs) and its lo
 
 ### F3 — surface failed reciprocal relation reads
 
-Owner Neon. Write scope: [query.rs](../../crates/amby-core/src/database/query.rs) and
-[query_test.rs](../../crates/amby-core/src/database/query_test.rs). Read [database map](../../crates/amby-core/src/database/MAP.md)
-and [notice rules](../notices.md). Escalate an IPC contract change to the coordinator.
+Owner Neon. Write scope: [query.rs](../../../crates/amby-core/src/database/query.rs) and
+[query_test.rs](../../../crates/amby-core/src/database/query_test.rs). Read [database map](../../../crates/amby-core/src/database/MAP.md)
+and [notice rules](../../notices.md). Escalate an IPC contract change to the coordinator.
 
 - Build a disposable two-way relation fixture. Pin successful reciprocal ordering, filtering missing targets,
   no relation, a valid one-way property without inverse ID and an empty result page.
@@ -1268,8 +1268,8 @@ and [notice rules](../notices.md). Escalate an IPC contract change to the coordi
 
 ### F4 — reconcile dependency exceptions
 
-Owner Luna collects evidence. Coordinator edits [advisory policy](../security-advisories.md) and
-[audit script](../../scripts/audit-rust.sh) after review. Baseline: 18 exceptions, review due 2026-11-24.
+Owner Luna collects evidence. Coordinator edits [advisory policy](../../security-advisories.md) and
+[audit script](../../../scripts/audit-rust.sh) after review. Baseline: 18 exceptions, review due 2026-11-24.
 Documentation names Tauri 2.11.5 and Specta rc.22 while the audited lock had 2.12.5 and rc.28.
 
 - Follow the policy review procedure. Compare current lockfiles, all-target reverse dependency trees,
@@ -1283,7 +1283,7 @@ Documentation names Tauri 2.11.5 and Specta rc.22 while the audited lock had 2.1
 
 ## 4. Historical Android schedule and parallel audit work
 
-[Mobile roadmap sections 4–5 and 9–10](mobile.md) own product scope, signed delivery and design decisions.
+[Mobile roadmap sections 4–5 and 9–10](../../road/mobile.md) own product scope, signed delivery and design decisions.
 This schedule estimates engineering effort, including the audit work. It makes no release commitment.
 The coordinator should first check whether the owner has since answered the five mobile questions.
 Record editing gesture, quick capture destination, database scope, vault location and attachment policy.
@@ -1341,7 +1341,7 @@ Keep Sonnet on one data-sensitive task at a time. Separate M1 and A2 changes to 
 
 ### M0 — reproducible baseline, Luna
 
-Use [frontend map](../../src/MAP.md), [tooling map](../../scripts/MAP.md) and [tests map](../../tests/MAP.md).
+Use [frontend map](../../../src/MAP.md), [tooling map](../../../scripts/MAP.md) and [tests map](../../../tests/MAP.md).
 Own the measurement script and fixtures only. Build with npm run build -- --manifest. Traverse only static
 imports from index.html, deduplicate filenames and sum file bytes. Report dynamic chunks and CSS separately.
 Audit reference: 58 static JS files, 4,396,988 bytes. Automatic splitting gave 3,764,992 bytes, down 14.4%.
@@ -1356,7 +1356,7 @@ Run desktop and Android separately. Browser results do not establish native perf
 
 ### M1 — startup imports and CodeMirror, Luna with Sonnet review
 
-Compare [Vite rules](../../vite.config.ts) against automatic splitting, then narrow only the rules with a
+Compare [Vite rules](../../../vite.config.ts) against automatic splitting, then narrow only the rules with a
 measured benefit. Trace imports through plugin contributions and editor helpers before moving them.
 Check whether @codemirror/view leaves the static graph when Source is unused. Exercise initial Source,
 Live Preview, switching back, selection restoration, undo, plugin activation and offline startup.
@@ -1365,7 +1365,7 @@ Measure the cost shifted to first use. Revert the candidate if it only moves an 
 
 ### M2 — Lucide catalog, Luna or Neon if A1 is free
 
-Scope: [icon values](../../src/components/workspace/icon-values.ts), picker and their tests. Preserve synchronous
+Scope: [icon values](../../../src/components/workspace/icon-values.ts), picker and their tests. Preserve synchronous
 recognition of saved IconValue names and colors, malformed-input fallback and offline rendering. Separate
 search metadata from component lookup. Try generated name data or grouped lazy imports. Measure before
 choosing. Cover cold tree with custom icons, tabs, favorites, picker search, imported unknown values and
@@ -1373,10 +1373,10 @@ sync round-trip. No persisted value migration and no one-request-per-icon waterf
 
 ### M3 — emoji and language loading, Luna
 
-Measure the [emoji resolver](../../src/lib/emoji/emoji-resolver.ts), manifest and idle warmup separately from
+Measure the [emoji resolver](../../../src/lib/emoji/emoji-resolver.ts), manifest and idle warmup separately from
 packaged assets. Audit reference: roughly 35 MiB of local emoji assets and 242 kB resolver JS.
 Compare compact manifest and delayed search data. Check skin tones, joined sequences, fallback, theme,
-offline restart and first picker open. Change [locale loading](../../src/locales/resources.ts) only if useful.
+offline restart and first picker open. Change [locale loading](../../../src/locales/resources.ts) only if useful.
 Test Russian fallback, English and one lazy language before and after restart, with no untranslated flash.
 Do not remove offline assets for a smaller JS measurement.
 

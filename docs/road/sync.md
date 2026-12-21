@@ -1,5 +1,7 @@
 # Sync: gate reports
 
+> 20 December 2026 · Cards 02, 44 and 50 cover deployment readiness, device convergence and G23. M09 records the physical-device check. The following dated material is design history.
+
 Status as of 2026-11-03. The gates are passed (run 40383686825: 64,000 scenarios, 64 mutation shards, 50 survivors explained), `GATES_PASSED = true`, and sync works on real vaults. Plan, decisions, and protocol contract: [../sync-plan.md](../sync-plan.md). What is left: [target/sync.md](target/sync.md). Reports of stages Э1–Э4б and appendix Е are in the local archive.
 
 | Part                          | What                                                             |

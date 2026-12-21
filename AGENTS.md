@@ -14,6 +14,14 @@ and attachments. SQLite is rebuildable; durable sidecars and recovery data are n
 - **Replies to the owner:** only clarifying questions and the final summary or
   report are in Russian. Keep them brief and structured to save Cyrillic tokens.
 
+## Owner task board
+
+For scheduled Amby work, the owner's local Amby task board is the source of truth
+for priorities, dependencies, claims and manual acceptance. Read card 00 and the
+assigned card including owner comments. On dev follow the
+[board workflow](docs/road/agent-tasks.md). Use the review 20.12 note only as a fallback.
+Never infer permission to deploy or release from a status or a checklist.
+
 ## Read progressively
 
 1. Read this file, then choose the relevant route in [MAP.md](docs/ai/MAP.md).

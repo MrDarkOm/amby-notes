@@ -1,5 +1,7 @@
 # Excalidraw as Amby's unified board: detailed assignment for Claude Code
 
+> 20 December 2026 · Obsidian sketch interoperability has shipped on dev. Card Z04 defers the unified board and requires a fresh F01–F12 assessment. The following dated material is design history.
+
 > **Status as of 2026-11-02:** not started. The plan's new capabilities are not implemented in the code; the basis is the previous board editor (`src/components/workspace/canvas/`, `canvas-editor.tsx`, `src/lib/canvas-format.ts`). Findings F01–F12 have not been re-checked against the current code.
 
 Date: 30 September 2026.

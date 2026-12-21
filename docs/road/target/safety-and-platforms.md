@@ -1,5 +1,7 @@
 # Data safety and platforms: what is left
 
+> 20 December 2026 · Kill-point tests for batch, schema and relation writes and per-database Relation blocking landed through 7ecdc2d5. Track remaining recovery work in 10–16. M01–M05 and M07–M08 hold platform checks. The list below is historical.
+
 ## Module signing key (high importance)
 
 The private part of the former official key `amby-official-2026` was stored in the repository; the key has been revoked

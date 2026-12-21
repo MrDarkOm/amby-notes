@@ -1,8 +1,25 @@
 # Task board for people and agents
 
-Status as of 2026-11-30: **steps 1–5 and the instructions of step 6 are in code on the branch `agent-tasks`,
-not released; the pilot is planned; not run on Windows.** The owner delegated the design choices; they are in section 4 and can be changed before the step
-that uses them.
+## Live workflow · 20 December 2026
+
+The owner manages release work in the Amby vault, database **Amby — задачи**.
+The board survives the reorganization with its existing database ID. Use the vault selected
+by the owner. Never commit vault contents, handles, personal paths or session data.
+
+1. Read the database guide and card 00. Read the assigned Key, its full note and latest
+   owner comments. Check Depends on and verify evidence against the latest candidate.
+2. Coordinate one writer per area. Respect existing sessions, including work begun before
+   the board migration. Claim a free agent card conditionally and use a unique Session.
+   Follow the guide for guarded appends and handoff. Re-read on conflict.
+3. Record the revision, checks, remaining risks and next step. Move to Review for independent
+   acceptance. Preserve owner checkboxes and comments. Never self-assign Owner or Later cards.
+4. The owner records each device, build, action and observed result on M cards. A failed
+   or unavailable step stays unchecked. Link defects and keep retest history.
+5. The single review 20.12 note beside the board is a dated fallback. If live access is
+   unavailable, report the gap before claiming or changing status. Older plans below describe
+   the feature design and carry no scheduling authority.
+
+## Historical implementation plan
 
 | Step | What a user gets                                                                      | Status                         |
 | ---- | ------------------------------------------------------------------------------------- | ------------------------------ |

@@ -11,7 +11,7 @@ The comparison with Notion is in a [separate file](01-notion-comparison.md).
 Obsidian edits the file's text itself (CodeMirror), so it cannot "break" the markup.
 In Amby's Live mode the document is assembled from blocks and serialized again. If the result
 does not match the file byte for byte, the note opens in Source. This is data protection (see
-[Markdown compatibility](../../markdown-compatibility.md)), but in practice it triggers
+[Markdown compatibility](../../../markdown-compatibility.md)), but in practice it triggers
 too often.
 
 ### Measurement on a real vault

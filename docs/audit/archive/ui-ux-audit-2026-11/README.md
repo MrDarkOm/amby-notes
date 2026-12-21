@@ -210,7 +210,7 @@ hsl(var(--foreground)); --font-family: inherit;` (or the app font variable).
 - **Where:** Create → База данных ([10-db-create-silent-failure.jpg](shots/10-db-create-silent-failure.jpg)).
 - **What:** `files-panel.tsx:306` awaits `onNewDatabase` without try/catch; `use-layers.ts:195,413`
   likewise. In the web build the click produces an unhandled rejection and the dialog just
-  stays open; any native failure would behave the same. Violates [notice rules](../../notices.md).
+  stays open; any native failure would behave the same. Violates [notice rules](../../../notices.md).
 - **Minimal fix:** catch, keep the dialog open, show the existing inline field error or one
   notice through the notice API (no raw error text).
 - **Check:** web build (deterministic failure) shows one notice; native success path closes.

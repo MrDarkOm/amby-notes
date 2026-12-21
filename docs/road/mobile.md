@@ -1,37 +1,66 @@
 # Amby on the phone: plan
 
-Date: 2 November 2026.
-Status: **draft, no code.** Order by the owner's decision: browser first, then Telegram (Mini App —
-the same browser version inside Telegram), then a full app. Sync is ready
-(`GATES_PASSED = true`); the phone connects to it as one more device. The design is worked out before
-code and approved separately (section 4). Work with data follows the "tests first" rule (section 6
-of the [sync plan](../sync-plan.md)).
+## Delivery status · 20 December 2026
+
+Android is the 0.1.11 mobile target. The merged Tauri shell includes local app-private vaults,
+offline editing, attachment imports, draft recovery, foreground refresh and sync. Emulator
+runs cover the baseline. Real-device behavior and signed upgrades still require evidence.
+
+- Cards 40–42 cover the [screen inventory](android-screen-inventory.md), lifecycle, keyboard,
+  offline data and performance. Check the current shell against the latest owner decisions.
+- Cards 43–44 cover signing custody, in-place upgrades and desktop convergence. M09, M12
+  and M13 collect owner results. Distribution requires separate approval.
+- Shared storage, web, iOS and Telegram are outside this release. See Z08 for later platforms.
+  The original design below preserves earlier alternatives. Live cards supersede its schedule,
+  proposed controls and open questions.
+
+## Design history · 14 December 2026
+
+- **0.1.11 — the Android app** (Tauri 2). Like Obsidian: a local vault in a folder on the phone, the
+  same Rust core as on the computer, sync with the existing engine. Android only: the owner has no
+  iPhone, and a version that cannot be used daily is not built first.
+- The mobile interface is developed and tested in the browser first, as a development stand, not
+  as a product.
+- **Later:** the web version (online only, with a sync account), iOS, the Telegram Mini App.
+
+Sync is ready (`GATES_PASSED = true`); the phone connects to it as one more device. The design is
+worked out before code and approved separately (section 4). Work with data follows the "tests
+first" rule (section 6 of the [sync plan](../sync-plan.md)).
 
 ## 1. The main points in brief
 
-- **One mobile version, three ways to open it.** The browser on a phone, a Telegram Mini App and a
-  Tauri 2 app show the same mobile React interface. The only difference is the shell: where the keys are
-  stored, whether there is a camera, background work, "Share". Step 3 is a wrapper and polish, not a rewrite.
-- **The phone is a window into the server, not a second copy of the vault.** It downloads notes as they are
-  opened and sends edits as commits with a base version. A full folder reconciliation engine is not needed on the phone.
-- **The design is a separate mobile shell, not a squeezed desktop screen.** Shared themes, icons, editor,
-  storage and stores; its own navigation, screens and gestures.
+- **The phone is a full device, not a window into the server.** It keeps the vault as files, works
+  without a network and syncs with the same Э3 engine as the desktop app. One sync client in Rust,
+  covered by the existing tests, the simulation and the gates; no second client in TypeScript.
+- **Why not a web version first.** A browser on Android or iOS cannot open a folder of files, site
+  storage can be erased, and a web client needs its own sync client, encryption in WebAssembly and a
+  page that cannot be swapped (О1). That is a separate, later step (section 7).
+- **The design is a separate mobile shell, not a squeezed desktop screen.** Shared themes, icons,
+  editor, storage and stores; its own navigation, screens and gestures. It is built in the browser on
+  the existing browser adapter, then put into the Android app unchanged.
 
-## 2. Promises that change
+## 2. Promises on the phone
 
-| Promise                          | What changes on the phone                                                                                                                                                                                                                                                                                                                                     |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| О1 "the server cannot read"      | In the browser and Telegram it holds as long as the page code is honest: whoever serves the page can swap it and steal the key. This is a limitation of all web clients with end-to-end encryption, and we say so plainly. Telegram does not serve the page and does not see notes, only the fact that it was opened. In the app there is no such limitation. |
-| О4 "a full copy on every device" | The phone keeps only a cache: iOS erases the data of a site that has not been opened for 7 days unless it is on the home screen; storage inside Telegram can also be cleared. The phone copy is not a backup. Unsent edits sit in a queue and stay visible until the server accepts them.                                                                     |
-| О5 "both versions on conflict"   | Preserved: if the server rejects an edit, the phone overwrites nothing and saves its own version as the second version of the conflict (`.amby/conflicts/`).                                                                                                                                                                                                  |
-| О7 "byte for byte"               | Preserved: unchanged blocks are written with the same bytes as on the computer (the Live Preview rule from AGENTS.md).                                                                                                                                                                                                                                        |
+All sync promises hold on the phone as on the computer: the app uses the same engine and the same
+vault format.
+
+| Promise                          | On the phone                                                                                                                            |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| О1 "the server cannot read"      | Holds: encryption is native Rust, keys are in the Android Keystore.                                                                     |
+| О4 "a full copy on every device" | Holds for notes. Attachments may be kept on the phone only on demand (a setting); a missing attachment is marked and downloaded on tap. |
+| О5 "both versions on conflict"   | Holds: the engine's conflict rules, the conflict screen is adapted for a narrow screen (Д.2).                                           |
+| О7 "byte for byte"               | Holds: unchanged blocks are written with the same bytes as on the computer (the Live Preview rule from AGENTS.md).                      |
+
+One new risk: Android can kill the app at any moment, including in the middle of a sync pass or an
+autosave. Both must survive it; this is tested before code (section 5, А4).
 
 ## 3. Step 0. What is needed before starting
 
-- **A server on the internet:** a domain, Caddy with HTTPS, data on a separate volume, backups, a firewall for 80/443
-  (Hetzner). A Telegram Mini App opens only HTTPS addresses.
-- **Sign-in by QR (Э2б):** typing a long password on a phone is inconvenient. The computer shows a QR code, the phone
-  scans it with its camera (in Telegram — with the Mini App's built-in scanner). The design is laid down in Э2б.
+- **A reachable sync server.** The existing self-hosted server is enough for the owner's phone; a
+  public "Amby server" is not required for 0.1.11.
+- **Android tooling on the Mac:** Android Studio, SDK, NDK, an emulator, the Rust target
+  `aarch64-linux-android`; the owner's phone with USB debugging.
+- **A signing key for the APK**, kept like the other release secrets (never in the repository).
 
 ## 4. Mobile version design
 
@@ -44,7 +73,7 @@ The design is done **before code** and passes the owner's stop point (Д.8). Bel
 - **One hand, the thumb.** Frequent actions at the bottom of the screen; at the top only the title, "back" and status.
 - **It is the same Amby.** The same themes (tokens in `src/themes/`), `IconValue` icons, the note's font and appearance, properties,
   the notice light bulb. But not a shrunken copy of the desktop layout.
-- **The data state is always visible:** saved on the server / not sent / no network / conflict.
+- **The data state is always visible:** synced / not sent yet / no network / conflict.
 - **Platform habits:** the back swipe from the edge on iOS, the system "back" on Android, `BackButton` in Telegram.
 - **An accidental edit is impossible.** Scrolling does not place the cursor or open the keyboard; the cursor is placed
   only by tapping the text (Д.9). This is about convenience and about data: an edit rewrites the block (О7).
@@ -60,19 +89,19 @@ The design is done **before code** and passes the owner's stop point (Д.8). Bel
 
 ### Д.2. Screens
 
-| Screen                   | What is on it                                                                                                                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| First launch and sign-in | choose a server ("Сервер Amby" (Amby server) / "Свой сервер" (own server)), sign in by QR from the computer, by password, recovery code; honest text about О1 and the cache (section 2)                          |
-| Home                     | daily note, recent, favorites and pinned, the "Входящие" (Inbox) folder, the "not sent" counter                                                                                                                  |
-| Folder                   | a list with icons and edit date, sorting, long press — an action sheet (rename, move, add to favorites, move to trash)                                                                                           |
-| Note                     | full-width text, links open on tap, tapping the text starts editing with a bar above the keyboard (Д.3); "…" — properties, links, history                                                                        |
-| Search                   | a field at the top with immediate focus, recent queries, results by titles and by the text of downloaded notes, filter by tag and folder                                                                         |
-| Quick capture            | an empty sheet with the keyboard; where to save ("Входящие" (Inbox), daily note, a chosen folder) is remembered; photos and attachments                                                                          |
-| Note properties          | a sheet with properties from frontmatter; in the first version, editing simple types (text, number, date, checkbox, tags)                                                                                        |
-| Conflict                 | blocks one under another instead of "side by side", each with "mine / other / both", "Готово" (Done) at the bottom; the same logic as in the desktop Live comparison                                             |
-| Notices                  | the light bulb in the note header opens a sheet with cards (conflict, changed on another device, recovery draft)                                                                                                 |
-| Sync                     | status and "refresh", account and space on the server, how many notes are downloaded and "download all", when to download attachments, devices with "disconnect", "sign out and erase everything from the phone" |
-| Settings                 | theme, text size, where quick capture saves, what to download without a network, sync and devices, "sign out and erase everything from the phone"                                                                |
+| Screen                   | What is on it                                                                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First launch and sign-in | choose a server ("Сервер Amby" (Amby server) / "Свой сервер" (own server)), create a vault on the phone or connect to a sync account; sign in by password or recovery code (QR later) |
+| Home                     | daily note, recent, favorites and pinned, the "Входящие" (Inbox) folder, the "not sent" counter                                                                                       |
+| Folder                   | a list with icons and edit date, sorting, long press — an action sheet (rename, move, add to favorites, move to trash)                                                                |
+| Note                     | full-width text, links open on tap, tapping the text starts editing with a bar above the keyboard (Д.3); "…" — properties, links, history                                             |
+| Search                   | a field at the top with immediate focus, recent queries, results by titles and by text, filter by tag and folder                                                                      |
+| Quick capture            | an empty sheet with the keyboard; where to save ("Входящие" (Inbox), daily note, a chosen folder) is remembered; photos and attachments                                               |
+| Note properties          | a sheet with properties from frontmatter; in the first version, editing simple types (text, number, date, checkbox, tags)                                                             |
+| Conflict                 | blocks one under another instead of "side by side", each with "mine / other / both", "Готово" (Done) at the bottom; the same logic as in the desktop Live comparison                  |
+| Notices                  | the light bulb in the note header opens a sheet with cards (conflict, changed on another device, recovery draft)                                                                      |
+| Sync                     | status and "refresh", account and space on the server, which attachments to keep on the phone, devices, "disconnect this phone" (files stay)                                          |
+| Settings                 | theme, text size, where quick capture saves, which attachments to keep on the phone, sync and devices                                                                                 |
 
 Databases in the first version — viewing as a list and as cards; canvas, Excalidraw and the creative workshop —
 an "open on the computer" label with a "copy link" button.
@@ -105,8 +134,8 @@ an "open on the computer" label with a "copy link" button.
 
 - The sync icon in the header: a cloud with a check mark, a send arrow, a crossed-out cloud, a conflict
   triangle. Tapping opens a sheet with details and "send now".
-- No network — a thin strip at the top, not a window; notes from the cache open, new ones — marked "not
-  downloaded".
+- No network — a thin strip at the top, not a window; all notes open and edit as usual, changes wait
+  for the network; an attachment not kept on the phone is marked "not downloaded".
 - Loading — gray row placeholders, no full-screen spinners. Empty screens explain what to do.
 - Errors in plain words and with an action ("server unavailable — edits are saved on the phone").
 - Animations of 150–250 ms, "reduce motion" is honored (`src/lib/motion-config.ts`).
@@ -133,8 +162,7 @@ an "open on the computer" label with a "copy link" button.
 1. Scenarios and the screen map (this section) — approval by the owner.
 2. Mockups of 8–10 key screens in light and dark themes, then a clickable prototype that opens on a
    phone in the browser. **Stop point: the owner approves the mockups, only then code.**
-3. Testing on phones: a narrow one (iPhone SE / mini), a regular iPhone, a mid-range Android; with one hand;
-   inside Telegram.
+3. Testing on the owner's Android phone and a narrow Android emulator; with one hand.
 4. After each step — phone screenshots in the report, as for the desktop version.
 
 ### Д.9. What we take from Obsidian and Notion
@@ -159,100 +187,106 @@ We take techniques users are already used to. We do not copy their look or brand
 What they lack and what we keep as our own: a note opens instantly from the cache and without a network, the sending state
 is always visible (Д.5), a conflict is resolved block by block.
 
-## 5. Step 1. The browser on the phone (PWA)
+## 5. 0.1.11 — the Android app
 
-Goal: open the address in Safari or Chrome, sign in, read, search and edit notes, quickly capture a thought.
-"Add to Home Screen" — looks like an app and does not lose the cache after 7 days.
+### А1. Mobile shell in the browser (no risk to data)
 
-### 1а. Mobile shell (without sync)
+- Built from the approved mockups (Д.8) on the existing browser adapter and the site demo; opened on
+  the owner's phone over the local network while it is being built.
+- The most labor-intensive part is the touch editor (Д.3).
+- Features the phone does not have in 0.1.11 (canvas, Excalidraw, the creative workshop, plugins, AI,
+  CLI/MCP) are hidden behind capabilities or shown as "open on the computer", never as broken buttons.
 
-Based on the approved mockups (Д.8). Tested on the existing browser demo, no risk to data. The most
-labor-intensive part is the touch editor (Д.3).
+### А2. Rust on Android
 
-### 1б. Encryption in the browser (WebAssembly)
+- `tauri android init`; desktop-only parts behind `cfg(desktop)`: updater, single-instance, file
+  dialogs, child processes, CLI path, MCP, plugin installation, dictation.
+- `amby-core` and the sync crates build for `aarch64-linux-android`; the app starts in the emulator
+  and on the owner's phone with the mobile shell from А1.
+- A spike first, without merging: what does not build and why. The plan for А2 is fixed after it.
 
-- `sync/core` (cryptography only: keys, headers, bodies, Padmé, recovery code) is built to
-  WebAssembly. The network is in TypeScript via `fetch`, not via `reqwest`/`tokio`.
-- Tests before code: the WebAssembly build passes the `sync/vectors/` vectors byte for byte, like Rust and the Python reference.
-  Argon2id 64 MiB timing — on a real phone (we expect 1–3 s).
-- Keys: AK is wrapped with a non-extractable WebCrypto key in IndexedDB; "do not remember" mode and "sign out and erase
-  everything from this phone".
+### А3. Local vault
 
-### 1в. Thin sync client
+- First the vault is a folder in the app's own storage, read and written through the existing
+  commands with plain file I/O.
+- A vault in a shared folder (`Documents/`, open to a file manager and other apps, as Obsidian does)
+  needs the "all files access" permission, which Google Play checks separately; the Storage Access
+  Framework gives `content://` addresses instead of paths and does not fit the Rust core. Decided after
+  a spike in А3; not required for 0.1.11.
+- No file watcher: a rescan when the app returns to the foreground.
+- First launch: create an empty vault on the phone, or connect to a sync account and download the vault.
 
-- The change feed (headers: paths, versions) is the note tree.
-- A note body is downloaded on open, recent ones stay in the cache for reading without a network; attachments — on
-  tap; optionally "download all notes" without attachments (needed for full search).
-- An edit goes out as a commit with a base version (Р3). A server rejection — a "changed on another
-  device" card: refresh or save your own version as the second version of the conflict.
-- A queue of unsent edits with retry after a drop (`commit_id`), a "not sent" counter.
-- Complies with Р4 (what is synced), Р8 (no mass deletions from the phone), Р13 (an unfamiliar format —
-  read only).
-- A new storage adapter next to `web-adapter-core.ts`, behind the `src/lib/storage/port.ts` port. The interface knows nothing
-  about the network.
+### А4. Sync
 
-### 1г. Where the page is served from
+- The full Э3 engine: on open, on return to the foreground and on pull-to-refresh; no background sync
+  in 0.1.11.
+- Sign-in by password and recovery code; keys in the Android Keystore; the state is always visible
+  (Д.5).
+- **Tests first:** the app is killed in the middle of a sync pass and of an autosave (simulation
+  scenarios and native checks); nothing is lost and nothing is applied twice.
 
-- Own server: the same Docker image serves the page too. The server's owner trusts themselves.
-- "Amby server": the page is served separately from the data server, with a version number and checksums,
-  and the build is reproducible. The data server alone cannot swap the page.
+### А5. Distribution
 
-**Done** when, on iPhone and Android in the browser and from the home screen: sign-in by QR, opening, changing and creating
-a note, an edit reaches the computer and back, a conflict keeps both versions, a network drop does not lose an edit,
-"sign out and erase" really erases.
+- A signed APK attached to the GitHub release; the app checks for updates and offers to download the
+  new APK. Google Play ($25 once) later, after the APK has been used for a while.
 
-## 6. Step 2. Telegram Mini App
+**Done** when, on the owner's Android phone: a vault is created or downloaded, notes open without a
+network, an edit reaches the desktop app and back, a conflict keeps both versions, killing the app in
+the middle of sync or of an autosave loses nothing, "disconnect this phone" stops sync without
+touching the files.
 
-The "Open" button in Telegram opens the same page from step 1 in the built-in browser. There is no new interface;
-only the Telegram integration is added.
+### Later in the app (not 0.1.11)
 
-- **The bot is only an entry point:** the menu button "Открыть Amby" (Open Amby) and a `t.me/…` link. The bot does not accept or see notes.
-- **Signing in to Amby — as in the browser:** an Amby account, a QR from Telegram's built-in scanner, or a password. Telegram
-  data (`initData`) does not replace keys; at most, it remembers the server address.
-- **Own server:** the instruction "create a bot with @BotFather and enter your server's address"; for the "Amby
-  server" — our bot.
-- **Storage inside Telegram** is unreliable — the same cache and queue rules as in the browser. Check during the step
-  whether the wrapped key can be kept in the device's secure storage that newer Mini App versions provide.
-- Presentation specifics — Д.6.
+Sign-in by QR from the computer (Э2б), "Share to Amby" from any app, unlock by fingerprint, haptic
+feedback, background sync, the quick-capture widget, Google Play.
 
-**Done** when everything in step 1's "Done" passes inside Telegram on iOS and Android, and closing by swipe with an
-unsent edit does not lose it.
+## 6. Later: iOS
 
-Later, optionally: an "Inbox" bot (you write to the bot — a note appears). It requires an account X25519 key pair
-(Р14) and an honest caveat that Telegram and the bot's server see the text at the moment of receipt. In many ways
-"Share to Amby" in the app will replace it.
+The same shell and Rust; Keychain, the Files app, TestFlight and the App Store (Apple Developer, $99 a
+year). A vault inside iCloud Drive is not supported (it fights our sync). Needs an iPhone for daily
+testing.
 
-## 7. Step 3. The full app (Tauri 2, iOS and Android)
+## 7. Later: the web version
 
-- The same mobile interface and the same Rust: cryptography is native, without WebAssembly; keys in Keychain and
-  Android Keystore; О1 without the caveat about the page code.
-- Storage: first a thin client with a persistent cache, then optionally "keep the whole vault" with the full
-  Э3 engine and selective folder sync.
-- What the browser lacks: "Share to Amby" from any app, a quick-capture widget, background
-  sync, conflict notifications, Face ID, haptic feedback.
-- Publishing: Apple Developer ($99 a year), Google Play ($25 once). The license is ready: AGPL with an exception and
-  the CLA allow releasing in the App Store.
-- We start with iOS: the Mac, Xcode and the simulator are already there.
+Amby in any browser, online only, with a sync account; nothing is read from the device's disk. A wide
+window shows the desktop workspace, a narrow one the mobile shell from А1.
 
-## 8. Order and size
+- **Spike first: the whole Э3 engine in WebAssembly**, not only the cryptography. `sync/core` has no
+  Tauri and does I/O only through its ports; if the engine builds for the browser with ports over
+  `fetch` and in-memory storage, the web version reuses the tested engine instead of a second client
+  in TypeScript. If not, a thin client: the change feed is the tree, a body is downloaded on open, an
+  edit is a commit with a base version (Р3), a persistent queue of unsent edits.
+- Encryption: the WebAssembly build passes the `sync/vectors/` vectors byte for byte.
+- О1 holds only as long as the page code is honest; we say so plainly. Own server: the same Docker
+  image serves the page. "Amby server": the page is served separately from the data server, with a
+  version number, checksums and a reproducible build; strict Content Security Policy.
+- Sign-in needs an account with a plan that allows sync (`sync: true`, appendix Н).
 
-| Step                          | Size   | Risk to data  | Depends on       |
-| ----------------------------- | ------ | ------------- | ---------------- |
-| 0. Server on the internet, QR | medium | high (strict) | —                |
-| Д. Design and prototype       | medium | none          | —, can start now |
-| 1а. Mobile shell              | large  | none          | approved design  |
-| 1б. Encryption in WebAssembly | small  | high (strict) | Э1 vectors       |
-| 1в. Thin client               | large  | high (strict) | 1б, step 0       |
-| 1г. Serving the page          | small  | medium        | 1в               |
-| 2. Telegram Mini App          | small  | low           | step 1           |
-| 3. Tauri app                  | large  | medium        | step 1           |
+## 8. Later: Telegram Mini App
 
-In parallel: design (Д) and encryption in WebAssembly (1б), then the mobile shell (1а) and the server with QR (0) —
-they do not overlap in files.
+The web version inside Telegram's built-in browser. The bot is only an entry point and does not see
+notes; signing in is the same as in the browser; storage inside Telegram is unreliable — the same
+queue rules. Presentation specifics — Д.6. Depends on section 7.
 
-## 9. Questions for the owner
+## 9. Order and size
+
+| Step                        | Size   | Risk to data  | Depends on      |
+| --------------------------- | ------ | ------------- | --------------- |
+| 0. Tooling, server, key     | small  | none          | —               |
+| Д. Design and prototype     | medium | none          | —, start now    |
+| А1. Mobile shell in browser | large  | none          | approved design |
+| А2. Rust on Android (spike) | medium | none          | —, start now    |
+| А3. Local vault             | medium | medium        | А2              |
+| А4. Sync, kill tests        | medium | high (strict) | А3              |
+| А5. Signed APK, updates     | small  | low           | А4              |
+
+In parallel: design (Д) and the Android spike (А2) — they do not overlap in files; then the shell
+(А1) while А3 is done.
+
+## 10. Questions for the owner
 
 1. Editing by tapping the text, without an "Edit" button, as in Obsidian and Notion (Д.9). Agreed?
 2. Does quick capture save to "Inbox" or to the daily note by default?
-3. What is needed on the phone right away besides notes: databases (viewing), tasks, the graph?
-4. Attachments are downloaded only on tap — is that right?
+3. Besides notes in 0.1.11: databases viewing only — enough? Tasks, the graph?
+4. The vault in the app's own storage first, a shared folder later (А3) — agreed?
+5. Attachments on the phone: all, or on tap by default?

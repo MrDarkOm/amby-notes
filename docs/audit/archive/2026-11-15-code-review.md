@@ -163,7 +163,7 @@ were uncommitted at the start of the review (details in the appendix).
 | SAVE-11  | Saving      | Medium                 | Every autosave is a synchronous fsync and SQLite on the main thread                                | hypothesis | M      |      |
 | SAVE-12  | Saving      | Medium                 | The canvas and sketch hooks are near copies                                                        | author     | M      |      |
 | SAVE-13  | Saving      | Medium                 | The saving tests check a fake renderer                                                             | author     | M      |      |
-| EDIT-03  | Editor      | Medium                 | `[..](..)`, `<b>`, addresses with a space typed in Live read back differently                      | author     | M      | yes* |
+| EDIT-03  | Editor      | Medium                 | `[..](../..)`, `<b>`, addresses with a space typed in Live read back differently                   | author     | M      | yes* |
 | EDIT-04  | Editor      | Medium                 | Edit invariants are checked without live plugins                                                   | author     | S      |      |
 | EDIT-05  | Editor      | Medium                 | `TiptapEditor.tsx` mixes saving with menus; recurring fixes are here                               | author     | M      |      |
 | CORE-04  | Rust core   | Medium                 | Every note open reads and parses the whole vault                                                   | ✔ (sample) | M      |      |

@@ -1,5 +1,7 @@
 # Note Pages roadmap
 
+> 20 December 2026 · Card 35 tracks page creation from templates as optional scope. The following dated material is design history.
+
 Status as of 2026-11-26: **six editor features implemented; templates planned**. These items extend the shared
 [note pages editor](../../src/components/workspace/editor/MAP.md) wherever a note offers pages.
 

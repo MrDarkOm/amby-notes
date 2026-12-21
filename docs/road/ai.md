@@ -1,5 +1,7 @@
 # AI: plans
 
+> 20 December 2026 · Cards 51 and M11 cover integration checks. Z02 and Z03 defer panel extensions and agent stages. The following dated material is design history.
+
 Status as of 2026-11-03 (checked against the code). AI agent contracts: [ai-harness](../ai-harness.md), [state and log](../ai-state-format.md), [action catalog](../ai-action-catalog.md), [Codex](../ai-codex-provider.md). Deferred: [target/ai.md](target/ai.md). External AI agents and the vault through `amby mcp`: [cli.md](cli.md).
 
 | Part                    | What                                                            | Status                                                             |

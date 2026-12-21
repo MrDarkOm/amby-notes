@@ -28,10 +28,10 @@ than silently changing source data to match a plan.
 
 ## Folder layout
 
-- `docs/` holds contracts and audits that describe the present behavior.
+- `docs/` holds current contracts and navigation.
 - [ai/](ai/MAP.md) holds the agent instructions: the root code map (`ai/MAP.md`, entry point from `AGENTS.md`),
   [agent guidelines](ai/agent-guidelines.md) and [agent context design](ai/agent-context.md).
-- [road/](road/) holds everything planned, one file per category: [ai](road/ai.md) (AI panel, provider
+- [road/](road/) holds design references by category: [ai](road/ai.md) (AI panel, provider
   connections, write-capable agent), [mobile](road/mobile.md), [sync](road/sync.md) (gate reports; the plan
   itself is [sync-plan.md](sync-plan.md)), [boards](road/boards.md) (Excalidraw board), [modules](road/modules.md)
   (modules and plugins), [cli](road/cli.md) (`amby` command, `amby mcp`, `amby-core` without Tauri),
@@ -40,12 +40,10 @@ than silently changing source data to match a plan.
   [creative-ux](road/creative-ux.md) (UX fixes of the creative workshop, from a review on 2026-11-23),
   [Note Pages](road/note-pages.md) (navigation, tab ordering, and page templates),
   and [design system](road/design-system.md) (Tailwind 4.3, tokens by category, theme format 2, plugin tokens).
-  Each file opens with a status table; its parts are
-  the former separate plans. Status and counts can reflect an earlier revision; do not bulk-load these files.
-- [audit/](audit/) holds the audits, one folder or file each: [storage](audit/storage-issues-audit.md),
-  [database stabilization](audit/database-stabilization.md), [Windows](audit/windows-audit-2026-09-28.md), the
-  [editor audit](audit/editor-audit-2026-10/), the [UI/UX polish audit](audit/ui-ux-audit-2026-11/README.md), and the
-  [CLI audit](audit/cli-audit-2026-12-02.md). They are evidence at a date, not contracts.
+- [Board workflow](road/agent-tasks.md) explains how to follow the owner's Amby task database.
+  Consult card 00 for scheduling, dependencies, evidence and owner checks. Historical plans do not assign work.
+- [Archived audits](audit/archive/) contain the original reviews, measurement runs and superseded action lists.
+  Use them only for the specific dated evidence a card requests.
 - [road/target/](road/target/README.md) lists what was deferred on purpose (sync, AI, editor, safety,
   platforms) and the product [ideas](road/target/IDEAS.md). Read it before proposing "next" work.
 - `docs/archive/` (local archive) is local only and is not in git (ignored): full texts of old plans, audits, handoffs and
@@ -57,7 +55,7 @@ than silently changing source data to match a plan.
 
 - `*-plan.md`, `*-audit-*.md` and dated platform audits capture proposed work or evidence. Locate them with
   `rg --files docs` when the task names that initiative. A checkbox is not a substitute for verifying code.
-- Plans keep a "Status" line at the top (checked 2026-11-03); read it first. Audits live in [audit/](audit/).
+- Check the live card before treating any dated action item as open.
 
 When a contract changes, update its owning document and the map only if routing
 changes. Keep detailed facts in one owner rather than copying whole contracts.

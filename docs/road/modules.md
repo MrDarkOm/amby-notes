@@ -1,5 +1,7 @@
 # Modules and plugins: plans and audits
 
+> 20 December 2026 · Installed packages, Community listings, offline installation and developer reload are available. Confirm trust and runtime restrictions against current code. See 22, 23, 51, M03 and M10. The following dated material is design history.
+
 Status as of 2026-12-07: built-in modules (`tags`, `favorites`, `databases`, `history`, `links`, `graph`, `ai`, `excalidraw`, `canvas`, `supernotes`, `templates`, `daily`) ship inside the app and can only be switched on or off—never packaged, downloaded, or removed. Only **plugins** (today: Creative Workshop `amby.creative`, see [plugins.md](plugins.md)) are separate signed `.amby-pkg` packages. Starting sets (Minimal, Standard, Writer), the first-launch welcome wizard, the own-preset workspace model ("My preset"), and the versioned built-in → own preset migration (with read-only preflight, `.amby/migrations/preset-own-v1/` backup/outcome journal, and rollback) are implemented. The `ModuleHost`, registries, and Rust Ed25519 package manager are implemented; third-party community execution remains disabled (`INSTALLED_MODULE_EXECUTION_ENABLED = false`, `THIRD_PARTY_PACKAGES_ENABLED = false`). Replacing the leaked signing key (`amby-official-2026-11`) is done in code and Keychain: [target/safety-and-platforms.md](target/safety-and-platforms.md).
 
 | Part                         | What                                 | Status              |

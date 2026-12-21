@@ -32,7 +32,7 @@ The database stabilization audit ([`docs/audit/database-stabilization.md`](datab
 ### 2.2. No crash recovery for batch mutations (Defect R2, P1)
 
 - **Files:** [`src-tauri/src/database/mutations.rs`](../../src-tauri/src/database/mutations.rs#L1625), [`src-tauri/src/database/mutations.rs`](../../src-tauri/src/database/mutations.rs#L1693)
-- **The problem:** When several database cells/rows are edited in a batch ([`apply_database_value_batch`](../../src-tauri/src/commands/database.rs)), the original bytes for the compensating rollback are held **only in RAM** (`Vec<u8>`).
+- **The problem:** When several database cells/rows are edited in a batch ([`apply_database_value_batch`](../../../src-tauri/src/commands/database.rs)), the original bytes for the compensating rollback are held **only in RAM** (`Vec<u8>`).
 - **Cause:** There is no durable on-disk log before the write begins.
 - **Consequences:** If the process crashes mid-write (for example, on the 10th note out of 20), the OS terminates abnormally, or power is lost, the database is left torn and partially updated. There is no crash recovery mechanism or idempotent retry of the operation after a restart.
 
@@ -61,7 +61,7 @@ The database stabilization audit ([`docs/audit/database-stabilization.md`](datab
 
 ## 3. Risks of the module architecture and space isolation (0.1.5)
 
-The audit of the module system ([`docs/road/modules.md`](../road/modules.md)) revealed architectural inconsistencies:
+The audit of the module system ([`docs/road/modules.md`](../../road/modules.md)) revealed architectural inconsistencies:
 
 ### 3.1. Vault path leak when switching spaces
 
@@ -83,7 +83,7 @@ Amby vaults are often placed in cloud-sync folders (iCloud Drive, Syncthing, Dro
 
 ### 4.1. Autosave blocked by an external conflict (Silent Data Stagnation)
 
-- **Files:** [`src/components/workspace/file-actions/use-markdown-autosave.ts`](../../src/components/workspace/file-actions/use-markdown-autosave.ts#L66-L69), [`src/components/workspace/external-conflict-dialog.tsx`](../../src/components/workspace/external-conflict-dialog.tsx)
+- **Files:** [`src/components/workspace/file-actions/use-markdown-autosave.ts`](../../../src/components/workspace/file-actions/use-markdown-autosave.ts#L66-L69), [`src/components/workspace/external-conflict-dialog.tsx`](../../../src/components/workspace/external-conflict-dialog.tsx)
 - **The problem:** If an external program (or a cloud synchronizer) updated the file on disk while a document with unsaved edits is open in Amby, the autosave coordinator puts the document into a paused state (`autosave.pause()`), throwing `AutosaveConflictPausedError`.
 - **Consequences:** If the user did not notice the conflict dialog that popped up or dismissed it without choosing an action, **autosave for that document stops completely**. For all the following hours of work, the text is saved only in RAM and in the emergency drafts in `.amby/recovery/`, and never reaches the disk.
 
@@ -95,7 +95,7 @@ Amby vaults are often placed in cloud-sync folders (iCloud Drive, Syncthing, Dro
 
 ### 4.3. False conflicts from the watcher fingerprint timeout (8 seconds)
 
-- **Files:** [`src-tauri/src/watcher.rs`](../../src-tauri/src/watcher.rs#L12)
+- **Files:** [`src-tauri/src/watcher.rs`](../../../src-tauri/src/watcher.rs#L12)
 - **The problem:** Suppression of file system events caused by the application's own writes is based on fingerprints with a time-to-live of `SELF_WRITE_RECORD_TTL = Duration::from_secs(8)`.
 - **Consequences:** On slow network drives (SMB/NFS) or with an overloaded iCloud, a file system event may arrive more than 8 seconds late. In that case Amby does not recognize its own write and treats it as an external change, provoking false conflicts.
 
@@ -105,13 +105,13 @@ Amby vaults are often placed in cloud-sync folders (iCloud Drive, Syncthing, Dro
 
 ### 5.1. Risk of exhausting the `localStorage` quota in Web/Dev mode
 
-- **Files:** [`src/lib/recovery-drafts.ts`](../../src/lib/recovery-drafts.ts#L91-L104)
+- **Files:** [`src/lib/recovery-drafts.ts`](../../../src/lib/recovery-drafts.ts#L91-L104)
 - **The problem:** In the browser (when developing via `npm run dev`), emergency recovery drafts and the virtual file system are stored in `localStorage`.
 - **Consequences:** When working with large notes or several tabs, the 5 MB limit is quickly exhausted, with an uncaught `QuotaExceededError`.
 
 ### 5.2. Leftover drafts accumulate when files are moved externally
 
-- **Files:** [`src/lib/recovery-drafts.ts`](../../src/lib/recovery-drafts.ts#L280-L310), [`src-tauri/src/recovery.rs`](../../src-tauri/src/recovery.rs)
+- **Files:** [`src/lib/recovery-drafts.ts`](../../../src/lib/recovery-drafts.ts#L280-L310), [`src-tauri/src/recovery.rs`](../../src-tauri/src/recovery.rs)
 - **The problem:** A draft is cleared only on a successful `onSaveSuccess` event. If the user closes a tab that has an error, or the file is renamed/deleted by an external program at the moment of failure, the draft in `.amby/recovery/` stays on disk until the TTL expires (14 days). Every subsequent time a file with the same path is opened, the system persistently offers to restore the stale draft.
 
 ---
@@ -120,7 +120,7 @@ Amby vaults are often placed in cloud-sync folders (iCloud Drive, Syncthing, Dro
 
 ### 6.1. Global serialization of all write operations (`db.mutation_gate`)
 
-- **Files:** [`src-tauri/src/commands/notes.rs`](../../src-tauri/src/commands/notes.rs#L35), [`src-tauri/src/commands/notes.rs`](../../src-tauri/src/commands/notes.rs#L129), [`src-tauri/src/vault_context.rs`](../../src-tauri/src/vault_context.rs)
+- **Files:** [`src-tauri/src/commands/notes.rs`](../../../src-tauri/src/commands/notes.rs#L35), [`src-tauri/src/commands/notes.rs`](../../../src-tauri/src/commands/notes.rs#L129), [`src-tauri/src/vault_context.rs`](../../src-tauri/src/vault_context.rs)
 - **The problem:** All mutations (saving notes with `write_note`, regular files with `write_file`, creating conflict copies, renaming) acquire a single mutex, `db.mutation_gate`.
 - **Consequences:** Inside the lock, data preparation, writing the history snapshot to disk, the atomic write of the temporary file, `sync_all()`, `rename()`, and the synchronous update of the SQLite index are all performed. Any disk I/O delay blocks absolutely all background autosaves of other open documents.
 
@@ -132,7 +132,7 @@ Amby vaults are often placed in cloud-sync folders (iCloud Drive, Syncthing, Dro
 
 ### 6.3. Synchronous markup parsing on every note save
 
-- **Files:** [`src-tauri/src/commands/notes.rs`](../../src-tauri/src/commands/notes.rs#L180-L189), [`src-tauri/src/index/note_index.rs`](../../src-tauri/src/index/note_index.rs#L380)
+- **Files:** [`src-tauri/src/commands/notes.rs`](../../../src-tauri/src/commands/notes.rs#L180-L189), [`src-tauri/src/index/note_index.rs`](../../src-tauri/src/index/note_index.rs#L380)
 - **The problem:** Every time the autosave debounce fires, the note-saving thread makes a full pass over the text to extract wiki links (`extract_links`) and tags, after which a synchronous SQLite transaction is opened. For notes of several thousand lines, this creates CPU load spikes and delays in the autosave cycle.
 
 ---

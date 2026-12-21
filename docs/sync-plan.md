@@ -2279,7 +2279,7 @@ subscription does not take up disk space on the server.
 
 ## Appendix Т. Fixes from the security review: Б2 and Б3 (13 November 2026, owner's decision)
 
-The findings are in the [Э5 security review](road/target/sync-security-review.md). The strict order of section 6:
+The findings are in the [Э5 security review](audit/archive/sync-security-review.md). The strict order of section 6:
 server, client and engine. Decisions П, Д and Л remain in force, except where explicitly refined here.
 
 ### Т.1. Б3: ownership and write in one transaction
@@ -2324,7 +2324,7 @@ not_found`, token revoked — the same `401` as before; nothing is written. The 
 
 ## Appendix Х. Server limits: Б1, Б4, Б5 (13 November 2026, owner's decision)
 
-The findings are in the [Э5 security review](road/target/sync-security-review.md). The strict order of section 6.
+The findings are in the [Э5 security review](audit/archive/sync-security-review.md). The strict order of section 6.
 Decisions П, Е, Н and Т remain in force, except where explicitly refined here. The new settings are read from the
 environment (П40); each has a default value at which an ordinary own server works as before.
 
@@ -2385,7 +2385,7 @@ server_busy` with `Retry-After`, while small requests go through; after they clo
 
 ## Appendix Ц. Password for dangerous actions: Б10 (13 November 2026, owner's decision)
 
-Finding Б10 of the [security review](road/target/sync-security-review.md): deleting the server copy of a
+Finding Б10 of the [security review](audit/archive/sync-security-review.md): deleting the server copy of a
 space required only the device token, and a password change did not offer to disconnect the other
 devices. The owner decided: deletion from the server requires the current password; after a password change the app
 asks whether to disconnect the other devices. Server and client — the strict order of section 6, the app —
@@ -2437,7 +2437,7 @@ lightweight. Л1–Л11 remain in force, except where refined here.
 
 ## Appendix Ч. Low-risk server findings: Б6, Б7, Б8 (22 November 2026, owner's decision)
 
-The findings are in the [Э5 security review](road/target/sync-security-review.md). The owner asked to fix
+The findings are in the [Э5 security review](audit/archive/sync-security-review.md). The owner asked to fix
 all three. The outside behaviour changes only where stated (Ч2, Ч3); the protocol stays version 1.
 
 - **Ч1. Б6: database work does not stall the runtime.** Every database call and write transaction, the

@@ -1,5 +1,7 @@
 # Major dependency updates: what is left
 
+> 20 December 2026 · Tailwind 4.3, the pre-0.1.10 dependency batch and Rust 1.100 pin are in place. See 03 for release reproducibility and Z07 for deferred upgrades. The list below is historical.
+
 Results of the 3 November 2026 experiment (branch `experiment/major-deps` from `d7f6561`, deleted on 6 November; commits
 `a62a906` — Tailwind 4, `3c4394e` — Rust). The branch fell 75 commits behind `dev`, so it does not need to be
 carried over: each update is redone from `dev`, as a separate PR, following the steps below.
