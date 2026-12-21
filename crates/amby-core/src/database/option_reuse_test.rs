@@ -1,8 +1,8 @@
 //! Card 13 (R4): how a note's option NAME in YAML resolves to an option ID when names are reused
 //! and renamed. The rule every resolver shares (`PropertyDefinition::find_option_id`): an exact
 //! ID or name, else a name in another case, else a former name (alias). These tests pin today's
-//! behaviour, including the one the owner has to decide on: reusing a former name for another
-//! option silently re-points notes that still say the old name (see the report).
+//! behaviour. Since 2026-12-22 an edit that would give a row another option this way is refused;
+//! a former name that no row uses is free, and notes outside the database do not count.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -158,6 +158,18 @@ impl Fixture {
         Ok(())
     }
 
+    /// A row of the database that says `Stage: <yaml>`.
+    fn write_row(&self, file: &str, yaml_value: &str) -> (PathBuf, Vec<u8>) {
+        let path = Path::new(&self.database.manifest_path)
+            .parent()
+            .unwrap()
+            .join(file);
+        let id = ulid::Ulid::generate();
+        let bytes = format!("---\namby-id: {id}\nStage: {yaml_value}\n---\nBody\n").into_bytes();
+        fs::write(&path, &bytes).unwrap();
+        (path, bytes)
+    }
+
     /// A note outside any database folder that still says `Stage: <yaml>`; returns its bytes.
     fn write_note(&self, file: &str, yaml_value: &str) -> (PathBuf, Vec<u8>) {
         let path = self.vault.join(file);
@@ -204,7 +216,7 @@ fn yaml_for(kind: &str, name: &str) -> String {
 fn reusing_a_former_name_re_points_notes_that_still_use_it_without_touching_them() {
     // The scenario of the card. A: "In progress" -> "Doing" (alias "In progress" kept); then B is
     // created as "In progress". Today a note that says `In progress` silently becomes B, and no
-    // note file is rewritten at any step. OWNER DECISION: see the report.
+    // note file is rewritten at any step. The note here is outside the database, so nothing refuses.
     for kind in KINDS {
         let mut f = fixture(kind, &["In progress", "Done"]);
         let a = f.id_of("In progress");
@@ -518,4 +530,73 @@ fn a_multi_select_naming_one_option_twice_through_its_name_and_alias_is_dropped_
     let value = read_value(&f, &note).unwrap();
     assert_eq!(ids(Some(value.clone())), [a.clone(), a, f.id_of("Done")]);
     assert!(!is_valid_assignment(&value, &f.definition()));
+}
+
+/// The edit is refused, and neither the row nor the manifest changes.
+fn assert_former_name_refused(f: &mut Fixture, row: &Path, entries: &[(Option<&str>, &str)]) {
+    let manifest = fs::read(&f.database.manifest_path).unwrap();
+    let bytes = fs::read(row).unwrap();
+    let error = f.try_set_options(entries).unwrap_err();
+    assert_eq!(error, "A row still uses the former name of another option");
+    assert_eq!(fs::read(&f.database.manifest_path).unwrap(), manifest);
+    assert_eq!(fs::read(row).unwrap(), bytes);
+}
+
+#[test]
+fn a_former_name_a_row_still_uses_cannot_go_to_another_option() {
+    for kind in KINDS {
+        let mut f = fixture(kind, &["In progress", "Done"]);
+        let a = f.id_of("In progress");
+        let done = f.id_of("Done");
+        f.set_options(&[(Some(&a), "Doing"), (Some(&done), "Done")]);
+        // Another letter case in the row is the same name.
+        let (row, _) = f.write_row("Row.md", &yaml_for(kind, "in PROGRESS"));
+        // A new option, and a renamed one.
+        assert_former_name_refused(
+            &mut f,
+            &row,
+            &[
+                (Some(&a), "Doing"),
+                (Some(&done), "Done"),
+                (None, "In progress"),
+            ],
+        );
+        assert_former_name_refused(
+            &mut f,
+            &row,
+            &[(Some(&a), "Doing"), (Some(&done), "In Progress")],
+        );
+        assert_eq!(ids(read_value(&f, &row)), vec![a.clone()], "{kind}");
+
+        // Once the row says the current name, the former one is free.
+        f.write_row("Row.md", &yaml_for(kind, "Doing"));
+        f.set_options(&[
+            (Some(&a), "Doing"),
+            (Some(&done), "Done"),
+            (None, "In progress"),
+        ]);
+        assert_eq!(ids(read_value(&f, &row)), vec![a.clone()], "{kind}");
+    }
+}
+
+#[test]
+fn swapping_names_that_rows_use_is_refused_and_giving_a_name_back_is_not() {
+    let mut f = fixture("select", &["Red", "Blue"]);
+    let red = f.id_of("Red");
+    let blue = f.id_of("Blue");
+    let (row, _) = f.write_row("Red one.md", "Red");
+    assert_former_name_refused(&mut f, &row, &[(Some(&red), "Blue"), (Some(&blue), "Red")]);
+    f.set_options(&[(Some(&red), "Crimson"), (Some(&blue), "Blue")]);
+    f.set_options(&[(Some(&red), "Red"), (Some(&blue), "Blue")]);
+    assert_eq!(ids(read_value(&f, &row)), [red]);
+}
+
+#[test]
+fn the_name_of_a_removed_option_can_be_used_again() {
+    // The option itself is gone, so no surviving option loses the row.
+    let mut f = fixture("select", &["Todo", "Done"]);
+    let done = f.id_of("Done");
+    f.write_row("Row.md", "Todo");
+    f.set_options(&[(Some(&done), "Done")]);
+    f.set_options(&[(Some(&done), "Done"), (None, "Todo")]);
 }

@@ -477,7 +477,7 @@ delegation and the Databases module like `db field add`. They have no `--dry-run
 adds one option at the end of a select, multi-select or status field. Existing options, their IDs and
 every stored value stay as they are. Without `--color` the least used colour of the app's palette is
 chosen; `--group` is only for a Status option (`notStarted` by default). A name the property has (in any
-case) is `optionExists` (exit 6), a bad colour or group `invalidValue` (2), and a property without options
+case) is `optionExists` (exit 6), the former name of another option that rows still use is `optionNameInUse` (6), a bad colour or group `invalidValue` (2), and a property without options
 `unsupportedProperty`. This is the only way to add an option from the terminal: `db set`, `db new --set`
 and `prop set` still refuse a value that is not an option (`unknownOption`), so a typo never becomes an
 option. An agent should add an option only when the person asked for it. MCP has the same

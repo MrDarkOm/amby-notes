@@ -451,7 +451,7 @@ impl PropertyDefinition {
     }
 
     /// The ID, name and former names of each option of a choice property.
-    fn options(&self) -> Vec<(&str, &str, &[String])> {
+    pub(super) fn options(&self) -> Vec<(&str, &str, &[String])> {
         match self {
             Self::Select(fields) | Self::MultiSelect(fields) => fields
                 .config

@@ -103,7 +103,7 @@ impl Error {
             "accessDenied" | "outsideWriteScope" => 5,
             "alreadyExists" | "revisionConflict" | "mutationConflict" | "rowExists"
             | "valueChanged" | "unreadableValue" | "propertyExists" | "optionExists"
-            | "operationIdReused" => 6,
+            | "optionNameInUse" | "operationIdReused" => 6,
             "vaultBusy" | "vaultNotActive" | "recoveryRequired" => 7,
             "invalidEncoding"
             | "invalidFrontmatter"
@@ -205,6 +205,10 @@ impl Error {
             "optionExists" => (
                 "The property already has an option with that name.",
                 "У свойства уже есть вариант с таким именем.",
+            ),
+            "optionNameInUse" => (
+                "Another option had this name before, and rows still use it, so they would silently change option. Choose another name.",
+                "Так раньше назывался другой вариант, и строки ещё хранят это имя: они незаметно сменили бы вариант. Выберите другое имя.",
             ),
             "itemNotFound" => (
                 "The section has no checklist item with that number. Items are counted from 1 within the section.",
@@ -1289,6 +1293,7 @@ fn known_code(code: &str) -> &'static str {
         "statusRequired",
         "propertyExists",
         "optionExists",
+        "optionNameInUse",
         "invalidTitle",
         "itemNotFound",
     ];

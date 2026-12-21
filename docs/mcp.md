@@ -398,7 +398,7 @@ as `cursor` to continue. Catalogs return up to 100 entries and mark truncation.
 Complex writes use a bounded request and a bounded affected-path preview.
 Clients should inspect the tool error field. Common codes include
 `accessDenied`, `outsideWriteScope`, `revisionConflict`, `operationIdReused`,
-`vaultNotActive`, `recoveryRequired` and `desktopRequestInterrupted`. A schema change adds `propertyExists` (a property with that name, in any case) and `optionExists`.
+`vaultNotActive`, `recoveryRequired` and `desktopRequestInterrupted`. A schema change adds `propertyExists` (a property with that name, in any case) and `optionExists`; `optionNameInUse` means that rows still use this name for another, renamed option.
 
 Operations that take the vault's lease wait up to 10 seconds for another command
 and then return `vaultBusy` ([waiting](cli.md#several-commands-at-once)).

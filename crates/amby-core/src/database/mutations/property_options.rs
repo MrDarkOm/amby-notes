@@ -3,7 +3,10 @@ use std::path::Path;
 
 use serde_json::json;
 
-use crate::database::format::{parse_manifest, prepare_json, raw_revision, PropertyDefinition};
+use crate::database::format::{
+    frontmatter_value_to_property_value, parse_manifest, prepare_json, raw_revision,
+    resolve_property_yaml_value, PropertyDefinition, PropertyValue,
+};
 use crate::database::validation::validate_manifest;
 use crate::frontmatter::{self};
 use crate::self_write::{self, SelfWriteTracker};
@@ -124,11 +127,76 @@ fn no_options() -> Refusal {
     Refusal::option(OptionRefusal::NoOptions, "This property has no options")
 }
 
+fn option_ids(value: Option<PropertyValue>) -> Vec<String> {
+    match value {
+        Some(PropertyValue::Select { option_id, .. } | PropertyValue::Status { option_id, .. }) => {
+            vec![option_id]
+        }
+        Some(PropertyValue::MultiSelect { option_ids, .. }) => option_ids,
+        _ => Vec::new(),
+    }
+}
+
+/// Rows hold the option *name*, so an option that takes the (former) name of another one would
+/// silently take over the rows that still say it. Refused while such a row exists. Rows are read
+/// only when a name really changes hands; a row whose YAML cannot be parsed holds no value.
+fn ensure_rows_keep_their_options(
+    vault: &Path,
+    database_id: &str,
+    before: &PropertyDefinition,
+    after: &PropertyDefinition,
+) -> Result<(), Refusal> {
+    let survives = |id: &str| after.options().iter().any(|(other, _, _)| *other == id);
+    let changes_hands = before.options().iter().any(|(id, name, aliases)| {
+        survives(id)
+            && std::iter::once(*name)
+                .chain(aliases.iter().map(String::as_str))
+                .any(|label| {
+                    before.find_option_id(label) == Some(*id)
+                        && after.find_option_id(label).is_some_and(|new| new != *id)
+                })
+    });
+    if !changes_hands {
+        return Ok(());
+    }
+    let discovery = crate::database::discovery::discover_vault(vault)?;
+    for note in discovery
+        .notes
+        .iter()
+        .filter(|note| note.owner_database_id.as_deref() == Some(database_id))
+    {
+        let bytes = fs::read(&note.path).map_err(Refusal::io)?;
+        let Ok(Some(mapping)) =
+            frontmatter::frontmatter_yaml_mapping(&String::from_utf8_lossy(&bytes))
+        else {
+            continue;
+        };
+        let read = |property: &PropertyDefinition| {
+            option_ids(
+                resolve_property_yaml_value(&mapping, property)
+                    .and_then(|yaml| frontmatter_value_to_property_value(yaml, property)),
+            )
+        };
+        let moved = read(before)
+            .iter()
+            .zip(read(after))
+            .any(|(old, new)| *old != new && survives(old));
+        if moved {
+            return Err(Refusal::option(
+                OptionRefusal::FormerNameInUse,
+                "A row still uses the former name of another option",
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Replaces the option list of a Select, Multi-select or Status property.
 ///
 /// Values already stored in records are never rewritten: a removed option stays
 /// referenced by its ID and is shown as a missing option (a diagnostic value),
-/// so deleting an option can never lose data.
+/// so deleting an option can never lose data. An edit that would silently give a row another
+/// option (a name that changes hands) is refused.
 pub fn update_database_property_options(
     vault: &Path,
     watcher: &SelfWriteTracker,
@@ -259,6 +327,17 @@ pub fn update_database_property_options(
             store_default_options(&mut fields.config.extra, default_ids);
         }
         _ => return Err(no_options()),
+    }
+
+    let property_of = |manifest: &crate::database::format::DatabaseManifest| {
+        manifest
+            .properties
+            .iter()
+            .find(|property| property.id() == Some(request.property_id.as_str()))
+            .cloned()
+    };
+    if let (Some(before), Some(after)) = (property_of(&parsed.value), property_of(&manifest)) {
+        ensure_rows_keep_their_options(vault, &request.database_id, &before, &after)?;
     }
 
     let report = validate_manifest(&manifest);

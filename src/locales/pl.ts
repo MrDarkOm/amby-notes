@@ -1808,6 +1808,8 @@ export const pl = {
       not_found:
         "Nie znaleziono właściwości, widoku lub rekordu: mogły zostać usunięte lub przeniesione. Nic nie zostało zmienione. Odśwież listę i spróbuj ponownie.",
       name_taken: "Ta nazwa jest już zajęta. Wpisz inną.",
+      former_name_in_use:
+        "Tak wcześniej nazywała się inna opcja, a część wierszy nadal używa tej nazwy. Niezauważenie zmieniłyby opcję. Wpisz inną nazwę.",
       invalid_name: "Nazwa jest niedozwolona: jest pusta lub zawiera zabronione znaki. Wpisz inną.",
       has_dependents:
         "Nie można zmienić typu, dopóki od tej właściwości zależą inne (formuły lub podsumowania). Nic nie zostało zmienione.",

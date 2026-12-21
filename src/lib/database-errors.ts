@@ -15,6 +15,7 @@ const REASONS: Record<FailureReason, true> = {
   read_only: true,
   not_found: true,
   name_taken: true,
+  former_name_in_use: true,
   invalid_name: true,
   values_not_empty: true,
   has_dependents: true,

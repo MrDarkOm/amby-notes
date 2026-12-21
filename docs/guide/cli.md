@@ -888,7 +888,7 @@ Area	Web	#22c55e
 ```
 
 Without `--color` the least used colour of the palette is chosen. Adding an option that exists is
-`optionExists`; the stored values of rows and the other options are not touched.
+`optionExists`, and a former name of another option that rows still use is `optionNameInUse`; the stored values of rows and the other options are not touched.
 
 **Name a row by a short key (`TASK-124`)**
 

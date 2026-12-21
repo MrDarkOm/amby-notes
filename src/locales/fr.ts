@@ -1830,6 +1830,8 @@ export const fr = {
       not_found:
         "La propriété, la vue ou l’enregistrement est introuvable : il a peut-être été supprimé ou déplacé. Rien n’a été modifié. Actualisez la liste et réessayez.",
       name_taken: "Ce nom est déjà pris. Saisissez-en un autre.",
+      former_name_in_use:
+        "Une autre option portait ce nom et certaines lignes l’utilisent encore. Elles changeraient d’option sans prévenir. Saisissez un autre nom.",
       invalid_name:
         "Ce nom n’est pas autorisé : il est vide ou contient des caractères interdits. Saisissez-en un autre.",
       has_dependents:

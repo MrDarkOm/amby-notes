@@ -1817,6 +1817,8 @@ export const it = {
       not_found:
         "La proprietà, la vista o il record non sono stati trovati: potrebbero essere stati eliminati o spostati. Non è cambiato nulla. Aggiorna l'elenco e riprova.",
       name_taken: "Questo nome è già in uso. Inseriscine un altro.",
+      former_name_in_use:
+        "Un’altra opzione aveva questo nome e alcune righe lo usano ancora. Cambierebbero opzione senza avviso. Inserisci un altro nome.",
       invalid_name:
         "Il nome non è consentito: è vuoto o contiene caratteri vietati. Inseriscine un altro.",
       has_dependents:

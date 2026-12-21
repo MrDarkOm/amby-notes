@@ -1811,6 +1811,8 @@ export const ptBR = {
       not_found:
         "A propriedade, a visualização ou o registro não foi encontrado: pode ter sido excluído ou movido. Nada foi alterado. Atualize a lista e tente novamente.",
       name_taken: "Este nome já está em uso. Digite outro.",
+      former_name_in_use:
+        "Outra opção tinha este nome antes, e algumas linhas ainda o usam. Elas mudariam de opção sem aviso. Digite outro nome.",
       invalid_name: "O nome não é permitido: está vazio ou tem caracteres proibidos. Digite outro.",
       has_dependents:
         "O tipo não pode ser alterado enquanto outras propriedades (fórmulas ou rollups) dependerem desta. Nada foi alterado.",

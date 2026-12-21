@@ -1744,6 +1744,8 @@ export type FailureReason =
 "name_taken" | 
 /**  The name or title is empty, too long or not allowed. */
 "invalid_name" | 
+/**  A row still uses the former name of another option, so the name cannot change hands. */
+"former_name_in_use" | 
 /**  A property type can change only after its values are cleared. */
 "values_not_empty" | 
 /**  Another property is computed from this one. */

@@ -831,7 +831,7 @@ fn reason_code(reason: FailureReason) -> &'static str {
         FailureReason::Locked => "locked",
         FailureReason::ReadOnly => "readOnly",
         FailureReason::NotFound => "notFound",
-        FailureReason::NameTaken => "mutationConflict",
+        FailureReason::NameTaken | FailureReason::FormerNameInUse => "mutationConflict",
         FailureReason::InvalidName | FailureReason::InvalidConfig => "invalidArguments",
         FailureReason::InvalidValue => "invalidValue",
         FailureReason::RelationInvalid => "invalidRelation",

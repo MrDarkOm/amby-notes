@@ -1765,6 +1765,8 @@ export const en = {
       not_found:
         "The property, view or record was not found: it may have been deleted or moved. Nothing was changed. Refresh the list and try again.",
       name_taken: "This name is already taken. Enter another one.",
+      former_name_in_use:
+        "Another option had this name before, and some rows still use it. They would silently change option. Enter a different name.",
       invalid_name:
         "The name is not allowed: it is empty or has forbidden characters. Enter another one.",
       has_dependents:

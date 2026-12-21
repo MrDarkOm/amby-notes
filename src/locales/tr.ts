@@ -1780,6 +1780,8 @@ export const tr = {
       not_found:
         "Özellik, görünüm veya kayıt bulunamadı: silinmiş veya taşınmış olabilir. Hiçbir şey değişmedi. Listeyi yenileyip yeniden deneyin.",
       name_taken: "Bu ad zaten kullanılıyor. Başka bir ad girin.",
+      former_name_in_use:
+        "Bu ad daha önce başka bir seçeneğe aitti ve bazı satırlar hâlâ onu kullanıyor. Bu satırların seçeneği fark edilmeden değişirdi. Başka bir ad girin.",
       invalid_name:
         "Bu ada izin verilmiyor: boş veya yasak karakterler içeriyor. Başka bir ad girin.",
       has_dependents:

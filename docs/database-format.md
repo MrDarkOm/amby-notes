@@ -273,7 +273,8 @@ A record stores the option's **name** in the frontmatter (`find_option_id` finds
 option by ID, exact name, name or alias in any case of every script, in this order), so on renaming the old name
 stays in the option's `aliases`: records saved before the rename keep
 pointing to the same option. The name always outranks an alias: an alias that matches
-the current name of any option is dropped.
+the current name of any option is dropped. An edit that would give a row another option
+this way (a new or renamed option takes a name the row still stores) is refused.
 
 The `update_database_property_options` command replaces the list as a whole (IDs
 are kept for existing options, new ones get ULIDs), checks the color

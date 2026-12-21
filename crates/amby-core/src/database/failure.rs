@@ -33,6 +33,8 @@ pub enum FailureReason {
     NameTaken,
     /// The name or title is empty, too long or not allowed.
     InvalidName,
+    /// A row still uses the former name of another option, so the name cannot change hands.
+    FormerNameInUse,
     /// A property type can change only after its values are cleared.
     ValuesNotEmpty,
     /// Another property is computed from this one.
@@ -82,6 +84,7 @@ impl FailureReason {
             FormulaInvalid,
             LastView,
             NameTaken,
+            FormerNameInUse,
             InvalidName,
             YamlConflict,
             NotFound,
@@ -107,6 +110,7 @@ impl FailureReason {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OptionRefusal {
     NameTaken,
+    FormerNameInUse,
     NameRequired,
     TooManyOptions,
     NoOptions,
@@ -120,6 +124,7 @@ impl OptionRefusal {
     pub fn reason(self) -> FailureReason {
         match self {
             Self::NameTaken => FailureReason::NameTaken,
+            Self::FormerNameInUse => FailureReason::FormerNameInUse,
             Self::NameRequired => FailureReason::InvalidName,
             Self::PropertyNotFound => FailureReason::NotFound,
             Self::TooManyOptions | Self::NoOptions | Self::UnknownStatusGroup | Self::BadColor => {
@@ -134,6 +139,7 @@ impl OptionRefusal {
     pub fn tool_code(self) -> &'static str {
         match self {
             Self::NameTaken => "optionExists",
+            Self::FormerNameInUse => "optionNameInUse",
             Self::NoOptions | Self::GroupOnlyForStatus => "unsupportedProperty",
             Self::BadColor | Self::UnknownStatusGroup => "invalidValue",
             Self::NameRequired | Self::TooManyOptions => "invalidArguments",

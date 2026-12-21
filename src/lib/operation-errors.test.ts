@@ -21,6 +21,7 @@ const REASONS: FailureReason[] = [
   "read_only",
   "not_found",
   "name_taken",
+  "former_name_in_use",
   "invalid_name",
   "values_not_empty",
   "has_dependents",

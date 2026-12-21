@@ -385,6 +385,7 @@ fn static_code(code: &str) -> &'static str {
         "statusRequired",
         "propertyExists",
         "optionExists",
+        "optionNameInUse",
         "textNotFound",
         "textNotUnique",
         "noChange",

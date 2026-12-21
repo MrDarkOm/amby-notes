@@ -1822,6 +1822,8 @@ export const es = {
       not_found:
         "No se encontró la propiedad, la vista o el registro: puede que se haya eliminado o movido. No se cambió nada. Actualiza la lista e inténtalo de nuevo.",
       name_taken: "Este nombre ya está en uso. Escribe otro.",
+      former_name_in_use:
+        "Otra opción tenía antes este nombre y algunas filas aún lo usan. Cambiarían de opción sin avisar. Escribe otro nombre.",
       invalid_name:
         "El nombre no está permitido: está vacío o tiene caracteres prohibidos. Escribe otro.",
       has_dependents:

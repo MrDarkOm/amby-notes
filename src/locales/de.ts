@@ -1835,6 +1835,8 @@ export const de = {
       not_found:
         "Die Eigenschaft, Ansicht oder der Eintrag wurde nicht gefunden: Er wurde möglicherweise gelöscht oder verschoben. Es wurde nichts geändert. Aktualisieren Sie die Liste und versuchen Sie es erneut.",
       name_taken: "Dieser Name ist bereits vergeben. Geben Sie einen anderen ein.",
+      former_name_in_use:
+        "So hieß früher eine andere Option, und einige Zeilen verwenden den Namen noch. Sie würden unbemerkt die Option wechseln. Geben Sie einen anderen Namen ein.",
       invalid_name:
         "Der Name ist nicht zulässig: Er ist leer oder enthält unzulässige Zeichen. Geben Sie einen anderen ein.",
       has_dependents:
