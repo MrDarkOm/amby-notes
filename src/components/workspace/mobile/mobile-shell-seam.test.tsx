@@ -62,3 +62,26 @@ describe("WorkspaceOrchestration mobile shell seam", () => {
     expect(container.querySelector("[data-mobile-shell]")).toBeNull()
   })
 })
+
+describe("mobile shell body marker", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    platform.isMobileShell.mockReturnValue(true)
+    useVaultStore.setState({ vault: "/vault", startupResolved: true })
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it("marks the body while the shell is mounted and clears it on unmount", async () => {
+    const { container, unmount } = render(<WorkspaceOrchestration />)
+    await waitFor(() => {
+      expect(container.querySelector("[data-mobile-shell]")).not.toBeNull()
+    })
+    expect(document.body.hasAttribute("data-mobile-root")).toBe(true)
+    expect(document.querySelectorAll("[data-mobile-shell]")).toHaveLength(1)
+    unmount()
+    expect(document.body.hasAttribute("data-mobile-root")).toBe(false)
+  })
+})

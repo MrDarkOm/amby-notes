@@ -225,6 +225,14 @@ export function WorkspaceMobileLayout({
 
   React.useLayoutEffect(() => installNativeInsets(), [])
 
+  // Portalled menus and dialogs are siblings of the shell, so mobile.css keys them on this body
+  // marker. A `body:has([data-mobile-shell])` rule would restyle the whole page on every DOM change.
+  React.useLayoutEffect(() => {
+    const body = document.body
+    body.setAttribute("data-mobile-root", "")
+    return () => body.removeAttribute("data-mobile-root")
+  }, [])
+
   React.useLayoutEffect(() => {
     resetIslandVisibility()
     setPathExpanded(false)

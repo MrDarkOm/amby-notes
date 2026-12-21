@@ -41,6 +41,8 @@ The module, file tree, and note chrome share the [composite note icon](composite
 The sync action uses [sync-icon.ts](sync-icon.ts): neutral outer triangular arrowheads, with
 state colour on the circular `.amby-sync-badge` fill inside the arcs in [areas/sync.css](areas/sync.css).
 
+Never use `html`, `body` or `:root` as the subject of `:has()`: it restyles the whole page on every DOM change while typing. Mobile portal rules key on the `data-mobile-root` attribute that [mobile-layout.tsx](../components/workspace/mobile/mobile-layout.tsx) sets on `<body>` (not on `<html>`: the compact density build prefixes selectors with `html[data-density="compact"]`, and `html html` matches nothing); [root-has-rules.test.ts](root-has-rules.test.ts) enforces it (the dock strip rules in `window-chrome.css` are the listed exceptions).
+
 Settings content is centered at a maximum of 760px across sections and search;
 scroll areas reserve a stable gutter and inset their thumbs from panel edges.
 

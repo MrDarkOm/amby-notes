@@ -826,11 +826,11 @@
   height: 42px;
   font-size: calc(14px * var(--app-font-scale, 1));
 }
-.amby-mobile-panel div:has(> .amby-panel-search-input) > svg {
+.amby-mobile-panel .amby-panel-search-icon {
   top: 14px;
 }
 .amby-mobile-panel [data-help-scope="files"] > header button,
-.amby-mobile-panel div:has(> div > .amby-panel-search-input) > div > button,
+.amby-mobile-panel .amby-panel-search-row > div > button,
 .amby-mobile-panel [data-help-target="create"] {
   min-height: var(--amby-mobile-touch-target);
   min-width: var(--amby-mobile-touch-target);
@@ -851,7 +851,7 @@
   flex: none;
 }
 /* Shared portals are siblings of the shell. Keep desktop menus and windows unchanged. */
-body:has([data-mobile-shell]) :is([role="menu"], [data-slot="select-content"]) {
+body[data-mobile-root] :is([role="menu"], [data-slot="select-content"]) {
   max-width: calc(100vw - 20px);
   max-height: min(72vh, var(--radix-popper-available-height, 72vh));
   max-height: min(72dvh, var(--radix-popper-available-height, 72dvh));
@@ -860,18 +860,18 @@ body:has([data-mobile-shell]) :is([role="menu"], [data-slot="select-content"]) {
   border-radius: var(--radius-xl);
   padding: 6px;
 }
-body:has([data-mobile-shell]) :is([role^="menuitem"], [data-slot="select-item"]) {
+body[data-mobile-root] :is([role^="menuitem"], [data-slot="select-item"]) {
   min-height: var(--amby-mobile-touch-target);
   font-size: calc(15px * var(--app-font-scale, 1));
   white-space: normal;
   overflow-wrap: anywhere;
   border-radius: var(--radius-lg);
 }
-body:has([data-mobile-shell])
+body[data-mobile-root]
   :is([data-slot="context-menu-shortcut"], [data-slot="dropdown-menu-shortcut"]) {
   display: none;
 }
-body:has([data-mobile-shell]) [data-slot="dialog-content"]:not(.settings-window-frame) {
+body[data-mobile-root] [data-slot="dialog-content"]:not(.settings-window-frame) {
   min-width: 0;
   max-width: calc(100vw - 24px);
   max-height: 84vh;
@@ -881,19 +881,19 @@ body:has([data-mobile-shell]) [data-slot="dialog-content"]:not(.settings-window-
   border-radius: var(--radius-xl);
   overflow-wrap: anywhere;
 }
-body:has([data-mobile-shell])
+body[data-mobile-root]
   [data-slot="dialog-content"]
   :is([data-slot="dialog-close"], [data-slot="select-trigger"]) {
   min-height: var(--amby-mobile-touch-target);
   min-width: var(--amby-mobile-touch-target);
 }
-body:has([data-mobile-shell]) .settings-window-frame {
+body[data-mobile-root] .settings-window-frame {
   border-radius: 0;
   padding-block: var(--amby-safe-top) var(--amby-safe-bottom);
 }
 
 /* A press near the middle of a phone leaves neither side wide enough for a desktop flyout. */
-body:has([data-mobile-shell])
+body[data-mobile-root]
   [data-radix-popper-content-wrapper]:has(
     > :is(
       [data-slot="context-menu-content"],
@@ -905,7 +905,7 @@ body:has([data-mobile-shell])
   transform: none !important;
   min-width: 0 !important;
 }
-body:has([data-mobile-shell])
+body[data-mobile-root]
   :is(
     [data-slot="context-menu-content"],
     [data-slot="context-menu-sub-content"],
@@ -915,24 +915,24 @@ body:has([data-mobile-shell])
   max-height: min(65vh, 480px);
   max-height: min(65dvh, 480px);
 }
-body:has([data-mobile-shell]) [data-slot="dialog-content"] > * {
+body[data-mobile-root] [data-slot="dialog-content"] > * {
   min-width: 0;
 }
-body:has([data-mobile-shell]) [data-vault-manager] li button {
+body[data-mobile-root] [data-vault-manager] li button {
   min-height: var(--amby-mobile-touch-target);
 }
-body:has([data-mobile-shell]) [data-vault-manager] li button:last-child {
+body[data-mobile-root] [data-vault-manager] li button:last-child {
   min-width: var(--amby-mobile-touch-target);
 }
-body:has([data-mobile-shell]) .settings-row {
+body[data-mobile-root] .settings-row {
   flex-wrap: wrap;
   gap: 8px;
   padding-inline: 12px;
 }
-body:has([data-mobile-shell]) .settings-row > div:last-child {
+body[data-mobile-root] .settings-row > div:last-child {
   max-width: 100%;
 }
-body:has([data-mobile-shell]) .settings-row [data-slot="select-trigger"] {
+body[data-mobile-root] .settings-row [data-slot="select-trigger"] {
   max-width: 100%;
   min-width: 0;
   white-space: normal;

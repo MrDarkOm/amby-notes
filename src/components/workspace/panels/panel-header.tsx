@@ -79,9 +79,9 @@ export function PanelSearch({
   trailing,
 }: PanelSearchProps) {
   return (
-    <div className="flex shrink-0 items-center gap-2 px-4 pb-3">
+    <div className="amby-panel-search-row flex shrink-0 items-center gap-2 px-4 pb-3">
       <div className="relative min-w-0 flex-1">
-        <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-fg-muted" />
+        <Search className="amby-panel-search-icon pointer-events-none absolute left-2.5 top-2 size-3.5 text-fg-muted" />
         <Input
           value={value}
           onChange={(event) => onChange(event.target.value)}
