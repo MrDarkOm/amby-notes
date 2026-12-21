@@ -149,6 +149,25 @@ pub(crate) fn ensure_databases_writable(
     Ok(())
 }
 
+/// [`ensure_databases_writable`] for a write that names its notes: the database of any of them,
+/// or an unfinished journal that names one of them, refuses it too.
+pub(crate) fn ensure_records_writable(
+    vault: &Path,
+    database_id: &str,
+    records: &[&Path],
+) -> Result<(), Refusal> {
+    ensure_databases_writable(vault, &[database_id])?;
+    if StructuralGuard::load(vault)
+        .is_some_and(|guard| records.iter().any(|record| guard.blocks_path(record)))
+    {
+        return Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            READ_ONLY_MESSAGE,
+        ));
+    }
+    Ok(())
+}
+
 /// Refuse a vault-wide database write (such as layout upgrade) when any
 /// database has an unfinished or unreadable Relation recovery journal.
 pub(crate) fn ensure_all_databases_writable(vault: &Path) -> Result<(), Refusal> {

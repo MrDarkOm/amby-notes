@@ -218,16 +218,36 @@ pub(super) fn quarantine_batch_journal(root: &Path, journal: &Path) -> Result<()
 pub(super) fn rollback_batch_journal(
     container: &Path,
     journal_path: &Path,
+    journal: BatchRecoveryJournal,
+) -> Result<(), String> {
+    let attempted = journal.steps.len();
+    rollback_attempted_steps(container, journal_path, journal, attempted)
+}
+
+/// [`rollback_batch_journal`] when the caller knows that only the first `attempted` notes can
+/// have been written: the others are neither checked nor touched, whoever changed them.
+fn rollback_attempted_steps(
+    container: &Path,
+    journal_path: &Path,
     mut journal: BatchRecoveryJournal,
+    attempted: usize,
 ) -> Result<(), String> {
     // Phase 1: read-only preflight.
     let mut restores: Vec<(usize, PathBuf, Vec<u8>)> = Vec::new();
     let mut already_original: Vec<usize> = Vec::new();
     for (index, step) in journal.steps.iter().enumerate() {
+        if index >= attempted {
+            already_original.push(index);
+            continue;
+        }
         let (record_path, backup_path) =
             recovery_step_paths(container, &journal.operation_id, step)?;
+        // Deleted, or moved with the new bytes: restoring only the others would split the batch.
         if !record_path.is_file() {
-            continue;
+            return Err(format!(
+                "record is missing after the batch: {}",
+                record_path.display()
+            ));
         }
         let current = fs::read(&record_path).map_err(|error| error.to_string())?;
         let current_revision = raw_revision(&current);
@@ -422,9 +442,16 @@ pub(super) fn pending_summary(vault: &Path) -> PendingJournalSummary {
             else {
                 return fail_closed(summary);
             };
-            if let Ok(container) = &container {
-                if vault.join(&record_rel).starts_with(container) {
-                    holds_records = true;
+            let inside = container
+                .as_ref()
+                .is_ok_and(|container| vault.join(&record_rel).starts_with(container));
+            if inside {
+                holds_records = true;
+            } else {
+                // Undo of a two-way Relation writes a note of another database as well.
+                match owning_database(&vault, &record_rel) {
+                    Ok(owner) => summary.scope.extend_databases(owner),
+                    Err(()) => return fail_closed(summary),
                 }
             }
             summary.paths.insert(record_rel);
@@ -440,6 +467,20 @@ pub(super) fn pending_summary(vault: &Path) -> PendingJournalSummary {
         }
     }
     summary
+}
+
+/// The database whose folder holds `record`, or `None` for a note outside every database.
+/// `Err` when the nearest description cannot be read, so the owner is unknown.
+fn owning_database(vault: &Path, record: &str) -> Result<Option<String>, ()> {
+    let mut directory = vault.join(record);
+    while directory.pop() && directory.starts_with(vault) && directory != vault {
+        if let Some(manifest) = super::discovery::find_manifest_path(&directory) {
+            let bytes = fs::read(manifest).map_err(|_| ())?;
+            let parsed = super::format::parse_manifest(&bytes).map_err(|_| ())?;
+            return Ok(Some(parsed.value.database_id));
+        }
+    }
+    Ok(None)
 }
 
 /// Best-effort roll-back of unfinished journals belonging to `target_database_id` before a
@@ -631,6 +672,85 @@ impl BatchRecovery {
     /// names the journal when the restore itself was incomplete.
     pub(super) fn roll_back(self) -> Result<(), String> {
         rollback_batch_journal(&self.vault, &self.journal_path, self.journal)
+    }
+
+    /// Writes the planned notes in order, each only while it still holds the bytes that were
+    /// backed up. On a failure the notes already written are restored and the refusal is
+    /// returned; a note that someone else changed meanwhile is left as it is.
+    pub(super) fn write_notes(
+        self,
+        planned: &[PlannedValueWrite],
+        before_write: &mut dyn FnMut(usize),
+    ) -> Result<Self, Refusal> {
+        for (index, (path, bytes, pre_bytes, _)) in planned.iter().enumerate() {
+            before_write(index);
+            let mut changed = false;
+            let written = crate::atomic_fs::atomic_write_bytes_checked(path, bytes, || {
+                if fs::read(path).is_ok_and(|current| current == *pre_bytes) {
+                    return Ok(());
+                }
+                changed = true;
+                Err(format!("record changed meanwhile: {}", path.display()))
+            });
+            let Err(error) = written else { continue };
+            // A write that reports an error may still have published its bytes.
+            let attempted = if changed { index } else { index + 1 };
+            let reason = if changed {
+                FailureReason::RevisionConflict
+            } else {
+                FailureReason::RolledBack
+            };
+            return Err(self.abandon(attempted, reason, &error));
+        }
+        Ok(self)
+    }
+
+    /// Restores the first `attempted` notes and says how it ended.
+    fn abandon(self, attempted: usize, reason: FailureReason, error: &str) -> Refusal {
+        match rollback_attempted_steps(&self.vault, &self.journal_path, self.journal, attempted) {
+            Ok(()) => Refusal::new(reason, format!("Write failed; rolled back: {error}")),
+            Err(rollback_error) => Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!(
+                    "Write failed ({error}) and the rollback is incomplete; the recovery journal \
+                     and backups were kept: {rollback_error}"
+                ),
+            ),
+        }
+    }
+
+    /// Ends a step nobody can replay by its ID (undo, redo): the outcome is recorded, then the
+    /// journal and the backups are removed. When the outcome cannot be recorded, the journal is
+    /// moved to `quarantine/`, so the next opening does not revert a finished step; when even
+    /// that fails the notes are restored, so what the person sees and what the next opening
+    /// does stay the same.
+    pub(super) fn settle(mut self) -> Result<(), Refusal> {
+        let unfinished = self.journal.clone();
+        for step in &mut self.journal.steps {
+            step.status = "applied".to_owned();
+        }
+        self.journal.status = "completed".to_owned();
+        let Err(error) = write_batch_journal(&self.journal_path, &self.journal) else {
+            // Leftovers of a finished step block nothing.
+            let _ = fs::remove_dir_all(&self.backup_dir);
+            let _ = fs::remove_file(&self.journal_path);
+            return Ok(());
+        };
+        match quarantine_batch_journal(&recovery_root(&self.vault), &self.journal_path) {
+            Ok(()) => {
+                tracing::warn!(event = "history_step_journal_quarantined", %error);
+                Ok(())
+            }
+            Err(quarantine_error) => {
+                self.journal = unfinished;
+                let attempted = self.journal.steps.len();
+                Err(self.abandon(
+                    attempted,
+                    FailureReason::RolledBack,
+                    &format!("{error}; {quarantine_error}"),
+                ))
+            }
+        }
     }
 
     /// Records the outcome and drops the backups. The notes are already written

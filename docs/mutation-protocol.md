@@ -122,6 +122,8 @@ primitives (Relation value and schema journals and batch recovery use it);
 `recover_pending_batches` now attempts every journal and moves one that is
 unreadable or cannot be rolled back (for example a note edited after the crash)
 into `quarantine/` with its backups; it is logged and never blocks the vault.
+Undo and redo of value and Relation steps publish the same batch journal, and a missing note is
+a conflict like a changed one.
 The stricter Relation journals still block activation. Not done: the generic `JournalFile` type, the
 `recovery-required` outcome for non-Relation commands, per-database (rather than
 whole-vault) blocking, and all of S3.3.

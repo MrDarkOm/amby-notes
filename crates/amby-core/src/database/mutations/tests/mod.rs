@@ -19,6 +19,7 @@ use crate::vault_context::VaultContext;
 mod common;
 mod create;
 mod failure_reasons;
+mod history_undo;
 mod kinds;
 mod option_refusals;
 mod property_config;

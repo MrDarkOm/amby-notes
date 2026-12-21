@@ -80,6 +80,7 @@ value changes, ambiguous storage keys and formula references by name.
 An attached database's main note belongs to its outer one.
 
 `apply_value_batch` publishes recovery via `value_batch_recovery.rs` before the first note write.
+Undo/redo steps (`history.rs`) use the same journal and remove it when finished.
 Directory, backup or `inProgress` journal failure aborts with notes untouched. Finalization failure
 warns and keeps backups/journal; an unfinished same-ID journal is never overwritten. Faults:
 `frontmatter::inject_nth_atomic_write_failure`. Pending journals hold their DBs via `pending_summary`;

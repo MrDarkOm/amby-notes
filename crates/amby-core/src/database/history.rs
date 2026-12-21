@@ -1,6 +1,6 @@
 use crate::database::failure::{FailureReason, Refusal};
 use crate::database::format::raw_revision;
-use crate::frontmatter;
+use crate::database::value_batch_recovery::{BatchRecovery, PlannedValueWrite};
 use crate::lock_util::LockExt;
 use crate::self_write::{self, SelfWriteTracker};
 use serde::{Deserialize, Serialize};
@@ -32,7 +32,8 @@ pub struct DatabaseCreatedRow {
     pub revision: String,
 }
 
-/// One step of a database's history. In memory only: nothing here is written to the vault.
+/// One step of a database's history. In memory only; while a step runs, its recovery
+/// journal is in the vault (see [`DatabaseHistoryState::undo`]).
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseHistoryEntry {
@@ -263,105 +264,13 @@ impl DatabaseHistoryState {
         watcher: &SelfWriteTracker,
         database_id: &str,
     ) -> Result<DatabaseUndoRedoResult, Refusal> {
-        let entry = {
-            let mut undo = self.undo_stacks.lock_or_recover();
-            let stack = undo.get_mut(database_id).ok_or_else(|| {
-                Refusal::new(FailureReason::Failed, "No undo history for database")
-            })?;
-            stack
-                .pop()
-                .ok_or_else(|| Refusal::new(FailureReason::Failed, "No mutations to undo"))?
-        };
-        if entry.created.is_some() {
-            // A creation is undone by the command that can remove a file restorably.
-            self.undo_stacks
-                .lock_or_recover()
-                .entry(database_id.to_owned())
-                .or_default()
-                .push(entry);
-            return Err(Refusal::new(
-                FailureReason::Failed,
-                "The creation of a row is undone through the row path",
-            ));
-        }
-
-        // 0. Confinement check: all files must belong to active vault
-        for file in &entry.files {
-            crate::paths::confine(vault_root, &file.path).map_err(|e| {
-                Refusal::new(
-                    FailureReason::Io,
-                    format!("File does not belong to active vault: {e}"),
-                )
-            })?;
-        }
-
-        // 1. CAS check: every file must match its post_revision
-        for file in &entry.files {
-            let current = std::fs::read(&file.path).map_err(|e| {
-                Refusal::new(
-                    FailureReason::Io,
-                    format!("Failed to read {}: {e}", file.path.display()),
-                )
-            })?;
-            let current_rev = raw_revision(&current);
-            if current_rev != file.post_revision {
-                let err = format!(
-                    "CAS conflict on undo: {} has revision {current_rev}, expected {}",
-                    file.path.display(),
-                    file.post_revision
-                );
-                let mut undo = self.undo_stacks.lock_or_recover();
-                undo.entry(database_id.to_owned()).or_default().push(entry);
-                return Err(Refusal::new(FailureReason::Failed, err));
-            }
-        }
-
-        // 2. Prepare writes with watcher
-        let prepared_writes = watcher.prepare_write(entry.files.iter().map(|f| {
-            (
-                f.path.as_path(),
-                self_write::fingerprint_for_bytes(&f.pre_bytes),
-            )
-        }));
-
-        // 3. Atomic writes with rollback
-        let mut written = Vec::new();
-        let mut err = None;
-        for file in &entry.files {
-            if let Err(e) = frontmatter::atomic_write_bytes(&file.path, &file.pre_bytes) {
-                err = Some(e);
-                break;
-            }
-            written.push(file);
-        }
-
-        if let Some(e) = err {
-            watcher.cancel_prepared_write(&prepared_writes);
-            for file in written {
-                let _ = frontmatter::atomic_write_bytes(&file.path, &file.post_bytes);
-            }
-            let mut undo = self.undo_stacks.lock_or_recover();
-            undo.entry(database_id.to_owned()).or_default().push(entry);
-            return Err(Refusal::new(
-                FailureReason::RolledBack,
-                format!("Undo failed during atomic write; rolled back: {e}"),
-            ));
-        }
-        watcher.confirm_prepared_write(&prepared_writes);
-
-        let affected_notes = entry
-            .files
-            .iter()
-            .map(|f| f.note_id.clone())
-            .collect::<Vec<_>>();
-
-        // 4. Push to redo stack
-        {
-            let mut redo = self.redo_stacks.lock_or_recover();
-            redo.entry(database_id.to_owned()).or_default().push(entry);
-        }
-
-        Ok(self.result(database_id, affected_notes, None))
+        self.step(
+            vault_root,
+            watcher,
+            database_id,
+            HistoryDirection::Undo,
+            &mut |_| {},
+        )
     }
 
     pub fn redo(
@@ -370,104 +279,187 @@ impl DatabaseHistoryState {
         watcher: &SelfWriteTracker,
         database_id: &str,
     ) -> Result<DatabaseUndoRedoResult, Refusal> {
-        let entry = {
-            let mut redo = self.redo_stacks.lock_or_recover();
-            let stack = redo.get_mut(database_id).ok_or_else(|| {
-                Refusal::new(FailureReason::Failed, "No redo history for database")
-            })?;
-            stack
-                .pop()
-                .ok_or_else(|| Refusal::new(FailureReason::Failed, "No mutations to redo"))?
+        self.step(
+            vault_root,
+            watcher,
+            database_id,
+            HistoryDirection::Redo,
+            &mut |_| {},
+        )
+    }
+
+    /// Moves the top value or relation step from one stack to the other. A refused step changes
+    /// no note and stays where it was, except a step that can never run again (its note is gone
+    /// or belongs to another vault): that one is dropped, so the next press reaches the earlier
+    /// step. `before_write` runs before each note is written (tests interrupt the step there).
+    pub(crate) fn step(
+        &self,
+        vault_root: &std::path::Path,
+        watcher: &SelfWriteTracker,
+        database_id: &str,
+        direction: HistoryDirection,
+        before_write: &mut dyn FnMut(usize),
+    ) -> Result<DatabaseUndoRedoResult, Refusal> {
+        let (from, to) = match direction {
+            HistoryDirection::Undo => (&self.undo_stacks, &self.redo_stacks),
+            HistoryDirection::Redo => (&self.redo_stacks, &self.undo_stacks),
         };
-        if entry.created.is_some() {
-            self.redo_stacks
+        let entry = from
+            .lock_or_recover()
+            .get_mut(database_id)
+            .and_then(Vec::pop)
+            .ok_or_else(|| {
+                Refusal::new(
+                    FailureReason::Failed,
+                    format!("No mutations to {}", direction.verb()),
+                )
+            })?;
+        let put = |stacks: &Mutex<HashMap<String, Vec<DatabaseHistoryEntry>>>, entry| {
+            stacks
                 .lock_or_recover()
                 .entry(database_id.to_owned())
                 .or_default()
                 .push(entry);
-            return Err(Refusal::new(
-                FailureReason::Failed,
-                "The creation of a row is redone through the row path",
-            ));
-        }
-
-        // 0. Confinement check: all files must belong to active vault
-        for file in &entry.files {
-            crate::paths::confine(vault_root, &file.path).map_err(|e| {
-                Refusal::new(
-                    FailureReason::Io,
-                    format!("File does not belong to active vault: {e}"),
-                )
-            })?;
-        }
-
-        // 1. CAS check: every file must match its pre_revision
-        for file in &entry.files {
-            let current = std::fs::read(&file.path).map_err(|e| {
-                Refusal::new(
-                    FailureReason::Io,
-                    format!("Failed to read {}: {e}", file.path.display()),
-                )
-            })?;
-            let current_rev = raw_revision(&current);
-            if current_rev != file.pre_revision {
-                let err = format!(
-                    "CAS conflict on redo: {} has revision {current_rev}, expected {}",
-                    file.path.display(),
-                    file.pre_revision
-                );
-                let mut redo = self.redo_stacks.lock_or_recover();
-                redo.entry(database_id.to_owned()).or_default().push(entry);
-                return Err(Refusal::new(FailureReason::Failed, err));
+        };
+        match apply_step(vault_root, watcher, &entry, direction, before_write) {
+            Ok(()) => {
+                let affected_notes = entry
+                    .files
+                    .iter()
+                    .map(|file| file.note_id.clone())
+                    .collect();
+                put(to, entry);
+                Ok(self.result(database_id, affected_notes, None))
+            }
+            Err(StepError::Permanent(refusal)) => Err(refusal),
+            Err(StepError::Kept(refusal)) => {
+                put(from, entry);
+                Err(refusal)
             }
         }
+    }
 
-        // 2. Prepare writes with watcher
-        let prepared_writes = watcher.prepare_write(entry.files.iter().map(|f| {
-            (
-                f.path.as_path(),
-                self_write::fingerprint_for_bytes(&f.post_bytes),
-            )
-        }));
+    #[cfg(test)]
+    pub(crate) fn peek_undo_for_test(&self, database_id: &str) -> Option<DatabaseHistoryEntry> {
+        self.undo_stacks
+            .lock_or_recover()
+            .get(database_id)
+            .and_then(|stack| stack.last().cloned())
+    }
+}
 
-        // 3. Atomic writes with rollback
-        let mut written = Vec::new();
-        let mut err = None;
-        for file in &entry.files {
-            if let Err(e) = frontmatter::atomic_write_bytes(&file.path, &file.post_bytes) {
-                err = Some(e);
-                break;
-            }
-            written.push(file);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HistoryDirection {
+    Undo,
+    Redo,
+}
+
+impl HistoryDirection {
+    fn verb(self) -> &'static str {
+        match self {
+            Self::Undo => "undo",
+            Self::Redo => "redo",
         }
+    }
+}
 
-        if let Some(e) = err {
-            watcher.cancel_prepared_write(&prepared_writes);
-            for file in written {
-                let _ = frontmatter::atomic_write_bytes(&file.path, &file.pre_bytes);
+enum StepError {
+    /// The entry stays on its stack: the reason can pass, or the person has to see it.
+    Kept(Refusal),
+    /// The entry can never run again.
+    Permanent(Refusal),
+}
+
+/// Writes every note of `entry` in `direction`, all or nothing. The recovery point (raw backups
+/// and a journal in the value-batch namespace) is published before the first note changes, so a
+/// crash in the middle is rolled back when the vault opens.
+fn apply_step(
+    vault_root: &std::path::Path,
+    watcher: &SelfWriteTracker,
+    entry: &DatabaseHistoryEntry,
+    direction: HistoryDirection,
+    before_write: &mut dyn FnMut(usize),
+) -> Result<(), StepError> {
+    let verb = direction.verb();
+    if entry.created.is_some() {
+        // A creation is undone by the command that can remove a file restorably.
+        return Err(StepError::Kept(Refusal::new(
+            FailureReason::Failed,
+            format!("The creation of a row cannot {verb} here; it has its own row path"),
+        )));
+    }
+    for file in &entry.files {
+        crate::paths::confine(vault_root, &file.path).map_err(|error| {
+            StepError::Permanent(Refusal::new(
+                FailureReason::Io,
+                format!("File does not belong to active vault: {error}"),
+            ))
+        })?;
+    }
+    let paths: Vec<&std::path::Path> = entry.files.iter().map(|f| f.path.as_path()).collect();
+    super::recovery_scope::ensure_records_writable(vault_root, &entry.database_id, &paths)
+        .map_err(StepError::Kept)?;
+
+    let mut planned: Vec<PlannedValueWrite> = Vec::with_capacity(entry.files.len());
+    for file in &entry.files {
+        let (expected, current_bytes, next_bytes) = match direction {
+            HistoryDirection::Undo => (&file.post_revision, &file.post_bytes, &file.pre_bytes),
+            HistoryDirection::Redo => (&file.pre_revision, &file.pre_bytes, &file.post_bytes),
+        };
+        let current = std::fs::read(&file.path).map_err(|error| {
+            let refusal = Refusal::new(
+                FailureReason::Io,
+                format!("Failed to read {}: {error}", file.path.display()),
+            );
+            if error.kind() == std::io::ErrorKind::NotFound {
+                StepError::Permanent(refusal)
+            } else {
+                StepError::Kept(refusal)
             }
-            let mut redo = self.redo_stacks.lock_or_recover();
-            redo.entry(database_id.to_owned()).or_default().push(entry);
-            return Err(Refusal::new(
-                FailureReason::RolledBack,
-                format!("Redo failed during atomic write; rolled back: {e}"),
-            ));
+        })?;
+        let revision = raw_revision(&current);
+        if revision != *expected {
+            return Err(StepError::Kept(Refusal::new(
+                FailureReason::RevisionConflict,
+                format!(
+                    "CAS conflict on {verb}: {} has revision {revision}, expected {expected}",
+                    file.path.display()
+                ),
+            )));
         }
-        watcher.confirm_prepared_write(&prepared_writes);
+        planned.push((
+            file.path.clone(),
+            next_bytes.clone(),
+            current_bytes.clone(),
+            file.note_id.clone(),
+        ));
+    }
 
-        let affected_notes = entry
-            .files
+    let recovery = BatchRecovery::publish(
+        vault_root,
+        &format!("history-{verb}-{}", ulid::Ulid::generate()),
+        &entry.database_id,
+        raw_revision(entry.description.as_bytes()),
+        &planned,
+    )
+    .map_err(StepError::Kept)?;
+    let prepared_writes = watcher.prepare_write(
+        planned
             .iter()
-            .map(|f| f.note_id.clone())
-            .collect::<Vec<_>>();
-
-        // 4. Push to undo stack
-        {
-            let mut undo = self.undo_stacks.lock_or_recover();
-            undo.entry(database_id.to_owned()).or_default().push(entry);
+            .map(|(path, bytes, _, _)| (path.as_path(), self_write::fingerprint_for_bytes(bytes))),
+    );
+    let outcome = recovery
+        .write_notes(&planned, before_write)
+        .and_then(BatchRecovery::settle);
+    match outcome {
+        Ok(()) => {
+            watcher.confirm_prepared_write(&prepared_writes);
+            Ok(())
         }
-
-        Ok(self.result(database_id, affected_notes, None))
+        Err(refusal) => {
+            watcher.cancel_prepared_write(&prepared_writes);
+            Err(StepError::Kept(refusal))
+        }
     }
 }
 
