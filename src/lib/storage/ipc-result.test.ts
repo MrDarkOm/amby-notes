@@ -30,6 +30,19 @@ describe("unwrapCommandResult", () => {
       expect(desktopOperationError(message).code, message).toBe(code)
   })
 
+  it("keeps the recovery code of a held file or database, typed and as a bare word", () => {
+    expect(desktopOperationError("recoveryRequired").code).toBe("recoveryRequired")
+    expect(desktopOperationError("Disk error in /vault/recoveryRequired/a.md").code).toBe(
+      "operationFailed",
+    )
+    expect(() =>
+      unwrapCommandResult({
+        status: "error",
+        error: { code: "recoveryRequired", detail: "recoveryRequired" },
+      } as never),
+    ).toThrowError(expect.objectContaining({ code: "recoveryRequired" }))
+  })
+
   it("takes the category from the typed code when the command sends one", () => {
     expect(() =>
       unwrapCommandResult({

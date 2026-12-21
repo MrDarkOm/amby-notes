@@ -1749,6 +1749,11 @@ export const ptBR = {
       "Não é possível desfazer: as notas foram editadas desde então. Nada foi alterado; as edições estão intactas.",
     undoUnavailable:
       "Não é possível desfazer: a versão anterior não é mais mantida. Nada foi alterado.",
+    vaultBusy: "Outra alteração está em andamento. Tente novamente em instantes.",
+    vaultRecoveryRequired:
+      "O cofre precisa concluir primeiro uma operação anterior. Nada foi alterado. Feche e abra o cofre novamente e tente de novo.",
+    recoveryRequired:
+      "O cofre precisa concluir primeiro uma operação anterior. Nada foi alterado. Feche e abra o cofre novamente e tente de novo.",
   },
   databaseErrors: {
     diagnostic: {

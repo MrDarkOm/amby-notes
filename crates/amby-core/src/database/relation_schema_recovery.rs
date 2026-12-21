@@ -1637,7 +1637,7 @@ pub(super) fn replay(
             "Relation schema operation was rolled back; use a new operationId",
         )),
         _ => Err(Refusal::new(
-            FailureReason::RelationInvalid,
+            FailureReason::RecoveryRequired,
             "Relation schema operation requires recovery before retrying",
         )),
     }
@@ -1695,7 +1695,7 @@ pub(super) fn replay_type_change(
             "Relation property-type operation was rolled back; use a new operationId",
         )),
         _ => Err(Refusal::new(
-            FailureReason::RelationInvalid,
+            FailureReason::RecoveryRequired,
             "Relation property-type operation requires recovery before retrying",
         )),
     }

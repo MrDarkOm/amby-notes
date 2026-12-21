@@ -21,6 +21,9 @@ pub enum StorageErrorCode {
     UndoNoteChanged,
     /// An undo cannot run: the version it needs is gone, or the record is not one it can follow.
     UndoUnavailable,
+    /// An unfinished earlier operation holds this file or database; the vault has to recover it
+    /// first. Nothing was changed.
+    RecoveryRequired,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -71,7 +74,10 @@ fn classify(message: &str) -> StorageErrorCode {
         return StorageErrorCode::Failed;
     }
     let head = head.to_ascii_lowercase();
-    if head.ends_with(" already exists") {
+    // The code the structural commands send when a journal holds the file (a bare word).
+    if head == "recoveryrequired" {
+        StorageErrorCode::RecoveryRequired
+    } else if head.ends_with(" already exists") {
         StorageErrorCode::AlreadyExists
     } else if head.ends_with(" not found") {
         StorageErrorCode::NotFound
@@ -158,6 +164,12 @@ mod tests {
             ("Path escapes vault: /v/../a", StorageErrorCode::InvalidPath),
             ("Invalid item name", StorageErrorCode::InvalidPath),
             ("Something else", StorageErrorCode::Failed),
+            ("recoveryRequired", StorageErrorCode::RecoveryRequired),
+            // A folder called like the code decides nothing: only the whole head counts.
+            (
+                "Disk error in /v/recoveryRequired/a.md",
+                StorageErrorCode::Failed,
+            ),
         ] {
             assert_eq!(code(message), expected, "{message}");
         }

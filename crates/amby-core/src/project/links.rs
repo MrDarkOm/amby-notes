@@ -28,8 +28,9 @@ use super::format::{
     document_bytes, with_section_links, with_text_plot_properties, SectionLinks, WorkshopSectionDoc,
 };
 use super::journal::{
-    create_journal, replace_journal, Journal, Plan, PlannedManifestWrite, JOURNAL_FORMAT,
-    JOURNAL_VERSION, OP_ADD_STORY_LINKS, OP_ENSURE_PLOT_LINKS, STATUS_IN_PROGRESS,
+    create_journal, ensure_plan_writable, from_refusal, replace_journal, Journal, Plan,
+    PlannedManifestWrite, JOURNAL_FORMAT, JOURNAL_VERSION, OP_ADD_STORY_LINKS,
+    OP_ENSURE_PLOT_LINKS, STATUS_IN_PROGRESS,
 };
 use super::model::{
     AddStoryLinksRequest, AddedStoryLinks, CreateWorkshopEntityRequest, CreatedWorkshopEntity,
@@ -513,6 +514,7 @@ pub fn add_story_links(
             .map_err(|error| io_failure("serialize", error))?,
         extra: BTreeMap::new(),
     };
+    ensure_plan_writable(env.vault, &journal)?;
     if resumed.is_some() {
         replace_journal(env.vault, &journal)?;
     } else {
@@ -787,6 +789,7 @@ pub fn ensure_plot_links(
             .map_err(|error| io_failure("serialize", error))?,
         extra: BTreeMap::new(),
     };
+    ensure_plan_writable(env.vault, &journal)?;
     if resumed.is_some() {
         replace_journal(env.vault, &journal)?;
     } else {
@@ -1291,7 +1294,7 @@ pub fn create_entity(
         &values,
         directory.as_deref(),
     )
-    .map_err(|error| io_failure("createEntityFailed", error))?;
+    .map_err(|error| from_refusal("createEntityFailed", "", error))?;
 
     Ok(CreatedWorkshopEntity {
         database_id: created.database_id,

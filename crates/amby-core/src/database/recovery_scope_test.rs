@@ -14,8 +14,15 @@ use crate::database::mutations::{
     DatabaseValueMutation, RelationPlannedWrite, UpdateDatabaseRelationValueRequest,
     UpdateDatabaseRelationValueResult, ValueBatchError,
 };
+use crate::database::recovery_scope::{
+    blocked_scope, ensure_all_databases_writable, ensure_databases_writable, BlockedDatabaseScope,
+    StructuralGuard,
+};
 use crate::database::relation_recovery;
 use crate::database::rows::{create_database_row, CreateDatabaseRowRequest, DatabaseRowTemplate};
+use crate::database::value_batch_recovery::{
+    quarantine_batch_journal, read_batch_journal, rollback_batch_journal, BatchRecovery,
+};
 use crate::database::views::create_view;
 use crate::self_write::SelfWriteTracker;
 use crate::structural::{self, Operation};
@@ -290,7 +297,7 @@ fn unreadable_relation_value_journal_opens_vault_and_blocks_database_writes_only
                 note_id: db.row_id.clone(),
                 property_id: db.text_property_id.clone(),
                 expected_revision: vault.row_revision(&db),
-                value_json: Some("\"updated\"".to_owned()),
+                value_json: Some(r#"{"type":"text","value":"updated"}"#.to_owned()),
             }],
         },
         None,
@@ -1035,4 +1042,688 @@ fn schema_restore_is_skipped_when_value_restore_fails_on_same_database() {
     // Schema manifests were NOT restored because A and B were added to blocked_scope.
     assert_eq!(fs::read(&a.manifest_path).unwrap(), a_post);
     assert_eq!(fs::read(&b.manifest_path).unwrap(), b_post);
+}
+
+// ---------------------------------------------------------------------------
+// Value-batch journals share the per-database scope (card 11).
+// ---------------------------------------------------------------------------
+
+/// Publishes a value-batch recovery point for the row of `db` and abandons it, as a crash after
+/// the journal was published would: the note is untouched and the journal is `inProgress`.
+fn leave_pending_value_batch(vault: &TestVault, db: &DbFixture, operation_id: &str) {
+    let original = fs::read(&db.row_path).unwrap();
+    let planned = vec![(
+        db.row_path.clone(),
+        b"never written".to_vec(),
+        original,
+        db.row_id.clone(),
+    )];
+    let recovery = BatchRecovery::publish(
+        &vault.root,
+        operation_id,
+        &db.id,
+        "rev".to_owned(),
+        &planned,
+    )
+    .unwrap();
+    drop(recovery);
+}
+
+fn batch_root(vault: &TestVault) -> PathBuf {
+    vault.root.join(".amby/recovery/database_batches")
+}
+
+fn only(ids: &[&str]) -> BlockedDatabaseScope {
+    BlockedDatabaseScope::Databases(ids.iter().map(|id| (*id).to_owned()).collect())
+}
+
+fn new_row(vault: &TestVault, db: &DbFixture) -> Result<(), crate::database::failure::Refusal> {
+    create_database_row(
+        &vault.root,
+        &vault.watcher,
+        &CreateDatabaseRowRequest {
+            expected_generation: 1,
+            database_id: db.id.clone(),
+            title: "Another".to_owned(),
+            template: DatabaseRowTemplate::Empty,
+            lane: None,
+        },
+    )
+    .map(|_| ())
+}
+
+#[test]
+fn a_pending_value_batch_holds_only_its_own_database_read_only() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    let b = vault.create_db("Beta");
+    assert!(blocked_scope(&vault.root).is_empty());
+
+    leave_pending_value_batch(&vault, &a, "stuck-batch");
+
+    assert_eq!(blocked_scope(&vault.root), only(&[&a.id]));
+    assert_eq!(
+        ensure_databases_writable(&vault.root, &[&a.id])
+            .unwrap_err()
+            .reason,
+        FailureReason::RecoveryRequired
+    );
+    assert!(ensure_databases_writable(&vault.root, &[&b.id]).is_ok());
+    assert_eq!(
+        ensure_databases_writable(&vault.root, &[&b.id, &a.id])
+            .unwrap_err()
+            .reason,
+        FailureReason::RecoveryRequired
+    );
+    assert!(ensure_all_databases_writable(&vault.root).is_err());
+    assert_eq!(
+        new_row(&vault, &a).unwrap_err().reason,
+        FailureReason::RecoveryRequired
+    );
+    new_row(&vault, &b).unwrap();
+}
+
+#[test]
+fn an_unreadable_value_batch_journal_holds_every_database_read_only() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    let b = vault.create_db("Beta");
+    fs::create_dir_all(batch_root(&vault)).unwrap();
+    let corrupt = batch_root(&vault).join("corrupt-batch.json");
+    fs::write(&corrupt, b"{ not json").unwrap();
+
+    assert_eq!(blocked_scope(&vault.root), BlockedDatabaseScope::All);
+    for db in [&a, &b] {
+        assert_eq!(
+            ensure_databases_writable(&vault.root, &[&db.id])
+                .unwrap_err()
+                .reason,
+            FailureReason::RecoveryRequired
+        );
+    }
+    // The evidence is untouched, and a note outside every database stays writable.
+    assert_eq!(fs::read(&corrupt).unwrap(), b"{ not json");
+    assert!(structural::ensure_clean_for_text_edit(&vault.root).is_ok());
+}
+
+#[test]
+fn finished_rolled_back_and_quarantined_value_batches_block_nothing() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+
+    // Completed: a normal batch.
+    apply_value_batch_typed(
+        &vault.root,
+        &vault.watcher,
+        &DatabaseValueBatchRequest {
+            expected_generation: 1,
+            operation_id: "done-batch".to_owned(),
+            database_id: a.id.clone(),
+            cells: vec![DatabaseValueMutation {
+                note_id: a.row_id.clone(),
+                property_id: a.text_property_id.clone(),
+                expected_revision: vault.row_revision(&a),
+                value_json: Some(r#"{"type":"text","value":"updated"}"#.to_owned()),
+            }],
+        },
+        None,
+    )
+    .unwrap();
+    assert!(blocked_scope(&vault.root).is_empty());
+
+    // Rolled back.
+    leave_pending_value_batch(&vault, &a, "rolled-batch");
+    let path = batch_root(&vault).join("rolled-batch.json");
+    let journal = read_batch_journal(&path).unwrap();
+    rollback_batch_journal(&vault.root, &path, journal).unwrap();
+    assert!(blocked_scope(&vault.root).is_empty());
+
+    // Quarantined: evidence kept under quarantine/, never applied, no longer blocking.
+    leave_pending_value_batch(&vault, &a, "parked-batch");
+    assert!(!blocked_scope(&vault.root).is_empty());
+    quarantine_batch_journal(
+        &batch_root(&vault),
+        &batch_root(&vault).join("parked-batch.json"),
+    )
+    .unwrap();
+    assert!(blocked_scope(&vault.root).is_empty());
+    assert!(batch_root(&vault)
+        .join("quarantine/parked-batch.json")
+        .is_file());
+    new_row(&vault, &a).unwrap();
+}
+
+#[test]
+fn structural_commands_refuse_the_database_with_a_pending_value_batch_only() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    let b = vault.create_db("Beta");
+    assert!(StructuralGuard::load(&vault.root).is_none());
+    leave_pending_value_batch(&vault, &a, "stuck-batch");
+
+    let guard = StructuralGuard::load(&vault.root).expect("a pending batch blocks something");
+    assert!(guard.blocks_path(&a.row_path));
+    assert!(guard.blocks_path(&a.container));
+    assert!(!guard.blocks_path(&b.row_path));
+    assert!(!guard.blocks_path(&b.container));
+}
+
+#[test]
+fn a_scoped_tool_batch_is_refused_while_its_database_has_a_pending_batch() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    let b = vault.create_db("Beta");
+    leave_pending_value_batch(&vault, &a, "stuck-batch");
+    let request = |db: &DbFixture, operation_id: &str| DatabaseValueBatchRequest {
+        expected_generation: 1,
+        operation_id: operation_id.to_owned(),
+        database_id: db.id.clone(),
+        cells: vec![DatabaseValueMutation {
+            note_id: db.row_id.clone(),
+            property_id: db.text_property_id.clone(),
+            expected_revision: vault.row_revision(db),
+            value_json: Some(r#"{"type":"text","value":"tool"}"#.to_owned()),
+        }],
+    };
+    let refused = crate::database::mutations::apply_scoped_value_batch(
+        &vault.root,
+        &vault.watcher,
+        &request(&a, "tool-a"),
+    )
+    .unwrap_err();
+    assert_recovery_required(refused);
+    // A scoped call never heals: the journal is still pending.
+    assert_eq!(
+        read_batch_journal(&batch_root(&vault).join("stuck-batch.json"))
+            .unwrap()
+            .status,
+        "inProgress"
+    );
+    crate::database::mutations::apply_scoped_value_batch(
+        &vault.root,
+        &vault.watcher,
+        &request(&b, "tool-b"),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_desktop_batch_rolls_back_a_stale_journal_of_its_database_and_goes_on() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    leave_pending_value_batch(&vault, &a, "stuck-batch");
+    let before = fs::read(&a.row_path).unwrap();
+
+    apply_value_batch_typed(
+        &vault.root,
+        &vault.watcher,
+        &DatabaseValueBatchRequest {
+            expected_generation: 1,
+            operation_id: "next-batch".to_owned(),
+            database_id: a.id.clone(),
+            cells: vec![DatabaseValueMutation {
+                note_id: a.row_id.clone(),
+                property_id: a.text_property_id.clone(),
+                expected_revision: raw_revision(&before),
+                value_json: Some(r#"{"type":"text","value":"next"}"#.to_owned()),
+            }],
+        },
+        None,
+    )
+    .unwrap();
+
+    assert_eq!(
+        read_batch_journal(&batch_root(&vault).join("stuck-batch.json"))
+            .unwrap()
+            .status,
+        "rolledBack"
+    );
+    assert!(blocked_scope(&vault.root).is_empty());
+    assert!(fs::read_to_string(&a.row_path).unwrap().contains("next"));
+}
+
+#[test]
+fn activation_clears_the_scope_of_pending_and_unreadable_value_batches() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    leave_pending_value_batch(&vault, &a, "stuck-batch");
+    let corrupt = batch_root(&vault).join("corrupt-batch.json");
+    fs::write(&corrupt, b"{ not json").unwrap();
+    assert_eq!(blocked_scope(&vault.root), BlockedDatabaseScope::All);
+    let note = fs::read(&a.row_path).unwrap();
+
+    let prepared = VaultContext::prepare_activation(vault.root.to_str().unwrap()).unwrap();
+
+    // The readable journal rolled back (the note was never written), the unreadable one is
+    // quarantined byte for byte, and the user is told about it.
+    assert!(blocked_scope(&vault.root).is_empty());
+    assert_eq!(fs::read(&a.row_path).unwrap(), note);
+    assert_eq!(
+        fs::read(batch_root(&vault).join("quarantine/corrupt-batch.json")).unwrap(),
+        b"{ not json"
+    );
+    assert!(prepared
+        .warnings()
+        .iter()
+        .any(|warning| warning.starts_with("recovery:batch:corrupt-batch.json")));
+    new_row(&vault, &a).unwrap();
+}
+
+#[test]
+fn a_pending_batch_holds_a_database_only_for_records_that_lie_in_it() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    // A journal that names Alpha but whose one record is a loose note outside every database:
+    // nothing of Alpha is at risk, yet the files it names stay held for structural commands.
+    let loose = vault.root.join("Loose.md");
+    fs::write(&loose, b"before").unwrap();
+    fs::write(vault.root.join("Backup.md"), b"before").unwrap();
+    fs::create_dir_all(batch_root(&vault)).unwrap();
+    let journal = json!({
+        "format": "amby-database-recovery", "formatVersion": 1,
+        "operationId": "elsewhere", "databaseId": a.id, "requestRevision": "rev",
+        "status": "inProgress",
+        "steps": [{
+            "recordPath": "Loose.md", "backupPath": "Backup.md", "status": "planned",
+            "originalRevision": raw_revision(b"before"),
+            "targetRevision": raw_revision(b"after"),
+        }],
+        "result": null,
+    });
+    fs::write(
+        batch_root(&vault).join("elsewhere.json"),
+        serde_json::to_vec(&journal).unwrap(),
+    )
+    .unwrap();
+
+    assert!(blocked_scope(&vault.root).is_empty());
+    assert!(ensure_databases_writable(&vault.root, &[&a.id]).is_ok());
+    let guard = StructuralGuard::load(&vault.root).expect("the named files are held");
+    assert!(guard.blocks_path(&loose));
+    assert!(!guard.blocks_path(&a.row_path));
+}
+
+#[test]
+fn a_stuck_journal_does_not_keep_another_databases_healable_journal_pending() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    let b = vault.create_db("Beta");
+    // "a-stuck" sorts first and cannot be rolled back: its note changed after the crash.
+    leave_pending_value_batch(&vault, &a, "a-stuck");
+    fs::write(&a.row_path, b"edited after the crash").unwrap();
+    leave_pending_value_batch(&vault, &b, "b-healable");
+    let stuck_journal = fs::read(batch_root(&vault).join("a-stuck.json")).unwrap();
+    let stuck_backup = fs::read(
+        batch_root(&vault)
+            .join("a-stuck")
+            .join(format!("{}.md", a.row_id)),
+    )
+    .unwrap();
+    assert_eq!(blocked_scope(&vault.root), only(&[&a.id, &b.id]));
+
+    apply_value_batch_typed(
+        &vault.root,
+        &vault.watcher,
+        &DatabaseValueBatchRequest {
+            expected_generation: 1,
+            operation_id: "desktop-b".to_owned(),
+            database_id: b.id.clone(),
+            cells: vec![DatabaseValueMutation {
+                note_id: b.row_id.clone(),
+                property_id: b.text_property_id.clone(),
+                expected_revision: vault.row_revision(&b),
+                value_json: Some(r#"{"type":"text","value":"b"}"#.to_owned()),
+            }],
+        },
+        None,
+    )
+    .unwrap();
+
+    // B went on; A is still held with its journal and backup untouched.
+    assert_eq!(blocked_scope(&vault.root), only(&[&a.id]));
+    assert_eq!(
+        read_batch_journal(&batch_root(&vault).join("b-healable.json"))
+            .unwrap()
+            .status,
+        "rolledBack"
+    );
+    assert_eq!(
+        fs::read(batch_root(&vault).join("a-stuck.json")).unwrap(),
+        stuck_journal
+    );
+    assert_eq!(
+        fs::read(
+            batch_root(&vault)
+                .join("a-stuck")
+                .join(format!("{}.md", a.row_id))
+        )
+        .unwrap(),
+        stuck_backup
+    );
+    assert_eq!(fs::read(&a.row_path).unwrap(), b"edited after the crash");
+    assert_eq!(
+        ensure_databases_writable(&vault.root, &[&a.id])
+            .unwrap_err()
+            .reason,
+        FailureReason::RecoveryRequired
+    );
+}
+
+#[test]
+fn a_pending_value_batch_with_unsafe_step_paths_fails_closed_for_all_databases() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    let b = vault.create_db("Beta");
+    fs::create_dir_all(batch_root(&vault)).unwrap();
+    let container_name = a
+        .container
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let journal = json!({
+        "format": "amby-database-recovery", "formatVersion": 1,
+        "operationId": "traversal", "databaseId": a.id, "requestRevision": "rev",
+        "status": "inProgress",
+        "steps": [{
+            "recordPath": format!("{container_name}/../other.md"),
+            "backupPath": "Backup.md",
+            "status": "planned",
+            "originalRevision": raw_revision(b"before"),
+            "targetRevision": raw_revision(b"after"),
+        }],
+        "result": null,
+    });
+    fs::write(
+        batch_root(&vault).join("traversal.json"),
+        serde_json::to_vec(&journal).unwrap(),
+    )
+    .unwrap();
+
+    assert_eq!(blocked_scope(&vault.root), BlockedDatabaseScope::All);
+    for db in [&a, &b] {
+        assert_eq!(
+            ensure_databases_writable(&vault.root, &[&db.id])
+                .unwrap_err()
+                .reason,
+            FailureReason::RecoveryRequired
+        );
+    }
+}
+
+/// Leaves an `inProgress` journal whose note was ALREADY written to `target_revision`,
+/// matching a confirmed batch where both finalization and quarantine failed.
+fn leave_unfinalized_confirmed_batch(
+    vault: &TestVault,
+    db: &DbFixture,
+    operation_id: &str,
+) -> Vec<u8> {
+    let original = fs::read(&db.row_path).unwrap();
+    let updated_text = format!(
+        "{}\nconfirmed: true\n",
+        String::from_utf8(original.clone()).unwrap()
+    );
+    let updated = updated_text.into_bytes();
+    assert_ne!(updated, original, "fixture must modify the row bytes");
+    let backup_dir = batch_root(vault).join(operation_id);
+    fs::create_dir_all(&backup_dir).unwrap();
+    let backup_file = backup_dir.join(format!("{}.md", db.row_id));
+    fs::write(&backup_file, &original).unwrap();
+    fs::write(&db.row_path, &updated).unwrap();
+    let journal = json!({
+        "format": "amby-database-recovery",
+        "formatVersion": 1,
+        "operationId": operation_id,
+        "databaseId": db.id,
+        "requestRevision": "rev",
+        "status": "inProgress",
+        "steps": [{
+            "recordPath": db.row_path.strip_prefix(&vault.root).unwrap().to_string_lossy().replace('\\', "/"),
+            "backupPath": backup_file.strip_prefix(&vault.root).unwrap().to_string_lossy().replace('\\', "/"),
+            "originalRevision": raw_revision(&original),
+            "targetRevision": raw_revision(&updated),
+            "status": "planned",
+        }],
+        "result": null,
+    });
+    fs::write(
+        batch_root(vault).join(format!("{operation_id}.json")),
+        serde_json::to_vec(&journal).unwrap(),
+    )
+    .unwrap();
+    updated
+}
+
+#[test]
+fn an_unrelated_desktop_batch_never_rolls_back_another_databases_unfinalized_journal() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    let b = vault.create_db("Beta");
+    let a_confirmed = leave_unfinalized_confirmed_batch(&vault, &a, "confirmed-a");
+    let a_journal_before = fs::read(batch_root(&vault).join("confirmed-a.json")).unwrap();
+
+    // 1. Failing batch on Beta (stale revision).
+    let failing = apply_value_batch_typed(
+        &vault.root,
+        &vault.watcher,
+        &DatabaseValueBatchRequest {
+            expected_generation: 1,
+            operation_id: "fail-b".to_owned(),
+            database_id: b.id.clone(),
+            cells: vec![DatabaseValueMutation {
+                note_id: b.row_id.clone(),
+                property_id: b.text_property_id.clone(),
+                expected_revision: "0".repeat(64),
+                value_json: Some(r#"{"type":"text","value":"b"}"#.to_owned()),
+            }],
+        },
+        None,
+    );
+    assert!(matches!(
+        failing,
+        Err(ValueBatchError::RevisionConflict { .. })
+    ));
+    assert_eq!(fs::read(&a.row_path).unwrap(), a_confirmed);
+    assert_eq!(
+        fs::read(batch_root(&vault).join("confirmed-a.json")).unwrap(),
+        a_journal_before
+    );
+
+    // 2. Succeeding batch on Beta.
+    apply_value_batch_typed(
+        &vault.root,
+        &vault.watcher,
+        &DatabaseValueBatchRequest {
+            expected_generation: 1,
+            operation_id: "ok-b".to_owned(),
+            database_id: b.id.clone(),
+            cells: vec![DatabaseValueMutation {
+                note_id: b.row_id.clone(),
+                property_id: b.text_property_id.clone(),
+                expected_revision: vault.row_revision(&b),
+                value_json: Some(r#"{"type":"text","value":"b"}"#.to_owned()),
+            }],
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(fs::read(&a.row_path).unwrap(), a_confirmed);
+    assert_eq!(
+        fs::read(batch_root(&vault).join("confirmed-a.json")).unwrap(),
+        a_journal_before
+    );
+    assert_eq!(blocked_scope(&vault.root), only(&[&a.id]));
+}
+
+#[test]
+fn a_failing_desktop_batch_on_same_database_never_rolls_back_its_unfinalized_journal() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    let a_confirmed = leave_unfinalized_confirmed_batch(&vault, &a, "confirmed-a");
+    let a_journal_before = fs::read(batch_root(&vault).join("confirmed-a.json")).unwrap();
+
+    let failing = apply_value_batch_typed(
+        &vault.root,
+        &vault.watcher,
+        &DatabaseValueBatchRequest {
+            expected_generation: 1,
+            operation_id: "fail-a".to_owned(),
+            database_id: a.id.clone(),
+            cells: vec![DatabaseValueMutation {
+                note_id: a.row_id.clone(),
+                property_id: a.text_property_id.clone(),
+                expected_revision: "0".repeat(64),
+                value_json: Some(r#"{"type":"text","value":"other"}"#.to_owned()),
+            }],
+        },
+        None,
+    );
+    assert!(matches!(
+        failing,
+        Err(ValueBatchError::RevisionConflict { .. })
+    ));
+    assert_eq!(fs::read(&a.row_path).unwrap(), a_confirmed);
+    assert_eq!(
+        fs::read(batch_root(&vault).join("confirmed-a.json")).unwrap(),
+        a_journal_before
+    );
+}
+
+#[test]
+fn same_database_stale_recovery_revalidates_before_backup_or_write() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    let a_original = fs::read(&a.row_path).unwrap();
+    let a_original_rev = raw_revision(&a_original);
+    let a_confirmed = leave_unfinalized_confirmed_batch(&vault, &a, "confirmed-a");
+    let a_confirmed_rev = raw_revision(&a_confirmed);
+    assert_ne!(a_original_rev, a_confirmed_rev);
+
+    // Valid desktop batch targeting the confirmed (pre-rollback) revision of Alpha.
+    let err = apply_value_batch_typed(
+        &vault.root,
+        &vault.watcher,
+        &DatabaseValueBatchRequest {
+            expected_generation: 1,
+            operation_id: "after-stale-a".to_owned(),
+            database_id: a.id.clone(),
+            cells: vec![DatabaseValueMutation {
+                note_id: a.row_id.clone(),
+                property_id: a.text_property_id.clone(),
+                expected_revision: a_confirmed_rev,
+                value_json: Some(r#"{"type":"text","value":"new-value"}"#.to_owned()),
+            }],
+        },
+        None,
+    )
+    .unwrap_err();
+
+    // Recovery reverted Alpha to its original bytes; revalidation must refuse before
+    // publishing any backup or journal or writing stale bytes computed from `a_confirmed`.
+    match err {
+        ValueBatchError::RevisionConflict {
+            note_id,
+            actual_revision,
+            path,
+        } => {
+            assert_eq!(note_id, a.row_id);
+            assert_eq!(actual_revision, a_original_rev);
+            assert_eq!(path, a.row_path);
+        }
+        other => panic!("expected RevisionConflict, got {other:?}"),
+    }
+    assert_eq!(
+        read_batch_journal(&batch_root(&vault).join("confirmed-a.json"))
+            .unwrap()
+            .status,
+        "rolledBack"
+    );
+    assert_eq!(fs::read(&a.row_path).unwrap(), a_original);
+    assert!(!batch_root(&vault).join("after-stale-a.json").exists());
+    assert!(!batch_root(&vault).join("after-stale-a").exists());
+
+    // Retrying with the fresh post-rollback revision succeeds cleanly.
+    apply_value_batch_typed(
+        &vault.root,
+        &vault.watcher,
+        &DatabaseValueBatchRequest {
+            expected_generation: 1,
+            operation_id: "after-stale-a".to_owned(),
+            database_id: a.id.clone(),
+            cells: vec![DatabaseValueMutation {
+                note_id: a.row_id.clone(),
+                property_id: a.text_property_id.clone(),
+                expected_revision: a_original_rev,
+                value_json: Some(r#"{"type":"text","value":"new-value"}"#.to_owned()),
+            }],
+        },
+        None,
+    )
+    .unwrap();
+    let final_text = fs::read_to_string(&a.row_path).unwrap();
+    assert!(final_text.contains("new-value"), "{final_text}");
+    assert!(
+        !final_text.contains("confirmed: true"),
+        "stale preimage leaked into retry: {final_text}"
+    );
+}
+
+#[test]
+fn a_pending_value_batch_with_empty_steps_still_holds_its_database() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    let b = vault.create_db("Beta");
+    fs::create_dir_all(batch_root(&vault)).unwrap();
+    let journal = json!({
+        "format": "amby-database-recovery", "formatVersion": 1,
+        "operationId": "empty-steps", "databaseId": a.id, "requestRevision": "rev",
+        "status": "inProgress", "steps": [], "result": null,
+    });
+    fs::write(
+        batch_root(&vault).join("empty-steps.json"),
+        serde_json::to_vec(&journal).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(blocked_scope(&vault.root), only(&[&a.id]));
+    assert!(ensure_databases_writable(&vault.root, &[&b.id]).is_ok());
+}
+
+#[cfg(unix)]
+#[test]
+fn an_own_journal_symlink_is_refused_with_recovery_required() {
+    let vault = TestVault::new();
+    let a = vault.create_db("Alpha");
+    fs::create_dir_all(batch_root(&vault)).unwrap();
+    let target = vault.root.join("completed-target.json");
+    let journal = json!({
+        "format": "amby-database-recovery", "formatVersion": 1,
+        "operationId": "symlink-own", "databaseId": a.id, "requestRevision": "rev",
+        "status": "completed", "steps": [], "result": null,
+    });
+    fs::write(&target, serde_json::to_vec(&journal).unwrap()).unwrap();
+    std::os::unix::fs::symlink(&target, batch_root(&vault).join("symlink-own.json")).unwrap();
+
+    let err = apply_value_batch_typed(
+        &vault.root,
+        &vault.watcher,
+        &DatabaseValueBatchRequest {
+            expected_generation: 1,
+            operation_id: "symlink-own".to_owned(),
+            database_id: a.id.clone(),
+            cells: vec![DatabaseValueMutation {
+                note_id: a.row_id.clone(),
+                property_id: a.text_property_id.clone(),
+                expected_revision: vault.row_revision(&a),
+                value_json: Some(r#"{"type":"text","value":"x"}"#.to_owned()),
+            }],
+        },
+        None,
+    )
+    .unwrap_err();
+    let refusal = crate::database::failure::Refusal::from(err);
+    assert_eq!(refusal.reason, FailureReason::RecoveryRequired);
+    assert!(
+        refusal.message.contains("symlink-own"),
+        "expected operation-level refusal, got: {refusal}"
+    );
 }

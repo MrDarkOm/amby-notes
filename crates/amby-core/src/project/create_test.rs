@@ -1587,3 +1587,97 @@ fn a_repeat_over_an_unreadable_journal_requires_recovery_and_keeps_it() {
         "nothing is created over an unreadable journal"
     );
 }
+
+// ---------------------------------------------------------------------------
+// A section that also rewrites an existing manifest (the first universes base links the
+// stories base to itself): the atomic-write sweep of card 11
+// ---------------------------------------------------------------------------
+
+fn universes_request(created: &CreatedWorkshop) -> CreateWorkshopSectionRequest {
+    let mut request = section_request(created, "Вселенные");
+    request.role = "universes".to_owned();
+    request
+}
+
+fn stories_manifest_path(vault: &Path) -> PathBuf {
+    vault.join("MoleHills/Истории/Истории.json")
+}
+
+#[test]
+fn failing_any_atomic_write_of_a_section_that_links_the_stories_never_loses_or_doubles_anything() {
+    // The number of atomic writes of one uninterrupted run.
+    let writes = {
+        let fixture = Fixture::new();
+        let created = fixture.create_workshop(&workshop("MoleHills")).unwrap();
+        crate::frontmatter::inject_nth_atomic_write_failure(u64::MAX, false);
+        fixture.add_section(&universes_request(&created)).unwrap();
+        crate::frontmatter::clear_atomic_write_failure()
+    };
+    assert!(writes >= 4, "snapshot, manifest, structure file: {writes}");
+
+    for nth in 1..=writes {
+        for after_publish in [false, true] {
+            let label = format!("nth={nth} after_publish={after_publish}");
+            let fixture = Fixture::new();
+            let created = fixture.create_workshop(&workshop("MoleHills")).unwrap();
+            let stories = stories_manifest_path(&fixture.vault);
+            let stories_before = fs::read(&stories).unwrap();
+            let workshop_before = fixture.workshop_bytes("MoleHills");
+            let request = universes_request(&created);
+
+            crate::frontmatter::inject_nth_atomic_write_failure(nth, after_publish);
+            let outcome = fixture.add_section(&request);
+            crate::frontmatter::clear_atomic_write_failure();
+
+            let stories_now = fs::read(&stories).unwrap();
+            let workshop_now = fixture.workshop_bytes("MoleHills");
+            match &outcome {
+                // Committed: the structure file and the manifest changed together.
+                Ok(_) => {
+                    assert_ne!(workshop_now, workshop_before, "{label}");
+                    assert_ne!(stories_now, stories_before, "{label}");
+                }
+                // Undone: both files are the user's bytes again and nothing was left behind.
+                Err(ProjectError::RolledBack { .. }) => {
+                    assert_eq!(workshop_now, workshop_before, "{label}");
+                    assert_eq!(stories_now, stories_before, "{label}");
+                    assert!(
+                        !fixture.vault.join("MoleHills/Вселенные").exists(),
+                        "{label}"
+                    );
+                }
+                // Kept for recovery: the journal is still there to finish or undo the work.
+                Err(ProjectError::RecoveryRequired { .. }) | Err(ProjectError::Failed { .. }) => {
+                    assert!(!fixture.journal_files().is_empty(), "{label}: {outcome:?}");
+                }
+                Err(other) => panic!("{label}: {other:?}"),
+            }
+
+            // A restart, then the same request again: exactly one base and one link, whatever
+            // happened before.
+            let report = recover_pending_projects(&fixture.vault).unwrap();
+            assert!(report.quarantined.is_empty(), "{label}: {report:?}");
+            fixture.add_section(&request).unwrap();
+            let doc = parse_workshop_file(&fixture.workshop_bytes("MoleHills")).unwrap();
+            assert_eq!(
+                doc.sections
+                    .iter()
+                    .filter(|section| section.role == "universes")
+                    .count(),
+                1,
+                "{label}"
+            );
+            let stories_after = parse_manifest(&fs::read(&stories).unwrap()).unwrap().value;
+            let before = parse_manifest(&stories_before).unwrap().value;
+            assert_eq!(
+                stories_after.properties.len(),
+                before.properties.len() + 1,
+                "{label}: the Universe link exists once"
+            );
+            assert!(fixture
+                .vault
+                .join("MoleHills/Вселенные/Вселенные.json")
+                .is_file());
+        }
+    }
+}

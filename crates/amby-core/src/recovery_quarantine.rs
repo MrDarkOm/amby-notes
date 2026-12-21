@@ -36,7 +36,9 @@ struct NameParts {
 
 fn name_parts(path: &Path) -> Result<NameParts, QuarantineError> {
     let file_name = path.file_name().ok_or(QuarantineError::MissingName)?;
-    if path.is_dir() {
+    // Use symlink_metadata so a symlink pointing to a directory keeps its own
+    // filename extension and is never followed during quarantine naming.
+    if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir()) {
         return Ok(NameParts {
             stem: file_name.to_string_lossy().into_owned(),
             extension: String::new(),

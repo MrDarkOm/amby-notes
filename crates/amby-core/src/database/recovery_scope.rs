@@ -1,9 +1,12 @@
-//! Per-database read-only scoping for unfinished or unreadable Relation
-//! recovery journals.
+//! Per-database read-only scoping for unfinished or unreadable recovery
+//! journals of database writes.
 //!
 //! When a Relation value or Relation schema journal cannot be read or
 //! restored during activation, the vault still opens and only the affected
-//! databases stay read-only until a later activation recovers them.
+//! databases stay read-only until a later activation recovers them. A
+//! value-batch journal that is unfinished (or unreadable) blocks its database
+//! the same way for the time it exists; activation rolls it back or moves it
+//! to `quarantine/`, so it does not outlive the next opening.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -102,6 +105,7 @@ impl PendingJournalSummary {
 fn read_pending_summary(vault: &Path) -> PendingJournalSummary {
     let mut summary = super::relation_recovery::pending_summary(vault);
     summary.merge(super::relation_schema_recovery::pending_summary(vault));
+    summary.merge(super::value_batch_recovery::pending_summary(vault));
     summary
 }
 
@@ -110,7 +114,27 @@ pub(crate) fn blocked_scope(vault: &Path) -> BlockedDatabaseScope {
 }
 
 /// Refuse a database write when any touched database has an unfinished
-/// (`planned` / `inProgress`) or unreadable Relation recovery journal.
+/// (`planned` / `inProgress`) or unreadable Relation or Relation schema journal.
+/// Used before preflight by desktop/CLI value batches, which cannot heal Relation
+/// journals (value-batch journals are checked after preflight and per-database heal).
+pub(crate) fn ensure_databases_writable_for_relations(
+    vault: &Path,
+    database_ids: &[&str],
+) -> Result<(), Refusal> {
+    let mut summary = super::relation_recovery::pending_summary(vault);
+    summary.merge(super::relation_schema_recovery::pending_summary(vault));
+    if summary.scope.blocks_any(database_ids.iter().copied()) {
+        return Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            READ_ONLY_MESSAGE,
+        ));
+    }
+    Ok(())
+}
+
+/// Refuse a database write when any touched database has an unfinished
+/// (`planned` / `inProgress`) or unreadable Relation, Relation schema or value-batch
+/// recovery journal.
 pub(crate) fn ensure_databases_writable(
     vault: &Path,
     database_ids: &[&str],
@@ -222,7 +246,13 @@ impl StructuralGuard {
         let summary = read_pending_summary(vault);
         match &summary.scope {
             BlockedDatabaseScope::All => {}
-            BlockedDatabaseScope::Databases(blocked) if blocked.is_empty() => return None,
+            // A journal can hold files without holding a database (its records lie outside
+            // every database), so named paths alone also keep the guard.
+            BlockedDatabaseScope::Databases(blocked)
+                if blocked.is_empty() && summary.paths.is_empty() =>
+            {
+                return None
+            }
             BlockedDatabaseScope::Databases(_) => {}
         }
         let journal_paths = summary

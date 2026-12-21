@@ -1758,6 +1758,11 @@ export const es = {
       "No se puede deshacer: las notas se editaron después. No se cambió nada; las ediciones están intactas.",
     undoUnavailable:
       "No se puede deshacer: la versión anterior ya no se conserva. No se cambió nada.",
+    vaultBusy: "Se está ejecutando otro cambio. Inténtalo de nuevo en un momento.",
+    vaultRecoveryRequired:
+      "La bóveda tiene que terminar primero una operación anterior. No se cambió nada. Cierra y vuelve a abrir la bóveda, y luego inténtalo de nuevo.",
+    recoveryRequired:
+      "La bóveda tiene que terminar primero una operación anterior. No se cambió nada. Cierra y vuelve a abrir la bóveda, y luego inténtalo de nuevo.",
   },
   databaseErrors: {
     diagnostic: {

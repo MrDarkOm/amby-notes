@@ -3160,7 +3160,12 @@ export type StorageErrorCode = "notFound" | "alreadyExists" | "permissionDenied"
 /**  An undo found a note the operation rewrote changed since. */
 "undoNoteChanged" | 
 /**  An undo cannot run: the version it needs is gone, or the record is not one it can follow. */
-"undoUnavailable";
+"undoUnavailable" | 
+/**
+ *  An unfinished earlier operation holds this file or database; the vault has to recover it
+ *  first. Nothing was changed.
+ */
+"recoveryRequired";
 
 /**  One storage (space) of the account. */
 export type StorageView = {

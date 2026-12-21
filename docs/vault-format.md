@@ -60,6 +60,9 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
 - `property-ops/<operation-id>.json` — journal of an edit that touches both the header and
   the group (rename, create, delete, change of type). It exists only while the operation
   does; on opening the vault the device that began it finishes it. It stays on this device.
+  A journal that cannot be read, is not an object or is of a newer version is never
+  deleted: it is moved, byte for byte, into `property-ops/quarantine/` and reported with
+  the `recovery:` notice of the vault opening.
 - `property-backups/<note-id>/<operation-id>.json` — immutable versioned backups
   created when standalone note properties are removed while the note enters a
   database. Each file records the destination note ID, creation time, complete
@@ -83,6 +86,16 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   files, corrupt backups or unsafe paths block activation and retain recovery
   data. This namespace is excluded from editor draft TTL/quota cleanup and must
   not be discarded with SQLite. See [Relations](database-format.md#relations).
+- `recovery/database_batches/` — version-1 journals and raw note backups of a
+  database value batch (`planned` / `inProgress` until the batch is finalized). A
+  pending journal holds read-only only the databases whose folder contains a record
+  it names (every database when the journal cannot be read) and keeps its notes out
+  of structural moves, renames, deletes and archives until it is resolved. A desktop
+  or CLI batch rolls back each other unfinished journal of the same database it can
+  after read-only preflight succeeds; activation
+  rolls back the rest or moves a journal it cannot read or restore (or a non-regular
+  `*.json` entry), with its backups,
+  into `quarantine/`. Completed and rolled-back journals stay for operation-ID replay.
 - `recovery/database_relation_schemas/` — separate durable version-1 journals
   for reciprocal Relation property creation and version-2 journals for existing
   Relation configuration/type changes, with raw manifest backups. They use

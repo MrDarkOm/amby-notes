@@ -369,6 +369,7 @@ pub fn classify(message: &str) -> FailureReason {
         text,
         &[
             "requires vault recovery",
+            "requires recovery before retrying",
             "recovery journal",
             "rollback refused",
         ],

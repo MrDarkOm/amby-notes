@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use super::model::ProjectError;
 use super::presets::PlannedTemplate;
+use crate::database::failure::{FailureReason, Refusal};
 use crate::database::mutations::NewDatabaseExtras;
 use crate::durable::{self, valid_operation_id};
 use crate::frontmatter;
@@ -265,4 +266,54 @@ pub fn remove_journal(vault: &Path, operation_id: &str) {
         let _ = fs::remove_file(journal_path(vault, operation_id));
         let _ = fs::remove_file(legacy_journal_dir(vault).join(format!("{operation_id}.json")));
     }
+}
+
+// ---------------------------------------------------------------------------
+// Databases held read-only by an unfinished recovery journal
+//
+// A workshop operation that writes into an existing database (a link property in its manifest,
+// a card in the stories base, a text level) must wait while that database has an unfinished or
+// unreadable Relation, Relation schema or value-batch journal, exactly as a database command
+// does. Journals of workshop operations themselves are not part of that scope: their rollback
+// only removes what the operation created and restores a manifest only when it is still byte
+// for byte the planned one, so a later edit can never be overwritten and activation
+// quarantines what it cannot undo.
+// ---------------------------------------------------------------------------
+
+/// The error a refusal of the database layer becomes. A refusal that says "recover first"
+/// stays `RecoveryRequired` (the interface words it from a dictionary); every other one keeps
+/// the code of the operation that met it.
+pub(super) fn from_refusal(code: &str, operation_id: &str, refusal: Refusal) -> ProjectError {
+    match refusal.reason {
+        FailureReason::RecoveryRequired => ProjectError::RecoveryRequired {
+            operation_id: operation_id.to_owned(),
+            message: refusal.message,
+        },
+        _ => ProjectError::failed(code, refusal.to_string()),
+    }
+}
+
+/// Refuses an operation that is about to write into one of `database_ids` while it is held
+/// read-only. Nothing has been written when this answers.
+pub(super) fn ensure_databases_writable(
+    vault: &Path,
+    operation_id: &str,
+    database_ids: &[&str],
+) -> Result<(), ProjectError> {
+    crate::database::recovery_scope::ensure_databases_writable(vault, database_ids)
+        .map_err(|refusal| from_refusal("projectDatabaseBlocked", operation_id, refusal))
+}
+
+/// The same check for the one existing database manifest a planned operation rewrites.
+pub(super) fn ensure_plan_writable(vault: &Path, journal: &Journal) -> Result<(), ProjectError> {
+    let Some(write) = &journal.plan.manifest_write else {
+        return Ok(());
+    };
+    let manifest = crate::database::format::parse_manifest(write.pre_text.as_bytes())
+        .map_err(|error| failure(format!("Unreadable manifest in project journal: {error}")))?;
+    ensure_databases_writable(
+        vault,
+        &journal.operation_id,
+        &[manifest.value.database_id.as_str()],
+    )
 }

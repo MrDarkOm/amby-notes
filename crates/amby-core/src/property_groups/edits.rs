@@ -762,25 +762,109 @@ pub fn recover_operations(conn: &Connection, vault: &Path) -> Result<RecoverRepo
         .collect();
     journals.sort();
     for path in journals {
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        // Never follow symlinks or quarantine directories named `*.json/`.
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_file() => {}
+            Ok(_) => {
+                report.failed.push(format!("{name}: not a regular file"));
+                continue;
+            }
+            Err(error) => {
+                report.failed.push(format!("{name}: {error}"));
+                continue;
+            }
+        }
         let body: Option<Value> = fs::read(&path)
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok());
-        let Some(body) = body else {
-            end_op(&path);
+        // A journal that cannot be read, is not an object or is of a newer version is evidence
+        // of an operation this code cannot judge: keep it, byte for byte, never delete it.
+        let readable = body.as_ref().filter(|body| {
+            body.is_object()
+                && body
+                    .get("version")
+                    .is_none_or(|version| version.as_u64() == Some(1))
+        });
+        let Some(body) = readable else {
+            quarantine_journal(&path, &mut report);
             continue;
         };
-        if body["op"] == "rename" {
-            if let (Some(note), Some(old), Some(new)) = (
-                body["noteId"].as_str(),
-                body["name"].as_str(),
-                body["newName"].as_str(),
-            ) {
-                finish_rename(conn, vault, note, old, new, &mut report)?;
+        match body.get("op").and_then(Value::as_str) {
+            Some("rename") => {
+                let non_empty_str = |key: &str| {
+                    body.get(key)
+                        .and_then(Value::as_str)
+                        .filter(|value| !value.is_empty())
+                };
+                let (Some(note), Some(old), Some(new)) = (
+                    non_empty_str("noteId"),
+                    non_empty_str("name"),
+                    non_empty_str("newName"),
+                ) else {
+                    // Malformed rename evidence: preserve byte-for-byte, never delete.
+                    quarantine_journal(&path, &mut report);
+                    continue;
+                };
+                if let Err(error) = finish_rename(conn, vault, note, old, new, &mut report) {
+                    // Keep the journal and continue so earlier quarantined entries and
+                    // remaining journals are never dropped or skipped.
+                    report.failed.push(format!("{name}: {error}"));
+                    continue;
+                }
+                end_op(&path);
+            }
+            Some("create" | "type" | "delete") => {
+                end_op(&path);
+            }
+            _ => {
+                // Unknown, missing or non-string `op`: preserve byte-for-byte, never delete.
+                quarantine_journal(&path, &mut report);
             }
         }
-        end_op(&path);
     }
     Ok(report)
+}
+
+/// Moves a journal this code cannot interpret into `quarantine/` beside the journals (a name
+/// that is taken gets the next free one). When even that fails the file stays where it is and
+/// is met again at the next opening; it is never deleted.
+fn quarantine_journal(path: &Path, report: &mut RecoverReport) {
+    use crate::recovery_quarantine::{move_into_quarantine, QuarantineError};
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let Some(directory) = path.parent().map(|parent| parent.join("quarantine")) else {
+        report
+            .failed
+            .push(format!("{name}: quarantine failed: missing directory"));
+        return;
+    };
+    match move_into_quarantine(&directory, &[path]) {
+        Ok(targets) => {
+            let quarantined_name = targets
+                .first()
+                .and_then(|target| target.file_name())
+                .map(|file_name| file_name.to_string_lossy().into_owned())
+                .unwrap_or(name);
+            report.quarantined.push(quarantined_name);
+        }
+        Err(error) => {
+            let detail = match error {
+                QuarantineError::MissingName => "missing name".to_owned(),
+                QuarantineError::CreateDir(io) | QuarantineError::Rename(io) => io.to_string(),
+                QuarantineError::ExhaustedNames => "no free quarantine name".to_owned(),
+            };
+            tracing::warn!(event = "property_ops_quarantine_failed", detail = %name, error = %detail);
+            report
+                .failed
+                .push(format!("{name}: quarantine failed: {detail}"));
+        }
+    }
 }
 
 fn finish_rename(

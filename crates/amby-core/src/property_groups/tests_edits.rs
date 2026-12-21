@@ -523,3 +523,262 @@ fn many_quick_edits_of_one_property_lose_none() {
     );
     assert_eq!(fx.lines(&note).len(), 1, "still one line for the note");
 }
+
+// ----- a journal nobody can read is evidence, never deleted (card 11) -----
+
+#[test]
+fn an_unreadable_or_newer_journal_is_kept_byte_for_byte_across_two_openings() {
+    let (fx, note) = with_status();
+    let ops = fx.vault.join(".amby/property-ops");
+    let quarantine = ops.join("quarantine");
+    std::fs::create_dir_all(&ops).unwrap();
+    let kept: [(&str, &[u8]); 4] = [
+        ("01AAAAAAAAAAAAAAAAAAAAAAAA.json", b"{ not json"),
+        (
+            "01BBBBBBBBBBBBBBBBBBBBBBBB.json",
+            br#"{"version": 2, "op": "rename", "noteId": "n", "name": "a", "newName": "b"}"#,
+        ),
+        ("01CCCCCCCCCCCCCCCCCCCCCCCC.json", b"[1, 2]"),
+        (
+            "01DDDDDDDDDDDDDDDDDDDDDDDD.json",
+            br#"{"version": "2", "op": "rename", "noteId": "n", "name": "a", "newName": "b"}"#,
+        ),
+    ];
+    for (name, bytes) in kept {
+        std::fs::write(ops.join(name), bytes).unwrap();
+    }
+
+    // First opening: all four are moved, none is read as a journal or deleted.
+    let report = recover_operations(&fx.conn, &fx.vault).unwrap();
+    assert_eq!(report.quarantined.len(), 4, "{report:?}");
+    for (name, bytes) in kept {
+        assert!(!ops.join(name).exists(), "{name} is still a live journal");
+        assert_eq!(std::fs::read(quarantine.join(name)).unwrap(), bytes);
+    }
+
+    // Second opening: nothing to do, and the quarantine is not read as journals.
+    let again = recover_operations(&fx.conn, &fx.vault).unwrap();
+    assert_eq!(again, RecoverReport::default());
+    for (name, bytes) in kept {
+        assert_eq!(std::fs::read(quarantine.join(name)).unwrap(), bytes);
+    }
+
+    // A second damaged file with a name already taken gets the next free name.
+    std::fs::write(ops.join(kept[0].0), b"{ damaged again").unwrap();
+    let third = recover_operations(&fx.conn, &fx.vault).unwrap();
+    assert_eq!(third.quarantined, vec!["01AAAAAAAAAAAAAAAAAAAAAAAA-2.json"]);
+    assert!(third.failed.is_empty(), "{third:?}");
+    assert_eq!(
+        std::fs::read(quarantine.join(kept[0].0)).unwrap(),
+        kept[0].1
+    );
+    assert_eq!(
+        std::fs::read(quarantine.join("01AAAAAAAAAAAAAAAAAAAAAAAA-2.json")).unwrap(),
+        b"{ damaged again"
+    );
+
+    // Other property operations still work and finish their own journals.
+    rename_property(&fx.conn, &fx.vault, &note, NAME, "Клиент").unwrap();
+    assert_eq!(names(&fx, &note), vec!["Клиент"]);
+    assert!(std::fs::read_dir(&ops)
+        .unwrap()
+        .flatten()
+        .all(|entry| entry.path() == quarantine));
+}
+
+#[test]
+fn a_readable_journal_of_this_version_is_still_finished_and_removed() {
+    let (fx, note) = stopped_after_the_group();
+    let report = recover_operations(&fx.conn, &fx.vault).unwrap();
+    assert!(report.quarantined.is_empty());
+    assert_eq!(report.rolled_back, vec![note]);
+    assert!(ops_files(&fx).is_empty());
+}
+
+#[test]
+fn activation_reports_a_quarantined_property_journal_with_the_existing_recovery_notice() {
+    let (fx, _note) = with_status();
+    let ops = fx.vault.join(".amby/property-ops");
+    std::fs::create_dir_all(&ops).unwrap();
+    std::fs::write(ops.join("01AAAAAAAAAAAAAAAAAAAAAAAA.json"), b"{ damaged").unwrap();
+    let (_connection, notices) = crate::vault_context::recover_before_load(&fx.vault).unwrap();
+    assert!(
+        notices
+            .iter()
+            .any(|notice| notice == "recovery:property-ops:01AAAAAAAAAAAAAAAAAAAAAAAA.json"),
+        "{notices:?}"
+    );
+    assert_eq!(
+        std::fs::read(ops.join("quarantine/01AAAAAAAAAAAAAAAAAAAAAAAA.json")).unwrap(),
+        b"{ damaged"
+    );
+}
+
+#[test]
+fn non_regular_json_entries_in_property_ops_are_left_untouched_and_reported() {
+    let (fx, _note) = with_status();
+    let ops = fx.vault.join(".amby/property-ops");
+    let dir_entry = ops.join("01DIRDIRDIRDIRDIRDIRDIRDIR.json");
+    std::fs::create_dir_all(&dir_entry).unwrap();
+    std::fs::write(dir_entry.join("keep.txt"), b"keep").unwrap();
+    #[cfg(unix)]
+    {
+        let target = fx.vault.join("outside.json");
+        std::fs::write(&target, b"{ not a journal").unwrap();
+        std::os::unix::fs::symlink(&target, ops.join("01LINKLINKLINKLINKLINKLINK.json")).unwrap();
+    }
+
+    let (_connection, notices) = crate::vault_context::recover_before_load(&fx.vault).unwrap();
+    // Directory is never moved into quarantine or deleted.
+    assert!(dir_entry.is_dir());
+    assert_eq!(std::fs::read(dir_entry.join("keep.txt")).unwrap(), b"keep");
+    assert!(!ops.join("quarantine").exists());
+    assert!(
+        notices
+            .iter()
+            .any(|notice| notice
+                .starts_with("recovery:property-ops:01DIRDIRDIRDIRDIRDIRDIRDIR.json")),
+        "{notices:?}"
+    );
+    #[cfg(unix)]
+    {
+        assert!(
+            std::fs::symlink_metadata(ops.join("01LINKLINKLINKLINKLINKLINK.json")).is_ok(),
+            "symlink should remain untouched"
+        );
+        assert!(
+            notices.iter().any(|notice| notice
+                .starts_with("recovery:property-ops:01LINKLINKLINKLINKLINKLINK.json")),
+            "{notices:?}"
+        );
+    }
+}
+
+#[test]
+fn a_failed_property_ops_quarantine_leaves_evidence_and_emits_a_recovery_notice() {
+    let (fx, _note) = with_status();
+    let ops = fx.vault.join(".amby/property-ops");
+    std::fs::create_dir_all(&ops).unwrap();
+    // Place a regular file where `quarantine/` directory needs to be created so move fails.
+    std::fs::write(ops.join("quarantine"), b"blocker").unwrap();
+    let bad = ops.join("01AAAAAAAAAAAAAAAAAAAAAAAA.json");
+    std::fs::write(&bad, b"{ damaged").unwrap();
+
+    let (_connection, notices) = crate::vault_context::recover_before_load(&fx.vault).unwrap();
+    assert_eq!(std::fs::read(&bad).unwrap(), b"{ damaged");
+    assert_eq!(std::fs::read(ops.join("quarantine")).unwrap(), b"blocker");
+    assert!(
+        notices.iter().any(|notice| notice.starts_with(
+            "recovery:property-ops:01AAAAAAAAAAAAAAAAAAAAAAAA.json: quarantine failed"
+        )),
+        "{notices:?}"
+    );
+}
+
+#[test]
+fn a_failed_rename_recovery_keeps_its_journal_and_preserves_prior_quarantined_notices() {
+    let (fx, note) = with_status();
+    let ops = fx.vault.join(".amby/property-ops");
+    std::fs::create_dir_all(&ops).unwrap();
+    // 01A sorts first: unreadable -> quarantined.
+    std::fs::write(ops.join("01AAAAAAAAAAAAAAAAAAAAAAAA.json"), b"{ damaged").unwrap();
+    // 01B sorts second: valid rename whose group file is corrupt so `finish_rename` fails.
+    let rename_journal = ops.join("01BBBBBBBBBBBBBBBBBBBBBBBB.json");
+    let rename_bytes = serde_json::to_vec(&serde_json::json!({
+        "version": 1,
+        "op": "rename",
+        "noteId": note,
+        "name": NAME,
+        "newName": "Клиент",
+    }))
+    .unwrap();
+    std::fs::write(&rename_journal, &rename_bytes).unwrap();
+    let group_file = crate::property_groups::files::group_path(&fx.vault, &note);
+    std::fs::write(&group_file, [0xff, 0xfe]).unwrap();
+
+    let report = recover_operations(&fx.conn, &fx.vault).unwrap();
+    // Earlier quarantined journal is preserved in the report and on disk.
+    assert_eq!(report.quarantined, vec!["01AAAAAAAAAAAAAAAAAAAAAAAA.json"]);
+    assert_eq!(
+        std::fs::read(ops.join("quarantine/01AAAAAAAAAAAAAAAAAAAAAAAA.json")).unwrap(),
+        b"{ damaged"
+    );
+    // Failing rename journal is kept on disk and recorded in `report.failed`.
+    assert_eq!(std::fs::read(&rename_journal).unwrap(), rename_bytes);
+    assert!(
+        report
+            .failed
+            .iter()
+            .any(|detail| detail.starts_with("01BBBBBBBBBBBBBBBBBBBBBBBB.json:")),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn unknown_op_and_malformed_rename_journals_are_quarantined_never_deleted() {
+    let (fx, _note) = with_status();
+    let ops = fx.vault.join(".amby/property-ops");
+    let quarantine = ops.join("quarantine");
+    std::fs::create_dir_all(&ops).unwrap();
+
+    let preserved: [(&str, &[u8]); 5] = [
+        (
+            "01OPUNKNOWN000000000000001.json",
+            br#"{"version": 1, "op": "split", "noteId": "n"}"#,
+        ),
+        (
+            "01OPMISSING000000000000002.json",
+            br#"{"version": 1, "noteId": "n"}"#,
+        ),
+        (
+            "01RENAMEMIS000000000000003.json",
+            br#"{"version": 1, "op": "rename", "noteId": "n", "name": "a"}"#,
+        ),
+        (
+            "01RENAMETYP000000000000004.json",
+            br#"{"version": 1, "op": "rename", "noteId": 123, "name": "a", "newName": "b"}"#,
+        ),
+        (
+            "01RENAMEEMP000000000000005.json",
+            br#"{"version": 1, "op": "rename", "noteId": "", "name": "a", "newName": "b"}"#,
+        ),
+    ];
+    for (name, bytes) in preserved {
+        std::fs::write(ops.join(name), bytes).unwrap();
+    }
+    // Known local ops with no extra recovery step still finish and are removed.
+    for (name, op) in [
+        ("01CREATE000000000000000006.json", "create"),
+        ("01TYPE00000000000000000007.json", "type"),
+        ("01DELETE000000000000000008.json", "delete"),
+    ] {
+        std::fs::write(
+            ops.join(name),
+            format!(r#"{{"version": 1, "op": "{op}", "noteId": "n", "name": "a"}}"#),
+        )
+        .unwrap();
+    }
+
+    let report = recover_operations(&fx.conn, &fx.vault).unwrap();
+    assert!(report.failed.is_empty(), "{report:?}");
+    assert_eq!(report.quarantined.len(), preserved.len(), "{report:?}");
+    for (name, bytes) in preserved {
+        assert!(!ops.join(name).exists(), "{name} still live");
+        assert_eq!(std::fs::read(quarantine.join(name)).unwrap(), bytes);
+        assert!(
+            report.quarantined.iter().any(|entry| entry == name),
+            "{name} missing from {report:?}"
+        );
+    }
+    for name in [
+        "01CREATE000000000000000006.json",
+        "01TYPE00000000000000000007.json",
+        "01DELETE000000000000000008.json",
+    ] {
+        assert!(!ops.join(name).exists(), "{name} not cleaned up");
+        assert!(
+            !quarantine.join(name).exists(),
+            "{name} wrongly quarantined"
+        );
+    }
+}

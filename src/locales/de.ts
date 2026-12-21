@@ -1771,6 +1771,11 @@ export const de = {
       "Rückgängig nicht möglich: Die Notizen wurden seitdem bearbeitet. Es wurde nichts geändert; die Änderungen sind unversehrt.",
     undoUnavailable:
       "Rückgängig nicht möglich: Die vorherige Version wird nicht mehr aufbewahrt. Es wurde nichts geändert.",
+    vaultBusy: "Eine andere Änderung läuft gerade. Versuchen Sie es gleich noch einmal.",
+    vaultRecoveryRequired:
+      "Der Vault muss zuerst einen früheren Vorgang abschließen. Es wurde nichts geändert. Schließen Sie den Vault und öffnen Sie ihn erneut, dann versuchen Sie es noch einmal.",
+    recoveryRequired:
+      "Der Vault muss zuerst einen früheren Vorgang abschließen. Es wurde nichts geändert. Schließen Sie den Vault und öffnen Sie ihn erneut, dann versuchen Sie es noch einmal.",
   },
   databaseErrors: {
     diagnostic: {

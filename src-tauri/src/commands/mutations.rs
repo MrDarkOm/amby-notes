@@ -1123,7 +1123,7 @@ pub(crate) fn rename_operation_path(vault: &Path, path: &Path) -> Result<PathBuf
 }
 
 /// Refuse desktop structural operations that touch a blocked database or a path
-/// named by an unfinished Relation recovery journal, using the same error code
+/// named by an unfinished database recovery journal, using the same error code
 /// as `amby_core::structural`.
 fn reject_blocked_database_paths<'a>(
     vault: &Path,
@@ -2327,7 +2327,9 @@ mod blocked_database_guard_tests {
         let row = vault.row_path.to_string_lossy().into_owned();
         let dest = vault.dest_dir.to_string_lossy().into_owned();
 
-        assert_eq!(
+        // The four commands pass this string through `?` into `StorageError`: the interface gets
+        // the typed code, not a general failure.
+        let refused = [
             move_item_inner(
                 &vault.context,
                 &runtime,
@@ -2336,11 +2338,7 @@ mod blocked_database_guard_tests {
                 row.clone(),
                 dest.clone(),
             )
-            .err()
-            .as_deref(),
-            Some("recoveryRequired")
-        );
-        assert_eq!(
+            .err(),
             rename_item_inner(
                 &vault.context,
                 &runtime,
@@ -2349,11 +2347,7 @@ mod blocked_database_guard_tests {
                 row.clone(),
                 "Renamed".to_owned(),
             )
-            .err()
-            .as_deref(),
-            Some("recoveryRequired")
-        );
-        assert_eq!(
+            .err(),
             delete_item_inner(
                 &vault.context,
                 &watcher,
@@ -2361,16 +2355,16 @@ mod blocked_database_guard_tests {
                 row.clone(),
                 recycle_bin::DeleteMode::Permanent,
             )
-            .err()
-            .as_deref(),
-            Some("recoveryRequired")
-        );
-        assert_eq!(
-            archive_item_inner(&vault.context, &watcher, Some(&runtime), row)
-                .err()
-                .as_deref(),
-            Some("recoveryRequired")
-        );
+            .err(),
+            archive_item_inner(&vault.context, &watcher, Some(&runtime), row).err(),
+        ];
+        for refusal in refused {
+            assert_eq!(refusal.as_deref(), Some("recoveryRequired"));
+            assert_eq!(
+                StorageError::from(refusal.unwrap()).code,
+                StorageErrorCode::RecoveryRequired
+            );
+        }
         assert_eq!(
             sync_calls.load(Ordering::SeqCst),
             0,

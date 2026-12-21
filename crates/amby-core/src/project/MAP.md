@@ -31,11 +31,11 @@ index, and the journaled creation of workshops, sections, and stories. The contr
 databases (`stories`, `characters`, `locations`, `universes`, `arcs`, `anchors`, `notes`) live
 under the workshop folder; a story is a folder `<Workshop>/Истории/<Name>/` holding `<Name>.md` (card),
 `<Name>.json` (text manifest) and `amby-story.json`. Former v2 markers are ignored. Diagnostics: [format §9](../../../../docs/creative-format.md).
-Section `path` is a hint: the catalog matches a section to its database by `databaseId` through
-`db_databases`, so a moved database works (`moved`) and a missing one is shown `missing`.
+Section `path` is only a hint: the catalog matches a section to its database by `databaseId` through
+`db_databases` (`moved` still works, a gone one is `missing`).
 
 **Index.** The `project_*` tables in `../index/schema.rs` are a cache rebuilt in one transaction by `rebuild_project_index` (activation,
-`refresh_projects`, every creation). The watcher emits `project:changed`; the renderer debounces it and refreshes.
+`refresh_projects`, every creation). The watcher emits `project:changed`, debounced by the renderer.
 
 **Names.** A story title, a section name and the labels of the base sections become folder and file
 names, so they go through `names::normalize_entry_name` (no `/ \ : * ? " < > |`, no leading or trailing dot,
@@ -45,29 +45,29 @@ no reserved names) before the journal exists; the other labels (property and opt
 a database the same operation creates (`PropertyBuilder::with_pending_databases`) is not looked up on disk;
 every other target must already exist. `init_workshop` accepts the keys of `presets::is_preset_label`
 (including `property:stories` and `property:universe`), `text_schema::is_schema_label` and `section:<role>`;
-the plugin's shared label set is mirrored in `tests/fixtures/interface-label-keys.json`, which
-`create_test::the_labels_the_interface_sends_...` feeds to every creation.
+the plugin's label set is mirrored in `tests/fixtures/interface-label-keys.json`, fed to every creation by
+`create_test::the_labels_the_interface_sends_...`.
 
 **One workshop per vault ([format §2.1](../../../../docs/creative-format.md)).** `init_workshop` makes the folder named by
 `path`, its marker and all seven bases with every link in one journaled operation: every database ID is chosen before any
 base is planned, so a base can point at one made after it (`presets::plan` gets the whole `target_databases` and `pending`).
 A folder already there is taken only when empty and is never removed by a rollback; anything else is `folderNotEmpty`
-before the first write. `resolve_workshop_folder` turns a dialog's folder into that path. `create_test_support::create_workshop`
-(the three bases of stages 2 to 7) is `cfg(test)` only, so tests can build an earlier workshop and check what `complete.rs` adds:
+before the first write. `resolve_workshop_folder` turns a dialog's folder into that path. `cfg(test)` `create_test_support::create_workshop`
+(three bases) builds an earlier workshop to check what `complete.rs` adds:
 `create_workshop_section` for the absent Universes, Arcs, Anchors, Notes (in that order), then `add_story_links` and
-`ensure_plot_links`, each journaled; what cannot be done is `skipped`, a repeat writes nothing. Which marker is the
-workshop is decided by the interface. Discovery lists them all.
+`ensure_plot_links`, each journaled; what cannot be done is `skipped`, a repeat writes nothing. The interface picks the workshop marker; discovery lists them all.
 The selector lives in `src/workshop-location.ts` (external Creative Workshop plugin repository).
 
 **Creation.** `init_workshop`, `create_story`, and `create_workshop_section` run one journaled operation:
 preflight without writes (generation, names, parent, case-insensitive collision, revision), then the journal
 (no-replace), the folder, each database through `database::mutations::create_database_with_ids` with IDs fixed
 in the journal, and the structure file last. Its reaching the planned bytes is the commit point; an error after it
-still reports success. Before it, `recovery::rollback` removes only what the operation made: a manifest only when
-byte-identical to the one recomputed from the journal, a folder only when empty. Anything else stays and the call
-returns `RecoveryRequired` with the journal kept. Activation (`recover_pending_projects`) does the same for a crash
+still reports success. Before it, `recovery::rollback` removes only what the operation made: a manifest byte-identical to the
+one recomputed from the journal, a folder only when empty. Anything else stays: `RecoveryRequired`, journal kept. Activation (`recover_pending_projects`) does the same for a crash
 and quarantines a journal it cannot clean or read (moved, never deleted; a repeat of its ID is `RecoveryRequired`); it never blocks opening the vault. The same `operationId` and request
-returns the recorded answer without writing; a different request under the same ID is `OperationIdReused`.
+returns the recorded answer; a different request under that ID is `OperationIdReused`.
+A write into an existing database first goes through `journal::ensure_plan_writable`, so a database held
+read-only by a recovery journal refuses it (`RecoveryRequired` stays so via `journal::from_refusal`).
 A new section rewrites the file through a history snapshot and a raw-byte `expectedWorkshopRevision`; unknown
 fields and a BOM survive.
 

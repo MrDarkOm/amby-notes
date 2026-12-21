@@ -351,9 +351,9 @@ fn explicit_reasons_keep_what_the_old_sentences_classified_to() {
         (
             "Relation operation requires recovery before retrying",
             "databaseRelationWriteFailed",
-            FailureReason::RelationInvalid,
-            "relation_invalid",
-            "invalidRelation",
+            FailureReason::RecoveryRequired,
+            "recovery_required",
+            "recoveryRequired",
         ),
         // value_batch
         (

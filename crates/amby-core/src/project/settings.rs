@@ -23,8 +23,8 @@ use super::format::{
     WorkshopDoc,
 };
 use super::journal::{
-    create_journal, replace_journal, Journal, Plan, PlannedManifestWrite, JOURNAL_FORMAT,
-    JOURNAL_VERSION, OP_ADD_TEXT_STATUS, OP_REMOVE_SECTION, OP_REORDER_SECTIONS,
+    create_journal, ensure_plan_writable, replace_journal, Journal, Plan, PlannedManifestWrite,
+    JOURNAL_FORMAT, JOURNAL_VERSION, OP_ADD_TEXT_STATUS, OP_REMOVE_SECTION, OP_REORDER_SECTIONS,
     OP_UPDATE_TEXT_LEVELS, OP_UPDATE_WORKSHOP, STATUS_COMPLETED, STATUS_IN_PROGRESS,
 };
 use super::model::{
@@ -704,6 +704,7 @@ pub fn update_text_levels(
         extra: BTreeMap::new(),
     };
 
+    ensure_plan_writable(env.vault, &journal)?;
     create_journal(env.vault, &journal)?;
 
     // Write manifest first
@@ -858,6 +859,7 @@ pub fn add_text_status(
         extra: BTreeMap::new(),
     };
 
+    ensure_plan_writable(env.vault, &journal)?;
     create_journal(env.vault, &journal)?;
 
     // Write manifest first

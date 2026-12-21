@@ -1708,6 +1708,11 @@ export const en = {
     undoNoteChanged:
       "Cannot undo: the notes were edited since. Nothing was changed; the edits are intact.",
     undoUnavailable: "Cannot undo: the previous version is no longer kept. Nothing was changed.",
+    vaultBusy: "Another change is running. Try again in a moment.",
+    vaultRecoveryRequired:
+      "The vault has to finish a previous operation first. Nothing was changed. Close and reopen the vault, then try again.",
+    recoveryRequired:
+      "The vault has to finish a previous operation first. Nothing was changed. Close and reopen the vault, then try again.",
   },
   databaseErrors: {
     diagnostic: {

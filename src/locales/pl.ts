@@ -1750,6 +1750,11 @@ export const pl = {
       "Nie można cofnąć: notatki były od tego czasu edytowane. Nic nie zostało zmienione; zmiany są nienaruszone.",
     undoUnavailable:
       "Nie można cofnąć: poprzednia wersja nie jest już przechowywana. Nic nie zostało zmienione.",
+    vaultBusy: "Trwa inna zmiana. Spróbuj ponownie za chwilę.",
+    vaultRecoveryRequired:
+      "Sejf musi najpierw dokończyć poprzednią operację. Nic nie zostało zmienione. Zamknij i ponownie otwórz sejf, a potem spróbuj jeszcze raz.",
+    recoveryRequired:
+      "Sejf musi najpierw dokończyć poprzednią operację. Nic nie zostało zmienione. Zamknij i ponownie otwórz sejf, a potem spróbuj jeszcze raz.",
   },
   databaseErrors: {
     diagnostic: {

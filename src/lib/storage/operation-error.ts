@@ -6,6 +6,7 @@ export type StorageOperationErrorCode =
   | "operationFailed"
   | "vaultBusy"
   | "vaultRecoveryRequired"
+  | "recoveryRequired"
   | "undoItemMoved"
   | "undoNoteChanged"
   | "undoUnavailable"
@@ -32,6 +33,7 @@ export function typedOperationError(error: {
     | "undoItemMoved"
     | "undoNoteChanged"
     | "undoUnavailable"
+    | "recoveryRequired"
   detail: string
 }): StorageOperationError {
   return new StorageOperationError(
@@ -53,6 +55,7 @@ export function desktopOperationError(message: string): StorageOperationError {
 
 function legacyCode(message: string): StorageOperationErrorCode {
   if (message === "vaultBusy") return "vaultBusy"
+  if (message === "recoveryRequired") return "recoveryRequired"
   if (message.startsWith("vaultRecoveryRequired: ")) return "vaultRecoveryRequired"
   // Rust io::Error includes a locale-independent OS code even on localized Windows.
   const os = /\(os error (\d+)\)\s*$/u.exec(message)?.[1]

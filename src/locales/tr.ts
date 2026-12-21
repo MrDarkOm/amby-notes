@@ -1723,6 +1723,11 @@ export const tr = {
     undoNoteChanged:
       "Geri alınamıyor: notlar o zamandan beri düzenlendi. Hiçbir şey değişmedi; düzenlemeler sağlam.",
     undoUnavailable: "Geri alınamıyor: önceki sürüm artık saklanmıyor. Hiçbir şey değişmedi.",
+    vaultBusy: "Başka bir değişiklik sürüyor. Birazdan yeniden deneyin.",
+    vaultRecoveryRequired:
+      "Kasanın önce önceki bir işlemi bitirmesi gerekiyor. Hiçbir şey değişmedi. Kasayı kapatıp yeniden açın, sonra tekrar deneyin.",
+    recoveryRequired:
+      "Kasanın önce önceki bir işlemi bitirmesi gerekiyor. Hiçbir şey değişmedi. Kasayı kapatıp yeniden açın, sonra tekrar deneyin.",
   },
   databaseErrors: {
     diagnostic: {

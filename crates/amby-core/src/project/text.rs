@@ -14,6 +14,7 @@ use serde_json::Value;
 use super::create::Env;
 use super::discovery::discover_projects;
 use super::format::parse_story_file;
+use super::journal::from_refusal;
 use super::model::{
     CreateTextPageRequest, CreatedTextPage, MoveTextPageRequest, MovedTextPage, ProjectError,
     STORY_FILE_NAME,
@@ -315,7 +316,7 @@ pub fn create_page(
         },
         &values,
     )
-    .map_err(|error| ProjectError::failed("createPageFailed", error.to_string()))?;
+    .map_err(|error| from_refusal("createPageFailed", "", error))?;
 
     Ok(CreatedTextPage {
         database_id: target.database_id,
@@ -474,7 +475,9 @@ pub fn move_page(
                 ValueBatchError::RevisionConflict {
                     actual_revision, ..
                 } => ProjectError::RevisionConflict { actual_revision },
-                other => ProjectError::failed("movePageFailed", other.to_string()),
+                ValueBatchError::Failed(refusal) => {
+                    from_refusal("movePageFailed", &request.operation_id, refusal)
+                }
             }
         })?;
 

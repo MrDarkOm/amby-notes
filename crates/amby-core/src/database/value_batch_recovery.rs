@@ -11,9 +11,10 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::failure::{Refusal, ValueRefusal};
+use super::failure::{FailureReason, Refusal, ValueRefusal};
 use super::format::raw_revision;
 use super::mutations::{json_bytes, DatabaseValueBatchResult};
+use super::recovery_scope::{BlockedDatabaseScope, PendingJournalSummary};
 use crate::durable::valid_operation_id;
 use crate::frontmatter;
 
@@ -73,25 +74,41 @@ pub(super) fn write_batch_journal(
     frontmatter::atomic_write_bytes(path, &journal_bytes(journal)?)
 }
 
+/// Rolls back every other unfinished journal for `target_database_id` that it can, each on its
+/// own: one that cannot be read or rolled back stays as it is (it holds its database until
+/// activation deals with it) and never keeps a healable journal pending. Unrelated databases'
+/// journals are never touched here, and symlinks or directories are skipped without following.
 fn recover_other_value_batches(
-    container: &Path,
+    vault: &Path,
     recovery_root: &Path,
     current_operation_id: &str,
-) -> Result<(), String> {
-    let entries = fs::read_dir(recovery_root).map_err(|error| error.to_string())?;
-    for entry in entries {
-        let path = entry.map_err(|error| error.to_string())?.path();
-        if path.extension().and_then(|extension| extension.to_str()) != Some("json")
-            || path.file_stem().and_then(|stem| stem.to_str()) == Some(current_operation_id)
-        {
+    target_database_id: &str,
+) {
+    let Ok(entries) = fs::read_dir(recovery_root) else {
+        return;
+    };
+    let mut paths: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension().and_then(|extension| extension.to_str()) == Some("json")
+                && path.file_stem().and_then(|stem| stem.to_str()) != Some(current_operation_id)
+        })
+        .collect();
+    paths.sort();
+    for path in paths {
+        if !fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_file()) {
             continue;
         }
-        let journal = read_batch_journal(&path)?;
-        if journal.status == "planned" || journal.status == "inProgress" {
-            rollback_batch_journal(container, &path, journal)?;
+        let Ok(journal) = read_batch_journal(&path) else {
+            continue;
+        };
+        if journal.database_id == target_database_id
+            && (journal.status == "planned" || journal.status == "inProgress")
+        {
+            let _ = rollback_batch_journal(vault, &path, journal);
         }
     }
-    Ok(())
 }
 
 /// Outcome of startup recovery for interrupted batch operations.
@@ -125,9 +142,10 @@ pub fn recover_pending_batches(vault: &Path) -> Result<BatchRecoveryReport, Stri
         let path = entry
             .map_err(|error| format!("Cannot read database batch recovery: {error}"))?
             .path();
-        if path.is_file()
-            && path.extension().and_then(|extension| extension.to_str()) == Some("json")
-        {
+        // Match `pending_summary`: inspect every `*.json` entry, including symlinks
+        // (valid or broken) and `*.json/` directories, so activation never leaves a
+        // permanent all-databases lockout behind.
+        if path.extension().and_then(|extension| extension.to_str()) == Some("json") {
             paths.push(path);
         }
     }
@@ -138,18 +156,22 @@ pub fn recover_pending_batches(vault: &Path) -> Result<BatchRecoveryReport, Stri
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let failure = match read_batch_journal(&path) {
-            Err(error) => Some(error),
-            Ok(journal) if journal.status == "planned" || journal.status == "inProgress" => {
-                match rollback_batch_journal(vault, &path, journal) {
-                    Ok(()) => {
-                        report.recovered += 1;
-                        None
+        let failure = match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_file() => match read_batch_journal(&path) {
+                Err(error) => Some(error),
+                Ok(journal) if journal.status == "planned" || journal.status == "inProgress" => {
+                    match rollback_batch_journal(vault, &path, journal) {
+                        Ok(()) => {
+                            report.recovered += 1;
+                            None
+                        }
+                        Err(error) => Some(error),
                     }
-                    Err(error) => Some(error),
                 }
-            }
-            Ok(_) => None,
+                Ok(_) => None,
+            },
+            Ok(_) => Some("Invalid database recovery journal: not a regular file".to_owned()),
+            Err(error) => Some(format!("Cannot inspect database recovery journal: {error}")),
         };
         if let Some(error) = failure {
             quarantine_batch_journal(&recovery_root, &path).map_err(|move_error| {
@@ -241,18 +263,45 @@ pub(super) fn rollback_batch_journal(
     write_batch_journal(journal_path, &journal)
 }
 
+/// Validates a step path stored in a value-batch journal and returns its canonical
+/// `/`-separated relative form.
+///
+/// New journals always write `/`-separated relative paths via `durable::relative_string`.
+/// Earlier Windows builds wrote native `\` separators; normalize those only when
+/// `windows_separators` is `true` (`cfg!(windows)`), so Unix filenames containing `\`
+/// are never confused with directory separators. Traversal, empty segments, `.`,
+/// absolute paths, and Windows drive prefixes are always rejected.
+fn validate_step_relative_path(raw: &str, windows_separators: bool) -> Result<String, String> {
+    let normalized = if windows_separators {
+        raw.replace('\\', "/")
+    } else {
+        raw.to_owned()
+    };
+    if windows_separators
+        && normalized.len() >= 2
+        && normalized.as_bytes()[0].is_ascii_alphabetic()
+        && normalized.as_bytes()[1] == b':'
+    {
+        return Err("Unsafe path in value batch recovery journal".to_owned());
+    }
+    crate::durable::relative_components(&normalized, "value batch recovery")?;
+    Ok(normalized)
+}
+
 pub(super) fn recovery_step_paths(
     container: &Path,
     _operation_id: &str,
     step: &BatchRecoveryStep,
 ) -> Result<(PathBuf, PathBuf), String> {
-    if step.record_path.contains("..") || step.backup_path.contains("..") {
-        return Err("Unsafe path in database recovery journal".to_owned());
-    }
-    let record_path = crate::paths::confine(container, &container.join(&step.record_path))?;
-    let backup_path = crate::paths::confine(container, &container.join(&step.backup_path))?;
+    let record_rel = validate_step_relative_path(&step.record_path, cfg!(windows))?;
+    let backup_rel = validate_step_relative_path(&step.backup_path, cfg!(windows))?;
+    let record_path = crate::paths::confine(container, &container.join(&record_rel))?;
+    let backup_path = crate::paths::confine(container, &container.join(&backup_rel))?;
     Ok((record_path, backup_path))
 }
+
+/// Where value-batch journals and their per-operation backups live, relative to the vault.
+const BATCH_RECOVERY_ROOT: &str = ".amby/recovery/database_batches";
 
 /// Directory that holds value-batch journals and their per-operation backups.
 fn recovery_root(vault: &Path) -> PathBuf {
@@ -260,6 +309,152 @@ fn recovery_root(vault: &Path) -> PathBuf {
         .join(".amby")
         .join("recovery")
         .join("database_batches")
+}
+
+/// Refuses an operation ID whose own journal is unfinished or unreadable. A completed or
+/// rolled-back journal holds nothing that is still needed (a completed one is replayed before a
+/// batch gets this far), so a retry may replace it.
+pub(super) fn ensure_own_journal_settled(vault: &Path, operation_id: &str) -> Result<(), Refusal> {
+    let journal_path = recovery_root(vault).join(format!("{operation_id}.json"));
+    match fs::symlink_metadata(&journal_path) {
+        Ok(metadata) if !metadata.is_file() => Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            format!(
+                "Database operation {operation_id} has an unreadable recovery \
+                 journal; reopen the vault to recover it before retrying"
+            ),
+        )),
+        Ok(_) => match read_batch_journal(&journal_path) {
+            Ok(existing) if existing.status == "planned" || existing.status == "inProgress" => {
+                // Its backups are the only way back for that operation.
+                Err(Refusal::new(
+                    FailureReason::RecoveryRequired,
+                    format!(
+                        "Database operation {operation_id} has an unfinished recovery \
+                         journal; reopen the vault to recover it before retrying"
+                    ),
+                ))
+            }
+            Ok(_) => Ok(()),
+            // A journal nobody can read is evidence: publishing over it would destroy it.
+            // Activation moves it into `quarantine/`; a retry waits for that.
+            Err(_) => Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!(
+                    "Database operation {operation_id} has an unreadable recovery \
+                     journal; reopen the vault to recover it before retrying"
+                ),
+            )),
+        },
+        // No journal; an unusable recovery directory is reported where it is created.
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ) =>
+        {
+            Ok(())
+        }
+        Err(error) => Err(Refusal::new(
+            FailureReason::Io,
+            format!("Cannot inspect the database batch recovery journal: {error}"),
+        )),
+    }
+}
+
+/// The databases held read-only by value-batch journals that are unfinished (`planned` or
+/// `inProgress`) or cannot be read, and the paths those journals name.
+///
+/// Same fail-closed rule as the Relation namespaces: a journal that cannot be read names no
+/// database, so every database is blocked until activation recovers or quarantines it. A
+/// quarantined, completed or rolled-back journal blocks nothing. Quarantine, not blocking, is
+/// still how activation ends a journal it cannot roll back (the owner's earlier decision, so a
+/// bad batch never keeps the vault closed); this summary only covers the window until then.
+pub(super) fn pending_summary(vault: &Path) -> PendingJournalSummary {
+    let mut summary = PendingJournalSummary::default();
+    let fail_closed = |mut summary: PendingJournalSummary| {
+        summary.scope = BlockedDatabaseScope::All;
+        summary
+    };
+    let Ok(vault) = vault.canonicalize() else {
+        return fail_closed(summary);
+    };
+    match super::recovery_scope::recovery_parent_absent_or_file(&vault) {
+        Ok(true) => return summary,
+        Ok(false) => {}
+        Err(()) => return fail_closed(summary),
+    }
+    let Ok(root) =
+        crate::durable::guarded_path(&vault, BATCH_RECOVERY_ROOT, "value batch recovery")
+    else {
+        return fail_closed(summary);
+    };
+    let entries = match super::recovery_scope::list_recovery_entries(&vault, &root) {
+        Ok(Some(entries)) => entries,
+        Ok(None) => return summary,
+        Err(()) => return fail_closed(summary),
+    };
+    for path in entries {
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+            continue;
+        }
+        // A link or a folder named like a journal cannot be interpreted: fail closed.
+        if !fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_file()) {
+            return fail_closed(summary);
+        }
+        let Ok(journal) = read_batch_journal(&path) else {
+            return fail_closed(summary);
+        };
+        if !matches!(journal.status.as_str(), "planned" | "inProgress") {
+            continue;
+        }
+        // Unsafe step paths (traversal, absolute, drive prefix, or backslash on Unix)
+        // cannot be scoped reliably: fail closed. Existing Windows native relative paths
+        // are normalized safely only under `cfg!(windows)`.
+        let mut holds_records = false;
+        let container = super::mutations::find_database_container(&vault, &journal.database_id);
+        for step in &journal.steps {
+            let Ok(record_rel) = validate_step_relative_path(&step.record_path, cfg!(windows))
+            else {
+                return fail_closed(summary);
+            };
+            let Ok(backup_rel) = validate_step_relative_path(&step.backup_path, cfg!(windows))
+            else {
+                return fail_closed(summary);
+            };
+            if let Ok(container) = &container {
+                if vault.join(&record_rel).starts_with(container) {
+                    holds_records = true;
+                }
+            }
+            summary.paths.insert(record_rel);
+            summary.paths.insert(backup_rel);
+        }
+        // The database is held when the journal names records of it, has no steps to
+        // prove otherwise, or cannot be located. A journal whose records lie elsewhere
+        // endangers nothing in that database (its own files stay held above).
+        if container.is_err() || holds_records || journal.steps.is_empty() {
+            summary
+                .scope
+                .extend_databases([journal.database_id.clone()]);
+        }
+    }
+    summary
+}
+
+/// Best-effort roll-back of unfinished journals belonging to `target_database_id` before a
+/// database write. Unrelated databases' journals are never touched here; one that cannot be
+/// read or rolled back is left for activation. Only a desktop or CLI batch heals, and only
+/// after read-only preflight succeeds; a scoped tool call never does.
+pub(super) fn recover_stale_batches(
+    vault: &Path,
+    current_operation_id: &str,
+    target_database_id: &str,
+) {
+    let root = recovery_root(vault);
+    if root.is_dir() {
+        recover_other_value_batches(vault, &root, current_operation_id, target_database_id);
+    }
 }
 
 /// Result stored by an already completed operation, for idempotent replay.
@@ -288,12 +483,11 @@ pub(super) fn scoped_completed_result(
         let backup_rel = format!(".amby/recovery/database_batches/{operation_id}");
         let backup = crate::durable::guarded_path(vault, &backup_rel, "MCP batch backup")?;
         if backup.exists() {
-            return Err("A database value batch requires recovery".into());
+            return Err(requires_recovery());
         }
         return Ok(None);
     }
-    let journal = read_batch_journal(&path)
-        .map_err(|_| "A database value batch requires recovery".to_owned())?;
+    let journal = read_batch_journal(&path).map_err(|_| requires_recovery())?;
     if journal.request_revision != request_revision {
         return Err(Refusal::value(
             ValueRefusal::OperationIdReused,
@@ -301,13 +495,18 @@ pub(super) fn scoped_completed_result(
         ));
     }
     if journal.status != "completed" {
-        return Err("A database value batch requires recovery".into());
+        return Err(requires_recovery());
     }
-    Ok(Some(
-        journal
-            .result
-            .ok_or("A database value batch requires recovery")?,
-    ))
+    Ok(Some(journal.result.ok_or_else(requires_recovery)?))
+}
+
+/// The refusal for an operation ID whose journal is unfinished or unreadable. Typed, because the
+/// sentence alone would classify as a general failure and the tool code would be `unavailable`.
+fn requires_recovery() -> Refusal {
+    Refusal::new(
+        FailureReason::RecoveryRequired,
+        "A database value batch requires recovery",
+    )
 }
 
 /// A published recovery point for one batch: journal plus raw backups.
@@ -329,48 +528,54 @@ impl BatchRecovery {
         database_id: &str,
         request_revision: String,
         planned: &[PlannedValueWrite],
-        recover_other: bool,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, Refusal> {
+        let io = |message: String| Refusal::new(FailureReason::Io, message);
         let root = recovery_root(vault);
-        fs::create_dir_all(&root)
-            .map_err(|error| format!("Cannot create database batch recovery directory: {error}"))?;
+        fs::create_dir_all(&root).map_err(|error| {
+            io(format!(
+                "Cannot create database batch recovery directory: {error}"
+            ))
+        })?;
         let journal_path = root.join(format!("{operation_id}.json"));
-        if let Ok(existing) = read_batch_journal(&journal_path) {
-            if existing.status == "planned" || existing.status == "inProgress" {
-                // Its backups are the only way back for that operation.
-                return Err(format!(
-                    "Database operation {operation_id} has an unfinished recovery journal; \
-                     reopen the vault to recover it before retrying"
-                ));
-            }
-        }
-        // Journals of other interrupted batches are rolled back best-effort. A
-        // stuck or unreadable one is quarantined by vault activation and must
-        // not block ordinary edits.
-        if recover_other {
-            let _ = recover_other_value_batches(vault, &root, operation_id);
-        }
+        ensure_own_journal_settled(vault, operation_id)?;
+        // Other interrupted batches were healed by the caller before its scope check; one that
+        // is still unfinished holds its own database, not this one.
 
         let backup_dir = root.join(operation_id);
         let discard_partial = |backup_dir: &Path| {
             let _ = fs::remove_dir_all(backup_dir);
         };
-        fs::create_dir_all(&backup_dir)
-            .map_err(|error| format!("Cannot create database batch backup directory: {error}"))?;
+        fs::create_dir_all(&backup_dir).map_err(|error| {
+            io(format!(
+                "Cannot create database batch backup directory: {error}"
+            ))
+        })?;
 
+        let canonical_vault = vault
+            .canonicalize()
+            .map_err(|error| io(format!("Vault is not accessible: {error}")))?;
         let mut steps = Vec::new();
         for (path, post_bytes, pre_bytes, note_id) in planned {
             let backup_file = backup_dir.join(format!("{note_id}.md"));
             if let Err(error) = frontmatter::atomic_write_bytes(&backup_file, pre_bytes) {
                 discard_partial(&backup_dir);
-                return Err(format!(
+                return Err(io(format!(
                     "Cannot back up {} before the batch; nothing was changed: {error}",
                     path.display()
-                ));
+                )));
             }
+            let record_path = confined_relative(&canonical_vault, path).map_err(|error| {
+                discard_partial(&backup_dir);
+                io(error)
+            })?;
+            let backup_path =
+                confined_relative(&canonical_vault, &backup_file).map_err(|error| {
+                    discard_partial(&backup_dir);
+                    io(error)
+                })?;
             steps.push(BatchRecoveryStep {
-                record_path: relative_to(vault, path),
-                backup_path: relative_to(vault, &backup_file),
+                record_path,
+                backup_path,
                 original_revision: raw_revision(pre_bytes),
                 target_revision: raw_revision(post_bytes),
                 status: "planned".to_owned(),
@@ -384,7 +589,7 @@ impl BatchRecovery {
                 crate::history::snapshot_before_write(vault, path, bytes, "database-value")
             {
                 discard_partial(&backup_dir);
-                return Err(error);
+                return Err(Refusal::from(error));
             }
         }
 
@@ -403,9 +608,15 @@ impl BatchRecovery {
             // journal. Only remove backups when we know there is no journal.
             if matches!(journal_path.try_exists(), Ok(false)) {
                 discard_partial(&backup_dir);
+                return Err(io(format!(
+                    "Cannot publish the batch recovery journal; nothing was changed: {error}"
+                )));
             }
-            return Err(format!(
-                "Cannot publish the batch recovery journal; nothing was changed: {error}"
+            // The journal is there and the notes are untouched. It stays as evidence and
+            // blocks its database until a later batch or activation rolls it back (a no-op).
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!("Cannot publish the batch recovery journal; nothing was changed: {error}"),
             ));
         }
         Ok(Self {
@@ -462,11 +673,11 @@ impl BatchRecovery {
     }
 }
 
-fn relative_to(vault: &Path, path: &Path) -> String {
-    path.strip_prefix(vault)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .to_string()
+/// Confines `path` under `canonical_vault` and formats it with canonical `/` separators.
+/// Rejects paths outside the vault or non-UTF-8 paths instead of falling back to an absolute path.
+fn confined_relative(canonical_vault: &Path, path: &Path) -> Result<String, String> {
+    let confined = crate::paths::confine(canonical_vault, path)?;
+    crate::durable::relative_string(canonical_vault, &confined, "value batch recovery")
 }
 
 #[cfg(test)]

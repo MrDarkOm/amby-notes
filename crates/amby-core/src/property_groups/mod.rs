@@ -273,6 +273,12 @@ pub struct RecoverReport {
     pub completed: Vec<String>,
     /// Notes whose header changed in another way: left as they are, shown in the inspection.
     pub left_for_inspection: Vec<String>,
+    /// Journals that could not be read or are of a newer version: moved, byte for byte, into
+    /// `.amby/property-ops/quarantine/`, never deleted. Actual quarantined file names.
+    pub quarantined: Vec<String>,
+    /// Journals that failed to recover or could not be moved to quarantine, or non-regular
+    /// `*.json` entries (symlinks, directories) left untouched on disk.
+    pub failed: Vec<String>,
 }
 
 // ----- identity and the inspection (З10–З12, З34, З35, З51) -----

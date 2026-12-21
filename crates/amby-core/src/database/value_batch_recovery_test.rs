@@ -1,7 +1,9 @@
 use super::*;
+use crate::database::failure::FailureReason;
 use crate::database::mutations::{
-    apply_value_batch, create_database, create_database_property, CreateDatabasePropertyRequest,
-    CreateDatabaseRequest, DatabaseCreateMode, DatabaseValueBatchRequest, DatabaseValueMutation,
+    apply_scoped_value_batch, apply_value_batch, apply_value_batch_typed, create_database,
+    create_database_property, CreateDatabasePropertyRequest, CreateDatabaseRequest,
+    DatabaseCreateMode, DatabaseValueBatchRequest, DatabaseValueMutation, ValueBatchError,
 };
 use crate::database::rows::{create_database_row, CreateDatabaseRowRequest, DatabaseRowTemplate};
 use crate::frontmatter::{clear_atomic_write_failure, inject_nth_atomic_write_failure};
@@ -260,7 +262,6 @@ fn an_unfinished_journal_for_the_same_operation_is_never_overwritten() {
         &fixture.database_id,
         "rev".to_owned(),
         &planned,
-        true,
     )
     .unwrap();
     drop(recovery);
@@ -400,4 +401,469 @@ fn quarantine_batch_journal_uses_shared_dot_suffixes_for_collisions() {
         fs::read_to_string(quarantine.join("same-batch.2").join("0.bin")).unwrap(),
         "backup-2-third"
     );
+}
+
+fn refusal_of(error: ValueBatchError) -> crate::database::failure::Refusal {
+    crate::database::failure::Refusal::from(error)
+}
+
+#[test]
+fn an_unreadable_journal_for_the_same_operation_is_never_overwritten() {
+    let fixture = Fixture::new();
+    // A journal of a newer format, or a damaged one, sits where this operation's journal goes.
+    fs::create_dir_all(recovery_root(&fixture.vault)).unwrap();
+    for (op, bytes) in [
+        (
+            "op-newer",
+            br#"{"format":"amby-database-recovery","formatVersion":9}"#.as_slice(),
+        ),
+        ("op-damaged", b"{ not json".as_slice()),
+    ] {
+        fs::write(fixture.journal_path(op), bytes).unwrap();
+        let error = apply_value_batch_typed(
+            &fixture.vault,
+            &fixture.watcher,
+            &fixture.request(op, "other"),
+            None,
+        )
+        .unwrap_err();
+        let refusal = refusal_of(error);
+        assert_eq!(refusal.reason, FailureReason::RecoveryRequired);
+        assert!(
+            refusal.message.contains("unreadable recovery journal"),
+            "{refusal}"
+        );
+        // Evidence intact, note untouched, nothing new published beside it.
+        assert_eq!(fs::read(fixture.journal_path(op)).unwrap(), bytes);
+        assert_eq!(fs::read(&fixture.note_path).unwrap(), fixture.original);
+        assert!(!fixture.backup_dir(op).exists());
+    }
+}
+
+#[test]
+fn a_rolled_back_journal_of_the_same_operation_is_replaced_by_the_retry() {
+    let last = atomic_writes_of_a_batch();
+    let fixture = Fixture::new();
+    inject_nth_atomic_write_failure(last - 1, true);
+    assert!(fixture.apply(&fixture.request("op-retry", "done")).is_err());
+    clear_atomic_write_failure();
+    assert_eq!(
+        read_batch_journal(&fixture.journal_path("op-retry"))
+            .unwrap()
+            .status,
+        "rolledBack"
+    );
+    fixture.apply(&fixture.request("op-retry", "done")).unwrap();
+    assert_eq!(
+        read_batch_journal(&fixture.journal_path("op-retry"))
+            .unwrap()
+            .status,
+        "completed"
+    );
+}
+
+#[test]
+fn a_failure_before_the_journal_exists_is_io_and_one_after_it_is_recovery_required() {
+    let fixture = Fixture::new();
+    let publish = atomic_writes_of_a_batch() - 2;
+
+    inject_nth_atomic_write_failure(publish, false);
+    let before = refusal_of(
+        apply_value_batch_typed(
+            &fixture.vault,
+            &fixture.watcher,
+            &fixture.request("op-before", "x"),
+            None,
+        )
+        .unwrap_err(),
+    );
+    clear_atomic_write_failure();
+    // Nothing was published and nothing changed: a plain retry is safe.
+    assert_eq!(before.reason, FailureReason::Io, "{before}");
+    fixture.assert_no_recovery_state("op-before");
+
+    inject_nth_atomic_write_failure(publish, true);
+    let after = refusal_of(
+        apply_value_batch_typed(
+            &fixture.vault,
+            &fixture.watcher,
+            &fixture.request("op-after", "x"),
+            None,
+        )
+        .unwrap_err(),
+    );
+    clear_atomic_write_failure();
+    // The journal reached disk although the call failed: it must be recovered first.
+    assert_eq!(after.reason, FailureReason::RecoveryRequired, "{after}");
+    assert!(fixture.journal_path("op-after").is_file());
+    assert_eq!(fs::read(&fixture.note_path).unwrap(), fixture.original);
+}
+
+#[test]
+fn a_scoped_replay_of_an_unfinished_or_unreadable_operation_is_recovery_required() {
+    let fixture = Fixture::new();
+    // The scoped paths insist on a canonical vault path.
+    let vault = fixture.vault.canonicalize().unwrap();
+    let request = fixture.request("op-tool", "x");
+    // Unfinished: published, never completed.
+    let planned = vec![(
+        fixture.note_path.clone(),
+        b"new".to_vec(),
+        fixture.original.clone(),
+        fixture.note_id.clone(),
+    )];
+    drop(
+        BatchRecovery::publish(
+            &vault,
+            "op-tool",
+            &fixture.database_id,
+            // The identity a scoped call derives from its own request.
+            raw_revision(&serde_json::to_vec(&request).unwrap()),
+            &planned,
+        )
+        .unwrap(),
+    );
+    let unfinished =
+        refusal_of(apply_scoped_value_batch(&vault, &fixture.watcher, &request).unwrap_err());
+    // The answer is the code of an unfinished operation, not a general failure.
+    assert_eq!(
+        unfinished.reason,
+        FailureReason::RecoveryRequired,
+        "{unfinished}"
+    );
+    assert_eq!(
+        crate::vault_tools::database::refusal_error(unfinished),
+        "recoveryRequired"
+    );
+
+    // Unreadable journal of that operation.
+    fs::write(fixture.journal_path("op-tool-2"), b"{ not json").unwrap();
+    let revision = raw_revision(b"anything");
+    let unreadable = scoped_completed_result(&vault, "op-tool-2", &revision).unwrap_err();
+    assert_eq!(unreadable.reason, FailureReason::RecoveryRequired);
+
+    // A backup directory without a journal is also an operation that needs recovery.
+    fs::create_dir_all(fixture.backup_dir("op-tool-3")).unwrap();
+    let orphan = scoped_completed_result(&vault, "op-tool-3", &revision).unwrap_err();
+    assert_eq!(orphan.reason, FailureReason::RecoveryRequired);
+}
+
+#[test]
+fn failing_any_atomic_write_of_a_batch_keeps_the_backups_and_a_restart_plus_retry_lands_once() {
+    let writes = atomic_writes_of_a_batch();
+    for nth in 1..=writes {
+        for after_publish in [false, true] {
+            let label = format!("nth={nth} after_publish={after_publish}");
+            let fixture = Fixture::new();
+            let op = "op-sweep";
+            let request = fixture.request(op, "done");
+
+            inject_nth_atomic_write_failure(nth, after_publish);
+            let outcome = apply_value_batch_typed(&fixture.vault, &fixture.watcher, &request, None);
+            clear_atomic_write_failure();
+
+            // Whatever failed, the note is either untouched or fully written, and a journal that
+            // is still unfinished has its backup: the way back is never lost.
+            let note = fs::read(&fixture.note_path).unwrap();
+            let written = note != fixture.original;
+            if written {
+                assert!(
+                    String::from_utf8_lossy(&note).contains("done"),
+                    "{label}: a half-written note"
+                );
+            }
+            if let Ok(journal) = read_batch_journal(&fixture.journal_path(op)) {
+                if journal.status == "inProgress" || journal.status == "planned" {
+                    for step in &journal.steps {
+                        assert_eq!(
+                            fs::read(fixture.vault.join(&step.backup_path)).unwrap(),
+                            fixture.original,
+                            "{label}: backup lost"
+                        );
+                    }
+                    // While it is unfinished, its database is held read-only.
+                    let held = crate::database::recovery_scope::ensure_databases_writable(
+                        &fixture.vault,
+                        &[fixture.database_id.as_str()],
+                    );
+                    assert_eq!(
+                        held.unwrap_err().reason,
+                        FailureReason::RecoveryRequired,
+                        "{label}"
+                    );
+                }
+            }
+            if outcome.is_ok() {
+                assert!(written, "{label}: success without a write");
+            }
+
+            // Restart: activation rolls back or settles every journal; nothing is quarantined
+            // unless the batch had really been written and could not be finalised.
+            let report = recover_pending_batches(&fixture.vault).unwrap();
+            assert!(
+                report.quarantined.is_empty() || written,
+                "{label}: {report:?}"
+            );
+            assert!(
+                crate::database::recovery_scope::blocked_scope(&fixture.vault).is_empty(),
+                "{label}: still held after recovery"
+            );
+
+            // Retrying the same request lands the value exactly once and completes the journal,
+            // or finds it already applied. A journal that survived is never replaced unread.
+            let revision_now = raw_revision(&fs::read(&fixture.note_path).unwrap());
+            let mut retry = request.clone();
+            retry.cells[0].expected_revision = revision_now;
+            apply_value_batch_typed(&fixture.vault, &fixture.watcher, &retry, None)
+                .unwrap_or_else(|error| panic!("{label}: retry failed: {error}"));
+            let final_text = fs::read_to_string(&fixture.note_path).unwrap();
+            assert_eq!(
+                final_text.matches("done").count(),
+                1,
+                "{label}: {final_text}"
+            );
+        }
+    }
+}
+
+#[test]
+fn step_path_validation_supports_legacy_windows_paths_without_weakening_guards() {
+    // Windows native relative paths normalize to forward slashes only when `windows_separators` is true.
+    assert_eq!(
+        validate_step_relative_path(r"Alpha\row.md", true).unwrap(),
+        "Alpha/row.md"
+    );
+    assert_eq!(
+        validate_step_relative_path(r".amby\recovery\database_batches\op-1\01ID.md", true).unwrap(),
+        ".amby/recovery/database_batches/op-1/01ID.md"
+    );
+    assert_eq!(
+        validate_step_relative_path("Alpha/row.md", false).unwrap(),
+        "Alpha/row.md"
+    );
+
+    // On Unix, backslashes are valid filename characters and must never be rewritten into `/`.
+    assert!(validate_step_relative_path(r"Alpha\row.md", false).is_err());
+    assert!(validate_step_relative_path(r"Alpha/a\b.md", false).is_err());
+
+    // Traversal, absolute, UNC, drive prefix, empty, dot and double-separator forms are always refused.
+    for bad in [
+        "",
+        r"..\outside.md",
+        r"Alpha\..\Beta\row.md",
+        r"\Windows\System32\a.md",
+        r"\\server\share\a.md",
+        r"C:\vault\a.md",
+        "C:a.md",
+        r"Alpha\\row.md",
+        r".\row.md",
+        r"Alpha\",
+    ] {
+        assert!(
+            validate_step_relative_path(bad, true).is_err(),
+            "windows accepted unsafe path: {bad}"
+        );
+    }
+    for bad in [
+        "",
+        "../outside.md",
+        "Alpha/../Beta/row.md",
+        "/abs/a.md",
+        "./a.md",
+        "Alpha//a.md",
+        "Alpha/",
+    ] {
+        assert!(
+            validate_step_relative_path(bad, false).is_err(),
+            "unix accepted unsafe path: {bad}"
+        );
+    }
+}
+
+#[test]
+fn new_batch_journal_writes_forward_slash_paths_and_rejects_outside_vault() {
+    let fixture = Fixture::new();
+    let other_dir =
+        std::env::temp_dir().join(format!("amby-outside-batch-{}", ulid::Ulid::generate()));
+    fs::create_dir_all(&other_dir).unwrap();
+    let outside = other_dir.join("outside.md");
+    fs::write(&outside, b"outside").unwrap();
+
+    // Outside-vault path is rejected instead of embedded as an absolute path.
+    let canonical_vault = fixture.vault.canonicalize().unwrap();
+    assert!(confined_relative(&canonical_vault, &outside).is_err());
+    let _ = fs::remove_dir_all(&other_dir);
+
+    // A normal batch writes forward-slash relative paths in every step.
+    let planned = vec![(
+        fixture.note_path.clone(),
+        b"after".to_vec(),
+        fixture.original.clone(),
+        fixture.note_id.clone(),
+    )];
+    let recovery = BatchRecovery::publish(
+        &fixture.vault,
+        "op-slashes",
+        &fixture.database_id,
+        "rev".to_owned(),
+        &planned,
+    )
+    .unwrap();
+    let journal = read_batch_journal(&recovery.journal_path).unwrap();
+    for step in &journal.steps {
+        assert!(!step.record_path.contains('\\'), "{}", step.record_path);
+        assert!(!step.backup_path.contains('\\'), "{}", step.backup_path);
+        assert!(
+            crate::durable::relative_components(&step.record_path, "test").is_ok(),
+            "{}",
+            step.record_path
+        );
+        assert!(
+            crate::durable::relative_components(&step.backup_path, "test").is_ok(),
+            "{}",
+            step.backup_path
+        );
+    }
+    drop(recovery);
+}
+
+#[cfg(unix)]
+#[test]
+fn non_regular_json_entries_in_database_batches_are_quarantined_without_lockout() {
+    use std::os::unix::fs::symlink;
+
+    let fixture = Fixture::new();
+    let root = recovery_root(&fixture.vault);
+    fs::create_dir_all(&root).unwrap();
+
+    let outside_dir = std::env::temp_dir().join(format!(
+        "amby-batch-symlink-target-{}",
+        ulid::Ulid::generate()
+    ));
+    fs::create_dir_all(&outside_dir).unwrap();
+    let completed_target = outside_dir.join("completed.json");
+    let completed_json = json_bytes(&serde_json::json!({
+        "format": "amby-database-recovery",
+        "formatVersion": 1,
+        "operationId": "target-done",
+        "databaseId": fixture.database_id,
+        "requestRevision": "rev",
+        "status": "completed",
+        "steps": [],
+        "result": null,
+    }))
+    .unwrap();
+    fs::write(&completed_target, &completed_json).unwrap();
+
+    // 1. Broken symlink `broken.json`.
+    symlink(outside_dir.join("missing.json"), root.join("broken.json")).unwrap();
+    // 2. Valid symlink `linked-done.json` pointing to a completed journal.
+    symlink(&completed_target, root.join("linked-done.json")).unwrap();
+    // 3. Directory named `folder.json/`.
+    fs::create_dir_all(root.join("folder.json")).unwrap();
+    fs::write(root.join("folder.json/inside.txt"), b"keep").unwrap();
+    // 4. Symlink `linked-dir.json` pointing to a directory.
+    let target_dir = outside_dir.join("dir");
+    fs::create_dir_all(&target_dir).unwrap();
+    symlink(&target_dir, root.join("linked-dir.json")).unwrap();
+
+    // Before activation: fail closed for every database.
+    assert_eq!(
+        crate::database::recovery_scope::blocked_scope(&fixture.vault),
+        crate::database::recovery_scope::BlockedDatabaseScope::All
+    );
+
+    // Activation quarantines all four non-regular entries without following symlinks
+    // or deleting external targets, and clears the lockout.
+    let report = recover_pending_batches(&fixture.vault).unwrap();
+    assert_eq!(report.quarantined.len(), 4, "{report:?}");
+    let quarantine = root.join("quarantine");
+    for name in [
+        "broken.json",
+        "linked-done.json",
+        "folder.json",
+        "linked-dir.json",
+    ] {
+        assert!(
+            fs::symlink_metadata(root.join(name)).is_err(),
+            "{name} still active in recovery root"
+        );
+        assert!(
+            fs::symlink_metadata(quarantine.join(name)).is_ok(),
+            "{name} missing from quarantine"
+        );
+    }
+    assert!(fs::symlink_metadata(quarantine.join("broken.json"))
+        .unwrap()
+        .file_type()
+        .is_symlink());
+    assert!(fs::symlink_metadata(quarantine.join("linked-done.json"))
+        .unwrap()
+        .file_type()
+        .is_symlink());
+    assert!(fs::symlink_metadata(quarantine.join("linked-dir.json"))
+        .unwrap()
+        .file_type()
+        .is_symlink());
+    assert_eq!(
+        fs::read(quarantine.join("folder.json/inside.txt")).unwrap(),
+        b"keep"
+    );
+    assert_eq!(fs::read(&completed_target).unwrap(), completed_json);
+    assert!(
+        crate::database::recovery_scope::blocked_scope(&fixture.vault).is_empty(),
+        "lockout persisted after activation"
+    );
+
+    let _ = fs::remove_dir_all(&outside_dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn recover_other_value_batches_skips_symlinks_without_rolling_back_targets() {
+    use std::os::unix::fs::symlink;
+
+    let fixture = Fixture::new();
+    let root = recovery_root(&fixture.vault);
+    fs::create_dir_all(&root).unwrap();
+
+    // Write a live inProgress journal pointing to a modified note, stored outside `root`.
+    let outside_dir = std::env::temp_dir().join(format!(
+        "amby-other-batch-symlink-{}",
+        ulid::Ulid::generate()
+    ));
+    fs::create_dir_all(&outside_dir).unwrap();
+    let after = b"modified-by-batch";
+    let backup_path = fixture.vault.join("backup.md");
+    fs::write(&backup_path, &fixture.original).unwrap();
+    fs::write(&fixture.note_path, after).unwrap();
+    let canonical_vault = fixture.vault.canonicalize().unwrap();
+    let journal = BatchRecoveryJournal {
+        format: "amby-database-recovery".to_owned(),
+        format_version: 1,
+        operation_id: "target-op".to_owned(),
+        database_id: fixture.database_id.clone(),
+        request_revision: "rev".to_owned(),
+        status: "inProgress".to_owned(),
+        steps: vec![BatchRecoveryStep {
+            record_path: confined_relative(&canonical_vault, &fixture.note_path).unwrap(),
+            backup_path: confined_relative(&canonical_vault, &backup_path).unwrap(),
+            original_revision: raw_revision(&fixture.original),
+            target_revision: raw_revision(after),
+            status: "planned".to_owned(),
+        }],
+        result: None,
+    };
+    let target_journal = outside_dir.join("target-op.json");
+    fs::write(&target_journal, journal_bytes(&journal).unwrap()).unwrap();
+    let target_bytes_before = fs::read(&target_journal).unwrap();
+    symlink(&target_journal, root.join("symlink-op.json")).unwrap();
+
+    recover_other_value_batches(&fixture.vault, &root, "other-op", &fixture.database_id);
+
+    // Neither the note nor the symlink target journal was touched.
+    assert_eq!(fs::read(&fixture.note_path).unwrap(), after);
+    assert_eq!(fs::read(&target_journal).unwrap(), target_bytes_before);
+
+    let _ = fs::remove_dir_all(&outside_dir);
 }

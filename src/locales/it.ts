@@ -1756,6 +1756,11 @@ export const it = {
       "Impossibile annullare: le note sono state modificate nel frattempo. Non è cambiato nulla; le modifiche sono intatte.",
     undoUnavailable:
       "Impossibile annullare: la versione precedente non viene più conservata. Non è cambiato nulla.",
+    vaultBusy: "È in corso un'altra modifica. Riprova tra un attimo.",
+    vaultRecoveryRequired:
+      "Il vault deve prima completare un'operazione precedente. Non è cambiato nulla. Chiudi e riapri il vault, poi riprova.",
+    recoveryRequired:
+      "Il vault deve prima completare un'operazione precedente. Non è cambiato nulla. Chiudi e riapri il vault, poi riprova.",
   },
   databaseErrors: {
     diagnostic: {

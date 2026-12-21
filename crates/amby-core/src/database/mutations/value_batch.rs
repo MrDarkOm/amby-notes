@@ -186,10 +186,25 @@ fn apply_value_batch_inner(
             return Ok(result);
         }
     }
-    crate::database::recovery_scope::ensure_databases_writable(
+    // This operation's own journal speaks first: its sentence names the operation, not the database.
+    crate::database::value_batch_recovery::ensure_own_journal_settled(
         vault,
-        &[request.database_id.as_str()],
+        &request.operation_id,
     )?;
+    // Scoped tool calls never heal stale journals, so check the full scope immediately.
+    // Desktop/CLI batches check Relation scopes immediately (they cannot heal those),
+    // and check/heal value-batch journals only after read-only preflight succeeds.
+    if scoped_revision.is_some() {
+        crate::database::recovery_scope::ensure_databases_writable(
+            vault,
+            &[request.database_id.as_str()],
+        )?;
+    } else {
+        crate::database::recovery_scope::ensure_databases_writable_for_relations(
+            vault,
+            &[request.database_id.as_str()],
+        )?;
+    }
     let container = find_database_container(vault, &request.database_id)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
     let manifest_bytes = fs::read(&manifest_path).map_err(Refusal::io)?;
@@ -385,16 +400,41 @@ fn apply_value_batch_inner(
         });
     }
 
+    // Heal stale journals of this database only after read-only preflight succeeds, so a
+    // failing or no-op batch never rolls back an unfinalized batch anywhere.
+    if scoped_revision.is_none() {
+        crate::database::value_batch_recovery::recover_stale_batches(
+            vault,
+            &request.operation_id,
+            &request.database_id,
+        );
+        crate::database::recovery_scope::ensure_databases_writable(
+            vault,
+            &[request.database_id.as_str()],
+        )?;
+        // Revalidate every planned preimage after same-database recovery so a rolled-back
+        // note (or concurrent edit) never causes a stale write or backup of wrong bytes.
+        for (path, _, pre_bytes, note_id) in &planned_writes {
+            let current_bytes = fs::read(path).map_err(Refusal::io)?;
+            let actual_revision = raw_revision(&current_bytes);
+            if actual_revision != raw_revision(pre_bytes) {
+                return Err(ValueBatchError::RevisionConflict {
+                    note_id: note_id.clone(),
+                    actual_revision,
+                    path: path.clone(),
+                });
+            }
+        }
+    }
+
     // The recovery point (backups + journal) must exist before the first note
     // changes; any failure here aborts the operation with the notes untouched.
-    let recover_other = scoped_revision.is_none();
     let recovery = BatchRecovery::publish(
         vault,
         &request.operation_id,
         &request.database_id,
         scoped_revision.unwrap_or_else(|| raw_revision(&manifest_bytes)),
         &planned_writes,
-        recover_other,
     )?;
 
     let prepared_writes = watcher.prepare_write(

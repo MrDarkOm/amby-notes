@@ -2023,3 +2023,170 @@ fn settings_of_a_workshop_or_story_of_an_unknown_version_are_refused() {
     );
     assert_eq!(fs::read(&st_path).unwrap(), st_bytes);
 }
+
+// ---------------------------------------------------------------------------
+// Databases held read-only by an unfinished recovery journal (card 11)
+// ---------------------------------------------------------------------------
+
+/// Leaves an unfinished value-batch journal naming `database_id`, as a crash does. Its one step
+/// names the database's own manifest, which matches neither the original nor the planned bytes,
+/// so the batch cannot be rolled back on the spot (a database command would otherwise heal it
+/// first). Returns its path so a test can remove it again, which is what activation does once
+/// it has dealt with it.
+fn hold_read_only(vault: &std::path::Path, database_id: &str) -> std::path::PathBuf {
+    let root = vault.join(".amby/recovery/database_batches");
+    fs::create_dir_all(&root).unwrap();
+    let path = root.join(format!("held-{database_id}.json"));
+    let record = crate::database::mutations::find_database_container(vault, database_id)
+        .map(|container| crate::database::discovery::manifest_path_for_container(&container))
+        .ok()
+        .and_then(|manifest| {
+            manifest
+                .strip_prefix(vault)
+                .ok()
+                .map(|relative| relative.to_string_lossy().replace('\\', "/"))
+        })
+        // A database that is not there holds nothing, which is what an unrelated one needs.
+        .unwrap_or_else(|| format!("Saga/{WORKSHOP_FILE_NAME}"));
+    let journal = json!({
+        "format": "amby-database-recovery",
+        "formatVersion": 1,
+        "operationId": format!("held-{database_id}"),
+        "databaseId": database_id,
+        "requestRevision": "rev",
+        "status": "inProgress",
+        "steps": [{
+            "recordPath": record,
+            "backupPath": "unused",
+            "originalRevision": "a".repeat(64),
+            "targetRevision": "b".repeat(64),
+            "status": "planned",
+        }],
+        "result": null,
+    });
+    fs::write(&path, serde_json::to_vec_pretty(&journal).unwrap()).unwrap();
+    path
+}
+
+fn is_recovery_required(error: &ProjectError) -> bool {
+    matches!(error, ProjectError::RecoveryRequired { .. })
+}
+
+#[test]
+fn text_page_writes_wait_for_a_database_held_read_only_and_say_why() {
+    let text = Text::new();
+    let first = text.page("A", None, 0, "a0");
+    let hold = hold_read_only(&text.fixture.vault, &text.created.database_id);
+    let notes = |text: &Text| text.fixture.tree().len();
+    let before = notes(&text);
+    let note_before = text.note_text(&first);
+
+    // Creating a page and moving one: the refusal is the typed one, not a general failure.
+    let created = create_page(
+        &text.fixture.env(),
+        &text.connection,
+        &page_request(&text, None, 0, "b0"),
+    );
+    assert!(is_recovery_required(&created.unwrap_err()));
+    let moved = text.move_page(&text.movement(&first, None, "a1"));
+    assert!(is_recovery_required(&moved.unwrap_err()));
+    assert_eq!(notes(&text), before);
+    assert_eq!(text.note_text(&first), note_before);
+
+    // Once the batch is recovered the same calls go through.
+    fs::remove_file(hold).unwrap();
+    create_page(
+        &text.fixture.env(),
+        &text.connection,
+        &page_request(&text, None, 0, "b0"),
+    )
+    .unwrap();
+    text.move_page(&text.movement(&first, None, "a1")).unwrap();
+}
+
+#[test]
+fn another_database_held_read_only_does_not_stop_the_text() {
+    let text = Text::new();
+    // A database this story does not use, and an unreadable journal is the only thing that
+    // would hold every database.
+    hold_read_only(&text.fixture.vault, &ulid::Ulid::generate().to_string());
+    create_page(
+        &text.fixture.env(),
+        &text.connection,
+        &page_request(&text, None, 0, "a0"),
+    )
+    .unwrap();
+    let levels = levels_request(
+        &text,
+        "op-other-held",
+        level_inputs(&text, &["А", "Б", "В", "Г"]),
+    );
+    update_text_levels(&text.fixture.env(), Some(&text.connection), &levels).unwrap();
+}
+
+#[test]
+fn text_levels_wait_for_a_database_held_read_only_and_change_nothing() {
+    let text = Text::new();
+    let manifest_path = text.fixture.vault.join("Saga/Истории/Глава 1/Глава 1.json");
+    let manifest_before = fs::read(&manifest_path).unwrap();
+    let story_before = text.fixture.story_bytes("Saga/Истории/Глава 1");
+    let journals_before = text.fixture.journal_files();
+    let hold = hold_read_only(&text.fixture.vault, &text.created.database_id);
+
+    let levels = levels_request(
+        &text,
+        "op-held-levels",
+        level_inputs(&text, &["А", "Б", "В", "Г"]),
+    );
+    let refused = update_text_levels(&text.fixture.env(), Some(&text.connection), &levels);
+    assert!(is_recovery_required(&refused.unwrap_err()));
+    assert_eq!(fs::read(&manifest_path).unwrap(), manifest_before);
+    assert_eq!(
+        text.fixture.story_bytes("Saga/Истории/Глава 1"),
+        story_before
+    );
+    // No journal of the refused operation was left to be recovered later.
+    assert_eq!(text.fixture.journal_files(), journals_before);
+
+    fs::remove_file(hold).unwrap();
+    update_text_levels(&text.fixture.env(), Some(&text.connection), &levels).unwrap();
+}
+
+#[test]
+fn a_story_and_a_section_link_wait_for_the_database_they_would_write_into() {
+    let fixture = Fixture::new();
+    let created = fixture.create_workshop(&workshop("Saga")).unwrap();
+    let database_of = |role: &str| {
+        created
+            .sections
+            .iter()
+            .find(|section| section.role == role)
+            .unwrap()
+            .database_id
+            .clone()
+    };
+    let stories = database_of("stories");
+    let tree_before = fixture.tree();
+    let journals_before = fixture.journal_files();
+
+    // A new story is a card in the stories base.
+    let hold = hold_read_only(&fixture.vault, &stories);
+    let story_request = story(&created.workshop_id, "Глава 1");
+    assert!(is_recovery_required(
+        &fixture.create_story(&story_request).unwrap_err()
+    ));
+    // The first universes base links the stories base to itself: a write into its manifest.
+    let mut universes = super::create_test::section_request(&created, "Вселенные");
+    universes.role = "universes".to_owned();
+    assert!(is_recovery_required(
+        &fixture.add_section(&universes).unwrap_err()
+    ));
+    assert_eq!(fixture.tree(), tree_before);
+    assert_eq!(fixture.journal_files(), journals_before);
+
+    // Held databases are told apart: with only the characters base held, both go ahead.
+    fs::remove_file(hold).unwrap();
+    hold_read_only(&fixture.vault, &database_of("characters"));
+    fixture.create_story(&story_request).unwrap();
+    fixture.add_section(&universes).unwrap();
+}

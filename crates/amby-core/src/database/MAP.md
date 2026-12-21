@@ -61,9 +61,9 @@ IDs, mutation locking and transaction boundaries coordinated across the command.
 `update_database_property_config` in `mutations/property_config.rs` edits the settings of a Number, Date or
 Formula property (display formats are free; a date's time and range wait for its values to be
 clear). `update_database_property_options` in `mutations/property_options.rs` replaces a Select, Multi-select
-or Status option list in the manifest only (IDs kept, snapshot before the write);
+or Status option list in the manifest only (IDs kept, snapshot first);
 a renamed option keeps its old name as an alias (records store names). It never
-rewrites records, so a removed option stays in values as a diagnostic name.
+rewrites records: a removed option stays in values as a diagnostic name.
 
 `create_database` generates IDs. Repeatable callers pass `PlannedDatabaseIds` to
 `create_database_with_ids` and recompute `new_database_manifest_bytes` to recognize
@@ -72,60 +72,56 @@ untouched manifests. `build_new_property` accepts `PlannedPropertyIds`.
 [kinds.rs](mutations/kinds.rs) defines task boards. The [agent guide](agent_guide.rs)
 recognizes localized session names checked by [its parity test](agent_guide_test.rs).
 
-Property rename in `mutations/property_edit.rs` changes only the manifest. Existing YAML
-bindings stay intact; a legacy stored property's previous name is pinned as its
-storage key before renaming. Do not recursively rename YAML keys in notes or
-nested databases. Formula/rollup names remain computed metadata without bindings.
+Property rename in `mutations/property_edit.rs` changes only the manifest. YAML bindings
+stay intact; a legacy property's previous name is pinned as its storage key first. Never
+recursively rename YAML keys in notes or nested databases. Formula/rollup names stay computed metadata without bindings.
 Before publishing, use discovery ownership and the shared YAML resolver to reject
-value changes, ambiguous storage keys, and existing formula references by name.
-An attached database's main note belongs to its outer database.
+value changes, ambiguous storage keys and formula references by name.
+An attached database's main note belongs to its outer one.
 
-`apply_value_batch` publishes its recovery point through
-`value_batch_recovery.rs` before the first note write. A failure to create the
-recovery directory, write a backup or publish the `inProgress` journal aborts the
-operation with the notes untouched. Failing to finalize the completed journal is
-a warning in the result and keeps the backups and journal; an unfinished journal
-for the same operation ID is never overwritten. Use
-`frontmatter::inject_nth_atomic_write_failure` for fault-injection tests.
+`apply_value_batch` publishes recovery via `value_batch_recovery.rs` before the first note write.
+Directory, backup or `inProgress` journal failure aborts with notes untouched. Finalization failure
+warns and keeps backups/journal; an unfinished same-ID journal is never overwritten. Faults:
+`frontmatter::inject_nth_atomic_write_failure`. Pending journals hold their DBs via `pending_summary`;
+desktop/CLI heals other journals of the same DB (`recover_stale_batches`) after preflight; scoped never does.
 
 `rollup.rs` holds the only list of rollup aggregations per target kind and does the
-arithmetic (exact decimals; earliest/latest by date key). Zero, no data and a failure are
-different results: a sum over nothing is 0, average/min/max over nothing store a null,
-and a failure stores no value plus a diagnostic. `percentChecked` counts checked boxes or
+arithmetic (exact decimals; earliest/latest by date key). Zero, no data and a failure differ: a sum over nothing is 0, average/min/max over nothing
+store a null, a failure stores no value plus a diagnostic. `percentChecked` counts checked boxes or
 done-group Status options over all related pages, in whole hundredths rounded down.
-`rollup_config.rs` validates and creates/changes a rollup (relation of this database, field of
-the related database, compatible aggregation, not itself). Legacy `avg`/`countUnique` are
+`rollup_config.rs` validates and creates/changes a rollup (this database's relation, a field of the
+related database, compatible aggregation, not itself). Legacy `avg`/`countUnique` are
 read as `average`/`unique`. `contextPageId` on a query or aggregate replaces `@currentPage`
 filter operands and is part of the cursor identity.
 
 `propertyIds` selects returned values including inverse relations (omitted = all, [] = none).
 Filters and sorts still see all fields. The cursor includes the selection and `manualOrder`.
-Without sorts, `json_each` ranks manually placed IDs first, then unlisted rows in ordinary order.
+Without sorts, `json_each` ranks manually placed IDs first, then the rest in ordinary order.
 Use `rows.rs` → `duplicate_database_row` to copy a row beside its source with fresh `amby-id`/`amby-title`
-and all other bytes intact. Generic copying repeats IDs.
+and all other bytes intact. Plain copying repeats IDs.
 
 `filter_operators.rs` is the only list of filter operators per field kind. Query
-compilation and `validate_view` both go through it (legacy spellings `is`, `gt`, ... map to
-the canonical names), and `filter-operators.json` in the UI must equal it. "Does not
+compilation and `validate_view` both use it (legacy spellings `is`, `gt`, ... map to
+canonical names); the UI's `filter-operators.json` must equal it. "Does not
 equal" includes rows without a value. A Status option needs a `group`; creation assigns
-one by position and older manifests without it are read as `notStarted`.
+one by position, older manifests without it read as `notStarted`.
 
-`relation_lookup.rs` answers the picker from the SQLite projection only: title search
-with keyset paging over one database's members, and batch ID → title/path resolution
-(`ok` or `missing`; a trashed note cannot be told from a deleted one by ID).
+`relation_lookup.rs` answers the picker from the SQLite projection only: keyset-paged title search
+over one database's members, and batch ID → title/path resolution (`ok` or `missing`; a trashed note
+looks deleted).
 
 `assets.rs::resolve_database_asset_paths` turns stored `assets/<note-id>/<file>` paths
 into absolute image paths for card covers. Layout v2: flat `assets/<type>_<ULID>.<ext>`; v1: `.ambd/assets/<note-id>/`. Links, non-images and oversized files are refused. If the
 completed journal cannot be written, the journal and backups move to
 `quarantine/` (runtime journal directory) so activation never rolls back a confirmed write.
 
-`.ambd/records` shards are no longer moved into frontmatter (the transfer and the explicit
-database migration were removed after 0.1.9; shards are never deleted). Only layout v1 reads them for YAML sync. Layout v2 reads values from Markdown and rejects legacy YAML sync writes.
+`.ambd/records` shards are no longer moved into frontmatter (the transfer and migration were removed
+after 0.1.9; shards are never deleted). Only layout v1 reads them for YAML sync; layout v2 reads Markdown
+and rejects legacy YAML sync writes.
 
 Relation value mutations require the source raw-byte `expectedRevision`, recheck
 planned note/manifest bytes before publication, and return post-write `revisions`
-for the UI queue. Rollback must preserve later external edits and report incomplete
-restoration. `relation_recovery.rs` persists versioned journals, no-replace raw
+for the UI queue. Rollback keeps later external edits and reports incomplete restoration. `relation_recovery.rs` persists versioned journals, no-replace raw
 backups and completed outcomes before history/watcher confirmation. Operation-ID
 replay must compare the payload, ignoring only vault generation. Activation in
 `vault_context.rs` validates all pending operations before any restore or index

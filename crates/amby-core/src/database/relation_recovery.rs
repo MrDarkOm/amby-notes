@@ -271,10 +271,9 @@ pub(super) fn replay(
             FailureReason::RolledBack,
             "Relation operation was rolled back; use a new operationId",
         )),
-        // Keeps the code the sentence classified to. RecoveryRequired would describe it
-        // better but changes the CLI/MCP tool code.
+        // An unfinished journal of this ID: the vault has to recover it first.
         _ => Err(Refusal::new(
-            FailureReason::RelationInvalid,
+            FailureReason::RecoveryRequired,
             "Relation operation requires recovery before retrying",
         )),
     }

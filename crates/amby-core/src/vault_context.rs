@@ -421,8 +421,18 @@ pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String
     blocked_relations.extend(restore_blocked_schemas);
     let connection = vault_index::open_connection(root)?;
     // What this device began before it stopped is finished first (З29); then the mirror.
+    let mut property_ops_quarantined: Vec<String> = Vec::new();
+    let mut property_ops_failed: Vec<String> = Vec::new();
     if property_groups::in_groups(root) {
-        let _ = property_groups::recover_operations(&connection, root);
+        match property_groups::recover_operations(&connection, root) {
+            Ok(report) => {
+                property_ops_quarantined = report.quarantined;
+                property_ops_failed = report.failed;
+            }
+            Err(error) => {
+                property_ops_failed.push(error);
+            }
+        }
         property_groups::check_old_version_on_open(&connection, root);
     }
     property_groups::restore_cache_any(&connection, root)?;
@@ -445,6 +455,15 @@ pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String
             detail = %entry.detail
         );
         recovery_notices.push(entry.notice());
+    }
+    // An unreadable or newer property-edit journal was moved aside, not deleted.
+    for name in &property_ops_quarantined {
+        tracing::error!(event = "property_ops_journal_quarantined", detail = %name);
+        recovery_notices.push(format!("recovery:property-ops:{name}"));
+    }
+    for detail in &property_ops_failed {
+        tracing::error!(event = "property_ops_recovery_failed", detail = %detail);
+        recovery_notices.push(format!("recovery:property-ops:{detail}"));
     }
     for anomaly in crate::recycle_bin::detect_anomalies(root) {
         tracing::warn!(

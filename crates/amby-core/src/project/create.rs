@@ -15,9 +15,10 @@ use serde_json::{json, Value};
 use super::discovery::discover_projects;
 use super::format::{document_bytes, with_section_appended, workshop_section_entry, SectionLinks};
 use super::journal::{
-    create_journal, read_journal, remove_journal, replace_journal, Journal, Plan,
-    PlannedManifestWrite, PlannedSection, PlannedStory, JOURNAL_FORMAT, JOURNAL_VERSION,
-    OP_CREATE_SECTION, OP_CREATE_STORY, OP_INIT_WORKSHOP, STATUS_COMPLETED, STATUS_IN_PROGRESS,
+    create_journal, ensure_databases_writable, ensure_plan_writable, read_journal, remove_journal,
+    replace_journal, Journal, Plan, PlannedManifestWrite, PlannedSection, PlannedStory,
+    JOURNAL_FORMAT, JOURNAL_VERSION, OP_CREATE_SECTION, OP_CREATE_STORY, OP_INIT_WORKSHOP,
+    STATUS_COMPLETED, STATUS_IN_PROGRESS,
 };
 use super::model::{
     CreateStoryRequest, CreateWorkshopRequest, CreateWorkshopSectionRequest, CreatedStory,
@@ -1108,6 +1109,11 @@ pub fn create_story(env: &Env, request: &CreateStoryRequest) -> Result<CreatedSt
         extra: BTreeMap::new(),
     };
 
+    ensure_databases_writable(
+        env.vault,
+        &request.operation_id,
+        &[stories_section.database_id.as_str()],
+    )?;
     if resumed.is_some() {
         replace_journal(env.vault, &journal)?;
     } else {
@@ -1338,6 +1344,7 @@ pub fn create_workshop_section(
         extra: BTreeMap::new(),
     };
 
+    ensure_plan_writable(env.vault, &journal)?;
     if resumed.is_some() {
         replace_journal(env.vault, &journal)?;
     } else {

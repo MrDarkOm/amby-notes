@@ -161,6 +161,22 @@ describe("operationErrorText for the other errors", () => {
     expect(text).toMatch(/не найден/i)
   })
 
+  it("words a held database or file as a recovery, never as a general failure (card 11)", () => {
+    for (const code of ["recoveryRequired", "vaultRecoveryRequired"] as const) {
+      const text = operationErrorText(
+        new StorageOperationError(code, "recoveryRequired /Users/a/Vault/Alpha.md"),
+        t,
+      )
+      expect(text, code).toMatch(/заверш/i)
+      expect(text, code).toMatch(/Ничего не изменено/)
+      expect(text, code).not.toContain("Alpha")
+      expect(text, code).not.toContain("operationErrors.")
+    }
+    expect(
+      operationErrorText(new StorageOperationError("vaultBusy", "vaultBusy"), t),
+    ).not.toContain("operationErrors.")
+  })
+
   it("words a revision error of a note as a conflict", () => {
     expect(operationErrorText(new NoteRevisionConflictError("r"), t)).toMatch(/изменил/)
   })
