@@ -133,6 +133,28 @@ describe("sidebar tree interactions", () => {
     expect(document.activeElement).toBe(editor)
   })
 
+  it("keeps a single row in the tab order even after hiding the focused child", () => {
+    render(<SidebarTree items={items} selectedId="child" onSelect={vi.fn()} />)
+    const tree = screen.getByRole("tree")
+    const stops = () =>
+      [...tree.querySelectorAll("button")].filter((button) => button.tabIndex === 0)
+    expect(stops()).toEqual([screen.getByRole("treeitem", { name: "Child" })])
+    fireEvent.click(screen.getAllByRole("button", { name: i18n.t("tree.collapse") })[0])
+    expect(stops()).toEqual([screen.getByRole("treeitem", { name: "Projects" })])
+  })
+
+  it("enters an unselected tree on a row and cancels multiple selection with Escape", () => {
+    render(<SidebarTree items={items} selectedId={null} onSelect={vi.fn()} />)
+    const folder = screen.getByRole("treeitem", { name: "Projects" })
+    const leaf = screen.getByRole("treeitem", { name: "Leaf" })
+    expect(folder.tabIndex).toBe(0)
+    fireEvent.click(folder, { ctrlKey: true })
+    fireEvent.click(leaf, { ctrlKey: true })
+    expect(screen.getAllByRole("treeitem", { selected: true })).toHaveLength(2)
+    fireEvent.keyDown(leaf, { key: "Escape" })
+    expect(screen.getAllByRole("treeitem", { selected: true })).toEqual([leaf])
+  })
+
   it("still moves focus between tree rows with the keyboard", async () => {
     render(<SidebarTree items={items} selectedId="leaf" onSelect={vi.fn()} />)
     const leaf = screen.getByRole("treeitem", { name: "Leaf" })

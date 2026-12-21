@@ -642,9 +642,11 @@ export const TreeNode = React.memo(
           size="icon-xs"
           variant={null}
           type="button"
+          tabIndex={-1}
           className="amby-tree-folder-toggle absolute inset-0 z-10 size-4 rounded-sm text-fg-muted hover:text-fg focus-visible:ring-focus"
           label={isOpen ? t("tree.collapse") : t("tree.expand")}
           onPointerDown={(event) => event.stopPropagation()}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={(event) => {
             event.stopPropagation()
             onToggleOpen(item.id)

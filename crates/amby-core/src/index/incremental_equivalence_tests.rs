@@ -114,3 +114,60 @@ fn link_target_updates_use_target_note_index() {
         "{plan:?}"
     );
 }
+
+#[test]
+fn case_only_watcher_events_preserve_one_identity_per_file() {
+    for (old, new) in [("Plan.md", "plan.md"), ("CaseFolder", "casefolder")] {
+        for events in [vec![old], vec![new], vec![old, new]] {
+            let v = TempVault::new();
+            let id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+            let nested = old == "CaseFolder";
+            if nested {
+                fs::create_dir(v.0.join(old)).unwrap();
+            }
+            let suffix = if nested { "/Child.md" } else { "" };
+            v.note(&format!("{old}{suffix}"), id, "original");
+            let db = open_connection(&v.0).unwrap();
+            sync_vault(&db, &v.0).unwrap();
+            fs::rename(v.0.join(old), v.0.join("temporary")).unwrap();
+            fs::rename(v.0.join("temporary"), v.0.join(new)).unwrap();
+            // The bug needs a filesystem on which both names resolve.
+            if !v.0.join(old).exists() {
+                continue;
+            }
+            let changed = events.iter().map(|name| v.0.join(name)).collect();
+            assert!(
+                super::sync_paths(&db, &v.0, &changed).unwrap().is_none(),
+                "{events:?}"
+            );
+            sync_vault(&db, &v.0).unwrap();
+            assert_eq!(
+                rows(&db, "SELECT id,path FROM notes", 2),
+                vec![vec![id.to_string(), format!("{new}{suffix}")]]
+            );
+            assert_eq!(
+                fs::read_to_string(v.0.join(format!("{new}{suffix}"))).unwrap(),
+                format!("---\namby-id: {id}\ntitle: {old}{suffix}\n---\noriginal")
+            );
+        }
+    }
+}
+
+#[test]
+fn distinct_case_sensitive_files_remain_separate() {
+    let v = TempVault::new();
+    v.note("Plan.md", "01ARZ3NDEKTSV4RRFFQ69G5FAV", "one");
+    if v.0.join("plan.md").exists() {
+        return;
+    }
+    v.note("plan.md", "01ARZ3NDEKTSV4RRFFQ69G5FAW", "two");
+    let db = open_connection(&v.0).unwrap();
+    let changed = [v.0.join("Plan.md"), v.0.join("plan.md")]
+        .into_iter()
+        .collect();
+    assert!(super::sync_paths(&db, &v.0, &changed).unwrap().is_some());
+    assert_eq!(
+        rows(&db, "SELECT path FROM notes ORDER BY path", 1),
+        vec![vec!["Plan.md".to_string()], vec!["plan.md".to_string()]]
+    );
+}

@@ -424,13 +424,31 @@ function SidebarTreeView({
     [stableOnRename],
   )
 
+  // A collapsed, filtered or virtualized row cannot be the tree's only Tab stop.
+  const renderedRows = virtualizer.getVirtualItems()
+  const tabStopId = renderedRows.some(({ index }) => flatRows[index].item.id === keyboardFocusId)
+    ? keyboardFocusId
+    : flatRows[virtualizer.range?.startIndex ?? renderedRows[0]?.index]?.item.id
+
   const treeProps = {
     "data-drag-target": ROOT_DROP_TARGET,
     role: "tree",
     "aria-multiselectable": true,
     "aria-label": t("panels.files"),
-    tabIndex: keyboardFocusId ? -1 : 0,
-    onKeyDown: handleTreeKeyDown,
+    tabIndex: tabStopId ? -1 : 0,
+    onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+      // Portalled menus and rename inputs own their keyboard events.
+      if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return
+      const target = event.target as HTMLElement
+      if (target !== event.currentTarget && !target.matches('[role="treeitem"]')) return
+      if (event.key === "Escape" && selectedIds.size > 1 && target.dataset.treeItemId) {
+        event.preventDefault()
+        selectionAnchorRef.current = target.dataset.treeItemId
+        setSelectedIds(new Set([target.dataset.treeItemId]))
+        return
+      }
+      handleTreeKeyDown(event)
+    },
     style: { cursor: ptrDrag ? "grabbing" : undefined },
   } as const
 
@@ -452,7 +470,7 @@ function SidebarTreeView({
       >
         {/* Virtualized content — absolute-positioned rows inside a sized container */}
         <div ref={treeTopRef} style={{ height: totalSize, position: "relative", padding: "6px" }}>
-          {virtualizer.getVirtualItems().map((virtualRow) => {
+          {renderedRows.map((virtualRow) => {
             const row = flatRows[virtualRow.index]
             const treeBranchColor =
               rainbowTree && row.branchIndex !== null
@@ -491,7 +509,7 @@ function SidebarTreeView({
                     onStartEdit={handleStartEdit}
                     onFinishEdit={handleFinishEdit}
                     selectedIds={selectedIds}
-                    isKeyboardFocused={keyboardFocusId === row.item.id}
+                    isKeyboardFocused={tabStopId === row.item.id}
                     onKeyboardFocus={setKeyboardFocusId}
                     onSelect={handleSelect}
                     onDelete={stableOnDelete}

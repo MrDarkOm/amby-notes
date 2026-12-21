@@ -68,6 +68,7 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Databases:** a table reports an error instead of showing incomplete related rows when they cannot be read, and a batch edit that could not save a version can be retried at once.
 - **Databases:** if Amby stops while creating a two-way relation or changing related rows, the same action can be repeated afterwards instead of failing.
 - **Folders:** a new folder's name can no longer contain `/` or `..`, so it is always created where you asked, including through plugins.
+- **File tree:** changing only the letter case of a name outside Amby no longer shows the file twice, and the keyboard works in the tree: `Tab` enters it once, the arrow keys move between folders and files.
 
 ## Security
 
