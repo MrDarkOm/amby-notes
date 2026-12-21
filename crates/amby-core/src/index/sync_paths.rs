@@ -116,6 +116,18 @@ pub fn sync_paths(
         if abs_from_rel(vault, &relative_path) != *path {
             return Ok(None);
         }
+        // On an insensitive volume the OLD event can still resolve after a
+        // case-only rename. A point patch cannot remove an entry that still
+        // looks present. Let the full walk enumerate the stored spelling for
+        // both the index and tree. Compare only below the (possibly aliased)
+        // vault root, and never follow a resolved path as an input to a write.
+        #[cfg(any(windows, target_os = "macos"))]
+        if path
+            .canonicalize()
+            .is_ok_and(|actual| !actual.ends_with(relative))
+        {
+            return Ok(None);
+        }
         candidates.insert(relative_path, path);
     }
 
@@ -219,6 +231,13 @@ pub fn sync_paths(
                     && is_indexed_name(vault, holder)
                     && abs_from_rel(vault, holder).is_file()
             }) {
+                // A watcher may report only the NEW spelling. The old ID owner
+                // then appears to be a second file. Reconcile aliases before
+                // assigning conflict IDs, without folding distinct filenames.
+                let owner_path = abs_from_rel(vault, &holder);
+                if crate::bundle::same_filesystem_entry(&path, &owner_path)? {
+                    return Ok(None);
+                }
                 queue.push(holder);
             }
         }
