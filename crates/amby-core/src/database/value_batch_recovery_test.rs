@@ -867,3 +867,43 @@ fn recover_other_value_batches_skips_symlinks_without_rolling_back_targets() {
 
     let _ = fs::remove_dir_all(&outside_dir);
 }
+
+#[test]
+fn only_completed_journals_older_than_the_retention_are_removed() {
+    let vault = std::env::temp_dir().join(format!("amby-batch-prune-{}", ulid::Ulid::generate()));
+    let root = vault.join(BATCH_RECOVERY_ROOT);
+    fs::create_dir_all(root.join("old-with-backups")).unwrap();
+    let day = std::time::Duration::from_secs(86_400);
+    let write = |name: &str, status: &str, days: u32| {
+        let path = root.join(format!("{name}.json"));
+        let journal = BatchRecoveryJournal {
+            format: "amby-database-recovery".to_owned(),
+            format_version: 1,
+            operation_id: name.to_owned(),
+            database_id: ulid::Ulid::generate().to_string(),
+            request_revision: "rev".to_owned(),
+            status: status.to_owned(),
+            steps: Vec::new(),
+            result: None,
+        };
+        fs::write(&path, journal_bytes(&journal).unwrap()).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - day * days)
+            .unwrap();
+        path
+    };
+    let old = write("old", "completed", 31);
+    let kept = [
+        write("recent", "completed", 29),
+        write("old-with-backups", "completed", 31),
+        write("old-rolled-back", "rolledBack", 400),
+    ];
+    let report = recover_pending_batches(&vault).unwrap();
+    assert!(report.quarantined.is_empty());
+    assert!(!old.exists());
+    assert!(kept.iter().all(|path| path.is_file()));
+    let _ = fs::remove_dir_all(&vault);
+}

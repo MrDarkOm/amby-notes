@@ -121,6 +121,26 @@ pub struct BatchRecoveryReport {
     pub quarantined: Vec<String>,
 }
 
+/// A completed journal only answers a repeat of its own operation ID. After this long nobody
+/// repeats it, so activation removes it, like a completed workshop journal.
+const COMPLETED_JOURNAL_RETENTION: std::time::Duration =
+    std::time::Duration::from_secs(30 * 86_400);
+
+/// Removes an old completed journal. One with a backup directory left beside it stays: without
+/// the journal that directory would read as an interrupted batch.
+fn prune_completed(path: &Path) {
+    let old = fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .ok()
+        .and_then(|modified| std::time::SystemTime::now().duration_since(modified).ok())
+        .is_some_and(|age| age > COMPLETED_JOURNAL_RETENTION);
+    if old && fs::symlink_metadata(path.with_extension("")).is_err() {
+        if let Err(error) = fs::remove_file(path) {
+            tracing::warn!(event = "batch_journal_prune_failed", %error);
+        }
+    }
+}
+
 /// Rolls back every interrupted batch. Every journal is attempted. A journal
 /// that is unreadable (corrupt, newer format) or cannot be rolled back (a note
 /// changed after the crash, missing backup) must neither disappear nor lock the
@@ -168,7 +188,12 @@ pub fn recover_pending_batches(vault: &Path) -> Result<BatchRecoveryReport, Stri
                         Err(error) => Some(error),
                     }
                 }
-                Ok(_) => None,
+                Ok(journal) => {
+                    if journal.status == "completed" {
+                        prune_completed(&path);
+                    }
+                    None
+                }
             },
             Ok(_) => Some("Invalid database recovery journal: not a regular file".to_owned()),
             Err(error) => Some(format!("Cannot inspect database recovery journal: {error}")),

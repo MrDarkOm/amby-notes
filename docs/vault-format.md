@@ -95,7 +95,8 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   after read-only preflight succeeds; activation
   rolls back the rest or moves a journal it cannot read or restore (or a non-regular
   `*.json` entry), with its backups,
-  into `quarantine/`. Completed and rolled-back journals stay for operation-ID replay.
+  into `quarantine/`. Completed and rolled-back journals stay for operation-ID replay;
+  activation removes a completed one after 30 days.
   A named record that is missing counts as a conflict, like a changed one. Undo and
   redo of a database step write the same journal as `history-undo-<ULID>` or
   `history-redo-<ULID>`; it is removed with its backups once the step is finished.
