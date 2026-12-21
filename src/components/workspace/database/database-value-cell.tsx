@@ -79,7 +79,7 @@ export function DatabaseValueCell({
               key={property.propertyId}
               // The last column hugs the right edge, so a short value leaves no gap before it.
               className={cn(
-                "min-w-0 overflow-hidden",
+                "min-w-0 max-w-[14rem] overflow-hidden",
                 position === columns.length - 1 && "justify-self-end",
               )}
               title={property.name}

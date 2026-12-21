@@ -119,14 +119,14 @@ export function GalleryLanesView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [cardEdit],
   )
-  const columns = `repeat(auto-fill, minmax(${GALLERY_COLUMN_MIN_WIDTH[cardSize]}px, 1fr))`
+  const columns = `repeat(auto-fill, minmax(min(${GALLERY_COLUMN_MIN_WIDTH[cardSize]}px, 100%), 1fr))`
 
   const label = (key: string, name: string | null) =>
     key === EMPTY_BOARD_LANE ? t("databaseBoard.empty") : (name ?? t("databaseValue.unknownOption"))
 
   return (
     <div
-      className="min-h-0 min-w-0 flex-1 overflow-auto p-5"
+      className="min-h-0 min-w-0 flex-1 overflow-auto p-3 sm:p-5"
       style={{ paddingBottom: "calc(var(--amby-db-bottom, 0px) + 1.25rem)" }}
     >
       {board.status === "loading" && (

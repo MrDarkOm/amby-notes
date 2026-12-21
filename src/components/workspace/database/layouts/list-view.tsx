@@ -160,10 +160,11 @@ export function ListView({
         <div
           role="list"
           className="grid w-full items-center"
-          // The title takes what is left; each property gets a column as wide as its widest value
-          // (up to a limit), so values of every row line up and stay close together.
+          // The title takes what is left (at least 10rem) and truncates. Each property column
+          // keeps its content width (capped at 14rem by the cell), so narrow windows scroll
+          // horizontally instead of crushing values down to single letters.
           style={{
-            gridTemplateColumns: `minmax(0, 1fr) repeat(${columns.length}, fit-content(14rem))`,
+            gridTemplateColumns: `minmax(10rem, 1fr) repeat(${columns.length}, max-content)`,
             columnGap: "0.75rem",
           }}
         >
@@ -224,12 +225,12 @@ export function ListView({
             </CardSurface>
           ))}
           {onCreateCard && !loading && (
-            <div className="col-span-full flex items-center px-2 py-1.5">
+            <div className="col-span-full px-2 py-1.5">
               <Button
                 variant="toolbar"
                 size={null}
                 type="button"
-                className="h-8 gap-1.5 px-2 text-xs hover:bg-surface-hover/50"
+                className="sticky left-2 inline-flex h-8 gap-1.5 px-2 text-xs hover:bg-surface-hover/50"
                 onClick={onCreateCard}
               >
                 <Plus className="size-3.5" />
@@ -254,11 +255,18 @@ function LayoutStatus({
 }: Pick<ListViewProps, "loading" | "error" | "onRetry">) {
   const { t } = useTranslation()
   if (loading) {
-    return <p className="py-4 text-center text-xs text-fg-muted">{t("databaseTable.loading")}</p>
+    return (
+      <p className="sticky left-2 inline-flex items-center px-2 py-4 text-xs text-fg-muted">
+        {t("databaseTable.loading")}
+      </p>
+    )
   }
   if (!error) return null
   return (
-    <div role="alert" className="flex items-center justify-center gap-2 py-4 text-xs text-danger">
+    <div
+      role="alert"
+      className="sticky left-2 inline-flex items-center gap-2 px-2 py-4 text-xs text-danger"
+    >
       <span>{error}</span>
       <Button variant="ghost" size="sm" onClick={onRetry}>
         {t("databaseTable.retry")}

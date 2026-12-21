@@ -1,5 +1,6 @@
 import * as React from "react"
 import {
+  DatabaseOperationError,
   aggregateDatabase,
   queryDatabase,
   type DatabaseFilterNode,
@@ -67,6 +68,13 @@ function withLane(
 }
 
 const message = (error: unknown) => reportOperationError(error)
+
+function isStaleCursor(error: unknown): boolean {
+  return (
+    error instanceof DatabaseOperationError &&
+    (error.code === "staleCursor" || error.reason === "stale_cursor")
+  )
+}
 
 /**
  * Board data that does not depend on which rows happen to be loaded: group
@@ -175,6 +183,8 @@ export function useBoardLanes({
         setStatus("ready")
       } catch (failure) {
         if (mine !== token.current) return
+        setCounts(new Map())
+        setData(new Map())
         setError(message(failure))
         setStatus("error")
       }
@@ -215,6 +225,12 @@ export function useBoardLanes({
         },
         (failure) => {
           if (mine !== token.current) return
+          if (isStaleCursor(failure)) {
+            setData(new Map())
+            setCounts(new Map())
+            setRetryTick((tick) => tick + 1)
+            return
+          }
           setData((current) =>
             new Map(current).set(key, {
               ...(current.get(key) ?? lane),

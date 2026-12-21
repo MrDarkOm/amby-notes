@@ -1,0 +1,528 @@
+import { expect, type Locator, type Page } from "@playwright/test"
+import { localeResources } from "../../src/locales/resources"
+import { test } from "./support"
+import {
+  HIDDEN_PROPERTY_ID,
+  IGNORED_COMMANDS,
+  LONG_TITLE,
+  OTHER_PROPERTY_ID,
+  ROW_COUNT,
+  openWideDatabase,
+} from "./database-desktop-mock"
+
+const t = localeResources.ru.translation
+const dbLabels = t.databaseWorkspace
+
+type ContentWidth = "normal" | "full"
+type LayoutTitle = "Board" | "Gallery" | "Gallery lanes" | "Chart" | "List"
+
+/** Nothing the app asked the shell for may be missing from the mock. */
+async function expectNoUnmockedCommands(page: Page) {
+  const unmocked = await page.evaluate(() => window.__ambyUnmocked)
+  expect(unmocked.filter((cmd) => !IGNORED_COMMANDS.includes(cmd))).toEqual([])
+}
+
+/** The toggle's name says which state the sidebar is in; wait for the name to flip. */
+async function setSidebar(page: Page, open: boolean) {
+  const close = page.getByRole("button", { name: t.tabs.closeLeftSidebar }).first()
+  const show = page.getByRole("button", { name: t.tabs.openLeftSidebar }).first()
+  const [now, wanted] = open ? [show, close] : [close, show]
+  if (!(await now.isVisible())) return
+  await now.click()
+  await expect(wanted).toBeVisible()
+  // The panel slides: wait until its width stopped changing before anything is measured.
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const width = () =>
+          document.querySelector("main, [data-slot=app-main]")?.getBoundingClientRect().width
+        const first = width()
+        setTimeout(() => resolve(first === width()), 250)
+      }),
+  )
+}
+
+async function selectView(page: Page, title: LayoutTitle) {
+  const tab = page.getByRole("button", { name: title, exact: true })
+  if (await tab.first().isVisible()) {
+    await tab.first().click()
+  } else {
+    await page
+      .locator('button[aria-haspopup="menu"]')
+      .filter({ hasText: /^(Table|Board|Gallery|Gallery lanes|Chart|List)$/ })
+      .first()
+      .click()
+    await page.locator('[role^="menuitem"]').filter({ hasText: title }).first().click()
+  }
+}
+
+/**
+ * Scrolls every scrolling ancestor of `target` to its end, then lists what still cuts the
+ * element off: an ancestor that clips (overflow other than visible) whose box does not
+ * contain it, or the window. An empty list means a person can bring all of it into view.
+ */
+function clippedBy(target: Locator): Promise<string[]> {
+  return target.evaluate((el) => {
+    const problems: string[] = []
+    for (let node = el.parentElement; node; node = node.parentElement) {
+      const style = getComputedStyle(node)
+      const page = node === document.body || node === document.documentElement
+      if (
+        !page &&
+        (/(auto|scroll)/.test(style.overflowX) || /(auto|scroll)/.test(style.overflowY))
+      ) {
+        node.scrollLeft = node.scrollWidth
+        node.scrollTop = node.scrollHeight
+      }
+    }
+    const box = el.getBoundingClientRect()
+    const tolerance = 1.5
+    const round = Math.round
+    let scrolledX = false
+    let scrolledY = false
+    for (let node = el.parentElement; node; node = node.parentElement) {
+      const style = getComputedStyle(node)
+      const isScrollX = /(auto|scroll)/.test(style.overflowX)
+      const isScrollY = /(auto|scroll)/.test(style.overflowY)
+      if (isScrollX && node.scrollLeft > 0) scrolledX = true
+      if (isScrollY && node.scrollTop > 0) scrolledY = true
+      const clipsX = style.overflowX !== "visible"
+      const clipsY = style.overflowY !== "visible"
+      if (!clipsX && !clipsY) continue
+      const outer = node.getBoundingClientRect()
+      // Scrollbars take room from the content box.
+      const right = outer.left + (node.clientWidth || outer.width)
+      const bottom = outer.top + (node.clientHeight || outer.height)
+      const name = `${node.tagName.toLowerCase()}.${String(node.className).split(" ").slice(0, 3).join(".")}`
+      // Only forgive an off-left edge when a scroller at or inside this ancestor actually scrolled
+      // the start away (a non-scrolling overflow:hidden clip must still fail).
+      const scrolledLeftAllowed = (isScrollX || scrolledX) && box.width > right - outer.left
+      if (
+        clipsX &&
+        (box.right > right + tolerance ||
+          (!scrolledLeftAllowed && box.left < outer.left - tolerance))
+      )
+        problems.push(
+          `${name}: x ${round(box.left)}..${round(box.right)} outside ${round(outer.left)}..${round(right)}`,
+        )
+      // Same vertically: only forgive an off-top edge when a scroller actually scrolled down.
+      const scrolledTopAllowed = (isScrollY || scrolledY) && box.height > bottom - outer.top
+      if (
+        clipsY &&
+        (box.bottom > bottom + tolerance ||
+          (!scrolledTopAllowed && box.top < outer.top - tolerance))
+      )
+        problems.push(
+          `${name}: y ${round(box.top)}..${round(box.bottom)} outside ${round(outer.top)}..${round(bottom)}`,
+        )
+    }
+    if (box.right > window.innerWidth + tolerance || box.bottom > window.innerHeight + tolerance)
+      problems.push(
+        `window: ${round(box.right)}x${round(box.bottom)} beyond ${window.innerWidth}x${window.innerHeight}`,
+      )
+    return problems
+  })
+}
+
+/** The control is inside the grid's visible box and nothing else lies on top of it. */
+async function expectReachable(grid: Locator, control: Locator, what: string) {
+  await expect(control, what).toBeVisible()
+  const gridHandle = await grid.elementHandle()
+  const verdict = await control.evaluate((el, gridEl) => {
+    const box = el.getBoundingClientRect()
+    const outer = gridEl.getBoundingClientRect()
+    const right = outer.left + gridEl.clientWidth
+    const bottom = outer.top + gridEl.clientHeight
+    const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+    return {
+      inside:
+        box.left >= outer.left - 1 &&
+        box.right <= right + 1 &&
+        box.top >= outer.top - 1 &&
+        box.bottom <= bottom + 1,
+      onTop: Boolean(top && (el === top || el.contains(top))),
+      box: [box.left, box.right, right].map(Math.round),
+    }
+  }, gridHandle)
+  expect(verdict, `${what} is inside the grid box and not covered`).toMatchObject({
+    inside: true,
+    onTop: true,
+  })
+}
+
+const SIZES = [1440, 1024, 800, 640] as const
+const WIDTHS: readonly ContentWidth[] = ["normal", "full"]
+
+test.describe("Table: the last column and both header controls are reachable", () => {
+  for (const width of SIZES) {
+    for (const contentWidth of WIDTHS) {
+      test(`${width}px, ${contentWidth} width, sidebar open and closed`, async ({ page }) => {
+        await openWideDatabase(page, { width, contentWidth })
+        const grid = page.getByRole("grid")
+        await expect(grid).toBeVisible()
+        await expect(grid.locator("[data-reorder-id]").first()).toBeVisible()
+        for (const sidebarOpen of [true, false]) {
+          await setSidebar(page, sidebarOpen)
+          await grid.evaluate((el) => {
+            el.scrollLeft = el.scrollWidth
+          })
+          await expect
+            .poll(() => grid.evaluate((el) => el.scrollLeft + el.clientWidth >= el.scrollWidth - 1))
+            .toBe(true)
+          // Scrolled to the end: the last column, its first cell and both controls are in the box.
+          const add = grid.getByRole("button", { name: dbLabels.addProperty }).first()
+          await expectReachable(
+            grid,
+            grid.getByRole("columnheader", { name: "Tail column" }),
+            `last column header (sidebar ${sidebarOpen})`,
+          )
+          await expectReachable(grid, add, "add property")
+          await expectReachable(
+            grid,
+            grid.getByRole("button", { name: dbLabels.propertyVisibility }),
+            "property visibility",
+          )
+          await expectReachable(
+            grid,
+            grid.locator('[data-cell-key="row-001:tail_notes"]'),
+            "last cell",
+          )
+          expect(await clippedBy(add)).toEqual([])
+          await grid.evaluate((el) => {
+            el.scrollLeft = 0
+            el.scrollTop = 0
+          })
+          await expect(grid.getByRole("columnheader").first()).toBeVisible()
+        }
+        await expectNoUnmockedCommands(page)
+      })
+    }
+  }
+})
+
+const LAYOUT_MARK: Record<LayoutTitle, (page: Page) => Locator> = {
+  Board: (page) => page.locator("[data-board-lane-key]"),
+  Gallery: (page) => page.locator("[data-index]"),
+  "Gallery lanes": (page) => page.locator('section[aria-label="To do"]'),
+  Chart: (page) => page.locator("span.font-mono"),
+  List: (page) => page.locator('[role="list"] [data-reorder-id]'),
+}
+/** The last thing the layout draws: a lane, a card, a bar, a row. */
+const LAST_ITEM: Record<LayoutTitle, (page: Page) => Locator> = {
+  Board: (page) => page.locator("[data-board-lane-key]").last().locator(".."),
+  Gallery: (page) => page.locator("[data-index]").last(),
+  "Gallery lanes": (page) => page.locator('section[aria-label="Done"]'),
+  Chart: (page) => page.locator("span.font-mono").last().locator(".."),
+  List: (page) => page.locator('[role="list"] [data-reorder-id]').last(),
+}
+
+test.describe("Board, Gallery, Gallery lanes, Chart and List: nothing is cut off without a way to scroll to it", () => {
+  for (const width of [800, 640] as const) {
+    for (const contentWidth of WIDTHS) {
+      test(`${width}px, ${contentWidth} width, sidebar open and closed`, async ({ page }) => {
+        await openWideDatabase(page, { width, contentWidth })
+        await expect(page.getByRole("grid")).toBeVisible()
+        for (const title of ["Board", "Gallery", "Gallery lanes", "Chart", "List"] as const) {
+          await selectView(page, title)
+          await expect(LAYOUT_MARK[title](page).first()).toBeVisible()
+          if (title === "Board") {
+            const todo = page.locator('[data-board-lane-key="todo"]').locator("..")
+            const doing = page.locator('[data-board-lane-key="doing"]').locator("..")
+            await expect(todo).toContainText("Record 004")
+            await expect(todo).not.toContainText("Record 002")
+            await expect(doing).toContainText("Record 002")
+            await expect(doing).not.toContainText("Record 004")
+          }
+          if (title === "Gallery") {
+            await expect(
+              page.locator('[data-gallery-cover] img[src^="data:image/svg+xml"]').first(),
+            ).toBeVisible()
+          }
+          for (const sidebarOpen of [true, false]) {
+            await setSidebar(page, sidebarOpen)
+            await expect
+              .poll(() => clippedBy(LAST_ITEM[title](page)), {
+                message: `${title}, sidebar ${sidebarOpen ? "open" : "closed"}`,
+              })
+              .toEqual([])
+          }
+        }
+        await expectNoUnmockedCommands(page)
+      })
+    }
+  }
+
+  for (const width of [800, 640] as const) {
+    test(`List keeps truncating a long title and its rows span the scroll width at ${width}px`, async ({
+      page,
+    }) => {
+      await openWideDatabase(page, { width, contentWidth: "full" })
+      await expect(page.getByRole("grid")).toBeVisible()
+      await selectView(page, "List")
+      const list = page.locator('[role="list"]')
+      await expect(list.getByText(LONG_TITLE, { exact: true })).toBeVisible()
+      for (const sidebarOpen of [true, false]) {
+        await setSidebar(page, sidebarOpen)
+        const m = await list.evaluate((listEl, longTitle) => {
+          const scroller = listEl.parentElement as HTMLElement
+          const title = [...listEl.querySelectorAll("span.truncate")].find(
+            (s) => s.textContent === longTitle,
+          ) as HTMLElement
+          const rows = [...listEl.querySelectorAll<HTMLElement>("[data-reorder-id]")]
+          scroller.scrollLeft = scroller.scrollWidth
+          const padRight = parseFloat(getComputedStyle(scroller).paddingRight)
+          return {
+            scrollerClient: scroller.clientWidth,
+            scrollerScroll: scroller.scrollWidth,
+            titleWidth: title.getBoundingClientRect().width,
+            truncated: title.scrollWidth > title.clientWidth,
+            rowWidths: rows.map((r) => Math.round(r.getBoundingClientRect().width)),
+            lastRowRight: Math.max(...rows.map((r) => r.getBoundingClientRect().right)),
+            scrollEnd: scroller.getBoundingClientRect().left + scroller.clientWidth - padRight,
+            crushedCells: [
+              ...listEl.querySelectorAll<HTMLElement>('[data-reorder-id="row-001"] > span[title]'),
+            ]
+              .filter((cell) => {
+                // Cells wider than the 14rem (224px) cap are intentionally clamped.
+                const maxCap = 224
+                return cell.clientWidth < Math.min(cell.scrollWidth, maxCap) - 2
+              })
+              .map((cell) => ({
+                title: cell.getAttribute("title"),
+                client: Math.round(cell.clientWidth),
+                scroll: Math.round(cell.scrollWidth),
+              })),
+          }
+        }, LONG_TITLE)
+        // The long title is cut with an ellipsis; it never widens the list to its own length.
+        expect(m.truncated, `title truncated (sidebar ${sidebarOpen})`).toBe(true)
+        expect(m.titleWidth).toBeLessThan(m.scrollerClient)
+        expect(m.titleWidth).toBeGreaterThanOrEqual(100)
+        // Property cells keep their natural width instead of collapsing to single letters.
+        expect(m.crushedCells, `readable property cells (sidebar ${sidebarOpen})`).toEqual([])
+        // Rows (and so their hover background) cover the whole grid, also when columns overflow.
+        expect(new Set(m.rowWidths).size, "all rows are equally wide").toBe(1)
+        expect(Math.abs(m.lastRowRight - m.scrollEnd)).toBeLessThanOrEqual(2)
+      }
+      await expectNoUnmockedCommands(page)
+    })
+  }
+})
+
+test.describe("Hidden fields", () => {
+  test("a field hidden in the view is neither asked for nor drawn, and the peek shows its value", async ({
+    page,
+  }) => {
+    await openWideDatabase(page, { width: 1440, contentWidth: "full" })
+    const grid = page.getByRole("grid")
+    await expect(grid.locator("[data-reorder-id]").first()).toBeVisible()
+    await expect(grid.getByRole("columnheader", { name: "Hidden secret" })).toHaveCount(0)
+    await expect(grid.getByRole("columnheader", { name: "Tail column" })).toHaveCount(1)
+    await expect(grid.getByText("Secret value 1", { exact: true })).toHaveCount(0)
+    const first = await page.evaluate(() => window.__ambyQueryLog[0])
+    expect(first.propertyIds).not.toBeNull()
+    expect(first.propertyIds).not.toContain(HIDDEN_PROPERTY_ID)
+    expect(first.propertyIds).toContain(OTHER_PROPERTY_ID)
+
+    const row = grid.locator('[data-reorder-id="row-002"]')
+    await row.hover()
+    await row.getByRole("button", { name: t.databaseTable.openSidePeek, exact: true }).click()
+    // The side peek reads the whole record by its ID: the hidden value is there.
+    await expect(page.getByText("Secret value 2", { exact: true })).toBeVisible()
+    await expect(page.getByText("Tail cell 2", { exact: true }).first()).toBeVisible()
+    // On desktop workspace, onLoadRowDocument skips FullRowProperties and reads via
+    // get_database_note_context (see followup.md for the summary.rs inverse-links gap).
+    await expect
+      .poll(() => page.evaluate(() => window.__ambyNoteContextLog.includes("row-002")))
+      .toBe(true)
+    await expectNoUnmockedCommands(page)
+  })
+
+  test("page two has every row once, in order, after a field is hidden and another shown", async ({
+    page,
+  }) => {
+    await openWideDatabase(page, { width: 1024, contentWidth: "full" })
+    const grid = page.getByRole("grid")
+    await expect(grid.locator("[data-reorder-id]").first()).toBeVisible()
+    const before = await page.evaluate(() => window.__ambyQueryLog.length)
+
+    await grid.getByRole("button", { name: dbLabels.propertyVisibility }).click()
+    await page.getByRole("menuitem", { name: "Hidden secret" }).click()
+    await page.getByRole("menuitem", { name: "Tail column" }).click()
+    await page.keyboard.press("Escape")
+    await expect(grid.getByRole("columnheader", { name: "Hidden secret" })).toBeVisible()
+    await expect(grid.getByRole("columnheader", { name: "Tail column" })).toHaveCount(0)
+    // The query restarted from page one with the new set of fields.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (from) =>
+            window.__ambyQueryLog
+              .slice(from)
+              .some(
+                (q) =>
+                  q.cursor === null &&
+                  !q.path &&
+                  q.propertyIds?.includes("hidden_secret") &&
+                  !q.propertyIds.includes("tail_notes"),
+              ),
+          before,
+        ),
+      )
+      .toBe(true)
+
+    // Scroll through the whole table, noting every rendered row with its position.
+    const seen = new Map<number, string>()
+    await expect
+      .poll(
+        async () => {
+          const snapshot = await grid.evaluate((el) => {
+            const rows = [...el.querySelectorAll<HTMLElement>('[role="row"][data-reorder-id]')].map(
+              (r) => [Number(r.getAttribute("aria-rowindex")), r.dataset.reorderId ?? ""] as const,
+            )
+            el.scrollTop = Math.min(el.scrollTop + el.clientHeight * 0.7, el.scrollHeight)
+            return { rows, end: el.scrollTop + el.clientHeight >= el.scrollHeight - 2 }
+          })
+          for (const [index, id] of snapshot.rows) seen.set(index, id)
+          return snapshot.end && seen.size === ROW_COUNT
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(true)
+    // Row k (aria-rowindex k + 1; the header is row 1) must be record k: no gap, no repeat.
+    const wrong = [...seen].filter(
+      ([index, id]) => id !== `row-${String(index - 1).padStart(3, "0")}`,
+    )
+    expect(wrong).toEqual([])
+    expect([...seen.keys()].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: ROW_COUNT }, (_, i) => i + 2),
+    )
+    // A client that restarts on a changed field never sends the old cursor.
+    expect(await page.evaluate(() => window.__ambyStaleRefused)).toBe(0)
+    await expectNoUnmockedCommands(page)
+  })
+
+  test("table restarts from page one cleanly when page two returns staleCursor", async ({
+    page,
+  }) => {
+    await openWideDatabase(page, { width: 1024, contentWidth: "full" })
+    const grid = page.getByRole("grid")
+    await expect(grid.locator("[data-reorder-id]").first()).toBeVisible()
+    const before = await page.evaluate(() => window.__ambyQueryLog.length)
+    await page.evaluate(() => {
+      window.__ambyForceNextStaleCursor = 1
+    })
+
+    // Trigger page two by scrolling near the bottom; the mock rejects the first cursor once.
+    await expect
+      .poll(
+        async () => {
+          await grid.evaluate((el) => {
+            el.scrollTop = el.scrollHeight
+          })
+          return page.evaluate(() => window.__ambyStaleRefused)
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(1)
+
+    // After refusal, the query must restart from page one (cursor: null) and show no error.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (from) => window.__ambyQueryLog.slice(from).some((q) => q.cursor === null && !q.path),
+          before,
+        ),
+      )
+      .toBe(true)
+    await expect(grid.locator("[data-reorder-id]").first()).toBeVisible()
+    await expect(grid.getByRole("alert")).toHaveCount(0)
+    await expectNoUnmockedCommands(page)
+  })
+})
+
+test("table bottom row and floating toolbar remain reachable at 640px with sidebar open", async ({
+  page,
+}) => {
+  await openWideDatabase(page, { width: 640, height: 800, contentWidth: "full" })
+  const grid = page.getByRole("grid")
+  await expect(grid.locator("[data-reorder-id]").first()).toBeVisible()
+  await setSidebar(page, true)
+
+  // Floating toolbar Lock and Settings buttons stay visible and clickable at the narrowest pane.
+  const lockBtn = page.getByRole("button", { name: t.docEditor.viewMode }).first()
+  const settingsBtn = page.getByRole("button", { name: t.common.settings }).first()
+  await expect(lockBtn).toBeVisible()
+  await expect(settingsBtn).toBeVisible()
+  for (const [label, btn] of [
+    ["lock", lockBtn],
+    ["settings", settingsBtn],
+  ] as const) {
+    const onTop = await btn.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+      return (
+        box.right <= window.innerWidth + 1 &&
+        box.bottom <= window.innerHeight + 1 &&
+        Boolean(hit && (el === hit || el.contains(hit)))
+      )
+    })
+    expect(onTop, `${label} button reachable at 640px with sidebar open`).toBe(true)
+  }
+
+  // Scroll all the way down until row 120 loads, then confirm it clears the floating toolbar.
+  await expect
+    .poll(
+      async () => {
+        await grid.evaluate((el) => {
+          el.scrollTop = el.scrollHeight
+        })
+        return grid.locator('[data-reorder-id="row-120"]').count()
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(1)
+  // Scroll all the way down and confirm row 120 clears the floating toolbar wrapping Settings.
+  await grid.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  const toolbarBox = await settingsBtn.evaluate((el) => {
+    const bar = el.closest(".pointer-events-auto") ?? el
+    const r = bar.getBoundingClientRect()
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom) }
+  })
+  const rowBottom = await grid.locator('[data-reorder-id="row-120"]').evaluate((rowEl) => {
+    return Math.round(rowEl.getBoundingClientRect().bottom)
+  })
+  expect(
+    rowBottom,
+    `row 120 bottom (${rowBottom}) must clear floating toolbar top (${toolbarBox.top})`,
+  ).toBeLessThanOrEqual(toolbarBox.top + 1)
+  await expectNoUnmockedCommands(page)
+})
+
+test("screenshots of the narrow layouts for a human look", async ({ page }) => {
+  const shot = (name: string) => page.screenshot({ path: `target/agent/shots/${name}.png` })
+  await openWideDatabase(page, { width: 640, height: 800, contentWidth: "full" })
+  const grid = page.getByRole("grid")
+  await expect(grid.locator("[data-reorder-id]").first()).toBeVisible()
+  await setSidebar(page, true)
+  await shot("table-640-open")
+  await setSidebar(page, false)
+  await grid.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth
+  })
+  await expect.poll(() => grid.evaluate((el) => el.scrollLeft > 0)).toBe(true)
+  await shot("table-640-full-scrolled-right")
+  for (const [title, name] of [
+    ["Board", "board-640"],
+    ["Gallery", "gallery-640"],
+    ["Gallery lanes", "gallery-lanes-640"],
+    ["Chart", "chart-640"],
+    ["List", "list-640"],
+  ] as const) {
+    await selectView(page, title)
+    await expect(LAYOUT_MARK[title](page).first()).toBeVisible()
+    await shot(name)
+  }
+})

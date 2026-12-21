@@ -15,7 +15,10 @@ function messageOf(error: unknown): string {
 }
 
 function isStaleCursor(error: unknown): boolean {
-  return error instanceof storage.DatabaseOperationError && error.code === "staleCursor"
+  return (
+    error instanceof storage.DatabaseOperationError &&
+    (error.code === "staleCursor" || error.reason === "stale_cursor")
+  )
 }
 
 interface UseDatabaseQueryOptions {
@@ -166,7 +169,7 @@ export function useDatabaseQuery({
             status: "ready",
             loadedInvalidationSeq: currentInvalidationSeq,
             rows,
-            projectedQuery: propertyIds === undefined ? undefined : request,
+            projectedQuery: request,
             projection: result.projection,
             diagnostics: result.diagnostics,
             error: null,
@@ -180,6 +183,15 @@ export function useDatabaseQuery({
 
           if (cursor && isStaleCursor(error)) {
             shouldResetCursor = true
+            const latest = state.hosts[key] ?? current
+            setHost({
+              ...latest,
+              status: "loading",
+              rows: [],
+              nextCursor: null,
+              projectedQuery: undefined,
+              error: null,
+            })
           } else {
             const latest = state.hosts[key] ?? current
             setHost({
@@ -194,7 +206,7 @@ export function useDatabaseQuery({
         }
 
         if (shouldResetCursor) {
-          void loadPage(null, false)
+          await loadPage(null, false)
         }
       })()
 

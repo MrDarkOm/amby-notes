@@ -475,4 +475,242 @@ describe("useDatabaseQuery", () => {
     expect(querySpy).toHaveBeenCalledTimes(2)
     expect(querySpy).toHaveBeenLastCalledWith(expect.objectContaining({ manualOrder }))
   })
+
+  it("restarts from page one without mixing pages when loadNextPage hits a stale cursor", async () => {
+    const pageRow = (id: string, title: string, rev: string): storage.DatabaseRow => ({
+      noteId: id,
+      title,
+      relativePath: `${id}.md`,
+      parentNoteId: null,
+      depth: 0,
+      categoryPath: [],
+      valuesJson: "{}",
+      rowRevision: rev,
+    })
+    const queryResult = (rows: storage.DatabaseRow[], nextCursor: string | null) => ({
+      database: {
+        databaseId: "db-1",
+        title: "Test DB",
+        icon: null,
+        attachedNoteId: null,
+        manifestRevision: "rev-1",
+        locked: false,
+        properties: [],
+        views: [],
+        templates: [],
+        diagnostics: [],
+      },
+      projection: { epoch: "ep-1", seq: 1 },
+      rows,
+      nextCursor,
+      diagnostics: [],
+      totalCount: rows.length,
+    })
+
+    const querySpy = vi.spyOn(storage, "queryDatabase")
+    querySpy
+      .mockResolvedValueOnce(queryResult([pageRow("n-1", "Old Page 1", "r1")], "cursor-1"))
+      .mockRejectedValueOnce(
+        new storage.DatabaseOperationError(
+          "failed",
+          "cursor belongs to another projection or query",
+          "queryDatabase",
+          "stale_cursor",
+        ),
+      )
+      .mockResolvedValueOnce(queryResult([pageRow("n-2", "Fresh Page 1", "r2")], null))
+
+    const { result } = renderHook(() =>
+      useDatabaseQuery({
+        databaseId: "db-1",
+        vaultGeneration: 1,
+        enabled: true,
+        propertyIds: ["status"],
+      }),
+    )
+
+    await waitFor(() => expect(result.current.host?.status).toBe("ready"))
+    expect(result.current.host?.rows.map((row) => row.noteId)).toEqual(["n-1"])
+
+    await act(async () => {
+      await result.current.loadNextPage()
+    })
+
+    expect(result.current.host?.status).toBe("ready")
+    expect(result.current.host?.error).toBeNull()
+    expect(result.current.host?.rows.map((row) => row.noteId)).toEqual(["n-2"])
+    expect(querySpy.mock.calls[1]?.[0].page.cursor).toBe("cursor-1")
+    expect(querySpy.mock.calls[2]?.[0].page.cursor).toBeUndefined()
+  })
+
+  it("starts from page one without reusing a cursor after hidden fields change", async () => {
+    const querySpy = vi.spyOn(storage, "queryDatabase").mockImplementation(async (request) => ({
+      database: {
+        databaseId: "db-1",
+        title: "Test DB",
+        icon: null,
+        attachedNoteId: null,
+        manifestRevision: "rev-1",
+        locked: false,
+        properties: [],
+        views: [],
+        templates: [],
+        diagnostics: [],
+      },
+      projection: { epoch: "ep-1", seq: 1 },
+      rows: [
+        {
+          noteId: "n-1",
+          title: "Row 1",
+          relativePath: "n-1.md",
+          parentNoteId: null,
+          depth: 0,
+          categoryPath: [],
+          valuesJson: JSON.stringify(
+            request.propertyIds?.includes("hidden")
+              ? { status: { type: "text", value: "Open" }, hidden: { type: "text", value: "S" } }
+              : { status: { type: "text", value: "Open" } },
+          ),
+          rowRevision: "r1",
+        },
+      ],
+      nextCursor: request.page.cursor ? null : "cursor-for-old-shape",
+      diagnostics: [],
+      totalCount: 2,
+    }))
+
+    const { result, rerender } = renderHook(
+      (propertyIds: string[] | undefined) =>
+        useDatabaseQuery({
+          databaseId: "db-1",
+          vaultGeneration: 1,
+          enabled: true,
+          propertyIds,
+        }),
+      { initialProps: ["status"] as string[] | undefined },
+    )
+
+    await waitFor(() => expect(result.current.host?.status).toBe("ready"))
+    expect(result.current.host?.nextCursor).toBe("cursor-for-old-shape")
+
+    rerender(["status", "hidden"])
+
+    await waitFor(() => expect(querySpy).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.host?.status).toBe("ready"))
+    expect(querySpy.mock.calls[1]?.[0].propertyIds).toEqual(["hidden", "status"])
+    expect(querySpy.mock.calls[1]?.[0].page.cursor).toBeUndefined()
+    expect(result.current.host?.rows).toHaveLength(1)
+  })
+
+  it("clears stale rows and nextCursor when stale-cursor reset fails", async () => {
+    const pageRow = (id: string, title: string, rev: string): storage.DatabaseRow => ({
+      noteId: id,
+      title,
+      relativePath: `${id}.md`,
+      parentNoteId: null,
+      depth: 0,
+      categoryPath: [],
+      valuesJson: "{}",
+      rowRevision: rev,
+    })
+    const querySpy = vi.spyOn(storage, "queryDatabase")
+    querySpy
+      .mockResolvedValueOnce({
+        database: {
+          databaseId: "db-1",
+          title: "Test DB",
+          icon: null,
+          attachedNoteId: null,
+          manifestRevision: "rev-1",
+          locked: false,
+          properties: [],
+          views: [],
+          templates: [],
+          diagnostics: [],
+        },
+        projection: { epoch: "ep-1", seq: 1 },
+        rows: [pageRow("n-1", "Old Page 1", "r1")],
+        nextCursor: "cursor-1",
+        diagnostics: [],
+        totalCount: 2,
+      })
+      .mockRejectedValueOnce(
+        new storage.DatabaseOperationError(
+          "failed",
+          "cursor belongs to another projection or query",
+          "queryDatabase",
+          "stale_cursor",
+        ),
+      )
+      .mockRejectedValueOnce(
+        new storage.DatabaseOperationError("failed", "database unavailable", "io"),
+      )
+
+    const { result } = renderHook(() =>
+      useDatabaseQuery({
+        databaseId: "db-1",
+        vaultGeneration: 1,
+        enabled: true,
+        propertyIds: ["status"],
+      }),
+    )
+
+    await waitFor(() => expect(result.current.host?.status).toBe("ready"))
+    expect(result.current.host?.rows.map((row) => row.noteId)).toEqual(["n-1"])
+    expect(result.current.host?.nextCursor).toBe("cursor-1")
+
+    await act(async () => {
+      await result.current.loadNextPage()
+    })
+
+    expect(result.current.host?.status).toBe("error")
+    expect(result.current.host?.rows).toEqual([])
+    expect(result.current.host?.nextCursor).toBeNull()
+    expect(result.current.host?.projectedQuery).toBeUndefined()
+  })
+
+  it("stores projectedQuery for ordinary full queries so multi-page exports can replay", async () => {
+    vi.spyOn(storage, "queryDatabase").mockResolvedValueOnce({
+      database: {
+        databaseId: "db-1",
+        title: "Full DB",
+        icon: null,
+        attachedNoteId: null,
+        manifestRevision: "rev-1",
+        locked: false,
+        properties: [],
+        views: [],
+        templates: [],
+        diagnostics: [],
+      },
+      projection: { epoch: "ep-1", seq: 1 },
+      rows: [
+        {
+          noteId: "n-1",
+          title: "Row 1",
+          relativePath: "n-1.md",
+          parentNoteId: null,
+          depth: 0,
+          categoryPath: [],
+          valuesJson: "{}",
+          rowRevision: "r1",
+        },
+      ],
+      nextCursor: "page-2",
+      diagnostics: [],
+      totalCount: 2,
+    })
+
+    const { result } = renderHook(() =>
+      useDatabaseQuery({
+        databaseId: "db-1",
+        vaultGeneration: 1,
+        enabled: true,
+      }),
+    )
+
+    await waitFor(() => expect(result.current.host?.status).toBe("ready"))
+    expect(result.current.host?.projectedQuery?.propertyIds).toBeUndefined()
+    expect(result.current.host?.nextCursor).toBe("page-2")
+  })
 })

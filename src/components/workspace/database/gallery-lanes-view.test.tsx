@@ -182,4 +182,11 @@ describe("GalleryLanesView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Повторить" }))
     expect(lanesHook.value.reload).toHaveBeenCalled()
   })
+
+  it("clamps gallery lane card min-width to 100% so narrow windows never clip", () => {
+    mount({ cardSize: "large" })
+    const main = screen.getByRole("region", { name: "Главные" })
+    const grid = main.querySelector(".grid") as HTMLElement
+    expect(grid.style.gridTemplateColumns).toBe("repeat(auto-fill, minmax(min(320px, 100%), 1fr))")
+  })
 })

@@ -88,4 +88,14 @@ describe("TableView", () => {
     expect(parse.mock.calls.length).toBeLessThan(rows.length)
     parse.mockRestore()
   })
+
+  it("reserves right clearance and a 4rem action column so the last controls stay reachable", () => {
+    const { container } = render(<Host />)
+    const grid = container.querySelector('[role="grid"]') as HTMLElement
+    const insetWrapper = grid.firstElementChild as HTMLElement
+    expect(insetWrapper.style.paddingInlineStart).toBe("var(--amby-db-inset, 0px)")
+    expect(insetWrapper.style.paddingInlineEnd).toBe("max(var(--amby-db-inset, 0px), 1.25rem)")
+    const headerRow = grid.querySelector('[role="row"]') as HTMLElement
+    expect(headerRow.style.gridTemplateColumns.endsWith("4rem")).toBe(true)
+  })
 })

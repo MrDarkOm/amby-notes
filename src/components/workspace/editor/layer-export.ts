@@ -2,7 +2,12 @@ import { reportOperationError } from "@/lib/operation-errors"
 import { useAppNoticesStore } from "../notices/use-app-notices-store"
 import { exportTextFile, queryDatabase, type DatabaseRow } from "@/lib/storage"
 import { serializeCsv } from "../database/editing/csv"
-import { useDatabaseStore, type DatabaseHostSession } from "../database/database-store"
+import {
+  databaseHostKey,
+  useDatabaseStore,
+  type DatabaseHostKind,
+  type DatabaseHostSession,
+} from "../database/database-store"
 import { readDatabaseCellValue, databaseCellText } from "../database/database-cell-value"
 
 export function downloadBlob(blob: Blob, filename: string): void {
@@ -16,66 +21,200 @@ export function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+const HOST_KIND_RANK: Record<DatabaseHostSession["kind"], number> = {
+  tab: 0,
+  layer: 1,
+  block: 2,
+}
+
+export interface DatabaseExportTarget {
+  hostKind: DatabaseHostKind
+  hostId: string | null
+  viewId?: string | null
+  /** Exact currently mounted `host.key` for the pane. When provided (even `null`), never guess. */
+  hostKey?: string | null
+}
+
+/** Collision-free scope key combining pane identity and document ID. */
+export function activeDatabaseHostScopeKey(paneId: string | undefined, docId: string): string {
+  return JSON.stringify([paneId ?? null, docId])
+}
+
+/**
+ * Tracks the currently mounted database `host.key` per `(paneId, doc.id)` with per-mount
+ * ownership so two panes on the same document never overwrite each other and stale cleanups
+ * never clear a newer mount's key or retain callbacks after unmount.
+ */
+export class ActiveDatabaseHostRegistry {
+  private readonly entries = new Map<string, { owner: symbol; hostKey: string }>()
+
+  set(scopeKey: string, owner: symbol, hostKey: string | null): void {
+    if (hostKey) {
+      this.entries.set(scopeKey, { owner, hostKey })
+      return
+    }
+    if (this.entries.get(scopeKey)?.owner === owner) {
+      this.entries.delete(scopeKey)
+    }
+  }
+
+  get(scopeKey: string): string | null {
+    return this.entries.get(scopeKey)?.hostKey ?? null
+  }
+
+  get size(): number {
+    return this.entries.size
+  }
+}
+
+function targetKeyPrefix(databaseId: string, target: DatabaseExportTarget): string {
+  if (target.viewId !== undefined) {
+    return databaseHostKey(target.hostKind, databaseId, target.viewId, target.hostId)
+  }
+  return `${target.hostKind}:${target.hostId ?? "default"}:${databaseId}:`
+}
+
+function selectExportHost(
+  hosts: Record<string, DatabaseHostSession>,
+  databaseId?: string,
+  target?: DatabaseExportTarget,
+): DatabaseHostSession | undefined {
+  if (!databaseId) return undefined
+  if (target && target.hostKey !== undefined) {
+    if (target.hostKey === null) return undefined
+    const exact = hosts[target.hostKey]
+    if (!exact || exact.databaseId !== databaseId || exact.status !== "ready") return undefined
+    return exact
+  }
+  const prefix = target ? targetKeyPrefix(databaseId, target) : null
+  const ranked = Object.values(hosts)
+    .map((host, index) => ({ host, index }))
+    .filter(({ host }) => {
+      if (host.databaseId !== databaseId) return false
+      if (prefix !== null) return host.key.startsWith(prefix)
+      return host.status === "ready"
+    })
+  if (ranked.length === 0) return undefined
+  ranked.sort((a, b) => {
+    const rankDiff = HOST_KIND_RANK[a.host.kind] - HOST_KIND_RANK[b.host.kind]
+    if (rankDiff !== 0) return rankDiff
+    const seqDiff = b.host.loadedInvalidationSeq - a.host.loadedInvalidationSeq
+    if (seqDiff !== 0) return seqDiff
+    return b.index - a.index
+  })
+  const selected = ranked[0]?.host
+  return selected?.status === "ready" ? selected : undefined
+}
+
+function postExportError(noticeId: string, error: unknown): null {
+  reportOperationError(error)
+  useAppNoticesStore.getState().post({
+    id: noticeId,
+    level: "danger",
+    titleKey: "docEditor.export",
+    lineKey: "databaseErrors.general",
+    params: { code: "queryFailed" },
+  })
+  return null
+}
+
 // A linked table may be the only loaded host. Replay its filters and order with
-// full values, starting at page one because a projected cursor has a different shape.
-async function exportRows(host?: DatabaseHostSession): Promise<DatabaseRow[] | null> {
-  const request = host?.projectedQuery
-  if (!host || !request) return host?.rows ?? []
+// full values across every matching page, starting at page one because a projected
+// cursor has a different shape. Refuse to emit a partial or header-only file if
+// the host is unavailable or anything changes during replay.
+async function exportRows(
+  databaseId: string | undefined,
+  host?: DatabaseHostSession,
+): Promise<DatabaseRow[] | null> {
+  const noticeId = "database-export:" + (host?.databaseId ?? databaseId ?? "unknown")
+  if (!host) {
+    return postExportError(noticeId, new Error("Active database view is unavailable for export"))
+  }
+  const request = host.projectedQuery
+  if (!request) {
+    if (host.nextCursor) {
+      return postExportError(noticeId, new Error("Incomplete unprojected database export"))
+    }
+    return host.rows
+  }
   const rows: DatabaseRow[] = []
-  const noticeId = "database-export:" + host.databaseId
+  const seenCursors = new Set<string>()
+  const seenNoteIds = new Set<string>()
+  let expectedEpoch = host.projection?.epoch ?? null
+  let expectedSeq = host.projection?.seq ?? null
+  let expectedTotal = host.totalCount
   let cursor: string | undefined
   try {
-    while (rows.length < host.rows.length) {
+    for (;;) {
       const page = await queryDatabase({
         ...request,
         propertyIds: undefined,
         page: { limit: request.page.limit, cursor },
       })
+      if (expectedEpoch === null || expectedSeq === null) {
+        expectedEpoch = page.projection.epoch
+        expectedSeq = page.projection.seq
+      }
       if (
-        page.projection.epoch !== host.projection?.epoch ||
-        page.projection.seq !== host.projection.seq ||
+        page.projection.epoch !== expectedEpoch ||
+        page.projection.seq !== expectedSeq ||
         useDatabaseStore.getState().vaultGeneration !== request.expectedGeneration
       ) {
         throw new Error("Database changed during export")
       }
-      for (const row of page.rows) {
-        const expected = host.rows[rows.length]
-        if (row.noteId !== expected?.noteId || row.rowRevision !== expected.rowRevision) {
-          throw new Error("Database row changed during export")
+      if (page.totalCount !== null) {
+        if (expectedTotal !== null && page.totalCount !== expectedTotal) {
+          throw new Error("Database row count changed during export")
         }
+        expectedTotal = page.totalCount
+      }
+      if (page.rows.length === 0 && page.nextCursor) {
+        throw new Error("Database export received empty page with cursor")
+      }
+      for (const row of page.rows) {
+        if (seenNoteIds.has(row.noteId)) {
+          throw new Error("Database export received duplicate row")
+        }
+        if (rows.length < host.rows.length) {
+          const expected = host.rows[rows.length]
+          if (row.noteId !== expected?.noteId || row.rowRevision !== expected.rowRevision) {
+            throw new Error("Database row changed during export")
+          }
+        }
+        seenNoteIds.add(row.noteId)
         rows.push(row)
       }
-      if (!page.nextCursor || !page.rows.length) break
+      if (!page.nextCursor) break
+      if (seenCursors.has(page.nextCursor)) {
+        throw new Error("Database export received repeated cursor")
+      }
+      seenCursors.add(page.nextCursor)
       cursor = page.nextCursor
     }
-    if (rows.length !== host.rows.length) throw new Error("Incomplete database export")
+    if (rows.length < host.rows.length) {
+      throw new Error("Incomplete database export")
+    }
+    if (expectedTotal !== null && rows.length !== expectedTotal) {
+      throw new Error("Incomplete database export")
+    }
     useAppNoticesStore.getState().dismiss(noticeId)
     return rows
   } catch (error) {
-    reportOperationError(error)
-    useAppNoticesStore.getState().post({
-      id: noticeId,
-      level: "danger",
-      titleKey: "docEditor.export",
-      lineKey: "databaseErrors.general",
-      params: { code: "queryFailed" },
-    })
-    return null
+    return postExportError(noticeId, error)
   }
 }
 
 export async function exportDatabaseCsv(
   databaseId?: string | null,
   defaultTitle = "database",
+  target?: DatabaseExportTarget,
 ): Promise<void> {
   const store = useDatabaseStore.getState()
   const targetId = databaseId ?? store.databases[0]?.databaseId
   const db = store.databases.find((d) => d.databaseId === targetId)
-  const host = Object.values(store.hosts).find(
-    (h) => h.databaseId === targetId && h.rows.length > 0,
-  )
+  const host = selectExportHost(store.hosts, targetId, target)
   const properties = db?.properties ?? []
-  const rows = await exportRows(host)
+  const rows = await exportRows(targetId, host)
   if (!rows) return
 
   const headerRow = ["Title", ...properties.map((p) => p.name)]
@@ -95,15 +234,14 @@ export async function exportDatabaseCsv(
 export async function exportDatabaseSqlite(
   databaseId?: string | null,
   defaultTitle = "database",
+  target?: DatabaseExportTarget,
 ): Promise<void> {
   const store = useDatabaseStore.getState()
   const targetId = databaseId ?? store.databases[0]?.databaseId
   const db = store.databases.find((d) => d.databaseId === targetId)
-  const host = Object.values(store.hosts).find(
-    (h) => h.databaseId === targetId && h.rows.length > 0,
-  )
+  const host = selectExportHost(store.hosts, targetId, target)
   const properties = db?.properties ?? []
-  const rows = await exportRows(host)
+  const rows = await exportRows(targetId, host)
   if (!rows) return
 
   const tableName =

@@ -72,10 +72,10 @@ export function ChartView({
 
   return (
     <div
-      className="min-h-0 min-w-0 flex-1 overflow-auto p-6"
+      className="min-h-0 min-w-0 flex-1 overflow-auto p-3 sm:p-6"
       style={{ paddingBottom: "calc(var(--amby-db-bottom, 0px) + 1.25rem)" }}
     >
-      <div className="mx-auto max-w-4xl rounded-xl border border-line/70 bg-surface-raised/40 p-5">
+      <div className="mx-auto max-w-4xl rounded-xl border border-line/70 bg-surface-raised/40 p-3 sm:p-5">
         <div className="mb-5 flex items-center gap-2">
           <BarChart3 className="size-5 text-accent" />
           <div>
@@ -105,7 +105,7 @@ export function ChartView({
             {result.groups.map((group) => (
               <div
                 key={group.key}
-                className="grid grid-cols-[minmax(7rem,12rem)_1fr_auto] items-center gap-3 text-xs"
+                className="grid grid-cols-[minmax(4.5rem,10rem)_minmax(3rem,1fr)_auto] items-center gap-3 text-xs"
               >
                 <span className="truncate" title={group.label}>
                   {group.label}

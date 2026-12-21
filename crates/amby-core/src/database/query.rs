@@ -356,10 +356,14 @@ pub fn query_database(
     }
     let has_next = raw_rows.len() > request.page.limit as usize;
     raw_rows.truncate(request.page.limit as usize);
+    let note_ids = raw_rows
+        .iter()
+        .map(|row| row.note_id.as_str())
+        .collect::<Vec<_>>();
     let values = load_values(
         conn,
         &request.database_id,
-        &raw_rows,
+        &note_ids,
         request.property_ids.as_deref(),
     )?;
     let rows = raw_rows
@@ -1427,13 +1431,23 @@ fn filter_from_durable(filter: DurableFilterNode) -> DatabaseFilterNode {
     }
 }
 
+/// Loads canonical values (including dynamically resolved reciprocal relation edges) for exact
+/// note IDs already resolved within `database_id`.
+pub(super) fn load_row_values(
+    conn: &Connection,
+    database_id: &str,
+    note_ids: &[&str],
+) -> Result<HashMap<String, String>, QueryFailure> {
+    load_values(conn, database_id, note_ids, None)
+}
+
 fn load_values(
     conn: &Connection,
     database_id: &str,
-    rows: &[RawRow],
+    note_ids: &[&str],
     property_ids: Option<&[String]>,
 ) -> Result<HashMap<String, String>, QueryFailure> {
-    if rows.is_empty() {
+    if note_ids.is_empty() {
         return Ok(HashMap::new());
     }
     if property_ids == Some(&[]) {
@@ -1449,12 +1463,15 @@ fn load_values(
     } else {
         ""
     };
-    let placeholders = (0..rows.len()).map(|_| "?").collect::<Vec<_>>().join(",");
+    let placeholders = (0..note_ids.len())
+        .map(|_| "?")
+        .collect::<Vec<_>>()
+        .join(",");
     let sql = format!(
         "SELECT note_id, property_id, canonical_json FROM db_values WHERE database_id = ? AND note_id IN ({placeholders}){projection}"
     );
     let bindings = std::iter::once(database_id)
-        .chain(rows.iter().map(|row| row.note_id.as_str()))
+        .chain(note_ids.iter().copied())
         .chain(selection.as_deref());
     let mut statement = conn.prepare(&sql).map_err(sql_failure)?;
     let mut query = statement
@@ -1518,7 +1535,11 @@ fn load_values(
             .iter()
             .map(|inverse_id| Value::Text((*inverse_id).to_owned()))
             .collect::<Vec<_>>();
-        edge_bindings.extend(rows.iter().map(|row| Value::Text(row.note_id.clone())));
+        edge_bindings.extend(
+            note_ids
+                .iter()
+                .map(|note_id| Value::Text((*note_id).to_owned())),
+        );
         #[cfg(test)]
         RECIPROCAL_STATEMENTS.with(|count| count.set(count.get() + 1));
         let mut edge_stmt = conn.prepare(&edge_sql).map_err(sql_failure)?;

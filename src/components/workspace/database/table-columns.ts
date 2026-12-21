@@ -10,7 +10,8 @@ export const WRAPPED_ROW_HEIGHT = 76
 export const OVERSCAN = 8
 export const MIN_PROPERTY_WIDTH = 56
 export const MIN_TITLE_WIDTH = 80
-export const ACTION_COLUMN_WIDTH = "3.5rem"
+export const ACTION_COLUMN_WIDTH_PX = 64
+export const ACTION_COLUMN_WIDTH = "4rem"
 /** Left of the first column: the grip and the checkbox, outside the table's own borders. */
 export const GUTTER_WIDTH = 48
 /**

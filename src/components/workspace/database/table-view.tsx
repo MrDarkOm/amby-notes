@@ -35,6 +35,7 @@ import { PropertyHeaderMenu } from "./property-header-menu"
 import { useTableVirtualRange } from "./use-table-virtual-range"
 import {
   ACTION_COLUMN_WIDTH,
+  ACTION_COLUMN_WIDTH_PX,
   canFilterType,
   DEFAULT_ROW_HEIGHT,
   defaultPropertyWidths,
@@ -404,7 +405,7 @@ export function TableView({
     for (const property of visibleProperties) {
       total += columnWidths[property.propertyId] ?? defaultWidths.get(property.propertyId) ?? 160
     }
-    total += 56
+    total += ACTION_COLUMN_WIDTH_PX
     return total
   }, [titleColumnWidth, visibleProperties, columnWidths, defaultWidths])
   const tableWidthStyle = React.useMemo<React.CSSProperties>(
@@ -643,11 +644,13 @@ export function TableView({
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
       >
-        {/* The inset scrolls with the table (Notion-like full width; 0 elsewhere). */}
+        {/* The inset scrolls with the table (Notion-like full width; right clearance keeps the
+            last column and its add control clear of the vertical scrollbar in normal width too). */}
         <div
           className="w-max min-w-full"
           style={{
-            paddingInline: "var(--amby-db-inset, 0px)",
+            paddingInlineStart: "var(--amby-db-inset, 0px)",
+            paddingInlineEnd: "max(var(--amby-db-inset, 0px), 1.25rem)",
             paddingBottom: "var(--amby-db-bottom, 0px)",
           }}
         >
@@ -1142,22 +1145,24 @@ export function TableView({
               </div>
             )}
             {loading && (
-              <div className="sticky left-0 flex items-center justify-center gap-2 py-3 text-xs text-fg-muted">
+              <div className="sticky left-2 inline-flex items-center gap-2 px-2 py-3 text-xs text-fg-muted">
                 <Spinner />
                 {t("databaseTable.loading")}
               </div>
             )}
             {error && (
-              <div
-                role="alert"
-                className="sticky left-0 flex items-center justify-center gap-2 border-t border-line px-4 py-3 text-xs text-danger"
-              >
-                <AlertTriangle className="size-4" />
-                <span>{error}</span>
-                <Button variant="ghost" size="sm" onClick={onRetry}>
-                  <RotateCcw className="size-3.5" />
-                  {t("databaseTable.retry")}
-                </Button>
+              <div className="border-t border-line">
+                <div
+                  role="alert"
+                  className="sticky left-2 inline-flex items-center gap-2 px-4 py-3 text-xs text-danger"
+                >
+                  <AlertTriangle className="size-4" />
+                  <span>{error}</span>
+                  <Button variant="ghost" size="sm" onClick={onRetry}>
+                    <RotateCcw className="size-3.5" />
+                    {t("databaseTable.retry")}
+                  </Button>
+                </div>
               </div>
             )}
           </div>

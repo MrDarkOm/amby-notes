@@ -52,7 +52,8 @@ of a click from a later `selectionchange`), so a case never needs a pause after 
 machine; run it with `--repeat-each` before trusting a new case that types. The suite is not part of `npm run verify` (it needs the browser binary); CI runs it on
 macOS as the "Editor in WebKit" job of [verify.yml](../.github/workflows/verify.yml), with
 one retry and the traces of failed cases kept as an artifact. `asset-csp.spec.ts` separately applies the production CSP to Windows-style
-asset URLs and checks that unrelated image hosts remain blocked. The browser
+asset URLs and checks that unrelated image hosts remain blocked. [e2e/database-desktop-mock.ts](e2e/database-desktop-mock.ts)
+stubs Tauri IPC for [e2e/database-full-width.spec.ts](e2e/database-full-width.spec.ts) (wide table, narrow layouts, hidden fields, and paging). The browser
 suite does not cover the native window, the Rust side or the system webview's own painting.
 
 Visual regression suite: `npm run test:visual` runs [screens.spec.ts](visual/screens.spec.ts)

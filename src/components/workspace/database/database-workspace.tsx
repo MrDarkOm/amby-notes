@@ -77,6 +77,10 @@ interface DatabaseWorkspaceProps {
   onOpenInNewTab: () => void
   hostKind?: DatabaseHostKind
   hostId?: string | null
+  /** Scope key identifying this mounted layer (e.g. paneId + doc.id). */
+  hostScopeKey?: string
+  /** Reports the exact currently mounted `host.key` with a per-mount owner token. */
+  onActiveHostKeyChange?: (scopeKey: string, owner: symbol, hostKey: string | null) => void
   /** Only the active workspace tab consumes navigation from the database panel. */
   isNavigationTarget?: boolean
   vault?: string
@@ -124,6 +128,8 @@ export function DatabaseWorkspace({
   title,
   hostKind = "tab",
   hostId = null,
+  hostScopeKey,
+  onActiveHostKeyChange,
   isNavigationTarget = false,
   vault,
   isLocked: propIsLocked,
@@ -314,6 +320,16 @@ export function DatabaseWorkspace({
     propertyIds,
   })
   const activeHost = queriedHost
+  const activeHostKey = activeHost?.key ?? null
+  React.useEffect(() => {
+    if (!onActiveHostKeyChange) return
+    const scopeKey = hostScopeKey ?? `${hostKind}:${hostId}`
+    const owner = Symbol("database-host")
+    onActiveHostKeyChange(scopeKey, owner, activeHostKey)
+    return () => {
+      onActiveHostKeyChange(scopeKey, owner, null)
+    }
+  }, [onActiveHostKeyChange, hostScopeKey, hostKind, hostId, activeHostKey])
   const computedErrors = React.useMemo(() => {
     const errors: { formula?: string; rollup?: string } = {}
     for (const diagnostic of activeHost?.diagnostics ?? []) {
@@ -744,7 +760,7 @@ export function DatabaseWorkspace({
           className={cn(
             "mx-auto flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden",
             !fullWidth && "pl-13 pr-3 sm:pr-4 lg:pr-6",
-            fullWidth && !edgeToEdge && "px-13",
+            fullWidth && !edgeToEdge && "pl-13 pr-4 md:pr-8 lg:pr-13",
           )}
           style={
             {
@@ -756,7 +772,12 @@ export function DatabaseWorkspace({
             } as React.CSSProperties
           }
         >
-          <div className={cn("flex shrink-0 min-w-0 flex-col", edgeToEdge && "px-13")}>
+          <div
+            className={cn(
+              "flex shrink-0 min-w-0 flex-col",
+              edgeToEdge && "pl-13 pr-4 md:pr-8 lg:pr-13",
+            )}
+          >
             {!hideHeader && (
               <DatabaseTitleHeader
                 iconTriggerRef={iconTriggerRef}

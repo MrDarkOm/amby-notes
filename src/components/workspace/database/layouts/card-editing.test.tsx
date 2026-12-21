@@ -117,7 +117,7 @@ describe("editable cards", () => {
     render(<ListView rows={[row]} properties={properties} cardFields={["s", "h"]} />)
     const list = screen.getByRole("list")
     expect(list.className).not.toMatch(/max-w/)
-    expect(list.style.gridTemplateColumns).toBe("minmax(0, 1fr) repeat(2, fit-content(14rem))")
+    expect(list.style.gridTemplateColumns).toBe("minmax(10rem, 1fr) repeat(2, max-content)")
     // Every row takes the list's columns as its own, so values line up between rows.
     expect(screen.getByRole("button", { name: /Write docs/ }).className).toMatch(
       /grid-cols-subgrid/,
@@ -134,5 +134,17 @@ describe("editable cards", () => {
         ?.style.getPropertyValue("--amby-density-padding-left")
     expect(indent("Write docs")).toBe("0px")
     expect(indent("Child")).toBe("16px")
+  })
+
+  it("keeps loading, error and new-page controls sticky at the left edge when rows overflow", () => {
+    const { rerender } = render(
+      <ListView rows={[row]} properties={properties} loading onCreateCard={() => undefined} />,
+    )
+    expect(screen.getByText("Загрузка строк…").className).toMatch(/sticky/)
+    rerender(
+      <ListView rows={[row]} properties={properties} error="Boom" onCreateCard={() => undefined} />,
+    )
+    expect(screen.getByRole("alert").className).toMatch(/sticky/)
+    expect(screen.getByRole("button", { name: /Новая страница/ }).className).toMatch(/sticky/)
   })
 })

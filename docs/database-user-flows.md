@@ -373,6 +373,21 @@ creates new rows and never updates an existing one just on a
 Title match. CSV export dumps the current view or the whole database; Relation and Media
 are represented by portable links.
 
+**Current export behavior (CSV and SQLite):**
+
+- Exports from a database layer target that pane's own active query (`hostKind: "layer"`,
+  `hostId: doc.id`). If the active view is missing, loading, or in error, the export refuses
+  with a notice instead of falling back to another pane or writing a header-only file.
+- A projected view (with hidden properties) replays its filters and sorts across every matching
+  page with full property values before writing. If the projection, vault generation, row
+  revisions, or total count change during replay (or a cursor repeats / data is incomplete),
+  no file is written.
+- Both CSV and SQLite currently include all schema properties (including properties hidden in
+  the view). Whether hidden properties should remain included is a separate owner decision.
+- An empty view that has finished loading (`ready`, 0 rows) exports its headers / table schema.
+- Callers without an explicit pane target keep the existing fallback order (`tab` → `layer` →
+  `block`).
+
 In the first version, CSV does not update existing rows. A future update mode requires
 an explicit `amby-id` column and a revisions preview.
 

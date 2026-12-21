@@ -183,4 +183,54 @@ describe("useBoardLanes", () => {
     const idle = render({ enabled: false })
     expect(idle.result.current.status).toBe("idle")
   })
+
+  it("restarts lanes from page one when loadMore hits a staleCursor", async () => {
+    const query = mockBackend([{ key: "todo", count: 3 }])
+    const { result } = render()
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+    expect(result.current.lanes[0].rows).toHaveLength(2)
+
+    query.mockRejectedValueOnce(
+      new storage.DatabaseOperationError(
+        "failed",
+        "cursor belongs to another projection or query",
+        "staleCursor",
+        "stale_cursor",
+      ),
+    )
+
+    act(() => result.current.loadMore("todo"))
+
+    await waitFor(() => expect(query.mock.calls.length).toBeGreaterThanOrEqual(3))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+    expect(result.current.lanes[0].status).toBe("ready")
+    expect(result.current.lanes[0].error).toBeNull()
+    expect(query.mock.calls[query.mock.calls.length - 1]?.[0].page.cursor).toBeUndefined()
+  })
+
+  it("clears stale lane state instead of leaving loadingMore when stale-cursor reload fails", async () => {
+    const query = mockBackend([{ key: "todo", count: 3 }])
+    const { result } = render()
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+    expect(result.current.lanes[0].rows).toHaveLength(2)
+
+    query.mockRejectedValueOnce(
+      new storage.DatabaseOperationError(
+        "failed",
+        "cursor belongs to another projection or query",
+        "staleCursor",
+        "stale_cursor",
+      ),
+    )
+    vi.spyOn(storage, "aggregateDatabase").mockRejectedValueOnce(
+      databaseFailure("failed", "projection unavailable", "projectionReadFailed"),
+    )
+
+    act(() => result.current.loadMore("todo"))
+
+    await waitFor(() => expect(result.current.status).toBe("error"))
+    expect(result.current.lanes[0].status).not.toBe("loadingMore")
+    expect(result.current.lanes[0].rows).toEqual([])
+    expect(result.current.lanes[0].hasMore).toBe(false)
+  })
 })
