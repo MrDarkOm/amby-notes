@@ -441,3 +441,116 @@ fn k4_the_three_values_of_the_setting_and_the_old_one() {
     );
     assert!(serde_json::from_str::<DeleteMode>("\"wipe\"").is_err());
 }
+
+// ----- Empty folders of an archived folder -----
+
+fn archived_folder_with_empty_subfolders() -> Vault {
+    let vault = Vault::new();
+    vault.put("Project/a.md", b"a");
+    vault.put("Project/Deep/b.md", b"b");
+    fs::create_dir_all(vault.path("Project/Empty/Inner")).unwrap();
+    move_to_archive(&vault.root, &vault.path("Project")).unwrap();
+    vault
+}
+
+#[test]
+fn restoring_the_last_file_brings_the_empty_folders_back_and_leaves_nothing_behind() {
+    let vault = archived_folder_with_empty_subfolders();
+    restore(&vault.root, "Project/a.md").unwrap();
+    assert!(
+        vault.exists(".amby/archive/Project/Empty/Inner"),
+        "the folder is not restored whole yet"
+    );
+    let result = restore(&vault.root, "Project/Deep/b.md").unwrap();
+    assert!(vault.path("Project/Empty/Inner").is_dir());
+    assert!(!vault.exists(".amby/archive/Project"));
+    assert!(
+        result.also_touched.contains(&vault.path("Project/Empty")),
+        "the file tree learns about the folder"
+    );
+}
+
+#[test]
+fn deleting_the_last_file_from_the_archive_leaves_no_empty_folders() {
+    let vault = archived_folder_with_empty_subfolders();
+    for id in ["Project/a.md", "Project/Deep/b.md"] {
+        purge(
+            &vault.root,
+            id,
+            DeleteMode::Permanent,
+            &FakeTrash::refusing(),
+        )
+        .unwrap();
+    }
+    assert!(!vault.exists(".amby/archive/Project"));
+    assert!(!vault.exists("Project"), "a deletion restores nothing");
+}
+
+#[test]
+fn an_empty_folder_never_replaces_a_file_and_an_unlisted_file_stays() {
+    let vault = archived_folder_with_empty_subfolders();
+    vault.put(
+        ".amby/archive/Project/Kept/.a.md.amby-tmp-1-2",
+        b"unfinished",
+    );
+    vault.put("Project/Empty", b"a file of the person");
+    restore(&vault.root, "Project/a.md").unwrap();
+    restore(&vault.root, "Project/Deep/b.md").unwrap();
+    assert_eq!(
+        vault.read("Project/Empty").as_deref(),
+        Some(&b"a file of the person"[..])
+    );
+    assert!(vault.exists(".amby/archive/Project/Empty/Inner"));
+    assert_eq!(
+        vault
+            .read(".amby/archive/Project/Kept/.a.md.amby-tmp-1-2")
+            .as_deref(),
+        Some(&b"unfinished"[..])
+    );
+}
+
+#[test]
+fn other_archived_items_of_the_same_parent_are_left_alone() {
+    let vault = archived_folder_with_empty_subfolders();
+    vault.put("Other/c.md", b"c");
+    fs::create_dir_all(vault.path("Other/Empty")).unwrap();
+    move_to_archive(&vault.root, &vault.path("Other")).unwrap();
+    restore(&vault.root, "Project/a.md").unwrap();
+    restore(&vault.root, "Project/Deep/b.md").unwrap();
+    assert!(vault.exists(".amby/archive/Other/Empty"));
+    assert!(vault.exists(".amby/archive/Other/c.md"));
+}
+
+// ----- Repeats, names and an interrupted restore -----
+
+#[test]
+fn a_second_restore_is_refused_and_a_taken_name_in_another_letter_case_is_not_replaced() {
+    let vault = Vault::new();
+    let path = vault.put("Notes/Plan.md", b"archived");
+    move_to_archive(&vault.root, &path).unwrap();
+    vault.put("Notes/plan.md", b"written since");
+    restore(&vault.root, "Notes/Plan.md").unwrap();
+    assert_eq!(
+        vault.read("Notes/plan.md").as_deref(),
+        Some(&b"written since"[..])
+    );
+    let before = vault.files();
+    assert!(before.values().any(|bytes| bytes == b"archived"));
+    assert!(restore(&vault.root, "Notes/Plan.md").is_err());
+    assert_eq!(vault.files(), before);
+}
+
+#[test]
+fn a_restore_stopped_before_its_record_is_removed_does_not_disturb_the_next_archive() {
+    let vault = Vault::new();
+    let path = vault.put("Notes/a.md", b"first");
+    move_to_archive(&vault.root, &path).unwrap();
+    // The move happened, the record is still there.
+    fs::rename(vault.path(".amby/archive/Notes/a.md"), &path).unwrap();
+    assert!(list(&vault.root).is_empty());
+    move_to_archive(&vault.root, &path).unwrap();
+    assert_eq!(originals(&vault), ["Notes/a.md"]);
+    restore(&vault.root, "Notes/a.md").unwrap();
+    assert_eq!(vault.read("Notes/a.md").as_deref(), Some(&b"first"[..]));
+    assert!(vault.metas().is_empty());
+}

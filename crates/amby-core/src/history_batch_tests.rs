@@ -484,3 +484,37 @@ fn failed_identity_snapshot_publication_leaves_the_batch_untouched() {
         3
     );
 }
+
+#[test]
+fn a_long_history_lists_newest_first_and_a_missing_version_does_not_touch_the_note() {
+    let vault = Vault::new();
+    let note = vault.note(0);
+    let ids = (0..120)
+        .map(|index| {
+            let text = format!("version {index}");
+            fs::write(&note, &text).unwrap();
+            snapshot_before_write(&vault.0, &note, b"next", &format!("manual-{index}"))
+                .unwrap()
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+    let listed = list_snapshots(&vault.0, &note).unwrap();
+    assert!(!listed.is_empty());
+    assert!(listed
+        .windows(2)
+        .all(|pair| pair[0].created_at_ms >= pair[1].created_at_ms));
+
+    let current = read(&note);
+    let last = ids.last().unwrap();
+    fs::remove_file(snapshot_data_path(&history_root(&vault.0), last)).unwrap();
+    assert!(restore_snapshot(&vault.0, last).is_err());
+    assert_eq!(read(&note), current);
+    assert_eq!(
+        list_snapshots(&vault.0, &note).unwrap().len(),
+        listed.len(),
+        "the record of the missing version stays"
+    );
+    let older = listed.iter().find(|entry| &entry.id != last).unwrap();
+    restore_snapshot(&vault.0, &older.id).unwrap();
+    assert_ne!(read(&note), current);
+}

@@ -627,7 +627,9 @@ the path inside repeats the path of the vault, so "Restore" puts the file back, 
 (`Name 2.md`) when its place is taken. Restore requires the workspace shown when the archive
 entry was selected to still be active. The archive is synchronised like ordinary files. Each file
 has a record `.amby/archive/.meta/<id>.json` `{path, archivedAtMs}` (unknown fields are kept; no
-record means the time of the file). After a successful delete/archive, queued saves for affected
+record means the time of the file). The list shows files only: restoring the last listed file of
+an archived folder also puts its empty subfolders back, and deleting it removes them. A folder
+with a file the list does not show stays. After a successful delete/archive, queued saves for affected
 open documents are discarded so they cannot recreate the removed files. Unsaved editor text is
 retained in recovery drafts when the chosen resolution requires it.
 

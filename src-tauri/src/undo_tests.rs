@@ -588,6 +588,34 @@ fn undo_restores_the_original_spelling_after_a_case_only_rename() {
 }
 
 #[test]
+fn a_case_only_rename_keeps_the_versions_and_the_search_result() {
+    let vault = Vault::new("rename-case-history");
+    vault.write("Plan.md", &note(&id(), "casewordprobe\n"));
+    vault.write(
+        ".amby/workspace.json",
+        br#"{"enabledModules":["supernotes","history"]}"#,
+    );
+    let context = activate(&vault);
+    crate::history::snapshot_before_write(&vault.0, &vault.path("Plan.md"), b"next", "manual")
+        .unwrap()
+        .unwrap();
+    let versions = || {
+        crate::history::list_snapshots(&vault.0, &vault.path("plan.md"))
+            .unwrap()
+            .iter()
+            .any(|entry| entry.reason == "manual")
+    };
+
+    rename(&context, &vault, "Plan.md", "plan");
+
+    assert!(versions());
+    let conn = context.conn.lock().unwrap();
+    let hits = crate::vault_index::search_notes(conn.as_ref().unwrap(), &vault.0, "casewordprobe")
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+}
+
+#[test]
 fn undo_refuses_a_distinct_entry_at_the_old_spelling() {
     let vault = Vault::new("rename-case-collision");
     vault.write("Plan.md", &note(&id(), "original\n"));

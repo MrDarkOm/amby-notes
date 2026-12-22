@@ -134,7 +134,9 @@ fn execute_with_scope(
     if !dry_run && matches!(operation, Operation::Rename { .. } | Operation::Move { .. }) {
         crate::icons_favorites::migrate_under_lock(root).map_err(|_| "unavailable")?;
     }
+    let restored = matches!(operation, Operation::Restore { .. });
     let (mut outcome, steps) = plan::prepare(root, operation)?;
+    let restored = restored.then(|| outcome.source.clone());
     if let Some(guard) = StructuralGuard::load(root) {
         if guard.blocks(&outcome.source)
             || guard.blocks(&outcome.destination)
@@ -189,6 +191,9 @@ fn execute_with_scope(
         });
         before_publish(moves.as_deref().unwrap_or_default());
         journal::start(root, steps)?;
+        if let Some(id) = restored {
+            crate::archive::release_empty_dirs(root, &id, true);
+        }
     }
     Ok(outcome)
 }
@@ -335,5 +340,20 @@ mod tests {
             true
         )
         .is_ok());
+    }
+
+    #[test]
+    fn restoring_the_last_file_brings_the_empty_folders_back() {
+        let vault = TestVault::new(false);
+        let root = vault.0.canonicalize().unwrap();
+        fs::create_dir_all(root.join("Folder/Empty")).unwrap();
+        fs::write(root.join("Folder/Only.md"), "# Only\n").unwrap();
+        execute(&root, Operation::Archive { path: "Folder" }, false).unwrap();
+        assert!(!root.join("Folder").exists());
+        let path = "Folder/Only.md";
+        execute(&root, Operation::Restore { path }, false).unwrap();
+        assert!(root.join(path).is_file());
+        assert!(root.join("Folder/Empty").is_dir());
+        assert!(!root.join(".amby/archive/Folder").exists());
     }
 }

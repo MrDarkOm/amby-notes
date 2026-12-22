@@ -106,3 +106,42 @@ fn restore_refuses_a_stale_workspace_even_if_the_archive_paths_match() {
     assert_eq!(original.read(relative).as_deref(), Some(NOTE_ARCHIVED));
     assert!(!other.exists(relative));
 }
+
+#[test]
+fn a_restored_folder_is_searchable_and_keeps_its_versions_without_reopening() {
+    let vault = Vault::new();
+    vault.put("Project/a.md", NOTE_ARCHIVED);
+    let empty = vault.path("Project/Empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let context = active(&vault);
+    let watcher = WatcherState::new();
+    let hits = |query: &str| {
+        let conn = context.conn.lock().unwrap();
+        crate::vault_index::search_notes(conn.as_ref().unwrap(), &vault.root, query)
+            .unwrap()
+            .len()
+    };
+    let note = vault.path("Project/a.md");
+    crate::history::snapshot_before_write(&vault.root, &note, b"next", "manual").unwrap();
+    assert_eq!(hits("archived by the command"), 1);
+    crate::commands::mutations::archive_item_inner(
+        &context,
+        &watcher,
+        None,
+        vault.path("Project").to_string_lossy().to_string(),
+    )
+    .unwrap();
+    assert_eq!(hits("archived by the command"), 0);
+    crate::commands::history::restore_archive_inner(
+        &context,
+        &watcher,
+        "Project/a.md",
+        vault.root.to_str().unwrap(),
+    )
+    .unwrap();
+    assert_eq!(hits("archived by the command"), 1);
+    assert!(empty.is_dir());
+    assert!(!crate::history::list_snapshots(&vault.root, &note)
+        .unwrap()
+        .is_empty());
+}

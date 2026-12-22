@@ -268,16 +268,19 @@ pub fn move_to_archive_scoped(
     })
 }
 
+/// Whether the list shows the archived file at `path`: not a record, and not the litter the
+/// synchronisation never carries (Р4).
+fn is_listed(path: &str) -> bool {
+    !path.starts_with(".meta/")
+        && !amby_sync_core::engine::rules::is_excluded_path(&format!(".amby/archive/{path}"))
+}
+
 /// The files of the archive (К6): everything under `.amby/archive/` except `.meta/`, newest first.
 pub fn list(vault: &Path) -> Vec<ArchiveEntry> {
     let root = archive_root(vault);
     let mut paths = Vec::new();
     files_below(&root, &root, &mut paths);
-    paths.retain(|path| !path.starts_with(".meta/"));
-    paths.retain(|path| {
-        // The litter the synchronisation never carries is not shown either (Р4).
-        !amby_sync_core::engine::rules::is_excluded_path(&format!(".amby/archive/{path}"))
-    });
+    paths.retain(|path| is_listed(path));
     paths.truncate(MAX_LISTED_FILES);
     let mut times = std::collections::HashMap::<String, u64>::new();
     for record in meta_files(vault) {
@@ -313,16 +316,63 @@ pub fn list(vault: &Path) -> Vec<ArchiveEntry> {
     entries
 }
 
-fn prune_empty_archive_dirs(vault: &Path, mut dir: PathBuf) {
+/// Cleans up after the file or folder `id` left the archive: the folders above it that hold no
+/// listed file any more are removed. The list shows only files, so empty folders of an archived
+/// folder would otherwise stay there unseen. With `restore` they first get their place in the vault
+/// back; the made folders are returned. A folder that holds anything (a file the list does not
+/// show, a link) stays, and so does one whose place in the vault is taken by a file.
+pub(crate) fn release_empty_dirs(vault: &Path, id: &str, restore: bool) -> Vec<PathBuf> {
     let root = archive_root(vault);
-    while dir != root && dir.starts_with(&root) {
-        // `remove_dir` refuses a folder that holds anything.
-        if fs::remove_dir(&dir).is_err() {
-            break;
-        }
-        let Some(parent) = dir.parent() else { break };
-        dir = parent.to_path_buf();
+    let gone = root.join(id);
+    // The highest folder above the item without a listed file.
+    let top = gone
+        .ancestors()
+        .skip(1)
+        .take_while(|dir| *dir != root && dir.starts_with(&root))
+        .take_while(|dir| {
+            let mut files = Vec::new();
+            files_below(&root, dir, &mut files);
+            !files.iter().any(|file| is_listed(file))
+        })
+        .last();
+    let mut made = Vec::new();
+    if let Some(top) = top {
+        release_dir(vault, &root, top, restore, &mut made);
     }
+    made
+}
+
+fn release_dir(vault: &Path, root: &Path, dir: &Path, restore: bool, made: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut empty = true;
+    for entry in entries.flatten() {
+        empty = false;
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            release_dir(vault, root, &entry.path(), restore, made);
+        }
+    }
+    if empty && restore {
+        let Ok(relative) = dir.strip_prefix(root) else {
+            return;
+        };
+        let relative = relative.to_string_lossy().replace('\\', "/");
+        let Ok(place) = crate::paths::confine_rel_no_symlinks(vault, &relative) else {
+            return;
+        };
+        let missing: Vec<PathBuf> = place
+            .ancestors()
+            .take_while(|path| *path != vault && !path.exists())
+            .map(Path::to_path_buf)
+            .collect();
+        if fs::create_dir_all(&place).is_err() {
+            return;
+        }
+        made.extend(missing.into_iter().rev());
+    }
+    // `remove_dir` refuses a folder that holds anything.
+    let _ = fs::remove_dir(dir);
 }
 
 /// The archive identifier `move_to_archive_scoped` would give `original` now (its path in the
@@ -371,9 +421,7 @@ pub fn restore_exact(vault: &Path, id: &str, destination: &Path) -> Result<(), S
             let _ = fs::remove_file(record);
         }
     }
-    if let Some(dir) = source.parent() {
-        prune_empty_archive_dirs(&vault_path, dir.to_path_buf());
-    }
+    release_empty_dirs(&vault_path, id, true);
     Ok(())
 }
 
@@ -403,7 +451,8 @@ pub fn restore_places(vault: &Path, id: &str) -> Result<(PathBuf, PathBuf), Stri
 
 /// «Вернуть» (К6): renames the file to its path in the vault **without replacing** anything; a
 /// taken path gives a free name next to it (`Name 2.md`, the rule of `free_path`); missing folders
-/// are created. `primary_path` of the result is the final absolute path.
+/// are created. With the last file of an archived folder its empty folders come back too.
+/// `primary_path` of the result is the final absolute path.
 pub fn restore(vault: &Path, id: &str) -> Result<FsMutationResult, String> {
     let (source, target) = restore_places(vault, id)?;
     let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
@@ -411,9 +460,7 @@ pub fn restore(vault: &Path, id: &str) -> Result<FsMutationResult, String> {
         .map_err(|error| error.to_string())?;
     crate::atomic_fs::rename_no_replace(&source, &target).map_err(|error| error.to_string())?;
     remove_metas_for(&vault_path, id);
-    if let Some(dir) = source.parent() {
-        prune_empty_archive_dirs(&vault_path, dir.to_path_buf());
-    }
+    let also_touched = release_empty_dirs(&vault_path, id, true);
     let path_changes = crate::recycle_bin::markdown_like(&target)
         .then(|| crate::model::PathChange {
             old_path: String::new(),
@@ -423,7 +470,7 @@ pub fn restore(vault: &Path, id: &str) -> Result<FsMutationResult, String> {
         .collect();
     Ok(FsMutationResult {
         tree_patch: None,
-        also_touched: Vec::new(),
+        also_touched,
         undo: None,
         primary_id: None,
         primary_path: Some(crate::bundle::path_string(&target)),
@@ -450,9 +497,7 @@ pub fn purge(
     }
     let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
     remove_metas_for(&vault_path, id);
-    if let Some(dir) = path.parent() {
-        prune_empty_archive_dirs(&vault_path, dir.to_path_buf());
-    }
+    release_empty_dirs(&vault_path, id, false);
     Ok(())
 }
 
