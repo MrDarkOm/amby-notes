@@ -1117,7 +1117,7 @@ export function HeaderTabs({
           <IconButton
             variant={null}
             size="icon-lg"
-            label={t("settings.window.close")}
+            label={t("common.close")}
             onClick={() => isTauri() && getCurrentWindow().close()}
             className="amby-window-control amby-window-control--close rounded-none"
           >

@@ -1,4 +1,5 @@
 import { blockContentRect, blockSideAtPoint, blockInsertionLineTop } from "./block-drop-geometry"
+import { isContextMenuPress } from "@/lib/platform"
 import { imageDragFeedback, imageDragScrollContainer } from "./image-drag-feedback"
 import { Extension } from "@tiptap/core"
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model"
@@ -217,7 +218,7 @@ export const ImagePlacement = Extension.create({
       return true
     }
     const beginPointer = (view: EditorView, event: PointerEvent, wrapper: HTMLElement) => {
-      if (!view.editable || event.button !== 0 || event.ctrlKey) return
+      if (!view.editable || event.button !== 0 || isContextMenuPress(event)) return
       stopPointer()
       clear()
       const pos = view.posAtDOM(wrapper, 0)

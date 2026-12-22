@@ -10,6 +10,7 @@ import {
   findDraggableAncestor,
   findDraggableAtCoords,
 } from "./block-handles-geometry"
+import { isContextMenuPress } from "@/lib/platform"
 import * as React from "react"
 import type { Editor } from "@tiptap/react"
 import { CLOSE_BLOCK_MENUS_EVENT, CLOSE_EDITOR_MENUS_EVENT } from "./floating-menu-events"
@@ -482,7 +483,7 @@ export function useBlockHandleTracking({
     // later contextmenu event. Prevent that first event from moving the
     // ProseMirror selection and opening the text bubble toolbar.
     const onEditorMouseDownCapture = (e: MouseEvent) => {
-      if (e.button === 2 || (e.button === 0 && e.ctrlKey)) e.preventDefault()
+      if (isContextMenuPress(e)) e.preventDefault()
     }
 
     const onEditorKeyDown = (e: KeyboardEvent) => {

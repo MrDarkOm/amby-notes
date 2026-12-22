@@ -6,6 +6,7 @@ import {
   findDraggableAncestor,
   findScrollAncestor,
 } from "./block-handles-geometry"
+import { isContextMenuPress } from "@/lib/platform"
 import * as React from "react"
 import type { Editor } from "@tiptap/react"
 import type { ResolvedPos } from "@tiptap/pm/model"
@@ -44,7 +45,7 @@ export function useBlockDrag({
   const startDrag = React.useCallback(
     (e: React.PointerEvent) => {
       // macOS Ctrl+click is a context-menu gesture, not the start of a drag.
-      if (e.button !== 0 || e.ctrlKey) return
+      if (e.button !== 0 || isContextMenuPress(e)) return
       e.preventDefault()
       ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
       dragRef.current = {

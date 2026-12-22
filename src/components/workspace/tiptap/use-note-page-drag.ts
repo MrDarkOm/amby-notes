@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent } from "react"
+import { isContextMenuPress } from "@/lib/platform"
 import { useMotionValue } from "motion/react"
 
 type Axis = "x" | "y"
@@ -22,7 +23,7 @@ export function useNotePageDrag(onMove: (from: number, to: number) => void) {
     setPreview(null)
   }
   const begin = (event: PointerEvent<HTMLElement>, from: number, axis: Axis) => {
-    if (event.button !== 0 || event.ctrlKey || event.pointerType === "touch") return
+    if (event.button !== 0 || isContextMenuPress(event) || event.pointerType === "touch") return
     const group = event.currentTarget.closest("[data-note-page-reorder]")
     const targets = Array.from(
       group?.querySelectorAll<HTMLElement>("[data-note-page-drag-item]") ?? [],

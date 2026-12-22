@@ -80,6 +80,10 @@
 - **Code blocks:** stopped running full-grammar auto-detection on unknown or unspecified languages (such as Obsidian Excalidraw's `compressed-json` blocks) and skipped syntax highlighting for oversized blocks (>64 KB) to eliminate multi-second freezes when opening or editing them.
 - **Properties:** the "old version of Amby" card in a note's notices goes away by itself after the automatic check and can be dismissed with "Got it"; notes that need a choice stay visible. Failed checks are now logged.
 - **Block menu:** only one submenu is open at a time; opening "Turn into", "Align", "Caption and alt text" or the callout emoji closes the one that was open.
+- **Ctrl and a click on Windows and Linux:** opens links, bookmark cards and footnotes in a note again. The editor took it for a right click, which is true only on macOS.
+
+- **Window buttons:** on Windows and Linux the button that closes the app is now labelled “Close” instead of “Close settings”.
+
 - **Block menu:** submenus now get the same blurred glass as the menu itself instead of plain transparency (most visible on Windows).
 - **Tabs:** an open folder tab follows its folder when the folder is renamed, and a tab whose folder is gone says so instead of showing an empty page.
 - **Large vaults:** opening a vault with more than 32,766 notes no longer fails while Amby refreshes its search index.

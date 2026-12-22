@@ -1,6 +1,7 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { isContextMenuPress } from "@/lib/platform"
 import { NodeSelection, type Selection, TextSelection } from "@tiptap/pm/state"
 import * as React from "react"
 import { createPortal } from "react-dom"
@@ -1258,7 +1259,7 @@ export function TiptapEditor({
     const resetSelectionMenuSuppression = (event: MouseEvent) => {
       // A normal primary click begins a new text interaction. Ctrl+click on
       // macOS is reserved for the block context menu and must stay suppressed.
-      if (event.button === 0 && !event.ctrlKey) suppressSelectionMenuRef.current = false
+      if (event.button === 0 && !isContextMenuPress(event)) suppressSelectionMenuRef.current = false
     }
     editorDom.addEventListener("mousedown", resetSelectionMenuSuppression, true)
     return () => editorDom.removeEventListener("mousedown", resetSelectionMenuSuppression, true)

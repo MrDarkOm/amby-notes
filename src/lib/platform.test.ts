@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { isMobileShell } from "./platform"
+import { isContextMenuPress, isMobileShell } from "./platform"
 
 const ANDROID_WEBVIEW =
   "Mozilla/5.0 (Linux; Android 14; sdk_gphone64_arm64 Build/UE1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/133.0.0.0 Mobile Safari/537.36"
@@ -57,5 +57,23 @@ describe("isMobileShell", () => {
   it("is false where there is no navigator", () => {
     withUserAgent(undefined)
     expect(isMobileShell()).toBe(false)
+  })
+})
+
+describe("isContextMenuPress", () => {
+  const press = (platform: string, button: number, ctrlKey: boolean) => {
+    vi.stubGlobal("navigator", { platform })
+    return isContextMenuPress({ button, ctrlKey })
+  }
+
+  it.each(["MacIntel", "Win32", "Linux x86_64"])("is the right button on %s", (platform) => {
+    expect(press(platform, 2, false)).toBe(true)
+    expect(press(platform, 0, false)).toBe(false)
+  })
+
+  it("is Ctrl and a click on macOS only", () => {
+    expect(press("MacIntel", 0, true)).toBe(true)
+    expect(press("Win32", 0, true)).toBe(false)
+    expect(press("Linux x86_64", 0, true)).toBe(false)
   })
 })

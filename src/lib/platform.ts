@@ -15,3 +15,16 @@ export function isAndroidShell(): boolean {
   const userAgent = typeof navigator === "undefined" ? "" : (navigator.userAgent ?? "")
   return /Android/u.test(userAgent)
 }
+
+/** macOS, by the same sign the editor library uses for Cmd or Ctrl. */
+export function isMacHost(): boolean {
+  return typeof navigator !== "undefined" && /Mac/i.test(navigator.platform ?? "")
+}
+
+/**
+ * A press that opens the context menu: the right button, or Ctrl and a click on macOS only.
+ * Elsewhere Ctrl and a click is what Cmd and a click is on macOS (open a link).
+ */
+export function isContextMenuPress(event: Pick<MouseEvent, "button" | "ctrlKey">): boolean {
+  return event.button === 2 || (event.button === 0 && event.ctrlKey && isMacHost())
+}
