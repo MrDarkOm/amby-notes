@@ -207,7 +207,7 @@ _Formerly the file `ai-provider-connections-plan.md`, merged 2026-11-03._
 Status as of 2026-11-03: stages 1–5 implemented (connection model, migration with a backup,
 API catalogs, Codex and Claude Code CLI, the providers screen; connections live in a separate
 `ai-connections.json`). Not verified: Claude Code sign-in (OAuth) and a real account — verification is up to the
-owner; stage 6 (chat and release) to be confirmed against the log below.
+owner; stage 6 (chat and release) was confirmed by tests on 2026-12-22, see the end of the log below.
 
 ### Result for the user
 
@@ -512,6 +512,13 @@ diff, preserve other people's working changes, and mark completion only based on
     catalog); `consent` — separate consent; vitest — `connections-claude.test.ts`,
     `connections-manager-claude.test.tsx`, `ai-panel-claude.test.tsx`; native IPC —
     `tests/native/ai-contract.ts` (status, refusal without consent, turn and catalog with sign-in completed).
+
+- 2026-12-22, stage 6 reviewed for board card 51. Every "done when" case has a passing test: an old
+  conversation whose model is gone, a model disabled before sending, another model chosen during a
+  reply, and stopping a reply (`ai-panel.test.tsx`); a vault change (`use-ai-chat-store.test.ts`,
+  `context.test.ts`); API and CLI connections (`connections.test.ts`, `ai-panel-codex.test.tsx`,
+  `ai-panel-claude.test.tsx`). The native contract covers the IPC part with a fake provider.
+  Still not verified: a real Claude Code sign-in and a turn on a real account (owner, card M11).
 
 ---
 

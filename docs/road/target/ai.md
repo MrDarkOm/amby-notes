@@ -9,7 +9,7 @@ provider connections (API, Codex, Claude Code CLI), settings migration with a ba
 ## Checks for the owner
 
 - Claude Code sign-in (OAuth) and a turn on a real account; robustness of the note access boundary against a trap note.
-- Stage 6 of the connections plan ("Chat and release"): confirm from the plan's log that it is closed.
+- Stage 6 of the connections plan ("Chat and release") was confirmed by tests on 2026-12-22; only the real account above is left.
 
 ## Next stages
 

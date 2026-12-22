@@ -187,3 +187,4 @@
 - **Browser development build** — it now refuses what the desktop refuses: moving a folder into itself (the folder used to disappear), items in a missing folder, and metadata files Rust does not know. Both adapters run the same four new contract scenarios.
 - **Bulk edits from the terminal and AI clients** — a note that cannot be read (locked or damaged) is now listed as failed instead of being skipped in silence, and a filter that finds more than 200 notes says so instead of "unavailable".
 - **Test tooling** — the bundled CLI check knows the current help header, and the large-vault test closes the vault before it opens it again.
+- **Test tooling** — the native UI harness can run plugins from a development folder.

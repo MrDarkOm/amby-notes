@@ -54,6 +54,7 @@ fn run_native_ui(root: std::path::PathBuf) {
         .manage(crate::vault_context::VaultContext::new())
         .manage(crate::cli_open::PendingCliOpens::default())
         .manage(crate::watcher::WatcherState::new())
+        .manage(crate::plugin_development::DevelopmentPluginState::default())
         .manage(crate::path_grants::PathGrants::trust_everything())
         .manage(crate::database::runtime_state::DatabaseRuntimeState::default())
         .manage(crate::database::mutation_state::DatabaseMutationState::default())
@@ -76,6 +77,7 @@ fn run_native_ui(root: std::path::PathBuf) {
             crate::state::install_settings_requests(app.handle());
             crate::manage_profile_services(app)?;
             crate::cli_structural::start(app.handle());
+            crate::plugin_development::refresh_watchers(app.handle());
             #[cfg(target_os = "macos")]
             app.set_menu(crate::state::app_menu(app.handle())?)?;
             let debug = crate::logging::global_runtime();
