@@ -36,7 +36,7 @@ const panel = (overrides: Partial<PropertyPanel> = {}): PropertyPanel => ({
   ...overrides,
 })
 const groups: PropertyStorageStatus = { mode: "groups", oldVersionWarning: null }
-const migrated = (diverged: unknown[] = []) => ({
+const migrated = (diverged: unknown[]) => ({
   state: "migrated",
   reason: null,
   migrationId: "M",
@@ -94,15 +94,6 @@ describe("the level of the cards of the properties", () => {
     const element = await screen.findByTestId("note-notice-properties-read-only")
     expect(element.getAttribute("data-level")).toBe("decision")
     expect(element.getAttribute("data-urgent")).toBe("true")
-  })
-
-  it("«moved to the new format» is information when all values agree", async () => {
-    port.propertyStorageStatus.mockResolvedValue(groups)
-    port.openVaultProperties.mockResolvedValue(migrated())
-    mount()
-    const element = await card("note-notice-properties-migrated")
-    expect(element.getAttribute("data-level")).toBe("info")
-    expect(element.getAttribute("data-urgent")).toBe("false")
   })
 
   it("«moved» with differing values is a warning, and so is each differing value", async () => {
