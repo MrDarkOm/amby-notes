@@ -2558,7 +2558,7 @@ export const ko = {
     mergedLine: "이전 버전은 기록에 있습니다",
     draftTitle: "저장되지 않은 버전을 발견했습니다",
     draftDescription:
-      "비정상 종료 후 남은 버전입니다. 선택하기 전까지 노트는 읽기 전용으로 열립니다.",
+      "비정상 종료 후 또는 닫힌 창에 남은 버전입니다. 선택하기 전까지 노트는 읽기 전용으로 열립니다.",
     draftRestore: "복원",
     draftDiscard: "버리기",
   },

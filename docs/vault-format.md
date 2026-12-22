@@ -656,6 +656,13 @@ persisted in `.amby/recovery/`. Each recovery entry is a versioned JSON document
 storing the vault generation, document kind, stable note ID or canvas path,
 current path hint, timestamp, content text, and a non-cryptographic content hash.
 
+A document can have several drafts, one from each window that left text. The current one is
+`<id>.json`. A window replaces and removes only the draft it wrote itself or that the person restored
+in it, named by its content hash; a draft of another window found in the way is first renamed to
+`<id>~<content hash>.json`. Such a draft is removed only by the person's decision, or by the limits
+below. A note that is already open offers the draft of a window that has just closed, after its own
+text is saved; a draft nobody was told about is offered when the note is opened next.
+
 Writes use atomic no-truncate publication. Draft entries are subject to per-entry
 size limits (5 MB), vault-wide storage caps (50 MB), entry count limits (100
 entries), and a 14-day TTL. On startup and vault activation, expired or corrupted

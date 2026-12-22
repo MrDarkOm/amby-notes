@@ -23,6 +23,8 @@ export interface RecoveryDraft {
   id?: string
   documentKind?: string
   pathHint?: string
+  /** Names this very draft in the journal: a document can have one from each window. */
+  contentHash?: string
 }
 
 export interface RecoveryScope {
@@ -71,6 +73,7 @@ async function persistRecoveryDraft(
   documentKind?: string,
   pathHint?: string,
   scope?: RecoveryScope,
+  replaces?: string,
 ): Promise<string | undefined> {
   if (!id) return
   const kind =
@@ -85,6 +88,7 @@ async function persistRecoveryDraft(
         kind,
         hint,
         content,
+        replaces ?? null,
         scope?.generation ?? null,
         scope?.vault ?? null,
       ),
@@ -122,6 +126,10 @@ interface RecoveryQueueState {
   inFlight: Promise<{ ok: boolean; contentHash?: string }> | null
   ready: boolean
   scope?: RecoveryScope
+  /**
+   * The draft of this window in the journal. A write replaces and a discard removes only this one; a
+   * draft that another window left stays until the person decides about it.
+   */
   persistedContentHash?: string
   lastError?: unknown
 }
@@ -202,6 +210,7 @@ function startRecoverySave(state: RecoveryQueueState) {
     snapshot.documentKind,
     snapshot.pathHint,
     state.scope,
+    state.persistedContentHash,
   ).then(
     (contentHash) => ({ ok: true, contentHash }),
     (error) => {
@@ -363,14 +372,71 @@ export async function readRecoveryDraft(
   scope?: RecoveryScope,
 ): Promise<RecoveryDraft | null> {
   if (!id) return null
+  return latestQueuedDraft(id, scope) ?? (await readStoredDraft(id, scope))
+}
 
-  const queued = latestQueuedDraft(id, scope)
-  if (queued) return queued
+/** The draft of an open document that this window did not write: another window left it. */
+export async function readLeftRecoveryDraft(
+  id: string,
+  scope?: RecoveryScope,
+): Promise<RecoveryDraft | null> {
+  if (!id || !isDesktop()) return null
+  return readStoredDraft(id, scope, ownContentHash(id, scope))
+}
 
+function ownContentHash(id: string, scope?: RecoveryScope): string | undefined {
+  return recoveryVersions(id, scope).find(([state]) => state.persistedContentHash)?.[0]
+    .persistedContentHash
+}
+
+/** The notes whose draft this window wrote and did not save or drop: what it leaves when it closes. */
+export function draftsLeftByThisWindow(): { vault: string | null; ids: string[] }[] {
+  const left = new Map<string | null, string[]>()
+  for (const state of recoveryQueue.values()) {
+    if (state.documentKind !== "markdown" || !state.persistedContentHash) continue
+    const vault = state.scope?.vault ?? null
+    left.set(vault, [...(left.get(vault) ?? []), state.id])
+  }
+  return [...left].map(([vault, ids]) => ({ vault, ids }))
+}
+
+/**
+ * The person took a found draft as the text of the document: from now on it is this window's draft, so
+ * the next one replaces it and a successful save removes it.
+ */
+export function adoptRecoveryDraft(id: string, found: RecoveryDraft, scope?: RecoveryScope): void {
+  if (!found.contentHash) return
+  const ownerId = found.id ?? id
+  const documentKind = found.documentKind ?? "markdown"
+  const idKey = queueKey(ownerId, documentKind, scope)
+  // A draft of this window is already there: the found one stays in the journal and is offered again.
+  if (recoveryQueue.has(idKey)) return
+  recoveryQueue.set(idKey, {
+    id: ownerId,
+    documentKind,
+    pathHint: found.pathHint ?? id,
+    content: found.content,
+    version: 1,
+    savedVersion: 1,
+    pendingSince: null,
+    timer: null,
+    maxTimer: null,
+    inFlight: null,
+    ready: true,
+    scope,
+    persistedContentHash: found.contentHash,
+  })
+}
+
+async function readStoredDraft(
+  id: string,
+  scope?: RecoveryScope,
+  except?: string,
+): Promise<RecoveryDraft | null> {
   if (isDesktop()) {
     try {
       const entry = await unwrapCommand<RecoveryEntry | null>(
-        commands.readRecovery(id, scope?.generation ?? null, scope?.vault ?? null),
+        commands.readRecovery(id, except ?? null, scope?.generation ?? null, scope?.vault ?? null),
       )
       settleReadProblem(id)
       if (!entry) return null
@@ -380,6 +446,7 @@ export async function readRecoveryDraft(
         id: entry.id,
         documentKind: entry.documentKind,
         pathHint: entry.pathHint,
+        contentHash: entry.contentHash,
       }
     } catch (error) {
       reportReadProblem(id, error)
@@ -429,7 +496,25 @@ function settleReadProblem(id: string) {
   announceRecoveryProblem({ id, kind: "read", failed: false })
 }
 
-export async function discardRecoveryDraft(id: string, scope?: RecoveryScope): Promise<void> {
+async function deleteStoredDraft(id: string, contentHash: string, scope?: RecoveryScope) {
+  try {
+    await unwrapCommand(
+      commands.deleteRecovery(id, contentHash, scope?.generation ?? null, scope?.vault ?? null),
+    )
+  } catch {
+    // Best-effort cleanup: a draft that stays is only offered again.
+  }
+}
+
+/**
+ * Drop the draft of this window, and `found` when the person decided about a draft that was read from
+ * the journal. A draft of another window that nobody decided about is never removed here.
+ */
+export async function discardRecoveryDraft(
+  id: string,
+  scope?: RecoveryScope,
+  found?: RecoveryDraft | null,
+): Promise<void> {
   if (!id) return
 
   const states = [...recoveryQueue.values()].filter(
@@ -444,22 +529,8 @@ export async function discardRecoveryDraft(id: string, scope?: RecoveryScope): P
       canRemoveLocalStorage = false
       continue
     }
-    const expectedContentHash = state.persistedContentHash
-
-    if (isDesktop()) {
-      try {
-        await unwrapCommand(
-          commands.deleteRecovery(
-            id,
-            expectedContentHash ?? null,
-            scope?.generation ?? null,
-            scope?.vault ?? null,
-          ),
-        )
-      } catch {
-        // Best-effort cleanup.
-      }
-    }
+    if (isDesktop() && state.persistedContentHash)
+      await deleteStoredDraft(id, state.persistedContentHash, scope)
     if (
       state.version === version &&
       recoveryQueue.get(queueKey(state.id, state.documentKind, scope)) === state
@@ -468,15 +539,8 @@ export async function discardRecoveryDraft(id: string, scope?: RecoveryScope): P
     }
   }
 
-  if (isDesktop() && states.length === 0) {
-    try {
-      await unwrapCommand(
-        commands.deleteRecovery(id, null, scope?.generation ?? null, scope?.vault ?? null),
-      )
-    } catch {
-      // Best-effort cleanup.
-    }
-  }
+  if (isDesktop() && found?.contentHash)
+    await deleteStoredDraft(found.id ?? id, found.contentHash, scope)
 
   try {
     if (canRemoveLocalStorage) localStorage.removeItem(key(id, scope))
@@ -506,6 +570,49 @@ function recoveryVersionsMatch(
   )
 }
 
+/** On the desktop the queue knows the draft of this window; the journal can hold others too. */
+async function readOwnDraft(id: string, scope?: RecoveryScope): Promise<RecoveryDraft | null> {
+  if (!isDesktop()) return readRecoveryDraft(id, scope)
+  const state = recoveryVersions(id, scope)[0]?.[0]
+  return state
+    ? {
+        id,
+        content: state.content,
+        savedAt: Date.now(),
+        documentKind: state.documentKind,
+        pathHint: state.pathHint,
+      }
+    : null
+}
+
+async function moveLeftDrafts(
+  fromId: string,
+  toId: string,
+  documentKind?: string,
+  newPathHint?: string,
+  scope?: RecoveryScope,
+) {
+  // Each pass moves one draft; the bound only guards against a journal that refuses the removal.
+  for (let pass = 0; pass < 10; pass++) {
+    const left = await readLeftRecoveryDraft(fromId, scope)
+    // Found through its path hint: it is filed under the ID of its note, which does not change.
+    if (!left?.contentHash || left.id !== fromId) return
+    try {
+      await persistRecoveryDraft(
+        toId,
+        left.content,
+        documentKind ?? left.documentKind,
+        newPathHint ?? toId,
+        scope,
+      )
+    } catch (error) {
+      logger.warn("recovery.move_failed", { errorType: errorType(error) })
+      return
+    }
+    await deleteStoredDraft(fromId, left.contentHash, scope)
+  }
+}
+
 /** Move a draft alongside a renamed or moved document without losing recovery. */
 export async function remapRecoveryDraft(
   fromId: string,
@@ -514,10 +621,14 @@ export async function remapRecoveryDraft(
   newPathHint?: string,
   scope?: RecoveryScope,
 ): Promise<void> {
+  // The drafts other windows left keep their owner: they move with the document as they are.
+  if (fromId !== toId && isDesktop())
+    await moveLeftDrafts(fromId, toId, documentKind, newPathHint, scope)
+  if (isDesktop() && recoveryVersions(fromId, scope).length === 0) return
   if (fromId === toId) {
     if (newPathHint) {
       const versions = recoveryVersions(fromId, scope)
-      const draft = await readRecoveryDraft(fromId, scope)
+      const draft = await readOwnDraft(fromId, scope)
       if (!recoveryVersionsMatch(fromId, scope, versions)) return
       if (draft && draft.pathHint !== newPathHint) {
         await saveRecoveryDraft(
@@ -532,12 +643,12 @@ export async function remapRecoveryDraft(
     return
   }
   const versions = recoveryVersions(fromId, scope)
-  const draft = await readRecoveryDraft(fromId, scope)
+  const draft = await readOwnDraft(fromId, scope)
   if (!draft) return
   // A destination draft may belong to a newer edit (or another recovered
   // document). Never replace it with a snapshot captured before this await.
   // Keep the source too: its contents may be independently recoverable.
-  const destination = await readRecoveryDraft(toId, scope)
+  const destination = isDesktop() ? null : await readRecoveryDraft(toId, scope)
   const destinationQueued = [...recoveryQueue.values()].some(
     (state) => state.id === toId && sameScope(state.scope, scope),
   )

@@ -214,6 +214,7 @@ describe("recovery drafts", () => {
         "desktop draft content",
         null,
         null,
+        null,
       )
 
       const read = await readRecoveryDraft("note-123")
@@ -223,10 +224,11 @@ describe("recovery drafts", () => {
         id: "note-123",
         documentKind: "markdown",
         pathHint: "/vault/Note.md",
+        contentHash: "hash123",
       })
 
       await discardRecoveryDraft("note-123")
-      expect(commands.readRecovery).toHaveBeenCalledWith("note-123", null, null)
+      expect(commands.readRecovery).toHaveBeenCalledWith("note-123", null, null, null)
       expect(commands.deleteRecovery).toHaveBeenCalledWith("note-123", "hash123", null, null)
     })
 
@@ -264,6 +266,7 @@ describe("recovery drafts", () => {
         "markdown",
         "/vault/Legacy.md",
         "legacy content",
+        null,
         null,
         null,
       )

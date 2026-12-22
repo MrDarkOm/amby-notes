@@ -3,7 +3,6 @@ import { isSketchPath } from "@/lib/sketch-format"
 import * as React from "react"
 import i18n from "@/lib/i18n"
 import { discardRecoveryDraft, readRecoveryDraft } from "@/lib/recovery-drafts"
-import { requestSourceRewriteSnapshot } from "../autosave/source-rewrite"
 import {
   createNote,
   getNoteMetadata,
@@ -41,6 +40,7 @@ import { operationErrorCode } from "@/lib/operation-errors"
 import { LayerUnreadableError } from "../orchestration/layer-draft"
 import { useTreeMessageStore } from "../tree/use-tree-message-store"
 import { reportTreeActionFailure } from "./action-failure"
+import { offerFoundDraft, useLeftDrafts } from "./found-draft"
 
 /** The layer has no ID or revision from the backend: the text is shown, nothing is written. */
 const LAYER_UNRESOLVED_PROPERTIES: NoteProperties = {
@@ -81,9 +81,14 @@ export function useDocumentLoading({
   const t = i18n.t.bind(i18n)
   const { openItem } = useTabsStore.getState()
   const selectionRequestRef = React.useRef(0)
-  const { setDoc, markUnsaved } = useDocStore.getState()
+  const { setDoc } = useDocStore.getState()
   const loadRegistryRef = React.useRef<InFlightDocumentLoads<Document> | null>(null)
   if (!loadRegistryRef.current) loadRegistryRef.current = new InFlightDocumentLoads<Document>()
+  const draftContext = React.useMemo(
+    () => ({ autosave, autosaveKey, backendGeneration, recoveryScope }),
+    [autosave, autosaveKey, backendGeneration, recoveryScope],
+  )
+  useLeftDrafts(draftContext)
   const loadDoc = React.useCallback(
     (fileId: string, itemName: string): Promise<Document> => {
       logger.info("doc.load", { fileId, name: itemName })
@@ -257,41 +262,10 @@ export function useDocumentLoading({
         if (recovery.offer !== null) {
           // A draft that differs from the disk is offered in the notices of the note; the note is read
           // only until the person answers, and the journal keeps the draft until then.
-          const draft = recovery.offer
-          const clearOffer = () => useNoteNoticesStore.getState().clearDraftOffer(fileId)
-          useNoteNoticesStore.getState().offerDraft(fileId, {
-            accept: () => {
-              clearOffer()
-              const current = useDocStore.getState().openDocs[fileId]
-              if (!current) return
-              // A restored draft may hold blocks the editor rewrote before the crash; the request made
-              // then is gone, so the file it replaces is kept in history.
-              requestSourceRewriteSnapshot(fileId)
-              for (const key of new Set([fileId, path])) {
-                if (useDocStore.getState().openDocs[key]) {
-                  useDocStore.getState().patchDoc(key, { content: draft })
-                }
-              }
-              markUnsaved(fileId)
-              autosave.enqueueImmediate(autosaveKey(fileId), {
-                fileId,
-                path,
-                content: draft,
-                backendGeneration,
-                expectedRevision: current.revision ?? note.revision,
-              })
-            },
-            reject: () => {
-              clearOffer()
-              void Promise.all([
-                discardRecoveryDraft(fileId, recoveryScope),
-                discardRecoveryDraft(path, recoveryScope),
-              ])
-            },
-          })
+          offerFoundDraft({ fileId, path, found: recovery.offer, ...draftContext })
         } else if (recovery.discardDraft) {
           await Promise.all([
-            discardRecoveryDraft(fileId, recoveryScope),
+            discardRecoveryDraft(fileId, recoveryScope, recovery.discardDraft),
             discardRecoveryDraft(path, recoveryScope),
           ])
         }
@@ -308,12 +282,10 @@ export function useDocumentLoading({
       })
     },
     [
-      autosave,
-      autosaveKey,
       backendGeneration,
+      draftContext,
       loadCanvas,
       loadSketch,
-      markUnsaved,
       recoveryScope,
       setDoc,
       treeItems,

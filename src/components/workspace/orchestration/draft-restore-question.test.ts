@@ -108,7 +108,7 @@ describe.each([
     const view = mount()
     expect(await view.load(path)).toBe(disk)
     view.stop()
-    expect(drafts.discardRecoveryDraft).toHaveBeenCalledWith(path, scope)
+    expect(drafts.discardRecoveryDraft).toHaveBeenCalledWith(path, scope, { content: draft })
     expect(useHeldDraftsStore.getState().held[path]).toBeUndefined()
   })
 
@@ -156,7 +156,7 @@ describe.each([
       await useHeldDraftsStore.getState().held[path].resolve()
     })
     view.stop()
-    expect(drafts.discardRecoveryDraft).toHaveBeenCalledWith(path, scope)
+    expect(drafts.discardRecoveryDraft).toHaveBeenCalledWith(path, scope, { content: draft })
     expect(useHeldDraftsStore.getState().held[path]).toBeUndefined()
   })
 

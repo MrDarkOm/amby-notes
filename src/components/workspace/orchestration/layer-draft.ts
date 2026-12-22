@@ -1,6 +1,11 @@
 import { confirmChoice } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
-import { discardRecoveryDraft, readRecoveryDraft, type RecoveryScope } from "@/lib/recovery-drafts"
+import {
+  adoptRecoveryDraft,
+  discardRecoveryDraft,
+  readRecoveryDraft,
+  type RecoveryScope,
+} from "@/lib/recovery-drafts"
 import { useHeldDraftsStore } from "../held-drafts-store"
 import { recoveryNeedsConfirmation, resolveRecoveryContent } from "../recovery-restore"
 import { useDocStore } from "../use-doc-store"
@@ -53,7 +58,8 @@ export interface LayerDraftOptions {
  */
 export async function settleLayerDraft(options: LayerDraftOptions, fresh = true): Promise<string> {
   const { path, recoveryScope, disk, validate } = options
-  const recovery = (await readRecoveryDraft(path, recoveryScope))?.content
+  const found = await readRecoveryDraft(path, recoveryScope)
+  const recovery = found?.content
   let recovered: string | undefined
   if (recovery !== undefined) {
     try {
@@ -71,8 +77,11 @@ export async function settleLayerDraft(options: LayerDraftOptions, fresh = true)
   }
   useHeldDraftsStore.getState().release(path)
   const resolved = resolveRecoveryContent(disk, recovered, outcome === "yes")
-  if (resolved.discardDraft) void discardRecoveryDraft(path, recoveryScope)
-  if (resolved.restored) options.onRestored(resolved.content)
+  if (resolved.discardDraft) void discardRecoveryDraft(path, recoveryScope, found)
+  if (resolved.restored) {
+    if (found) adoptRecoveryDraft(path, found, recoveryScope)
+    options.onRestored(resolved.content)
+  }
   return resolved.content
 }
 

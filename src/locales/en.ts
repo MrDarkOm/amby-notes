@@ -2565,7 +2565,7 @@ export const en = {
     mergedLine: "The earlier version is in the history",
     draftTitle: "An unsaved version was found",
     draftDescription:
-      "It was left after a crash. Until you answer, the note is open for reading only.",
+      "It was left by a crash or a closed window. Until you answer, the note is open for reading only.",
     draftRestore: "Restore",
     draftDiscard: "Discard",
   },

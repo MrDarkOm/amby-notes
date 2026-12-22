@@ -843,7 +843,7 @@ fn recovered_staging_files_are_not_a_recovery_draft_and_stay_in_place() {
 #[test]
 fn refuses_when_vault_has_a_recovery_draft() {
     let vault = temp_dir("recovery-refusal");
-    amby_core::recovery::save_recovery(&vault, 1, "note-1", "markdown", "Note.md", "unsaved")
+    amby_core::recovery::save_recovery(&vault, 1, "note-1", "markdown", "Note.md", "unsaved", None)
         .unwrap();
     assert_eq!(
         check_vault_recovery_clear(Some(&vault)),

@@ -146,12 +146,14 @@ pub fn read_snapshot_text(
 
 #[tauri::command]
 #[specta::specta]
+#[allow(clippy::too_many_arguments)]
 pub fn save_recovery(
     context: tauri::State<'_, VaultContext>,
     id: String,
     document_kind: String,
     path_hint: String,
     content: String,
+    replaces: Option<String>,
     expected_generation: Option<u64>,
     expected_vault: Option<String>,
 ) -> Result<RecoveryEntry, String> {
@@ -165,6 +167,7 @@ pub fn save_recovery(
         &document_kind,
         &path_hint,
         &content,
+        replaces.as_deref(),
     )
 }
 
@@ -173,13 +176,14 @@ pub fn save_recovery(
 pub fn read_recovery(
     context: tauri::State<'_, VaultContext>,
     id: String,
+    except: Option<String>,
     expected_generation: Option<u64>,
     expected_vault: Option<String>,
 ) -> Result<Option<RecoveryEntry>, String> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let (vault, _) =
         scoped_recovery_root(&context, expected_generation, expected_vault.as_deref())?;
-    crate::recovery::read_recovery(&vault, &id)
+    crate::recovery::read_recovery(&vault, &id, except.as_deref())
 }
 
 #[tauri::command]

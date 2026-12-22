@@ -63,6 +63,7 @@ import {
 } from "@/lib/storage"
 
 import { emit, listen } from "@tauri-apps/api/event"
+import { announceLeftDrafts } from "./file-actions/found-draft"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { errorType, logger, flushLogs, beginOperation } from "@/lib/logger"
 import {
@@ -681,6 +682,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
             closing = false
             return
           }
+          await announceLeftDrafts()
           await flushIconsFavorites()
           await flushWindowStatePersistence()
         } catch (error) {

@@ -2631,7 +2631,7 @@ export const ptBR = {
     mergedLine: "A versão anterior está no histórico",
     draftTitle: "Foi encontrada uma versão não salva",
     draftDescription:
-      "Ela ficou após uma falha. Até você responder, a nota fica aberta somente para leitura.",
+      "Ela ficou após uma falha ou em uma janela fechada. Até você responder, a nota fica aberta somente para leitura.",
     draftRestore: "Restaurar",
     draftDiscard: "Descartar",
   },

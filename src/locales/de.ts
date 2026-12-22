@@ -2666,7 +2666,7 @@ export const de = {
     mergedLine: "Die frühere Version ist im Verlauf",
     draftTitle: "Eine ungespeicherte Version wurde gefunden",
     draftDescription:
-      "Sie ist nach einem Absturz übrig geblieben. Bis Sie antworten, ist die Notiz nur zum Lesen geöffnet.",
+      "Sie ist nach einem Absturz oder in einem geschlossenen Fenster übrig geblieben. Bis Sie antworten, ist die Notiz nur zum Lesen geöffnet.",
     draftRestore: "Wiederherstellen",
     draftDiscard: "Verwerfen",
   },
