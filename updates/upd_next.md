@@ -194,3 +194,4 @@
 - **Bulk edits from the terminal and AI clients** — a note that cannot be read (locked or damaged) is now listed as failed instead of being skipped in silence, and a filter that finds more than 200 notes says so instead of "unavailable".
 - **Test tooling** — the bundled CLI check knows the current help header, and the large-vault test closes the vault before it opens it again.
 - **Test tooling** — the native UI harness can run plugins from a development folder.
+- **Test tooling** — the WebKit browser job in CI may run for 35 minutes; the grown suite no longer fitted in 20.
