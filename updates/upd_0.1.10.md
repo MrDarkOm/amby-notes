@@ -75,6 +75,9 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Pictures:** click beside a picture to put the cursor there and keep typing.
 - **Recovery:** a draft restored after a crash is not offered again once it is saved.
 - **Recovery:** text typed without a pause now reaches the recovery draft about once a second, so a crash no longer loses everything since the last pause.
+- **Recovery:** when a note is open in two windows and one is closed with an unanswered conflict, its text is kept and offered in the window that is still open; typing there no longer deletes it.
+- **Editor:** text with underline or colour keeps its link, bold, italic and strikethrough when the note is saved.
+- **Pasting:** pictures inside text pasted from Word for the web are saved as attachments; if one cannot be saved, the text is still pasted and Amby says so.
 
 ## Security
 

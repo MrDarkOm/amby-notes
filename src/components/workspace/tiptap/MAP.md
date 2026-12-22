@@ -56,7 +56,7 @@ Pasted pictures: [store](pasted-pictures.ts).
 
 Tag and wikilink decorations are kept between transactions: a cursor move reuses the
 set, an edit maps it and looks again only at the text blocks it touched
-(`changedTextRanges`). A decoration therefore outlives the position it was made at:
+(`changedTextRanges`). A decoration outlives the position it was made at:
 never keep a position in its DOM or a closure, ask `inlineTokenRange` / `getPos`
 when it is needed, and check the text before replacing it.
 
