@@ -1,5 +1,5 @@
 //! Atomic file publication: temp sibling + fsync + rename, no-replace creation
-//! (hard link with a `create_new` copy fallback), rename retry on Windows sharing
+//! (exclusive rename or hard link, with a `create_new` copy fallback), rename retry on Windows sharing
 //! violations, and the test-only fault injection that makes every boundary
 //! observable. Text conventions (BOM, line endings) stay in `frontmatter.rs`.
 
@@ -181,7 +181,7 @@ fn hard_link_is_unsupported(error: &std::io::Error) -> bool {
 }
 
 /// Test only: the filesystem refuses hard links, which selects the copying fallback.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn hard_link_failure_is_forced() -> bool {
     #[cfg(test)]
     return FORCE_HARD_LINK_UNSUPPORTED.with(|forced| forced.get());
@@ -316,7 +316,7 @@ fn publish_staging_check_then_rename(staging: &Path, target: &Path) -> std::io::
 
 /// Publish a fully prepared sibling file without replacing an existing target.
 /// The target gets `temp` itself or a copy of it; callers remove `temp` afterwards if it is left.
-/// macOS renames exclusively; elsewhere hard links give an all-or-nothing publish where supported. Filesystems that
+/// macOS and Windows rename exclusively; elsewhere hard links give an all-or-nothing publish where supported. Filesystems that
 /// reject them use a create_new reservation plus streamed, synced copy; the
 /// reservation preserves the no-overwrite guarantee even under a collision.
 pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), AtomicCreateError> {
@@ -325,8 +325,10 @@ pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), Ato
         fs::write(target, content).map_err(atomic_create_error)?;
     }
     // macOS reports no file event when a file published as a hard link is deleted later, so the
-    // watcher would miss it. Its exclusive rename gives the same no-overwrite guarantee.
-    #[cfg(target_os = "macos")]
+    // watcher would miss it. Windows may refuse to replace such a file (os error 5) for a second or
+    // more after it was made, longer than the retries last, though nothing holds it open. The
+    // exclusive rename of both gives the same no-overwrite guarantee.
+    #[cfg(any(target_os = "macos", windows))]
     if !hard_link_failure_is_forced() {
         match rename_no_replace_kernel(temp, target) {
             Err(error) if rename_flag_is_unsupported(&error) => {}
@@ -512,12 +514,33 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 }
 
+/// A path for a direct Windows call. The standard library makes long paths verbatim by itself; a
+/// direct call has to do it, or it fails from 260 characters on.
+#[cfg(windows)]
+fn windows_api_path(path: &Path) -> std::io::Result<Vec<u16>> {
+    use std::os::windows::ffi::OsStrExt;
+    const SHORT_ENOUGH: usize = 240;
+    let units = |text: &str| -> Vec<u16> { text.encode_utf16().collect() };
+    let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if wide.len() >= SHORT_ENOUGH && !wide.starts_with(&units(r"\\?\")) {
+        wide = std::path::absolute(path)?
+            .as_os_str()
+            .encode_wide()
+            .collect();
+        wide = if wide.starts_with(&units(r"\\")) {
+            [units(r"\\?\UNC\"), wide[2..].to_vec()].concat()
+        } else {
+            [units(r"\\?\"), wide].concat()
+        };
+    }
+    wide.push(0);
+    Ok(wide)
+}
+
 #[cfg(windows)]
 fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
-    let wide = |path: &Path| -> Vec<u16> { path.as_os_str().encode_wide().chain([0]).collect() };
-    let (from, to) = (wide(from), wide(to));
+    let (from, to) = (windows_api_path(from)?, windows_api_path(to)?);
     // Flags 0: no MOVEFILE_REPLACE_EXISTING, so an existing target is an error
     // (ERROR_ALREADY_EXISTS / ERROR_FILE_EXISTS, both mapped to AlreadyExists).
     // Retry transient Windows ACCESS_DENIED (5) / SHARING_VIOLATION (32) errors

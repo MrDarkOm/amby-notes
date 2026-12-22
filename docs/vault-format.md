@@ -442,11 +442,12 @@ through the text editor rather than silently changing its encoding.
 
 Creation uses a separate no-replace publication path: a file or attachment
 cannot replace a path that appeared after Amby checked whether a name was free.
-The preferred publish primitive links a fully synced sibling temporary file. On
+macOS and Windows rename a fully synced sibling temporary file exclusively, which fails when
+the name is taken. Linux links it, and so does macOS where the exclusive rename is unavailable. On
 filesystems that do not support hard links (including common FAT/exFAT and some
 network configurations), Amby instead reserves the final path with `create_new`,
 streams the synced temporary bytes into that reservation, and removes both
-temporary and failed reservation on error. Neither path uses an overwriting
+temporary and failed reservation on error. No path uses an overwriting
 rename. Attachment imports enforce product limits (100MB disk files, 25MB
 clipboard payloads), sanitize stems and extensions (ASCII alphanumeric only,
 preventing directory traversal), and classify SVGs as non-inline file attachments.

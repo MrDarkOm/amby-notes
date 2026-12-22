@@ -82,3 +82,9 @@ The three desktop failures from Windows GitHub Actions run `44532587689`, job `1
 Strict `npm run rust:clippy` exited 0. These are test and test-support changes; no native command or storage implementation changed, so the previously passing live storage contract and package checks remain the relevant native evidence. The workstation's intermittent Windows atomic-replacement failures described above remain a separate limitation.
 
 The three focused Windows desktop tests each exited 0 after the changes. `npm run build` and strict `npm run rust:clippy` also exited 0. A further `RUST_TEST_THREADS=2 npm run rust:test` exited 101 in `amby-core` (966 passed, 10 failed, 7 ignored); it did not reach the desktop suite. The failures were in relation/property mutations and recovery plus workshop init, links and plot tests; several reported Windows `os error 5` and another failed a recovery assertion. Their complete names and errors are preserved locally in ignored `.release-evidence/desktop-regression-rust.log`. These remain distinct from the three targeted desktop regressions and the earlier full native contract pass.
+
+## Cause of the intermittent access denied (2026-12-22)
+
+The `os error 5` on replacing a file came from how Amby had created that file: a hard link to the prepared temporary file, whose first name was then removed. For up to 1.3 seconds or more Windows refused to replace such a file (`STATUS_ACCESS_DENIED`), while both files could be opened exclusively and Restart Manager named no holder. A standalone probe with 8 threads saw no refusal in 15,959 replacements of files made by a rename, and 98 in 13,320 with files made by a link. Why Windows does so is not known.
+
+New files are now published by `MoveFileExW` without the replace flag. Under the same load of three parallel `project::` runs, 4 of 9 runs failed with 264 recorded refusals before the change, and 0 of 12 with none after it.
