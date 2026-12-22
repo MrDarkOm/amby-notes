@@ -7,6 +7,7 @@ import {
   clearSourceRewriteSnapshots,
   pendingSourceRewriteSnapshot,
 } from "../autosave/source-rewrite"
+import { onBurstDraft } from "../autosave/burst-draft"
 import { flushEditorSerializations } from "./editor-serialization-lifecycle"
 import { markEditorUserIntent } from "./editor-user-intent"
 import { buildExtensions } from "./extensions"
@@ -205,4 +206,68 @@ it("keeps a stable controller across renders", () => {
   const first = serialization()
   rerender({ value: "Hello" })
   expect(serialization()).toBe(first)
+})
+
+it("on the desktop, a pause of 200 ms serializes and a short burst does not", () => {
+  vi.stubEnv("AMBY_SHELL_PLATFORM", "macos")
+  const { serialization, insert, onChange } = setup("Hello")
+  serialization().markUserIntent()
+  for (let i = 0; i < 12; i += 1) {
+    insert("a")
+    vi.advanceTimersByTime(40)
+  }
+  expect(onChange).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(SERIALIZE_DEBOUNCE_MS)
+  expect(onChange).toHaveBeenCalledTimes(1)
+  vi.unstubAllEnvs()
+})
+
+/** Types without a pause that would reach the debounce. */
+function burst(insert: (text: string) => void, letters: number) {
+  for (let i = 0; i < letters; i += 1) {
+    insert("a")
+    vi.advanceTimersByTime(50)
+  }
+}
+
+it("on the desktop, nonstop typing reaches the recovery draft every second without a save (D01)", () => {
+  vi.stubEnv("AMBY_SHELL_PLATFORM", "macos")
+  const draft = vi.fn()
+  const stop = onBurstDraft(draft)
+  const { serialization, insert, onChange } = setup("Hello", "note-1")
+  serialization().markUserIntent()
+  burst(insert, 63)
+  expect(onChange).not.toHaveBeenCalled()
+  expect(draft).toHaveBeenCalledTimes(3)
+  expect(draft.mock.lastCall?.[0]).toBe("note-1")
+  expect((draft.mock.lastCall?.[1] as string).match(/a/g)?.length).toBeGreaterThan(55)
+
+  vi.advanceTimersByTime(5_000)
+  expect(draft).toHaveBeenCalledTimes(3)
+  expect(onChange).toHaveBeenCalledTimes(1)
+  expect((onChange.mock.lastCall?.[0] as string).match(/a/g)).toHaveLength(63)
+  stop()
+  vi.unstubAllEnvs()
+})
+
+it("withdraws the draft of a burst whose text is taken back or replaced (D01)", () => {
+  vi.stubEnv("AMBY_SHELL_PLATFORM", "macos")
+  const draft = vi.fn()
+  const stop = onBurstDraft(draft)
+  const { editor, serialization, insert, onChange } = setup("Hello", "note-1")
+  serialization().markUserIntent()
+  burst(insert, 30)
+  expect(draft).toHaveBeenCalledTimes(1)
+  act(() => editor.view.dispatch(editor.state.tr.delete(2, 32)))
+  vi.advanceTimersByTime(SERIALIZE_DEBOUNCE_MS + 50)
+  expect(onChange).not.toHaveBeenCalled()
+  expect(draft).toHaveBeenLastCalledWith("note-1", null)
+  expect(draft).toHaveBeenCalledTimes(2)
+
+  burst(insert, 30)
+  serialization().acceptExternalValue("Other text")
+  expect(draft).toHaveBeenCalledTimes(4)
+  expect(draft).toHaveBeenLastCalledWith("note-1", null)
+  stop()
+  vi.unstubAllEnvs()
 })

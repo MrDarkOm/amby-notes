@@ -9,6 +9,7 @@ import * as storage from "@/lib/storage"
 import * as recoveryDrafts from "@/lib/recovery-drafts"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { useNoticeToastStore } from "../notices/use-notice-toasts-store"
+import { publishBurstDraft } from "../autosave/burst-draft"
 import {
   clearSourceRewriteSnapshots,
   pendingSourceRewriteSnapshot,
@@ -331,6 +332,46 @@ describe("useMarkdownAutosave", () => {
     })
     expect(options()).toBeUndefined()
     result.current.autosave.cancelGeneration(1)
+  })
+
+  it("keeps the text of a typing burst as a draft only, and withdraws it when it is taken back (D01)", () => {
+    const doc = { id: "note-1", path: "/vault/Note.md", content: "saved" } as Document
+    useDocStore.getState().setDoc(doc.id, doc)
+    const schedule = vi.spyOn(recoveryDrafts, "scheduleRecoveryDraft").mockReturnValue(undefined)
+    const discard = vi.spyOn(recoveryDrafts, "discardRecoveryDraft").mockResolvedValue(undefined)
+    const { result, unmount } = renderHook(() =>
+      useMarkdownAutosave({
+        vault: "/vault",
+        autosaveGeneration: 1,
+        backendGeneration: 1,
+        windowLabel: "main",
+        applyMutationResult: vi.fn(),
+      }),
+    )
+    const scope = { vault: "/vault", generation: 1 }
+    const key = result.current.autosaveKey(doc.id)
+
+    publishBurstDraft(doc.id, "saved and more")
+    expect(schedule).toHaveBeenLastCalledWith(doc.id, "saved and more", "markdown", doc.path, scope)
+    expect(useDocStore.getState().openDocs[doc.id].content).toBe("saved")
+    expect(result.current.autosave.inspect(key)?.dirty ?? false).toBe(false)
+
+    publishBurstDraft(doc.id, null)
+    expect(discard).toHaveBeenCalledWith(doc.id, scope)
+
+    // An earlier edit still waits for its save: its own text is the draft again.
+    act(() => result.current.handleContentChange(doc.id, "first edit"))
+    discard.mockClear()
+    publishBurstDraft(doc.id, "first edit and more")
+    publishBurstDraft(doc.id, null)
+    expect(discard).not.toHaveBeenCalled()
+    expect(schedule.mock.lastCall?.[1]).toBe("first edit")
+
+    result.current.autosave.cancelGeneration(1)
+    unmount()
+    schedule.mockClear()
+    publishBurstDraft(doc.id, "late")
+    expect(schedule).not.toHaveBeenCalled()
   })
 
   it("does not mark document unsaved or schedule autosave when content is identical", () => {
