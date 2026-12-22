@@ -277,14 +277,23 @@ html[data-native-glass="true"] .amby-active-tab-surface::after {
 .amby-dock-strip {
   --amby-dock-strip-radius: 0.9rem;
   --amby-dock-strip-notch: 0.6rem;
+  /* The panel outline, carried around the joined strip. Opaque, so the corner under the strip can
+     paint over the edges it replaces. */
+  --amby-dock-line: color-mix(in srgb, var(--color-line) 80%, var(--color-panel-bg));
   position: relative;
   align-self: stretch;
   /* The first section button lines up with the panel's header row. */
   padding-top: 0.8125rem;
 }
 
+/* Compact zones are padded by 4px; the view zone gives its top padding to the strip, so the strip
+   stays flush with the panel's top and the buttons stay where they were. */
+html[data-density="compact"] [data-activity-bar] > [data-activity-zone="view"] {
+  padding-top: 0;
+}
+
 html[data-density="compact"] .amby-dock-strip {
-  padding-top: 0.5rem;
+  padding-top: calc(0.5rem + 4px);
 }
 
 .amby-dock-strip[data-dock-strip-joined] {
@@ -318,20 +327,41 @@ html[data-density="compact"] .amby-dock-strip {
 }
 
 /* Compact: the dock is exactly one button wide, so there is no room for the strip's side inset. The
-   tile stays inside the strip and ends at the panel divider. */
+   tile stays inside the strip and ends at the panel divider. The 1px overlap is restated because the
+   density build would halve it and leave half of the edge showing. */
 html[data-density="compact"] .amby-dock-strip[data-dock-strip="left"][data-dock-strip-joined] {
   margin-left: 0;
   padding-left: 0;
+  margin-right: -1px;
 }
 
 html[data-density="compact"] .amby-dock-strip[data-dock-strip="right"][data-dock-strip-joined] {
   margin-right: 0;
   padding-right: 0;
+  margin-left: -1px;
+}
+
+.amby-dock-strip[data-dock-strip-joined]::before {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--amby-dock-line);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+}
+
+.amby-dock-strip[data-dock-strip="left"][data-dock-strip-joined]::before {
+  border-right-width: 0;
+}
+
+.amby-dock-strip[data-dock-strip="right"][data-dock-strip-joined]::before {
+  border-left-width: 0;
 }
 
 .amby-dock-strip[data-dock-strip-joined]::after {
   position: absolute;
-  top: 100%;
+  /* The corner starts on the strip's bottom edge line. */
+  top: calc(100% - 1px);
   width: var(--amby-dock-strip-notch);
   height: var(--amby-dock-strip-notch);
   content: "";
@@ -341,8 +371,10 @@ html[data-density="compact"] .amby-dock-strip[data-dock-strip="right"][data-dock
   right: 0;
   background: radial-gradient(
     circle at 0 100%,
-    transparent calc(var(--amby-dock-strip-notch) - 0.5px),
-    var(--color-panel-bg) var(--amby-dock-strip-notch)
+    transparent calc(var(--amby-dock-strip-notch) - 1.25px),
+    var(--amby-dock-line) calc(var(--amby-dock-strip-notch) - 0.75px)
+      calc(var(--amby-dock-strip-notch) - 0.25px),
+    var(--color-panel-bg) calc(var(--amby-dock-strip-notch) + 0.25px)
   );
 }
 
@@ -350,9 +382,65 @@ html[data-density="compact"] .amby-dock-strip[data-dock-strip="right"][data-dock
   left: 0;
   background: radial-gradient(
     circle at 100% 100%,
-    transparent calc(var(--amby-dock-strip-notch) - 0.5px),
-    var(--color-panel-bg) var(--amby-dock-strip-notch)
+    transparent calc(var(--amby-dock-strip-notch) - 1.25px),
+    var(--amby-dock-line) calc(var(--amby-dock-strip-notch) - 0.75px)
+      calc(var(--amby-dock-strip-notch) - 0.25px),
+    var(--color-panel-bg) calc(var(--amby-dock-strip-notch) + 0.25px)
   );
+}
+
+/* The panels carry no outline under native glass (see .amby-panel-host), nor does the strip. */
+html[data-native-glass="true"] .amby-dock-strip {
+  --amby-dock-line: var(--color-panel-bg);
+}
+
+html[data-native-glass="true"] .amby-dock-strip[data-dock-strip-joined]::before {
+  content: none;
+}
+
+html[data-native-glass="true"] .amby-dock-strip[data-dock-strip-joined]::after {
+  top: 100%;
+}
+
+/* The corner's column over the panel would be a second coat, a light hairline. */
+html[data-native-glass="true"]
+  .amby-dock-strip[data-dock-strip="left"][data-dock-strip-joined]::after {
+  clip-path: inset(0 1px 0 0);
+}
+
+html[data-native-glass="true"]
+  .amby-dock-strip[data-dock-strip="right"][data-dock-strip-joined]::after {
+  clip-path: inset(0 0 0 1px);
+}
+
+/* Compact density has one outline around the whole frame; the strip continues it and the frame's
+   corner turns square where the strip joins. */
+html[data-density="compact"]:not([data-native-glass="true"]) .amby-dock-strip {
+  --amby-dock-line: var(--color-panel-line);
+}
+
+html[data-density="compact"]
+  [data-dock-rail="left"]:has([data-dock-strip-joined])
+  ~ .amby-workspace-frame {
+  border-top-left-radius: 0;
+}
+
+html[data-density="compact"]
+  .amby-workspace-frame:has(~ [data-dock-rail="right"] [data-dock-strip-joined]) {
+  border-top-right-radius: 0;
+}
+
+/* The floating panel covers the frame's top and bottom edges, so it draws them itself. */
+html[data-density="compact"]:not([data-native-glass="true"])
+  :is(.amby-sidebar-overlay--compact-left, .amby-sidebar-overlay--compact-right)
+  .amby-panel-host {
+  border-block: 1px solid var(--color-panel-line);
+}
+
+/* In a narrow window the pinned panel floats above the note. Its rail stays above it, as in the
+   wide layout, so the strip covers the panel edge and the panel's shadow does not fall on it. */
+[data-dock-rail][data-raised] {
+  z-index: calc(var(--z-sticky) + 1);
 }
 
 /* Under native glass the strip and the panel are translucent coats of the same colour. The strip's
@@ -373,6 +461,12 @@ html[data-native-glass="true"]:has([data-dock-strip="right"][data-dock-strip-joi
   .amby-panel-shell[data-panel-side="right"]
   > .amby-panel-host {
   box-shadow: none;
+}
+
+/* Compact under glass drops the frame outline too: the panels and the strip then meet as in the
+   comfortable layout. */
+html[data-native-glass="true"][data-density="compact"] .amby-workspace-frame {
+  border-width: 0;
 }
 
 html:has([data-dock-strip="left"][data-dock-strip-joined])
@@ -482,13 +576,17 @@ html[data-density="compact"] {
 
 .amby-panel-host {
   background: var(--color-panel-bg);
-  /* Islands separate by colour alone: no outline, so an open-section tab joins
-     the panel without a seam. */
-  border-color: transparent;
+  /* The same outline as the note surface; the joined dock strip carries it on. */
+  border-color: color-mix(in srgb, var(--color-line) 80%, transparent);
   box-shadow: var(--shadow-panel);
   /* Match the clipping radius to the surface so a shadow never reads as a
      square corner against the workspace background. */
   border-radius: 0.9rem;
+}
+
+/* Like the note surface and the other panels, no outline under native glass. */
+html[data-native-glass="true"] .amby-panel-host {
+  border-color: transparent;
 }
 
 .amby-block-panel {
@@ -554,6 +652,25 @@ html[data-density="compact"]
 
 .amby-sidebar-overlay-surface [data-activity-bar="right"] {
   border-left: 1px solid var(--color-sidebar-overlay-divider);
+}
+
+/* In the slide-out sheet the open section's strip and its panel are the sheet itself: no strip
+   fill, outline or corner of its own, and no divider between the rail and the panel. */
+.amby-sidebar-overlay-surface [data-activity-bar]:has([data-dock-strip-joined]) {
+  border-color: transparent;
+}
+
+html .amby-sidebar-overlay-surface .amby-dock-strip[data-dock-strip][data-dock-strip-joined] {
+  background: transparent;
+}
+
+html
+  .amby-sidebar-overlay-surface
+  .amby-dock-strip[data-dock-strip][data-dock-strip-joined]::before,
+html
+  .amby-sidebar-overlay-surface
+  .amby-dock-strip[data-dock-strip][data-dock-strip-joined]::after {
+  content: none;
 }
 
 .amby-sidebar-overlay-surface .amby-resize-handle {

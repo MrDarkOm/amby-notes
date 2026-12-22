@@ -75,6 +75,8 @@ interface ActivityBarProps {
   buttons: ActivityButton[]
   activeView: PanelId | null
   isPanelOpen: boolean
+  /** The panel floats over the note (narrow window): the rail stays above it. */
+  raised?: boolean
   onActivate: (defId: string) => void
   /** Absent while the other dock is off: there is nowhere to move a button to. */
   onMoveToOtherSide?: (defId: string) => void
@@ -119,6 +121,7 @@ export function ActivityBar({
   buttons,
   activeView,
   isPanelOpen,
+  raised,
   onActivate,
   onMoveToOtherSide,
   onPointerDownButton,
@@ -582,6 +585,8 @@ export function ActivityBar({
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <motion.div
+          data-dock-rail={side}
+          data-raised={raised || undefined}
           className="relative z-10 shrink-0"
           initial={false}
           animate={{ width: isExpanded ? dockWidth : 4 }}

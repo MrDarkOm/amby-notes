@@ -252,6 +252,7 @@ export function WorkspaceNormalLayout({
             buttons={leftButtons}
             activeView={activeBySide.left}
             isPanelOpen={isLeftSidebarVisible}
+            raised={isCompactLayout}
             onActivate={handleActivate}
             onMoveToOtherSide={
               rightPanelEnabled ? (defId) => moveButtonToSide(defId, "right") : undefined
@@ -425,6 +426,7 @@ export function WorkspaceNormalLayout({
             buttons={rightButtons}
             activeView={activeBySide.right}
             isPanelOpen={isRightSidebarVisible}
+            raised={isCompactLayout}
             onActivate={handleActivate}
             onMoveToOtherSide={(defId) => moveButtonToSide(defId, "left")}
             onPointerDownButton={dnd.onPointerDown}
