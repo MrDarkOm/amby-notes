@@ -1778,6 +1778,8 @@ export const it = {
       "Impossibile annullare: le note sono state modificate nel frattempo. Non è cambiato nulla; le modifiche sono intatte.",
     undoUnavailable:
       "Impossibile annullare: la versione precedente non viene più conservata. Non è cambiato nulla.",
+    trashUnavailable:
+      "Il cestino di sistema non lo ha accettato: una cartella di rete, per esempio, non ne ha uno. Non è stato eliminato nulla. Puoi spostarlo nell'archivio.",
     vaultBusy: "È in corso un'altra modifica. Riprova tra un attimo.",
     vaultRecoveryRequired:
       "Il vault deve prima completare un'operazione precedente. Non è cambiato nulla. Chiudi e riapri il vault, poi riprova.",

@@ -9,7 +9,7 @@ use crate::frontmatter;
 use crate::model::*;
 use crate::paths;
 use crate::recycle_bin;
-use crate::storage_error::{StorageError, StorageErrorCode};
+use crate::storage_error::{StorageError, StorageErrorCode, TRASH_UNAVAILABLE};
 use crate::system_recycle_bin;
 use crate::vault_context::VaultContext;
 use crate::vault_index;
@@ -1993,6 +1993,7 @@ pub(crate) fn delete_item_locked(
     let removal = match mode {
         recycle_bin::DeleteMode::System => {
             system_recycle_bin::move_to_system_trash_scoped(&vault, &path, scope)
+                .map_err(|error| format!("{TRASH_UNAVAILABLE}{error}"))
         }
         // К4: the setting «Переносить в архив» does what «В архив» does.
         recycle_bin::DeleteMode::Archive => {

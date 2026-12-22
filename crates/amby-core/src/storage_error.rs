@@ -24,6 +24,9 @@ pub enum StorageErrorCode {
     /// An unfinished earlier operation holds this file or database; the vault has to recover it
     /// first. Nothing was changed.
     RecoveryRequired,
+    /// The system trash did not take the item: a network folder has none, the item is too large for
+    /// it, or it is switched off. Nothing was deleted.
+    TrashUnavailable,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -54,10 +57,17 @@ impl StorageError {
     }
 }
 
+/// How the delete command begins a refusal of the system trash.
+pub const TRASH_UNAVAILABLE: &str = "trashUnavailable: ";
+
 /// The helpers under the commands still report a sentence. Only the parts of it that Amby wrote
 /// and the OS wrote decide: the numeric OS code at the very end, or a fixed sentence at the very
 /// start. A path in the middle never counts.
 fn classify(message: &str) -> StorageErrorCode {
+    // Said by the delete command itself; whatever the system answered stands after it.
+    if message.starts_with(TRASH_UNAVAILABLE) {
+        return StorageErrorCode::TrashUnavailable;
+    }
     if let Some(number) = os_error_number(message) {
         match number {
             2 | 3 => return StorageErrorCode::NotFound,
@@ -170,6 +180,14 @@ mod tests {
             ("Invalid item name", StorageErrorCode::InvalidPath),
             ("Something else", StorageErrorCode::Failed),
             ("recoveryRequired", StorageErrorCode::RecoveryRequired),
+            (
+                "trashUnavailable: Could not move /v/a.md (os error 5)",
+                StorageErrorCode::TrashUnavailable,
+            ),
+            (
+                "Disk error in /v/trashUnavailable: /a.md",
+                StorageErrorCode::Failed,
+            ),
             // A folder called like the code decides nothing: only the whole head counts.
             (
                 "Disk error in /v/recoveryRequired/a.md",

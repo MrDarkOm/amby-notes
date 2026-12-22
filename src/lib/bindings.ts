@@ -3222,7 +3222,12 @@ export type StorageErrorCode = "notFound" | "alreadyExists" | "permissionDenied"
  *  An unfinished earlier operation holds this file or database; the vault has to recover it
  *  first. Nothing was changed.
  */
-"recoveryRequired";
+"recoveryRequired" | 
+/**
+ *  The system trash did not take the item: a network folder has none, the item is too large for
+ *  it, or it is switched off. Nothing was deleted.
+ */
+"trashUnavailable";
 
 /**  One storage (space) of the account. */
 export type StorageView = {

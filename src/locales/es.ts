@@ -1780,6 +1780,8 @@ export const es = {
       "No se puede deshacer: las notas se editaron después. No se cambió nada; las ediciones están intactas.",
     undoUnavailable:
       "No se puede deshacer: la versión anterior ya no se conserva. No se cambió nada.",
+    trashUnavailable:
+      "La papelera del sistema no lo aceptó: una carpeta de red, por ejemplo, no tiene papelera. No se eliminó nada. Puede moverlo al archivo.",
     vaultBusy: "Se está ejecutando otro cambio. Inténtalo de nuevo en un momento.",
     vaultRecoveryRequired:
       "La bóveda tiene que terminar primero una operación anterior. No se cambió nada. Cierra y vuelve a abrir la bóveda, y luego inténtalo de nuevo.",

@@ -223,3 +223,4 @@
 - **Text levels of a locked database** — changing the levels of a story or adding a status is refused when its text database is locked, like every other change of its properties. Nothing is written, and a message says so.
 - **Database charts** — the bar for rows without a value is now labelled. A chart shows up to 256 groups instead of 12, and says how many rows are in groups that do not fit.
 - **Database tables** — the title column is now as wide as the longest title (up to its limit), so short titles are no longer cut off. A width you set yourself stays.
+- **Deleting in a network folder** — when the system trash does not accept a file, the message under the tree says why and offers the archive. Nothing is deleted.

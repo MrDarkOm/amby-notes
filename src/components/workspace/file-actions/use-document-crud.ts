@@ -210,6 +210,9 @@ export function useDocumentCrud({
     },
     [pendingDelete],
   )
+  // The offer under the tree outlives the render it was made in: it runs on the tree of its time.
+  const handleDeleteFilesRef =
+    React.useRef<(ids: string[], mode?: DeleteMode) => Promise<void>>(undefined)
   const handleDeleteFiles = React.useCallback(
     async (ids: string[], mode: DeleteMode = "delete") => {
       const items = ids
@@ -264,6 +267,7 @@ export function useDocumentCrud({
       const finishLocalMutation = beginLocalTreeMutation()
       recordLocalTreePaths(targets.flatMap((target) => [target.path, target.root]))
       let failed = 0
+      const refusedByTrash: string[] = []
       const removedTargets: typeof targets = []
       const removedResults: FsMutationResult[] = []
       try {
@@ -311,10 +315,12 @@ export function useDocumentCrud({
             }
           } catch (error) {
             failed += 1
+            const failureCode = operationErrorCode(error)
+            if (failureCode === "trashUnavailable") refusedByTrash.push(target.id)
             logger.error("file.delete_failed", {
               path: target.path,
               mode: resolution,
-              failureCode: operationErrorCode(error),
+              failureCode,
             })
             console.error("Failed to delete:", error)
           }
@@ -387,7 +393,19 @@ export function useDocumentCrud({
             level: "warning",
             titleKey: "workspace.deleteManyFailed",
             params: { failed, total: targets.length },
-            lineKey: failed < targets.length ? "notices.tree.deleteLine" : "notices.tree.moveKept",
+            // The archive is offered only when it helps with everything that is left.
+            ...(refusedByTrash.length === failed
+              ? {
+                  lineKey: "operationErrors.trashUnavailable",
+                  action: {
+                    labelKey: "workspace.archive",
+                    run: () => handleDeleteFilesRef.current?.(refusedByTrash, "archive"),
+                  },
+                }
+              : {
+                  lineKey:
+                    failed < targets.length ? "notices.tree.deleteLine" : "notices.tree.moveKept",
+                }),
           })
         }
       } finally {
@@ -406,6 +424,9 @@ export function useDocumentCrud({
       vault,
     ],
   )
+  React.useEffect(() => {
+    handleDeleteFilesRef.current = handleDeleteFiles
+  }, [handleDeleteFiles])
   const handleDeleteFile = React.useCallback(
     (id: string, mode: DeleteMode = "delete") => handleDeleteFiles([id], mode),
     [handleDeleteFiles],

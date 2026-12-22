@@ -1771,6 +1771,8 @@ export const ptBR = {
       "Não é possível desfazer: as notas foram editadas desde então. Nada foi alterado; as edições estão intactas.",
     undoUnavailable:
       "Não é possível desfazer: a versão anterior não é mais mantida. Nada foi alterado.",
+    trashUnavailable:
+      "A lixeira do sistema não aceitou: uma pasta de rede, por exemplo, não tem lixeira. Nada foi excluído. Você pode mover para o arquivo morto.",
     vaultBusy: "Outra alteração está em andamento. Tente novamente em instantes.",
     vaultRecoveryRequired:
       "O cofre precisa concluir primeiro uma operação anterior. Nada foi alterado. Feche e abra o cofre novamente e tente de novo.",

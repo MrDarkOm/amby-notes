@@ -10,6 +10,7 @@ export type StorageOperationErrorCode =
   | "undoItemMoved"
   | "undoNoteChanged"
   | "undoUnavailable"
+  | "trashUnavailable"
 
 /** Stable adapter-boundary category; the original diagnostic stays available. */
 export class StorageOperationError extends Error {
@@ -34,6 +35,7 @@ export function typedOperationError(error: {
     | "undoNoteChanged"
     | "undoUnavailable"
     | "recoveryRequired"
+    | "trashUnavailable"
   detail: string
 }): StorageOperationError {
   return new StorageOperationError(

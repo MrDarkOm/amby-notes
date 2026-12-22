@@ -1672,6 +1672,8 @@ export const zhCN = {
     undoItemMoved: "无法撤销：该笔记此后已被移动或重命名，或其原位置已被占用。未做任何更改。",
     undoNoteChanged: "无法撤销：这些笔记此后已被编辑。未做任何更改；这些编辑完好无损。",
     undoUnavailable: "无法撤销：先前的版本已不再保留。未做任何更改。",
+    trashUnavailable:
+      "系统废纸篓未接受此项目：例如，网络文件夹没有废纸篓。未删除任何内容。可以将其移到归档。",
     vaultBusy: "另一项更改正在进行。请稍后再试。",
     vaultRecoveryRequired:
       "该库必须先完成先前的操作。未做任何更改。请关闭并重新打开该库，然后重试。",

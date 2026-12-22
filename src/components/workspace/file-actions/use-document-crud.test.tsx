@@ -6,7 +6,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import { confirm } from "@/lib/confirm"
-import type { FsMutationResult, TreeItem } from "@/lib/storage"
+import { StorageOperationError, type FsMutationResult, type TreeItem } from "@/lib/storage"
 import { useDocumentCrud } from "./use-document-crud"
 import { DEFAULT_PREFS } from "../app-config"
 import { useSettingsStore } from "../use-settings-store"
@@ -15,12 +15,14 @@ import { logger } from "@/lib/logger"
 import { useTreeMessageStore } from "../tree/use-tree-message-store"
 
 const deleteItem = vi.fn()
+const archiveItem = vi.fn()
 const createNote = vi.fn()
 const createFolder = vi.fn()
 
 vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
   deleteItem: (...args: unknown[]) => deleteItem(...args),
+  archiveItem: (...args: unknown[]) => archiveItem(...args),
   createNote: (...args: unknown[]) => createNote(...args),
   createFolder: (...args: unknown[]) => createFolder(...args),
 }))
@@ -62,6 +64,7 @@ function setup(tree: TreeItem[] = TREE, handleApplyMutation = vi.fn().mockReturn
 beforeEach(async () => {
   await i18n.changeLanguage("ru")
   deleteItem.mockReset().mockResolvedValue(deleted)
+  archiveItem.mockReset().mockResolvedValue(deleted)
   createNote.mockReset()
   createFolder.mockReset()
   vi.mocked(confirm).mockReset().mockResolvedValue(true)
@@ -144,6 +147,30 @@ describe("a failed deletion", () => {
     } finally {
       unsubscribe()
     }
+  })
+
+  const noTrash = () =>
+    new StorageOperationError("trashUnavailable", "trashUnavailable: no bin for /v/Идея.md")
+
+  it("names a trash that refused, and the offered archive takes only what was refused", async () => {
+    deleteItem.mockResolvedValueOnce(deleted).mockRejectedValueOnce(noTrash())
+    const { result } = setup()
+    await act(() => result.current.handleDeleteFiles(["n1", "n2"]))
+    const message = useTreeMessageStore.getState().message
+    expect(i18n.t(message!.lineKey!)).toMatch(/корзина.*не приняла.*Ничего не удалено.*архив/u)
+    expect(JSON.stringify(message)).not.toContain("no bin")
+    expect(archiveItem).not.toHaveBeenCalled()
+    await act(async () => message?.action?.run())
+    expect(archiveItem).toHaveBeenCalledExactlyOnceWith("/v", "/v/Идея.md")
+    expect(deleteItem).toHaveBeenCalledTimes(2)
+  })
+
+  it("offers no archive when something else failed too", async () => {
+    deleteItem.mockRejectedValueOnce(noTrash()).mockRejectedValueOnce(new Error("refused"))
+    const { result } = setup()
+    await act(() => result.current.handleDeleteFiles(["n1", "n2"]))
+    expect(useTreeMessageStore.getState().message?.action).toBeUndefined()
+    expect(useTreeMessageStore.getState().message?.lineKey).toBe("notices.tree.moveKept")
   })
 
   it("says that the rest was handled only when a part of it was", async () => {

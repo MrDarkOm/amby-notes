@@ -1790,6 +1790,8 @@ export const fr = {
       "Impossible d’annuler : les notes ont été modifiées depuis. Rien n’a été modifié ; les modifications sont intactes.",
     undoUnavailable:
       "Impossible d’annuler : la version précédente n’est plus conservée. Rien n’a été modifié.",
+    trashUnavailable:
+      "La corbeille du système ne l’a pas accepté : un dossier réseau, par exemple, n’en a pas. Rien n’a été supprimé. Vous pouvez le déplacer vers l’archive.",
     vaultBusy: "Une autre modification est en cours. Réessayez dans un instant.",
     vaultRecoveryRequired:
       "Le coffre doit d’abord terminer une opération précédente. Rien n’a été modifié. Fermez puis rouvrez le coffre, puis réessayez.",

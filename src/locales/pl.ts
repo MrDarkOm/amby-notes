@@ -1772,6 +1772,8 @@ export const pl = {
       "Nie można cofnąć: notatki były od tego czasu edytowane. Nic nie zostało zmienione; zmiany są nienaruszone.",
     undoUnavailable:
       "Nie można cofnąć: poprzednia wersja nie jest już przechowywana. Nic nie zostało zmienione.",
+    trashUnavailable:
+      "Kosz systemowy tego nie przyjął: na przykład folder sieciowy nie ma kosza. Nic nie zostało usunięte. Możesz przenieść to do archiwum.",
     vaultBusy: "Trwa inna zmiana. Spróbuj ponownie za chwilę.",
     vaultRecoveryRequired:
       "Sejf musi najpierw dokończyć poprzednią operację. Nic nie zostało zmienione. Zamknij i ponownie otwórz sejf, a potem spróbuj jeszcze raz.",
