@@ -25,7 +25,7 @@ indicators, empty states, hints for fields, and the failure placeholder (it has 
 | `danger` — Danger             | The person's text is not saved or may be lost if nothing is done (a save failure)                                                                         | yes                  |
 | `decision` — Needs a decision | Nothing is lost, but the program has stopped and is waiting for the person (a conflict, a mass deletion, a draft found, the file of an open note is gone) | yes                  |
 | `warning` — Attention         | It works, but with a limitation; deciding is not required (source only, file over the limit, newer format)                                                | no                   |
-| `info` — Information          | Something happened that is useful to know (edits merged, a note came back, properties converted to the new format)                                        | no                   |
+| `info` — Information          | Something happened that is useful to know (edits merged, a note came back)                                                                                | no                   |
 | `success` — Success           | The outcome of an explicit long action by the person (backup, export, import of many files). Instant actions — without it                                 | no                   |
 
 A doubt between levels is resolved in favor of the higher one only if, without the person's action, the data

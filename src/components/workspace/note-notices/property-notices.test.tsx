@@ -84,7 +84,7 @@ describe("the notices of the properties", () => {
     expect(screen.queryByTestId("note-notices-strip")).toBeNull()
   })
 
-  it("tell once after the migration that the properties are in the new format, with no question before it", async () => {
+  it("say nothing after a migration that needs no decision, as in a new vault", async () => {
     port.propertyStorageStatus.mockResolvedValue(groups)
     port.openVaultProperties.mockResolvedValue({
       state: "migrated",
@@ -93,9 +93,13 @@ describe("the notices of the properties", () => {
       diverged: [],
     })
     mount()
-    await open()
-    expect(await (await stackCards()).findByText(/переведены в новый формат/)).toBeTruthy()
+    await waitFor(() =>
+      expect(usePropertyMigrationStore.getState().outcome?.state).toBe("migrated"),
+    )
+    await waitFor(() => expect(port.getPropertyPanel).toHaveBeenCalled())
     expect(port.openVaultProperties).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId("note-notices-strip")).toBeNull()
+    expect(screen.queryByTestId("note-notices-stack")).toBeNull()
   })
 
   it("list the notes whose values differed and take the value of the old file on request", async () => {
@@ -179,19 +183,6 @@ describe("the notices of the properties", () => {
     mount()
     await waitFor(() => expect(useDocStore.getState().openDocs.N1.noteProperties).toBe(after))
     expect(storage.getNoteProperties).toHaveBeenCalledWith("/vault", "N1")
-  })
-
-  it("keep the plain «moved» notice under the strip", async () => {
-    port.propertyStorageStatus.mockResolvedValue(groups)
-    port.openVaultProperties.mockResolvedValue({
-      state: "migrated",
-      reason: null,
-      migrationId: "M",
-      diverged: [],
-    })
-    mount()
-    expect(await screen.findByTestId("note-notices-strip")).toBeTruthy()
-    expect(screen.queryByTestId("note-notices-stack")).toBeNull()
   })
 
   it("open the stack when the vault could not be migrated", async () => {
