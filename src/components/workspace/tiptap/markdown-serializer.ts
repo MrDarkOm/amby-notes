@@ -162,6 +162,8 @@ export type SerializerState = MarkdownSerializerState & {
   itemOffsets?: { list: PMNode; offsets: number[] }
   /** The bullet the last bullet or task list was written with. */
   lastBullet?: string
+  /** The emphasis markers of the inline content that is being written. */
+  emphasisMarkers?: EmphasisMarker[]
   out: string
   flushClose: (size?: number) => void
   closed: PMNode | null
@@ -524,21 +526,75 @@ const nodeSerializers: Record<
   },
 }
 
+interface EmphasisMarker {
+  /** Where it stands in `out`; the first one of a block may be moved on by the block's own prefix. */
+  at: number
+  text: string
+  opens: boolean
+}
+
+function emphasisSerializer(usual: string): MarkSerializerSpec {
+  const write = (opens: boolean) => (state: MarkdownSerializerState, mark: PMMark) => {
+    const text = (mark.attrs.markdownMarkup as string) || usual
+    const { emphasisMarkers, out } = state as SerializerState
+    emphasisMarkers?.push({ at: out.length, text, opens })
+    return text
+  }
+  return {
+    open: write(true),
+    close: write(false),
+    mixable: true,
+    expelEnclosingWhitespace: true,
+  }
+}
+
+const isWordLike = (char: string | undefined) => Boolean(char && /[^\s\p{P}\p{S}]/u.test(char))
+const isPunctuation = (char: string | undefined) => Boolean(char && /[\p{P}\p{S}]/u.test(char))
+/** Text that means something only as it is typed: an address or a tag. */
+const VERBATIM_WORD = /:\/\/|www\.|@|^#/iu
+
+/**
+ * Markdown does not read a marker as emphasis when it stands between a letter and punctuation:
+ * `a**"b"**c`, `**[b](url)**c`. The letter is then written as a character reference, which ends and
+ * begins with punctuation and is read back as the same letter in every Markdown program.
+ */
+function separateEmphasis(out: string, from: number, markers: EmphasisMarker[]): string {
+  const runs: { start: number; end: number; opens: boolean | null }[] = []
+  let search = from
+  for (const { at, text, opens } of markers) {
+    const start = out.indexOf(text, Math.max(at, search))
+    if (start < 0) return out
+    search = start + text.length
+    const last = runs[runs.length - 1]
+    if (last?.end === start && out[start - 1] === text[0]) {
+      last.end = search
+      if (last.opens !== opens) last.opens = null
+    } else runs.push({ start, end: search, opens })
+  }
+  const letters = new Map<number, string>()
+  for (const { start, end, opens } of runs) {
+    // A closing marker directly before an opening one of the same kind is another matter.
+    if (opens === null) continue
+    const before = Array.from(out.slice(Math.max(from, start - 2), start)).pop()
+    const after = Array.from(out.slice(end, end + 2))[0]
+    const [letter, inner] = opens ? [before, after] : [after, before]
+    // `_` is never read as emphasis next to a letter.
+    if (!letter || !isWordLike(letter) || !(isPunctuation(inner) || out[start] === "_")) continue
+    const word = opens
+      ? /\S*$/u.exec(out.slice(from, start))?.[0]
+      : /^\S*/u.exec(out.slice(end))?.[0]
+    if (!VERBATIM_WORD.test(word ?? "")) letters.set(opens ? start - letter.length : end, letter)
+  }
+  for (const [at, letter] of [...letters].sort(([a], [b]) => b - a))
+    out = out.slice(0, at) + referenceFor(letter) + out.slice(at + letter.length)
+  return out
+}
+
 const markSerializers: Record<string, MarkSerializerSpec> = {
   highlight: { open: "==", close: "==", mixable: true, expelEnclosingWhitespace: true },
-  bold: {
-    open: (_state, mark) => mark.attrs.markdownMarkup || "**",
-    close: (_state, mark) => mark.attrs.markdownMarkup || "**",
-    mixable: true,
-    expelEnclosingWhitespace: true,
-  },
-  italic: {
-    open: (_state, mark) => mark.attrs.markdownMarkup || "*",
-    close: (_state, mark) => mark.attrs.markdownMarkup || "*",
-    mixable: true,
-    expelEnclosingWhitespace: true,
-  },
-  strike: { open: "~~", close: "~~", mixable: true, expelEnclosingWhitespace: true },
+  bold: emphasisSerializer("**"),
+  italic: emphasisSerializer("*"),
+  strike: emphasisSerializer("~~"),
   code: {
     open: (_state, _mark, parent, index) => backticksFor(parent.child(index), -1),
     close: (_state, _mark, parent, index) => backticksFor(parent.child(index - 1), 1),
@@ -564,6 +620,15 @@ const SerializerStateCtor = MarkdownSerializerState as unknown as new (
 export function createSerializerState(): SerializerState {
   const state = new SerializerStateCtor(nodeSerializers, markSerializers, { tightLists: true })
   state.esc = ambyEsc
+  const renderInline = state.renderInline.bind(state)
+  state.renderInline = (parent, fromBlockStart) => {
+    const from = state.out.length
+    const markers: EmphasisMarker[] = []
+    state.emphasisMarkers = markers
+    renderInline(parent, fromBlockStart)
+    state.emphasisMarkers = undefined
+    if (markers.length) state.out = separateEmphasis(state.out, from, markers)
+  }
   return state
 }
 

@@ -1,6 +1,7 @@
 use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 #[cfg(any(test, feature = "test-support"))]
 use std::cell::Cell;
 use std::fs;
@@ -302,6 +303,33 @@ pub fn prepare_note_index_from_parts(
     })
 }
 
+/// The text of a note as search reads it. The editor writes a letter beside emphasis that begins or
+/// ends with punctuation as a decimal reference (`wor&#100;**"x"**`); search must find the word.
+pub(super) fn searchable_text(body: &str) -> Cow<'_, str> {
+    if !body.contains("&#") {
+        return Cow::Borrowed(body);
+    }
+    let mut out = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some(start) = rest.find("&#") {
+        let digits = &rest[start + 2..];
+        let length = digits.bytes().take_while(u8::is_ascii_digit).count();
+        let letter = (digits.as_bytes().get(length) == Some(&b';'))
+            .then(|| digits[..length].parse().ok().and_then(char::from_u32))
+            .flatten()
+            .filter(|char| char.is_alphanumeric());
+        let (keep, skip) = match letter {
+            Some(_) => (start, start + 2 + length + 1),
+            None => (start + 2, start + 2),
+        };
+        out.push_str(&rest[..keep]);
+        out.extend(letter);
+        rest = &rest[skip..];
+    }
+    out.push_str(rest);
+    Cow::Owned(out)
+}
+
 pub fn apply_prepared_note_index(
     tx: &rusqlite::Transaction<'_>,
     prepared: &PreparedNoteIndex,
@@ -342,7 +370,7 @@ fn apply_prepared_note_index_inner(
             prepared.title,
             prepared.mtime,
             prepared.size,
-            prepared.body,
+            searchable_text(&prepared.body),
             word_count(&prepared.body) as i64,
             prepared.mtime_ns
         ],

@@ -641,6 +641,37 @@ mod tests {
     }
 
     #[test]
+    fn search_finds_a_word_whose_letter_is_written_as_a_reference() {
+        let vault = temp_vault("letter-reference");
+        let path = vault.join("A.md");
+        fs::write(
+            &path,
+            "# Title\n\nслов&#1086;**«x»**&#1090;ест &#32;a &amp; &#x41; &#; &#9999999999;",
+        )
+        .unwrap();
+        let conn = open_conn(&vault);
+        let id = load_vault(&conn, &vault).unwrap().notes[0].id.clone();
+        let check = |body: &str| {
+            for word in ["слово", "тест"] {
+                assert_eq!(
+                    search_notes(&conn, &vault, word).unwrap().len(),
+                    1,
+                    "{word}: {body}"
+                );
+            }
+            let tags: i64 = conn
+                .query_row("SELECT count(*) FROM tags", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(tags, 0, "{body}");
+        };
+        check("read from the vault");
+        let body = "one слов&#1086;**«y»**&#1090;ест";
+        fs::write(&path, format!("---\namby-id: {id}\n---\n{body}")).unwrap();
+        upsert_note_index(&conn, &vault, &id, body, &path).unwrap();
+        check("saved by the editor");
+    }
+
+    #[test]
     fn failed_incremental_upsert_rolls_back_notes_tags_and_links() {
         let vault = temp_vault("incremental-rollback");
         let source = vault.join("A.md");

@@ -11,7 +11,7 @@ use super::identity::{
     CONFLICT_PREFIX,
 };
 use super::links::{extract_links, resolve_links};
-use super::note_index::{list_notes, IndexedNote};
+use super::note_index::{list_notes, searchable_text, IndexedNote};
 use super::tags::extract_tags;
 use crate::frontmatter;
 use crate::history;
@@ -395,7 +395,7 @@ pub(super) fn upsert_scanned_note(
                 title,
                 note.mtime,
                 note.size,
-                note.body,
+                searchable_text(&note.body),
                 word_count(&note.body) as i64,
                 note.mtime_ns
             ])

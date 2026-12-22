@@ -106,9 +106,6 @@ describe("text with underline or colour keeps its other marks", () => {
           for (const style of [[underline], [colour], [colour, underline]])
             for (const linked of [[], [link]])
               for (const left of [[], [emphasis[0]], [link]]) {
-                // `**a[b](…)**c` is not bold in Markdown, with or without a style: not this card.
-                if (left[0] === emphasis[0] && set.includes(left[0]) && linked[0] && after === "c")
-                  continue
                 const own = [...set, ...style, ...linked]
                 const doc = paragraph([before, ...left], [text, ...own], [after])
                 const markdown = docToNormalizedMarkdown(doc)
@@ -143,6 +140,84 @@ describe("text with underline or colour keeps its other marks", () => {
           characters(doc),
         )
       }
+  })
+})
+
+// Card 43wzmn: `a**"b"**c` is not emphasis in Markdown, so the mark was lost on save.
+describe("emphasis between a letter and punctuation", () => {
+  it.each([
+    ['"b"', "a", "c", '&#97;**"b"**&#99;'],
+    ["(b", "a", "c", "&#97;**(b**c"],
+    ["b)", "a", "c", "a**b)**&#99;"],
+    ["b", "a", "c", "a**b**c"],
+    ['"b"', "a ", " c", 'a **"b"** c'],
+    ['"b"', "(", ")", '(**"b"**)'],
+    ["「b」", "は", "で", "&#12399;**「b」**&#12391;"],
+    ['"b"', "𝒶", "𝒷", '&#119990;**"b"**&#119991;'],
+  ])("bold %s between %s and %s", (text, before, after, written) => {
+    const doc = paragraph([before], [text, mark("bold")], [after])
+    expect(docToNormalizedMarkdown(doc)).toBe(written)
+    expect(characters(parseMarkdown(written))).toEqual(characters(doc))
+    expect(seenElsewhere(written)).toEqual(expectedElsewhere(doc))
+    expect(docToNormalizedMarkdown(parseMarkdown(written))).toBe(written)
+  })
+
+  it("survives every combination of marks, punctuation and links", () => {
+    const emphasis = ["bold", "italic", "strike", "highlight"].map((name) => mark(name))
+    const under = [
+      schema.marks.bold.create({ markdownMarkup: "__" }),
+      schema.marks.italic.create({ markdownMarkup: "_" }),
+    ]
+    const sets = [
+      ...Array.from({ length: 15 }, (_, bits) => emphasis.filter((_m, i) => (bits + 1) & (1 << i))),
+      [under[0]],
+      [under[1]],
+    ]
+    const lost: string[] = []
+    for (const [before, after] of [
+      ["a", "c"],
+      ["a", " c"],
+      ["a ", "c"],
+      ["é", "7"],
+      ["*", "*"],
+      ["$x$", "$y$"],
+    ])
+      for (const text of ["b", '"b"', "(b", "b.", "«b»", "*b*", "b & c;", "$x$", "`"])
+        for (const set of sets)
+          for (const linked of [[], [link]])
+            for (const wrap of ["paragraph", "heading"]) {
+              const inline = paragraph([before], [text, ...set, ...linked], [after]).child(0)
+              const doc = schema.nodes.doc.create(null, [
+                schema.nodes.paragraph.create(null, schema.text("first")),
+                schema.nodes[wrap].create(null, inline.content),
+              ])
+              const markdown = docToNormalizedMarkdown(doc)
+              const reread = parseMarkdown(markdown)
+              if (
+                characters(reread).join("|") !== characters(doc).join("|") ||
+                docToNormalizedMarkdown(reread) !== markdown
+              )
+                lost.push(markdown)
+            }
+    expect(lost).toEqual([])
+  })
+
+  it("does not rewrite addresses and tags", () => {
+    for (const before of ["https://example.com/a", "#tag", "me@example.com"]) {
+      const doc = paragraph([before], ['"b"', mark("bold")])
+      expect(docToNormalizedMarkdown(doc).startsWith(before)).toBe(true)
+    }
+  })
+
+  it("works in a list, a quote and a table cell", () => {
+    for (const source of [
+      '- &#97;**"b"**&#99;',
+      '> &#97;**"b"**&#99;',
+      '| h |\n| --- |\n| &#97;**"b"**&#99; |',
+    ]) {
+      const doc = parseMarkdown(source)
+      expect(docToNormalizedMarkdown(doc).trim()).toBe(source)
+    }
   })
 })
 
