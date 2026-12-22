@@ -51,9 +51,18 @@ function ValueChip({ chip }: { chip: DisplayChip }) {
 }
 
 /** One property of a card: just its value; the property's name is the tooltip. */
-export function PropertyValue({ property }: { property: DisplayProperty }) {
+export function PropertyValue({
+  property,
+  className,
+}: {
+  property: DisplayProperty
+  className?: string
+}) {
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-1" title={property.name}>
+    <span
+      className={cn("flex min-w-0 flex-wrap items-center gap-1", className)}
+      title={property.name}
+    >
       {property.chips.map((chip) => (
         <ValueChip key={chip.key} chip={chip} />
       ))}

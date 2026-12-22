@@ -70,6 +70,7 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Database export:** CSV and SQLite files contain every row of the view you are looking at, not only the rows already on screen. If the data changes during the export or cannot be read in full, Amby tells you and writes no file.
 - **Database export:** checkboxes, select, status and multi-select options, the end of a date range, files, related pages and formula and rollup results are no longer left empty. A failed formula or rollup is written as `#ERROR`.
 - **Database export:** a property called "Title", or two properties that differ only in letter case, no longer produce a SQLite file that cannot be loaded.
+- **Databases:** a filled Files property shows the file names in a table instead of a dash.
 - **Databases:** a table reports an error instead of showing incomplete related rows when they cannot be read, and a batch edit that could not save a version can be retried at once.
 - **Databases:** if Amby stops while creating a two-way relation or changing related rows, the same action can be repeated afterwards instead of failing.
 - **Folders:** a new folder's name can no longer contain `/` or `..`, so it is always created where you asked, including through plugins.
