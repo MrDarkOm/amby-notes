@@ -187,6 +187,7 @@ icons_favorites_migration_failed
 icons_favorites_migration_icon_skipped
 icons_favorites_migration_key_skipped
 icons_favorites_remap_rollback_failed
+id_migration.progress_listen_failed
 index.load
 index.rebuild
 index.refresh

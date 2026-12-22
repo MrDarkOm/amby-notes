@@ -2569,6 +2569,12 @@ export const en = {
     draftRestore: "Restore",
     draftDiscard: "Discard",
   },
+  vaultPreparing: {
+    title: "Preparing the vault for its first opening",
+    description:
+      "Amby adds a service ID to every note. The original files are kept in a backup. This is needed only once.",
+    progress: "Notes ready: {{done}} of {{total}}",
+  },
   conflict: {
     deletedBannerTitle: "The file was deleted outside Amby. The text is still open here",
     pausedAutosaveBannerTitle: "Autosave paused",

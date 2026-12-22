@@ -2635,6 +2635,12 @@ export const ptBR = {
     draftRestore: "Restaurar",
     draftDiscard: "Descartar",
   },
+  vaultPreparing: {
+    title: "Preparando o cofre para a primeira abertura",
+    description:
+      "O Amby adiciona um identificador interno a cada nota. Os arquivos originais ficam em um backup. Isso só é necessário uma vez.",
+    progress: "Notas prontas: {{done}} de {{total}}",
+  },
   conflict: {
     deletedBannerTitle: "O arquivo foi excluído fora do Amby. O texto continua aberto aqui",
     pausedAutosaveBannerTitle: "Salvamento automático pausado",

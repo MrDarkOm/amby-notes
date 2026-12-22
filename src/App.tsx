@@ -14,6 +14,7 @@ import { runAutomaticAppUpdate, type StartupUpdateResult } from "./lib/app-updat
 import { isTauri } from "./lib/storage"
 import { EmojiPickerWarmup } from "./components/workspace/emoji-picker-warmup"
 import { Workspace } from "./components/workspace/workspace"
+import { VaultPreparing } from "./components/workspace/vault-preparing"
 import { ExternalConflictDialog } from "./components/workspace/external-conflict-dialog"
 
 // Shown once, on the first launch: kept out of the startup bundle.
@@ -83,6 +84,7 @@ function PreferencesGate() {
       <Workspace />
       <EmojiPickerWarmup />
       <ExternalConflictDialog />
+      <VaultPreparing />
     </>
   )
 }

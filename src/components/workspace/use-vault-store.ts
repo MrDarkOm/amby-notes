@@ -12,6 +12,8 @@ interface VaultStore {
   vault: string | null
   /** Blocks new property intents while the active backend context is changing. */
   switching: boolean
+  /** Notes that got their ID so far, while a vault is prepared for its first opening. */
+  preparing: { done: number; total: number } | null
   /** False until startup has decided whether to reopen a vault; the start screen shows a loader meanwhile. */
   startupResolved: boolean
   /** Increments only after a vault activation has succeeded. */
@@ -33,6 +35,7 @@ interface VaultStore {
 export const useVaultStore = create<VaultStore>((set) => ({
   vault: null,
   switching: false,
+  preparing: null,
   startupResolved: false,
   generation: 1,
   backendGeneration: null,

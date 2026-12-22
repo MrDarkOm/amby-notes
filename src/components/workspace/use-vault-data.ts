@@ -359,6 +359,8 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
         return
       }
       if (desktop && activateBackend && path) {
+        const showPreparing = (done: number, total: number) =>
+          useVaultStore.setState({ preparing: { done, total } })
         let preflight = await preflightVault(path)
         let unfinished = preflight.unfinishedMigrations[0]
         while (unfinished) {
@@ -366,7 +368,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
             confirmations.resumeMigration({ files: unfinished.files.length }),
           )
           if (resume) {
-            await recoverIdMigration(path, unfinished.journalPath, "resume")
+            await recoverIdMigration(path, unfinished.journalPath, "resume", showPreparing)
             preflight = await preflightVault(path)
             unfinished = preflight.unfinishedMigrations[0]
           } else {
@@ -380,7 +382,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
           }
         }
         if (preflight.plannedIdWrites.length > 0) {
-          await applyIdMigration(path)
+          await applyIdMigration(path, showPreparing)
         }
       }
       await flushIconsFavorites()
@@ -553,7 +555,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     } finally {
       if (switchRef.current.requestId === requestId) {
         switchRef.current = { ...switchRef.current, inFlight: false }
-        useVaultStore.setState({ switching: false })
+        useVaultStore.setState({ switching: false, preparing: null })
       }
     }
   }

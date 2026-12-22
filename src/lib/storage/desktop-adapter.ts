@@ -1,3 +1,5 @@
+import { listen } from "@tauri-apps/api/event"
+import { errorType, logger } from "@/lib/logger"
 import { commands, type DatabaseSummary as BindingDatabaseSummary } from "@/lib/bindings"
 import { unwrapCommand } from "./ipc-result"
 import { isValidItemName } from "./item-name"
@@ -124,6 +126,7 @@ import type {
   HistoryCleanupResult,
   HistoryRetention,
   HistoryStats,
+  IdMigrationProgress,
   IdMigrationRecovery,
   IdMigrationRecoveryAction,
   ImportedAsset,
@@ -276,6 +279,27 @@ function toBindingQuerySource(sourceRequest: DatabaseQueryRequest["source"]) {
 
 const BY_NAME_ONLY =
   "The desktop app changes properties by name (docs/sync-plan.md, З60), not by the old contract"
+
+/** Listens from before the work starts until it ends; a missing listener never stops the work. */
+async function withIdMigrationProgress<T>(
+  onProgress: IdMigrationProgress | undefined,
+  work: () => Promise<T>,
+): Promise<T> {
+  const stop = onProgress
+    ? await listen<{ done: number; total: number }>("amby:id-migration-progress", (event) =>
+        onProgress(event.payload.done, event.payload.total),
+      ).catch((error) => {
+        // Without the listener only the progress is missing; the migration itself still runs.
+        logger.warn("id_migration.progress_listen_failed", { errorType: errorType(error) })
+        return undefined
+      })
+    : undefined
+  try {
+    return await work()
+  } finally {
+    stop?.()
+  }
+}
 
 export class DesktopAdapter implements StoragePort {
   async getDatabaseModuleState(): Promise<DatabaseModuleState> {
@@ -831,8 +855,10 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.preflightVault(vaultPath))
   }
 
-  async applyIdMigration(vaultPath: string): Promise<void> {
-    await unwrapCommand(commands.applyIdMigration(vaultPath))
+  async applyIdMigration(vaultPath: string, onProgress?: IdMigrationProgress): Promise<void> {
+    await withIdMigrationProgress(onProgress, () =>
+      unwrapCommand(commands.applyIdMigration(vaultPath)),
+    )
   }
 
   async inspectIdMigrations(vaultPath: string): Promise<IdMigrationRecovery[]> {
@@ -843,8 +869,11 @@ export class DesktopAdapter implements StoragePort {
     vaultPath: string,
     journalPath: string,
     action: IdMigrationRecoveryAction,
+    onProgress?: IdMigrationProgress,
   ): Promise<IdMigrationRecovery> {
-    return unwrapCommand(commands.recoverIdMigration(vaultPath, journalPath, action))
+    return withIdMigrationProgress(onProgress, () =>
+      unwrapCommand(commands.recoverIdMigration(vaultPath, journalPath, action)),
+    )
   }
 
   async listFiles(_vaultPath: string): Promise<TreeItem[]> {

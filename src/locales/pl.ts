@@ -2641,6 +2641,12 @@ export const pl = {
     draftRestore: "Przywróć",
     draftDiscard: "Odrzuć",
   },
+  vaultPreparing: {
+    title: "Przygotowywanie sejfu do pierwszego otwarcia",
+    description:
+      "Amby dodaje do każdej notatki wewnętrzny identyfikator. Oryginalne pliki zostają w kopii zapasowej. Trzeba to zrobić tylko raz.",
+    progress: "Gotowe notatki: {{done}} z {{total}}",
+  },
   conflict: {
     deletedBannerTitle: "Plik został usunięty poza Amby. Tekst jest tu nadal otwarty",
     pausedAutosaveBannerTitle: "Autozapis wstrzymany",

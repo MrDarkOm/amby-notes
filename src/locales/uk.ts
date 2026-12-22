@@ -2630,6 +2630,12 @@ export const uk = {
     draftRestore: "Відновити",
     draftDiscard: "Відхилити",
   },
+  vaultPreparing: {
+    title: "Готуємо сховище до першого відкриття",
+    description:
+      "Amby додає до кожної нотатки службовий номер. Початкові файли зберігаються в резервній копії. Це потрібно лише один раз.",
+    progress: "Готово нотаток: {{done}} із {{total}}",
+  },
   conflict: {
     deletedBannerTitle: "Файл видалено поза Amby. Текст тут досі відкритий",
     pausedAutosaveBannerTitle: "Автозбереження призупинено",

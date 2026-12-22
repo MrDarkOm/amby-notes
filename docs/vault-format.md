@@ -400,9 +400,13 @@ durable per-file progress (`pending`, `backupCreated`, `applied`, or
 `rolledBack`). Journal writes are atomic and sync both the journal and its
 parent directory.
 
-For every planned note Amby publishes a no-replace raw-byte backup first,
-records that backup, atomically writes the ID, and then records that the note
-was applied. A journal is marked `completed` only after every file is applied.
+Notes are processed in groups of 64. For a group Amby first publishes the
+no-replace raw-byte backups and records them in one journal write, then writes the IDs
+atomically and records the notes as applied in a second one. Each backup and each note
+is durable by itself, and no note is written before the backup of its whole group
+is recorded. After a stop the files can therefore only be ahead of the journal, by at most one
+group. A failure on one note stops the migration after its group; the notes that were written are
+recorded. A journal is marked `completed` only after every file is applied.
 On the next vault-open attempt an incomplete (`planned` or `inProgress`)
 journal is surfaced before indexing; the user may resume it, roll it back, or
 inspect it without opening the vault. Resume recognises a note that already

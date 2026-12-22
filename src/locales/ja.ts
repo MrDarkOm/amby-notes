@@ -2593,6 +2593,12 @@ export const ja = {
     draftRestore: "復元",
     draftDiscard: "破棄",
   },
+  vaultPreparing: {
+    title: "初めて開くためにボールトを準備しています",
+    description:
+      "Amby は各ノートに内部 ID を追加します。元のファイルはバックアップに残ります。この処理は一度だけです。",
+    progress: "完了したノート: {{done}} / {{total}}",
+  },
   conflict: {
     deletedBannerTitle: "ファイルは Amby の外部で削除されました。テキストはここでまだ開いています",
     pausedAutosaveBannerTitle: "自動保存を一時停止中",

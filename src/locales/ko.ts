@@ -2562,6 +2562,12 @@ export const ko = {
     draftRestore: "복원",
     draftDiscard: "버리기",
   },
+  vaultPreparing: {
+    title: "처음 열기 위해 보관함을 준비하는 중",
+    description:
+      "Amby가 각 노트에 내부 ID를 추가합니다. 원본 파일은 백업에 보관됩니다. 이 작업은 한 번만 필요합니다.",
+    progress: "완료된 노트: {{done}} / {{total}}",
+  },
   conflict: {
     deletedBannerTitle: "Amby 밖에서 파일이 삭제되었습니다. 텍스트는 여기에 그대로 열려 있습니다",
     pausedAutosaveBannerTitle: "자동 저장 일시 중지됨",

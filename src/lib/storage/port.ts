@@ -9,6 +9,7 @@ import type {
   HistoryCleanupResult,
   HistoryRetention,
   HistoryStats,
+  IdMigrationProgress,
   IdMigrationRecovery,
   IdMigrationRecoveryAction,
   ImportedAsset,
@@ -62,12 +63,13 @@ export interface StoragePort
    */
   refreshVaultPaths(paths: string[]): Promise<PathsRefresh | null>
   preflightVault(vaultPath: string): Promise<VaultPreflight>
-  applyIdMigration(vaultPath: string): Promise<void>
+  applyIdMigration(vaultPath: string, onProgress?: IdMigrationProgress): Promise<void>
   inspectIdMigrations(vaultPath: string): Promise<IdMigrationRecovery[]>
   recoverIdMigration(
     vaultPath: string,
     journalPath: string,
     action: IdMigrationRecoveryAction,
+    onProgress?: IdMigrationProgress,
   ): Promise<IdMigrationRecovery>
   listFiles(vaultPath: string): Promise<TreeItem[]>
 

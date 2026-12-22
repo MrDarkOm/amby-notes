@@ -378,10 +378,112 @@ fn confined_migration_path(
         .map_err(|error| format!("{label}: {error}"))
 }
 
+/// How many notes share one journal write. The journal lists the whole vault and every write of
+/// it is forced to disk, so one per note made the first opening of a large vault take minutes.
+const MIGRATION_GROUP: usize = 64;
+/// Durable writes wait for the disk, not for the processor; a few at once finish sooner.
+const MIGRATION_WRITERS: usize = 8;
+
+/// Reports `(done, total)` notes: once at the start and after every group.
+pub type MigrationProgress<'a> = &'a mut dyn FnMut(usize, usize);
+
+/// Runs `work` for every index on a few threads. The results come back in the order of `indexes`.
+fn in_parallel(
+    indexes: &[usize],
+    work: impl Fn(usize) -> Result<(), String> + Sync,
+) -> Vec<(usize, Result<(), String>)> {
+    if indexes.len() < 2 {
+        return indexes.iter().map(|&index| (index, work(index))).collect();
+    }
+    let size = indexes.len().div_ceil(MIGRATION_WRITERS);
+    let work = &work;
+    std::thread::scope(|scope| {
+        let writers: Vec<_> = indexes
+            .chunks(size)
+            .map(|part| {
+                scope.spawn(move || {
+                    part.iter()
+                        .map(|&index| (index, work(index)))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        writers
+            .into_iter()
+            .flat_map(|writer| match writer.join() {
+                Ok(results) => results,
+                Err(panic) => std::panic::resume_unwind(panic),
+            })
+            .collect()
+    })
+}
+
+/// Records the notes that were written, then returns the first failure. The journal is written
+/// even after a failure so that a resume knows how far the group came.
+fn record_group(
+    journal_path: &Path,
+    journal: &mut IdMigrationJournal,
+    results: Vec<(usize, Result<(), String>)>,
+    reached: IdMigrationFileStatus,
+) -> Result<(), String> {
+    let mut failure = None;
+    for (index, result) in results {
+        match result {
+            Ok(()) => journal.files[index].status = reached.clone(),
+            Err(error) => {
+                failure.get_or_insert(error);
+            }
+        }
+    }
+    let recorded = write_migration_journal(journal_path, journal);
+    failure.map_or(recorded, Err)
+}
+
+/// Publishes the raw bytes of a note as its backup; an existing backup is never replaced.
+fn back_up_note(source: &Path, backup: &Path) -> Result<(), String> {
+    let original = fs::read(source).map_err(|error| error.to_string())?;
+    if let Some(parent) = backup.parent() {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    match frontmatter::atomic_write_bytes_new(backup, &original) {
+        Ok(()) | Err(frontmatter::AtomicCreateError::AlreadyExists) => Ok(()),
+        Err(frontmatter::AtomicCreateError::Other(error)) => Err(error),
+    }
+}
+
+/// Writes the planned ID into a note whose bytes still equal its backup.
+fn write_planned_id(
+    source: &Path,
+    backup: &Path,
+    file: &IdMigrationFile,
+    version: u8,
+) -> Result<(), String> {
+    let original = fs::read(backup).map_err(|error| error.to_string())?;
+    let current = fs::read(source).map_err(|error| error.to_string())?;
+    let outputs = migration_outputs(&original, &file.id, version)
+        .map_err(|error| format!("{}: {error}", file.path))?;
+    if outputs.contains(&current) {
+        return Ok(());
+    }
+    if current != original {
+        return Err(format!(
+            "Refusing to overwrite a note changed after its migration backup: {}",
+            file.path
+        ));
+    }
+    let original_text = std::str::from_utf8(&original).map_err(|error| error.to_string())?;
+    let next = frontmatter::body_with_id(original_text, &file.id)?;
+    frontmatter::atomic_write_bytes(source, next.as_bytes())
+}
+
+/// Applies the plan group by group. In a group every backup is durable and recorded before the
+/// first note is written, so after a stop the files can only be ahead of the journal: resume and
+/// rollback compare the bytes and recognise both states.
 pub fn apply_migration_journal(
     vault: &Path,
     journal_path: &Path,
     journal: &mut IdMigrationJournal,
+    progress: MigrationProgress,
 ) -> Result<(), String> {
     let (_backup_root, file_paths) = validate_migration_paths(vault, journal_path, journal)?;
     if matches!(journal.status, IdMigrationStatus::Completed) {
@@ -390,56 +492,44 @@ pub fn apply_migration_journal(
     if matches!(journal.status, IdMigrationStatus::RolledBack) {
         return Err("Cannot resume a rolled-back migration".to_string());
     }
+    let rolled_back = |file: &&IdMigrationFile| file.status == IdMigrationFileStatus::RolledBack;
+    if let Some(file) = journal.files.iter().find(rolled_back) {
+        return Err(format!("Cannot resume rolled-back note: {}", file.path));
+    }
     journal.status = IdMigrationStatus::InProgress;
     write_migration_journal(journal_path, journal)?;
 
-    for (index, (source, backup)) in file_paths.iter().enumerate() {
-        let file = &journal.files[index];
-        let file_path = file.path.clone();
-        let file_id = file.id.clone();
-        let status = file.status.clone();
-        if matches!(status, IdMigrationFileStatus::Applied) {
-            continue;
-        }
-        if matches!(status, IdMigrationFileStatus::RolledBack) {
-            return Err(format!("Cannot resume rolled-back note: {file_path}"));
-        }
-
-        if matches!(status, IdMigrationFileStatus::Pending) {
-            let original = fs::read(source).map_err(|error| error.to_string())?;
-            if let Some(parent) = backup.parent() {
-                fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-            }
-            match frontmatter::atomic_write_bytes_new(backup, &original) {
-                Ok(()) | Err(frontmatter::AtomicCreateError::AlreadyExists) => {}
-                Err(frontmatter::AtomicCreateError::Other(error)) => return Err(error),
-            }
+    let total = journal.files.len();
+    progress(0, total);
+    for start in (0..total).step_by(MIGRATION_GROUP) {
+        let end = (start + MIGRATION_GROUP).min(total);
+        let with_status = |journal: &IdMigrationJournal, status: IdMigrationFileStatus| {
+            (start..end)
+                .filter(|&index| journal.files[index].status == status)
+                .collect::<Vec<_>>()
+        };
+        let pending = with_status(journal, IdMigrationFileStatus::Pending);
+        if !pending.is_empty() {
+            let results = in_parallel(&pending, |index| {
+                let (source, backup) = &file_paths[index];
+                back_up_note(source, backup)
+            });
             check_migration_failure(1)?;
-            journal.files[index].status = IdMigrationFileStatus::BackupCreated;
-            write_migration_journal(journal_path, journal)?;
+            let reached = IdMigrationFileStatus::BackupCreated;
+            record_group(journal_path, journal, results, reached)?;
         }
-
-        let original = fs::read(backup).map_err(|error| error.to_string())?;
-        let current = fs::read(source).map_err(|error| error.to_string())?;
-        let outputs = migration_outputs(&original, &file_id, journal.version)
-            .map_err(|error| format!("{file_path}: {error}"))?;
-        if outputs.contains(&current) {
-            journal.files[index].status = IdMigrationFileStatus::Applied;
-            write_migration_journal(journal_path, journal)?;
-            continue;
+        let backed_up = with_status(journal, IdMigrationFileStatus::BackupCreated);
+        if !backed_up.is_empty() {
+            let (files, version) = (&journal.files, journal.version);
+            let results = in_parallel(&backed_up, |index| {
+                let (source, backup) = &file_paths[index];
+                write_planned_id(source, backup, &files[index], version)
+            });
+            check_migration_failure(2)?;
+            let reached = IdMigrationFileStatus::Applied;
+            record_group(journal_path, journal, results, reached)?;
         }
-        if current != original {
-            return Err(format!(
-                "Refusing to overwrite a note changed after its migration backup: {}",
-                file_path
-            ));
-        }
-        let original_text = std::str::from_utf8(&original).map_err(|error| error.to_string())?;
-        let next = frontmatter::body_with_id(original_text, &file_id)?;
-        frontmatter::atomic_write_bytes(source, next.as_bytes())?;
-        check_migration_failure(2)?;
-        journal.files[index].status = IdMigrationFileStatus::Applied;
-        write_migration_journal(journal_path, journal)?;
+        progress(end, total);
     }
 
     journal.status = IdMigrationStatus::Completed;
@@ -584,6 +674,15 @@ pub fn recover_id_migration(
     journal_path: &str,
     action: IdMigrationRecoveryAction,
 ) -> Result<IdMigrationRecovery, String> {
+    recover_id_migration_with_progress(vault, journal_path, action, &mut |_, _| {})
+}
+
+pub fn recover_id_migration_with_progress(
+    vault: &Path,
+    journal_path: &str,
+    action: IdMigrationRecoveryAction,
+    progress: MigrationProgress,
+) -> Result<IdMigrationRecovery, String> {
     let journal_path = checked_journal_path(vault, journal_path)?;
     let Some(mut journal) = read_migration_journal(&journal_path)? else {
         return Err("This migration was already completed and needs no recovery".to_string());
@@ -592,7 +691,7 @@ pub fn recover_id_migration(
     match action {
         IdMigrationRecoveryAction::InspectOnly => {}
         IdMigrationRecoveryAction::Resume => {
-            apply_migration_journal(vault, &journal_path, &mut journal)?
+            apply_migration_journal(vault, &journal_path, &mut journal, progress)?
         }
         IdMigrationRecoveryAction::Rollback => {
             rollback_migration_journal(vault, &journal_path, &mut journal)?
@@ -629,11 +728,18 @@ pub fn apply_note_id_migration(vault: &Path, rel_path: &str) -> Result<(), Strin
     if frontmatter::body_with_id(&content, &Ulid::generate().to_string()).is_err() {
         return Ok(());
     }
-    apply_planned_id_writes(vault, &[rel_path.to_string()])?;
+    apply_planned_id_writes(vault, &[rel_path.to_string()], &mut |_, _| {})?;
     Ok(())
 }
 
 pub fn apply_id_migration(vault: &Path) -> Result<IdMigrationResult, String> {
+    apply_id_migration_with_progress(vault, &mut |_, _| {})
+}
+
+pub fn apply_id_migration_with_progress(
+    vault: &Path,
+    progress: MigrationProgress,
+) -> Result<IdMigrationResult, String> {
     // The preflight lists unfinished migrations as well; the journals are scanned once.
     let preflight = preflight_vault(vault)?;
     if let Some(recovery) = preflight.unfinished_migrations.first() {
@@ -652,11 +758,15 @@ pub fn apply_id_migration(vault: &Path) -> Result<IdMigrationResult, String> {
             status: IdMigrationStatus::Completed,
         });
     }
-    apply_planned_id_writes(vault, &preflight.planned_id_writes)
+    apply_planned_id_writes(vault, &preflight.planned_id_writes, progress)
 }
 
 /// Journal, back up and write the planned `amby-id` assignments (vault-relative paths).
-fn apply_planned_id_writes(vault: &Path, planned: &[String]) -> Result<IdMigrationResult, String> {
+fn apply_planned_id_writes(
+    vault: &Path,
+    planned: &[String],
+    progress: MigrationProgress,
+) -> Result<IdMigrationResult, String> {
     let stamp = std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|error| error.to_string())?
@@ -688,7 +798,7 @@ fn apply_planned_id_writes(vault: &Path, planned: &[String]) -> Result<IdMigrati
             .collect::<Result<Vec<_>, String>>()?,
     };
     write_migration_journal(&journal_path, &journal)?;
-    apply_migration_journal(vault, &journal_path, &mut journal)?;
+    apply_migration_journal(vault, &journal_path, &mut journal, progress)?;
     Ok(IdMigrationResult {
         backup_path: path_string(&abs_from_rel(vault, &backup_relative)),
         journal_path: path_string(&journal_path),
@@ -818,7 +928,7 @@ mod tests {
             write_migration_journal(&path, &journal).unwrap();
             let before = fs::read(&path).unwrap();
             assert!(
-                apply_migration_journal(&vault, &path, &mut journal).is_err(),
+                apply_migration_journal(&vault, &path, &mut journal, &mut |_, _| {}).is_err(),
                 "{bad}"
             );
             assert!(
@@ -848,13 +958,13 @@ mod tests {
             write_migration_journal(&path, &journal).unwrap();
             let before = fs::read(&path).unwrap();
             assert!(
-                apply_migration_journal(&vault, &path, &mut journal).is_err(),
+                apply_migration_journal(&vault, &path, &mut journal, &mut |_, _| {}).is_err(),
                 "{bad}"
             );
             assert_eq!(fs::read(&path).unwrap(), before);
             journal.files[0].backup_path = "Note.md".into();
             journal.files.push(journal.files[0].clone());
-            assert!(apply_migration_journal(&vault, &path, &mut journal).is_err());
+            assert!(apply_migration_journal(&vault, &path, &mut journal, &mut |_, _| {}).is_err());
             assert_eq!(fs::read(vault.join("Note.md")).unwrap(), b"original\n");
             fs::remove_dir_all(vault).unwrap();
         }
@@ -889,6 +999,159 @@ mod tests {
         fs::remove_dir_all(vault).unwrap();
     }
 
+    /// `count` notes with a planned journal; every third one is a CRLF file with a BOM.
+    fn planned_vault(name: &str, count: usize) -> (PathBuf, PathBuf, IdMigrationJournal) {
+        let vault = temp_vault(name);
+        let mut journal = pending_journal(".amby/backups/group", "unused.md", "unused.md");
+        journal.files.clear();
+        for index in 0..count {
+            let path = format!("Folder {}/Note {index:04}.md", index % 7);
+            fs::create_dir_all(vault.join(&path).parent().unwrap()).unwrap();
+            let text = if index % 3 == 0 {
+                format!("\u{feff}# Note {index}\r\n\r\nText\r\n")
+            } else {
+                format!("# Note {index}\n\nText\n")
+            };
+            fs::write(vault.join(&path), text).unwrap();
+            journal.files.push(IdMigrationFile {
+                path: path.clone(),
+                backup_path: path,
+                id: Ulid::generate().to_string(),
+                status: IdMigrationFileStatus::Pending,
+            });
+        }
+        let journal_path = migration_directory(&vault).join("group.json");
+        write_migration_journal(&journal_path, &journal).unwrap();
+        (vault, journal_path, journal)
+    }
+
+    fn sources(vault: &Path, journal: &IdMigrationJournal) -> Vec<Vec<u8>> {
+        let read = |file: &IdMigrationFile| fs::read(vault.join(&file.path)).unwrap();
+        journal.files.iter().map(read).collect()
+    }
+
+    fn migrated(journal: &IdMigrationJournal, originals: &[Vec<u8>]) -> Vec<Vec<u8>> {
+        let pairs = journal.files.iter().zip(originals);
+        pairs
+            .map(|(file, original)| migration_outputs(original, &file.id, 2).unwrap().remove(0))
+            .collect()
+    }
+
+    #[test]
+    fn a_large_migration_writes_the_journal_per_group_and_reports_progress() {
+        let count = MIGRATION_GROUP * 3 + 5;
+        let (vault, journal_path, mut journal) = planned_vault("groups", count);
+        let originals = sources(&vault, &journal);
+        let expected = migrated(&journal, &originals);
+        crate::atomic_fs::inject_nth_atomic_write_failure(0, false);
+        let mut seen = Vec::new();
+        apply_migration_journal(&vault, &journal_path, &mut journal, &mut |done, total| {
+            seen.push((done, total));
+        })
+        .unwrap();
+        // Two journal writes for each of the four groups, one at the start and one at the end.
+        assert_eq!(crate::atomic_fs::clear_atomic_write_failure(), 10);
+        assert_eq!(
+            seen,
+            [0, 1, 2, 3, 4].map(|group| ((group * MIGRATION_GROUP).min(count), count))
+        );
+        assert_eq!(sources(&vault, &journal), expected);
+        let backups = vault.join(&journal.backup_path);
+        for (file, original) in journal.files.iter().zip(&originals) {
+            assert_eq!(
+                &fs::read(backups.join(&file.backup_path)).unwrap(),
+                original
+            );
+        }
+        let stored = read_migration_journal(&journal_path).unwrap().unwrap();
+        assert_eq!(stored.status, IdMigrationStatus::Completed);
+        assert!(stored
+            .files
+            .iter()
+            .all(|file| file.status == IdMigrationFileStatus::Applied));
+
+        rollback_migration_journal(&vault, &journal_path, &mut journal).unwrap();
+        assert_eq!(sources(&vault, &journal), originals);
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    /// Every state a stop inside a group can leave: the files are ahead of the journal.
+    fn stop_inside_a_group(name: &str) -> (PathBuf, PathBuf, IdMigrationJournal, Vec<Vec<u8>>) {
+        let (vault, journal_path, mut journal) = planned_vault(name, MIGRATION_GROUP + 6);
+        let originals = sources(&vault, &journal);
+        let expected = migrated(&journal, &originals);
+        journal.status = IdMigrationStatus::InProgress;
+        for (index, file) in journal.files.iter_mut().enumerate() {
+            let backup = vault.join(".amby/backups/group").join(&file.backup_path);
+            let back_up = || {
+                fs::create_dir_all(backup.parent().unwrap()).unwrap();
+                fs::write(&backup, &originals[index]).unwrap();
+            };
+            match index % 4 {
+                _ if index >= MIGRATION_GROUP => {}
+                0 => back_up(),
+                1 => {
+                    back_up();
+                    file.status = IdMigrationFileStatus::BackupCreated;
+                }
+                2 => {
+                    back_up();
+                    file.status = IdMigrationFileStatus::BackupCreated;
+                    fs::write(vault.join(&file.path), &expected[index]).unwrap();
+                }
+                _ => {}
+            }
+        }
+        write_migration_journal(&journal_path, &journal).unwrap();
+        (vault, journal_path, journal, originals)
+    }
+
+    #[test]
+    fn a_stop_inside_a_group_resumes_to_the_planned_result() {
+        let (vault, journal_path, mut journal, originals) = stop_inside_a_group("group-resume");
+        apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {}).unwrap();
+        assert_eq!(sources(&vault, &journal), migrated(&journal, &originals));
+        assert_eq!(journal.status, IdMigrationStatus::Completed);
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn a_stop_inside_a_group_rolls_back_to_the_original_bytes() {
+        let (vault, journal_path, mut journal, originals) = stop_inside_a_group("group-rollback");
+        rollback_migration_journal(&vault, &journal_path, &mut journal).unwrap();
+        assert_eq!(sources(&vault, &journal), originals);
+        assert_eq!(journal.status, IdMigrationStatus::RolledBack);
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn a_note_edited_after_its_backup_stops_the_migration_and_keeps_the_edit() {
+        let (vault, journal_path, mut journal, originals) = stop_inside_a_group("group-edited");
+        let edited = vault.join(&journal.files[1].path);
+        fs::write(&edited, "# Edited meanwhile\n").unwrap();
+        let error = apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {})
+            .unwrap_err();
+        assert!(error.contains("Refusing to overwrite"), "{error}");
+        assert_eq!(fs::read(&edited).unwrap(), b"# Edited meanwhile\n");
+
+        let mut stored = read_migration_journal(&journal_path).unwrap().unwrap();
+        assert_eq!(stored.status, IdMigrationStatus::InProgress);
+        assert_eq!(stored.files[1].status, IdMigrationFileStatus::BackupCreated);
+        assert_eq!(stored.files[0].status, IdMigrationFileStatus::Applied);
+        // The next group is not started.
+        let last = stored.files.last().unwrap();
+        assert_eq!(last.status, IdMigrationFileStatus::Pending);
+        assert_eq!(
+            &fs::read(vault.join(&last.path)).unwrap(),
+            originals.last().unwrap()
+        );
+
+        fs::write(&edited, &originals[1]).unwrap();
+        apply_migration_journal(&vault, &journal_path, &mut stored, &mut |_, _| {}).unwrap();
+        assert_eq!(sources(&vault, &stored), migrated(&stored, &originals));
+        fs::remove_dir_all(vault).unwrap();
+    }
+
     #[test]
     fn valid_journal_still_applies_and_rolls_back() {
         let vault = temp_vault("valid");
@@ -899,7 +1162,8 @@ mod tests {
         let mut journal = pending_journal(".amby/backups/valid", "Note.md", "Note.md");
         write_migration_journal(&journal_path, &journal).expect("write journal");
 
-        apply_migration_journal(&vault, &journal_path, &mut journal).expect("apply migration");
+        apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {})
+            .expect("apply migration");
         assert_ne!(fs::read(&note).unwrap(), original);
         rollback_migration_journal(&vault, &journal_path, &mut journal)
             .expect("rollback migration");

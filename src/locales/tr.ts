@@ -2586,6 +2586,12 @@ export const tr = {
     draftRestore: "Geri yükle",
     draftDiscard: "At",
   },
+  vaultPreparing: {
+    title: "Kasa ilk açılış için hazırlanıyor",
+    description:
+      "Amby her nota dahili bir kimlik ekler. Özgün dosyalar bir yedekte saklanır. Bu yalnızca bir kez gerekir.",
+    progress: "Hazır notlar: {{done}} / {{total}}",
+  },
   conflict: {
     deletedBannerTitle: "Dosya Amby dışında silindi. Metin burada hâlâ açık",
     pausedAutosaveBannerTitle: "Otomatik kaydetme duraklatıldı",

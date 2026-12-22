@@ -2,7 +2,7 @@ use crate::lock_util::LockExt;
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 use crate::path_grants::{self, PathGrants};
 use crate::vault_context;
@@ -230,22 +230,54 @@ pub fn preflight_vault(
     vault_index::preflight_vault(&canonical)
 }
 
+const ID_MIGRATION_PROGRESS_EVENT: &str = "amby:id-migration-progress";
+
+#[derive(serde::Serialize, Clone)]
+struct IdMigrationProgress {
+    done: usize,
+    total: usize,
+}
+
+/// Runs an ID migration away from the main thread, where it would freeze the window for as long
+/// as it writes, and reports how many notes are done.
+async fn run_id_migration<T: Send + 'static>(
+    app: tauri::AppHandle,
+    vault_path: String,
+    run: impl FnOnce(&Path, vault_index::MigrationProgress) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let context = app.state::<vault_context::VaultContext>();
+        let _mutation_guard = context.mutation_gate.lock_or_recover();
+        let canonical =
+            trusted_vault_folder(&app, &context, &app.state::<PathGrants>(), &vault_path)?;
+        if !canonical.is_dir() {
+            return Err(format!("Vault is not a directory: {}", canonical.display()));
+        }
+        let _lease = context.reserve_desktop(&canonical)?;
+        amby_core::structural::recover_desktop(&canonical)?;
+        run(&canonical, &mut |done, total| {
+            let _ = app.emit(
+                ID_MIGRATION_PROGRESS_EVENT,
+                IdMigrationProgress { done, total },
+            );
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 #[specta::specta]
-pub fn apply_id_migration(
+pub async fn apply_id_migration(
     app: tauri::AppHandle,
-    context: tauri::State<'_, vault_context::VaultContext>,
-    grants: tauri::State<'_, PathGrants>,
     vault_path: String,
 ) -> Result<vault_index::IdMigrationResult, String> {
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
-    let canonical = trusted_vault_folder(&app, &context, &grants, &vault_path)?;
-    if !canonical.is_dir() {
-        return Err(format!("Vault is not a directory: {}", canonical.display()));
-    }
-    let _lease = context.reserve_desktop(&canonical)?;
-    amby_core::structural::recover_desktop(&canonical)?;
-    vault_index::apply_id_migration(&canonical)
+    run_id_migration(
+        app,
+        vault_path,
+        vault_index::apply_id_migration_with_progress,
+    )
+    .await
 }
 
 /// Opening one note: gives it an `amby-id` if it has none, without walking the vault (CORE-04).
@@ -284,19 +316,16 @@ pub fn inspect_id_migrations(
 
 #[tauri::command]
 #[specta::specta]
-pub fn recover_id_migration(
+pub async fn recover_id_migration(
     app: tauri::AppHandle,
-    context: tauri::State<'_, vault_context::VaultContext>,
-    grants: tauri::State<'_, PathGrants>,
     vault_path: String,
     journal_path: String,
     action: vault_index::IdMigrationRecoveryAction,
 ) -> Result<vault_index::IdMigrationRecovery, String> {
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
-    let canonical = trusted_vault_folder(&app, &context, &grants, &vault_path)?;
-    let _lease = context.reserve_desktop(&canonical)?;
-    amby_core::structural::recover_desktop(&canonical)?;
-    vault_index::recover_id_migration(&canonical, &journal_path, action)
+    run_id_migration(app, vault_path, move |vault, progress| {
+        vault_index::recover_id_migration_with_progress(vault, &journal_path, action, progress)
+    })
+    .await
 }
 
 #[tauri::command]

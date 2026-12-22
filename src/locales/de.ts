@@ -2670,6 +2670,12 @@ export const de = {
     draftRestore: "Wiederherstellen",
     draftDiscard: "Verwerfen",
   },
+  vaultPreparing: {
+    title: "Vault wird für das erste Öffnen vorbereitet",
+    description:
+      "Amby fügt jeder Notiz eine interne Kennung hinzu. Die ursprünglichen Dateien bleiben in einer Sicherung erhalten. Das ist nur einmal nötig.",
+    progress: "Fertige Notizen: {{done}} von {{total}}",
+  },
   conflict: {
     deletedBannerTitle:
       "Die Datei wurde außerhalb von Amby gelöscht. Der Text ist hier noch geöffnet",

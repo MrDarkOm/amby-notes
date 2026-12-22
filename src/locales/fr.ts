@@ -2667,6 +2667,12 @@ export const fr = {
     draftRestore: "Restaurer",
     draftDiscard: "Abandonner",
   },
+  vaultPreparing: {
+    title: "Préparation du coffre pour sa première ouverture",
+    description:
+      "Amby ajoute un identifiant interne à chaque note. Les fichiers d’origine sont conservés dans une sauvegarde. Cela n’a lieu qu’une seule fois.",
+    progress: "Notes prêtes : {{done}} sur {{total}}",
+  },
   conflict: {
     deletedBannerTitle:
       "Le fichier a été supprimé en dehors d’Amby. Le texte est toujours ouvert ici",

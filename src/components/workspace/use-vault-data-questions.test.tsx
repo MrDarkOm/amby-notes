@@ -152,6 +152,23 @@ describe("switching a vault after a failed save", () => {
   })
 })
 
+it("shows how far the first opening is, and stops showing it when it fails", async () => {
+  vi.mocked(storage.preflightVault).mockResolvedValue({
+    unfinishedMigrations: [],
+    plannedIdWrites: ["A.md"],
+  } as never)
+  let during: unknown
+  vi.mocked(storage.applyIdMigration).mockImplementation(async (_path, onProgress) => {
+    onProgress?.(64, 3000)
+    during = useVaultStore.getState().preparing
+    throw new Error("disk full")
+  })
+  await load().catch(() => {})
+  expect(during).toEqual({ done: 64, total: 3000 })
+  expect(useVaultStore.getState().preparing).toBeNull()
+  expect(useVaultStore.getState().switching).toBe(false)
+})
+
 describe("an unfinished migration of ids", () => {
   it("asks to resume with the number of files, then opens the vault once it is finished", async () => {
     vi.mocked(storage.preflightVault).mockResolvedValueOnce(unfinished).mockResolvedValue(clean)
@@ -159,7 +176,12 @@ describe("an unfinished migration of ids", () => {
     await load()
     const question = vi.mocked(confirm).mock.calls[0][0]
     expect(question.title + (question.description ?? "")).toContain("3")
-    expect(storage.recoverIdMigration).toHaveBeenCalledWith("/new", "journal.json", "resume")
+    expect(storage.recoverIdMigration).toHaveBeenCalledWith(
+      "/new",
+      "journal.json",
+      "resume",
+      expect.any(Function),
+    )
     expect(storage.loadVaultData).toHaveBeenCalledWith("/new")
   })
 

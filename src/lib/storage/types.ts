@@ -144,6 +144,8 @@ export interface VaultPreflight {
 
 type IdMigrationStatus = "planned" | "inProgress" | "completed" | "rolledBack"
 type IdMigrationFileStatus = "pending" | "backupCreated" | "applied" | "rolledBack"
+/** Notes finished so far while a vault gets its note IDs. */
+export type IdMigrationProgress = (done: number, total: number) => void
 export type IdMigrationRecoveryAction = "resume" | "rollback" | "inspectOnly"
 
 interface IdMigrationFile {

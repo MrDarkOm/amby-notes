@@ -2649,6 +2649,12 @@ export const es = {
     draftRestore: "Restaurar",
     draftDiscard: "Descartar",
   },
+  vaultPreparing: {
+    title: "Preparando la bóveda para su primera apertura",
+    description:
+      "Amby añade un identificador interno a cada nota. Los archivos originales se guardan en una copia de seguridad. Solo hace falta una vez.",
+    progress: "Notas listas: {{done}} de {{total}}",
+  },
   conflict: {
     deletedBannerTitle: "El archivo se eliminó fuera de Amby. El texto sigue abierto aquí",
     pausedAutosaveBannerTitle: "Autoguardado en pausa",

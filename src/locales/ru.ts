@@ -2608,6 +2608,12 @@ export const ru = {
     draftRestore: "Восстановить",
     draftDiscard: "Отклонить",
   },
+  vaultPreparing: {
+    title: "Готовим хранилище к первому открытию",
+    description:
+      "Amby добавляет в каждую заметку служебный номер. Исходные файлы сохраняются в резервной копии. Это нужно один раз.",
+    progress: "Готово заметок: {{done}} из {{total}}",
+  },
   conflict: {
     deletedBannerTitle: "Файл удалён вне Amby. Текст ещё открыт здесь",
     pausedAutosaveBannerTitle: "Автосохранение приостановлено",

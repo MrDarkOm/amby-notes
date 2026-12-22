@@ -79,6 +79,7 @@ import type {
   HistoryCleanupResult,
   HistoryRetention,
   HistoryStats,
+  IdMigrationProgress,
   IdMigrationRecovery,
   IdMigrationRecoveryAction,
   ImportedAsset,
@@ -192,14 +193,17 @@ export const reindexActiveVaultData = (): Promise<LoadVaultResult> =>
   traceOperation("index.rebuild", {}, () => notesRepository.reindexActiveVaultData())
 export const preflightVault = (vaultPath: string): Promise<VaultPreflight> =>
   notesRepository.preflightVault(vaultPath)
-export const applyIdMigration = (vaultPath: string): Promise<void> =>
-  notesRepository.applyIdMigration(vaultPath)
+export const applyIdMigration = (
+  vaultPath: string,
+  onProgress?: IdMigrationProgress,
+): Promise<void> => notesRepository.applyIdMigration(vaultPath, onProgress)
 export const recoverIdMigration = (
   vaultPath: string,
   journalPath: string,
   action: IdMigrationRecoveryAction,
+  onProgress?: IdMigrationProgress,
 ): Promise<IdMigrationRecovery> =>
-  notesRepository.recoverIdMigration(vaultPath, journalPath, action)
+  notesRepository.recoverIdMigration(vaultPath, journalPath, action, onProgress)
 export const readFile = (path: string): Promise<string> =>
   traceOperation("storage.read_file", {}, () => notesRepository.readFile(path))
 export const searchNotes = (query: string): Promise<SearchResult[]> =>

@@ -3,6 +3,7 @@ import type {
   CustomProperty,
   FileMetadata,
   FsMutationResult,
+  IdMigrationProgress,
   IdMigrationRecovery,
   IdMigrationRecoveryAction,
   LinkGraph,
@@ -51,16 +52,17 @@ export class NotesRepository {
     return this.port().preflightVault(vaultPath)
   }
 
-  async applyIdMigration(vaultPath: string): Promise<void> {
-    return this.port().applyIdMigration(vaultPath)
+  async applyIdMigration(vaultPath: string, onProgress?: IdMigrationProgress): Promise<void> {
+    return this.port().applyIdMigration(vaultPath, onProgress)
   }
 
   async recoverIdMigration(
     vaultPath: string,
     journalPath: string,
     action: IdMigrationRecoveryAction,
+    onProgress?: IdMigrationProgress,
   ): Promise<IdMigrationRecovery> {
-    return this.port().recoverIdMigration(vaultPath, journalPath, action)
+    return this.port().recoverIdMigration(vaultPath, journalPath, action, onProgress)
   }
 
   async searchNotes(query: string): Promise<SearchResult[]> {
