@@ -82,6 +82,14 @@ fn entry_file_path(root: &Path, id: &str) -> PathBuf {
     root.join(sanitize_id_filename(id))
 }
 
+/// Where a draft goes when another window writes a draft of the same document. `~` never occurs in the
+/// name of a current draft (`sanitize_id_filename`).
+fn set_aside_path(root: &Path, id: &str, content_hash: &str) -> PathBuf {
+    let name = sanitize_id_filename(id);
+    let stem = name.strip_suffix(".json").unwrap_or(&name);
+    root.join(format!("{stem}~{content_hash}.json"))
+}
+
 fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -130,6 +138,10 @@ fn read_all_entries(root: &Path) -> Vec<(PathBuf, RecoveryEntry)> {
 
 /// Persist an in-flight editor recovery draft in `.amby/recovery/`.
 /// Uses atomic no-truncate writes and enforces entry size & total quotas.
+///
+/// `replaces` is the content hash of the draft this writer wrote (or was given by the person) before.
+/// Only that draft is replaced: any other draft of the document belongs to another window and is set
+/// aside as an entry of its own, so it is still offered.
 pub fn save_recovery(
     vault: &Path,
     generation: u64,
@@ -137,6 +149,7 @@ pub fn save_recovery(
     document_kind: &str,
     path_hint: &str,
     content: &str,
+    replaces: Option<&str>,
 ) -> Result<RecoveryEntry, String> {
     let _lock = recovery_io_lock().lock_or_recover();
     if content.len() as u64 > MAX_ENTRY_SIZE_BYTES {
@@ -163,7 +176,26 @@ pub fn save_recovery(
 
     let payload = serde_json::to_vec_pretty(&entry).map_err(|e| e.to_string())?;
     let target = entry_file_path(&root, id);
+    if let Ok(existing) = read_entry_file(&target) {
+        let own = existing.id == id
+            && (existing.content_hash == entry.content_hash
+                || replaces == Some(existing.content_hash.as_str()));
+        if !own {
+            fs::rename(
+                &target,
+                set_aside_path(&root, &existing.id, &existing.content_hash),
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
     frontmatter::atomic_write_bytes(&target, &payload)?;
+    // The writer's previous draft may have been set aside by another window meanwhile.
+    if let Some(previous) = replaces {
+        let aside = set_aside_path(&root, id, previous);
+        if read_entry_file(&aside).is_ok_and(|e| e.id == id && e.content_hash == previous) {
+            let _ = fs::remove_file(aside);
+        }
+    }
 
     // Enforce retention and quota limits after saving.
     prune_quotas(&root);
@@ -171,40 +203,51 @@ pub fn save_recovery(
     Ok(entry)
 }
 
-/// Read a recovery entry for the given stable ID or path hint.
+/// Read the newest recovery entry for the given stable ID or path hint, leaving out the one whose
+/// content hash is `except` (the caller's own draft).
 /// Returns `Ok(None)` if no valid, non-expired entry exists.
-pub fn read_recovery(vault: &Path, id: &str) -> Result<Option<RecoveryEntry>, String> {
+pub fn read_recovery(
+    vault: &Path,
+    id: &str,
+    except: Option<&str>,
+) -> Result<Option<RecoveryEntry>, String> {
     let _lock = recovery_io_lock().lock_or_recover();
     let root = recovery_root(vault);
     if !root.exists() {
         return Ok(None);
     }
 
-    // Direct check by standard file name first.
-    let direct_path = entry_file_path(&root, id);
-    if direct_path.exists() {
-        if let Ok(entry) = read_entry_file(&direct_path) {
-            if entry.id == id || entry.path_hint == id {
-                let now = now_ms();
-                if now.saturating_sub(entry.saved_at_ms) <= RECOVERY_TTL_MS {
-                    return Ok(Some(entry));
-                }
-            }
-        }
+    let now = now_ms();
+    let matches = |entry: &RecoveryEntry| {
+        (entry.id == id || entry.path_hint == id)
+            && except != Some(entry.content_hash.as_str())
+            && now.saturating_sub(entry.saved_at_ms) <= RECOVERY_TTL_MS
+    };
+
+    // The files named after this id first: the current draft and the ones set aside.
+    let name = sanitize_id_filename(id);
+    let aside = format!("{}~", name.strip_suffix(".json").unwrap_or(&name));
+    let named = fs::read_dir(&root)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .filter(|file| {
+            let file_name = file.file_name();
+            let file_name = file_name.to_string_lossy();
+            file_name == name.as_str() || file_name.starts_with(&aside)
+        })
+        .filter_map(|file| read_entry_file(&file.path()).ok())
+        .filter(|entry| matches(entry))
+        .max_by_key(|entry| entry.saved_at_ms);
+    if named.is_some() {
+        return Ok(named);
     }
 
     // Fallback scan if id or path_hint matches another file.
-    let all = read_all_entries(&root);
-    let now = now_ms();
-    for (_path, entry) in all {
-        if (entry.id == id || entry.path_hint == id)
-            && now.saturating_sub(entry.saved_at_ms) <= RECOVERY_TTL_MS
-        {
-            return Ok(Some(entry));
-        }
-    }
-
-    Ok(None)
+    Ok(read_all_entries(&root)
+        .into_iter()
+        .map(|(_, entry)| entry)
+        .filter(|entry| matches(entry))
+        .max_by_key(|entry| entry.saved_at_ms))
 }
 
 /// Delete recovery draft(s) associated with the given ID or path hint.
@@ -355,13 +398,13 @@ mod tests {
         let content = "# Unsaved Note Draft\n\nSome draft content";
         let path_hint = "Notes/Unsaved.md";
 
-        let entry = save_recovery(&vault, 1, id, "markdown", path_hint, content).unwrap();
+        let entry = save_recovery(&vault, 1, id, "markdown", path_hint, content, None).unwrap();
         assert_eq!(entry.version, 1);
         assert_eq!(entry.id, id);
         assert_eq!(entry.content, content);
         assert_eq!(entry.path_hint, path_hint);
 
-        let read = read_recovery(&vault, id).unwrap();
+        let read = read_recovery(&vault, id, None).unwrap();
         assert!(read.is_some());
         let read_entry = read.unwrap();
         assert_eq!(read_entry.id, id);
@@ -372,7 +415,7 @@ mod tests {
         assert_eq!(list[0].id, id);
 
         delete_recovery(&vault, id, None).unwrap();
-        assert!(read_recovery(&vault, id).unwrap().is_none());
+        assert!(read_recovery(&vault, id, None).unwrap().is_none());
         assert_eq!(list_recovery(&vault).unwrap().len(), 0);
 
         fs::remove_dir_all(vault).unwrap();
@@ -385,16 +428,16 @@ mod tests {
         let path_hint = "Folder/MyCanvas.canvas";
         let content = "{\"nodes\":[]}";
 
-        save_recovery(&vault, 1, id, "canvas", path_hint, content).unwrap();
+        save_recovery(&vault, 1, id, "canvas", path_hint, content, None).unwrap();
 
         // Read by path hint
-        let read = read_recovery(&vault, path_hint).unwrap();
+        let read = read_recovery(&vault, path_hint, None).unwrap();
         assert!(read.is_some());
         assert_eq!(read.unwrap().content, content);
 
         // Delete by path hint
         delete_recovery(&vault, path_hint, None).unwrap();
-        assert!(read_recovery(&vault, id).unwrap().is_none());
+        assert!(read_recovery(&vault, id, None).unwrap().is_none());
 
         fs::remove_dir_all(vault).unwrap();
     }
@@ -403,14 +446,26 @@ mod tests {
     fn compare_and_delete_keeps_a_newer_recovery_entry() {
         let vault = temp_vault();
         let id = "cas-recovery";
-        let old = save_recovery(&vault, 1, id, "markdown", "note.md", "old").unwrap();
-        let newer = save_recovery(&vault, 1, id, "markdown", "note.md", "new").unwrap();
+        let old = save_recovery(&vault, 1, id, "markdown", "note.md", "old", None).unwrap();
+        let newer = save_recovery(
+            &vault,
+            1,
+            id,
+            "markdown",
+            "note.md",
+            "new",
+            Some(&old.content_hash),
+        )
+        .unwrap();
 
         delete_recovery(&vault, id, Some(&old.content_hash)).unwrap();
-        assert_eq!(read_recovery(&vault, id).unwrap().unwrap().content, "new");
+        assert_eq!(
+            read_recovery(&vault, id, None).unwrap().unwrap().content,
+            "new"
+        );
 
         delete_recovery(&vault, id, Some(&newer.content_hash)).unwrap();
-        assert!(read_recovery(&vault, id).unwrap().is_none());
+        assert!(read_recovery(&vault, id, None).unwrap().is_none());
         fs::remove_dir_all(vault).unwrap();
     }
 
@@ -420,9 +475,9 @@ mod tests {
         let id = "large-draft";
         let oversized = "a".repeat((MAX_ENTRY_SIZE_BYTES + 100) as usize);
 
-        let result = save_recovery(&vault, 1, id, "markdown", "large.md", &oversized);
+        let result = save_recovery(&vault, 1, id, "markdown", "large.md", &oversized, None);
         assert!(result.is_err());
-        assert!(read_recovery(&vault, id).unwrap().is_none());
+        assert!(read_recovery(&vault, id, None).unwrap().is_none());
 
         fs::remove_dir_all(vault).unwrap();
     }
@@ -433,7 +488,7 @@ mod tests {
         let id = "01J1K2M3N4P5Q6R7S8T9V0CORRUPT";
         let content = "original text";
 
-        save_recovery(&vault, 1, id, "markdown", "note.md", content).unwrap();
+        save_recovery(&vault, 1, id, "markdown", "note.md", content, None).unwrap();
         let root = recovery_root(&vault);
         let file_path = entry_file_path(&root, id);
 
@@ -443,7 +498,7 @@ mod tests {
         fs::write(&file_path, serde_json::to_vec_pretty(&entry).unwrap()).unwrap();
 
         // Reading directly returns None due to failed integrity validation
-        assert!(read_recovery(&vault, id).unwrap().is_none());
+        assert!(read_recovery(&vault, id, None).unwrap().is_none());
 
         // Sweep removes corrupted file
         let swept = sweep_expired_recovery(&vault).unwrap();
@@ -459,7 +514,7 @@ mod tests {
         let id = "expired-entry";
         let content = "old draft";
 
-        save_recovery(&vault, 1, id, "markdown", "old.md", content).unwrap();
+        save_recovery(&vault, 1, id, "markdown", "old.md", content, None).unwrap();
         let root = recovery_root(&vault);
         let file_path = entry_file_path(&root, id);
 
@@ -469,7 +524,7 @@ mod tests {
         fs::write(&file_path, serde_json::to_vec_pretty(&entry).unwrap()).unwrap();
 
         // read_recovery ignores expired
-        assert!(read_recovery(&vault, id).unwrap().is_none());
+        assert!(read_recovery(&vault, id, None).unwrap().is_none());
 
         // sweep removes it
         let swept = sweep_expired_recovery(&vault).unwrap();
@@ -493,6 +548,7 @@ mod tests {
                 "markdown",
                 &format!("note-{i}.md"),
                 &format!("content {i}"),
+                None,
             )
             .unwrap();
             std::thread::sleep(std::time::Duration::from_millis(5));
@@ -518,6 +574,59 @@ mod tests {
         assert_eq!(remaining[0].id, "entry-4");
         assert_eq!(remaining[1].id, "entry-3");
 
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn a_draft_of_another_window_is_never_replaced() {
+        let vault = temp_vault();
+        let id = "two-windows";
+        let left = save_recovery(&vault, 1, id, "markdown", "n.md", "left", None).unwrap();
+        let mut own: Option<String> = None;
+        for text in ["mine 1", "mine 2", "mine 3"] {
+            let saved =
+                save_recovery(&vault, 1, id, "markdown", "n.md", text, own.as_deref()).unwrap();
+            own = Some(saved.content_hash);
+        }
+        assert_eq!(list_recovery(&vault).unwrap().len(), 2);
+        let found = read_recovery(&vault, id, own.as_deref()).unwrap().unwrap();
+        assert_eq!(found.content, "left");
+
+        // The save of the window drops its own draft only; the other one is still offered.
+        delete_recovery(&vault, id, own.as_deref()).unwrap();
+        let offered = read_recovery(&vault, id, None).unwrap().unwrap();
+        assert_eq!(offered.content, "left");
+        delete_recovery(&vault, id, Some(&left.content_hash)).unwrap();
+        assert!(list_recovery(&vault).unwrap().is_empty());
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn two_windows_that_take_turns_keep_one_draft_each() {
+        let vault = temp_vault();
+        let id = "turns";
+        let (mut a, mut b): (Option<String>, Option<String>) = (None, None);
+        for n in 0..4 {
+            let text = format!("a {n}");
+            a = Some(
+                save_recovery(&vault, 1, id, "markdown", "n.md", &text, a.as_deref())
+                    .unwrap()
+                    .content_hash,
+            );
+            let text = format!("b {n}");
+            b = Some(
+                save_recovery(&vault, 1, id, "markdown", "n.md", &text, b.as_deref())
+                    .unwrap()
+                    .content_hash,
+            );
+        }
+        let mut texts: Vec<_> = list_recovery(&vault)
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.content)
+            .collect();
+        texts.sort();
+        assert_eq!(texts, ["a 3", "b 3"]);
         fs::remove_dir_all(vault).unwrap();
     }
 }

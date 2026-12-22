@@ -254,6 +254,10 @@ read_note
 read_note.failed
 read_note.started
 read_note.succeeded
+recovery.announce_failed
+recovery.left_draft_failed
+recovery.left_draft_listen_failed
+recovery.move_failed
 recovery.read_failed
 recovery.write_failed
 refresh_vault.database_sync_failed

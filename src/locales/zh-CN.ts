@@ -2395,7 +2395,7 @@ export const zhCN = {
     mergedTitle: "两台电脑的编辑已合并",
     mergedLine: "较早的版本在历史中",
     draftTitle: "发现一个未保存的版本",
-    draftDescription: "它是在崩溃后遗留下来的。在你作答之前，该笔记只能阅读。",
+    draftDescription: "它是在崩溃后或已关闭的窗口中遗留下来的。在你作答之前，该笔记只能阅读。",
     draftRestore: "恢复",
     draftDiscard: "丢弃",
   },

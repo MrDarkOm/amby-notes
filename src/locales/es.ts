@@ -2573,7 +2573,7 @@ export const es = {
     mergedLine: "La versión anterior está en el historial",
     draftTitle: "Se encontró una versión sin guardar",
     draftDescription:
-      "Quedó tras un cierre inesperado. Hasta que respondas, la nota está abierta solo para lectura.",
+      "Quedó tras un cierre inesperado o en una ventana cerrada. Hasta que respondas, la nota está abierta solo para lectura.",
     draftRestore: "Restaurar",
     draftDiscard: "Descartar",
   },

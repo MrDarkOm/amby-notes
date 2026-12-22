@@ -2568,7 +2568,7 @@ export const it = {
     mergedLine: "La versione precedente è nella cronologia",
     draftTitle: "È stata trovata una versione non salvata",
     draftDescription:
-      "È rimasta dopo un arresto anomalo. Finché non rispondi, la nota è aperta in sola lettura.",
+      "È rimasta dopo un arresto anomalo o in una finestra chiusa. Finché non rispondi, la nota è aperta in sola lettura.",
     draftRestore: "Ripristina",
     draftDiscard: "Scarta",
   },

@@ -826,7 +826,7 @@ fn isolated_log_cleanup_does_not_call_the_runtime_on_a_linked_directory() {
 #[test]
 fn refuses_when_vault_has_a_recovery_draft() {
     let vault = temp_dir("recovery-refusal");
-    amby_core::recovery::save_recovery(&vault, 1, "note-1", "markdown", "Note.md", "unsaved")
+    amby_core::recovery::save_recovery(&vault, 1, "note-1", "markdown", "Note.md", "unsaved", None)
         .unwrap();
     assert_eq!(
         check_vault_recovery_clear(Some(&vault)),

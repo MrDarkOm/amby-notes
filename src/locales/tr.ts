@@ -2512,7 +2512,7 @@ export const tr = {
     mergedLine: "Önceki sürüm geçmişte",
     draftTitle: "Kaydedilmemiş bir sürüm bulundu",
     draftDescription:
-      "Bir çökmeden sonra kalmış. Siz yanıt verene kadar not yalnızca okumaya açık.",
+      "Bir çökmeden sonra veya kapatılan bir pencerede kalmış. Siz yanıt verene kadar not yalnızca okumaya açık.",
     draftRestore: "Geri yükle",
     draftDiscard: "At",
   },

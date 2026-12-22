@@ -19,8 +19,8 @@ describe("Markdown recovery load", () => {
     ).resolves.toEqual({
       status: "ready",
       content: "disk",
-      offer: "recovered",
-      discardDraft: false,
+      offer: draft("recovered"),
+      discardDraft: null,
     })
   })
 
@@ -37,7 +37,7 @@ describe("Markdown recovery load", () => {
       status: "ready",
       content: "same",
       offer: null,
-      discardDraft: true,
+      discardDraft: draft("same"),
     })
   })
 
@@ -50,7 +50,7 @@ describe("Markdown recovery load", () => {
         readDraft: async () => null,
         isCurrent: () => true,
       }),
-    ).resolves.toEqual({ status: "ready", content: "disk", offer: null, discardDraft: false })
+    ).resolves.toEqual({ status: "ready", content: "disk", offer: null, discardDraft: null })
   })
 
   it("falls back to a path-keyed legacy draft", async () => {
@@ -68,7 +68,11 @@ describe("Markdown recovery load", () => {
     })
 
     expect(reads).toEqual(["note-id", "/vault/Note.md"])
-    expect(result).toMatchObject({ status: "ready", content: "disk", offer: "path recovery" })
+    expect(result).toMatchObject({
+      status: "ready",
+      content: "disk",
+      offer: draft("path recovery"),
+    })
   })
 
   it("abandons the decision when the vault changes while the draft is read", async () => {

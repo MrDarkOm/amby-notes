@@ -338,7 +338,7 @@ async function run() {
   // An unsaved text of an open note, kept by the same command the editor uses.
   const DRAFT = "# Первая заметка\nТекст, который ещё не сохранён\n"
   const readDraft = async () => {
-    const found = await commands.readRecovery("native-draft", null, null)
+    const found = await commands.readRecovery("native-draft", null, null, null)
     return found.status === "ok" ? (found.data?.content ?? null) : null
   }
   const notePath = joinStoragePath(vault, "Notes/one.md")
@@ -349,6 +349,7 @@ async function run() {
       "markdown",
       "Notes/one.md",
       DRAFT,
+      null,
       null,
       null,
     )

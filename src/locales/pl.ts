@@ -2565,7 +2565,7 @@ export const pl = {
     mergedLine: "Wcześniejsza wersja jest w historii",
     draftTitle: "Znaleziono niezapisaną wersję",
     draftDescription:
-      "Pozostała po awarii. Do czasu Twojej odpowiedzi notatka jest otwarta tylko do odczytu.",
+      "Pozostała po awarii lub w zamkniętym oknie. Do czasu Twojej odpowiedzi notatka jest otwarta tylko do odczytu.",
     draftRestore: "Przywróć",
     draftDiscard: "Odrzuć",
   },

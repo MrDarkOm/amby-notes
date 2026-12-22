@@ -2589,7 +2589,7 @@ export const fr = {
     mergedLine: "La version précédente est dans l’historique",
     draftTitle: "Une version non enregistrée a été trouvée",
     draftDescription:
-      "Elle a été laissée après un plantage. Tant que vous ne répondez pas, la note est ouverte en lecture seule.",
+      "Elle a été laissée par un plantage ou une fenêtre fermée. Tant que vous ne répondez pas, la note est ouverte en lecture seule.",
     draftRestore: "Restaurer",
     draftDiscard: "Abandonner",
   },
