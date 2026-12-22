@@ -203,3 +203,4 @@
 - **First opening of a large vault** — adding service IDs to 3,000 notes takes about 30 seconds instead of two minutes, and the window no longer freezes: a screen shows how many notes are ready. Backups, resuming after a crash and rollback work as before.
 - **Side panels and dock** — the dock buttons of an open section no longer sit on another background than their panel in narrow windows, slide-out docks and focus mode. The side panels and the dock have the same outline as the note.
 - **Archive** — a file or folder archived under a name that the archive already held returns under its own name instead of "Name 2". An occupied place is still never replaced. Items already in the archive under a numbered name keep it.
+- **Interface motion** — the animation library is updated; the new version guards against a rare internal error.
