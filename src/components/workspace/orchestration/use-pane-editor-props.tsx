@@ -28,6 +28,8 @@ import { hasUnsavedAutosave } from "../autosave/autosave-lifecycle"
 import { useVaultStore } from "../use-vault-store"
 import type { DocumentViewMode } from "../document-editor"
 import {
+  ActiveDatabaseHostRegistry,
+  activeDatabaseHostScopeKey,
   exportDatabaseCsv,
   exportDatabaseSqlite,
   exportActiveLayerImage,
@@ -232,6 +234,15 @@ export function usePaneEditorProps({
       openTab: stableOpenTab,
     }),
     [activatePanelAnywhere, stableOpenTab],
+  )
+  const activeDatabaseHostRegistryRef = React.useRef<ActiveDatabaseHostRegistry>(
+    new ActiveDatabaseHostRegistry(),
+  )
+  const setActiveDatabaseHostKey = React.useCallback(
+    (scopeKey: string, owner: symbol, hostKey: string | null) => {
+      activeDatabaseHostRegistryRef.current.set(scopeKey, owner, hostKey)
+    },
+    [],
   )
   // Build editor props for a given tab. The primary pane (active tab) keeps full
   // functionality; split panes also get independent navigation, editing, view-mode,
@@ -484,12 +495,31 @@ export function usePaneEditorProps({
       onUnlinkLayer: handleUnlinkLayer,
       onDeleteLayer: handleDeleteLayer,
       onExportCsv: () => {
-        void exportDatabaseCsv(attachedDatabase?.databaseId, attachedDatabase?.title || doc?.title)
+        const scopeKey = doc ? activeDatabaseHostScopeKey(paneId, doc.id) : null
+        void exportDatabaseCsv(
+          attachedDatabase?.databaseId,
+          attachedDatabase?.title || doc?.title,
+          doc && scopeKey
+            ? {
+                hostKind: "layer",
+                hostId: doc.id,
+                hostKey: activeDatabaseHostRegistryRef.current.get(scopeKey),
+              }
+            : undefined,
+        )
       },
       onExportSqlite: () => {
+        const scopeKey = doc ? activeDatabaseHostScopeKey(paneId, doc.id) : null
         void exportDatabaseSqlite(
           attachedDatabase?.databaseId,
           attachedDatabase?.title || doc?.title,
+          doc && scopeKey
+            ? {
+                hostKind: "layer",
+                hostId: doc.id,
+                hostKey: activeDatabaseHostRegistryRef.current.get(scopeKey),
+              }
+            : undefined,
         )
       },
       onCopyAgentGuide:
@@ -555,6 +585,8 @@ export function usePaneEditorProps({
                 icon={treeItem?.icon ?? attachedDatabase.icon}
                 hostKind="layer"
                 hostId={doc.id}
+                hostScopeKey={activeDatabaseHostScopeKey(paneId, doc.id)}
+                onActiveHostKeyChange={setActiveDatabaseHostKey}
                 isNavigationTarget={tab?.key === activeTabKey}
                 isLocked={isLayerLocked(lockedFileIds, viewModes, doc.id, "database")}
                 onToggleLock={() => handleToggleLayerLock(doc.id, "database")}

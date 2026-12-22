@@ -91,6 +91,43 @@ describe("useDatabaseQuery", () => {
     expect(result.current.host?.error).toBeNull()
   })
 
+  it("keeps the request the rows answer, without a cursor, for exports to replay", async () => {
+    const query = vi.spyOn(storage, "queryDatabase").mockResolvedValue({
+      database: useDatabaseStore.getState().databases[0]!,
+      projection: { epoch: "ep-1", seq: 1 },
+      rows: [],
+      nextCursor: "next",
+      diagnostics: [],
+      totalCount: 1,
+    })
+    const filter: storage.DatabaseFilterNode = {
+      kind: "condition",
+      field: { kind: "system", field: "title" },
+      operator: "isNotEmpty",
+    }
+
+    const { result } = renderHook(() =>
+      useDatabaseQuery({
+        databaseId: "db-1",
+        vaultGeneration: 1,
+        enabled: true,
+        search: " open ",
+        filter,
+        manualOrder: ["note-1"],
+      }),
+    )
+    await vi.waitFor(() => expect(result.current.host?.status).toBe("ready"))
+    await act(() => result.current.loadNextPage())
+
+    expect(query.mock.calls[1]?.[0].page.cursor).toBe("next")
+    expect(result.current.host?.query).toMatchObject({
+      search: "open",
+      filter,
+      manualOrder: ["note-1"],
+    })
+    expect(result.current.host?.query?.page.cursor).toBeUndefined()
+  })
+
   it("handles React StrictMode unmount-remount without getting stuck in loading", async () => {
     const mockRows: storage.DatabaseRow[] = [
       {

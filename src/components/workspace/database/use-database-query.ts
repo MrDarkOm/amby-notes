@@ -109,7 +109,7 @@ export function useDatabaseQuery({
       const promise = (async () => {
         let shouldResetCursor = false
         try {
-          const result = await storage.queryDatabase({
+          const query: storage.DatabaseQueryRequest = {
             expectedGeneration: vaultGeneration,
             databaseId,
             search: search.trim() || undefined,
@@ -130,8 +130,12 @@ export function useDatabaseQuery({
                 ],
               },
             },
-            page: { limit: DEFAULT_PAGE_SIZE, cursor: cursor ?? undefined },
+            page: { limit: DEFAULT_PAGE_SIZE },
             contextPageId,
+          }
+          const result = await storage.queryDatabase({
+            ...query,
+            page: { ...query.page, cursor: cursor ?? undefined },
           })
 
           const state = useDatabaseStore.getState()
@@ -152,6 +156,7 @@ export function useDatabaseQuery({
             ...latest,
             status: "ready",
             loadedInvalidationSeq: currentInvalidationSeq,
+            query,
             rows,
             projection: result.projection,
             diagnostics: result.diagnostics,

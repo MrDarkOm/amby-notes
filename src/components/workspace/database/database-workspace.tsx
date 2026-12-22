@@ -76,6 +76,10 @@ interface DatabaseWorkspaceProps {
   onOpenInNewTab: () => void
   hostKind?: DatabaseHostKind
   hostId?: string | null
+  /** Scope key identifying this mounted layer (e.g. paneId + doc.id). */
+  hostScopeKey?: string
+  /** Reports the exact currently mounted `host.key` with a per-mount owner token. */
+  onActiveHostKeyChange?: (scopeKey: string, owner: symbol, hostKey: string | null) => void
   /** Only the active workspace tab consumes navigation from the database panel. */
   isNavigationTarget?: boolean
   vault?: string
@@ -123,6 +127,8 @@ export function DatabaseWorkspace({
   title,
   hostKind = "tab",
   hostId = null,
+  hostScopeKey,
+  onActiveHostKeyChange,
   isNavigationTarget = false,
   vault,
   isLocked: propIsLocked,
@@ -288,6 +294,16 @@ export function DatabaseWorkspace({
     manualOrder: queryManualOrder,
   })
   const activeHost = queriedHost
+  const activeHostKey = activeHost?.key ?? null
+  React.useEffect(() => {
+    if (!onActiveHostKeyChange) return
+    const scopeKey = hostScopeKey ?? `${hostKind}:${hostId}`
+    const owner = Symbol("database-host")
+    onActiveHostKeyChange(scopeKey, owner, activeHostKey)
+    return () => {
+      onActiveHostKeyChange(scopeKey, owner, null)
+    }
+  }, [onActiveHostKeyChange, hostScopeKey, hostKind, hostId, activeHostKey])
   const computedErrors = React.useMemo(() => {
     const errors: { formula?: string; rollup?: string } = {}
     for (const diagnostic of activeHost?.diagnostics ?? []) {

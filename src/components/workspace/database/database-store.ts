@@ -2,6 +2,7 @@ import { create } from "zustand"
 import type {
   DatabaseDiagnostic,
   DatabaseModuleState,
+  DatabaseQueryRequest,
   DatabaseRow,
   DatabaseSummary,
   ProjectionVersion,
@@ -18,6 +19,8 @@ export interface DatabaseHostSession {
   status: "idle" | "loading" | "ready" | "error"
   /** Invalidation generation represented by the rows in this session. */
   loadedInvalidationSeq: number
+  /** The request the rows answer, so an export can replay it for every page. */
+  query?: DatabaseQueryRequest
   rows: DatabaseRow[]
   projection: ProjectionVersion | null
   diagnostics: DatabaseDiagnostic[]
