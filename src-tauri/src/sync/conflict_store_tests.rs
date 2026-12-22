@@ -662,6 +662,32 @@ fn a_missing_original_cannot_be_kept_but_can_be_made_again() {
 }
 
 #[test]
+fn keeping_both_without_the_original_writes_no_copy() {
+    // Every retry used to leave one more copy beside the missing file.
+    let vault = TempVault::new("conflicts");
+    make_set(
+        &vault,
+        ID,
+        "bothEdited",
+        ITEM,
+        "Notes/n.md",
+        "other.md",
+        b"other\n",
+        None,
+    );
+    std::fs::create_dir_all(vault.root.join("Notes")).unwrap();
+    for _ in 0..2 {
+        assert_eq!(
+            store(&vault).keep_both(ID).unwrap_err(),
+            ConflictError::OriginalMissing
+        );
+    }
+    let left = std::fs::read_dir(vault.root.join("Notes")).unwrap().count();
+    assert_eq!(left, 0, "no copy was written");
+    assert_eq!(set_files(&vault).len(), 2, "the second version is kept");
+}
+
+#[test]
 fn an_old_copy_is_resolved_the_three_ways() {
     // Г29
     for (resolution, file, copy_stays_in_trash) in [

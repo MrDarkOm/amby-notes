@@ -728,12 +728,12 @@ impl FileConflictStore {
                 let other = self
                     .read_file(&entry.other_path)
                     .ok_or(ConflictError::Incomplete)?;
-                let bytes = match self.read_file(&entry.path) {
-                    Some(original) => {
-                        renewed_identity(&other, &original).map_or(other, String::into_bytes)
-                    }
-                    None => other,
-                };
+                // Refused before the copy is written: the set could not be closed afterwards, and
+                // every retry would leave one more copy.
+                let original = self
+                    .read_file(&entry.path)
+                    .ok_or(ConflictError::OriginalMissing)?;
+                let bytes = renewed_identity(&other, &original).map_or(other, String::into_bytes);
                 let mut attempt = 1;
                 loop {
                     let name = if attempt == 1 {
