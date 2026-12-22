@@ -154,8 +154,7 @@ pub fn create_database_property(
                     "maxItems": null,
                     "inversePropertyId": property_id,
                 },
-            }))
-            .map_err(|error| error.to_string())?;
+            }))?;
             manifest.properties.push(self_inv_prop);
         } else {
             let target_container = find_database_container(vault, target_database_id)?;
@@ -194,8 +193,7 @@ pub fn create_database_property(
                     "maxItems": null,
                     "inversePropertyId": property_id,
                 },
-            }))
-            .map_err(|error| error.to_string())?;
+            }))?;
 
             let mut target_manifest = target_parsed.value.clone();
             target_manifest.properties.push(target_inv_prop);
@@ -276,14 +274,15 @@ pub fn create_database_property(
         &manifest_path,
         &prepared.bytes,
         "database-schema",
-    )?;
+    )
+    .map_err(Refusal::storage)?;
     let write = watcher.prepare_write([(
         &manifest_path,
         self_write::fingerprint_for_bytes(&prepared.bytes),
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error.into());
+        return Err(Refusal::storage(error));
     }
     watcher.confirm_prepared_write(&write);
     Ok(result)
@@ -462,8 +461,7 @@ pub(crate) fn build_new_property(
         "pageVisibility": "alwaysShow",
         "yamlBinding": storage_key.map(|key| json!({"key": key, "direction": "twoWay"})),
         "config": config,
-    }))
-    .map_err(|error| error.to_string())?;
+    }))?;
     Ok((property, config, property_id))
 }
 

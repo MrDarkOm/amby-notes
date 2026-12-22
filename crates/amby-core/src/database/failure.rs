@@ -3,19 +3,20 @@
 //! The interface never shows a failure sentence (docs/notices.md §10): it shows a text chosen by
 //! this code.
 //!
-//! Preferred: a write path returns a [`Refusal`], which carries its reason next to the sentence, so
-//! rewording the sentence cannot change what the person is told.
-//! Database mutations, lookups and recovery carry typed refusals. Legacy helper errors still use
-//! [`classify`] when crossing into a typed path. A sentence nobody
-//! classified is `Failed`, which the interface words as a general failure with the command's own
-//! code beside it.
+//! A failure carries its reason from where it is raised, as a [`Refusal`]: the reason stands next to
+//! the sentence, so neither its wording nor a path, a property name or a diagnostic of another
+//! library inside it can change what the person is told. There is no conversion from a bare
+//! `String`; a helper that still reports one is wrapped by the caller, who knows what it does:
+//! [`Refusal::storage`] for a file that could not be resolved, read or written, and
+//! [`Refusal::backend`] for the index and the deletion commands.
 //!
 //! Adding a refusal that a person can act on: raise it as `Refusal::new(reason, sentence)`. For a
-//! reason that does not exist yet also give it a variant, a text in the dictionaries under
-//! `src/locales/` (`databaseErrors.reason.*`) and a row in `failure_test.rs`. A path that is not
-//! converted yet needs a pattern in [`classify`] instead.
+//! reason that does not exist yet also give it a variant and a text in the dictionaries under
+//! `src/locales/` (`databaseErrors.reason.*`).
 
 use serde::Serialize;
+
+use crate::storage_error::{self, StorageError, StorageErrorCode};
 
 /// The meaning of a failure for a person, not the internal type that raised it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -186,8 +187,8 @@ impl ValueRefusal {
         }
     }
 
-    /// The kind an untyped sentence stands for: a helper that still returns the bare code (or the
-    /// "already used" sentence of a journal) as a `String`.
+    /// The kind an untyped sentence stood for; see [`Refusal::classified`].
+    #[cfg(test)]
     pub fn from_sentence(sentence: &str) -> Option<Self> {
         match sentence {
             "outsideWriteScope" => Some(Self::OutsideWriteScope),
@@ -234,6 +235,23 @@ impl Refusal {
         Self::new(FailureReason::Io, error.to_string())
     }
 
+    /// A file or folder that a storage helper (`paths`, `durable`, `frontmatter`, `history`)
+    /// could not resolve, read or write. Those helpers report a sentence with paths in it.
+    pub fn storage(message: impl Into<String>) -> Self {
+        Self::new(FailureReason::Io, message)
+    }
+
+    /// A sentence of a backend outside the database module; see `From<StorageError>`.
+    pub fn backend(message: impl Into<String>) -> Self {
+        Self::from(StorageError::from(message.into()))
+    }
+
+    /// The same refusal with its sentence put in context; the reason and the detail stay.
+    pub(crate) fn context(mut self, prefix: &str) -> Self {
+        self.message = format!("{prefix}: {}", self.message);
+        self
+    }
+
     pub fn new(reason: FailureReason, message: impl Into<String>) -> Self {
         Self {
             reason,
@@ -274,8 +292,9 @@ impl Refusal {
         Self::new(FailureReason::from(error), message)
     }
 
-    /// An untyped sentence: the reason is read from its words, as before. A sentence that is only
-    /// a tool code also carries it.
+    /// The reason a sentence had while reasons were read from the words. Only for the tests that
+    /// pin the typed reasons to it.
+    #[cfg(test)]
     pub fn classified(message: impl Into<String>) -> Self {
         let message = message.into();
         Self {
@@ -308,12 +327,12 @@ impl From<Refusal> for String {
 impl From<super::format::FormatError> for Refusal {
     fn from(error: super::format::FormatError) -> Self {
         use super::format::FormatError::*;
-        // Preserve the wire categories, including the generic size and depth
-        // errors. Only opaque serde diagnostics still need the legacy fallback.
+        // Preserve the wire categories, including the generic size and depth errors.
         let reason = match &error {
             ReadOnly(_) | UnsupportedFormatVersion { .. } => FailureReason::ReadOnly,
-            NotAnObject | InvalidFormatVersion => FailureReason::InvalidValue,
-            InvalidJson(_) | Serialization(_) => return Self::classified(error.to_string()),
+            NotAnObject | InvalidFormatVersion | InvalidJson(_) | Serialization(_) => {
+                FailureReason::InvalidValue
+            }
             Empty
             | TooLarge { .. }
             | TooDeep { .. }
@@ -346,27 +365,69 @@ impl From<crate::frontmatter::YamlBindingError> for Refusal {
     }
 }
 
-/// Lets `?` pass an untyped helper error through; its reason is read from the sentence.
-impl From<String> for Refusal {
-    fn from(message: String) -> Self {
-        Self::classified(message)
+/// A failed operating-system call. The caller that knows better (a missing file that was there a
+/// moment ago is a conflict) says so itself.
+impl From<std::io::Error> for Refusal {
+    fn from(error: std::io::Error) -> Self {
+        Self::io(error)
     }
 }
 
-impl From<&str> for Refusal {
-    fn from(message: &str) -> Self {
-        Self::classified(message)
+/// JSON that does not parse into what Amby expects. The parser quotes the file, so its words are
+/// for the logs only.
+impl From<serde_json::Error> for Refusal {
+    fn from(error: serde_json::Error) -> Self {
+        Self::new(FailureReason::InvalidValue, error.to_string())
     }
 }
 
+impl From<std::str::Utf8Error> for Refusal {
+    fn from(error: std::str::Utf8Error) -> Self {
+        Self::new(FailureReason::InvalidValue, error.to_string())
+    }
+}
+
+impl From<std::string::FromUtf8Error> for Refusal {
+    fn from(error: std::string::FromUtf8Error) -> Self {
+        Self::new(FailureReason::InvalidValue, error.to_string())
+    }
+}
+
+/// The index could not answer. Its "database is locked" means busy, not a lock of the owner.
+impl From<rusqlite::Error> for Refusal {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::new(FailureReason::Failed, error.to_string())
+    }
+}
+
+/// A sentence of a backend outside the database module (the index, a deletion). Only the code of
+/// the operating system and Amby's own fixed heads count, never a path or a name inside it.
+impl From<StorageError> for Refusal {
+    fn from(error: StorageError) -> Self {
+        let reason = match error.code {
+            StorageErrorCode::RecoveryRequired => FailureReason::RecoveryRequired,
+            StorageErrorCode::AlreadyExists => FailureReason::NameTaken,
+            StorageErrorCode::NotFound
+            | StorageErrorCode::PermissionDenied
+            | StorageErrorCode::InvalidPath => FailureReason::Io,
+            _ if storage_error::names_os_error(&error.detail) => FailureReason::Io,
+            _ => FailureReason::Failed,
+        };
+        Self::new(reason, error.detail)
+    }
+}
+
+#[cfg(test)]
 fn has(haystack: &str, needles: &[&str]) -> bool {
     needles.iter().any(|needle| haystack.contains(needle))
 }
 
-/// The reason behind a failure sentence of the database write and read paths.
+/// What a sentence of the database paths meant while reasons were read from the words. The tests
+/// keep the typed reasons equal to it where that meaning was right.
 ///
 /// Order matters: the most specific meaning is tested first, so "Related database is locked" is a
 /// lock and not a relation problem.
+#[cfg(test)]
 pub fn classify(message: &str) -> FailureReason {
     let lower = message.to_ascii_lowercase();
     let text = lower.as_str();

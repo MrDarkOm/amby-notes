@@ -109,11 +109,11 @@ pub fn is_yaml_sync_supported(property_type: &str) -> bool {
 
 /// Convert a durable value to the normalized JSON representation used by the
 /// three-way planner and conflict table.
-pub fn property_value_json(value: &PropertyValue) -> Result<Value, String> {
-    serde_json::to_value(value).map_err(|error| error.to_string())
+pub fn property_value_json(value: &PropertyValue) -> Result<Value, Refusal> {
+    serde_json::to_value(value).map_err(Refusal::from)
 }
 
-pub fn base_json(base: Option<&YamlSyncBase>) -> Result<Value, String> {
+pub fn base_json(base: Option<&YamlSyncBase>) -> Result<Value, Refusal> {
     match base {
         Some(YamlSyncBase::Value { value, .. }) => property_value_json(value),
         Some(YamlSyncBase::Missing { .. }) | None => Ok(Value::Null),
@@ -127,11 +127,12 @@ pub fn base_json(base: Option<&YamlSyncBase>) -> Result<Value, String> {
 pub fn property_value_from_yaml(
     property: &PropertyDefinition,
     yaml: &serde_yaml::Value,
-) -> Result<PropertyValue, String> {
+) -> Result<PropertyValue, Refusal> {
+    let invalid = |message: &str| Refusal::new(FailureReason::InvalidValue, message);
     let string_value = || {
         yaml.as_str()
             .map(str::to_owned)
-            .ok_or_else(|| "YAML binding must contain a string".to_owned())
+            .ok_or_else(|| invalid("YAML binding must contain a string"))
     };
     match property.kind() {
         "text" => Ok(PropertyValue::Text {
@@ -151,9 +152,9 @@ pub fn property_value_from_yaml(
                         .ok()
                         .map(|value| value.trim().to_owned())
                 })
-                .ok_or_else(|| "YAML number is invalid".to_owned())?;
+                .ok_or_else(|| invalid("YAML number is invalid"))?;
             let decimal = canonical_decimal(&raw)
-                .map_err(|error| format!("YAML number is invalid: {error:?}"))?;
+                .map_err(|error| invalid(&format!("YAML number is invalid: {error:?}")))?;
             Ok(PropertyValue::Number {
                 decimal,
                 extra: Default::default(),
@@ -162,7 +163,7 @@ pub fn property_value_from_yaml(
         "checkbox" => Ok(PropertyValue::Checkbox {
             checked: yaml
                 .as_bool()
-                .ok_or_else(|| "YAML checkbox must be boolean".to_owned())?,
+                .ok_or_else(|| invalid("YAML checkbox must be boolean"))?,
             extra: Default::default(),
         }),
         "date" => Ok(PropertyValue::Date {
@@ -178,18 +179,21 @@ pub fn property_value_from_yaml(
         "multiSelect" => Ok(PropertyValue::MultiSelect {
             option_ids: yaml
                 .as_sequence()
-                .ok_or_else(|| "YAML multi-select must be a sequence".to_owned())?
+                .ok_or_else(|| invalid("YAML multi-select must be a sequence"))?
                 .iter()
                 .map(|value| {
                     value
                         .as_str()
                         .map(str::to_owned)
-                        .ok_or_else(|| "YAML multi-select items must be strings".to_owned())
+                        .ok_or_else(|| invalid("YAML multi-select items must be strings"))
                 })
                 .collect::<Result<Vec<_>, _>>()?,
             extra: Default::default(),
         }),
-        kind => Err(format!("YAML binding is not supported for {kind}")),
+        kind => Err(Refusal::new(
+            FailureReason::InvalidConfig,
+            format!("YAML binding is not supported for {kind}"),
+        )),
     }
 }
 
@@ -199,7 +203,7 @@ pub fn property_value_from_yaml(
 pub fn property_value_to_yaml(
     property: &PropertyDefinition,
     value: &PropertyValue,
-) -> Result<serde_yaml::Value, String> {
+) -> Result<serde_yaml::Value, Refusal> {
     match (property.kind(), value) {
         ("text", PropertyValue::Text { value, .. })
         | ("url", PropertyValue::Url { value, .. })
@@ -233,7 +237,10 @@ pub fn property_value_to_yaml(
                     .collect(),
             ))
         }
-        (kind, _) => Err(format!("value does not match YAML binding type {kind}")),
+        (kind, _) => Err(Refusal::new(
+            FailureReason::InvalidValue,
+            format!("value does not match YAML binding type {kind}"),
+        )),
     }
 }
 
@@ -335,8 +342,12 @@ fn sync_note_with_resolution(
         .ok_or_else(|| Refusal::new(FailureReason::NotFound, "Database row was not found"))?;
     let note_path = &note.path;
     let original_note_bytes = fs::read(note_path).map_err(Refusal::io)?;
-    let source = String::from_utf8(original_note_bytes.clone())
-        .map_err(|_| "Note source is not valid UTF-8".to_owned())?;
+    let source = String::from_utf8(original_note_bytes.clone()).map_err(|_| {
+        Refusal::new(
+            FailureReason::InvalidValue,
+            "Note source is not valid UTF-8",
+        )
+    })?;
     let initial_note_revision = crate::index::note_index::body_revision(&source);
     if let Some(expected_note_revision) = expected_note_revision {
         if expected_note_revision != initial_note_revision {
@@ -346,12 +357,14 @@ fn sync_note_with_resolution(
             ));
         }
     }
-    let mapping = crate::frontmatter::frontmatter_yaml_mapping(&source)?.ok_or_else(|| {
-        Refusal::new(
-            FailureReason::Failed,
-            "YAML sync requires a closed frontmatter envelope",
-        )
-    })?;
+    let mapping = crate::frontmatter::frontmatter_yaml_mapping(&source)
+        .map_err(|error| Refusal::new(FailureReason::InvalidValue, error))?
+        .ok_or_else(|| {
+            Refusal::new(
+                FailureReason::Failed,
+                "YAML sync requires a closed frontmatter envelope",
+            )
+        })?;
 
     let record_path = database
         .container_path
@@ -428,7 +441,7 @@ fn sync_note_with_resolution(
         let yaml_json = match mapping.get(serde_yaml::Value::String(binding.key.clone())) {
             Some(value) => match property_value_from_yaml(property, value) {
                 Ok(value) => property_value_json(&value)?,
-                Err(error) => serde_json::json!({ "error": error }),
+                Err(error) => serde_json::json!({ "error": error.message }),
             },
             None => Value::Null,
         };
@@ -499,8 +512,9 @@ fn sync_note_with_resolution(
                 }
             }
             YamlSyncResolution::ImportYaml(value) => {
-                let imported: PropertyValue = serde_json::from_value(value)
-                    .map_err(|error| format!("YAML value could not be imported: {error}"))?;
+                let imported: PropertyValue = serde_json::from_value(value).map_err(|error| {
+                    Refusal::from(error).context("YAML value could not be imported")
+                })?;
                 record
                     .values
                     .insert(property_id.to_owned(), imported.clone());
@@ -524,13 +538,15 @@ fn sync_note_with_resolution(
                         extra: Default::default(),
                     });
                 let export_result = match shard.as_ref() {
-                    Some(value) => property_value_to_yaml(property, value).and_then(|yaml| {
-                        crate::frontmatter::replace_yaml_binding_lossless(
-                            &next_note,
-                            &binding.key,
-                            &yaml,
-                        )
-                    }),
+                    Some(value) => property_value_to_yaml(property, value)
+                        .map_err(String::from)
+                        .and_then(|yaml| {
+                            crate::frontmatter::replace_yaml_binding_lossless(
+                                &next_note,
+                                &binding.key,
+                                &yaml,
+                            )
+                        }),
                     None => {
                         crate::frontmatter::remove_yaml_binding_lossless(&next_note, &binding.key)
                     }
@@ -593,8 +609,7 @@ fn sync_note_with_resolution(
     let note_changed = next_note.as_bytes() != original_note_bytes.as_slice();
     let record_bytes = if record_changed {
         if record_was_new {
-            let mut bytes =
-                serde_json::to_vec_pretty(&record).map_err(|error| error.to_string())?;
+            let mut bytes = serde_json::to_vec_pretty(&record)?;
             bytes.push(b'\n');
             bytes
         } else {
@@ -641,7 +656,8 @@ fn sync_note_with_resolution(
             &record_path,
             &record_bytes,
             "database-yaml-sync",
-        )?;
+        )
+        .map_err(Refusal::storage)?;
     }
     if note_changed {
         crate::history::snapshot_before_write(
@@ -649,7 +665,8 @@ fn sync_note_with_resolution(
             note_path,
             next_note.as_bytes(),
             "database-yaml-sync",
-        )?;
+        )
+        .map_err(Refusal::storage)?;
     }
     let prepared = watcher.prepare_write(
         [
@@ -675,16 +692,18 @@ fn sync_note_with_resolution(
                             FailureReason::RevisionConflict,
                             "Record appeared during YAML sync",
                         ),
-                        AtomicCreateError::Other(error) => error.into(),
+                        AtomicCreateError::Other(error) => Refusal::storage(error),
                     },
                 )?;
             } else {
-                frontmatter::atomic_write_bytes(&record_path, &record_bytes)?;
+                frontmatter::atomic_write_bytes(&record_path, &record_bytes)
+                    .map_err(Refusal::storage)?;
             }
             wrote_record = true;
         }
         if note_changed {
-            frontmatter::atomic_write_bytes(note_path, next_note.as_bytes())?;
+            frontmatter::atomic_write_bytes(note_path, next_note.as_bytes())
+                .map_err(Refusal::storage)?;
         }
         Ok::<(), Refusal>(())
     })();

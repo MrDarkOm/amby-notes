@@ -77,7 +77,7 @@ fn checked(vault: &Path, relative: &str) -> Result<PathBuf, Refusal> {
             ));
         }
     }
-    paths::confine(vault, &path).map_err(Refusal::from)
+    paths::confine(vault, &path).map_err(Refusal::storage)
 }
 
 pub fn scan(vault: &Path) -> Result<LayoutStatus, Refusal> {
@@ -97,8 +97,7 @@ pub fn scan(vault: &Path) -> Result<LayoutStatus, Refusal> {
             if !path.exists() {
                 continue;
             }
-            let journal: Journal = serde_json::from_slice(&fs::read(path).map_err(Refusal::io)?)
-                .map_err(|error| error.to_string())?;
+            let journal: Journal = serde_json::from_slice(&fs::read(path).map_err(Refusal::io)?)?;
             if journal.version != 1 {
                 return Err(Refusal::new(
                     FailureReason::InvalidConfig,
@@ -121,7 +120,7 @@ fn regular_files(root: &Path) -> Result<Vec<PathBuf>, Refusal> {
     }
     let mut files = Vec::new();
     for entry in WalkDir::new(root).follow_links(false) {
-        let entry = entry.map_err(|error| error.to_string())?;
+        let entry = entry.map_err(|error| Refusal::storage(error.to_string()))?;
         if entry.file_type().is_symlink() {
             return Err(Refusal::new(
                 FailureReason::Failed,
@@ -160,10 +159,8 @@ fn ensure_lossless_numbers(bytes: &[u8]) -> Result<(), Refusal> {
                 {
                     index += 1;
                 }
-                let raw =
-                    std::str::from_utf8(&bytes[start..index]).map_err(|error| error.to_string())?;
-                let number: serde_json::Number =
-                    serde_json::from_str(raw).map_err(|error| error.to_string())?;
+                let raw = std::str::from_utf8(&bytes[start..index])?;
+                let number: serde_json::Number = serde_json::from_str(raw)?;
                 let original = super::validation::canonical_decimal(raw).map_err(|_| {
                     Refusal::new(
                         FailureReason::InvalidConfig,
@@ -243,7 +240,7 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, Refusal> {
             "Database manifest destination already exists",
         ));
     }
-    let mut value: Value = serde_json::from_slice(&original).map_err(|error| error.to_string())?;
+    let mut value: Value = serde_json::from_slice(&original)?;
     if let Some(path) = value.pointer("/cover/relativePath").and_then(Value::as_str) {
         if let Some(tail) = path.strip_prefix(".ambd/assets/") {
             value["cover"]["relativePath"] = json!(format!("assets/{tail}"));
@@ -318,7 +315,7 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, Refusal> {
         let bytes = fs::read(&path).map_err(Refusal::io)?;
         let tail = path
             .strip_prefix(container.join(".ambd/assets"))
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| Refusal::new(FailureReason::Failed, error.to_string()))?;
         let target = checked(
             vault,
             &relative(vault, &container.join("assets").join(tail))?,
@@ -341,10 +338,7 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, Refusal> {
     value["views"] = json!(views);
     value["templates"] = json!(templates);
     if !regular_files(&container.join(".ambd/assets"))?.is_empty() {
-        if serde_json::to_string(&value)
-            .map_err(|error| error.to_string())?
-            .contains(".ambd/assets/")
-        {
+        if serde_json::to_string(&value)?.contains(".ambd/assets/") {
             return Err(Refusal::new(
                 FailureReason::Failed,
                 "Custom configuration links to legacy assets require review",
@@ -366,7 +360,7 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, Refusal> {
             }
         }
     }
-    let mut updated = serde_json::to_vec_pretty(&value).map_err(|error| error.to_string())?;
+    let mut updated = serde_json::to_vec_pretty(&value)?;
     updated.push(b'\n');
     if updated.len() > MAX_JSON_BYTES {
         return Err(Refusal::new(
@@ -396,8 +390,8 @@ fn plan(vault: &Path, container: &Path) -> Result<Plan, Refusal> {
 }
 
 fn save_journal(directory: &Path, journal: &Journal) -> Result<(), Refusal> {
-    let bytes = serde_json::to_vec_pretty(journal).map_err(|error| error.to_string())?;
-    frontmatter::atomic_write_bytes(&directory.join("plan.json"), &bytes).map_err(Refusal::from)
+    let bytes = serde_json::to_vec_pretty(journal)?;
+    frontmatter::atomic_write_bytes(&directory.join("plan.json"), &bytes).map_err(Refusal::storage)
 }
 
 fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, Refusal> {
@@ -514,11 +508,13 @@ fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(),
                     &source,
                     crate::bundle::MAX_ATTACHMENT_FILE_SIZE,
                 )
-                .map_err(|error| format!("Could not restore database asset: {error:?}"))?;
+                .map_err(|error| {
+                    Refusal::storage(format!("Could not restore database asset: {error:?}"))
+                })?;
             }
         } else {
             let bytes = fs::read(backup).map_err(Refusal::io)?;
-            frontmatter::atomic_write_bytes(&source, &bytes)?;
+            frontmatter::atomic_write_bytes(&source, &bytes).map_err(Refusal::storage)?;
         }
         if !file.destination_existed {
             if let Some(destination) = &file.destination {
@@ -538,7 +534,7 @@ fn prune_empty_directories(root: &Path) -> Result<(), Refusal> {
         return Ok(());
     }
     for entry in WalkDir::new(root).follow_links(false).contents_first(true) {
-        let entry = entry.map_err(|error| error.to_string())?;
+        let entry = entry.map_err(|error| Refusal::storage(error.to_string()))?;
         if !entry.file_type().is_dir() {
             continue;
         }
@@ -567,8 +563,7 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, Refusal> {
                 continue;
             }
             let mut journal: Journal =
-                serde_json::from_slice(&fs::read(journal_path).map_err(Refusal::io)?)
-                    .map_err(|error| error.to_string())?;
+                serde_json::from_slice(&fs::read(journal_path).map_err(Refusal::io)?)?;
             if journal.status == "inProgress" {
                 rollback(vault, &directory, &mut journal)?;
             }
@@ -590,7 +585,9 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, Refusal> {
             let backup = directory.join(format!("{index}.backup"));
             if let Some(bytes) = bytes {
                 frontmatter::atomic_write_bytes_new(&backup, bytes).map_err(|error| {
-                    format!("Could not publish database layout backup: {error:?}")
+                    Refusal::storage(format!(
+                        "Could not publish database layout backup: {error:?}"
+                    ))
                 })?;
             } else {
                 let source = checked(vault, &plan.journal.files[index].source)?;
@@ -599,7 +596,11 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, Refusal> {
                     &backup,
                     crate::bundle::MAX_ATTACHMENT_FILE_SIZE,
                 )
-                .map_err(|error| format!("Could not publish database asset backup: {error:?}"))?;
+                .map_err(|error| {
+                    Refusal::storage(format!(
+                        "Could not publish database asset backup: {error:?}"
+                    ))
+                })?;
             }
             let bytes = fs::read(&backup).map_err(Refusal::io)?;
             if raw_revision(&bytes) != plan.journal.files[index].revision {
@@ -629,7 +630,9 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, Refusal> {
                             &path,
                             crate::bundle::MAX_ATTACHMENT_FILE_SIZE,
                         )
-                        .map_err(|error| format!("Could not copy database asset: {error:?}"))?;
+                        .map_err(|error| {
+                            Refusal::storage(format!("Could not copy database asset: {error:?}"))
+                        })?;
                     } else if raw_revision(&fs::read(&path).map_err(Refusal::io)?) != file.revision
                     {
                         return Err(Refusal::new(
@@ -647,10 +650,14 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, Refusal> {
                 })?,
             )?;
             if file.destination_existed {
-                frontmatter::atomic_write_bytes(&destination, &plan.updated)?;
+                frontmatter::atomic_write_bytes(&destination, &plan.updated)
+                    .map_err(Refusal::storage)?;
             } else {
-                frontmatter::atomic_write_bytes_new(&destination, &plan.updated)
-                    .map_err(|error| format!("Could not publish converted manifest: {error:?}"))?;
+                frontmatter::atomic_write_bytes_new(&destination, &plan.updated).map_err(
+                    |error| {
+                        Refusal::storage(format!("Could not publish converted manifest: {error:?}"))
+                    },
+                )?;
             }
             for (index, file) in plan.journal.files.iter().enumerate() {
                 if index == 0 && file.destination.as_ref() == Some(&file.source) {

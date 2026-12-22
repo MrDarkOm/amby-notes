@@ -477,13 +477,6 @@ fn a_typed_value_refusal_keeps_its_reason_and_code_whatever_its_words() {
         batch_error(ValueBatchError::Failed(renamed)),
         "statusRequired"
     );
-    // An untyped sentence still goes through `classify`.
-    let untyped = ValueBatchError::from("Database is locked".to_owned());
-    assert_eq!(
-        untyped,
-        ValueBatchError::Failed(Refusal::classified("Database is locked"))
-    );
-    assert_eq!(batch_error(untyped), "locked");
 }
 
 #[test]

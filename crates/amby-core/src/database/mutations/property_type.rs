@@ -520,7 +520,8 @@ pub fn change_database_property_type(
             &writes[0].path,
             &writes[0].post_bytes,
             "database-schema",
-        )?;
+        )
+        .map_err(Refusal::storage)?;
         let prepared_write = watcher.prepare_write([(
             writes[0].path.clone(),
             self_write::fingerprint_for_bytes(&writes[0].post_bytes),
@@ -528,7 +529,7 @@ pub fn change_database_property_type(
         if let Err(error) = frontmatter::atomic_write_bytes(&writes[0].path, &writes[0].post_bytes)
         {
             watcher.cancel_prepared_write(&prepared_write);
-            return Err(error.into());
+            return Err(Refusal::storage(error));
         }
         watcher.confirm_prepared_write(&prepared_write);
         return Ok(result);

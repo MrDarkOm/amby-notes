@@ -53,7 +53,12 @@ pub struct PropertyAppearance {
 /// Maps a message of the property engine to a stable code.
 fn code(error: &str) -> &'static str {
     let error = error.to_ascii_lowercase();
-    if error.contains("not migrated") {
+    // These sentences quote a property name, which may contain the words tested below.
+    if error.starts_with("no such property: ") {
+        "propertyNotFound"
+    } else if error.starts_with("a property named ") {
+        "alreadyExists"
+    } else if error.contains("not migrated") {
         "propertiesNotMigrated"
     } else if error.contains("newer than this version") {
         "propertiesFormatNewer"
@@ -551,4 +556,29 @@ pub fn reorder(
     }
     groups::reorder(conn, root, &id, &ordered).map_err(|error| code(&error))?;
     done(conn, root, &target)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::code;
+
+    #[test]
+    fn a_property_name_does_not_change_the_code() {
+        for name in [
+            "not migrated",
+            "several keys",
+            "read only",
+            "exists already",
+        ] {
+            assert_eq!(
+                code(&format!("No such property: {name}")),
+                "propertyNotFound"
+            );
+            assert_eq!(
+                code(&format!("A property named {name} exists already")),
+                "alreadyExists"
+            );
+        }
+        assert_eq!(code("This vault is not migrated"), "propertiesNotMigrated");
+    }
 }

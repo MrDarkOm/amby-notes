@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::database::failure::Refusal;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -162,10 +163,10 @@ pub struct DatabaseManifest {
 }
 
 impl DatabaseManifest {
-    pub fn templates(&self) -> Result<Vec<DatabaseTemplateFile>, String> {
+    pub fn templates(&self) -> Result<Vec<DatabaseTemplateFile>, Refusal> {
         self.extra.get("templates").map_or_else(
             || Ok(Vec::new()),
-            |value| serde_json::from_value(value.clone()).map_err(|error| error.to_string()),
+            |value| serde_json::from_value(value.clone()).map_err(Refusal::from),
         )
     }
 }
@@ -1924,13 +1925,13 @@ pub fn raw_revision(bytes: &[u8]) -> String {
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-pub fn view_bytes(view: &DatabaseViewFile) -> Result<Vec<u8>, String> {
-    let mut bytes = serde_json::to_vec_pretty(view).map_err(|error| error.to_string())?;
+pub fn view_bytes(view: &DatabaseViewFile) -> Result<Vec<u8>, Refusal> {
+    let mut bytes = serde_json::to_vec_pretty(view)?;
     bytes.push(b'\n');
     Ok(bytes)
 }
 
-pub fn view_revision(view: &DatabaseViewFile) -> Result<String, String> {
+pub fn view_revision(view: &DatabaseViewFile) -> Result<String, Refusal> {
     let bytes = view_bytes(view)?;
     Ok(raw_revision(&bytes))
 }

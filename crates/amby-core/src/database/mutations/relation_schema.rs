@@ -1,5 +1,6 @@
 use serde_json::json;
 
+use crate::database::failure::{FailureReason, Refusal};
 use crate::database::format::PropertyDefinition;
 use crate::frontmatter::{self};
 
@@ -18,7 +19,7 @@ pub(super) fn normalize_relation_max_items(value: Option<u8>) -> Option<u8> {
 
 pub(super) fn related_revision_map(
     request: &ChangeDatabasePropertyTypeRequest,
-) -> Result<std::collections::BTreeMap<String, String>, String> {
+) -> Result<std::collections::BTreeMap<String, String>, Refusal> {
     let mut revisions = std::collections::BTreeMap::new();
     for revision in &request.expected_related_manifest_revisions {
         if !frontmatter::is_amby_id(&revision.database_id)
@@ -28,7 +29,10 @@ pub(super) fn related_revision_map(
                 .insert(revision.database_id.clone(), revision.revision.clone())
                 .is_some()
         {
-            return Err("Invalid related manifest revision".to_owned());
+            return Err(Refusal::new(
+                FailureReason::InvalidValue,
+                "Invalid related manifest revision",
+            ));
         }
     }
     Ok(revisions)
@@ -53,13 +57,18 @@ pub(super) fn property_with_relation_config(
     target_database_id: &str,
     max_items: Option<u8>,
     inverse_property_id: Option<&str>,
-) -> Result<PropertyDefinition, String> {
-    let mut value = serde_json::to_value(property).map_err(|error| error.to_string())?;
+) -> Result<PropertyDefinition, Refusal> {
+    let mut value = serde_json::to_value(property)?;
     value["type"] = serde_json::Value::String("relation".to_owned());
     let config = value
         .get_mut("config")
         .and_then(serde_json::Value::as_object_mut)
-        .ok_or_else(|| "Relation property config is not editable".to_owned())?;
+        .ok_or_else(|| {
+            Refusal::new(
+                FailureReason::RelationInvalid,
+                "Relation property config is not editable",
+            )
+        })?;
     config.insert(
         "targetDatabaseId".to_owned(),
         serde_json::Value::String(target_database_id.to_owned()),
@@ -74,18 +83,18 @@ pub(super) fn property_with_relation_config(
             serde_json::Value::String(value.to_owned())
         }),
     );
-    serde_json::from_value(value).map_err(|error| error.to_string())
+    serde_json::from_value(value).map_err(Refusal::from)
 }
 
 pub(super) fn property_with_type_and_config(
     property: &PropertyDefinition,
     property_type: &str,
     config: serde_json::Value,
-) -> Result<PropertyDefinition, String> {
-    let mut value = serde_json::to_value(property).map_err(|error| error.to_string())?;
-    let object = value
-        .as_object_mut()
-        .ok_or_else(|| "Property definition is not editable".to_owned())?;
+) -> Result<PropertyDefinition, Refusal> {
+    let mut value = serde_json::to_value(property)?;
+    let object = value.as_object_mut().ok_or_else(|| {
+        Refusal::new(FailureReason::Failed, "Property definition is not editable")
+    })?;
     object.insert(
         "type".to_owned(),
         serde_json::Value::String(property_type.to_owned()),
@@ -95,9 +104,12 @@ pub(super) fn property_with_type_and_config(
         .and_then(serde_json::Value::as_object)
         .cloned()
         .unwrap_or_default();
-    let requested_config = config
-        .as_object()
-        .ok_or_else(|| "Property configuration must be an object".to_owned())?;
+    let requested_config = config.as_object().ok_or_else(|| {
+        Refusal::new(
+            FailureReason::InvalidConfig,
+            "Property configuration must be an object",
+        )
+    })?;
     for (key, value) in requested_config {
         merged_config.insert(key.clone(), value.clone());
     }
@@ -105,7 +117,7 @@ pub(super) fn property_with_type_and_config(
         "config".to_owned(),
         serde_json::Value::Object(merged_config),
     );
-    serde_json::from_value(value).map_err(|error| error.to_string())
+    serde_json::from_value(value).map_err(Refusal::from)
 }
 
 pub(super) fn relation_inverse_property(
@@ -113,7 +125,7 @@ pub(super) fn relation_inverse_property(
     name: &str,
     source_database_id: &str,
     source_property_id: &str,
-) -> Result<PropertyDefinition, String> {
+) -> Result<PropertyDefinition, Refusal> {
     serde_json::from_value(json!({
         "type": "relation",
         "id": id,
@@ -126,16 +138,21 @@ pub(super) fn relation_inverse_property(
             "inversePropertyId": source_property_id,
         },
     }))
-    .map_err(|error| error.to_string())
+    .map_err(Refusal::from)
 }
 
 pub(super) fn relation_property_mut<'a>(
     manifest: &'a mut crate::database::format::DatabaseManifest,
     property_id: &str,
-) -> Result<&'a mut PropertyDefinition, String> {
+) -> Result<&'a mut PropertyDefinition, Refusal> {
     manifest
         .properties
         .iter_mut()
         .find(|property| property.id() == Some(property_id))
-        .ok_or_else(|| "Related inverse property was not found".to_owned())
+        .ok_or_else(|| {
+            Refusal::new(
+                FailureReason::NotFound,
+                "Related inverse property was not found",
+            )
+        })
 }

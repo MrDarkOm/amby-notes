@@ -337,7 +337,7 @@ pub(crate) fn plan_database_row(
             }
         }
     }
-    let encoded_title = serde_json::to_string(title).map_err(|error| error.to_string())?;
+    let encoded_title = serde_json::to_string(title)?;
     let mut note_content =
         format!("---\namby-id: {note_id}\namby-title: {encoded_title}\n---\n{template_body}");
 
@@ -513,7 +513,7 @@ fn duplicate_database_row_in(
         .parent()
         .ok_or_else(|| Refusal::new(FailureReason::Failed, "Row has no parent folder"))?;
     let content = fs::read_to_string(&source.path)
-        .map_err(|error| format!("Could not read the row: {error}"))?;
+        .map_err(|error| Refusal::io(error).context("Could not read the row"))?;
     let note_id = ulid::Ulid::generate().to_string();
     let with_id = frontmatter::replace_yaml_binding_lossless_typed(
         &content,
@@ -712,7 +712,7 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
             FailureReason::NameTaken,
             format!("File already exists: {}", path.display()),
         )),
-        Err(AtomicCreateError::Other(error)) => Err(error.into()),
+        Err(AtomicCreateError::Other(error)) => Err(Refusal::storage(error)),
     }
 }
 

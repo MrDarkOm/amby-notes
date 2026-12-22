@@ -114,7 +114,7 @@ pub(crate) fn new_database_manifest_bytes(
     container_kind: &str,
     ids: &PlannedDatabaseIds,
     extras: &NewDatabaseExtras,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>, Refusal> {
     let view_id = &ids.view_id;
     let view = extras
         .view
@@ -192,7 +192,7 @@ pub(crate) fn create_database_with_ids(
             })?;
             let note_path = Path::new(note_path);
             let original = note_path.to_path_buf();
-            let (main_note, _) = ensure_bundle_path(note_path)?;
+            let (main_note, _) = ensure_bundle_path(note_path).map_err(Refusal::backend)?;
             if main_note != original {
                 promoted_from = Some((original, main_note.clone()));
             }
@@ -228,7 +228,7 @@ pub(crate) fn create_database_with_ids(
         Ok(bytes) => bytes,
         Err(error) => {
             rollback_promotion(promoted_from.as_ref())?;
-            return Err(error.into());
+            return Err(error);
         }
     };
     if manifest_path.exists() || container.join("ambd.json").exists() {
@@ -256,7 +256,7 @@ pub(crate) fn create_database_with_ids(
             let _ = fs::remove_dir(&container);
         }
         rollback_promotion(promoted_from.as_ref())?;
-        return Err(error.into());
+        return Err(error);
     }
     watcher.confirm_prepared_write(&prepared);
 
@@ -332,14 +332,15 @@ pub fn rename_database(
         &manifest_path,
         &prepared.bytes,
         "database-metadata",
-    )?;
+    )
+    .map_err(Refusal::storage)?;
     let write = watcher.prepare_write([(
         &manifest_path,
         self_write::fingerprint_for_bytes(&prepared.bytes),
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error.into());
+        return Err(Refusal::storage(error));
     }
     watcher.confirm_prepared_write(&write);
     Ok(RenamedDatabase {

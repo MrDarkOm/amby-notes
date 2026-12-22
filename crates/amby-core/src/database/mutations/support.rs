@@ -7,28 +7,32 @@ use crate::bundle::rollback_bundle_promotion;
 use crate::database::format::MAX_JSON_BYTES;
 use crate::frontmatter::{self, AtomicCreateError};
 
-pub(crate) fn json_bytes(value: &serde_json::Value) -> Result<Vec<u8>, String> {
-    let mut bytes = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
+pub(crate) fn json_bytes(value: &serde_json::Value) -> Result<Vec<u8>, Refusal> {
+    let mut bytes = serde_json::to_vec_pretty(value)?;
     bytes.push(b'\n');
     if bytes.len() > MAX_JSON_BYTES {
-        return Err("Generated database JSON is too large".to_owned());
+        return Err(Refusal::new(
+            FailureReason::TooLarge,
+            "Generated database JSON is too large",
+        ));
     }
     Ok(bytes)
 }
 
-pub(super) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(super) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
     match frontmatter::atomic_write_bytes_new(path, bytes) {
         Ok(()) => Ok(()),
-        Err(AtomicCreateError::AlreadyExists) => {
-            Err(format!("File already exists: {}", path.display()))
-        }
-        Err(AtomicCreateError::Other(error)) => Err(error),
+        Err(AtomicCreateError::AlreadyExists) => Err(Refusal::new(
+            FailureReason::NameTaken,
+            format!("File already exists: {}", path.display()),
+        )),
+        Err(AtomicCreateError::Other(error)) => Err(Refusal::storage(error)),
     }
 }
 
-pub(super) fn rollback_promotion(promoted: Option<&(PathBuf, PathBuf)>) -> Result<(), String> {
+pub(super) fn rollback_promotion(promoted: Option<&(PathBuf, PathBuf)>) -> Result<(), Refusal> {
     if let Some((original, main_note)) = promoted {
-        rollback_bundle_promotion(original, main_note)?;
+        rollback_bundle_promotion(original, main_note).map_err(Refusal::storage)?;
     }
     Ok(())
 }

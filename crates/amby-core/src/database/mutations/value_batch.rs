@@ -13,8 +13,11 @@ use super::*;
 pub(super) fn relation_targets_from_content(
     content: &str,
     property: &PropertyDefinition,
-) -> Result<Vec<String>, String> {
-    let Some(mapping) = frontmatter::frontmatter_yaml_mapping(content)? else {
+) -> Result<Vec<String>, Refusal> {
+    let invalid = |message: &str| Refusal::new(FailureReason::RelationInvalid, message);
+    let Some(mapping) = frontmatter::frontmatter_yaml_mapping(content)
+        .map_err(|error| Refusal::new(FailureReason::InvalidValue, error))?
+    else {
         return Ok(Vec::new());
     };
     let Some(value) = crate::database::format::resolve_property_yaml_value(&mapping, property)
@@ -27,10 +30,10 @@ pub(super) fn relation_targets_from_content(
             .iter()
             .map(|item| {
                 item.as_str()
-                    .ok_or_else(|| "Invalid stored relation value".to_owned())
+                    .ok_or_else(|| invalid("Invalid stored relation value"))
             })
             .collect::<Result<Vec<_>, _>>()?,
-        _ => return Err("Invalid stored relation value".to_owned()),
+        _ => return Err(invalid("Invalid stored relation value")),
     };
     items
         .into_iter()
@@ -39,12 +42,12 @@ pub(super) fn relation_targets_from_content(
             let id = match item.strip_prefix("[[") {
                 Some(inner) => inner
                     .strip_suffix("]]")
-                    .ok_or_else(|| "Invalid stored relation target ID".to_owned())?
+                    .ok_or_else(|| invalid("Invalid stored relation target ID"))?
                     .trim(),
                 None => item,
             };
             if !frontmatter::is_amby_id(id) {
-                return Err("Invalid stored relation target ID".to_owned());
+                return Err(invalid("Invalid stored relation target ID"));
             }
             Ok(id.to_owned())
         })
@@ -74,13 +77,6 @@ pub enum ValueBatchError {
     },
     /// A refusal that carries its own reason and tool code.
     Failed(Refusal),
-}
-
-/// An untyped helper error: its reason is read from the sentence, as before.
-impl From<String> for ValueBatchError {
-    fn from(message: String) -> Self {
-        ValueBatchError::Failed(Refusal::classified(message))
-    }
 }
 
 impl From<Refusal> for ValueBatchError {
@@ -140,7 +136,7 @@ pub(crate) fn apply_scoped_value_batch(
     watcher: &SelfWriteTracker,
     request: &DatabaseValueBatchRequest,
 ) -> Result<DatabaseValueBatchResult, ValueBatchError> {
-    let revision = raw_revision(&serde_json::to_vec(request).map_err(|error| error.to_string())?);
+    let revision = raw_revision(&serde_json::to_vec(request).map_err(Refusal::from)?);
     apply_value_batch_inner(vault, watcher, request, None, Some(revision))
 }
 
@@ -321,8 +317,9 @@ fn apply_value_batch_inner(
                 }
             }
             if let Some(raw_val) = cell.value_json.as_deref() {
-                let prop_val = serde_json::from_str::<PropertyValue>(raw_val)
-                    .map_err(|error| format!("Invalid value for {}: {error}", cell.property_id))?;
+                let prop_val = serde_json::from_str::<PropertyValue>(raw_val).map_err(|error| {
+                    Refusal::from(error).context(&format!("Invalid value for {}", cell.property_id))
+                })?;
                 if prop_val.kind() != prop_def.kind() {
                     return Err(invalid_value(&cell.property_id).into());
                 }

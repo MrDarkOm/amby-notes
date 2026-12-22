@@ -33,6 +33,7 @@ mod relation_schema;
 mod relation_schema_crash;
 mod relation_value;
 mod relation_value_two_way;
+mod typed_sources;
 mod value_batch;
 mod value_batch_crash;
 mod value_batch_index;

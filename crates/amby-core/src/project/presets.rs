@@ -177,6 +177,7 @@ pub fn template_file_bytes(
         "body": template.body,
         "values": {},
     }))
+    .map_err(String::from)
 }
 
 pub struct PresetPlan {

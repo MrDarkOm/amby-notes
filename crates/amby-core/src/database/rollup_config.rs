@@ -176,14 +176,15 @@ pub fn configure_database_rollup(
         &manifest_path,
         &prepared.bytes,
         "database-metadata",
-    )?;
+    )
+    .map_err(Refusal::storage)?;
     let write = watcher.prepare_write([(
         &manifest_path,
         self_write::fingerprint_for_bytes(&prepared.bytes),
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error.into());
+        return Err(Refusal::storage(error));
     }
     watcher.confirm_prepared_write(&write);
     Ok(ConfiguredDatabaseRollup {

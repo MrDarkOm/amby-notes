@@ -170,6 +170,7 @@
 - **Database values:** if a version cannot be saved to history, a batch edit now changes nothing and can be retried right away.
 - **Database errors:** relation recovery, value writes and several desktop commands now report their failure reason directly. Codes and messages are unchanged.
 - **Database errors:** a property whose name contains words such as "not found" or "revision conflict" no longer changes the reported error when its YAML value cannot be written.
+- **Database errors:** every database failure now carries its reason from the place it happens, and the reason is no longer guessed from the message. A folder or note called "is locked" or a busy index is no longer reported as a locked database, an unreadable file as a revision conflict, or an incomplete rollback as an ordinary conflict: it now asks for recovery. Damaged JSON is reported as an invalid value.
 - **Databases:** if Amby stops while creating a two-way relation or changing relation values, the same action can be repeated afterwards instead of failing. New tests stop the process at every write of multi-file database edits and check that recovery leaves each file whole.
 - **Databases:** if an interrupted change to linked databases cannot be finished, the vault still opens. Only those databases become read-only, with a notice, and Amby tries again each time the vault opens.
 - **Planning:** The task board now tracks release dependencies, review assignments, regression cases and hands-on Android checks. Earlier audits are archived for reference.

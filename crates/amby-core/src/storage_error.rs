@@ -102,6 +102,11 @@ fn os_error_number(message: &str) -> Option<u32> {
     number.parse().ok()
 }
 
+/// Whether the sentence ends with the code of a failed operating-system call.
+pub(crate) fn names_os_error(message: &str) -> bool {
+    os_error_number(message).is_some()
+}
+
 impl From<String> for StorageError {
     fn from(message: String) -> Self {
         Self::new(classify(&message), message)

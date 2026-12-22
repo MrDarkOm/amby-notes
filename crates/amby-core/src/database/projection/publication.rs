@@ -300,7 +300,7 @@ pub(super) fn insert_yaml_conflicts(
             Some(value) => {
                 match crate::database::yaml_sync::property_value_from_yaml(property, value) {
                     Ok(value) => crate::database::yaml_sync::property_value_json(&value)?,
-                    Err(error) => serde_json::json!({ "error": error }),
+                    Err(error) => serde_json::json!({ "error": error.message }),
                 }
             }
             None => serde_json::Value::Null,

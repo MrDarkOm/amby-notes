@@ -50,7 +50,7 @@ use crate::lock_util::LockExt;
 use crate::vault_context::VaultContext;
 use crate::watcher::WatcherState;
 
-/// `.map_err(failed("code"))` for a backend message that becomes this command's failure.
+/// `.map_err(failed("code"))` for a backend outside the database module that reports a sentence.
 fn failed(code: &'static str) -> impl Fn(String) -> DatabaseError {
     move |message| DatabaseError::failed(code, message)
 }
@@ -1377,7 +1377,7 @@ pub fn list_databases(
     let active = context.conn.lock_or_recover();
     let active = active.as_ref().ok_or(DatabaseError::VaultNotOpen)?;
     discovery::discover_vault(&active.root)
-        .map_err(failed("discoveryFailed"))
+        .map_err(refused("discoveryFailed"))
         .map(|result| summary::list_database_summaries(&active.connection, result))
 }
 

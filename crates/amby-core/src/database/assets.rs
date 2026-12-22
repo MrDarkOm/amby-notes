@@ -96,8 +96,8 @@ pub fn import_database_asset(
     let extension = sanitize_ext(&extension);
     let asset_id = ulid::Ulid::generate().to_string();
     let compact = fs::read(&database.manifest_path)
-        .map_err(|error| error.to_string())
-        .and_then(|bytes| super::format::parse_manifest(&bytes).map_err(|error| error.to_string()))?
+        .map_err(Refusal::io)
+        .and_then(|bytes| Ok(super::format::parse_manifest(&bytes)?))?
         .value
         .format_version
         >= 2;
@@ -109,11 +109,12 @@ pub fn import_database_asset(
     } else {
         assets_dir.join(&request.note_id)
     };
-    let assets_dir = paths::confine(vault, &assets_dir)?;
+    let assets_dir = paths::confine(vault, &assets_dir).map_err(Refusal::storage)?;
     fs::create_dir_all(&assets_dir).map_err(Refusal::io)?;
     for _ in 0..1_000 {
         let name = random_asset_name(&extension);
-        let destination = paths::confine(vault, &assets_dir.join(&name))?;
+        let destination =
+            paths::confine(vault, &assets_dir.join(&name)).map_err(Refusal::storage)?;
         let prepared =
             watcher.prepare_write([(&destination, self_write::path_fingerprint(source))]);
         match frontmatter::atomic_copy_file_new(source, &destination, MAX_ATTACHMENT_FILE_SIZE) {
@@ -136,7 +137,7 @@ pub fn import_database_asset(
             Err(AtomicCreateError::AlreadyExists) => watcher.cancel_prepared_write(&prepared),
             Err(AtomicCreateError::Other(error)) => {
                 watcher.cancel_prepared_write(&prepared);
-                return Err(error.into());
+                return Err(Refusal::storage(error));
             }
         }
     }
@@ -181,8 +182,8 @@ pub fn resolve_database_asset_paths(
     }
     let container = super::mutations::find_database_container(vault, &request.database_id)?;
     let compact = fs::read(super::discovery::manifest_path_for_container(&container))
-        .map_err(|error| error.to_string())
-        .and_then(|bytes| super::format::parse_manifest(&bytes).map_err(|error| error.to_string()))?
+        .map_err(Refusal::io)
+        .and_then(|bytes| Ok(super::format::parse_manifest(&bytes)?))?
         .value
         .format_version
         >= 2;

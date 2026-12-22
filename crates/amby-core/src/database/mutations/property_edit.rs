@@ -65,14 +65,15 @@ pub fn delete_database_property(
         &manifest_path,
         &prepared.bytes,
         "database-schema",
-    )?;
+    )
+    .map_err(Refusal::storage)?;
     let write = watcher.prepare_write([(
         &manifest_path,
         self_write::fingerprint_for_bytes(&prepared.bytes),
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error.into());
+        return Err(Refusal::storage(error));
     }
     watcher.confirm_prepared_write(&write);
     Ok(DeletedDatabaseProperty {
@@ -175,14 +176,15 @@ pub fn reorder_database_properties(
         &manifest_path,
         &prepared.bytes,
         "database-schema",
-    )?;
+    )
+    .map_err(Refusal::storage)?;
     let write = watcher.prepare_write([(
         &manifest_path,
         self_write::fingerprint_for_bytes(&prepared.bytes),
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error.into());
+        return Err(Refusal::storage(error));
     }
     watcher.confirm_prepared_write(&write);
     Ok(ReorderedDatabaseProperties {
@@ -217,7 +219,7 @@ pub(super) fn preflight_renamed_property_values(
         .iter()
         .filter(|note| note.owner_container_path.as_deref() == Some(""))
     {
-        let content = fs::read_to_string(&note.path).map_err(|error| error.to_string())?;
+        let content = fs::read_to_string(&note.path)?;
         // Invalid YAML has no projected property values; it remains untouched.
         let Ok(Some(mapping)) = frontmatter::frontmatter_yaml_mapping(&content) else {
             continue;
@@ -389,14 +391,15 @@ pub fn rename_database_property(
         &manifest_path,
         &prepared.bytes,
         "database-schema",
-    )?;
+    )
+    .map_err(Refusal::storage)?;
     let write = watcher.prepare_write([(
         &manifest_path,
         self_write::fingerprint_for_bytes(&prepared.bytes),
     )]);
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
         watcher.cancel_prepared_write(&write);
-        return Err(error.into());
+        return Err(Refusal::storage(error));
     }
     watcher.confirm_prepared_write(&write);
 

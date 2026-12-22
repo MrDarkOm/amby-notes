@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use walkdir::{DirEntry, WalkDir};
 
+use super::failure::Refusal;
 use super::format::{
     parse_manifest, parse_record, parse_template, parse_view, DatabaseManifest, FormatError,
 };
@@ -192,23 +193,26 @@ struct NoteCandidate {
 
 /// Scan a vault for database manifests, notes and diagnostics without writing
 /// either source files or rebuildable indexes.
-pub fn discover_vault(vault: &Path) -> Result<DiscoveryResult, String> {
+pub fn discover_vault(vault: &Path) -> Result<DiscoveryResult, Refusal> {
     #[cfg(test)]
     test_seam::DISCOVER_VAULT_CALLS.with(|calls| calls.set(calls.get() + 1));
     let vault = vault
         .canonicalize()
-        .map_err(|error| format!("Vault not accessible: {error}"))?;
+        .map_err(|error| Refusal::io(error).context("Vault not accessible"))?;
     if !vault.is_dir() {
-        return Err(format!("Vault is not a directory: {}", vault.display()));
+        return Err(Refusal::storage(format!(
+            "Vault is not a directory: {}",
+            vault.display()
+        )));
     }
 
     let mut diagnostics = Vec::new();
-    let mut boundaries = discover_boundaries(&vault, &mut diagnostics)?;
+    let mut boundaries = discover_boundaries(&vault, &mut diagnostics).map_err(Refusal::storage)?;
     boundaries.sort_by(|left, right| {
         relative_path(&vault, &left.root).cmp(&relative_path(&vault, &right.root))
     });
 
-    let notes = discover_notes(&vault, &boundaries, &mut diagnostics)?;
+    let notes = discover_notes(&vault, &boundaries, &mut diagnostics).map_err(Refusal::storage)?;
     diagnose_database_duplicates(&vault, &boundaries, &mut diagnostics);
     diagnose_note_duplicates(&notes, &mut diagnostics);
     diagnose_shards(&vault, &boundaries, &notes, &mut diagnostics);

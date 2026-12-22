@@ -315,15 +315,14 @@ impl Schema<'_> {
             true,
         )?;
         ensure_writable(name, &definition)?;
-        let value = serde_json::to_value(&definition).map_err(|error| error.to_string())?;
+        let value = serde_json::to_value(&definition)?;
         self.manifest.properties.push(definition);
         Ok(value)
     }
 
     /// Records a definition built by hand (the other side of a relation).
     fn push(&mut self, value: Value) -> Result<(), Refusal> {
-        let definition =
-            serde_json::from_value(value.clone()).map_err(|error| error.to_string())?;
+        let definition = serde_json::from_value(value.clone())?;
         self.manifest.properties.push(definition);
         self.properties.push(value);
         Ok(())

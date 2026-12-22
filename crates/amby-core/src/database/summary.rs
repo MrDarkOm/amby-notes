@@ -3,6 +3,7 @@
 //! two small lookups the refresh commands need. SQL lives here, not in `commands/database.rs`.
 //! Every list is best effort: a missing table or row gives an empty list, never a failed command.
 use crate::database::discovery::DiscoveryResult;
+use crate::database::failure::Refusal;
 use crate::database::format::{DatabaseViewFile, FieldRef};
 use crate::database::model::{
     DatabaseDiagnostic, DatabaseError, DatabaseFieldRef, DatabaseNoteContext,
@@ -192,7 +193,9 @@ pub fn database_note_context(
         return Ok(None);
     };
     let values_json = load_row_values(connection, &database_id, &[note_id.as_str()])
-        .map_err(|error| DatabaseError::failed(error.code, error.message))?
+        .map_err(|error| {
+            DatabaseError::refused(error.code, Refusal::new(error.reason(), error.message))
+        })?
         .remove(&note_id)
         .unwrap_or_else(|| "{}".to_owned());
     Ok(Some(DatabaseNoteContext {

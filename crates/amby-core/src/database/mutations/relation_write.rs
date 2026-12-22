@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::database::failure::{FailureReason, Refusal};
 use crate::frontmatter::{self};
 
 use super::*;
@@ -38,14 +39,23 @@ pub(in crate::database) fn check_relation_file_revision(
     path: &Path,
     expected: &[u8],
     kind: &str,
-) -> Result<(), String> {
-    if crate::paths::confine(vault, path)? != path {
-        return Err(format!("Relation {kind} path changed before publication"));
+) -> Result<(), Refusal> {
+    let conflict = |message: String| Refusal::new(FailureReason::RevisionConflict, message);
+    if crate::paths::confine(vault, path).map_err(Refusal::storage)? != path {
+        return Err(conflict(format!(
+            "Relation {kind} path changed before publication"
+        )));
     }
-    let current =
-        fs::read(path).map_err(|error| format!("Relation {kind} revision conflict: {error}"))?;
+    // It was read a moment ago: a file that is gone changed, one that cannot be read did not.
+    let current = fs::read(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            conflict(format!("Relation {kind} revision conflict: {error}"))
+        } else {
+            Refusal::io(error).context(&format!("Relation {kind} cannot be read"))
+        }
+    })?;
     if current != expected {
-        return Err(format!("Relation {kind} revision conflict"));
+        return Err(conflict(format!("Relation {kind} revision conflict")));
     }
     Ok(())
 }
@@ -53,7 +63,7 @@ pub(in crate::database) fn check_relation_file_revision(
 pub(in crate::database) fn check_relation_manifest_revisions(
     vault: &Path,
     manifests: &[(PathBuf, Vec<u8>)],
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     for (path, bytes) in manifests {
         check_relation_file_revision(vault, path, bytes, "manifest")?;
     }

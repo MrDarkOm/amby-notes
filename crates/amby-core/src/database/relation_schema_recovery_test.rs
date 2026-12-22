@@ -549,7 +549,7 @@ fn schema_publish_error_rolls_back_written_source_and_records_rolled_back_outcom
         &[0],
         &watcher,
         &prepared,
-        "injected source failure".into(),
+        Refusal::new(FailureReason::Failed, "injected source failure"),
     )
     .is_err());
     assert_eq!(fs::read(&fixture.source_path).unwrap(), fixture.source_pre);
@@ -588,7 +588,7 @@ fn schema_publish_error_preserves_external_source_and_rolls_back_target() {
         &[0, 1],
         &watcher,
         &prepared,
-        "injected target failure".into(),
+        Refusal::new(FailureReason::Failed, "injected target failure"),
     )
     .unwrap_err();
     assert_eq!(error.reason, FailureReason::RecoveryRequired);
@@ -633,7 +633,7 @@ fn schema_publish_error_refuses_all_rollback_after_journal_metadata_edit() {
         &[0],
         &watcher,
         &prepared,
-        "injected failure".into(),
+        Refusal::new(FailureReason::Failed, "injected failure"),
     )
     .unwrap_err();
     assert_eq!(error.reason, FailureReason::RecoveryRequired);

@@ -13,18 +13,15 @@ pub(super) fn ensure_property_has_no_durable_values(
     container: &Path,
     property: &PropertyDefinition,
 ) -> Result<(), Refusal> {
-    let canonical_vault = vault.canonicalize().map_err(|error| error.to_string())?;
+    let canonical_vault = vault.canonicalize()?;
     let vault = canonical_vault.as_path();
     let property_id = property.id().unwrap_or_default();
     let manifest_path = crate::database::discovery::manifest_path_for_container(container);
-    let manifest = crate::database::format::parse_manifest(
-        &fs::read(manifest_path).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())?;
+    let manifest = crate::database::format::parse_manifest(&fs::read(manifest_path)?)?;
     for template in manifest
         .value
         .templates()
-        .map_err(|error| format!("A template cannot be read: {error}"))?
+        .map_err(|error| error.context("A template cannot be read"))?
     {
         if template.values.get(property_id).is_some_and(|value| !matches!(value, crate::database::format::PropertyValue::Relation { target_note_ids, .. } if target_note_ids.is_empty())) {
             return Err(Refusal::new(FailureReason::Failed, "Property type can only be changed after its template values are cleared"));
@@ -36,7 +33,7 @@ pub(super) fn ensure_property_has_no_durable_values(
     let discovery = crate::database::discovery::discover_vault(vault)?;
     let container_relative = container
         .strip_prefix(vault)
-        .map_err(|_| "Database container is outside the vault".to_owned())?
+        .map_err(|_| Refusal::storage("Database container is outside the vault"))?
         .to_string_lossy()
         .replace('\\', "/");
     let nested_containers = discovery
@@ -71,11 +68,13 @@ pub(super) fn ensure_property_has_no_durable_values(
                     != Some(&diagnostic_path)
         });
         if in_container && !in_nested {
-            return Err(format!(
-                "Cannot safely inspect database-owned values at {}: {}",
-                diagnostic.path, diagnostic.message
-            )
-            .into());
+            return Err(Refusal::new(
+                FailureReason::InvalidValue,
+                format!(
+                    "Cannot safely inspect database-owned values at {}: {}",
+                    diagnostic.path, diagnostic.message
+                ),
+            ));
         }
     }
     for note in discovery
@@ -83,9 +82,13 @@ pub(super) fn ensure_property_has_no_durable_values(
         .iter()
         .filter(|note| note.owner_database_id.as_deref() == Some(database_id))
     {
-        let content = fs::read_to_string(&note.path).map_err(|error| error.to_string())?;
-        let mapping = frontmatter::frontmatter_yaml_mapping(&content)
-            .map_err(|error| format!("Invalid YAML in {}: {error}", note.relative_path))?;
+        let content = fs::read_to_string(&note.path)?;
+        let mapping = frontmatter::frontmatter_yaml_mapping(&content).map_err(|error| {
+            Refusal::new(
+                FailureReason::InvalidValue,
+                format!("Invalid YAML in {}: {error}", note.relative_path),
+            )
+        })?;
         let Some(mapping) = mapping else {
             continue;
         };
@@ -130,23 +133,19 @@ pub(super) fn ensure_property_has_no_durable_values(
             ))
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
-        Err(error) => return Err(error.to_string().into()),
+        Err(error) => return Err(Refusal::io(error)),
     };
     if records_present {
-        for entry in fs::read_dir(&records_dir).map_err(|error| error.to_string())? {
-            let entry = entry.map_err(|error| error.to_string())?;
-            if !entry
-                .file_type()
-                .map_err(|error| error.to_string())?
-                .is_file()
+        for entry in fs::read_dir(&records_dir)? {
+            let entry = entry?;
+            if !entry.file_type()?.is_file()
                 || entry.path().extension().and_then(|value| value.to_str()) != Some("json")
             {
                 continue;
             }
-            let parsed = crate::database::format::parse_record(
-                &fs::read(entry.path()).map_err(|error| error.to_string())?,
-            )
-            .map_err(|error| format!("Cannot inspect durable record values: {error}"))?;
+            let parsed = crate::database::format::parse_record(&fs::read(entry.path())?).map_err(
+                |error| Refusal::from(error).context("Cannot inspect durable record values"),
+            )?;
             if !parsed.is_writable() {
                 return Err(Refusal::new(
                     FailureReason::ReadOnly,
@@ -185,22 +184,17 @@ pub(super) fn ensure_property_has_no_durable_values(
             ))
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
-        Err(error) => return Err(error.to_string().into()),
+        Err(error) => return Err(Refusal::io(error)),
     };
     if templates_present {
-        for entry in fs::read_dir(&templates_dir).map_err(|error| error.to_string())? {
-            let entry = entry.map_err(|error| error.to_string())?;
-            if !entry
-                .file_type()
-                .map_err(|error| error.to_string())?
-                .is_file()
+        for entry in fs::read_dir(&templates_dir)? {
+            let entry = entry?;
+            if !entry.file_type()?.is_file()
                 || entry.path().extension().and_then(|value| value.to_str()) != Some("json")
             {
                 continue;
             }
-            let parsed =
-                parse_template(&fs::read(entry.path()).map_err(|error| error.to_string())?)
-                    .map_err(|error| error.to_string())?;
+            let parsed = parse_template(&fs::read(entry.path())?)?;
             if !parsed.is_writable() {
                 return Err(Refusal::new(
                     FailureReason::ReadOnly,

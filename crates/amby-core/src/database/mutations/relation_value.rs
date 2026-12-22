@@ -173,7 +173,8 @@ fn run_relation_value(
     let note_path = crate::paths::confine(
         vault,
         &resolve_note_path_for_id(vault, &container, &request.note_id)?,
-    )?;
+    )
+    .map_err(Refusal::storage)?;
     let original_bytes = fs::read(&note_path).map_err(Refusal::io)?;
     if raw_revision(&original_bytes) != request.expected_revision {
         return Err(Refusal::new(
@@ -181,11 +182,14 @@ fn run_relation_value(
             "Relation source revision conflict",
         ));
     }
-    let content = String::from_utf8(original_bytes.clone()).map_err(|e| e.to_string())?;
+    let content = String::from_utf8(original_bytes.clone())?;
     let prop_def = PropertyDefinition::Relation(rel_prop.clone());
-    let prop_name = prop_def
-        .frontmatter_key()
-        .ok_or_else(|| "Relation property has no storage key or name".to_owned())?;
+    let prop_name = prop_def.frontmatter_key().ok_or_else(|| {
+        Refusal::new(
+            FailureReason::RelationInvalid,
+            "Relation property has no storage key or name",
+        )
+    })?;
 
     // Get previous targets from frontmatter if any
     let prev_targets = relation_targets_from_content(&content, &prop_def)?;
@@ -255,9 +259,12 @@ fn run_relation_value(
                 "invalidRelation",
             ));
         }
-        let inv_prop_name = inv_prop_def
-            .frontmatter_key()
-            .ok_or_else(|| "Inverse property has no storage key or name".to_owned())?;
+        let inv_prop_name = inv_prop_def.frontmatter_key().ok_or_else(|| {
+            Refusal::new(
+                FailureReason::RelationInvalid,
+                "Inverse property has no storage key or name",
+            )
+        })?;
 
         let added_targets = clean_targets
             .iter()
@@ -295,10 +302,12 @@ fn run_relation_value(
                 let t_path = crate::paths::confine(
                     vault,
                     &resolve_note_path_for_id(vault, &target_container, target_id)?,
-                )?;
-                let t_orig = fs::read(&t_path)
-                    .map_err(|e| format!("Target note not readable {target_id}: {e}"))?;
-                let t_content = String::from_utf8(t_orig.clone()).map_err(|e| e.to_string())?;
+                )
+                .map_err(Refusal::storage)?;
+                let t_orig = fs::read(&t_path).map_err(|error| {
+                    Refusal::io(error).context(&format!("Target note not readable {target_id}"))
+                })?;
+                let t_content = String::from_utf8(t_orig.clone())?;
                 let mut list = relation_targets_from_content(&t_content, inv_prop_def)?;
                 if !list.contains(&request.note_id) {
                     list.push(request.note_id.clone());
@@ -370,11 +379,11 @@ fn run_relation_value(
                     ));
                     continue;
                 };
-                let t_path = crate::paths::confine(vault, &t_path)?;
-                let t_orig = fs::read(&t_path)
-                    .map_err(|error| format!("Target note not readable {target_id}: {error}"))?;
-                let t_content =
-                    String::from_utf8(t_orig.clone()).map_err(|error| error.to_string())?;
+                let t_path = crate::paths::confine(vault, &t_path).map_err(Refusal::storage)?;
+                let t_orig = fs::read(&t_path).map_err(|error| {
+                    Refusal::io(error).context(&format!("Target note not readable {target_id}"))
+                })?;
+                let t_content = String::from_utf8(t_orig.clone())?;
                 let mut list = relation_targets_from_content(&t_content, inv_prop_def)?;
                 if list.contains(&request.note_id) {
                     list.retain(|id| id != &request.note_id);
@@ -389,7 +398,12 @@ fn run_relation_value(
                             &r_val,
                             inv_prop_def,
                         )
-                        .ok_or_else(|| "Failed to serialize relation".to_owned())?;
+                        .ok_or_else(|| {
+                            Refusal::new(
+                                FailureReason::RelationInvalid,
+                                "Failed to serialize relation",
+                            )
+                        })?;
                         frontmatter::replace_yaml_binding_lossless_typed(
                             &t_content,
                             inv_prop_name,
@@ -441,9 +455,7 @@ fn run_relation_value(
             let rel = crate::durable::relative_string(vault, &planned.path, "MCP relation")
                 .map_err(access_denied)?;
             crate::durable::guarded_path(vault, &rel, "MCP relation").map_err(access_denied)?;
-            output_bytes += serde_json::to_vec(&rel)
-                .map_err(|error| error.to_string())?
-                .len();
+            output_bytes += serde_json::to_vec(&rel)?.len();
             if output_bytes > 180 * 1024 {
                 return Err(Refusal::value(
                     ValueRefusal::OperationTooLarge,
@@ -509,7 +521,8 @@ fn run_relation_value(
             &planned.path,
             &planned.post_bytes,
             "database-value",
-        )?;
+        )
+        .map_err(Refusal::storage)?;
     }
     let mut journal =
         crate::database::relation_recovery::prepare(vault, request, &planned_writes, &result)?;
@@ -540,14 +553,32 @@ fn run_relation_value(
         // Even an atomic write that reports a post-rename sync failure may
         // have published its bytes. Conditional rollback verifies what remains.
         written.push(planned);
-        if let Err(error) =
-            crate::atomic_fs::atomic_write_bytes_checked(&planned.path, &planned.post_bytes, || {
-                journal.check_revision()?;
-                check_relation_manifest_revisions(vault, &manifest_inputs)?;
-                check_relation_file_revision(vault, &planned.path, &planned.pre_bytes, "record")
-            })
-        {
-            write_err = Some(error);
+        // The write helper reports a sentence; the refusal of the last check keeps its reason.
+        let mut refused = None;
+        let published = crate::atomic_fs::atomic_write_bytes_checked(
+            &planned.path,
+            &planned.post_bytes,
+            || {
+                journal
+                    .check_revision()
+                    .and_then(|()| check_relation_manifest_revisions(vault, &manifest_inputs))
+                    .and_then(|()| {
+                        check_relation_file_revision(
+                            vault,
+                            &planned.path,
+                            &planned.pre_bytes,
+                            "record",
+                        )
+                    })
+                    .map_err(|error| {
+                        let message = error.message.clone();
+                        refused = Some(error);
+                        message
+                    })
+            },
+        );
+        if let Err(error) = published {
+            write_err = Some(refused.unwrap_or_else(|| Refusal::storage(error)));
             break;
         }
         if let Err(error) = journal.applied(written.len() - 1) {
@@ -560,19 +591,29 @@ fn run_relation_value(
         watcher.cancel_prepared_write(&write);
         let rollback_errors = rollback_relation_writes(vault, &written);
         if !rollback_errors.is_empty() {
-            return Err(Refusal::classified(format!(
-                "Relation write failed: {error}; rollback incomplete: {}",
-                rollback_errors.join("; ")
-            )));
+            // Some notes still hold the unfinished write and the journal stays.
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!(
+                    "Relation write failed: {error}; rollback incomplete: {}",
+                    rollback_errors.join("; ")
+                ),
+            ));
         }
         if let Err(outcome_error) = journal.rolled_back() {
-            return Err(Refusal::classified(format!(
-                "Relation write failed: {error}; notes rolled back but journal outcome could not be recorded: {outcome_error}"
-            )));
+            return Err(Refusal::new(
+                FailureReason::RolledBack
+                    .combine(error.reason)
+                    .combine(outcome_error.reason),
+                format!(
+                    "Relation write failed: {error}; notes rolled back but journal outcome could not be recorded: {outcome_error}"
+                ),
+            ));
         }
-        return Err(Refusal::classified(format!(
-            "Relation write failed; rolled back written files: {error}"
-        )));
+        return Err(Refusal::new(
+            FailureReason::RolledBack.combine(error.reason),
+            format!("Relation write failed; rolled back written files: {error}"),
+        ));
     }
     if let Err(error) = journal.completed() {
         watcher.cancel_prepared_write(&write);

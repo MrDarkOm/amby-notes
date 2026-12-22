@@ -188,7 +188,13 @@ fn a_locked_database_is_a_lock_even_when_it_is_the_related_one() {
 
 #[test]
 fn a_command_failure_carries_its_command_code_and_the_reason() {
-    let error = DatabaseError::failed("databaseRenameFailed", "Manifest revision conflict");
+    let error = DatabaseError::refused(
+        "databaseRenameFailed",
+        Refusal::new(
+            FailureReason::RevisionConflict,
+            "Manifest revision conflict",
+        ),
+    );
     assert_eq!(
         serde_json::to_value(&error).unwrap(),
         json!({
@@ -276,9 +282,10 @@ fn format_refusals_preserve_desktop_and_tool_codes() {
             "invalidValue",
         ),
         (
+            // The parser's own words do not choose the reason.
             InvalidJson("unknown field".into()),
-            "invalid_config",
-            "invalidArguments",
+            "invalid_value",
+            "invalidValue",
         ),
         (NotAnObject, "invalid_value", "invalidValue"),
         (MissingField("format"), "failed", "unavailable"),
@@ -297,16 +304,13 @@ fn format_refusals_preserve_desktop_and_tool_codes() {
             "readOnly",
         ),
         (ReadOnly(ReadOnlyReason::Utf8Bom), "read_only", "readOnly"),
-        (Serialization("non-finite".into()), "failed", "unavailable"),
+        (
+            Serialization("non-finite".into()),
+            "invalid_value",
+            "invalidValue",
+        ),
     ] {
         let message = error.to_string();
-        check_refusal(
-            Refusal::classified(&message),
-            "databaseRenameFailed",
-            &message,
-            reason,
-            tool,
-        );
         check_refusal(error.into(), "databaseRenameFailed", &message, reason, tool);
     }
 }

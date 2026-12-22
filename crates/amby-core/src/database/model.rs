@@ -343,14 +343,10 @@ pub enum DatabaseError {
 }
 
 impl DatabaseError {
-    /// A failure of the command `code`; the reason is read from the sentence.
+    /// A failure of the command `code` in a backend that reports only a sentence (the index, a
+    /// deletion). See `Refusal::backend` for what of the sentence counts.
     pub fn failed(code: &str, message: impl Into<String>) -> Self {
-        let message = message.into();
-        Self::Failed {
-            code: code.to_owned(),
-            reason: crate::database::failure::classify(&message),
-            message,
-        }
+        Self::refused(code, crate::database::failure::Refusal::backend(message))
     }
 
     /// A failure of the command `code` whose reason was chosen where it was raised.

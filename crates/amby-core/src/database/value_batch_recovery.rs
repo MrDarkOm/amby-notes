@@ -46,8 +46,8 @@ pub(super) struct BatchRecoveryJournal {
     pub(super) result: Option<DatabaseValueBatchResult>,
 }
 
-pub(super) fn journal_bytes(journal: &BatchRecoveryJournal) -> Result<Vec<u8>, String> {
-    json_bytes(&serde_json::to_value(journal).map_err(|error| error.to_string())?)
+pub(super) fn journal_bytes(journal: &BatchRecoveryJournal) -> Result<Vec<u8>, Refusal> {
+    json_bytes(&serde_json::to_value(journal)?)
 }
 
 pub(super) fn read_batch_journal(path: &Path) -> Result<BatchRecoveryJournal, String> {
@@ -544,10 +544,12 @@ pub(super) fn scoped_completed_result(
     request_revision: &str,
 ) -> Result<Option<DatabaseValueBatchResult>, Refusal> {
     let relative = format!(".amby/recovery/database_batches/{operation_id}.json");
-    let path = crate::durable::guarded_path(vault, &relative, "MCP value batch")?;
+    let path = crate::durable::guarded_path(vault, &relative, "MCP value batch")
+        .map_err(Refusal::storage)?;
     if !path.exists() {
         let backup_rel = format!(".amby/recovery/database_batches/{operation_id}");
-        let backup = crate::durable::guarded_path(vault, &backup_rel, "MCP batch backup")?;
+        let backup = crate::durable::guarded_path(vault, &backup_rel, "MCP batch backup")
+            .map_err(Refusal::storage)?;
         if backup.exists() {
             return Err(requires_recovery());
         }
@@ -655,7 +657,7 @@ impl BatchRecovery {
                 crate::history::snapshot_before_write(vault, path, bytes, "database-value")
             {
                 discard_partial(&backup_dir);
-                return Err(Refusal::from(error));
+                return Err(Refusal::storage(error));
             }
         }
 

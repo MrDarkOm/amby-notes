@@ -114,8 +114,7 @@ pub fn search_relation_candidates(
             [&request.database_id],
             |_| Ok(()),
         )
-        .optional()
-        .map_err(|error| error.to_string())?;
+        .optional()?;
     if exists.is_none() {
         return Err(Refusal::new(
             FailureReason::NotFound,
@@ -137,16 +136,14 @@ pub fn search_relation_candidates(
         Some((key, id)) => (Some(key), Some(id)),
         None => (None, None),
     };
-    let mut statement = conn
-        .prepare(
-            "SELECT m.note_id, n.title, n.path, m.title_sort_key \
+    let mut statement = conn.prepare(
+        "SELECT m.note_id, n.title, n.path, m.title_sort_key \
              FROM db_members m JOIN notes n ON n.id = m.note_id \
              WHERE m.database_id = ?1 \
                AND (?2 IS NULL OR n.title LIKE ?2 ESCAPE '\\' COLLATE NOCASE) \
                AND (?3 IS NULL OR (m.title_sort_key, m.note_id) > (?3, ?4)) \
              ORDER BY m.title_sort_key ASC, m.note_id ASC LIMIT ?5",
-        )
-        .map_err(|error| error.to_string())?;
+    )?;
     // One extra row tells whether another page exists.
     let rows = statement
         .query_map(
@@ -167,10 +164,8 @@ pub fn search_relation_candidates(
                     row.get::<_, Vec<u8>>(3)?,
                 ))
             },
-        )
-        .map_err(|error| error.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.to_string())?;
+        )?
+        .collect::<Result<Vec<_>, _>>()?;
     let has_next = rows.len() > limit as usize;
     let mut candidates = Vec::with_capacity(rows.len().min(limit as usize));
     let mut next_cursor = None;
@@ -209,17 +204,14 @@ pub fn resolve_record_references(
             "noteIds must be canonical ULIDs",
         ));
     }
-    let mut statement = conn
-        .prepare("SELECT title, path FROM notes WHERE id = ?1")
-        .map_err(|error| error.to_string())?;
+    let mut statement = conn.prepare("SELECT title, path FROM notes WHERE id = ?1")?;
     let mut references = Vec::with_capacity(request.note_ids.len());
     for note_id in &request.note_ids {
         let found = statement
             .query_row(params_from_iter([note_id]), |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             })
-            .optional()
-            .map_err(|error| error.to_string())?;
+            .optional()?;
         references.push(match found {
             Some((title, path)) => RecordReference {
                 note_id: note_id.clone(),

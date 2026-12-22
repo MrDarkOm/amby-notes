@@ -58,7 +58,7 @@ fn read_manifest(
 }
 
 fn json_bytes(value: &Value) -> Result<Vec<u8>, Refusal> {
-    let mut bytes = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
+    let mut bytes = serde_json::to_vec_pretty(value)?;
     bytes.push(b'\n');
     if bytes.len() > super::format::MAX_JSON_BYTES {
         return Err(Refusal::new(
@@ -73,7 +73,7 @@ fn publish_existing(watcher: &SelfWriteTracker, path: &Path, bytes: &[u8]) -> Re
     let prepared = watcher.prepare_write([(path, self_write::fingerprint_for_bytes(bytes))]);
     if let Err(error) = frontmatter::atomic_write_bytes(path, bytes) {
         watcher.cancel_prepared_write(&prepared);
-        return Err(error.into());
+        return Err(Refusal::storage(error));
     }
     watcher.confirm_prepared_write(&prepared);
     Ok(())
@@ -86,7 +86,7 @@ fn publish_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
             FailureReason::NameTaken,
             format!("File already exists: {}", path.display()),
         )),
-        Err(AtomicCreateError::Other(error)) => Err(error.into()),
+        Err(AtomicCreateError::Other(error)) => Err(Refusal::storage(error)),
     }
 }
 
@@ -139,7 +139,7 @@ fn document(database_id: &str, bytes: &[u8]) -> Result<DatabaseViewDocument, Ref
         title: parsed.value.name.clone(),
         layout: parsed.value.layout.clone(),
         revision: parsed.revision,
-        config_json: String::from_utf8(bytes.to_vec()).map_err(|error| error.to_string())?,
+        config_json: String::from_utf8(bytes.to_vec())?,
     })
 }
 
@@ -267,8 +267,7 @@ fn create_view_inner(
         "aggregates": [],
         "layoutConfig": {}
     });
-    let view_file: DatabaseViewFile =
-        serde_json::from_value(view_json).map_err(|error| error.to_string())?;
+    let view_file: DatabaseViewFile = serde_json::from_value(view_json)?;
     let report = validate_view(&view_file, Some(&parsed_manifest.value));
     if !report.errors.is_empty() {
         return Err(Refusal::new(
@@ -287,9 +286,9 @@ fn create_view_inner(
     }
     manifest.views.push(view_file);
     let manifest_path = super::discovery::manifest_path_for_container(&container);
-    let manifest_bytes =
-        json_bytes(&serde_json::to_value(&manifest).map_err(|error| error.to_string())?)?;
-    crate::history::snapshot_before_write(vault, &manifest_path, &manifest_bytes, "database-view")?;
+    let manifest_bytes = json_bytes(&serde_json::to_value(&manifest)?)?;
+    crate::history::snapshot_before_write(vault, &manifest_path, &manifest_bytes, "database-view")
+        .map_err(Refusal::storage)?;
     publish_existing(watcher, &manifest_path, &manifest_bytes)?;
     document(&request.database_id, &view_bytes)
 }
@@ -327,14 +326,14 @@ pub fn rename_view(
         }
         manifest.views[pos].name = name.to_owned();
         let next_view_bytes = view_bytes(&manifest.views[pos])?;
-        let next_manifest_bytes =
-            json_bytes(&serde_json::to_value(&manifest).map_err(|e| e.to_string())?)?;
+        let next_manifest_bytes = json_bytes(&serde_json::to_value(&manifest)?)?;
         crate::history::snapshot_before_write(
             vault,
             &manifest_path,
             &next_manifest_bytes,
             "database-view",
-        )?;
+        )
+        .map_err(Refusal::storage)?;
         publish_existing(watcher, &manifest_path, &next_manifest_bytes)?;
         return Ok(DatabaseViewMutationResult {
             database_id: request.database_id.clone(),
@@ -349,10 +348,11 @@ pub fn rename_view(
     let bytes = fs::read(&path).map_err(Refusal::io)?;
     let parsed = parse_view(&bytes)?;
     ensure_writable_view(&parsed, &request.expected_view_revision)?;
-    let mut value = serde_json::to_value(parsed.value).map_err(|error| error.to_string())?;
+    let mut value = serde_json::to_value(parsed.value)?;
     value["name"] = Value::String(name.to_owned());
     let next = json_bytes(&value)?;
-    crate::history::snapshot_before_write(vault, &path, &next, "database-view")?;
+    crate::history::snapshot_before_write(vault, &path, &next, "database-view")
+        .map_err(Refusal::storage)?;
     publish_existing(watcher, &path, &next)?;
     Ok(DatabaseViewMutationResult {
         database_id: request.database_id.clone(),
@@ -408,14 +408,14 @@ pub fn update_view_config(
         }
         manifest.views[pos] = next.clone();
         let next_view_bytes = view_bytes(&next)?;
-        let next_manifest_bytes =
-            json_bytes(&serde_json::to_value(&manifest).map_err(|e| e.to_string())?)?;
+        let next_manifest_bytes = json_bytes(&serde_json::to_value(&manifest)?)?;
         crate::history::snapshot_before_write(
             vault,
             &manifest_path,
             &next_manifest_bytes,
             "database-view",
-        )?;
+        )
+        .map_err(Refusal::storage)?;
         publish_existing(watcher, &manifest_path, &next_manifest_bytes)?;
         return Ok(DatabaseViewMutationResult {
             database_id: request.database_id.clone(),
@@ -430,8 +430,9 @@ pub fn update_view_config(
     let current = fs::read(&path).map_err(Refusal::io)?;
     let parsed = parse_view(&current)?;
     ensure_writable_view(&parsed, &request.expected_view_revision)?;
-    let next_bytes = json_bytes(&serde_json::to_value(&next).map_err(|error| error.to_string())?)?;
-    crate::history::snapshot_before_write(vault, &path, &next_bytes, "database-view")?;
+    let next_bytes = json_bytes(&serde_json::to_value(&next)?)?;
+    crate::history::snapshot_before_write(vault, &path, &next_bytes, "database-view")
+        .map_err(Refusal::storage)?;
     publish_existing(watcher, &path, &next_bytes)?;
     Ok(DatabaseViewMutationResult {
         database_id: request.database_id.clone(),
@@ -474,14 +475,14 @@ pub fn duplicate_view(
         dup_view.name = format!("{} copy", dup_view.name);
         next_manifest.view_order.push(new_id.clone());
         next_manifest.views.push(dup_view.clone());
-        let next_manifest_bytes =
-            json_bytes(&serde_json::to_value(&next_manifest).map_err(|e| e.to_string())?)?;
+        let next_manifest_bytes = json_bytes(&serde_json::to_value(&next_manifest)?)?;
         crate::history::snapshot_before_write(
             vault,
             &manifest_path,
             &next_manifest_bytes,
             "database-view",
-        )?;
+        )
+        .map_err(Refusal::storage)?;
         publish_existing(watcher, &manifest_path, &next_manifest_bytes)?;
         let dup_view_bytes = view_bytes(&dup_view)?;
         return document(&request.database_id, &dup_view_bytes);
@@ -491,7 +492,7 @@ pub fn duplicate_view(
     let source = fs::read(&source_path).map_err(Refusal::io)?;
     let parsed = parse_view(&source)?;
     ensure_writable_view(&parsed, &request.expected_view_revision)?;
-    let mut value = serde_json::to_value(parsed.value).map_err(|error| error.to_string())?;
+    let mut value = serde_json::to_value(parsed.value)?;
     value["viewId"] = Value::String(new_id.clone());
     value["name"] = Value::String(format!("{} copy", value["name"].as_str().unwrap_or("View")));
     let next_view = json_bytes(&value)?;
@@ -499,8 +500,7 @@ pub fn duplicate_view(
     if let Ok(dup_file) = serde_json::from_value::<DatabaseViewFile>(value) {
         next_manifest.views.push(dup_file);
     }
-    let next_manifest =
-        json_bytes(&serde_json::to_value(&next_manifest).map_err(|error| error.to_string())?)?;
+    let next_manifest = json_bytes(&serde_json::to_value(&next_manifest)?)?;
     let path = view_path(&container, &new_id);
     let prepared = watcher.prepare_write([
         (&path, self_write::fingerprint_for_bytes(&next_view)),
@@ -516,7 +516,7 @@ pub fn duplicate_view(
     if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &next_manifest) {
         let _ = fs::remove_file(&path);
         watcher.cancel_prepared_write(&prepared);
-        return Err(error.into());
+        return Err(Refusal::storage(error));
     }
     watcher.confirm_prepared_write(&prepared);
     document(&request.database_id, &next_view)
@@ -567,14 +567,14 @@ pub fn delete_view(
         if next_manifest.default_view_id.as_deref() == Some(request.view_id.as_str()) {
             next_manifest.default_view_id = next_manifest.view_order.first().cloned();
         }
-        let next_manifest_bytes =
-            json_bytes(&serde_json::to_value(&next_manifest).map_err(|e| e.to_string())?)?;
+        let next_manifest_bytes = json_bytes(&serde_json::to_value(&next_manifest)?)?;
         crate::history::snapshot_before_write(
             vault,
             &manifest_path,
             &next_manifest_bytes,
             "database-view",
-        )?;
+        )
+        .map_err(Refusal::storage)?;
         publish_existing(watcher, &manifest_path, &next_manifest_bytes)?;
         let path = view_path(&container, &request.view_id);
         if path.is_file() {
@@ -597,16 +597,18 @@ pub fn delete_view(
     if next_manifest.default_view_id.as_deref() == Some(request.view_id.as_str()) {
         next_manifest.default_view_id = next_manifest.view_order.first().cloned();
     }
-    let next_manifest_bytes =
-        json_bytes(&serde_json::to_value(&next_manifest).map_err(|error| error.to_string())?)?;
-    crate::history::snapshot_before_write(vault, &path, &current, "database-view")?;
+    let next_manifest_bytes = json_bytes(&serde_json::to_value(&next_manifest)?)?;
+    crate::history::snapshot_before_write(vault, &path, &current, "database-view")
+        .map_err(Refusal::storage)?;
     crate::history::snapshot_before_write(
         vault,
         &manifest_path,
         &next_manifest_bytes,
         "database-view",
-    )?;
-    frontmatter::atomic_write_bytes(&manifest_path, &next_manifest_bytes)?;
+    )
+    .map_err(Refusal::storage)?;
+    frontmatter::atomic_write_bytes(&manifest_path, &next_manifest_bytes)
+        .map_err(Refusal::storage)?;
     if let Err(error) = fs::remove_file(&path) {
         let _ = frontmatter::atomic_write_bytes(&manifest_path, &original_manifest);
         return Err(Refusal::new(FailureReason::Io, error.to_string()));
@@ -655,9 +657,10 @@ pub fn reorder_views(
     }
     let mut next = manifest.value.clone();
     next.view_order = request.view_ids.clone();
-    let bytes = json_bytes(&serde_json::to_value(&next).map_err(|error| error.to_string())?)?;
+    let bytes = json_bytes(&serde_json::to_value(&next)?)?;
     let path = super::discovery::manifest_path_for_container(&container);
-    crate::history::snapshot_before_write(vault, &path, &bytes, "database-view")?;
+    crate::history::snapshot_before_write(vault, &path, &bytes, "database-view")
+        .map_err(Refusal::storage)?;
     publish_existing(watcher, &path, &bytes)?;
     Ok(DatabaseViewMutationResult {
         database_id: request.database_id.clone(),
@@ -710,9 +713,10 @@ pub fn set_default_view(
     }
     let mut next = manifest.value.clone();
     next.default_view_id = Some(request.view_id.clone());
-    let bytes = json_bytes(&serde_json::to_value(&next).map_err(|error| error.to_string())?)?;
+    let bytes = json_bytes(&serde_json::to_value(&next)?)?;
     let path = super::discovery::manifest_path_for_container(&container);
-    crate::history::snapshot_before_write(vault, &path, &bytes, "database-view")?;
+    crate::history::snapshot_before_write(vault, &path, &bytes, "database-view")
+        .map_err(Refusal::storage)?;
     publish_existing(watcher, &path, &bytes)?;
     Ok(DatabaseViewMutationResult {
         database_id: request.database_id.clone(),

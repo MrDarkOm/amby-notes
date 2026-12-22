@@ -28,23 +28,25 @@ fn revision_is_valid(value: &str) -> bool {
     durable::valid_revision(value)
 }
 
-fn relative_components(relative: &str) -> Result<Vec<&str>, String> {
-    durable::relative_components(relative, LABEL)
+fn relative_components(relative: &str) -> Result<Vec<&str>, Refusal> {
+    durable::relative_components(relative, LABEL).map_err(Refusal::storage)
 }
 
-fn guarded_path(vault: &Path, relative: &str) -> Result<PathBuf, String> {
-    durable::guarded_path(vault, relative, LABEL)
+fn guarded_path(vault: &Path, relative: &str) -> Result<PathBuf, Refusal> {
+    durable::guarded_path(vault, relative, LABEL).map_err(Refusal::storage)
 }
 
-fn relative_string(vault: &Path, path: &Path) -> Result<String, String> {
-    durable::relative_string(vault, path, LABEL)
+fn relative_string(vault: &Path, path: &Path) -> Result<String, Refusal> {
+    durable::relative_string(vault, path, LABEL).map_err(Refusal::storage)
 }
 
-fn create_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    durable::create_new(path, bytes, LABEL)
+fn create_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
+    durable::create_new(path, bytes, LABEL).map_err(Refusal::storage)
 }
 
-use durable::sync_directory;
+fn sync_directory(path: &Path) -> Result<(), Refusal> {
+    durable::sync_directory(path).map_err(Refusal::storage)
+}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -82,38 +84,47 @@ pub(super) struct RelationJournal {
     journal: RelationRecoveryJournal,
 }
 
-fn request_value(request: &UpdateDatabaseRelationValueRequest) -> Result<Value, String> {
-    serde_json::to_value(request).map_err(|error| error.to_string())
+fn request_value(request: &UpdateDatabaseRelationValueRequest) -> Result<Value, Refusal> {
+    serde_json::to_value(request).map_err(Refusal::from)
 }
 
-fn request_revision(request: &Value) -> Result<String, String> {
+fn request_revision(request: &Value) -> Result<String, Refusal> {
     let mut semantic = request.clone();
     semantic
         .as_object_mut()
-        .ok_or("Invalid Relation recovery request")?
+        .ok_or_else(|| {
+            Refusal::new(
+                FailureReason::RelationInvalid,
+                "Invalid Relation recovery request",
+            )
+        })?
         .remove("expectedGeneration");
-    Ok(raw_revision(
-        &serde_json::to_vec(&semantic).map_err(|error| error.to_string())?,
-    ))
+    Ok(raw_revision(&serde_json::to_vec(&semantic)?))
 }
 
-fn journal_path(vault: &Path, operation_id: &str) -> Result<PathBuf, String> {
+fn journal_path(vault: &Path, operation_id: &str) -> Result<PathBuf, Refusal> {
     if !valid_operation_id(operation_id) {
-        return Err("Invalid Relation operationId".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RelationInvalid,
+            "Invalid Relation operationId",
+        ));
     }
     guarded_path(vault, &format!("{RECOVERY_ROOT}/{operation_id}.json"))
 }
 
-fn journal_bytes(journal: &RelationRecoveryJournal) -> Result<Vec<u8>, String> {
-    let mut bytes = serde_json::to_vec_pretty(journal).map_err(|error| error.to_string())?;
+fn journal_bytes(journal: &RelationRecoveryJournal) -> Result<Vec<u8>, Refusal> {
+    let mut bytes = serde_json::to_vec_pretty(journal)?;
     bytes.push(b'\n');
     if bytes.len() > MAX_JSON_BYTES {
-        return Err("Relation recovery journal is too large".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            "Relation recovery journal is too large",
+        ));
     }
     Ok(bytes)
 }
 
-fn validate_journal(journal: &RelationRecoveryJournal, path: &Path) -> Result<(), String> {
+fn validate_journal(journal: &RelationRecoveryJournal, path: &Path) -> Result<(), Refusal> {
     if journal.format != "amby-relation-recovery"
         || journal.format_version != 1
         || !valid_operation_id(&journal.operation_id)
@@ -125,10 +136,13 @@ fn validate_journal(journal: &RelationRecoveryJournal, path: &Path) -> Result<()
         || journal.steps.is_empty()
         || request_revision(&journal.request)? != journal.request_revision
     {
-        return Err("Invalid or unsupported Relation recovery journal".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            "Invalid or unsupported Relation recovery journal",
+        ));
     }
     let request: UpdateDatabaseRelationValueRequest =
-        serde_json::from_value(journal.request.clone()).map_err(|error| error.to_string())?;
+        serde_json::from_value(journal.request.clone())?;
     if request.operation_id != journal.operation_id
         || !frontmatter::is_amby_id(&request.database_id)
         || !frontmatter::is_amby_id(&request.note_id)
@@ -139,7 +153,10 @@ fn validate_journal(journal: &RelationRecoveryJournal, path: &Path) -> Result<()
             .iter()
             .any(|id| !frontmatter::is_amby_id(id))
     {
-        return Err("Invalid Relation recovery request".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RelationInvalid,
+            "Invalid Relation recovery request",
+        ));
     }
     let mut records = BTreeSet::new();
     let mut note_ids = BTreeSet::new();
@@ -165,7 +182,10 @@ fn validate_journal(journal: &RelationRecoveryJournal, path: &Path) -> Result<()
             || !records.insert(step.record_path.as_str())
             || !note_ids.insert(step.note_id.as_str())
         {
-            return Err("Invalid Relation recovery step".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                "Invalid Relation recovery step",
+            ));
         }
         affected.insert((&step.database_id, &step.note_id));
         revisions.insert((&step.note_id, &step.target_revision));
@@ -175,11 +195,13 @@ fn validate_journal(journal: &RelationRecoveryJournal, path: &Path) -> Result<()
         || source.note_id != request.note_id
         || source.original_revision != request.expected_revision
     {
-        return Err("Invalid Relation recovery source".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            "Invalid Relation recovery source",
+        ));
     }
     if let Some(value) = &journal.result {
-        let result: UpdateDatabaseRelationValueResult =
-            serde_json::from_value(value.clone()).map_err(|error| error.to_string())?;
+        let result: UpdateDatabaseRelationValueResult = serde_json::from_value(value.clone())?;
         let mut requested_targets = Vec::new();
         for id in &request.target_note_ids {
             if !requested_targets.contains(id) {
@@ -217,26 +239,39 @@ fn validate_journal(journal: &RelationRecoveryJournal, path: &Path) -> Result<()
                 != revisions
             || result.revisions.len() != revisions.len()
         {
-            return Err("Invalid Relation recovery outcome".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                "Invalid Relation recovery outcome",
+            ));
         }
     } else if journal.status == "completed" {
-        return Err("Completed Relation recovery outcome is missing".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            "Completed Relation recovery outcome is missing",
+        ));
     }
     Ok(())
 }
 
-fn read_journal_with_revision(path: &Path) -> Result<(RelationRecoveryJournal, String), String> {
-    if fs::metadata(path).map_err(|error| error.to_string())?.len() > MAX_JSON_BYTES as u64 {
-        return Err("Relation recovery journal is too large".to_owned());
+fn read_journal_with_revision(path: &Path) -> Result<(RelationRecoveryJournal, String), Refusal> {
+    if fs::metadata(path)?.len() > MAX_JSON_BYTES as u64 {
+        return Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            "Relation recovery journal is too large",
+        ));
     }
-    let bytes = fs::read(path).map_err(|error| error.to_string())?;
-    let journal = serde_json::from_slice(&bytes)
-        .map_err(|error| format!("Invalid Relation recovery journal: {error}"))?;
+    let bytes = fs::read(path)?;
+    let journal = serde_json::from_slice(&bytes).map_err(|error| {
+        Refusal::new(
+            FailureReason::RecoveryRequired,
+            format!("Invalid Relation recovery journal: {error}"),
+        )
+    })?;
     validate_journal(&journal, path)?;
     Ok((journal, raw_revision(&bytes)))
 }
 
-fn read_journal(path: &Path) -> Result<RelationRecoveryJournal, String> {
+fn read_journal(path: &Path) -> Result<RelationRecoveryJournal, Refusal> {
     read_journal_with_revision(path).map(|(journal, _)| journal)
 }
 
@@ -244,9 +279,9 @@ pub(super) fn replay(
     vault: &Path,
     request: &UpdateDatabaseRelationValueRequest,
 ) -> Result<Option<UpdateDatabaseRelationValueResult>, Refusal> {
-    let vault = vault.canonicalize().map_err(|error| error.to_string())?;
+    let vault = vault.canonicalize()?;
     let path = journal_path(&vault, &request.operation_id)?;
-    if !path.try_exists().map_err(|error| error.to_string())? {
+    if !path.try_exists()? {
         return Ok(None);
     }
     let journal = read_journal(&path)?;
@@ -266,7 +301,7 @@ pub(super) fn replay(
             )
         })?)
         .map(Some)
-        .map_err(|error| Refusal::classified(error.to_string())),
+        .map_err(Refusal::from),
         "rolledBack" => Err(Refusal::new(
             FailureReason::RolledBack,
             "Relation operation was rolled back; use a new operationId",
@@ -390,13 +425,8 @@ fn quarantine_orphan_backup_dirs(vault: &Path) -> Result<(), Refusal> {
     if !root.try_exists().map_err(Refusal::io)? {
         return Ok(());
     }
-    let mut paths = fs::read_dir(&root)
-        .map_err(|error| error.to_string())?
-        .map(|entry| {
-            entry
-                .map(|entry| entry.path())
-                .map_err(|error| error.to_string())
-        })
+    let mut paths = fs::read_dir(&root)?
+        .map(|entry| entry.map(|entry| entry.path()).map_err(Refusal::from))
         .collect::<Result<Vec<_>, _>>()?;
     paths.sort();
     for path in paths {
@@ -427,7 +457,7 @@ fn prepare_backup_directory(
     backup_root: &Path,
     journal_path: &Path,
 ) -> Result<(), Refusal> {
-    fs::create_dir_all(recovery_root).map_err(|error| error.to_string())?;
+    fs::create_dir_all(recovery_root)?;
     guarded_path(vault, RECOVERY_ROOT)?;
     // Publishing a synced file is insufficient if a newly created ancestor's
     // directory entry has not reached disk yet.
@@ -436,7 +466,7 @@ fn prepare_backup_directory(
         sync_directory(
             directory
                 .parent()
-                .ok_or("Invalid Relation recovery directory")?,
+                .ok_or_else(|| Refusal::storage("Invalid Relation recovery directory"))?,
         )?;
     }
     if backup_root.try_exists().map_err(Refusal::io)? {
@@ -449,7 +479,7 @@ fn prepare_backup_directory(
         quarantine_orphan_dir(recovery_root, backup_root)?;
     }
     crate::atomic_fs::create_dir_with_retry(backup_root)
-        .map_err(|error| format!("Cannot create Relation backup directory: {error}"))?;
+        .map_err(|error| Refusal::io(error).context("Cannot create Relation backup directory"))?;
     guarded_path(vault, backup_root_relative)?;
     sync_directory(recovery_root)?;
     Ok(())
@@ -461,7 +491,7 @@ pub(super) fn prepare(
     writes: &[RelationPlannedWrite],
     result: &UpdateDatabaseRelationValueResult,
 ) -> Result<RelationJournal, Refusal> {
-    let vault = vault.canonicalize().map_err(|error| error.to_string())?;
+    let vault = vault.canonicalize()?;
     let path = journal_path(&vault, &request.operation_id)?;
     let backup_root_relative = format!("{RECOVERY_ROOT}/{}", request.operation_id);
     let backup_root = guarded_path(&vault, &backup_root_relative)?;
@@ -481,7 +511,7 @@ pub(super) fn prepare(
                 extra: Default::default(),
             })
         })
-        .collect::<Result<Vec<_>, String>>()?;
+        .collect::<Result<Vec<_>, Refusal>>()?;
     let journal = RelationRecoveryJournal {
         format: "amby-relation-recovery".to_owned(),
         format_version: 1,
@@ -490,7 +520,7 @@ pub(super) fn prepare(
         request,
         status: "inProgress".to_owned(),
         steps,
-        result: Some(serde_json::to_value(result).map_err(|error| error.to_string())?),
+        result: Some(serde_json::to_value(result)?),
         extra: Default::default(),
     };
     validate_journal(&journal, &path)?;
@@ -499,10 +529,11 @@ pub(super) fn prepare(
     for (step, write) in journal.steps.iter().zip(writes) {
         let record = guarded_path(&vault, &step.record_path)?;
         guarded_path(&vault, &step.backup_path)?;
-        if fs::read(record).map_err(|error| error.to_string())? != write.pre_bytes {
-            return Err("Relation record changed before journal preparation"
-                .to_owned()
-                .into());
+        if fs::read(record)? != write.pre_bytes {
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "Relation record changed before journal preparation",
+            ));
         }
     }
     let recovery_root = guarded_path(&vault, RECOVERY_ROOT)?;
@@ -516,8 +547,11 @@ pub(super) fn prepare(
     for (step, write) in journal.steps.iter().zip(writes) {
         let backup = guarded_path(&vault, &step.backup_path)?;
         create_new(&backup, &write.pre_bytes)?;
-        if fs::read(backup).map_err(|error| error.to_string())? != write.pre_bytes {
-            return Err("Relation backup verification failed".to_owned().into());
+        if fs::read(backup)? != write.pre_bytes {
+            return Err(Refusal::new(
+                FailureReason::Io,
+                "Relation backup verification failed",
+            ));
         }
     }
     let path = journal_path(&vault, &journal.operation_id)?;
@@ -531,37 +565,43 @@ pub(super) fn prepare(
 }
 
 impl RelationJournal {
-    pub(super) fn check_revision(&self) -> Result<(), String> {
+    pub(super) fn check_revision(&self) -> Result<(), Refusal> {
         let path = journal_path(&self.vault, &self.journal.operation_id)?;
         if path != self.path {
-            return Err("Relation journal path changed".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                "Relation journal path changed",
+            ));
         }
-        let current = fs::read(&path).map_err(|error| error.to_string())?;
+        let current = fs::read(&path)?;
         if raw_revision(&current) != self.persisted_revision {
-            return Err("Relation recovery journal changed externally".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                "Relation recovery journal changed externally",
+            ));
         }
         Ok(())
     }
 
-    fn write(&mut self) -> Result<(), String> {
+    fn write(&mut self) -> Result<(), Refusal> {
         self.check_revision()?;
         let bytes = journal_bytes(&self.journal)?;
-        frontmatter::atomic_write_bytes(&self.path, &bytes)?;
+        frontmatter::atomic_write_bytes(&self.path, &bytes).map_err(Refusal::storage)?;
         self.persisted_revision = raw_revision(&bytes);
         Ok(())
     }
 
-    pub(super) fn applied(&mut self, index: usize) -> Result<(), String> {
+    pub(super) fn applied(&mut self, index: usize) -> Result<(), Refusal> {
         self.journal.steps[index].status = "applied".to_owned();
         self.write()
     }
 
-    pub(super) fn completed(&mut self) -> Result<(), String> {
+    pub(super) fn completed(&mut self) -> Result<(), Refusal> {
         self.journal.status = "completed".to_owned();
         self.write()
     }
 
-    pub(super) fn rolled_back(&mut self) -> Result<(), String> {
+    pub(super) fn rolled_back(&mut self) -> Result<(), Refusal> {
         for step in &mut self.journal.steps {
             step.status = "rolledBack".to_owned();
         }
@@ -601,7 +641,7 @@ fn read_journal_entries(vault: &Path) -> (Vec<RelationJournal>, Vec<BlockedRecov
                 namespace: RecoveryNamespace::Relation,
                 operation_id: "unknown".to_owned(),
                 scope: BlockedDatabaseScope::All,
-                detail: error,
+                detail: error.message,
             });
             return (loaded, blocked);
         }
@@ -660,7 +700,7 @@ fn read_journal_entries(vault: &Path) -> (Vec<RelationJournal>, Vec<BlockedRecov
                     namespace: RecoveryNamespace::Relation,
                     operation_id: op_id,
                     scope: BlockedDatabaseScope::All,
-                    detail: error,
+                    detail: error.message,
                 });
                 continue;
             }
@@ -670,7 +710,7 @@ fn read_journal_entries(vault: &Path) -> (Vec<RelationJournal>, Vec<BlockedRecov
                 namespace: RecoveryNamespace::Relation,
                 operation_id: op_id,
                 scope: BlockedDatabaseScope::All,
-                detail: error,
+                detail: error.message,
             });
             continue;
         }
@@ -685,7 +725,7 @@ fn read_journal_entries(vault: &Path) -> (Vec<RelationJournal>, Vec<BlockedRecov
                 namespace: RecoveryNamespace::Relation,
                 operation_id: op_id,
                 scope: BlockedDatabaseScope::All,
-                detail: error,
+                detail: error.message,
             }),
         }
     }
@@ -716,36 +756,45 @@ impl PendingRelationRecovery {
     }
 }
 
-fn preflight_restore(journal: &RelationJournal) -> Result<Vec<RestoreStep>, String> {
+fn preflight_restore(journal: &RelationJournal) -> Result<Vec<RestoreStep>, Refusal> {
     journal.check_revision()?;
     let mut restore = Vec::new();
     for step in &journal.journal.steps {
         let path = guarded_path(&journal.vault, &step.record_path)?;
         let backup = guarded_path(&journal.vault, &step.backup_path)?;
-        let original =
-            fs::read(backup).map_err(|error| format!("Relation backup unavailable: {error}"))?;
+        let original = fs::read(backup)
+            .map_err(|error| Refusal::io(error).context("Relation backup unavailable"))?;
         if raw_revision(&original) != step.original_revision {
-            return Err(format!(
-                "Relation backup is corrupt for note {}",
-                step.note_id
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!("Relation backup is corrupt for note {}", step.note_id),
             ));
         }
-        let content = std::str::from_utf8(&original).map_err(|error| error.to_string())?;
+        let content = std::str::from_utf8(&original)?;
         if frontmatter::parse_markdown(content).note_id() != Some(step.note_id.as_str()) {
-            return Err("Relation backup note identity does not match".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                "Relation backup note identity does not match",
+            ));
         }
-        let current =
-            fs::read(&path).map_err(|error| format!("Relation record unavailable: {error}"))?;
+        let current = fs::read(&path)
+            .map_err(|error| Refusal::io(error).context("Relation record unavailable"))?;
         let current_revision = raw_revision(&current);
         if current_revision != step.original_revision && current_revision != step.target_revision {
-            return Err(format!(
-                "Relation note {} changed after the operation; recovery refused",
-                step.note_id
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!(
+                    "Relation note {} changed after the operation; recovery refused",
+                    step.note_id
+                ),
             ));
         }
-        let content = std::str::from_utf8(&current).map_err(|error| error.to_string())?;
+        let content = std::str::from_utf8(&current)?;
         if frontmatter::parse_markdown(content).note_id() != Some(step.note_id.as_str()) {
-            return Err("Relation record note identity does not match".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                "Relation record note identity does not match",
+            ));
         }
         restore.push(RestoreStep {
             path,
@@ -779,7 +828,7 @@ pub(crate) fn prepare_pending_relations(
                     namespace: RecoveryNamespace::Relation,
                     operation_id: op_id,
                     scope: BlockedDatabaseScope::Databases(db_ids),
-                    detail: error,
+                    detail: error.message,
                 });
                 continue;
             }
@@ -813,17 +862,20 @@ pub(crate) fn prepare_pending_relations(
 fn restore_single_relation(
     journal: &mut RelationJournal,
     restore: Vec<RestoreStep>,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     for (index, step) in restore.into_iter().enumerate().rev() {
         journal.check_revision()?;
         let relative = relative_string(&journal.vault, &step.path)?;
         let path = guarded_path(&journal.vault, &relative)?;
-        let current = fs::read(&path).map_err(|error| error.to_string())?;
+        let current = fs::read(&path)?;
         if raw_revision(&current) != step.current_revision {
-            return Err("Relation record changed during recovery".to_owned());
+            return Err(Refusal::new(
+                FailureReason::RevisionConflict,
+                "Relation record changed during recovery",
+            ));
         }
         if current != step.original {
-            frontmatter::atomic_write_bytes(&path, &step.original)?;
+            frontmatter::atomic_write_bytes(&path, &step.original).map_err(Refusal::storage)?;
         }
         journal.journal.steps[index].status = "rolledBack".to_owned();
         journal.write()?;
@@ -863,7 +915,7 @@ pub(crate) fn restore_prepared_relations(
                     namespace: RecoveryNamespace::Relation,
                     operation_id: op_id,
                     scope: BlockedDatabaseScope::Databases(db_ids),
-                    detail: error,
+                    detail: error.message,
                 });
             }
         }
