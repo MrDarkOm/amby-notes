@@ -234,6 +234,12 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
 
+      # `npm ci` above refuses a stale package-lock.json; the bundler runs Cargo without `--locked`,
+      # which would quietly write a new Cargo.lock.
+      - name: Cargo.lock matches the manifests
+        shell: bash
+        run: cargo metadata --locked --format-version 1 > /dev/null
+
       - name: Prepare release identity and installer version
         id: release_config
         shell: bash
@@ -292,6 +298,11 @@ jobs:
           releaseDraft: true
           prerelease: ${{ contains(github.ref_name, '-beta.') || contains(github.ref_name, '-dev.') }}
           args: --config src-tauri/tauri.cli.conf.json ${{ matrix.args }} --config "${{ steps.release_config.outputs.path }}"
+
+      # The bundles are in a draft until every build job has passed, so a failure here publishes nothing.
+      - name: The build used the committed lockfiles
+        shell: bash
+        run: git diff --exit-code HEAD -- Cargo.lock package-lock.json
 
   validate-release-manifest:
     name: Validate signed release manifest
