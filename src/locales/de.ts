@@ -4533,6 +4533,14 @@ export const de = {
       conflict_not_group:
         "Dieser Konflikt kann nicht Notiz für Notiz gelöst werden: Wählen Sie die Version eines der Computer.",
       conflict_incomplete_picks: "Wählen Sie für jede Notiz in der Liste eine Version.",
+      conflict_incomplete:
+        "Eine Datei dieses Konflikts konnte nicht gelesen werden: Sie fehlt, ist beschädigt oder noch auf dem Weg von einem anderen Computer. Es wurde nichts gelöscht. Warten Sie, bis die Synchronisierung fertig ist, und versuchen Sie es erneut.",
+      conflict_original_missing:
+        "Die Datei dieses Konflikts ist nicht an ihrem Platz: Sie wurde verschoben, umbenannt oder gelöscht, oder dort liegt jetzt ein Ordner. Es wurde nichts gelöscht, die zweite Version ist weiterhin gespeichert. Legen Sie die Datei zurück oder übernehmen Sie die zweite Version, um sie dort zu speichern.",
+      conflict_not_text:
+        "Diese Versionen sind kein Text und lassen sich daher nicht zusammenführen. Es wurde nichts gelöscht. Behalten Sie eine der Versionen oder speichern Sie beide.",
+      request_timeout:
+        "Der Server hat aufgehört zu warten, bevor alle Daten angekommen waren. Es wurde nichts gelöscht. Prüfen Sie Ihre Netzwerkverbindung und versuchen Sie es erneut.",
       vault_locked: "Eine andere Instanz der App synchronisiert diesen Vault bereits.",
       state_error:
         "Der Synchronisierungsstatus im Ordner des Vaults konnte nicht gelesen oder geschrieben werden.",

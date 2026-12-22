@@ -4509,6 +4509,14 @@ export const fr = {
       conflict_not_group:
         "Ce conflit ne peut pas être résolu note par note : choisissez la version de l'un des ordinateurs.",
       conflict_incomplete_picks: "Choisissez une version pour chaque note de la liste.",
+      conflict_incomplete:
+        "Un fichier de ce conflit n'a pas pu être lu : il est absent, endommagé ou pas encore arrivé d'un autre ordinateur. Rien n'a été supprimé. Attendez la fin de la synchronisation et réessayez.",
+      conflict_original_missing:
+        "Le fichier de ce conflit n'est pas à sa place : il a été déplacé, renommé ou supprimé, ou un dossier s'y trouve désormais. Rien n'a été supprimé, la seconde version est toujours conservée. Remettez le fichier en place ou prenez la seconde version pour l'y enregistrer.",
+      conflict_not_text:
+        "Ces versions ne sont pas du texte et ne peuvent donc pas être combinées. Rien n'a été supprimé. Gardez l'une des versions ou enregistrez les deux.",
+      request_timeout:
+        "Le serveur a cessé d'attendre avant que toutes les données soient arrivées. Rien n'a été supprimé. Vérifiez votre connexion réseau et réessayez.",
       vault_locked: "Une autre copie de l'application synchronise déjà ce coffre.",
       state_error:
         "L'état de la synchronisation dans le dossier du coffre n'a pas pu être lu ou écrit.",

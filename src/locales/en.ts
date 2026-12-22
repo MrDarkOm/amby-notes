@@ -4270,6 +4270,14 @@ export const en = {
       conflict_not_group:
         "This conflict cannot be resolved note by note: choose the version of one of the computers.",
       conflict_incomplete_picks: "Choose a version for every note in the list.",
+      conflict_incomplete:
+        "A file of this conflict could not be read: it is missing, damaged or still on its way from another computer. Nothing was deleted. Wait for sync to finish and try again.",
+      conflict_original_missing:
+        "The file of this conflict is not in its place: it was moved, renamed or deleted, or a folder is there now. Nothing was deleted, the second version is still kept. Put the file back, or take the second version to save it there.",
+      conflict_not_text:
+        "These versions are not text, so they cannot be combined. Nothing was deleted. Keep one of the versions or save both.",
+      request_timeout:
+        "The server stopped waiting before all the data arrived. Nothing was deleted. Check your network connection and try again.",
       vault_locked: "Another copy of the app is already synchronising this vault.",
       state_error:
         "The state of synchronisation in the folder of the vault could not be read or written.",

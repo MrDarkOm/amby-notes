@@ -4459,6 +4459,14 @@ export const ptBR = {
       conflict_not_group:
         "Este conflito não pode ser resolvido nota por nota: escolha a versão de um dos computadores.",
       conflict_incomplete_picks: "Escolha uma versão para cada nota da lista.",
+      conflict_incomplete:
+        "Não foi possível ler um arquivo deste conflito: ele está ausente, danificado ou ainda não chegou de outro computador. Nada foi excluído. Aguarde o fim da sincronização e tente de novo.",
+      conflict_original_missing:
+        "O arquivo deste conflito não está no lugar: foi movido, renomeado ou excluído, ou agora há uma pasta ali. Nada foi excluído, a segunda versão continua guardada. Devolva o arquivo ao lugar ou use a segunda versão para salvá-la ali.",
+      conflict_not_text:
+        "Estas versões não são texto, por isso não podem ser combinadas. Nada foi excluído. Mantenha uma das versões ou salve as duas.",
+      request_timeout:
+        "O servidor parou de esperar antes de todos os dados chegarem. Nada foi excluído. Verifique sua conexão de rede e tente de novo.",
       vault_locked: "Outra cópia do aplicativo já está sincronizando este cofre.",
       state_error: "Não foi possível ler ou gravar o estado da sincronização na pasta do cofre.",
       state_newer:

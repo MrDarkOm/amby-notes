@@ -4442,6 +4442,14 @@ export const pl = {
       conflict_not_group:
         "Tego konfliktu nie można rozwiązać notatka po notatce: wybierz wersję jednego z komputerów.",
       conflict_incomplete_picks: "Wybierz wersję dla każdej notatki z listy.",
+      conflict_incomplete:
+        "Nie udało się odczytać pliku tego konfliktu: brakuje go, jest uszkodzony lub jeszcze nie dotarł z innego komputera. Nic nie zostało usunięte. Poczekaj na koniec synchronizacji i spróbuj ponownie.",
+      conflict_original_missing:
+        "Pliku tego konfliktu nie ma na swoim miejscu: został przeniesiony, przemianowany lub usunięty albo jest tam teraz folder. Nic nie zostało usunięte, druga wersja jest nadal przechowywana. Przywróć plik na miejsce albo weź drugą wersję, aby zapisać ją w tym miejscu.",
+      conflict_not_text:
+        "Te wersje nie są tekstem, więc nie można ich połączyć. Nic nie zostało usunięte. Zachowaj jedną z wersji albo zapisz obie.",
+      request_timeout:
+        "Serwer przestał czekać, zanim dotarły wszystkie dane. Nic nie zostało usunięte. Sprawdź połączenie sieciowe i spróbuj ponownie.",
       vault_locked: "Inna kopia aplikacji już synchronizuje ten sejf.",
       state_error: "Nie udało się odczytać lub zapisać stanu synchronizacji w folderze sejfu.",
       state_newer: "Nowsza wersja Amby zapisała stan synchronizacji. Zaktualizuj aplikację.",

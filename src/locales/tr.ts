@@ -4384,6 +4384,14 @@ export const tr = {
         "Karşılaştırırken yeni bir sürüm geldi. Karşılaştırma yenilendi, seçimlerinizi kontrol edin.",
       conflict_not_group: "Bu çakışma not not çözülemez: bilgisayarlardan birinin sürümünü seçin.",
       conflict_incomplete_picks: "Listedeki her not için bir sürüm seçin.",
+      conflict_incomplete:
+        "Bu çakışmanın dosyalarından biri okunamadı: dosya eksik, bozuk ya da başka bir bilgisayardan henüz gelmedi. Hiçbir şey silinmedi. Eşitlemenin bitmesini bekleyip yeniden deneyin.",
+      conflict_original_missing:
+        "Bu çakışmanın dosyası yerinde değil: taşınmış, yeniden adlandırılmış ya da silinmiş veya orada artık bir klasör var. Hiçbir şey silinmedi, ikinci sürüm hâlâ saklanıyor. Dosyayı yerine geri koyun ya da ikinci sürümü oraya kaydetmek için onu alın.",
+      conflict_not_text:
+        "Bu sürümler metin olmadığı için birleştirilemez. Hiçbir şey silinmedi. Sürümlerden birini tutun ya da ikisini de kaydedin.",
+      request_timeout:
+        "Sunucu, verilerin tamamı ulaşmadan beklemeyi bıraktı. Hiçbir şey silinmedi. Ağ bağlantınızı kontrol edip yeniden deneyin.",
       vault_locked: "Uygulamanın başka bir kopyası bu kasayı zaten eşitliyor.",
       state_error: "Kasa klasöründeki eşitleme durumu okunamadı veya yazılamadı.",
       state_newer: "Amby’nin daha yeni bir sürümü eşitleme durumunu yazdı. Uygulamayı güncelleyin.",

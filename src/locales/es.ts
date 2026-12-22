@@ -4479,6 +4479,14 @@ export const es = {
       conflict_not_group:
         "Este conflicto no se puede resolver nota por nota: elige la versión de uno de los equipos.",
       conflict_incomplete_picks: "Elige una versión para cada nota de la lista.",
+      conflict_incomplete:
+        "No se pudo leer un archivo de este conflicto: falta, está dañado o todavía no ha llegado desde otro equipo. No se ha eliminado nada. Espera a que termine la sincronización e inténtalo de nuevo.",
+      conflict_original_missing:
+        "El archivo de este conflicto no está en su sitio: se movió, se renombró o se eliminó, o ahora hay ahí una carpeta. No se ha eliminado nada, la segunda versión sigue guardada. Devuelve el archivo a su sitio o quédate con la segunda versión para guardarla ahí.",
+      conflict_not_text:
+        "Estas versiones no son texto, así que no se pueden combinar. No se ha eliminado nada. Conserva una de las versiones o guarda ambas.",
+      request_timeout:
+        "El servidor dejó de esperar antes de que llegaran todos los datos. No se ha eliminado nada. Comprueba tu conexión de red e inténtalo de nuevo.",
       vault_locked: "Otra copia de la aplicación ya está sincronizando esta bóveda.",
       state_error:
         "No se pudo leer ni escribir el estado de sincronización en la carpeta de la bóveda.",

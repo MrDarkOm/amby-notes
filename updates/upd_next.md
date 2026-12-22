@@ -56,6 +56,8 @@
 
 ## Fixes
 
+- **Sync messages** — When a conflict cannot be opened or resolved, or the server gives up waiting for an upload, Amby now says what happened and what to do instead of showing a general error.
+
 - **File tree:** Changing only the case of a file or folder name on a case-insensitive Windows or macOS volume can trigger a full refresh to avoid duplicate entries. Tab enters the tree at one row, arrows move between rows, and Escape reduces a multiple selection to the focused item.
 - **Editor:** Pasted links keep their original destination even when the visible label looks like an image URL. Clipboard images can also be read from the file list when the WebView supplies no image items.
 - **Images** — Click just outside the right edge of a standalone picture to place the caret. Typing or pressing Enter starts a line below. Drag the handle inside the picture to resize it.

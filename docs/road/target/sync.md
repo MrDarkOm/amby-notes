@@ -121,6 +121,7 @@ propose until the owner returns to the topic themselves.
 - Selective folder sync (currently the whole vault is synced, except service files).
 - Shared spaces with real-time editing (Yjs); each space already has its own key with an epoch.
 - Multiple key epochs (Р14).
-- Cleanup of incomplete conflict sets (Г23): currently only shown in the log.
+- Incomplete conflict sets (Г23): 0.1.11 does not clean them up, by decision (a wrong cleanup would spread to
+  every device). They are only shown in the log, and no cleanup is planned for that release.
 - Publishing a site from notes as a separate service (like Obsidian Publish).
 - Mobile version: [../mobile.md](../mobile.md).

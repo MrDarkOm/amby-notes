@@ -4480,6 +4480,14 @@ export const it = {
       conflict_not_group:
         "Questo conflitto non si può risolvere nota per nota: scegli la versione di uno dei computer.",
       conflict_incomplete_picks: "Scegli una versione per ogni nota dell'elenco.",
+      conflict_incomplete:
+        "Non è stato possibile leggere un file di questo conflitto: manca, è danneggiato o non è ancora arrivato da un altro computer. Non è stato eliminato nulla. Attendi la fine della sincronizzazione e riprova.",
+      conflict_original_missing:
+        "Il file di questo conflitto non è al suo posto: è stato spostato, rinominato o eliminato, oppure ora lì c'è una cartella. Non è stato eliminato nulla, la seconda versione è ancora conservata. Rimetti il file al suo posto o prendi la seconda versione per salvarla lì.",
+      conflict_not_text:
+        "Queste versioni non sono testo, quindi non si possono combinare. Non è stato eliminato nulla. Tieni una delle versioni o salvale entrambe.",
+      request_timeout:
+        "Il server ha smesso di aspettare prima che arrivassero tutti i dati. Non è stato eliminato nulla. Controlla la connessione di rete e riprova.",
       vault_locked: "Un'altra copia dell'app sta già sincronizzando questo vault.",
       state_error:
         "Impossibile leggere o scrivere lo stato di sincronizzazione nella cartella del vault.",
