@@ -9,6 +9,7 @@ import {
   waitForAutosaveWindow,
   test,
 } from "./support"
+import { caretKeys } from "./platform"
 
 const MATH = [
   "Arrow $\\rightarrow$ and a set $\\{a, b\\}$ in a line.",
@@ -66,7 +67,7 @@ test("formulas are drawn in Live and the note is not changed", async ({ page }) 
 test("editing next to a formula keeps its backslashes in the file", async ({ page }) => {
   await openInLive(page, "Math")
   await liveEditor(page).getByText("in a line.").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type(" Typed $\\frac{a}{b}$ too.")
   await expect
     .poll(() => storedMarkdown(page, "Math"))
@@ -140,14 +141,14 @@ test("a click on a display formula opens its TeX; Mod-Enter writes it as one ste
   await waitForAutosaveWindow(page)
   expect(await storedMarkdown(page, "Math")).toBe(MATH)
 
-  await page.keyboard.press("Meta+a")
+  await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.type("\\sum_{i=1}^n a_i * b_i = \\sqrt{c_1}")
   // The formula follows what is typed; the note does not change yet.
   await expect(mathBlock(page).locator(".amby-math-render .katex")).toContainText("∑")
   await waitForAutosaveWindow(page)
   expect(await storedMarkdown(page, "Math")).toBe(MATH)
 
-  await page.keyboard.press("Meta+Enter")
+  await page.keyboard.press("ControlOrMeta+Enter")
   await expect(texArea(page)).toHaveCount(0)
   const edited = MATH.replace(
     "\\int_0^1 x\\,dx = \\frac{1}{2}",
@@ -159,7 +160,7 @@ test("a click on a display formula opens its TeX; Mod-Enter writes it as one ste
 
   // One undo gives the file back, byte for byte.
   await expect(liveEditor(page)).toBeFocused()
-  await page.keyboard.press("Meta+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect.poll(() => storedMarkdown(page, "Math")).toBe(MATH)
   await expect(mathBlock(page).locator(".amby-math-render .katex")).toContainText("∫")
   await expectResponsive(page)
@@ -169,7 +170,7 @@ test("Escape drops what was typed in a formula; a click outside applies it", asy
   await openInLive(page, "Math")
   await mathBlock(page).locator(".amby-math-render").click()
   await expect(texArea(page)).toBeFocused()
-  await page.keyboard.press("Meta+a")
+  await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.type("dropped")
   await page.keyboard.press("Escape")
   await expect(texArea(page)).toHaveCount(0)
@@ -181,7 +182,7 @@ test("Escape drops what was typed in a formula; a click outside applies it", asy
   await expect(mathBlock(page)).toHaveClass(/is-selected/)
   await page.keyboard.press("Enter")
   await expect(texArea(page)).toBeFocused()
-  await page.keyboard.press("Meta+a")
+  await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.type("a^2 + b^2\n= c^2")
   await liveEditor(page).getByText("which is money").click()
   await expect(texArea(page)).toHaveCount(0)
@@ -195,9 +196,9 @@ test("TeX the file cannot hold as a formula stays open and is not written", asyn
   await openInLive(page, "Math")
   await mathBlock(page).locator(".amby-math-render").click()
   await expect(texArea(page)).toBeFocused()
-  await page.keyboard.press("Meta+a")
+  await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.type("a\n\n- b")
-  await page.keyboard.press("Meta+Enter")
+  await page.keyboard.press("ControlOrMeta+Enter")
   await expect(texArea(page)).toBeVisible()
   await expect(mathBlock(page).locator(".amby-math-error")).toBeVisible()
   await waitForAutosaveWindow(page)
@@ -210,13 +211,13 @@ test("TeX the file cannot hold as a formula stays open and is not written", asyn
 test("`$$` and Enter on an empty line make a formula to write in", async ({ page }) => {
   await openInLive(page, "Math")
   await liveEditor(page).getByText("which is money").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.press("Enter")
   await page.keyboard.type("$$")
   await page.keyboard.press("Enter")
   await expect(texArea(page)).toBeFocused()
   await page.keyboard.type("e^{i\\pi} + 1 = 0")
-  await page.keyboard.press("Meta+Enter")
+  await page.keyboard.press("ControlOrMeta+Enter")
   await expect(mathBlock(page)).toHaveCount(2)
   await expect
     .poll(() => storedMarkdown(page, "Math"))
@@ -224,7 +225,7 @@ test("`$$` and Enter on an empty line make a formula to write in", async ({ page
 
   // A formula that was made and left with Escape is taken away again.
   await liveEditor(page).getByText("in a line.").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.press("Enter")
   await page.keyboard.type("$$")
   await page.keyboard.press("Enter")
@@ -239,14 +240,14 @@ test("`$$` and Enter on an empty line make a formula to write in", async ({ page
 test("the slash menu makes a formula", async ({ page }) => {
   await openInLive(page, "Math")
   await liveEditor(page).getByText("which is money").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.press("Enter")
   await page.keyboard.type("/формула")
   await expect(page.locator(".amby-block-panel--insert [role=option]")).toHaveCount(1)
   await page.keyboard.press("Enter")
   await expect(texArea(page)).toBeFocused()
   await page.keyboard.type("x_1")
-  await page.keyboard.press("Meta+Enter")
+  await page.keyboard.press("ControlOrMeta+Enter")
   await expect.poll(() => storedMarkdown(page, "Math")).toBe(`${MATH.trimEnd()}\n\n$$\nx_1\n$$\n`)
   await expectEditorSettles(page)
 })

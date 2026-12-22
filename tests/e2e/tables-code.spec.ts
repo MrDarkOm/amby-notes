@@ -9,6 +9,7 @@ import {
   waitForAutosaveWindow,
   test,
 } from "./support"
+import { caretKeys } from "./platform"
 
 const TABLE = [
   "Before",
@@ -215,7 +216,7 @@ test("undoing an alignment gives back the table as it was written", async ({ pag
   await controls(page, "bar").locator("[data-table-align=center]").click()
   await expect.poll(() => storedMarkdown(page, "Aligned")).toContain("| :---: | ---: | --- |")
   await expect(liveEditor(page)).toBeFocused()
-  await page.keyboard.press("Meta+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect.poll(() => storedMarkdown(page, "Aligned")).toBe(ALIGNED)
   expect(await alignOf(page, "Ann")).toBe("left")
 })
@@ -246,7 +247,7 @@ test("typing in a code block changes only its text", async ({ page }) => {
   await openInLive(page, "Code")
   // The string is on the last line of the block.
   await liveEditor(page).locator(".amby-code-block .hljs-string").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type("\nlet next = 1")
   await expect
     .poll(() => storedMarkdown(page, "Code"))
@@ -260,7 +261,7 @@ test("typing in a code block changes only its text", async ({ page }) => {
 test("typing a fence with a language makes a coloured block", async ({ page }) => {
   await openInLive(page, "Code")
   await liveEditor(page).getByText("Outro").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.press("Enter")
   await page.keyboard.type("```python ")
   await page.keyboard.type("def run(): pass")

@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 import { localeResources } from "../../src/locales/resources"
 import { openInLive, seedVault, storedMarkdown, switchMode, test } from "./support"
+import { caretKeys } from "./platform"
 
 const notes = Array.from({ length: 8 }, (_, index) => `Retention ${index + 1}`)
 const first = notes[0]
@@ -29,8 +30,7 @@ for (const mode of ["source", "live"] as const) {
       mode === "source" ? ".cm-content:visible" : ".ProseMirror:visible",
     )
     await activeEditor.getByText("Original note text", { exact: true }).click()
-    // WebKit on macOS ignores Home in a contenteditable; Cmd+Left moves to the line start there.
-    await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home")
+    await page.keyboard.press(caretKeys.lineStart)
     await page.keyboard.press("ArrowRight")
     await page.keyboard.type("X")
     const originalElement = await activeEditor.elementHandle()

@@ -10,6 +10,7 @@ import {
   switchMode,
   test,
 } from "./support"
+import { caretKeys } from "./platform"
 
 test.beforeEach(async ({ page }) => {
   await seedVault(page, { Lines: SOURCE_LINES, Definition: SOURCE_ONLY })
@@ -89,7 +90,7 @@ test("locking and unlocking a Source-only note keeps the same editor", async ({ 
   expect(await mark()).toBe("kept")
 
   await content.click()
-  await page.keyboard.press("Meta+ArrowDown")
+  await page.keyboard.press(caretKeys.documentEnd)
   await page.keyboard.type("after unlock")
   await expect.poll(() => storedMarkdown(page, "Definition")).toBe(`${SOURCE_ONLY}after unlock`)
 })

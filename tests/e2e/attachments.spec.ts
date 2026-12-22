@@ -10,6 +10,7 @@ import {
   waitForAutosaveWindow,
   test,
 } from "./support"
+import { caretKeys } from "./platform"
 
 const text = localeResources.ru.translation.attachment
 
@@ -165,7 +166,7 @@ test("typing next to attachments rewrites only the edited paragraph", async ({ p
   await seedVault(page, { Files: NOTE })
   await openInLive(page, "Files")
   await liveEditor(page).getByText("Closing line.").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type(" Typed.")
   await expect
     .poll(() => storedMarkdown(page, "Files"))
@@ -178,7 +179,7 @@ test("text typed beside a picture alone on its line goes to a new line", async (
   await seedVault(page, { Files: NOTE })
   await openInLive(page, "Files")
   await liveEditor(page).getByText("Closing line.").click()
-  await page.keyboard.press("Meta+ArrowLeft")
+  await page.keyboard.press(caretKeys.lineStart)
   // From the start of the last line the cursor goes up beside the picture.
   await page.keyboard.press("ArrowUp")
   // The cursor is not drawn there.
@@ -208,7 +209,8 @@ test("a click beside a picture alone on its line places the caret there; a click
   const anchorText = () => page.evaluate(() => getSelection()!.anchorNode?.textContent ?? "")
   expect(await anchorText()).toBe("Intro line.")
 
-  await picture.scrollIntoViewIfNeeded()
+  // In the middle of the window: at its bottom the floating toolbar covers the room beside it.
+  await picture.evaluate((element) => element.scrollIntoView({ block: "center" }))
   const box = (await picture.locator("img").boundingBox())!
   await page.mouse.click(box.x + box.width + 120, box.y + box.height / 2)
   await expect(editor.locator(".amby-image-line--caret-after")).toHaveCount(1)

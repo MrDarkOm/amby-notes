@@ -39,8 +39,11 @@ filesystem behavior. Use disposable fixture vaults, not personal notes.
 
 Real-browser suite: `npm run test:browser` (once per machine:
 `npm run test:browser:install`, about 80 MB of WebKit). It builds the bundle, serves
-it with `vite preview` and drives the localStorage web adapter in WebKit, the engine of
-the desktop webview; `AMBY_E2E_DEV=1` targets the dev server instead. happy-dom cannot
+it with `vite preview` and drives the localStorage web adapter in the engine of the desktop
+webview: WebKit on macOS and Linux, the installed Edge on Windows (`AMBY_E2E_CHANNEL=chrome`
+where Edge does not start).
+Keys that differ between systems come from [e2e/platform.ts](e2e/platform.ts); app shortcuts are written
+`ControlOrMeta+K`, and [platform-guard.test.ts](e2e/platform-guard.test.ts) refuses a bare Cmd or Ctrl. `AMBY_E2E_DEV=1` targets the dev server instead. happy-dom cannot
 see a frozen main thread, a redraw loop, real typing or an editor built twice — add a
 case in [e2e/](e2e/) when a change is about any of those. Notes are synthetic strings in
 [e2e/fixtures.ts](e2e/fixtures.ts) (never `.md` files Prettier could rewrite, never

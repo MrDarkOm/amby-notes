@@ -116,7 +116,7 @@ test("dragging the last block out removes its column and can be undone", async (
   const markdown = (await storedMarkdown(page, "Columns")) ?? ""
   expect(markdown).not.toContain("amby:column")
   expect(markdown.match(/Right text/gu)).toHaveLength(1)
-  await editor.press("Meta+z")
+  await editor.press("ControlOrMeta+z")
   await expect(editor.locator(".amby-column-set")).toHaveCount(1)
   await expect(editor.locator(".amby-column")).toHaveCount(2)
 })

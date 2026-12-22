@@ -483,7 +483,7 @@ test("a picture can be moved by dragging the picture itself", async ({ page }, t
   const stored = (await storedMarkdown(page, "Note")) ?? ""
   expect(stored.indexOf("![Picture]")).toBeGreaterThan(stored.indexOf("Target"))
   expect(stored.match(/!\[Picture\]/gu)).toHaveLength(1)
-  await editor.press("Meta+z")
+  await editor.press("ControlOrMeta+z")
   await expect(editor.locator("p").nth(1).locator(".amby-image-container img")).toHaveCount(1)
 })
 
@@ -546,7 +546,7 @@ test("clicking after a final picture shows the caret and typing creates a line b
     .not.toBe("rgba(0, 0, 0, 0)")
   await page.keyboard.type("After")
   await expect.poll(() => storedMarkdown(page, "Picture")).toBe(original + "\n\nAfter")
-  await page.keyboard.press("Meta+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect.poll(() => storedMarkdown(page, "Picture")).toBe(original)
 })
 

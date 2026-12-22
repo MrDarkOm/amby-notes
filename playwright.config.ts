@@ -1,7 +1,15 @@
 import { defineConfig, devices } from "@playwright/test"
+import { HOST_IS_WINDOWS } from "./tests/e2e/platform"
 
-// Real-browser checks of the browser build (localStorage web adapter). The desktop app
-// runs in WKWebView, so the only project is WebKit.
+// The engine of the desktop webview on this system: WebView2 is Edge, which Windows already
+// has; macOS and Linux use WebKit (`npm run test:browser:install`). `AMBY_E2E_CHANNEL=chrome`
+// is for a Windows machine whose Edge is removed or replaced: Chrome has the same engine.
+const channel = process.env.AMBY_E2E_CHANNEL ?? (HOST_IS_WINDOWS ? "msedge" : undefined)
+const engine = channel
+  ? { name: channel, desktop: { ...devices["Desktop Edge"], channel } }
+  : { name: "webkit", desktop: { ...devices["Desktop Safari"] } }
+
+// Real-browser checks of the browser build (localStorage web adapter).
 //
 // The suite runs against the built bundle served by `vite preview`: that is the code the
 // desktop app ships, and it has no React StrictMode double effects, so "one editor is
@@ -30,15 +38,15 @@ export function browserConfig(dev = process.env.AMBY_E2E_DEV === "1") {
     outputDir: "node_modules/.cache/amby-e2e",
     projects: [
       {
-        name: "webkit",
+        name: engine.name,
         testIgnore: "**/mobile/**",
-        use: { ...devices["Desktop Safari"] },
+        use: engine.desktop,
       },
       {
-        name: "webkit-phone",
+        name: `${engine.name}-phone`,
         testMatch: "**/mobile/**/*.spec.ts",
         use: {
-          ...devices["Desktop Safari"],
+          ...engine.desktop,
           userAgent:
             "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Mobile Safari/537.36",
           viewport: { width: 390, height: 844 },

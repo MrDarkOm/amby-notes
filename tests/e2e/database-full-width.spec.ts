@@ -451,7 +451,12 @@ test("table bottom row and floating toolbar remain reachable at 640px with sideb
 
   // Floating toolbar Lock and Settings buttons stay visible and clickable at the narrowest pane.
   const lockBtn = page.getByRole("button", { name: t.docEditor.viewMode }).first()
-  const settingsBtn = page.getByRole("button", { name: t.common.settings }).first()
+  // The dock has a button of the same name, so the toolbar is found first.
+  const toolbar = page
+    .locator(".pointer-events-auto:visible")
+    .filter({ has: page.getByRole("button", { name: t.common.settings }) })
+    .last()
+  const settingsBtn = toolbar.getByRole("button", { name: t.common.settings })
   await expect(lockBtn).toBeVisible()
   await expect(settingsBtn).toBeVisible()
   for (const [label, btn] of [
@@ -486,11 +491,11 @@ test("table bottom row and floating toolbar remain reachable at 640px with sideb
   await grid.evaluate((el) => {
     el.scrollTop = el.scrollHeight
   })
-  const toolbarBox = await settingsBtn.evaluate((el) => {
-    const bar = el.closest(".pointer-events-auto") ?? el
-    const r = bar.getBoundingClientRect()
-    return { top: Math.round(r.top), bottom: Math.round(r.bottom) }
+  const toolbarBox = await toolbar.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return { top: Math.round(r.top), height: Math.round(r.height) }
   })
+  expect(toolbarBox.height).toBeGreaterThan(0)
   const rowBottom = await grid.locator('[data-reorder-id="row-120"]').evaluate((rowEl) => {
     return Math.round(rowEl.getBoundingClientRect().bottom)
   })

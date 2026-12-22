@@ -9,6 +9,7 @@ import {
   waitForAutosaveWindow,
   test,
 } from "./support"
+import { caretKeys } from "./platform"
 
 const INLINE = "Start.\n\nA claim.^[Said in passing.] And on.\n"
 
@@ -21,7 +22,7 @@ test("typing next to a footnote reference keeps it and changes only that paragra
 }) => {
   await openInLive(page, "Footnote")
   await liveEditor(page).getByText("A claim with a note.").click()
-  await page.keyboard.press("Meta+ArrowLeft")
+  await page.keyboard.press(caretKeys.lineStart)
   await page.keyboard.type("Well: ")
   await expect
     .poll(() => storedMarkdown(page, "Footnote"))
@@ -32,7 +33,7 @@ test("typing next to a footnote reference keeps it and changes only that paragra
 test("the text of a footnote is edited in place", async ({ page }) => {
   await openInLive(page, "Footnote")
   await liveEditor(page).locator(".amby-footnote-def").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type(" Twice.")
   await expect
     .poll(() => storedMarkdown(page, "Footnote"))
@@ -64,7 +65,7 @@ test("typed footnotes become footnotes", async ({ page }) => {
 test("the slash menu inserts a numbered footnote and its definition", async ({ page }) => {
   await openInLive(page, "Footnote")
   await liveEditor(page).getByText("Ordinary paragraph.").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type(" /сноск")
   await page.keyboard.press("Enter")
   await page.keyboard.type("Second note.")

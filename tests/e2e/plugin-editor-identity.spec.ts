@@ -3,6 +3,7 @@ import path from "node:path"
 import { expect, type Page } from "@playwright/test"
 import { localeResources } from "../../src/locales/resources"
 import { openInLive, seedVault, storedMarkdown, test, waitForAutosaveWindow } from "./support"
+import { caretKeys } from "./platform"
 
 const { settings, tabs } = localeResources.ru.translation
 const workshop = settings.modules.creative
@@ -53,14 +54,14 @@ test("preserves editor identity, cursor, scroll, exact Markdown, and undo in two
   // Edit in pane 0 first and let it sync, then edit a separate line in pane 1 so both panes
   // hold distinct undo history and cursor positions on the shared note.
   await pm0.getByText("Tail line alpha", { exact: true }).click()
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type(" P0")
   await expect(pm0).toContainText("Tail line alpha P0")
   await waitForAutosaveWindow(page)
   await expect(pm1).toContainText("Tail line alpha P0")
 
   await pm1.getByText("Tail line beta", { exact: true }).click()
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type(" P1")
   await expect(pm1).toContainText("Tail line beta P1")
   // The text typed in pane 1 reaches pane 0 through the shared document, and pane 0 replaces its
@@ -70,7 +71,7 @@ test("preserves editor identity, cursor, scroll, exact Markdown, and undo in two
   await expect(pm0).toContainText("Tail line beta P1")
   // Put pane 0's cursor back on its own line so the two panes hold distinct cursors again.
   await pm0.getByText("Tail line alpha P0", { exact: true }).click()
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End")
+  await page.keyboard.press(caretKeys.lineEnd)
 
   // Scroll both panes to distinct offsets and record exact DOM + Tiptap Editor identities + selections.
   const before = await page.evaluate(() => {

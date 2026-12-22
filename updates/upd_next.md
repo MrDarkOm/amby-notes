@@ -148,6 +148,8 @@
 - **Canvas format:** canvas parsing imports only types from the diagram library, so the library no longer loads at startup. Startup JavaScript fell by another 118,259 bytes to 3,529,163. A test pins the arrow marker value to the library's own constant.
 - **Chunking trial:** splitting CodeMirror out of startup with Rolldown code-splitting groups cut another 293,450 bytes. It did not make launch faster on macOS (20 launches each) or on the Android emulator (7 each), so the build configuration stays unchanged. The patch is kept for a test on a real phone.
 - **Style scanning:** generated icon data is no longer scanned for Tailwind classes, so icon names stop adding unused utilities to the stylesheet. The style boundary test mirrors the exclusion.
+- **Browser tests on every system:** the suite picks the engine of the desktop webview (WebKit on macOS and Linux, Edge on Windows) and the right keys by itself. System differences live in `tests/e2e/platform.ts`, and a test refuses a hard-coded Cmd or Ctrl in the specs.
+
 - **Windows checks:** Android rename fallback tests and their helper compile only on Unix hosts, and recovery and import tests close database and temporary file handles before checking cleanup.
 - **Android Back:** Separately built Android frontends now register the Back listener. Back dismisses open screens and panels and follows note history before sending Amby to the background.
 - **Mobile controls:** Menu tiles, vaults, settings and tab controls share keyboard focus and disabled styles. The tab overview replaces the unused tab sheet.

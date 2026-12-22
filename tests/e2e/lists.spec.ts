@@ -7,6 +7,7 @@ import {
   waitForAutosaveWindow,
   test,
 } from "./support"
+import { caretKeys } from "./platform"
 
 // A list as a web clipper leaves it: sparse, with escapes, nested with four spaces.
 const LIST = [
@@ -35,7 +36,7 @@ test("editing one item of a list leaves the other items as they were written", a
   expect(await storedMarkdown(page, "List")).toBe(LIST)
 
   await liveEditor(page).getByText("third item").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type(" edited")
   await expect
     .poll(() => storedMarkdown(page, "List"))
@@ -49,7 +50,7 @@ test("editing one item of a list leaves the other items as they were written", a
 test("two lists stay two lists when the paragraph between them is deleted", async ({ page }) => {
   await openInLive(page, "Two")
   await liveEditor(page).getByText("between").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   for (let count = 0; count < "between".length + 1; count++) await page.keyboard.press("Backspace")
   await expect(liveEditor(page).locator("ul")).toHaveCount(2)
   await page.keyboard.type("!")

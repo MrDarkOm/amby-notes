@@ -10,6 +10,7 @@ import {
   waitForAutosaveWindow,
   test,
 } from "./support"
+import { caretKeys } from "./platform"
 
 const WORK = "Intro line\n\nSecond paragraph mentions talo and Talo.\n\n- talossa\n"
 const NOTES = {
@@ -29,7 +30,7 @@ const suggestions = (page: import("@playwright/test").Page) =>
 test("typing `[[` offers notes and Enter writes the wikilink", async ({ page }) => {
   await openInLive(page, "Work")
   await liveEditor(page).getByText("Intro line").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type(" [[gram")
   await expect(suggestions(page)).toHaveText(["Grammar", "Finnish grammar"])
   await page.keyboard.press("ArrowDown")
@@ -47,7 +48,7 @@ test("a suggestion can be picked with the mouse and Escape dismisses the list", 
 }) => {
   await openInLive(page, "Work")
   await liveEditor(page).getByText("Intro line").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type(" [[gr")
   await expect(suggestions(page)).toHaveCount(2)
   await page.keyboard.press("Escape")
@@ -65,7 +66,7 @@ test("a suggestion can be picked with the mouse and Escape dismisses the list", 
 test("typing `#` offers the tags that exist in the vault", async ({ page }) => {
   await openInLive(page, "Work")
   await liveEditor(page).getByText("Intro line").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type(" #in")
   await expect(suggestions(page)).toHaveText(["#inbox", "#inbox/to-read"])
   await page.keyboard.press("Enter")
@@ -81,7 +82,7 @@ test("Cmd+F finds in Live, steps through matches and does not change the note", 
 }) => {
   await openInLive(page, "Work")
   await liveEditor(page).getByText("Intro line").click()
-  await page.keyboard.press("Meta+f")
+  await page.keyboard.press("ControlOrMeta+f")
   const field = page.locator(".amby-find-bar input")
   await expect(field).toBeFocused()
   await field.fill("talo")
@@ -112,7 +113,7 @@ test("Cmd+F finds in Source with the CodeMirror panel", async ({ page }) => {
   await openInLive(page, "Work")
   await switchMode(page, "source")
   await sourceEditor(page).locator(".cm-line").first().click()
-  await page.keyboard.press("Meta+f")
+  await page.keyboard.press("ControlOrMeta+f")
   const field = sourceEditor(page).locator(".cm-search input[name=search]")
   await expect(field).toBeFocused()
   await field.pressSequentially("talo")
@@ -129,7 +130,7 @@ test("unlinking a tag replaces that tag after text was typed above it", async ({
   await openInLive(page, "Tokens")
   // Text typed in the paragraph above moves the tag; its decoration is kept, not rebuilt.
   await liveEditor(page).getByText("Above").click()
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type(" and some more text")
   await liveEditor(page).locator(".amby-live-tag").hover()
   await page.getByRole("button", { name: "Отвязать" }).click()

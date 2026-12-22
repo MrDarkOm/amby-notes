@@ -10,6 +10,7 @@ import {
   waitForAutosaveWindow,
   test,
 } from "./support"
+import { caretKeys } from "./platform"
 
 const NOTE = [
   "Intro line.",
@@ -74,7 +75,7 @@ test("typing in a card keeps it a card and changes only that line", async ({ pag
       }),
     )
     .toBe(true)
-  await page.keyboard.press("Meta+ArrowRight")
+  await page.keyboard.press(caretKeys.lineEnd)
   await page.keyboard.type("!")
   await expect
     .poll(() => storedMarkdown(page, "Links"))
@@ -165,6 +166,30 @@ test("a click on a link, and Cmd or Ctrl and a click anywhere on a card, opens t
   expect(opened).toBe(false)
   await waitForAutosaveWindow(page)
   expect(await storedMarkdown(page, "Links")).toBe(NOTE)
+})
+
+// The regression is visible on every machine: the app and ProseMirror both ask `navigator.platform`.
+test("on Windows Ctrl and a click opens a link and is not taken for a right click", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "platform", { get: () => "Win32" })
+  })
+  await seedVault(page, { Links: NOTE })
+  await openInLive(page, "Links")
+  const link = liveEditor(page).locator("p.amby-bookmark").getByRole("link")
+  await link.scrollIntoViewIfNeeded()
+  const [popup] = await Promise.all([
+    page.waitForEvent("popup"),
+    // Sent as events: macOS itself turns a real Ctrl and click into a right click.
+    link.evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      const at = { clientX: box.left + 20, clientY: box.top + 10, button: 0, ctrlKey: true }
+      for (const type of ["mousedown", "mouseup"])
+        element.dispatchEvent(new MouseEvent(type, { ...at, bubbles: true, cancelable: true }))
+    }),
+  ])
+  expect(popup.url()).toBe("https://example.com/page")
 })
 
 test("links show a pointer under the mouse", async ({ page }) => {

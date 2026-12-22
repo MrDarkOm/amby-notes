@@ -10,6 +10,7 @@ import {
   waitForAutosaveWindow,
   test,
 } from "./support"
+import { caretKeys } from "./platform"
 
 const START = "First line\n\n## Title\n\nLast line\n"
 
@@ -86,7 +87,7 @@ test("typing `1) ` starts a numbered list and `*** ` draws a rule", async ({ pag
 test("Backspace at the start of a heading makes it a paragraph first", async ({ page }) => {
   await openInLive(page, "Input")
   await liveEditor(page).locator("h2").click()
-  await page.keyboard.press("Meta+ArrowLeft")
+  await page.keyboard.press(caretKeys.lineStart)
   await page.keyboard.press("Backspace")
   await expect(liveEditor(page).locator("h2")).toHaveCount(0)
   await expect(liveEditor(page).locator("p")).toHaveText(["First line", "Title", "Last line"])
@@ -96,15 +97,15 @@ test("Backspace at the start of a heading makes it a paragraph first", async ({ 
 test("Cmd+D duplicates the block and Cmd+Shift+arrows move it", async ({ page }) => {
   await openInLive(page, "Input")
   await liveEditor(page).getByText("Last line").click()
-  await page.keyboard.press("Meta+d")
+  await page.keyboard.press("ControlOrMeta+d")
   await expect(liveEditor(page).locator("p")).toHaveText(["First line", "Last line", "Last line"])
 
   await liveEditor(page).locator("h2").click()
-  await page.keyboard.press("Meta+Shift+ArrowUp")
+  await page.keyboard.press("ControlOrMeta+Shift+ArrowUp")
   await expect
     .poll(() => storedMarkdown(page, "Input"))
     .toBe("## Title\n\nFirst line\n\nLast line\n\nLast line\n")
-  await page.keyboard.press("Meta+Shift+ArrowDown")
+  await page.keyboard.press("ControlOrMeta+Shift+ArrowDown")
   await expect
     .poll(() => storedMarkdown(page, "Input"))
     .toBe("First line\n\n## Title\n\nLast line\n\nLast line\n")
@@ -114,9 +115,9 @@ test("Cmd+D duplicates the block and Cmd+Shift+arrows move it", async ({ page })
 test("Cmd+K opens the link panel and links the selected text", async ({ page }) => {
   await openInLive(page, "Input")
   await liveEditor(page).getByText("First line").click()
-  await page.keyboard.press("Meta+ArrowLeft")
-  await page.keyboard.press("Shift+Meta+ArrowRight")
-  await page.keyboard.press("Meta+k")
+  await page.keyboard.press(caretKeys.lineStart)
+  await page.keyboard.press(caretKeys.selectToLineEnd)
+  await page.keyboard.press("ControlOrMeta+k")
   const address = page.locator('.amby-floating-menu input[type="url"]')
   await expect(address).toBeFocused()
   await address.fill("https://example.invalid/page")
@@ -129,7 +130,7 @@ test("Cmd+K opens the link panel and links the selected text", async ({ page }) 
 
 test("Cmd+K with nothing selected inserts a link with its text", async ({ page }) => {
   await openEmpty(page)
-  await page.keyboard.press("Meta+k")
+  await page.keyboard.press("ControlOrMeta+k")
   const address = page.locator('.amby-floating-menu input[type="url"]')
   await expect(address).toBeFocused()
   await address.fill("https://example.invalid/")
@@ -148,7 +149,7 @@ test("the text toolbar applies highlight and Cmd+Shift+H removes it", async ({ p
   await expect(editor.locator("mark")).toHaveText("First")
   await expect.poll(() => storedMarkdown(page, "Input")).toBe(START.replace("First", "==First=="))
 
-  await page.keyboard.press("Meta+Shift+H")
+  await page.keyboard.press("ControlOrMeta+Shift+H")
   await expect(editor.locator("mark")).toHaveCount(0)
   await expect.poll(() => storedMarkdown(page, "Input")).toBe(START)
 })
