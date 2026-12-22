@@ -8,7 +8,7 @@ import {
   type DatabaseHostKind,
   type DatabaseHostSession,
 } from "../database/database-store"
-import { readDatabaseCellValue, databaseCellText } from "../database/database-cell-value"
+import { DatabaseExportRefusal, databaseExportCells } from "./database-export-values"
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -112,8 +112,9 @@ function postExportError(noticeId: string, error: unknown): null {
     id: noticeId,
     level: "danger",
     titleKey: "docEditor.export",
-    lineKey: "databaseErrors.general",
-    params: { code: "queryFailed" },
+    ...(error instanceof DatabaseExportRefusal
+      ? { lineKey: error.lineKey }
+      : { lineKey: "databaseErrors.general", params: { code: "queryFailed" } }),
   })
   return null
 }
@@ -125,7 +126,7 @@ function postExportError(noticeId: string, error: unknown): null {
 async function exportRows(
   databaseId: string | undefined,
   host?: DatabaseHostSession,
-): Promise<DatabaseRow[] | null> {
+): Promise<{ rows: DatabaseRow[]; diagnosticCodes: Set<string> } | null> {
   const noticeId = "database-export:" + (host?.databaseId ?? databaseId ?? "unknown")
   if (!host) {
     return postExportError(noticeId, new Error("Active database view is unavailable for export"))
@@ -135,11 +136,12 @@ async function exportRows(
     if (host.nextCursor) {
       return postExportError(noticeId, new Error("Incomplete unprojected database export"))
     }
-    return host.rows
+    return { rows: host.rows, diagnosticCodes: new Set(host.diagnostics.map((d) => d.code)) }
   }
   const rows: DatabaseRow[] = []
   const seenCursors = new Set<string>()
   const seenNoteIds = new Set<string>()
+  const diagnosticCodes = new Set(host.diagnostics.map((d) => d.code))
   let expectedEpoch = host.projection?.epoch ?? null
   let expectedSeq = host.projection?.seq ?? null
   let expectedTotal = host.totalCount
@@ -171,6 +173,7 @@ async function exportRows(
       if (page.rows.length === 0 && page.nextCursor) {
         throw new Error("Database export received empty page with cursor")
       }
+      for (const diagnostic of page.diagnostics) diagnosticCodes.add(diagnostic.code)
       for (const row of page.rows) {
         if (seenNoteIds.has(row.noteId)) {
           throw new Error("Database export received duplicate row")
@@ -197,8 +200,32 @@ async function exportRows(
     if (expectedTotal !== null && rows.length !== expectedTotal) {
       throw new Error("Incomplete database export")
     }
+    return { rows, diagnosticCodes }
+  } catch (error) {
+    return postExportError(noticeId, error)
+  }
+}
+
+// The rows of the export and the text of their property cells, or `null` once the refusal is
+// reported. Nothing is written unless both are complete.
+async function exportData(databaseId?: string | null, target?: DatabaseExportTarget) {
+  const store = useDatabaseStore.getState()
+  const targetId = databaseId ?? store.databases[0]?.databaseId
+  const db = store.databases.find((d) => d.databaseId === targetId)
+  const host = selectExportHost(store.hosts, targetId, target)
+  const noticeId = "database-export:" + (host?.databaseId ?? targetId ?? "unknown")
+  const replayed = await exportRows(targetId, host)
+  if (!replayed) return null
+  const { rows, diagnosticCodes } = replayed
+  try {
+    const cells = await databaseExportCells(
+      db,
+      rows,
+      diagnosticCodes,
+      host?.projectedQuery?.expectedGeneration ?? store.vaultGeneration,
+    )
     useAppNoticesStore.getState().dismiss(noticeId)
-    return rows
+    return { db, properties: db?.properties ?? [], rows, cells }
   } catch (error) {
     return postExportError(noticeId, error)
   }
@@ -209,26 +236,28 @@ export async function exportDatabaseCsv(
   defaultTitle = "database",
   target?: DatabaseExportTarget,
 ): Promise<void> {
-  const store = useDatabaseStore.getState()
-  const targetId = databaseId ?? store.databases[0]?.databaseId
-  const db = store.databases.find((d) => d.databaseId === targetId)
-  const host = selectExportHost(store.hosts, targetId, target)
-  const properties = db?.properties ?? []
-  const rows = await exportRows(targetId, host)
-  if (!rows) return
+  const data = await exportData(databaseId, target)
+  if (!data) return
+  const { db, properties, rows, cells } = data
 
   const headerRow = ["Title", ...properties.map((p) => p.name)]
-  const dataRows = rows.map((r) => [
-    r.title,
-    ...properties.map((p) => {
-      const cell = readDatabaseCellValue(r.valuesJson, p.propertyId)
-      return databaseCellText(cell, p.propertyType)
-    }),
-  ])
+  const dataRows = rows.map((r, index) => [r.title, ...cells[index]!])
 
   const csv = serializeCsv([headerRow, ...dataRows])
   const safeName = (db?.title || defaultTitle).replace(/[/\\?%*:|"<>]/g, "-")
   await exportTextFile(csv, `${safeName}.csv`)
+}
+
+// SQLite compares column names without letter case (ASCII only), and `title` is taken.
+function sqliteColumnNames(names: string[]): string[] {
+  const fold = (name: string) => name.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
+  const taken = new Set(["title"])
+  return names.map((name) => {
+    let column = name
+    for (let number = 2; taken.has(fold(column)); number++) column = `${name} (${number})`
+    taken.add(fold(column))
+    return `"${column.replace(/"/g, '""')}"`
+  })
 }
 
 export async function exportDatabaseSqlite(
@@ -236,18 +265,15 @@ export async function exportDatabaseSqlite(
   defaultTitle = "database",
   target?: DatabaseExportTarget,
 ): Promise<void> {
-  const store = useDatabaseStore.getState()
-  const targetId = databaseId ?? store.databases[0]?.databaseId
-  const db = store.databases.find((d) => d.databaseId === targetId)
-  const host = selectExportHost(store.hosts, targetId, target)
-  const properties = db?.properties ?? []
-  const rows = await exportRows(targetId, host)
-  if (!rows) return
+  const data = await exportData(databaseId, target)
+  if (!data) return
+  const { db, properties, rows, cells } = data
 
   const tableName =
     (db?.title || defaultTitle).toLowerCase().replace(/[^a-z0-9_]/g, "_") || "database_table"
-  const colDefs = ["title TEXT", ...properties.map((p) => `"${p.name.replace(/"/g, '""')}" TEXT`)]
-  const colNames = ["title", ...properties.map((p) => `"${p.name.replace(/"/g, '""')}"`)].join(", ")
+  const columns = sqliteColumnNames(properties.map((p) => p.name))
+  const colDefs = ["title TEXT", ...columns.map((column) => `${column} TEXT`)]
+  const colNames = ["title", ...columns].join(", ")
 
   const sqlStatements: string[] = [
     `-- Amby Notes SQLite Export for "${db?.title || defaultTitle}"`,
@@ -255,15 +281,8 @@ export async function exportDatabaseSqlite(
     "BEGIN TRANSACTION;",
   ]
 
-  for (const r of rows) {
-    const values = [
-      `'${r.title.replace(/'/g, "''")}'`,
-      ...properties.map((p) => {
-        const cell = readDatabaseCellValue(r.valuesJson, p.propertyId)
-        const text = databaseCellText(cell, p.propertyType)
-        return `'${text.replace(/'/g, "''")}'`
-      }),
-    ]
+  for (const [index, r] of rows.entries()) {
+    const values = [r.title, ...cells[index]!].map((text) => `'${text.replace(/'/g, "''")}'`)
     sqlStatements.push(`INSERT INTO "${tableName}" (${colNames}) VALUES (${values.join(", ")});`)
   }
 

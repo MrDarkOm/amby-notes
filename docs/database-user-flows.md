@@ -370,8 +370,8 @@ The whole operation goes through preflight and a single recovery journal.
 
 CSV import shows the mapping, the types, and the future Markdown files. By default it
 creates new rows and never updates an existing one just on a
-Title match. CSV export dumps the current view or the whole database; Relation and Media
-are represented by portable links.
+Title match. CSV export dumps the current view or the whole database; Relation and Files are
+written as paths inside the vault (see below).
 
 **Current export behavior (CSV and SQLite):**
 
@@ -387,6 +387,31 @@ are represented by portable links.
 - An empty view that has finished loading (`ready`, 0 rows) exports its headers / table schema.
 - Callers without an explicit pane target keep the existing fallback order (`tab` → `layer` →
   `block`).
+- In SQLite, a property whose column name is already taken (`title`, or a name that differs only
+  in letter case) gets a number: `Title (2)`.
+
+**Cell text (the same in both formats):**
+
+| Type              | Written as                                                              |
+| ----------------- | ----------------------------------------------------------------------- |
+| Text, URL, Number | The stored text or exact decimal                                        |
+| Checkbox          | `true` or `false`; empty when never set                                 |
+| Select, Status    | The option name                                                         |
+| Multi-select      | The names in stored order, separated by `, `                            |
+| Date              | `start`, or `start/end`, followed by ` [Time/Zone]` when one is stored  |
+| Files             | Vault paths, separated by `, `                                          |
+| Relation          | Vault paths of the related pages, separated by `, `                     |
+| Formula, Rollup   | The value the table shows, in the interface language; empty for no data |
+
+- In a list, an item that holds a comma, a quote, a line break or outer spaces is put in quotes,
+  and its own quotes are doubled.
+- What cannot be resolved is written as stored: the name or ID of a deleted option, the ID of a
+  missing related page or of one whose path cannot be read. A file path that leaves the database
+  folder is replaced by the file name.
+- A cell where the table shows a formula or rollup error is written as `#ERROR`, not translated.
+- A locked database with files refuses the export with a notice while a data update is pending,
+  as does a failure to read the database folder's path for its files.
+- Text is not escaped for spreadsheet programs: a value starting with `=` is written as it is.
 
 In the first version, CSV does not update existing rows. A future update mode requires
 an explicit `amby-id` column and a revisions preview.

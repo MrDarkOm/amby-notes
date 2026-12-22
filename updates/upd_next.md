@@ -2,6 +2,10 @@
 
 ## What's new
 
+- **Complete database exports** — CSV and SQLite files now include checkboxes, select, status and multi-select options, the end of a date range, files, related pages and formula and rollup results. Files and related pages are written as paths inside your vault. A cell whose formula or rollup has failed is written as `#ERROR`.
+
+- **SQLite export with similar property names** — A property called "Title", or two properties that differ only in letter case, no longer produce a file that SQLite refuses to load.
+
 - **Android app icon picker** — Added 3 alternate axolotl launcher icons (Writer, Minimal, Reading) alongside the main icon, cleaned for full-bleed Android launcher masks, with `<activity-alias>` switching via `MainActivity` and an icon picker under Mobile Settings → Appearance.
 
 - **Mobile header, menu, help, vaults and settings** — Combined the bottom navigation into one compact 48px icon-only floating island (Undo · Redo · Search · + · Tabs `[N]` · Menu) with always-visible disabled Undo/Redo and Back buttons, slimmed the header islands to 44px (with a bell for notifications or a cloud when sync is configured), removed visible title/close headers from bottom sheets, added a full-screen 2-column Tab Overview grid and New Tab screen, merged the side-panel section switcher popup into its bottom pill, reworked the bottom Menu with 2-column panel tiles, a Reading mode lock switch (removing Source mode on phones), and Help / Refresh / Settings tiles, pinned Sync status to the bottom of the Notifications sheet, replaced the native vault dropdown with a custom Vaults sheet, added a mobile Help sheet linking to Android docs with an offline gesture cheat-sheet, and mirrored desktop Settings sections on phones with UI/note font-size sliders and a drag-to-reorder (`⋮⋮`) keyboard toolbar configurator.
