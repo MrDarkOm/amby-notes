@@ -76,9 +76,28 @@ export function defaultPropertyWidths(
   return widths
 }
 
+/** Padding, border, page icon and the open button that sits over the end of the title. */
+const TITLE_CELL_CHROME = 72
+const NARROW_CHARS = /[\s.,:;'!|()[\]ijlIft]/u
+const WIDE_CHARS = /[MWmw@%ШЩЖЮФЫМшщжюфым\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u
+
+/** A generous width in px of a title at the table's font, without measuring the DOM. */
+function estimatedTextWidth(text: string) {
+  let width = 0
+  for (const char of text) {
+    if (NARROW_CHARS.test(char)) width += 5
+    else if (WIDE_CHARS.test(char)) width += 14
+    else width += char === char.toLowerCase() ? 9 : 11
+  }
+  return width
+}
+
+/** Wide enough for the longest title of the loaded rows, up to 360px. */
 export function defaultTitleWidth(rows: DatabaseRow[]) {
-  const longestWord = rows
-    .flatMap((row) => row.title.trim().split(/\s+/u))
-    .reduce((max, word) => Math.max(max, word.length), "Название".length)
-  return Math.min(360, Math.max(MIN_TITLE_WIDTH, Math.ceil(longestWord * 7.5) + 48))
+  const longest = rows.reduce(
+    (max, row) => Math.max(max, estimatedTextWidth(row.title.trim())),
+    // The header's own word.
+    estimatedTextWidth("Название"),
+  )
+  return Math.min(360, Math.max(MIN_TITLE_WIDTH, Math.ceil(longest) + TITLE_CELL_CHROME))
 }

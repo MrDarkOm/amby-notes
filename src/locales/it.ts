@@ -1588,7 +1588,7 @@ export const it = {
     description: "Risultato aggregato per questa vista",
     loading: "Caricamento dei dati del grafico…",
     empty: "Non ci sono dati sufficienti per il grafico",
-    total: "Righe totali: {{count}}",
+    hiddenRows: "Righe nei gruppi non mostrati: {{count}}",
   },
   databaseOptions: {
     title: "Opzioni della proprietà",

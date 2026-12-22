@@ -219,3 +219,5 @@
 - **Saving on Windows** — a file Amby had just created could not be replaced for about a second ("access denied"), so creating Workshop sections, stories and links failed now and then and was rolled back. New files are now made in a way that Windows lets replace at once.
 - **Workshop levels** — renaming a level no longer detaches the pages that use its old name, a rename that would move pages to another level is refused, and options can be added to the level property after new levels are created.
 - **Text levels of a locked database** — changing the levels of a story or adding a status is refused when its text database is locked, like every other change of its properties. Nothing is written, and a message says so.
+- **Database charts** — the bar for rows without a value is now labelled. A chart shows up to 256 groups instead of 12, and says how many rows are in groups that do not fit.
+- **Database tables** — the title column is now as wide as the longest title (up to its limit), so short titles are no longer cut off. A width you set yourself stays.

@@ -1492,7 +1492,7 @@ export const zhCN = {
     description: "此视图的汇总结果",
     loading: "正在加载图表数据…",
     empty: "数据不足，无法生成图表",
-    total: "总行数：{{count}}",
+    hiddenRows: "未显示的分组中的行数：{{count}}",
   },
   databaseOptions: {
     title: "属性选项",

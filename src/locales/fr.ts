@@ -1600,7 +1600,7 @@ export const fr = {
     description: "Résultat agrégé pour cette vue",
     loading: "Chargement des données du graphique…",
     empty: "Pas assez de données pour tracer un graphique",
-    total: "Total des lignes : {{count}}",
+    hiddenRows: "Lignes dans les groupes non affichés : {{count}}",
   },
   databaseOptions: {
     title: "Options de la propriété",

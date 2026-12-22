@@ -1540,7 +1540,7 @@ export const ko = {
     description: "이 보기의 집계 결과",
     loading: "차트 데이터 불러오는 중…",
     empty: "차트로 표시할 데이터가 부족합니다",
-    total: "전체 행: {{count}}개",
+    hiddenRows: "표시되지 않은 그룹의 행: {{count}}",
   },
   databaseOptions: {
     title: "속성 옵션",

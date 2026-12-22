@@ -9,7 +9,11 @@ import {
   type DatabaseFilterNode,
 } from "@/lib/storage"
 import { useDatabaseStore } from "./database-store"
+import { EMPTY_BOARD_LANE } from "./layouts/board-model"
 import { reportOperationError } from "@/lib/operation-errors"
+
+/** The most groups the backend returns in one aggregate. */
+const MAX_CHART_GROUPS = 256
 
 interface ChartViewProps {
   databaseId: string
@@ -49,7 +53,7 @@ export function ChartView({
         category,
         aggregation: "count",
         search: search.trim() || undefined,
-        limit: 12,
+        limit: MAX_CHART_GROUPS,
       })
       // An older answer must not replace the result for the current filter.
       if (mine === requestToken.current) setResult(next)
@@ -69,6 +73,18 @@ export function ChartView({
   }, [load])
 
   const maxCount = Math.max(...(result?.groups.map((group) => group.count) ?? [0]), 1)
+  // A chart groups by Select or Status only, so a row is in one group and the rest is exact.
+  const hiddenCount = result
+    ? result.totalCount - result.groups.reduce((sum, group) => sum + group.count, 0)
+    : 0
+
+  // The key says what a group is: an option's name may look empty, and a removed one has none.
+  function groupLabel(key: string, label: string) {
+    if (key === EMPTY_BOARD_LANE) {
+      return t(category ? "databaseBoard.empty" : "databaseBoard.noGroup")
+    }
+    return label || t("databaseValue.unknownOption")
+  }
 
   return (
     <div
@@ -102,26 +118,29 @@ export function ChartView({
         )}
         {!loading && !error && result && result.groups.length > 0 && (
           <div className="space-y-3">
-            {result.groups.map((group) => (
-              <div
-                key={group.key}
-                className="grid grid-cols-[minmax(4.5rem,10rem)_minmax(3rem,1fr)_auto] items-center gap-3 text-xs"
-              >
-                <span className="truncate" title={group.label}>
-                  {group.label}
-                </span>
-                <div className="h-6 overflow-hidden rounded bg-surface-sunken">
-                  <div
-                    className="h-full rounded bg-accent"
-                    style={{ width: `${Math.max((group.count / maxCount) * 100, 2)}%` }}
-                  />
+            {result.groups.map((group) => {
+              const label = groupLabel(group.key, group.label)
+              return (
+                <div
+                  key={group.key}
+                  className="grid grid-cols-[minmax(4.5rem,10rem)_minmax(3rem,1fr)_auto] items-center gap-3 text-xs"
+                >
+                  <span className="truncate" title={label}>
+                    {label}
+                  </span>
+                  <div className="h-6 overflow-hidden rounded bg-surface-sunken">
+                    <div
+                      className="h-full rounded bg-accent"
+                      style={{ width: `${Math.max((group.count / maxCount) * 100, 2)}%` }}
+                    />
+                  </div>
+                  <span className="w-10 text-right font-mono text-fg-muted">{group.count}</span>
                 </div>
-                <span className="w-10 text-right font-mono text-fg-muted">{group.count}</span>
-              </div>
-            ))}
-            {result.totalCount > result.groups.reduce((sum, group) => sum + group.count, 0) && (
+              )
+            })}
+            {hiddenCount > 0 && (
               <p className="pt-2 text-right text-xs text-fg-muted">
-                {t("databaseChart.total", { count: result.totalCount })}
+                {t("databaseChart.hiddenRows", { count: hiddenCount })}
               </p>
             )}
           </div>

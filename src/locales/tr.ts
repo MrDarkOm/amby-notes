@@ -1557,7 +1557,7 @@ export const tr = {
     description: "Bu görünüm için toplu sonuç",
     loading: "Grafik verileri yükleniyor…",
     empty: "Grafik için yeterli veri yok",
-    total: "Toplam satır: {{count}}",
+    hiddenRows: "Gösterilmeyen gruplardaki satır sayısı: {{count}}",
   },
   databaseOptions: {
     title: "Özellik seçenekleri",

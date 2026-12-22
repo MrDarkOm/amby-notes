@@ -1591,7 +1591,7 @@ export const es = {
     description: "Resultado agregado de esta vista",
     loading: "Cargando datos del gráfico…",
     empty: "No hay datos suficientes para el gráfico",
-    total: "Total de filas: {{count}}",
+    hiddenRows: "Filas en grupos que no se muestran: {{count}}",
   },
   databaseOptions: {
     title: "Opciones de la propiedad",

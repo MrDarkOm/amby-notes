@@ -1560,7 +1560,7 @@ export const ja = {
     description: "このビューの集計結果",
     loading: "チャートのデータを読み込み中…",
     empty: "チャートにするデータが足りません",
-    total: "行の合計：{{count}}",
+    hiddenRows: "表示されていないグループの行数: {{count}}",
   },
   databaseOptions: {
     title: "プロパティのオプション",

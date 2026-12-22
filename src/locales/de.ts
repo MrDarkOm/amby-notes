@@ -1606,7 +1606,7 @@ export const de = {
     description: "Aggregiertes Ergebnis dieser Ansicht",
     loading: "Diagrammdaten werden geladen…",
     empty: "Für ein Diagramm reichen die Daten nicht aus",
-    total: "Zeilen insgesamt: {{count}}",
+    hiddenRows: "Zeilen in nicht angezeigten Gruppen: {{count}}",
   },
   databaseOptions: {
     title: "Optionen der Eigenschaft",

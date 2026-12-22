@@ -531,3 +531,68 @@ test("screenshots of the narrow layouts for a human look", async ({ page }) => {
     await shot(name)
   }
 })
+
+test("row titles are whole and a chart with many groups stays usable at 720px", async ({
+  page,
+}) => {
+  await openWideDatabase(page, { width: 720, height: 800, contentWidth: "full" })
+  const grid = page.getByRole("grid")
+  await expect(grid.locator("[data-reorder-id]").first()).toBeVisible()
+  await setSidebar(page, false)
+  const shot = (name: string) => page.screenshot({ path: `target/agent/shots/${name}.png` })
+  const theme = async (dark: boolean) => {
+    await page.evaluate((on) => document.documentElement.classList.toggle("dark", on), dark)
+    // Colours fade between themes; a screenshot mid-way shows neither.
+    await page.waitForTimeout(400)
+  }
+
+  const title = grid.locator('[data-reorder-id="row-002"]').getByRole("button", {
+    name: "Record 002",
+    exact: true,
+  })
+  expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  await theme(false)
+  await shot("d12-table-light")
+  await theme(true)
+  await shot("d12-table-dark")
+  await theme(false)
+
+  // Forty options and rows without a value; the groups past the requested limit are left out.
+  await page.evaluate(() => {
+    const shell = (
+      window as unknown as {
+        __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown) => Promise<unknown> }
+      }
+    ).__TAURI_INTERNALS__
+    const invoke = shell.invoke
+    shell.invoke = async (cmd, args) => {
+      if (cmd !== "aggregate_database") return invoke(cmd, args)
+      const { limit } = (args as { request: { limit: number } }).request
+      const all = Array.from({ length: 40 }, (_, index) => ({
+        key: index === 0 ? "__empty__" : `o${index}`,
+        label: index === 0 ? "" : `Option number ${index}`,
+        count: 80 - index,
+        value: null,
+      }))
+      return {
+        databaseId: "db",
+        groups: all.slice(0, limit),
+        totalCount: all.reduce((sum, group) => sum + group.count, 0),
+        warnings: [],
+      }
+    }
+  })
+  await selectView(page, "Chart")
+  const emptyValue = page.getByText(localeResources.ru.translation.databaseBoard.empty, {
+    exact: true,
+  })
+  await expect(emptyValue).toBeVisible()
+  await theme(false)
+  await shot("d12-chart-light")
+  await theme(true)
+  await shot("d12-chart-dark")
+  const last = page.getByText("Option number 39", { exact: true })
+  await expect(last).toBeAttached()
+  expect(await clippedBy(last)).toEqual([])
+  await shot("d12-chart-end-dark")
+})

@@ -1583,7 +1583,7 @@ export const ptBR = {
     description: "Resultado agregado desta visualização",
     loading: "Carregando dados do gráfico…",
     empty: "Não há dados suficientes para o gráfico",
-    total: "Total de linhas: {{count}}",
+    hiddenRows: "Linhas em grupos não exibidos: {{count}}",
   },
   databaseOptions: {
     title: "Opções da propriedade",

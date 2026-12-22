@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import "@/lib/i18n"
+import i18n from "@/lib/i18n"
 import * as storage from "@/lib/storage"
 import type { DatabaseFilterNode } from "@/lib/storage"
 import { useDatabaseStore } from "./database-store"
@@ -101,5 +101,54 @@ describe("ChartView", () => {
       expect(screen.getByRole("alert").textContent).toContain("projectionReadFailed"),
     )
     expect(screen.getByRole("alert").textContent).not.toContain("projection unavailable")
+  })
+
+  const groups = (entries: [string, string, number][], totalCount?: number) => ({
+    databaseId: "db",
+    groups: entries.map(([key, label, count]) => ({ key, label, count, value: null })),
+    totalCount: totalCount ?? entries.reduce((sum, [, , count]) => sum + count, 0),
+    warnings: [],
+  })
+  const show = (value: ReturnType<typeof groups>, field: typeof category | undefined) => {
+    const aggregate = vi.spyOn(storage, "aggregateDatabase").mockResolvedValue(value)
+    render(<ChartView databaseId="db" expectedGeneration={1} enabled category={field} />)
+    return aggregate
+  }
+
+  it("names rows without a value by their key, and an unknown option by its own words", async () => {
+    show(
+      groups([
+        ["__empty__", "", 3],
+        ["gone", "", 2],
+        ["blank", "  ", 1],
+      ]),
+      category,
+    )
+    await screen.findByText(i18n.t("databaseBoard.empty"))
+    expect(screen.getAllByText(i18n.t("databaseValue.unknownOption"))).toHaveLength(1)
+  })
+
+  it("names the single bar of a database without a category as all rows", async () => {
+    show(groups([["__empty__", "", 3]]), undefined)
+    await screen.findByText(i18n.t("databaseBoard.noGroup"))
+    expect(screen.queryByText(i18n.t("databaseBoard.empty"))).toBeNull()
+  })
+
+  it("asks for as many groups as the backend allows", async () => {
+    const aggregate = show(groups([["a", "A", 1]]), category)
+    await screen.findByText("A")
+    expect(aggregate.mock.calls[0][0].limit).toBe(256)
+  })
+
+  it("says how many rows are in groups that are not shown", async () => {
+    show(groups([["a", "A", 5]], 12), category)
+    await screen.findByText(i18n.t("databaseChart.hiddenRows", { count: 7 }))
+  })
+
+  it("says nothing about other groups when every row is in a shown one", async () => {
+    show(groups([["a", "A", 5]]), category)
+    await screen.findByText("A")
+    expect(screen.queryByText(i18n.t("databaseChart.hiddenRows", { count: 0 }))).toBeNull()
+    expect(screen.queryByText(/not shown|не показаны/)).toBeNull()
   })
 })

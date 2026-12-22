@@ -1582,7 +1582,7 @@ export const pl = {
     description: "Zagregowany wynik dla tego widoku",
     loading: "Wczytywanie danych wykresu…",
     empty: "Za mało danych do utworzenia wykresu",
-    total: "Wszystkich wierszy: {{count}}",
+    hiddenRows: "Wiersze w niewyświetlonych grupach: {{count}}",
   },
   databaseOptions: {
     title: "Opcje właściwości",

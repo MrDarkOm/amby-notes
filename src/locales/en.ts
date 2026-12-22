@@ -1549,7 +1549,7 @@ export const en = {
     description: "Aggregated result for this view",
     loading: "Loading chart data…",
     empty: "There is not enough data to chart",
-    total: "Total rows: {{count}}",
+    hiddenRows: "Rows in groups not shown: {{count}}",
   },
   databaseOptions: {
     title: "Property options",
