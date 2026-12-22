@@ -33,7 +33,7 @@ describe("HeaderTabs tab layout and close button visibility", () => {
     for (const el of tabElements) {
       expect(el.className).toContain("w-48")
       expect(el.className).toContain("shrink")
-      expect(el.className).toContain("min-w-10")
+      expect(el.className).toContain("min-w-26")
     }
 
     const activeTab = screen.getByTitle("Short")

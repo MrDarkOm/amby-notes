@@ -132,7 +132,7 @@ export function PaneTabBar({
         rightInsetClass,
       )}
     >
-      <TabList className="flex h-full min-w-0 max-w-full shrink items-center gap-1 overflow-hidden px-2 -mx-2">
+      <TabList className="flex h-full min-w-0 max-w-full shrink items-center gap-1 px-2 -mx-2">
         <AnimatePresence initial={false}>
           {tabs.map((tab, index) => {
             const isSelected = activeTabKey === tab.key
@@ -165,6 +165,8 @@ export function PaneTabBar({
       </TabList>
 
       <MotionIconButton
+        // The full strip must not squeeze it.
+        className="shrink-0"
         size="icon-sm"
         label={t("tabs.newTab")}
         data-spotlight-origin={isPaneFocused ? "new-tab" : undefined}
@@ -329,7 +331,10 @@ function tabSlotLine(
 
   const before = tabEls[slot]?.getBoundingClientRect()
   const last = tabEls[tabEls.length - 1].getBoundingClientRect()
-  const left = before ? before.left - 3 : last.right + 1
+  // A slot beside a tab that is scrolled out of the strip is marked at the strip's edge.
+  const strip = bar.querySelector('[role="tablist"]')?.getBoundingClientRect()
+  const gap = before ? before.left - 3 : last.right + 1
+  const left = strip ? Math.min(Math.max(gap, strip.left), strip.right) : gap
   const rect = before ?? last
   return { left, top: rect.top + 4, height: rect.height - 8 }
 }

@@ -56,6 +56,8 @@
 
 ## Fixes
 
+- **Many open tabs** — In a narrow window the tab you are on now stays in view with its close button, and the other tabs scroll sideways instead of turning into empty gaps.
+
 - **Sync messages** — When a conflict cannot be opened or resolved, or the server gives up waiting for an upload, Amby now says what happened and what to do instead of showing a general error. "Save both" no longer adds another copy on every try when the first file is gone.
 
 - **File tree:** Changing only the case of a file or folder name on a case-insensitive Windows or macOS volume can trigger a full refresh to avoid duplicate entries. Tab enters the tree at one row, arrows move between rows, and Escape reduces a multiple selection to the focused item.

@@ -131,16 +131,23 @@ html[data-native-glass="true"] #root [data-slot="switch-thumb"] {
 
 /* ── Activity bar buttons (left/right vertical rails) ────────────────────── */
 
-/* Allow the tab's small bridge and first-tab concave foot to cross the header edge
-   while keeping long tab rows clipped. */
+/* Allow the tab's small bridge and first-tab concave foot to cross the header edge. */
 [data-pane-tab-bar] {
   overflow: visible;
   clip-path: inset(0 0 -2px -0.625rem);
 }
 
-[data-pane-tab-bar] > div:first-child {
-  overflow: visible;
-  clip-path: inset(0 0 -2px 0);
+/* A full tab row scrolls sideways without a scrollbar. A scroll container cannot let the active
+   tab's bridge overflow it, so the row itself reaches 2px below the bar and pads it back. */
+[data-pane-tab-bar] > [role="tablist"] {
+  align-self: flex-start;
+  height: calc(100% + 2px);
+  padding-bottom: 2px;
+  overflow: auto hidden;
+}
+
+[data-pane-tab-bar] > [role="tablist"]::-webkit-scrollbar {
+  display: none;
 }
 
 [data-pane-tab-bar] {

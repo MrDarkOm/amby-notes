@@ -5,7 +5,13 @@ import { Button } from "@/components/ui/button"
 import { IS_SITE_DEMO } from "@/lib/site-demo"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { AnimatePresence, motion, type MotionStyle, type MotionValue } from "motion/react"
+import {
+  AnimatePresence,
+  motion,
+  useIsPresent,
+  type MotionStyle,
+  type MotionValue,
+} from "motion/react"
 import {
   Calendar,
   Columns2,
@@ -327,7 +333,63 @@ export interface TabItemProps {
   onClosePane?: () => void
 }
 
-/** The strip that holds the tabs of one pane. */
+/** The strip's side padding: room for the feet of the active tab (`px-2`). */
+const TAB_FOOT_ROOM = 8
+
+/** Scrolls the strip, only as far as needed, so the selected tab is completely inside it. */
+function revealSelectedTab(list: HTMLElement) {
+  const tab = list.querySelector<HTMLElement>(
+    '[role="tab"][aria-selected="true"]:not([data-closing])',
+  )
+  if (!tab) return
+  // Offsets, not client rects: a tab that is opening is scaled down for a moment.
+  const start = tab.offsetLeft - TAB_FOOT_ROOM
+  const end = tab.offsetLeft + tab.offsetWidth + TAB_FOOT_ROOM
+  if (end > list.scrollLeft + list.clientWidth) list.scrollLeft = end - list.clientWidth
+  // Last, so that in a strip narrower than the tab its start wins.
+  if (start < list.scrollLeft) list.scrollLeft = start
+}
+
+/**
+ * Keeps the selected tab in view when the selection, the set of tabs or any size changes. A
+ * scroll made by hand is left alone until then.
+ */
+function useSelectedTabInView(ref: React.RefObject<HTMLDivElement | null>) {
+  React.useLayoutEffect(() => {
+    const list = ref.current
+    if (!list) return
+    const reveal = () => revealSelectedTab(list)
+    const sizes = new ResizeObserver(reveal)
+    const watchSizes = () => {
+      for (const element of [list, ...list.children]) sizes.observe(element)
+    }
+    const changes = new MutationObserver((records) => {
+      // Changes inside a tab (its title, the unsaved mark) do not move the selection.
+      if (!records.some((record) => record.type === "attributes" || record.target === list)) return
+      watchSizes()
+      reveal()
+    })
+    changes.observe(list, { childList: true, subtree: true, attributeFilter: ["aria-selected"] })
+    watchSizes()
+    reveal()
+    return () => {
+      sizes.disconnect()
+      changes.disconnect()
+    }
+  }, [ref])
+}
+
+/** A mouse wheel has no sideways axis, so its turn scrolls the strip. A trackpad already does. */
+function scrollTabsWithWheel(e: React.WheelEvent<HTMLDivElement>) {
+  if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+  const lineHeight = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1
+  e.currentTarget.scrollLeft += e.deltaY * lineHeight
+}
+
+/**
+ * The strip that holds the tabs of one pane. When they do not fit at their smallest width it
+ * scrolls sideways, without a scrollbar.
+ */
 export function TabList({
   className,
   children,
@@ -336,6 +398,8 @@ export function TabList({
   children: React.ReactNode
 }) {
   const { t } = useTranslation()
+  const listRef = React.useRef<HTMLDivElement>(null)
+  useSelectedTabInView(listRef)
 
   // Arrows, Home and End only move focus; Enter or Space on the focused tab activates it.
   function handleKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -356,14 +420,19 @@ export function TabList({
   }
 
   return (
-    <div
+    <motion.div
+      ref={listRef}
+      // Tells Motion to allow for the scroll offset when it slides the active surface.
+      layoutScroll
       role="tablist"
       aria-label={t("tabs.tabList")}
       onKeyDown={handleKeyDown}
-      className={className}
+      onWheel={scrollTabsWithWheel}
+      // How it scrolls is in the window chrome theme, which owns the overflow of this row.
+      className={cn("relative", className)}
     >
       {children}
-    </div>
+    </motion.div>
   )
 }
 
@@ -386,12 +455,15 @@ export function TabItem({
 }: TabItemProps) {
   const { t } = useTranslation()
   const [isHovered, setIsHovered] = React.useState(false)
+  // False while a closed tab is still folding away with the props it had.
+  const isPresent = useIsPresent()
 
   return (
     <motion.div
       key={tab.key}
       data-tab-item-key={tab.key}
       data-active-tab={isSelected || undefined}
+      data-closing={!isPresent || undefined}
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
       // A closing tab folds its width away in the normal flow, so its neighbours slide over at
@@ -452,7 +524,10 @@ export function TabItem({
       }}
       title={tab.title}
       className={cn(
-        "amby-tab-item group relative flex w-48 shrink min-w-10 cursor-pointer items-center justify-between self-center rounded-lg border px-2.5 text-sm select-none",
+        "amby-tab-item group relative flex w-48 shrink cursor-pointer items-center justify-between self-center rounded-lg border px-2.5 text-sm select-none",
+        // The smallest width still tells notes without an icon apart by the start of their title;
+        // the unsaved mark needs its own room.
+        isUnsaved ? "min-w-29" : "min-w-26",
         isSelected
           ? "h-10 self-end text-fg border-0"
           : "h-8 text-fg-muted border-transparent hover:bg-surface-hover/40 hover:text-fg",
@@ -998,7 +1073,7 @@ export function HeaderTabs({
           data-pane-edge-aligned={isLeftDockPinned && leftTreeWidth > 0 ? true : undefined}
           className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1 pl-0 pr-1"
         >
-          <TabList className="flex h-full min-w-0 max-w-full shrink items-center gap-1 overflow-hidden px-2 -mx-2">
+          <TabList className="flex h-full min-w-0 max-w-full shrink items-center gap-1 px-2 -mx-2">
             <AnimatePresence initial={false}>
               {tabs.map((tab, index) => {
                 const isSelected = activeTabKey === tab.key
@@ -1029,6 +1104,8 @@ export function HeaderTabs({
           </TabList>
 
           <MotionIconButton
+            // The full strip must not squeeze it.
+            className="shrink-0"
             size="icon-sm"
             label={t("tabs.newTab")}
             data-spotlight-origin="new-tab"
@@ -1040,7 +1117,11 @@ export function HeaderTabs({
             <Plus className="size-4" />
           </MotionIconButton>
 
-          <div className="h-full flex-1 cursor-default" onMouseDown={handleEmptySpaceMouseDown} />
+          {/* Never narrower than the tab list button, which is drawn over this end. */}
+          <div
+            className="h-full min-w-8 flex-1 cursor-default"
+            onMouseDown={handleEmptySpaceMouseDown}
+          />
         </motion.div>
       )}
 
