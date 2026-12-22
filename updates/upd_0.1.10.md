@@ -65,6 +65,7 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Note notices:** a notice says its title for a few seconds and then folds into a small circle with the icon of its level; point at it to read it again, click it to open the cards.
 - **Tabs:** an open folder tab follows its folder when you rename the folder, instead of showing an empty page.
 - **Sync:** moving a folder keeps all of its files together when another folder sorts between its old and new names, and the command line's temporary files from a letter-case rename are never synced.
+- **Sync:** "Save both" for a conflict no longer adds another copy on every try when the first file is gone.
 - **Large vaults:** vaults with more than 32,766 notes are indexed completely, and many changed notes are refreshed in seconds instead of half a minute.
 - **History:** renaming or moving a folder that updates links in many notes is much faster and keeps every version safe if Amby stops halfway.
 - **Database export:** CSV and SQLite files contain every row of the view you are looking at, not only the rows already on screen. If the data changes during the export or cannot be read in full, Amby tells you and writes no file.
