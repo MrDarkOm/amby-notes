@@ -24,6 +24,7 @@ import {
 import { inspectRecoveryQueue, remapRecoveryDraft } from "@/lib/recovery-drafts"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
+import { useTreeMessageStore } from "./tree/use-tree-message-store"
 import { useAppNoticesStore } from "./notices/use-app-notices-store"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { answerFlushRequests } from "@/lib/flush-all-windows"
@@ -397,7 +398,12 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       setActiveTabKey("")
       if (currentVault !== activePath) {
         useViewStateStore.setState({ iconOverrides: {}, favorites: new Set() })
+        // The answer to something done in the tree of the vault that was left.
+        useTreeMessageStore.getState().dismiss()
       }
+      // What this opening found replaces what an earlier one, or another vault, reported.
+      useAppNoticesStore.getState().dismiss("recovery-blocked-databases")
+      useAppNoticesStore.getState().dismiss("recovery-notices")
       setVault(activePath)
       setBackendGeneration(loaded.generation)
       const allRecoveryNotices = (loaded.sync.warnings ?? []).filter((warning) =>

@@ -387,7 +387,7 @@ export function useDocumentCrud({
             level: "warning",
             titleKey: "workspace.deleteManyFailed",
             params: { failed, total: targets.length },
-            lineKey: "notices.tree.deleteLine",
+            lineKey: failed < targets.length ? "notices.tree.deleteLine" : "notices.tree.moveKept",
           })
         }
       } finally {

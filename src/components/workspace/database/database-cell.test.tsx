@@ -29,6 +29,29 @@ describe("DatabaseCell", () => {
     expect(html).toContain("<button")
   })
 
+  it.each([
+    ["relation", '{"targetDatabaseId":"db"}'],
+    ["checkbox", "{}"],
+  ])("says in a %s cell why the change was refused", (propertyType, configJson) => {
+    const markup = renderToStaticMarkup(
+      <DatabaseCell
+        property={{
+          propertyId: "p",
+          name: "P",
+          propertyType,
+          configJson,
+          options: [],
+        }}
+        valuesJson="{}"
+        pending={false}
+        error="Refused"
+        onCommit={async () => undefined}
+      />,
+    )
+    expect(markup).toContain('role="img"')
+    expect(markup).toContain('aria-label="Refused"')
+  })
+
   describe("computed cells", () => {
     const rollup = {
       propertyId: "r",

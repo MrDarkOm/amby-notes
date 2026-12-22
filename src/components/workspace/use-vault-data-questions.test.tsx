@@ -12,6 +12,7 @@ import { useVaultData } from "./use-vault-data"
 import { useVaultStore } from "./use-vault-store"
 import { useAppNoticesStore } from "./notices/use-app-notices-store"
 import { useNoticeToastStore } from "./notices/use-notice-toasts-store"
+import { useTreeMessageStore } from "./tree/use-tree-message-store"
 
 vi.mock("@/lib/confirm", () => ({ confirm: vi.fn() }))
 vi.mock("@tauri-apps/api/event", () => ({
@@ -206,6 +207,30 @@ describe("what is said in the centre", () => {
     expect(notice.params).toMatchObject({ count: 2 })
     expect(JSON.stringify(notice)).not.toContain("/Users/me")
     expect(useNoticeToastStore.getState().toasts).toEqual([])
+  })
+
+  it("takes back what was said about the recovery data and the tree of the vault that was left", async () => {
+    vi.mocked(storage.loadVaultData).mockResolvedValue(
+      loaded(["recovery:relation-blocked:op-1", "recovery:trash:1:Missing"]),
+    )
+    const hook = await load()
+    expect(useAppNoticesStore.getState().notices).toHaveLength(2)
+    useTreeMessageStore.getState().show({
+      id: "delete-failed",
+      level: "warning",
+      titleKey: "workspace.deleteManyFailed",
+    })
+    vi.mocked(storage.loadVaultData).mockResolvedValue({
+      ...(loaded() as object),
+      vaultPath: "/other",
+      generation: 3,
+    } as never)
+    await act(async () => {
+      await hook.result.current.loadVault("/other")
+    })
+    expect(useVaultStore.getState().vault).toBe("/other")
+    expect(useAppNoticesStore.getState().notices).toEqual([])
+    expect(useTreeMessageStore.getState().message).toBeNull()
   })
 
   it("says nothing when there is no recovery data", async () => {

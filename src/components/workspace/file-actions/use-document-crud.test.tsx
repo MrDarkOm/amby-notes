@@ -110,6 +110,8 @@ describe("a failed deletion", () => {
     expect(message?.level).toBe("warning")
     const text = i18n.t(message!.titleKey, message!.params ?? {})
     expect(text).toContain("2")
+    // Nothing was deleted, so the line may not say that the rest was handled.
+    expect(message?.lineKey).toBe("notices.tree.moveKept")
     expect(JSON.stringify(message)).not.toContain("EACCES")
     expect(JSON.stringify(message)).not.toContain("secret")
   })
@@ -142,6 +144,13 @@ describe("a failed deletion", () => {
     } finally {
       unsubscribe()
     }
+  })
+
+  it("says that the rest was handled only when a part of it was", async () => {
+    deleteItem.mockResolvedValueOnce(deleted).mockRejectedValueOnce(new Error("refused"))
+    const { result } = setup()
+    await act(() => result.current.handleDeleteFiles(["n1", "n2"]))
+    expect(useTreeMessageStore.getState().message?.lineKey).toBe("notices.tree.deleteLine")
   })
 
   it("is silent when everything was deleted", async () => {

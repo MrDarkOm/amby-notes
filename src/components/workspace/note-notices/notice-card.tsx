@@ -39,7 +39,7 @@ export function Card({ testId, level, title, lines = [], error, actions }: CardP
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-ui font-medium">{title}</p>
         {lines.map((line) => (
-          <p key={line} className="break-all text-2xs text-fg-muted">
+          <p key={line} className="wrap-anywhere text-2xs text-fg-muted">
             {line}
           </p>
         ))}

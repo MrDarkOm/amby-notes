@@ -103,6 +103,12 @@
 - **Long notes:** Scrolling down a long note no longer jumps backwards when delayed saved scroll positions arrive, while reopening tabs and switching views still restore the right position.
 - **Database exports:** Exporting a database to CSV or SQLite now includes all pages of filtered and sorted results, refuses incomplete or stale snapshots safely, and targets the exact view open in the current pane even when the same document is open in split panes.
 
+- **Refused changes in a database cell** — When Amby refuses to change a relation or a checkbox, the cell now shows a warning mark with the reason. Before, the value went back without a word.
+
+- **Failed deletion** — When none of the selected files could be deleted, the message says that everything stayed in place. It used to say that the rest had been handled.
+
+- **Notices after switching vaults** — Recovery and read-only notices of the previous vault no longer stay in the list, and long words in a notice wrap whole.
+
 ## For developers
 
 - **Package manager:** the 5,200-line backend file is split into focused files (manifest, verification, installation, publication, versions, GitHub, community) with no change in behaviour. The database projection (2,200 lines) is split the same way into rebuild, incremental, inputs, publication, insert, keys and diagnostics.
@@ -170,3 +176,5 @@
 - **Typing speed:** menu and dialog styles of the phone layout use a marker on the page body instead of a page-wide `:has()` rule. On Windows that rule restyled the whole page each time the unsaved dot of a tab appeared or disappeared. A test refuses new rules of this kind.
 - **Databases:** new tests pin how option names, former names and old option IDs are read in Select, Multi-select and Status after an option is renamed and its old name is used again.
 - **Sync:** new tests cover icons, favourites and icon images between devices, a crash while a conflict copy is written, a conflict copy that arrives in pieces, and files saved while remote changes are applied. Behaviour did not change.
+
+- **Native checks in the background** — `AMBY_NATIVE_KEEP_VISIBLE=1` keeps a strip of the test window on screen so macOS goes on drawing it behind other windows. The task-board and UI runners start with the onboarding completed.

@@ -2,6 +2,7 @@ import { IconButton } from "@/components/ui/icon-button"
 import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
+import { NoticeLevelIcon } from "../notices/notice-level"
 import { noticeTextClass } from "../notices/notice-look"
 import { Plus } from "lucide-react"
 import type { DatabasePropertySummary } from "@/lib/storage"
@@ -23,6 +24,16 @@ import { useRecordReferences } from "./use-record-references"
 import { isEnterKey } from "@/lib/keyboard"
 
 const MAX_VISIBLE_RELATIONS = 3
+
+/** The mark of a refused change for a cell without text of its own to colour. */
+function RefusedMark({ error }: { error?: string | null }) {
+  if (!error) return null
+  return (
+    <span role="img" aria-label={error} title={error} className="shrink-0">
+      <NoticeLevelIcon level="warning" className="size-3.5" />
+    </span>
+  )
+}
 
 interface DatabaseCellProps {
   property: DatabasePropertySummary
@@ -126,7 +137,7 @@ export function DatabaseCell({
     return (
       <label
         className={cn(
-          "flex h-full items-center justify-start",
+          "flex h-full items-center justify-start gap-1",
           !pending && "cursor-pointer",
           compact ? "px-0" : "px-1",
         )}
@@ -141,6 +152,7 @@ export function DatabaseCell({
             void onCommit(JSON.stringify({ type: "checkbox", checked: event.target.checked }))
           }
         />
+        <RefusedMark error={error} />
       </label>
     )
   }
@@ -227,6 +239,7 @@ export function DatabaseCell({
           onOpenNote={onOpenNote}
         >
           <div className={cn("flex w-full min-w-0 items-center gap-1", wrap && "flex-wrap")}>
+            <RefusedMark error={error} />
             {(wrap ? selected : selected.slice(0, MAX_VISIBLE_RELATIONS)).map((noteId) => (
               <RelationChip
                 key={noteId}
