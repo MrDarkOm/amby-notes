@@ -205,3 +205,4 @@
 - **Archive** — a file or folder archived under a name that the archive already held returns under its own name instead of "Name 2". An occupied place is still never replaced. Items already in the archive under a numbered name keep it.
 - **Interface motion** — the animation library is updated; the new version guards against a rare internal error.
 - **Settings, help and notices** — closing Settings keeps your place in the note. Help no longer misses controls that appear just after it opens. A note whose file was deleted outside Amby no longer also says that it could not be saved.
+- **Pictures from Word** — pictures inside text pasted from Word for the web are saved as attachments instead of disappearing. If a picture cannot be saved, the text is still pasted and Amby says so.

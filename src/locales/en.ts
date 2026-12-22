@@ -2324,6 +2324,10 @@ export const en = {
   notices: {
     app: {
       nothingChanged: "Your data is not affected.",
+      pastedPicturesLine:
+        "The rest of the text was pasted. Add the missing pictures from their files.",
+      pasteDroppedLine:
+        "The note was closed, switched or locked while its pictures were being stored. Paste again.",
       vaultOpenFailed: {
         title: "Could not open the vault “{{name}}”",
         line: "Your notes are untouched. Try again or choose another vault.",
@@ -3073,6 +3077,8 @@ export const en = {
     imageDelete: "Delete image",
     imageFailed: "The image could not be read.",
     fileFailed: "The file could not be added.",
+    pastedPicturesFailed: "Not all pictures were pasted",
+    pasteDropped: "Nothing was pasted",
     imageOpen: "Open image",
     imageCaption: "Caption",
     imageCaptionPlaceholder: "Caption under the image",

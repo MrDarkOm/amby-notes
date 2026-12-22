@@ -2392,6 +2392,10 @@ export const es = {
   notices: {
     app: {
       nothingChanged: "Tus datos no se ven afectados.",
+      pastedPicturesLine:
+        "El resto del texto se pegó. Añade las imágenes que faltan desde sus archivos.",
+      pasteDroppedLine:
+        "La nota se cerró, cambió o bloqueó mientras se guardaban sus imágenes. Vuelve a pegar.",
       vaultOpenFailed: {
         title: "No se pudo abrir la bóveda “{{name}}”",
         line: "Tus notas no se han tocado. Inténtalo de nuevo o elige otra bóveda.",
@@ -3165,6 +3169,8 @@ export const es = {
     imageDelete: "Eliminar imagen",
     imageFailed: "No se pudo leer la imagen.",
     fileFailed: "No se pudo añadir el archivo.",
+    pastedPicturesFailed: "No se pegaron todas las imágenes",
+    pasteDropped: "No se pegó nada",
     imageOpen: "Abrir imagen",
     imageCaption: "Pie de imagen",
     imageCaptionPlaceholder: "Pie bajo la imagen",

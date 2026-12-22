@@ -2233,6 +2233,8 @@ export const zhCN = {
   notices: {
     app: {
       nothingChanged: "你的数据不受影响。",
+      pastedPicturesLine: "其余文本已粘贴。请从文件添加缺少的图片。",
+      pasteDroppedLine: "在保存图片时，笔记已被关闭、切换或锁定。请重新粘贴。",
       vaultOpenFailed: {
         title: "无法打开库“{{name}}”",
         line: "你的笔记未受影响。请重试或选择其他库。",
@@ -2946,6 +2948,8 @@ export const zhCN = {
     imageDelete: "删除图片",
     imageFailed: "无法读取该图片。",
     fileFailed: "无法添加文件。",
+    pastedPicturesFailed: "部分图片未粘贴",
+    pasteDropped: "未粘贴任何内容",
     imageOpen: "打开图片",
     imageCaption: "图注",
     imageCaptionPlaceholder: "图片下方的图注",
