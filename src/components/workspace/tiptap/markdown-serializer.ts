@@ -3,7 +3,12 @@ import MarkdownIt from "markdown-it"
 import { MarkdownSerializerState } from "prosemirror-markdown"
 import { CALLOUT_DEFAULTS } from "./callout-node"
 import { splitInlineMath } from "./markdown-math"
-import { escapeHtml, styleAttrsToCss } from "./constants"
+import {
+  INNER_EMPHASIS,
+  styleAttrsToCss,
+  writeInnerEmphasis,
+  type InnerEmphasis,
+} from "./constants"
 import { COLUMN_OPEN, COLUMNS_CLOSE, COLUMNS_OPEN } from "./markdown-block-plugins"
 import { editorSchema } from "./schema"
 
@@ -618,10 +623,15 @@ function tableSignatureFromRows(rows: string[][]): string {
 
 // Build the on-disk HTML for a text node carrying style / underline marks,
 // matching the legacy Milkdown output exactly (underline nests inside the span).
-function buildStyledHtml(text: string, marks: readonly PMNode["marks"][number][]): string {
+function buildStyledHtml(
+  text: string,
+  marks: readonly PMMark[],
+  inside: readonly InnerEmphasis[],
+): string {
   const textStyle = marks.find((mark) => mark.type.name === "ambyTextStyle")
   const underline = marks.find((mark) => mark.type.name === "ambyUnderline")
-  let inner = escapeHtml(text)
+  const inLink = marks.some((mark) => mark.type.name === "link")
+  let inner = writeInnerEmphasis(text, inside, inLink)
   if (underline) inner = `<u>${inner}</u>`
   if (textStyle) {
     const style = styleAttrsToCss(
@@ -631,6 +641,9 @@ function buildStyledHtml(text: string, marks: readonly PMNode["marks"][number][]
   }
   return inner
 }
+
+// Marks without a Markdown form of their own; they are written as HTML.
+const HTML_MARKS = new Set(["ambyTextStyle", "ambyUnderline"])
 
 const NESTABLE_MARKS = new Set(["highlight", "bold", "italic", "strike"])
 
@@ -673,25 +686,67 @@ function nestMarksByReach(children: PMNode[]): boolean {
   return changed
 }
 
-// Replace text nodes carrying ambyTextStyle / ambyUnderline marks with inline
-// `ambyHtml` nodes so the serializer emits their exact on-disk HTML form.
-export function transformForSerialization(node: PMNode): PMNode {
-  if (node.isText) {
-    const hasStyle = node.marks.some(
-      (mark) => mark.type.name === "ambyTextStyle" || mark.type.name === "ambyUnderline",
+const EMPHASIS = new Set<string>(INNER_EMPHASIS.map(([name]) => name))
+const isStyled = (node: PMNode) =>
+  node.isText && node.marks.some((mark) => HTML_MARKS.has(mark.type.name))
+
+/**
+ * The emphasis of a styled piece of text that must be written inside its HTML tag. Outside, the marker
+ * stands against `<` or `>`, which Markdown takes for punctuation: with a letter on its other side, or
+ * with another marker, it is not read as emphasis (`a**<u>b</u>**c`).
+ */
+function emphasisInside(parent: PMNode, index: number): InnerEmphasis[] {
+  const node = parent.child(index)
+  const emphasis = node.marks.filter((mark) => EMPHASIS.has(mark.type.name))
+  const linkOf = (other: PMNode) => other.marks.find((mark) => mark.type.name === "link")
+  const blocked = (mark: PMMark, side: -1 | 1): boolean => {
+    const at = index + side
+    const sibling = at >= 0 && at < parent.childCount ? parent.child(at) : null
+    if (!sibling || mark.isInSet(sibling.marks)) return false
+    // The bracket of a link stands between them.
+    const link = linkOf(node)
+    const other = linkOf(sibling)
+    if (link ? !other?.eq(link) : other) return false
+    const text = sibling.text ?? ""
+    // Markers never touch whitespace: it is moved out of the emphasis of the neighbour.
+    if (
+      sibling.isText &&
+      !isStyled(sibling) &&
+      /^\s*$/u.test(side === 1 ? text[0] : text.slice(-1))
     )
-    if (!hasStyle) return node
-    return editorSchema.nodes.ambyHtml.create(
-      { value: buildStyledHtml(node.text ?? "", node.marks) },
-      null,
-      node.marks.filter((mark) => mark.type.name === "highlight"),
-    )
+      return false
+    if (sibling.marks.some((m) => EMPHASIS.has(m.type.name) && !m.isInSet(node.marks))) return true
+    if (!sibling.isText || isStyled(sibling)) return false
+    return (side === 1 ? /^[^\p{P}\p{S}]/u : /[^\p{P}\p{S}]$/u).test(text)
   }
+  return emphasis
+    .filter((mark) => blocked(mark, -1) || blocked(mark, 1))
+    .map((mark) => mark.type.name as InnerEmphasis)
+}
+
+// Replace text nodes carrying ambyTextStyle / ambyUnderline marks with inline
+// `ambyHtml` nodes so the serializer emits their exact on-disk HTML form. Everything else
+// the text carries (a link, bold, a highlight…) is written around that HTML, or inside it
+// where Markdown leaves no other place.
+function styledToHtml(node: PMNode, inside: readonly InnerEmphasis[]): PMNode {
+  return editorSchema.nodes.ambyHtml.create(
+    { value: buildStyledHtml(node.text ?? "", node.marks, inside) },
+    null,
+    node.marks.filter(
+      ({ type: { name } }) => !HTML_MARKS.has(name) && !inside.includes(name as InnerEmphasis),
+    ),
+  )
+}
+
+export function transformForSerialization(node: PMNode): PMNode {
+  if (node.isText) return isStyled(node) ? styledToHtml(node, []) : node
   if (node.childCount === 0) return node
   const children: PMNode[] = []
   let changed = false
-  node.forEach((child) => {
-    const next = transformForSerialization(child)
+  node.forEach((child, _offset, index) => {
+    const next = isStyled(child)
+      ? styledToHtml(child, emphasisInside(node, index))
+      : transformForSerialization(child)
     if (next !== child) changed = true
     children.push(next)
   })

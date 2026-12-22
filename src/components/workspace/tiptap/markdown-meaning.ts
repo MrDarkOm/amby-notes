@@ -14,6 +14,10 @@ markdownHighlight(reader)
 // text here, so a change to it is seen like a change to any other text.
 reader.block.ruler.at("reference", referenceUnlessFootnote, { alt: ["paragraph"] })
 
+// Underline and colour nest with the Markdown marks either way (`**<u>a</u>**` and `<u>**a**</u>`), so
+// their tags are compared by their place in the text, not by the marks around them.
+const STYLE_TAG_RE = /^<(?:\/?u|\/span|span\s+style=(?:"[^"]*"|'[^']*'))>$/iu
+
 type Segment = [kind: string, value: string, marks: string]
 
 function attributes(token: Token): string {
@@ -36,8 +40,10 @@ function inlineMeaning(children: Token[]): Segment[] {
     } else if (child.type === "softbreak") push("text", "\n")
     else if (child.type === "hardbreak") push("break", "")
     else if (child.type === "code_inline") push("code", child.content)
-    else if (child.type === "html_inline") push("html", child.content)
-    else if (child.type === "image") {
+    else if (child.type === "html_inline") {
+      if (STYLE_TAG_RE.test(child.content)) segments.push(["html", child.content, ""])
+      else push("html", child.content)
+    } else if (child.type === "image") {
       const alt = (child.children ?? []).map((part) => part.content).join("")
       push("image", JSON.stringify([child.attrGet("src"), child.attrGet("title") ?? "", alt]))
     } else if (child.nesting === 1)

@@ -41,6 +41,60 @@ export function unescapeHtml(text: string) {
   return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
 }
 
+/** The marks that can stand inside `<u>` or a colour `<span>`, in the order they are opened. */
+export const INNER_EMPHASIS = [
+  ["strike", "~~"],
+  ["bold", "**"],
+  ["italic", "*"],
+] as const
+
+export type InnerEmphasis = (typeof INNER_EMPHASIS)[number][0]
+
+const INNER_EMPHASIS_RE = /^(\s*)([*~]+)((?!\s)[^*~]+(?<!\s))([*~]+)(\s*)$/u
+const INNER_CHARACTER_RE = /&#(42|126|91|93);/g
+
+/**
+ * Reads the content of `<u>` or of a colour `<span>`. It is literal text, except that emphasis around
+ * all of it is emphasis (`<u>**text**</u>`): next to a letter it can only be written there, because
+ * `a**<u>b</u>**` is not bold in Markdown.
+ */
+export function readInnerEmphasis(content: string): { emphasis: InnerEmphasis[]; text: string } {
+  const match = INNER_EMPHASIS_RE.exec(content)
+  const emphasis: InnerEmphasis[] = []
+  let rest = match?.[2] ?? ""
+  for (const [name, marker] of INNER_EMPHASIS) {
+    if (!rest.startsWith(marker)) continue
+    emphasis.push(name)
+    rest = rest.slice(marker.length)
+  }
+  const whole = match && !rest && [...match[2]].reverse().join("") === match[4]
+  const text = whole ? match[1] + match[3] + match[5] : content
+  return {
+    emphasis: whole ? emphasis : [],
+    // The characters `writeInnerEmphasis` writes as references, then what `escapeHtml` escaped.
+    text: unescapeHtml(text.replace(INNER_CHARACTER_RE, (_, code) => String.fromCharCode(code))),
+  }
+}
+
+/** The reverse of `readInnerEmphasis`; `inLink` also keeps brackets from ending the link text. */
+export function writeInnerEmphasis(
+  text: string,
+  emphasis: readonly InnerEmphasis[],
+  inLink = false,
+): string {
+  const [, before, core, after] = /^(\s*)([\s\S]*?)(\s*)$/u.exec(text)!
+  const reference = (char: string) => `&#${char.charCodeAt(0)};`
+  const open = core
+    ? INNER_EMPHASIS.filter(([name]) => emphasis.includes(name)).map(([, marker]) => marker)
+    : []
+  let inner = escapeHtml(core)
+  if (inLink) inner = inner.replace(/[[\]]/g, reference)
+  // Literal characters that would be read as the emphasis itself.
+  if (open.length > 0 || readInnerEmphasis(inner).emphasis.length > 0)
+    inner = inner.replace(/[*~]/g, reference)
+  return before + open.join("") + inner + [...open].reverse().join("") + after
+}
+
 export function parseSafeStyle(style: string): { color?: string; backgroundColor?: string } {
   const result: { color?: string; backgroundColor?: string } = {}
   for (const part of style.split(";")) {
