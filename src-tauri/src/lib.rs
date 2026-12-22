@@ -171,6 +171,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::history::read_recovery,
             commands::history::delete_recovery,
             commands::history::list_recovery,
+            commands::history::list_recovery_issues,
+            commands::history::retry_recovery,
             commands::history::list_staging_recovery,
             commands::history::restore_staging_recovery_copy,
             commands::history::delete_staging_recovery,

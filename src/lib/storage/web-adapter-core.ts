@@ -54,6 +54,7 @@ import type {
   SnapshotText,
   ArchiveEntry,
   DeleteMode,
+  RecoveryIssue,
   StagingRecoveryEntry,
   TrashEntry,
   TrashPreview,
@@ -1722,6 +1723,15 @@ export class WebAdapterCore implements StoragePort {
 
   async listTrash(): Promise<TrashEntry[]> {
     return []
+  }
+
+  /** The browser adapter writes no recovery journals, so none can be left. */
+  async listRecoveryIssues(_vaultPath: string): Promise<RecoveryIssue[]> {
+    return []
+  }
+
+  async retryRecovery(_vaultPath: string): Promise<RecoveryIssue[]> {
+    return webTrashUnavailable()
   }
 
   async listStagingRecovery(): Promise<StagingRecoveryEntry[]> {

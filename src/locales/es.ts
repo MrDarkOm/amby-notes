@@ -1315,6 +1315,28 @@ export const es = {
     stagingRestoreFailed: "No se pudo guardar una copia. El archivo recuperado sigue aquí.",
     stagingDeleteFailed: "No se pudo eliminar el archivo recuperado.",
     stagingLoadFailed: "No se pudieron cargar los archivos recuperados.",
+    issuesSection: "Operaciones sin terminar",
+    issuesHint: "Amby conserva los datos de estas operaciones y no elimina nada.",
+    issueBlocked: "Solo lectura: {{names}}",
+    issueBlockedAll: "Todas las bases de datos son de solo lectura",
+    issueSetAside: "Apartado. No bloquea nada.",
+    issueUnreadable: "No se puede leer el registro de la operación.",
+    issueUnfinished: "La operación se detuvo a medias y aún no se ha deshecho.",
+    issuesRetry: "Reintentar",
+    issuesRetryDone: "Recuperación terminada. Las bases de datos se pueden editar de nuevo.",
+    issuesRetryStill: "Algunas operaciones no se pudieron terminar. Sus datos se conservan.",
+    issuesRetryFailed: "No se pudo iniciar la recuperación. Los datos se conservan.",
+    issuesLoadFailed: "No se pudieron comprobar las operaciones sin terminar.",
+    issueShow: "Mostrar los datos",
+    issueShowEntry: "Mostrar los datos: {{name}}",
+    issueOperation: {
+      relationValue: "Cambio de filas vinculadas",
+      relationProperty: "Cambio de una relación entre bases de datos",
+      values: "Cambio de valores de una base de datos",
+      propertyEdit: "Edición de una propiedad",
+      workshop: "Operación del taller",
+      unknown: "Carpeta de recuperación",
+    },
   },
   databasePanel: {
     status: {
@@ -2398,7 +2420,8 @@ export const es = {
       },
       recoveryBlockedDatabases: {
         title: "Algunas bases de datos son de solo lectura",
-        line: "Un cambio anterior en ellas no se completó. Sus datos se conservan y Amby lo intenta de nuevo cada vez que se abre el almacén. Los detalles están en el registro de depuración.",
+        line: "Un cambio anterior en ellas no se completó. Sus datos se conservan y Amby lo intenta de nuevo cada vez que se abre el almacén. En el archivo se ve cuáles son.",
+        openArchive: "Abrir el archivo",
       },
       propertiesCheckFailed: {
         title: "No se pudo comprobar el formato de las propiedades",

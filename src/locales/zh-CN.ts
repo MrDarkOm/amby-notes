@@ -1227,6 +1227,28 @@ export const zhCN = {
     stagingRestoreFailed: "无法保存副本。恢复的文件仍保留在此。",
     stagingDeleteFailed: "无法删除恢复的文件。",
     stagingLoadFailed: "无法加载恢复的文件。",
+    issuesSection: "未完成的操作",
+    issuesHint: "Amby 会保留这些操作的数据，不会删除任何内容。",
+    issueBlocked: "只读：{{names}}",
+    issueBlockedAll: "所有数据库均为只读",
+    issueSetAside: "已移到一旁，不影响任何内容。",
+    issueUnreadable: "无法读取该操作的记录。",
+    issueUnfinished: "操作中途停止，尚未撤销。",
+    issuesRetry: "重试",
+    issuesRetryDone: "恢复完成，数据库可以再次编辑。",
+    issuesRetryStill: "部分操作未能完成，其数据已保留。",
+    issuesRetryFailed: "无法开始恢复，数据已保留。",
+    issuesLoadFailed: "无法检查未完成的操作。",
+    issueShow: "显示数据",
+    issueShowEntry: "显示数据：{{name}}",
+    issueOperation: {
+      relationValue: "关联行的更改",
+      relationProperty: "数据库之间关联的更改",
+      values: "数据库值的更改",
+      propertyEdit: "属性编辑",
+      workshop: "工坊操作",
+      unknown: "恢复文件夹",
+    },
   },
   databasePanel: {
     status: {
@@ -2238,7 +2260,8 @@ export const zhCN = {
       },
       recoveryBlockedDatabases: {
         title: "部分数据库为只读",
-        line: "之前对它们的更改未完成。数据已保留，Amby 会在每次打开仓库时重试。详情见调试日志。",
+        line: "之前对它们的更改未完成。数据已保留，Amby 会在每次打开仓库时重试。可在归档中查看是哪些数据库。",
+        openArchive: "打开归档",
       },
       propertiesCheckFailed: {
         title: "无法检查属性的格式",

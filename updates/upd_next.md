@@ -180,3 +180,4 @@
 - **Sync:** new tests cover icons, favourites and icon images between devices, a crash while a conflict copy is written, a conflict copy that arrives in pieces, and files saved while remote changes are applied. Behaviour did not change.
 
 - **Native checks in the background** — `AMBY_NATIVE_KEEP_VISIBLE=1` keeps a strip of the test window on screen so macOS goes on drawing it behind other windows. The task-board and UI runners start with the onboarding completed.
+- **Unfinished operations in the archive** — the archive panel now lists operations that Amby could not finish after a crash: which databases are read-only because of them, why, when it happened and where the data is kept. "Try again" runs the recovery without reopening the vault, and "Show the data" opens the folder. Nothing is deleted. The notice about read-only databases opens this list.

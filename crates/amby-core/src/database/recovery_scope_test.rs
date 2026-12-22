@@ -1727,3 +1727,31 @@ fn an_own_journal_symlink_is_refused_with_recovery_required() {
         "expected operation-level refusal, got: {refusal}"
     );
 }
+
+#[test]
+fn the_archive_list_names_the_held_databases_and_a_retry_restores_them_in_place() {
+    use crate::recovery_issues::{self, RecoveryIssueKind};
+    let vault = TestVault::new();
+    let a = vault.create_db("A");
+    let b = vault.create_db("B");
+    vault.create_db("C");
+    let (a_rel, _) = add_two_way_relation(&vault, &a, &b, "Bs", "As");
+    let op_id = format!("rel-ab-{}", ulid::Ulid::generate());
+    let journal = prepare_relation_value_journal(&vault, &a, &b, &a_rel, &op_id);
+    let good = fs::read(&journal.backup0).unwrap();
+    fs::write(&journal.backup0, b"damaged").unwrap();
+
+    let issues = recovery_issues::retry(&vault.root).unwrap();
+    assert_eq!(issues.len(), 1);
+    assert_eq!(issues[0].kind, RecoveryIssueKind::Blocking);
+    assert!(!issues[0].unreadable && !issues[0].all_databases);
+    assert_eq!(issues[0].databases, ["A", "B"]);
+    assert_eq!(fs::read(&a.row_path).unwrap(), journal.source_post);
+    assert_eq!(fs::read(&journal.backup0).unwrap(), b"damaged");
+
+    fs::write(&journal.backup0, good).unwrap();
+    assert!(recovery_issues::retry(&vault.root).unwrap().is_empty());
+    assert_eq!(fs::read(&a.row_path).unwrap(), journal.source_pre);
+    assert_eq!(fs::read(&b.row_path).unwrap(), journal.target_pre);
+    ensure_databases_writable(&vault.root, &[&a.id, &b.id]).unwrap();
+}

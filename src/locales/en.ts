@@ -1281,6 +1281,28 @@ export const en = {
     stagingRestoreFailed: "Could not save a copy. The recovered file is still here.",
     stagingDeleteFailed: "Could not delete the recovered file.",
     stagingLoadFailed: "Could not load the recovered files.",
+    issuesSection: "Unfinished operations",
+    issuesHint: "Amby keeps the data of these operations and deletes nothing.",
+    issueBlocked: "Read-only: {{names}}",
+    issueBlockedAll: "All databases are read-only",
+    issueSetAside: "Set aside. It blocks nothing.",
+    issueUnreadable: "The record of the operation cannot be read.",
+    issueUnfinished: "The operation stopped halfway and is not undone yet.",
+    issuesRetry: "Try again",
+    issuesRetryDone: "Recovery finished. The databases can be edited again.",
+    issuesRetryStill: "Some operations could not be finished. Their data is kept.",
+    issuesRetryFailed: "Could not run the recovery. The data is kept.",
+    issuesLoadFailed: "Could not check for unfinished operations.",
+    issueShow: "Show the data",
+    issueShowEntry: "Show the data: {{name}}",
+    issueOperation: {
+      relationValue: "Change to linked rows",
+      relationProperty: "Change to a relation between databases",
+      values: "Change to database values",
+      propertyEdit: "Property edit",
+      workshop: "Workshop operation",
+      unknown: "Recovery folder",
+    },
   },
   databasePanel: {
     status: {
@@ -2329,7 +2351,8 @@ export const en = {
       },
       recoveryBlockedDatabases: {
         title: "Some databases are read-only",
-        line: "An earlier change to them was not finished. Their data is kept, and Amby tries again each time the vault opens. Details are in the debug log.",
+        line: "An earlier change to them was not finished. Their data is kept, and Amby tries again each time the vault opens. Open the archive to see which ones.",
+        openArchive: "Open archive",
       },
       propertiesCheckFailed: {
         title: "Could not check the format of the properties",

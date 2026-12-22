@@ -45,7 +45,7 @@ Markdown and the calm-document views ([message-view.tsx](ai/message-view.tsx),
 [provider-icon.tsx](ai/provider-icon.tsx), [empty-chat.tsx](ai/empty-chat.tsx)). Proposal cards: [proposal-cards.tsx](ai/proposal-cards.tsx). The [storage boundary](../../lib/storage/MAP.md) persists chats and
 consent; Rust owns the read-only tool loop and vault authorization.
 
-Archive: [archive-panel.tsx](panels/archive-panel.tsx) lists `.amby/archive/` (К6), owns actions, errors; [staging](panels/archive-staging-section.tsx): crash-recovered files;
+Archive: [archive-panel.tsx](panels/archive-panel.tsx) lists `.amby/archive/` (К6), owns actions, errors; [staging](panels/archive-staging-section.tsx): crash-recovered files; [recovery](panels/archive-recovery-section.tsx): unfinished operations;
 [archive-model.ts](panels/archive-model.ts): labels, day grouping. [archive-preview.tsx](panels/archive-preview.tsx): read-only preview.
 
 Panel sections: [store](panels/panel-sections-store.ts), [drag](panels/panel-section-frame.tsx), [setup](panels/panel-settings-view.tsx).

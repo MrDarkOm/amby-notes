@@ -1311,6 +1311,28 @@ export const it = {
     stagingRestoreFailed: "Impossibile salvare una copia. Il file recuperato resta qui.",
     stagingDeleteFailed: "Impossibile eliminare il file recuperato.",
     stagingLoadFailed: "Impossibile caricare i file recuperati.",
+    issuesSection: "Operazioni incomplete",
+    issuesHint: "Amby conserva i dati di queste operazioni e non elimina nulla.",
+    issueBlocked: "Sola lettura: {{names}}",
+    issueBlockedAll: "Tutti i database sono di sola lettura",
+    issueSetAside: "Messo da parte. Non blocca nulla.",
+    issueUnreadable: "La registrazione dell’operazione non è leggibile.",
+    issueUnfinished: "L’operazione si è fermata a metà e non è ancora stata annullata.",
+    issuesRetry: "Riprova",
+    issuesRetryDone: "Recupero completato. I database si possono modificare di nuovo.",
+    issuesRetryStill: "Alcune operazioni non sono state completate. I loro dati sono conservati.",
+    issuesRetryFailed: "Impossibile avviare il recupero. I dati sono conservati.",
+    issuesLoadFailed: "Impossibile controllare le operazioni incomplete.",
+    issueShow: "Mostra i dati",
+    issueShowEntry: "Mostra i dati: {{name}}",
+    issueOperation: {
+      relationValue: "Modifica di righe collegate",
+      relationProperty: "Modifica di una relazione tra database",
+      values: "Modifica di valori di un database",
+      propertyEdit: "Modifica di una proprietà",
+      workshop: "Operazione del laboratorio",
+      unknown: "Cartella di recupero",
+    },
   },
   databasePanel: {
     status: {
@@ -2391,7 +2413,8 @@ export const it = {
       },
       recoveryBlockedDatabases: {
         title: "Alcuni database sono di sola lettura",
-        line: "Una modifica precedente non è stata completata. I dati sono conservati e Amby riprova ogni volta che il vault viene aperto. I dettagli sono nel log di debug.",
+        line: "Una modifica precedente non è stata completata. I dati sono conservati e Amby riprova ogni volta che il vault viene aperto. L’archivio mostra quali sono.",
+        openArchive: "Apri l’archivio",
       },
       propertiesCheckFailed: {
         title: "Impossibile controllare il formato delle proprietà",

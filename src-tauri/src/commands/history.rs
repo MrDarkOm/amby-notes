@@ -221,6 +221,32 @@ pub fn list_staging_recovery(
     amby_core::staging_recovery::list_recovered_staging(&scope.get()?)
 }
 
+/// Journals that crash recovery could not finish or set aside (see `amby_core::recovery_issues`).
+#[tauri::command]
+#[specta::specta]
+pub fn list_recovery_issues(
+    db: tauri::State<'_, VaultContext>,
+    vault_path: String,
+) -> Result<Vec<amby_core::recovery_issues::RecoveryIssue>, String> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    Ok(amby_core::recovery_issues::list(&archive_vault(
+        &db,
+        &vault_path,
+    )?))
+}
+
+/// Tries the recovery of the database journals again and returns what is left. Restored files
+/// reach the index through the watcher.
+#[tauri::command]
+#[specta::specta]
+pub fn retry_recovery(
+    db: tauri::State<'_, VaultContext>,
+    vault_path: String,
+) -> Result<Vec<amby_core::recovery_issues::RecoveryIssue>, String> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    amby_core::recovery_issues::retry(&archive_vault(&db, &vault_path)?)
+}
+
 /// Writes the recovered bytes as a new file next to the original path; never replaces
 /// anything and keeps the recovered entry. Returns the vault-relative path of the copy.
 #[tauri::command]

@@ -1271,6 +1271,28 @@ export const ko = {
     stagingRestoreFailed: "사본을 저장하지 못했습니다. 복구된 파일은 여기에 남아 있습니다.",
     stagingDeleteFailed: "복구된 파일을 삭제하지 못했습니다.",
     stagingLoadFailed: "복구된 파일을 불러오지 못했습니다.",
+    issuesSection: "완료되지 않은 작업",
+    issuesHint: "Amby는 이 작업들의 데이터를 보존하며 아무것도 삭제하지 않습니다.",
+    issueBlocked: "읽기 전용: {{names}}",
+    issueBlockedAll: "모든 데이터베이스가 읽기 전용입니다",
+    issueSetAside: "따로 옮겨 두었습니다. 아무것도 막지 않습니다.",
+    issueUnreadable: "작업 기록을 읽을 수 없습니다.",
+    issueUnfinished: "작업이 중간에 멈췄고 아직 되돌리지 못했습니다.",
+    issuesRetry: "다시 시도",
+    issuesRetryDone: "복구가 끝났습니다. 데이터베이스를 다시 편집할 수 있습니다.",
+    issuesRetryStill: "일부 작업을 완료하지 못했습니다. 데이터는 보존됩니다.",
+    issuesRetryFailed: "복구를 시작하지 못했습니다. 데이터는 보존됩니다.",
+    issuesLoadFailed: "완료되지 않은 작업을 확인하지 못했습니다.",
+    issueShow: "데이터 보기",
+    issueShowEntry: "데이터 보기: {{name}}",
+    issueOperation: {
+      relationValue: "연결된 행 변경",
+      relationProperty: "데이터베이스 간 관계 변경",
+      values: "데이터베이스 값 변경",
+      propertyEdit: "속성 편집",
+      workshop: "창작 공방 작업",
+      unknown: "복구 폴더",
+    },
   },
   databasePanel: {
     status: {
@@ -2324,7 +2346,8 @@ export const ko = {
       },
       recoveryBlockedDatabases: {
         title: "일부 데이터베이스가 읽기 전용입니다",
-        line: "이전 변경 작업이 완료되지 않았습니다. 데이터는 보존되며 보관함을 열 때마다 Amby가 다시 시도합니다. 자세한 내용은 디버그 로그에 있습니다.",
+        line: "이전 변경 작업이 완료되지 않았습니다. 데이터는 보존되며 보관함을 열 때마다 Amby가 다시 시도합니다. 어떤 데이터베이스인지 아카이브에서 확인할 수 있습니다.",
+        openArchive: "아카이브 열기",
       },
       propertiesCheckFailed: {
         title: "속성 형식을 확인할 수 없습니다",

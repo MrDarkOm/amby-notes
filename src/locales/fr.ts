@@ -1323,6 +1323,29 @@ export const fr = {
     stagingRestoreFailed: "Impossible d’enregistrer une copie. Le fichier récupéré reste ici.",
     stagingDeleteFailed: "Impossible de supprimer le fichier récupéré.",
     stagingLoadFailed: "Impossible de charger les fichiers récupérés.",
+    issuesSection: "Opérations inachevées",
+    issuesHint: "Amby conserve les données de ces opérations et ne supprime rien.",
+    issueBlocked: "Lecture seule : {{names}}",
+    issueBlockedAll: "Toutes les bases de données sont en lecture seule",
+    issueSetAside: "Mis de côté. Ne bloque rien.",
+    issueUnreadable: "L’enregistrement de l’opération est illisible.",
+    issueUnfinished: "L’opération s’est arrêtée à mi-chemin et n’est pas encore annulée.",
+    issuesRetry: "Réessayer",
+    issuesRetryDone: "Récupération terminée. Les bases de données sont de nouveau modifiables.",
+    issuesRetryStill:
+      "Certaines opérations n’ont pas pu être terminées. Leurs données sont conservées.",
+    issuesRetryFailed: "Impossible de lancer la récupération. Les données sont conservées.",
+    issuesLoadFailed: "Impossible de vérifier les opérations inachevées.",
+    issueShow: "Afficher les données",
+    issueShowEntry: "Afficher les données : {{name}}",
+    issueOperation: {
+      relationValue: "Modification de lignes liées",
+      relationProperty: "Modification d’une relation entre bases de données",
+      values: "Modification de valeurs d’une base de données",
+      propertyEdit: "Modification d’une propriété",
+      workshop: "Opération de l’atelier",
+      unknown: "Dossier de récupération",
+    },
   },
   databasePanel: {
     status: {
@@ -2409,7 +2432,8 @@ export const fr = {
       },
       recoveryBlockedDatabases: {
         title: "Certaines bases de données sont en lecture seule",
-        line: "Une modification précédente ne s’est pas terminée. Leurs données sont conservées et Amby réessaie à chaque ouverture du coffre. Les détails sont dans le journal de débogage.",
+        line: "Une modification précédente ne s’est pas terminée. Leurs données sont conservées et Amby réessaie à chaque ouverture du coffre. L’archive montre lesquelles.",
+        openArchive: "Ouvrir l’archive",
       },
       propertiesCheckFailed: {
         title: "Impossible de vérifier le format des propriétés",

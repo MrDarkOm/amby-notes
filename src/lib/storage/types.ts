@@ -90,7 +90,7 @@ export interface HistoryCleanupPreview {
 export type { ArchiveEntry, DeletedFileView } from "../bindings"
 
 /** A stale staging file kept in `.amby/recovery/staging/` after a crash. */
-export type { StagingRecoveryEntry } from "../bindings"
+export type { RecoveryIssue, StagingRecoveryEntry } from "../bindings"
 
 export interface TrashEntry {
   id: string

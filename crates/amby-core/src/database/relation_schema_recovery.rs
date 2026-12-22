@@ -1724,6 +1724,21 @@ pub(super) fn publish_type_change(
     })
 }
 
+/// What the journal file at `path` holds back; a link or a folder in its place is unreadable.
+pub(crate) fn journal_state(path: &Path) -> super::recovery_scope::JournalState {
+    use super::recovery_scope::JournalState;
+    if !fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file()) {
+        return JournalState::Unreadable;
+    }
+    match read_journal(path) {
+        Ok(journal) if matches!(journal.status.as_str(), "planned" | "inProgress") => {
+            JournalState::Pending(journal_database_ids(&journal))
+        }
+        Ok(_) => JournalState::Finished,
+        Err(_) => JournalState::Unreadable,
+    }
+}
+
 pub(super) fn pending_summary(vault: &Path) -> PendingJournalSummary {
     let mut summary = PendingJournalSummary::default();
     let Ok(vault) = vault.canonicalize() else {

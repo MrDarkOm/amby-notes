@@ -252,6 +252,10 @@ describe("what is said in the centre", () => {
       lineKey: "notices.app.recoveryBlockedDatabases.line",
     })
     expect(useNoticeToastStore.getState().toasts).toEqual([])
+    const opened = vi.fn()
+    window.addEventListener("amby:open-panel-request", opened, { once: true })
+    await notices[0].action?.run()
+    expect(opened.mock.calls[0][0].detail).toEqual({ panelId: "archive" })
   })
 
   it("posts both warnings when blocked relation journals and other recovery notices exist", async () => {

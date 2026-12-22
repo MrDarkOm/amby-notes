@@ -113,6 +113,9 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   A journal that cannot be read or restored does not stop the vault from
   opening: the databases it names (every database if unreadable) stay read-only
   until a later activation recovers it, and the journal and backups are kept.
+  The archive panel lists such journals and everything in the `quarantine/` folders
+  (here, in `property-ops/` and in `recovery/creative/`) and can run the recovery again;
+  it never deletes them.
   Configuration changes may affect up to three manifests and preserve the old
   inverse property when disconnecting a pair. Version-1 remains readable.
 - `sync/` — the state of encrypted synchronisation **of this device** (see

@@ -59,6 +59,13 @@ export const commands = {
 	readRecovery: (id: string, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry | null, string>(__TAURI_INVOKE("read_recovery", { id, expectedGeneration, expectedVault }, options)),
 	deleteRecovery: (id: string, expectedContentHash: string | null, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_recovery", { id, expectedContentHash, expectedGeneration, expectedVault }, options)),
 	listRecovery: (expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry[], string>(__TAURI_INVOKE("list_recovery", { expectedGeneration, expectedVault }, options)),
+	/**  Journals that crash recovery could not finish or set aside (see `amby_core::recovery_issues`). */
+	listRecoveryIssues: (vaultPath: string, options?: InvokeOptions) => typedError<RecoveryIssue[], string>(__TAURI_INVOKE("list_recovery_issues", { vaultPath }, options)),
+	/**
+	 *  Tries the recovery of the database journals again and returns what is left. Restored files
+	 *  reach the index through the watcher.
+	 */
+	retryRecovery: (vaultPath: string, options?: InvokeOptions) => typedError<RecoveryIssue[], string>(__TAURI_INVOKE("retry_recovery", { vaultPath }, options)),
 	/**
 	 *  Staging files a crash left behind, kept in `.amby/recovery/staging/` (see
 	 *  `amby_core::staging_recovery`).
@@ -2659,6 +2666,31 @@ export type RecoveryEntry = {
 	content: string,
 	contentHash: string,
 };
+
+export type RecoveryIssue = {
+	/**  Stable while the journal stays where it is; not a path to act on. */
+	id: string,
+	kind: RecoveryIssueKind,
+	operation: RecoveryIssueOperation,
+	/**  The journal could not be read, so it is not known what it was doing. */
+	unreadable: boolean,
+	/**  Names of the databases it holds; empty with `all_databases`. */
+	databases: string[],
+	allDatabases: boolean,
+	/**  The vault-relative path of the journal (or of its backups when only they are left). */
+	location: string,
+	savedAtMs: number | null,
+};
+
+export type RecoveryIssueKind = 
+/**  The databases it names stay read-only until the recovery succeeds. */
+"blocking" | 
+/**  Moved to `quarantine/` with its data. It holds nothing back. */
+"setAside";
+
+export type RecoveryIssueOperation = "relationValue" | "relationProperty" | "values" | "propertyEdit" | "workshop" | 
+/**  The recovery folder itself could not be read. */
+"unknown";
 
 export type ReferenceDirection = 
 /**  Another page's relation points at this note. */

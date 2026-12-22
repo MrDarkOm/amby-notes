@@ -96,6 +96,7 @@ import type {
   SnapshotEntry,
   SnapshotText,
   ArchiveEntry,
+  RecoveryIssue,
   StagingRecoveryEntry,
   TrashEntry,
   TrashPreview,
@@ -850,6 +851,10 @@ export const readSnapshotText = (snapshotId: string): Promise<SnapshotText> =>
 export const readTrashPreview = (trashId: string, relativePath = ""): Promise<TrashPreview> =>
   historyRepository.readTrashPreview(trashId, relativePath)
 export const listTrash = (): Promise<TrashEntry[]> => historyRepository.listTrash()
+export const listRecoveryIssues = (vaultPath: string): Promise<RecoveryIssue[]> =>
+  getAdapter().listRecoveryIssues(vaultPath)
+export const retryRecovery = (vaultPath: string): Promise<RecoveryIssue[]> =>
+  getAdapter().retryRecovery(vaultPath)
 export const listStagingRecovery = (): Promise<StagingRecoveryEntry[]> =>
   getAdapter().listStagingRecovery()
 export const restoreStagingRecoveryCopy = (id: string): Promise<string> =>

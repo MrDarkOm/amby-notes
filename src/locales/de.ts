@@ -1325,6 +1325,31 @@ export const de = {
       "Die Kopie konnte nicht gespeichert werden. Die wiederhergestellte Datei bleibt hier erhalten.",
     stagingDeleteFailed: "Die wiederhergestellte Datei konnte nicht gelöscht werden.",
     stagingLoadFailed: "Die wiederhergestellten Dateien konnten nicht geladen werden.",
+    issuesSection: "Unterbrochene Vorgänge",
+    issuesHint: "Amby bewahrt die Daten dieser Vorgänge auf und löscht nichts.",
+    issueBlocked: "Schreibgeschützt: {{names}}",
+    issueBlockedAll: "Alle Datenbanken sind schreibgeschützt",
+    issueSetAside: "Beiseitegelegt. Blockiert nichts.",
+    issueUnreadable: "Der Eintrag zum Vorgang ist nicht lesbar.",
+    issueUnfinished:
+      "Der Vorgang blieb auf halbem Weg stehen und ist noch nicht rückgängig gemacht.",
+    issuesRetry: "Erneut versuchen",
+    issuesRetryDone: "Wiederherstellung abgeschlossen. Die Datenbanken sind wieder bearbeitbar.",
+    issuesRetryStill:
+      "Einige Vorgänge konnten nicht abgeschlossen werden. Ihre Daten bleiben erhalten.",
+    issuesRetryFailed:
+      "Die Wiederherstellung konnte nicht gestartet werden. Die Daten bleiben erhalten.",
+    issuesLoadFailed: "Unterbrochene Vorgänge konnten nicht geprüft werden.",
+    issueShow: "Daten anzeigen",
+    issueShowEntry: "Daten anzeigen: {{name}}",
+    issueOperation: {
+      relationValue: "Änderung verknüpfter Zeilen",
+      relationProperty: "Änderung einer Verknüpfung zwischen Datenbanken",
+      values: "Änderung von Datenbankwerten",
+      propertyEdit: "Bearbeitung einer Eigenschaft",
+      workshop: "Vorgang der Werkstatt",
+      unknown: "Wiederherstellungsordner",
+    },
   },
   databasePanel: {
     status: {
@@ -2415,7 +2440,8 @@ export const de = {
       },
       recoveryBlockedDatabases: {
         title: "Einige Datenbanken sind schreibgeschützt",
-        line: "Eine frühere Änderung an ihnen wurde nicht abgeschlossen. Ihre Daten bleiben erhalten, und Amby versucht es bei jedem Öffnen des Tresors erneut. Details stehen im Debug-Protokoll.",
+        line: "Eine frühere Änderung an ihnen wurde nicht abgeschlossen. Ihre Daten bleiben erhalten, und Amby versucht es bei jedem Öffnen des Tresors erneut. Welche es sind, zeigt das Archiv.",
+        openArchive: "Archiv öffnen",
       },
       propertiesCheckFailed: {
         title: "Das Format der Eigenschaften konnte nicht geprüft werden",

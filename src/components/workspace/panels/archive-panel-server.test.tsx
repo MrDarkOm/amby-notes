@@ -20,6 +20,7 @@ import { ArchivePanel } from "./archive-panel"
 import type { PanelRenderProps } from "../panel-registry"
 
 vi.mock("@/lib/storage", () => ({
+  listRecoveryIssues: vi.fn(async () => []),
   listStagingRecovery: vi.fn().mockResolvedValue([]),
   listArchive: vi.fn(),
   readArchivePreview: vi.fn(),

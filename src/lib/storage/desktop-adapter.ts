@@ -138,6 +138,7 @@ import type {
   SnapshotEntry,
   SnapshotText,
   ArchiveEntry,
+  RecoveryIssue,
   StagingRecoveryEntry,
   TrashEntry,
   TrashPreview,
@@ -1166,6 +1167,14 @@ export class DesktopAdapter implements StoragePort {
 
   async listTrash(): Promise<TrashEntry[]> {
     return unwrapCommand(commands.listTrash())
+  }
+
+  async listRecoveryIssues(vaultPath: string): Promise<RecoveryIssue[]> {
+    return unwrapCommand(commands.listRecoveryIssues(vaultPath))
+  }
+
+  async retryRecovery(vaultPath: string): Promise<RecoveryIssue[]> {
+    return unwrapCommand(commands.retryRecovery(vaultPath))
   }
 
   async listStagingRecovery(): Promise<StagingRecoveryEntry[]> {

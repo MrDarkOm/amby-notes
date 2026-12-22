@@ -1,6 +1,7 @@
 import { isSketchPath } from "@/lib/sketch-format"
 import { projectBundleFolders } from "./tree/bundle-folders"
 import { treeItemTabTarget } from "./tab-target"
+import { requestOpenPanel } from "./panel-navigation"
 import { dispatchArchiveChanged } from "./use-archive-tree-refresh"
 import { StorageOperationError } from "@/lib/storage/operation-error"
 import * as React from "react"
@@ -426,6 +427,11 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
           level: "warning",
           titleKey: "notices.app.recoveryBlockedDatabases.title",
           lineKey: "notices.app.recoveryBlockedDatabases.line",
+          action: {
+            labelKey: "notices.app.recoveryBlockedDatabases.openArchive",
+            busy: false,
+            run: async () => requestOpenPanel("archive"),
+          },
         })
       }
       if (recoveryNotices.length > 0) {
@@ -441,6 +447,14 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
           titleKey: "notices.app.recoveryNotices.title",
           params: { count: recoveryNotices.length },
           lineKey: "notices.app.recoveryNotices.line",
+          // The archive lists the records that were set aside; a problem of the old trash is not one.
+          action: recoveryNotices.every((notice) => notice.startsWith("recovery:trash:"))
+            ? undefined
+            : {
+                labelKey: "notices.app.recoveryBlockedDatabases.openArchive",
+                busy: false,
+                run: async () => requestOpenPanel("archive"),
+              },
         })
       }
       setTreeItems(tree)

@@ -180,6 +180,86 @@ pub(crate) fn ensure_all_databases_writable(vault: &Path) -> Result<(), Refusal>
     Ok(())
 }
 
+/// Restores every pending value and reciprocal-schema journal and returns those that stay.
+///
+/// Both namespaces are read and validated before either is restored. A failed or unreadable
+/// journal never blocks opening the vault: its affected databases (or every database when
+/// unreadable) stay read-only and any other journal touching them is deferred until a later run
+/// recovers them.
+pub(crate) fn recover_relation_journals(root: &Path) -> Vec<BlockedRecoveryJournal> {
+    let (mut pending_relations, mut blocked_relations) =
+        super::relation_recovery::prepare_pending_relations(root);
+    let (mut pending_relation_schemas, blocked_schemas) =
+        super::relation_schema_recovery::prepare_pending_relation_schemas(root);
+    blocked_relations.extend(blocked_schemas);
+    let mut blocked_scope = BlockedDatabaseScope::default();
+    for entry in &blocked_relations {
+        blocked_scope.merge(&entry.scope);
+    }
+    // Propagate blocked databases to a fixed point before any restore write.
+    loop {
+        let mut moved = false;
+        let mut kept_relations = Vec::with_capacity(pending_relations.len());
+        for entry in pending_relations {
+            let db_ids = entry.database_ids();
+            if blocked_scope.blocks_any(db_ids.iter().map(String::as_str)) {
+                blocked_scope.extend_databases(db_ids.iter().cloned());
+                blocked_relations.push(BlockedRecoveryJournal {
+                    namespace: RecoveryNamespace::Relation,
+                    operation_id: entry.operation_id().to_owned(),
+                    scope: BlockedDatabaseScope::Databases(db_ids),
+                    detail: "Deferred because an affected database has a blocked recovery journal"
+                        .to_owned(),
+                });
+                moved = true;
+            } else {
+                kept_relations.push(entry);
+            }
+        }
+        pending_relations = kept_relations;
+
+        let mut kept_schemas = Vec::with_capacity(pending_relation_schemas.len());
+        for entry in pending_relation_schemas {
+            let db_ids = entry.database_ids();
+            if blocked_scope.blocks_any(db_ids.iter().map(String::as_str)) {
+                blocked_scope.extend_databases(db_ids.iter().cloned());
+                blocked_relations.push(BlockedRecoveryJournal {
+                    namespace: RecoveryNamespace::RelationSchema,
+                    operation_id: entry.operation_id().to_owned(),
+                    scope: BlockedDatabaseScope::Databases(db_ids),
+                    detail: "Deferred because an affected database has a blocked recovery journal"
+                        .to_owned(),
+                });
+                moved = true;
+            } else {
+                kept_schemas.push(entry);
+            }
+        }
+        pending_relation_schemas = kept_schemas;
+
+        if !moved {
+            break;
+        }
+    }
+    let (_, restore_blocked_relations) =
+        super::relation_recovery::restore_prepared_relations(pending_relations, &mut blocked_scope);
+    blocked_relations.extend(restore_blocked_relations);
+    let (_, restore_blocked_schemas) =
+        super::relation_schema_recovery::restore_prepared_relation_schemas(
+            pending_relation_schemas,
+            &mut blocked_scope,
+        );
+    blocked_relations.extend(restore_blocked_schemas);
+    blocked_relations
+}
+
+/// What one journal file means for the databases it names.
+pub(crate) enum JournalState {
+    Finished,
+    Pending(BTreeSet<String>),
+    Unreadable,
+}
+
 fn normalize_relative(path: &str) -> String {
     let normalized = path.replace('\\', "/");
     let trimmed = normalized.trim_start_matches("./").trim_end_matches('/');

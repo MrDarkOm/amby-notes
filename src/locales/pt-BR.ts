@@ -1306,6 +1306,28 @@ export const ptBR = {
     stagingRestoreFailed: "Não foi possível salvar uma cópia. O arquivo recuperado continua aqui.",
     stagingDeleteFailed: "Não foi possível excluir o arquivo recuperado.",
     stagingLoadFailed: "Não foi possível carregar os arquivos recuperados.",
+    issuesSection: "Operações inacabadas",
+    issuesHint: "O Amby mantém os dados dessas operações e não exclui nada.",
+    issueBlocked: "Somente leitura: {{names}}",
+    issueBlockedAll: "Todos os bancos de dados estão somente leitura",
+    issueSetAside: "Separado. Não bloqueia nada.",
+    issueUnreadable: "Não é possível ler o registro da operação.",
+    issueUnfinished: "A operação parou no meio e ainda não foi desfeita.",
+    issuesRetry: "Tentar de novo",
+    issuesRetryDone: "Recuperação concluída. Os bancos de dados podem ser editados de novo.",
+    issuesRetryStill: "Algumas operações não puderam ser concluídas. Os dados foram mantidos.",
+    issuesRetryFailed: "Não foi possível iniciar a recuperação. Os dados foram mantidos.",
+    issuesLoadFailed: "Não foi possível verificar as operações inacabadas.",
+    issueShow: "Mostrar os dados",
+    issueShowEntry: "Mostrar os dados: {{name}}",
+    issueOperation: {
+      relationValue: "Alteração de linhas vinculadas",
+      relationProperty: "Alteração de uma relação entre bancos de dados",
+      values: "Alteração de valores de um banco de dados",
+      propertyEdit: "Edição de propriedade",
+      workshop: "Operação da oficina",
+      unknown: "Pasta de recuperação",
+    },
   },
   databasePanel: {
     status: {
@@ -2384,7 +2406,8 @@ export const ptBR = {
       },
       recoveryBlockedDatabases: {
         title: "Alguns bancos de dados estão somente leitura",
-        line: "Uma alteração anterior neles não foi concluída. Os dados foram mantidos e o Amby tenta novamente toda vez que o cofre é aberto. Os detalhes estão no log de depuração.",
+        line: "Uma alteração anterior neles não foi concluída. Os dados foram mantidos e o Amby tenta novamente toda vez que o cofre é aberto. O arquivo morto mostra quais são.",
+        openArchive: "Abrir arquivo morto",
       },
       propertiesCheckFailed: {
         title: "Não foi possível verificar o formato das propriedades",

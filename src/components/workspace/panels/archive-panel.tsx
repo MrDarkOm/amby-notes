@@ -19,6 +19,7 @@ import { mutationPaths } from "../workspace-mutations"
 import type { PanelRenderProps } from "../panel-registry"
 import { TreeIcon } from "../tree/tree-icons"
 import { ArchivePreview } from "./archive-preview"
+import { ArchiveRecoverySection } from "./archive-recovery-section"
 import { ArchiveServerSection } from "./archive-server-section"
 import { ArchiveStagingSection } from "./archive-staging-section"
 import { ArchiveViewSwitch } from "./archive-view-switch"
@@ -347,6 +348,7 @@ function ArchiveContents({ vault }: { vault: string }) {
             </section>
           ))
         )}
+        {!showServer && <ArchiveRecoverySection vault={vault} query={normalizedQuery} />}
         {!showServer && <ArchiveStagingSection query={normalizedQuery} />}
       </div>
       {previewEntry && (

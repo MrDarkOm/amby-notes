@@ -1304,6 +1304,28 @@ export const pl = {
     stagingRestoreFailed: "Nie udało się zapisać kopii. Odzyskany plik nadal tu jest.",
     stagingDeleteFailed: "Nie udało się usunąć odzyskanego pliku.",
     stagingLoadFailed: "Nie udało się wczytać odzyskanych plików.",
+    issuesSection: "Niedokończone operacje",
+    issuesHint: "Amby zachowuje dane tych operacji i niczego nie usuwa.",
+    issueBlocked: "Tylko do odczytu: {{names}}",
+    issueBlockedAll: "Wszystkie bazy są tylko do odczytu",
+    issueSetAside: "Odłożone na bok. Niczego nie blokuje.",
+    issueUnreadable: "Nie można odczytać zapisu operacji.",
+    issueUnfinished: "Operacja zatrzymała się w połowie i nie została jeszcze cofnięta.",
+    issuesRetry: "Spróbuj ponownie",
+    issuesRetryDone: "Odzyskiwanie zakończone. Bazy można znowu edytować.",
+    issuesRetryStill: "Niektórych operacji nie udało się dokończyć. Ich dane są zachowane.",
+    issuesRetryFailed: "Nie udało się uruchomić odzyskiwania. Dane są zachowane.",
+    issuesLoadFailed: "Nie udało się sprawdzić niedokończonych operacji.",
+    issueShow: "Pokaż dane",
+    issueShowEntry: "Pokaż dane: {{name}}",
+    issueOperation: {
+      relationValue: "Zmiana powiązanych wierszy",
+      relationProperty: "Zmiana relacji między bazami",
+      values: "Zmiana wartości w bazie",
+      propertyEdit: "Edycja właściwości",
+      workshop: "Operacja warsztatu",
+      unknown: "Folder odzyskiwania",
+    },
   },
   databasePanel: {
     status: {
@@ -2385,7 +2407,8 @@ export const pl = {
       },
       recoveryBlockedDatabases: {
         title: "Niektóre bazy są tylko do odczytu",
-        line: "Poprzednia zmiana w nich nie została ukończona. Dane są zachowane, a Amby próbuje ponownie przy każdym otwarciu sejfu. Szczegóły są w logu debugowania.",
+        line: "Poprzednia zmiana w nich nie została ukończona. Dane są zachowane, a Amby próbuje ponownie przy każdym otwarciu sejfu. Archiwum pokazuje, które to bazy.",
+        openArchive: "Otwórz archiwum",
       },
       propertiesCheckFailed: {
         title: "Nie udało się sprawdzić formatu właściwości",

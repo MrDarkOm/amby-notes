@@ -1284,6 +1284,28 @@ export const tr = {
     stagingRestoreFailed: "Kopya kaydedilemedi. Kurtarılan dosya burada duruyor.",
     stagingDeleteFailed: "Kurtarılan dosya silinemedi.",
     stagingLoadFailed: "Kurtarılan dosyalar yüklenemedi.",
+    issuesSection: "Yarım kalan işlemler",
+    issuesHint: "Amby bu işlemlerin verilerini saklar ve hiçbir şeyi silmez.",
+    issueBlocked: "Salt okunur: {{names}}",
+    issueBlockedAll: "Tüm veritabanları salt okunur",
+    issueSetAside: "Kenara ayrıldı. Hiçbir şeyi engellemez.",
+    issueUnreadable: "İşlemin kaydı okunamıyor.",
+    issueUnfinished: "İşlem yarıda kaldı ve henüz geri alınmadı.",
+    issuesRetry: "Yeniden dene",
+    issuesRetryDone: "Kurtarma tamamlandı. Veritabanları yeniden düzenlenebilir.",
+    issuesRetryStill: "Bazı işlemler tamamlanamadı. Verileri saklanıyor.",
+    issuesRetryFailed: "Kurtarma başlatılamadı. Veriler saklanıyor.",
+    issuesLoadFailed: "Yarım kalan işlemler denetlenemedi.",
+    issueShow: "Verileri göster",
+    issueShowEntry: "Verileri göster: {{name}}",
+    issueOperation: {
+      relationValue: "Bağlı satırlarda değişiklik",
+      relationProperty: "Veritabanları arasındaki ilişkide değişiklik",
+      values: "Veritabanı değerlerinde değişiklik",
+      propertyEdit: "Özellik düzenlemesi",
+      workshop: "Atölye işlemi",
+      unknown: "Kurtarma klasörü",
+    },
   },
   databasePanel: {
     status: {
@@ -2342,7 +2364,8 @@ export const tr = {
       },
       recoveryBlockedDatabases: {
         title: "Bazı veritabanları salt okunur",
-        line: "Bunlardaki önceki bir değişiklik tamamlanamadı. Verileri saklanıyor ve Amby kasa her açıldığında yeniden deniyor. Ayrıntılar hata ayıklama günlüğünde.",
+        line: "Bunlardaki önceki bir değişiklik tamamlanamadı. Verileri saklanıyor ve Amby kasa her açıldığında yeniden deniyor. Hangileri olduğunu arşiv gösterir.",
+        openArchive: "Arşivi aç",
       },
       propertiesCheckFailed: {
         title: "Özelliklerin biçimi denetlenemedi",

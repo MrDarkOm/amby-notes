@@ -1290,6 +1290,28 @@ export const ja = {
     stagingRestoreFailed: "コピーを保存できませんでした。回復したファイルはここに残っています。",
     stagingDeleteFailed: "回復したファイルを削除できませんでした。",
     stagingLoadFailed: "回復したファイルを読み込めませんでした。",
+    issuesSection: "未完了の操作",
+    issuesHint: "Ambyはこれらの操作のデータを保持し、何も削除しません。",
+    issueBlocked: "読み取り専用：{{names}}",
+    issueBlockedAll: "すべてのデータベースが読み取り専用です",
+    issueSetAside: "別の場所に移しました。何も妨げません。",
+    issueUnreadable: "操作の記録を読み取れません。",
+    issueUnfinished: "操作が途中で止まり、まだ元に戻されていません。",
+    issuesRetry: "再試行",
+    issuesRetryDone: "回復が完了しました。データベースを再び編集できます。",
+    issuesRetryStill: "一部の操作を完了できませんでした。データは保持されています。",
+    issuesRetryFailed: "回復を開始できませんでした。データは保持されています。",
+    issuesLoadFailed: "未完了の操作を確認できませんでした。",
+    issueShow: "データを表示",
+    issueShowEntry: "データを表示：{{name}}",
+    issueOperation: {
+      relationValue: "リンクされた行の変更",
+      relationProperty: "データベース間のリレーションの変更",
+      values: "データベースの値の変更",
+      propertyEdit: "プロパティの編集",
+      workshop: "ワークショップの操作",
+      unknown: "回復フォルダー",
+    },
   },
   databasePanel: {
     status: {
@@ -2356,7 +2378,8 @@ export const ja = {
       },
       recoveryBlockedDatabases: {
         title: "一部のデータベースは読み取り専用です",
-        line: "以前の変更が完了していません。データは保持されており、保管庫を開くたびにAmbyが再試行します。詳細はデバッグログにあります。",
+        line: "以前の変更が完了していません。データは保持されており、保管庫を開くたびにAmbyが再試行します。対象はアーカイブで確認できます。",
+        openArchive: "アーカイブを開く",
       },
       propertiesCheckFailed: {
         title: "プロパティの形式を確認できませんでした",

@@ -407,6 +407,21 @@ pub(super) fn ensure_own_journal_settled(vault: &Path, operation_id: &str) -> Re
     }
 }
 
+/// What the journal file at `path` holds back; a link or a folder in its place is unreadable.
+pub(crate) fn journal_state(path: &Path) -> super::recovery_scope::JournalState {
+    use super::recovery_scope::JournalState;
+    if !fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file()) {
+        return JournalState::Unreadable;
+    }
+    match read_batch_journal(path) {
+        Ok(journal) if matches!(journal.status.as_str(), "planned" | "inProgress") => {
+            JournalState::Pending(std::collections::BTreeSet::from([journal.database_id]))
+        }
+        Ok(_) => JournalState::Finished,
+        Err(_) => JournalState::Unreadable,
+    }
+}
+
 /// The databases held read-only by value-batch journals that are unfinished (`planned` or
 /// `inProgress`) or cannot be read, and the paths those journals name.
 ///

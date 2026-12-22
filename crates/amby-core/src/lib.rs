@@ -27,6 +27,7 @@ pub mod property_groups;
 pub mod property_store;
 pub mod property_template;
 pub mod recovery;
+pub mod recovery_issues;
 mod recovery_quarantine;
 pub mod recycle_bin;
 pub mod self_write;
