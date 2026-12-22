@@ -24,6 +24,8 @@ const utilityCandidatePattern =
  * in comments/strings, or prose hyphenations). Never add real utility names here.
  */
 const NON_CLASS_CANDIDATE_ALLOWLIST = new Set([
+  // A CSS property in the pasted Word markup of tiptap/fixtures/word-structure.ts.
+  "font-weight",
   "fill-opacity", // SVG attribute name
   "font-family", // CSS property name in style/comment text
   "font-scale", // data-font-scale / preference string

@@ -17,7 +17,7 @@ function restoreHeading(paragraph: Element): void {
   }
   // Bold here is how Word draws the heading style, not something typed in it.
   for (const run of paragraph.querySelectorAll<HTMLElement>("[style]")) {
-    run.style.removeProperty("font-weight")
+    run.style.fontWeight = ""
   }
   heading.append(...paragraph.childNodes)
   paragraph.replaceWith(heading)
