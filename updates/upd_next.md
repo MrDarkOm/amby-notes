@@ -185,3 +185,5 @@
 - **Deleted files noticed on macOS** — a file that Amby had just created and another program then deleted left no file event on macOS, so the tree and the Workshop kept showing it. New files are now published by an exclusive rename there, which macOS reports correctly; an existing file is still never replaced.
 - **Folder names** — a new folder no longer keeps spaces at the edges of its name, and it is not created inside a folder that is already gone.
 - **Browser development build** — it now refuses what the desktop refuses: moving a folder into itself (the folder used to disappear), items in a missing folder, and metadata files Rust does not know. Both adapters run the same four new contract scenarios.
+- **Bulk edits from the terminal and AI clients** — a note that cannot be read (locked or damaged) is now listed as failed instead of being skipped in silence, and a filter that finds more than 200 notes says so instead of "unavailable".
+- **Test tooling** — the bundled CLI check knows the current help header, and the large-vault test closes the vault before it opens it again.

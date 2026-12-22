@@ -398,6 +398,49 @@ fn b2_partial_failure_is_reported() {
     assert!(vault.read("Projects/Meeting.md").contains("status: x"));
 }
 
+/// A filter that finds too much says so instead of "unavailable".
+#[test]
+fn b1_a_bulk_edit_over_the_limit_names_the_reason() {
+    let vault = vault(true);
+    for number in 0..201 {
+        fs::write(
+            vault.root.join(format!("Projects/Many-{number:03}.md")),
+            "#crowd\n",
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        vault
+            .error(&["bulk", "set", "status", "x", "--tag", "crowd", "--dry-run"])
+            .1,
+        "tooManyNotes"
+    );
+}
+
+/// A note that cannot be read may match the filter: it is reported, never skipped in silence.
+#[test]
+fn b1_an_unreadable_note_is_reported() {
+    let vault = vault(true);
+    fs::write(vault.root.join("Projects/Broken.md"), b"#work \xff\xfe\n").unwrap();
+    fs::write(vault.root.join("Elsewhere.md"), b"#work \xff\xfe\n").unwrap();
+    for mode in ["--dry-run", "--yes"] {
+        let (code, value) = vault.json(&[
+            "bulk", "set", "status", "x", "--tag", "work", "--folder", "Projects", mode,
+        ]);
+        assert_eq!(code, Some(8), "{value}");
+        assert_eq!(value["data"]["failed"], 1, "{value}");
+        let failed: Vec<_> = value["data"]["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|note| note["ok"] == false)
+            .collect();
+        assert_eq!(failed.len(), 1, "{value}");
+        assert_eq!(failed[0]["path"], "Projects/Broken.md");
+        assert_eq!(failed[0]["error"], "unreadableNote");
+    }
+}
+
 /// B3: MCP bulk tools check every note against the grant and support a preview.
 #[test]
 fn b3_mcp_bulk() {

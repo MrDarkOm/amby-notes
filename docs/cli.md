@@ -704,8 +704,9 @@ link updates, for every note the filters find. The filters are those of `search`
 (`--tag`, `--property`, `--folder`) plus `--query TEXT`; at least one is required. A
 bulk edit needs `--dry-run` to list the notes or `--yes` to run, and touches at most
 200 notes (`tooManyNotes` otherwise). Each note is changed on its own: a failed note
-does not stop the others, and the result lists every note with its error. The command
-then exits with code 8.
+does not stop the others, and the result lists every note with its error. A note in the
+folder that cannot be read (locked or damaged) may match the filter, so it is listed with
+`unreadableNote`. The command then exits with code 8.
 
 ## Structural operations
 

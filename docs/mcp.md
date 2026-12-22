@@ -117,7 +117,8 @@ attachments, which may be the vault's `assets/`, and never replaces a file.
 `bulk_set_property` and `bulk_move` take a `filter` with the arguments of
 `search_notes` (without `limit`) and touch at most 200 notes. Each note is checked
 against the grant and changed on its own. The result lists every note with `ok` or an
-`error`, plus `total` and `failed`; `dryRun` lists the notes and those the grant
+`error`, plus `total` and `failed`; a note in the folder that cannot be read is listed with
+`unreadableNote`; `dryRun` lists the notes and those the grant
 excludes without changing anything.
 
 ## Templates and daily notes

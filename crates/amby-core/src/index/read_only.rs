@@ -24,6 +24,7 @@ enum Catalog {
 pub struct ReadVault {
     root: PathBuf,
     catalog: Catalog,
+    unreadable: Vec<String>,
 }
 
 pub struct ReadLink {
@@ -38,11 +39,25 @@ impl ReadVault {
         if !root.is_dir() {
             return Err("vaultNotFound");
         }
-        let catalog = match fresh_snapshot(&root) {
-            Some(index) => Catalog::Snapshot(index),
-            None => Catalog::Memory(disk_catalog(&root).map_err(|_| UNAVAILABLE)?),
+        let (catalog, unreadable) = match fresh_snapshot(&root) {
+            Some(index) => (Catalog::Snapshot(index), Vec::new()),
+            None => {
+                let (conn, unreadable) =
+                    disk_catalog_with_unreadable(&root).map_err(|_| UNAVAILABLE)?;
+                (Catalog::Memory(conn), unreadable)
+            }
         };
-        Ok(Self { root, catalog })
+        Ok(Self {
+            root,
+            catalog,
+            unreadable,
+        })
+    }
+
+    /// Vault-relative paths of the notes left out because they could not be read (locked, no
+    /// access, not UTF-8). A fresh index holds every note, so it has none.
+    pub fn unreadable(&self) -> &[String] {
+        &self.unreadable
     }
 
     pub fn root(&self) -> &Path {
@@ -238,6 +253,10 @@ fn fresh(root: &Path, index: &Connection) -> Result<bool, String> {
 }
 
 pub(crate) fn disk_catalog(root: &Path) -> Result<Connection, String> {
+    disk_catalog_with_unreadable(root).map(|(conn, _)| conn)
+}
+
+fn disk_catalog_with_unreadable(root: &Path) -> Result<(Connection, Vec<String>), String> {
     // Use the same search/tag/link semantics as the app. This private SQLite
     // connection has no path, and the indexer's identity writer is never called.
     let mut conn = Connection::open_in_memory().map_err(|error| error.to_string())?;
@@ -246,10 +265,11 @@ pub(crate) fn disk_catalog(root: &Path) -> Result<Connection, String> {
     super::init_schema(&conn)?;
     let entries = WalkDir::new(root).into_iter().filter_entry(visible);
     let mut warnings = Vec::new();
+    let mut unreadable = Vec::new();
     let mut notes = super::sync::scan_disk_entries(
         root,
         &HashMap::new(),
-        &mut Vec::new(),
+        &mut unreadable,
         &mut warnings,
         entries,
     )?;
@@ -270,7 +290,7 @@ pub(crate) fn disk_catalog(root: &Path) -> Result<Connection, String> {
     }
     super::resolve_links(&tx)?;
     tx.commit().map_err(|error| error.to_string())?;
-    Ok(conn)
+    Ok((conn, unreadable))
 }
 
 /// List one directory without following aliases or exposing service paths.

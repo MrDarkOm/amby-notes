@@ -1015,7 +1015,8 @@ amby bulk move Archive --folder Inbox --property status=done --yes
 ```
 
 Each note is handled separately. If some fail, the rest still change, the output lists each failure,
-and the exit code is 8. `bulk move` updates links, and its target folder must exist. Without `--yes`
+and the exit code is 8. A note in the folder that cannot be read (locked or damaged) is listed as
+`unreadableNote`, because it may match the filter. `bulk move` updates links, and its target folder must exist. Without `--yes`
 or `--dry-run`:
 
 ```text

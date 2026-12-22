@@ -317,7 +317,8 @@ pub fn bulk(
         }
     }
     filter.limit = BULK_LIMIT + 1;
-    let found = crate::index::read_only::ReadVault::open(root)?.find(&filter)?;
+    let vault = crate::index::read_only::ReadVault::open(root)?;
+    let found = vault.find(&filter)?;
     if found.len() > BULK_LIMIT {
         return Err("tooManyNotes".into());
     }
@@ -364,6 +365,18 @@ pub fn bulk(
                     json!({"path": path, "title": hit.note.title, "ok": false, "error": error}),
                 );
             }
+        }
+    }
+    // Nobody can tell whether these match the filter, so they are never skipped in silence.
+    let folder = Path::new(&filter.folder);
+    for path in vault.unreadable() {
+        let file = root.join(path);
+        if Path::new(path).starts_with(folder) && file.starts_with(&scope) {
+            failed += 1;
+            let title = file.file_stem().unwrap_or_default().to_string_lossy();
+            notes.push(
+                json!({"path": path, "title": title, "ok": false, "error": "unreadableNote"}),
+            );
         }
     }
     Ok(json!({"notes": notes, "total": notes.len(), "failed": failed, "dryRun": dry_run}))

@@ -414,6 +414,8 @@ fn desktop_e2e_large_vault_smoke_reports_scan_reopen_update_and_search() {
     let scan_started = Instant::now();
     activate(&context, &vault.0);
     let initial_scan = scan_started.elapsed();
+    // One process holds a vault at a time.
+    drop(context);
     let reopen_started = Instant::now();
     let reopened = VaultContext::new();
     activate(&reopened, &vault.0);

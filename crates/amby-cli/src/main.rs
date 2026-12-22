@@ -1296,6 +1296,7 @@ fn known_code(code: &str) -> &'static str {
         "optionNameInUse",
         "invalidTitle",
         "itemNotFound",
+        "tooManyNotes",
     ];
     CODES
         .iter()

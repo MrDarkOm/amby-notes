@@ -61,7 +61,7 @@ try {
   await mkdir(projects, { recursive: true })
   await writeFile(inside, insideSource)
   await writeFile(outside, outsideSource)
-  assert.match(run(["--help"]), /^Usage: amby\b/)
+  assert.match(run(["--help"]), /^amby \d/)
 
   const [readOnlyTools] = session([], [rpc(2, "tools/list")])
   assert(readOnlyTools.tools.some(({ name }) => name === "read_note"))
