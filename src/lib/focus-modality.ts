@@ -1,3 +1,5 @@
+import { isMacHost } from "./platform"
+
 /**
  * Tracks whether the user is actively navigating focus with Tab so colored focus
  * rings appear only during keyboard focus traversal, never after mouse clicks,
@@ -11,7 +13,8 @@ export function initFocusModality(): () => void {
   const root = document.documentElement
 
   const enableKeyboardNav = (event: KeyboardEvent) => {
-    if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) {
+    // WebKit on a Mac reaches many buttons only with Option+Tab; elsewhere Alt+Tab changes windows.
+    if (event.key === "Tab" && !event.ctrlKey && !event.metaKey && (!event.altKey || isMacHost())) {
       root.dataset.keyboardNav = "true"
     }
   }

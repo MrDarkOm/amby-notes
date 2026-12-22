@@ -224,3 +224,4 @@
 - **Database charts** — the bar for rows without a value is now labelled. A chart shows up to 256 groups instead of 12, and says how many rows are in groups that do not fit.
 - **Database tables** — the title column is now as wide as the longest title (up to its limit), so short titles are no longer cut off. A width you set yourself stays.
 - **Deleting in a network folder** — when the system trash does not accept a file, the message under the tree says why and offers the archive. Nothing is deleted.
+- **Focus ring on a Mac** — moving through the buttons with Option+Tab shows the focus ring, as Tab does.

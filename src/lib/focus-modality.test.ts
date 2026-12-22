@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { initFocusModality } from "./focus-modality"
 
 let dispose: (() => void) | null = null
@@ -8,6 +8,7 @@ let dispose: (() => void) | null = null
 afterEach(() => {
   dispose?.()
   dispose = null
+  vi.restoreAllMocks()
   delete document.documentElement.dataset.keyboardNav
 })
 
@@ -26,5 +27,19 @@ describe("initFocusModality", () => {
 
     window.dispatchEvent(new Event("pointerdown"))
     expect(document.documentElement.dataset.keyboardNav).toBeUndefined()
+  })
+
+  it.each([
+    ["MacIntel", { altKey: true }, "true"],
+    ["MacIntel", { altKey: true, shiftKey: true }, "true"],
+    ["MacIntel", { metaKey: true }, undefined],
+    ["MacIntel", { ctrlKey: true }, undefined],
+    ["Win32", { altKey: true }, undefined],
+    ["Linux x86_64", { altKey: true }, undefined],
+  ])("on %s, Tab with %o gives %s", (platform, modifiers, expected) => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue(platform)
+    dispose = initFocusModality()
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ...modifiers }))
+    expect(document.documentElement.dataset.keyboardNav).toBe(expected)
   })
 })
