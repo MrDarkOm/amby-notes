@@ -169,6 +169,9 @@ struct Planned {
     /// The place of the payload in the archive (`.amby/archive/<dest>`): the original path, or a
     /// free name next to it (К7).
     dest: String,
+    /// The path the entry had in the vault. Absent in a journal written before it was kept.
+    #[serde(default)]
+    original: Option<String>,
     directory: bool,
     files: Vec<FileFact>,
 }
@@ -414,6 +417,7 @@ fn scan(vault: &Path) -> Scan {
             name: entry.name,
             deleted_at_ms: entry.deleted_at_ms,
             dest,
+            original: Some(entry.original_path),
             directory,
             files,
         });
@@ -484,6 +488,15 @@ fn archive_path_of(entry: &Planned, file: &FileFact) -> String {
         entry.dest.clone()
     } else {
         format!("{}/{}", entry.dest, file.rel)
+    }
+}
+
+/// The path in the vault of a file of `entry`, for its record.
+fn vault_path_of(entry: &Planned, file: &FileFact) -> String {
+    match &entry.original {
+        Some(original) if file.rel.is_empty() => original.clone(),
+        Some(original) => format!("{original}/{}", file.rel),
+        None => archive_path_of(entry, file),
     }
 }
 
@@ -604,6 +617,7 @@ fn move_entry(
             vault,
             &record_id(&entry.id, index),
             &archive_path_of(entry, file),
+            &vault_path_of(entry, file),
             entry.deleted_at_ms,
         )?;
     }

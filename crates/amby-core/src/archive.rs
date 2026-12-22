@@ -2,7 +2,8 @@
 //!
 //! The archive is the hidden synchronised folder `.amby/archive/` that repeats the paths of the
 //! vault (К1); each file has a record `.amby/archive/.meta/<id>.json` `{path, archivedAtMs}` (К8).
-//! An entry of the list is identified by its path inside the archive (К6).
+//! An entry of the list is identified by its path inside the archive (К6). When that path got a free
+//! name (`Work 2`), the record also keeps `originalPath`, the path the item had in the vault.
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -30,7 +31,8 @@ pub fn meta_root(vault: &Path) -> PathBuf {
 pub struct ArchiveEntry {
     /// An identifier for `restore` / `purge` / `read_preview`; its form is not part of the contract.
     pub id: String,
-    /// The path in the vault the file is restored to: the path inside `.amby/archive/` (К1).
+    /// The path in the vault the file had and is restored to; not always its path inside
+    /// `.amby/archive/`, which gets a free name when taken.
     pub original_path: String,
     /// The time of the move to the archive: `archivedAtMs` of the record, and the time of the file
     /// itself when there is no record (К8).
@@ -70,6 +72,35 @@ impl ArchiveMeta {
         })
     }
 
+    /// The path the file had in the vault: `originalPath` when the record has a usable one, and
+    /// `path` otherwise (older records). The record is synced, so the value is not trusted: it
+    /// must stay in the vault, outside service folders, at the same depth as `path` (a free name
+    /// only ever changes a name).
+    fn original(&self) -> &str {
+        self.extra
+            .get(ORIGINAL_PATH)
+            .and_then(serde_json::Value::as_str)
+            .filter(|original| {
+                is_plain_relative(original)
+                    && !amby_sync_core::engine::history::is_service_path(original)
+                    && original.split('/').count() == self.path.split('/').count()
+            })
+            .unwrap_or(&self.path)
+    }
+
+    /// The record of the file at `path` in the archive that had `original` in the vault.
+    pub(crate) fn new(path: &str, original: &str, archived_at_ms: u64) -> Self {
+        let mut extra = serde_json::Map::new();
+        if original != path {
+            extra.insert(ORIGINAL_PATH.to_string(), original.into());
+        }
+        Self {
+            path: path.to_string(),
+            archived_at_ms,
+            extra,
+        }
+    }
+
     /// The bytes of the record: `path`, `archivedAtMs` and every unknown field as it was (К8).
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut map = self.extra.clone();
@@ -85,6 +116,7 @@ impl ArchiveMeta {
     }
 }
 
+const ORIGINAL_PATH: &str = "originalPath";
 const MAX_LISTED_FILES: usize = 20_000;
 const MAX_RECORDS: usize = 100_000;
 const RECORD_MAX_BYTES: u64 = 64 * 1024;
@@ -148,13 +180,10 @@ pub(crate) fn write_meta(
     vault: &Path,
     id: &str,
     archive_path: &str,
+    original_path: &str,
     archived_at_ms: u64,
 ) -> Result<(), String> {
-    let meta = ArchiveMeta {
-        path: archive_path.to_string(),
-        archived_at_ms,
-        extra: serde_json::Map::new(),
-    };
+    let meta = ArchiveMeta::new(archive_path, original_path, archived_at_ms);
     crate::frontmatter::atomic_write_bytes(
         &meta_root(vault).join(format!("{id}.json")),
         &meta.to_bytes(),
@@ -249,9 +278,16 @@ pub fn move_to_archive_scoped(
     } else if let Ok(rel) = target.strip_prefix(archive_root(&vault_path)) {
         files.push(rel.to_string_lossy().replace('\\', "/"));
     }
+    let archive_id = target
+        .strip_prefix(archive_root(&vault_path))
+        .map_err(|_| "Archive target left the archive".to_string())?
+        .to_string_lossy()
+        .replace('\\', "/");
     for file in files {
         let id = ulid::Ulid::generate().to_string();
-        if let Err(error) = write_meta(&vault_path, &id, &file, archived_at) {
+        // `file` is `archive_id` or lies below it.
+        let original = format!("{relative}{}", &file[archive_id.len()..]);
+        if let Err(error) = write_meta(&vault_path, &id, &file, &original, archived_at) {
             // The file is safely in the archive; without a record the list shows its own time.
             tracing::warn!(event = "archive_record_failed", path = %file, error = %error);
         }
@@ -275,6 +311,45 @@ fn is_listed(path: &str) -> bool {
         && !amby_sync_core::engine::rules::is_excluded_path(&format!(".amby/archive/{path}"))
 }
 
+/// The newest record of every archived file that has one, by its path in the archive.
+fn newest_records(vault: &Path) -> std::collections::HashMap<String, ArchiveMeta> {
+    let mut records = std::collections::HashMap::<String, ArchiveMeta>::new();
+    for meta in meta_files(vault).iter().filter_map(|path| read_meta(path)) {
+        match records.get(&meta.path) {
+            Some(known) if known.archived_at_ms >= meta.archived_at_ms => {}
+            _ => {
+                records.insert(meta.path.clone(), meta);
+            }
+        }
+    }
+    records
+}
+
+/// The path in the vault of the archived file or folder `id`. A folder has no record of its own:
+/// the records of the files in it must all name the same folder, or it keeps its archive path.
+pub(crate) fn original_path(vault: &Path, id: &str) -> String {
+    let root = archive_root(vault);
+    let depth = id.split('/').count();
+    let below = format!("{id}/");
+    let mut found = None;
+    for (path, meta) in newest_records(vault) {
+        if path != id && !(path.starts_with(&below) && root.join(&path).is_file()) {
+            continue;
+        }
+        let original = meta
+            .original()
+            .split('/')
+            .take(depth)
+            .collect::<Vec<_>>()
+            .join("/");
+        if found.as_ref().is_some_and(|known| *known != original) {
+            return id.to_string();
+        }
+        found = Some(original);
+    }
+    found.unwrap_or_else(|| id.to_string())
+}
+
 /// The files of the archive (К6): everything under `.amby/archive/` except `.meta/`, newest first.
 pub fn list(vault: &Path) -> Vec<ArchiveEntry> {
     let root = archive_root(vault);
@@ -282,17 +357,13 @@ pub fn list(vault: &Path) -> Vec<ArchiveEntry> {
     files_below(&root, &root, &mut paths);
     paths.retain(|path| is_listed(path));
     paths.truncate(MAX_LISTED_FILES);
-    let mut times = std::collections::HashMap::<String, u64>::new();
-    for record in meta_files(vault) {
-        if let Some(meta) = read_meta(&record) {
-            let slot = times.entry(meta.path).or_default();
-            *slot = (*slot).max(meta.archived_at_ms);
-        }
-    }
+    let records = newest_records(vault);
     let mut entries: Vec<ArchiveEntry> = paths
         .into_iter()
         .map(|path| {
-            let archived_at_ms = times.get(&path).copied().unwrap_or_else(|| {
+            let record = records.get(&path);
+            let original_path = record.map_or(path.as_str(), ArchiveMeta::original);
+            let archived_at_ms = record.map(|meta| meta.archived_at_ms).unwrap_or_else(|| {
                 fs::metadata(root.join(&path))
                     .and_then(|meta| meta.modified())
                     .ok()
@@ -301,9 +372,13 @@ pub fn list(vault: &Path) -> Vec<ArchiveEntry> {
                     .unwrap_or_default()
             });
             ArchiveEntry {
-                name: path.rsplit('/').next().unwrap_or(&path).to_string(),
-                id: path.clone(),
-                original_path: path,
+                name: original_path
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(original_path)
+                    .to_string(),
+                original_path: original_path.to_string(),
+                id: path,
                 archived_at_ms,
             }
         })
@@ -318,10 +393,16 @@ pub fn list(vault: &Path) -> Vec<ArchiveEntry> {
 
 /// Cleans up after the file or folder `id` left the archive: the folders above it that hold no
 /// listed file any more are removed. The list shows only files, so empty folders of an archived
-/// folder would otherwise stay there unseen. With `restore` they first get their place in the vault
-/// back; the made folders are returned. A folder that holds anything (a file the list does not
-/// show, a link) stays, and so does one whose place in the vault is taken by a file.
-pub(crate) fn release_empty_dirs(vault: &Path, id: &str, restore: bool) -> Vec<PathBuf> {
+/// folder would otherwise stay there unseen. After a restore, `restored_to` is the vault-relative
+/// place `id` went to, and the folders first get their own place in the vault back (next to it,
+/// not under their archive names); the made folders are returned. A folder that holds anything (a
+/// file the list does not show, a link) stays, and so does one whose place in the vault is taken
+/// by a file.
+pub(crate) fn release_empty_dirs(
+    vault: &Path,
+    id: &str,
+    restored_to: Option<&str>,
+) -> Vec<PathBuf> {
     let root = archive_root(vault);
     let gone = root.join(id);
     // The highest folder above the item without a listed file.
@@ -337,12 +418,36 @@ pub(crate) fn release_empty_dirs(vault: &Path, id: &str, restore: bool) -> Vec<P
         .last();
     let mut made = Vec::new();
     if let Some(top) = top {
-        release_dir(vault, &root, top, restore, &mut made);
+        // A destination at another depth says nothing about the folders: keep their names.
+        let restored_to = restored_to.map(|to| {
+            let same_depth = to.split('/').count() == id.split('/').count();
+            if same_depth {
+                to
+            } else {
+                id
+            }
+        });
+        let place = restored_to.and_then(|restored_to| {
+            let relative = top.strip_prefix(&root).ok()?;
+            let depth = relative.components().count();
+            Some(restored_to.split('/').take(depth).collect::<PathBuf>())
+        });
+        let chain = place.zip(restored_to.map(Path::new));
+        release_dir(vault, top, chain.as_ref(), &gone, &root, &mut made);
     }
     made
 }
 
-fn release_dir(vault: &Path, root: &Path, dir: &Path, restore: bool, made: &mut Vec<PathBuf>) {
+/// `place` is the vault-relative folder `dir` returns to and the place the restored item went to;
+/// `None` releases without restoring.
+fn release_dir(
+    vault: &Path,
+    dir: &Path,
+    place: Option<&(PathBuf, &Path)>,
+    gone: &Path,
+    root: &Path,
+    made: &mut Vec<PathBuf>,
+) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -350,14 +455,26 @@ fn release_dir(vault: &Path, root: &Path, dir: &Path, restore: bool, made: &mut 
     for entry in entries.flatten() {
         empty = false;
         if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-            release_dir(vault, root, &entry.path(), restore, made);
+            let child = entry.path();
+            let child_place = place.map(|(place, restored_to)| {
+                // On the way down to the restored item, take the names it went back to.
+                let own = gone
+                    .starts_with(&child)
+                    .then(|| child.strip_prefix(root).ok())
+                    .flatten()
+                    .and_then(|relative| {
+                        restored_to
+                            .components()
+                            .nth(relative.components().count() - 1)
+                    });
+                let name = own.map_or_else(|| entry.file_name(), |part| part.as_os_str().into());
+                (place.join(name), *restored_to)
+            });
+            release_dir(vault, &child, child_place.as_ref(), gone, root, made);
         }
     }
-    if empty && restore {
-        let Ok(relative) = dir.strip_prefix(root) else {
-            return;
-        };
-        let relative = relative.to_string_lossy().replace('\\', "/");
+    if let Some((place, _)) = place.filter(|_| empty) {
+        let relative = place.to_string_lossy().replace('\\', "/");
         let Ok(place) = crate::paths::confine_rel_no_symlinks(vault, &relative) else {
             return;
         };
@@ -415,14 +532,20 @@ pub fn restore_exact(vault: &Path, id: &str, destination: &Path) -> Result<(), S
     fs::create_dir_all(destination.parent().ok_or("Restore target has no parent")?)
         .map_err(|error| error.to_string())?;
     crate::atomic_fs::rename_no_replace(&source, destination).map_err(|error| error.to_string())?;
+    let restored_to = vault_relative(&vault_path, destination).unwrap_or_else(|| id.to_string());
     let below = format!("{id}/");
     for record in meta_files(&vault_path) {
         if read_meta(&record).is_some_and(|meta| meta.path == id || meta.path.starts_with(&below)) {
             let _ = fs::remove_file(record);
         }
     }
-    release_empty_dirs(&vault_path, id, true);
+    release_empty_dirs(&vault_path, id, Some(&restored_to));
     Ok(())
+}
+
+fn vault_relative(vault: &Path, path: &Path) -> Option<String> {
+    let relative = path.strip_prefix(vault).ok()?;
+    Some(relative.to_string_lossy().replace('\\', "/"))
 }
 
 /// The archived file or folder of `id`, if it is there (for an undo's checks).
@@ -439,7 +562,8 @@ pub fn entry_path(vault: &Path, id: &str) -> Option<PathBuf> {
 pub fn restore_places(vault: &Path, id: &str) -> Result<(PathBuf, PathBuf), String> {
     let source = archive_file_path(vault, id)?;
     let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
-    let wanted = crate::paths::confine_rel_no_symlinks(&vault_path, id)?;
+    let original = original_path(&vault_path, id);
+    let wanted = crate::paths::confine_rel_no_symlinks(&vault_path, &original)?;
     let parent = wanted.parent().ok_or("Restore target has no parent")?;
     let name = wanted
         .file_name()
@@ -460,7 +584,8 @@ pub fn restore(vault: &Path, id: &str) -> Result<FsMutationResult, String> {
         .map_err(|error| error.to_string())?;
     crate::atomic_fs::rename_no_replace(&source, &target).map_err(|error| error.to_string())?;
     remove_metas_for(&vault_path, id);
-    let also_touched = release_empty_dirs(&vault_path, id, true);
+    let restored_to = vault_relative(&vault_path, &target).unwrap_or_else(|| id.to_string());
+    let also_touched = release_empty_dirs(&vault_path, id, Some(&restored_to));
     let path_changes = crate::recycle_bin::markdown_like(&target)
         .then(|| crate::model::PathChange {
             old_path: String::new(),
@@ -497,7 +622,7 @@ pub fn purge(
     }
     let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
     remove_metas_for(&vault_path, id);
-    release_empty_dirs(&vault_path, id, false);
+    release_empty_dirs(&vault_path, id, None);
     Ok(())
 }
 

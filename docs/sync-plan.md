@@ -1994,7 +1994,7 @@ review → red tests → commit of the tests with the owner's approval → code 
 - Resolved by the owner on November 10: a hidden folder `.amby/archive/` (rather than a visible "Archive"); another device's deletion — to the
   system trash; the former trash is moved to the archive; three deletion options.
 - **К11. Clarifications after the red tests (November 10, 2026, by delegation).** (a) The `path` of the К8 record is the path
-  of the file itself in the archive (with «Имя 2.md» ("Name 2.md") if the place was taken). (b) Another device's deletion of a **service** path
+  of the file itself in the archive (with «Имя 2.md» ("Name 2.md") if the place was taken; the record then also keeps the vault path as `originalPath`, and «Вернуть» and the list use it, card 0txrqc). (b) Another device's deletion of a **service** path
   (`.amby/…`) goes to `.amby/trash/`, not to the person's system trash (К3 applies only to the person's files). (c) If the
   system trash refuses on «Удалить из архива», the file stays in the archive, with a «Не удалось удалить» (Could not delete) button below it.
   (d) After «Вернуть» and «Удалить из архива», the file's `.meta` record is removed. (e) The former trash descriptions

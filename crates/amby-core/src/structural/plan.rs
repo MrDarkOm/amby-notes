@@ -320,11 +320,9 @@ fn archive_item(root: &Path, path: &str) -> Result<(Outcome, Vec<Step>), &'stati
         } else {
             format!("{archive_id}/{payload}")
         };
-        let record = archive::ArchiveMeta {
-            path,
-            archived_at_ms: timestamp,
-            extra: Default::default(),
-        };
+        // `path` is `archive_id` or lies below it.
+        let original = format!("{source_relative}{}", &path[archive_id.len()..]);
+        let record = archive::ArchiveMeta::new(&path, &original, timestamp);
         let after = String::from_utf8(record.to_bytes()).map_err(|_| "unavailable")?;
         steps.push(Step::ArchiveRecord {
             path: format!(".amby/archive/.meta/{}.json", ulid::Ulid::generate()),
@@ -361,7 +359,9 @@ fn restore(root: &Path, path: &str) -> Result<(Outcome, Vec<Step>), &'static str
             .map_err(|_| "mutationConflict")?
             .1
     } else {
-        let wanted = durable::guarded_path(root, &id, "restore").map_err(|_| "accessDenied")?;
+        let original = archive::original_path(root, &id);
+        let wanted =
+            durable::guarded_path(root, &original, "restore").map_err(|_| "accessDenied")?;
         free_at(&wanted)?
     };
     let mut steps =

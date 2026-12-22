@@ -554,3 +554,116 @@ fn a_restore_stopped_before_its_record_is_removed_does_not_disturb_the_next_arch
     assert_eq!(vault.read("Notes/a.md").as_deref(), Some(&b"first"[..]));
     assert!(vault.metas().is_empty());
 }
+
+// ----- card 0txrqc: the archive's free name is not the item's path in the vault -----
+
+/// Archives `Work` twice: the second one lies in the archive as `Work 2`.
+fn work_archived_twice() -> Vault {
+    let vault = Vault::new();
+    vault.put("Work/old.md", b"old");
+    move_to_archive(&vault.root, &vault.path("Work")).unwrap();
+    vault.put("Work/ideas.md", b"ideas");
+    vault.put("Work/sub/deep.md", b"deep");
+    fs::create_dir_all(vault.path("Work/empty")).unwrap();
+    move_to_archive(&vault.root, &vault.path("Work")).unwrap();
+    vault
+}
+
+fn restore_by_id(vault: &Vault, id: &str) {
+    restore(&vault.root, id).unwrap();
+}
+
+#[test]
+fn an_archived_folder_name_keeps_its_vault_path_in_the_list_and_on_restore() {
+    let vault = work_archived_twice();
+    assert_eq!(
+        originals(&vault),
+        ["Work/ideas.md", "Work/old.md", "Work/sub/deep.md"]
+    );
+    restore_by_id(&vault, "Work/old.md");
+    restore_by_id(&vault, "Work 2/ideas.md");
+    restore_by_id(&vault, "Work 2/sub/deep.md");
+    assert_eq!(vault.read("Work/old.md").as_deref(), Some(&b"old"[..]));
+    assert_eq!(vault.read("Work/ideas.md").as_deref(), Some(&b"ideas"[..]));
+    assert_eq!(
+        vault.read("Work/sub/deep.md").as_deref(),
+        Some(&b"deep"[..])
+    );
+    assert!(vault.path("Work/empty").is_dir(), "empty folders come back");
+    assert!(!vault.exists("Work 2"), "no numbered folder is made");
+    assert!(vault.metas().is_empty());
+}
+
+#[test]
+fn an_archived_file_name_keeps_its_vault_path_and_never_replaces() {
+    let vault = Vault::new();
+    let first = vault.put("Notes/a.md", b"first");
+    move_to_archive(&vault.root, &first).unwrap();
+    let second = vault.put("Notes/a.md", b"second");
+    move_to_archive(&vault.root, &second).unwrap();
+    assert_eq!(originals(&vault), ["Notes/a.md", "Notes/a.md"]);
+    assert!(list(&vault.root).iter().all(|entry| entry.name == "a.md"));
+    restore_by_id(&vault, "Notes/a 2.md");
+    assert_eq!(vault.read("Notes/a.md").as_deref(), Some(&b"second"[..]));
+    restore_by_id(&vault, "Notes/a.md");
+    assert_eq!(vault.read("Notes/a.md").as_deref(), Some(&b"second"[..]));
+    assert_eq!(vault.read("Notes/a 2.md").as_deref(), Some(&b"first"[..]));
+}
+
+#[test]
+fn a_partly_restored_folder_archived_again_returns_under_its_own_name() {
+    let vault = Vault::new();
+    vault.put("Work/a.md", b"a");
+    vault.put("Work/b.md", b"b");
+    move_to_archive(&vault.root, &vault.path("Work")).unwrap();
+    restore_by_id(&vault, "Work/a.md");
+    move_to_archive(&vault.root, &vault.path("Work")).unwrap();
+    restore_by_id(&vault, "Work 2/a.md");
+    restore_by_id(&vault, "Work/b.md");
+    assert_eq!(vault.read("Work/a.md").as_deref(), Some(&b"a"[..]));
+    assert_eq!(vault.read("Work/b.md").as_deref(), Some(&b"b"[..]));
+    assert!(!vault.exists("Work 2"));
+}
+
+#[test]
+fn a_new_folder_of_the_same_name_keeps_its_content() {
+    let vault = work_archived_twice();
+    vault.put("Work/ideas.md", b"the person's own");
+    vault.put("Work/.hidden", b"hidden");
+    restore_by_id(&vault, "Work 2/ideas.md");
+    assert_eq!(
+        vault.read("Work/ideas.md").as_deref(),
+        Some(&b"the person's own"[..])
+    );
+    assert_eq!(
+        vault.read("Work/ideas 2.md").as_deref(),
+        Some(&b"ideas"[..])
+    );
+    assert_eq!(vault.read("Work/.hidden").as_deref(), Some(&b"hidden"[..]));
+}
+
+#[test]
+fn an_old_record_without_the_vault_path_restores_by_its_archive_path() {
+    let vault = Vault::new();
+    vault.put(".amby/archive/Work 2/a.md", b"a");
+    vault.put(
+        ".amby/archive/.meta/old.json",
+        br#"{"path":"Work 2/a.md","archivedAtMs":5}"#,
+    );
+    assert_eq!(originals(&vault), ["Work 2/a.md"]);
+    restore_by_id(&vault, "Work 2/a.md");
+    assert_eq!(vault.read("Work 2/a.md").as_deref(), Some(&b"a"[..]));
+}
+
+#[test]
+fn an_unusable_vault_path_in_a_record_is_ignored() {
+    for bad in ["../out.md", "/etc/out.md", ".amby/out.md", "a/b/c.md", ""] {
+        let vault = Vault::new();
+        vault.put(".amby/archive/Work/a.md", b"a");
+        let record = serde_json::json!({"path":"Work/a.md","archivedAtMs":5,"originalPath":bad});
+        vault.put(".amby/archive/.meta/x.json", record.to_string().as_bytes());
+        assert_eq!(originals(&vault), ["Work/a.md"], "{bad}");
+        restore_by_id(&vault, "Work/a.md");
+        assert_eq!(vault.read("Work/a.md").as_deref(), Some(&b"a"[..]), "{bad}");
+    }
+}

@@ -630,11 +630,17 @@ is always confirmed in the UI. A failed system or archive move is reported rathe
 than falling back to permanent deletion.
 
 Archive (sync plan, appendix К) moves items to `.amby/archive/<path in the vault>` by renaming:
-the path inside repeats the path of the vault, so "Restore" puts the file back, to a free name
-(`Name 2.md`) when its place is taken. Restore requires the workspace shown when the archive
+the path inside repeats the path of the vault, or gets a free name (`Name 2`) when that place in
+the archive is taken. "Restore" puts the item back at its path in the vault, to a free name
+(`Name 2.md`) when that place is taken. Restore requires the workspace shown when the archive
 entry was selected to still be active. The archive is synchronised like ordinary files. Each file
 has a record `.amby/archive/.meta/<id>.json` `{path, archivedAtMs}` (unknown fields are kept; no
-record means the time of the file). The list shows files only: restoring the last listed file of
+record means the time of the file). `path` is the path inside the archive. When it differs from the
+path the item had in the vault, the record also has `originalPath`; without it (including older
+records) the vault path is `path`. An `originalPath` that is not a plain relative path outside
+service folders, of the same depth as `path`, is ignored. A whole archived folder returns to its
+original name only if the records of its files agree on one. Older versions keep the field and
+ignore it. The list shows files only: restoring the last listed file of
 an archived folder also puts its empty subfolders back, and deleting it removes them. A folder
 with a file the list does not show stays. After a successful delete/archive, queued saves for affected
 open documents are discarded so they cannot recreate the removed files. Unsaved editor text is

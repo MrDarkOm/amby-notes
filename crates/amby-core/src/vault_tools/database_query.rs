@@ -261,17 +261,14 @@ impl<'a> Archived<'a> {
                 let archive = crate::archive::archive_root(root);
                 crate::archive::list(root)
                     .into_iter()
-                    .filter(|entry| entry.original_path.ends_with(".md"))
+                    .filter(|entry| entry.id.ends_with(".md"))
                     .filter_map(|entry| {
-                        let text =
-                            std::fs::read_to_string(archive.join(&entry.original_path)).ok()?;
+                        let text = std::fs::read_to_string(archive.join(&entry.id)).ok()?;
                         let id = crate::frontmatter::parse_markdown(&text)
                             .note_id()?
                             .to_owned();
-                        let title = crate::vault::scan::title_for_markdown(
-                            Path::new(&entry.original_path),
-                            &text,
-                        );
+                        let title =
+                            crate::vault::scan::title_for_markdown(Path::new(&entry.id), &text);
                         Some((id, title))
                     })
                     .collect()

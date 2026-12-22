@@ -653,7 +653,10 @@ export type ApprovalKind =
 export type ArchiveEntry = {
 	/**  An identifier for `restore` / `purge` / `read_preview`; its form is not part of the contract. */
 	id: string,
-	/**  The path in the vault the file is restored to: the path inside `.amby/archive/` (К1). */
+	/**
+	 *  The path in the vault the file had and is restored to; not always its path inside
+	 *  `.amby/archive/`, which gets a free name when taken.
+	 */
 	originalPath: string,
 	/**
 	 *  The time of the move to the archive: `archivedAtMs` of the record, and the time of the file

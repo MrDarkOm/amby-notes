@@ -211,13 +211,19 @@ fn k7_the_movable_entries_go_to_the_archive_with_the_time_of_their_deletion() {
     // К7: `archivedAtMs` = the old `deletedAtMs`, one record per file (К8), seen in the list.
     let times: BTreeMap<String, u64> = entries(&vault)
         .into_iter()
-        .map(|entry| (entry.original_path, entry.archived_at_ms))
+        .map(|entry| (entry.id, entry.archived_at_ms))
         .collect();
     assert_eq!(times.get("Notes/a.md"), Some(&1000));
     assert_eq!(times.get("Proj/a.md"), Some(&2000));
     assert_eq!(times.get("Proj/sub/b.md"), Some(&2000));
     assert_eq!(times.get("Мир/Черновик.md"), Some(&3000));
     assert_eq!(times.get("Notes/b 2.md"), Some(&5000));
+    // Card 0txrqc: the free name in the archive is not the path the entry had in the vault.
+    let numbered = entries(&vault)
+        .into_iter()
+        .find(|entry| entry.id == "Notes/b 2.md")
+        .unwrap();
+    assert_eq!(numbered.original_path, "Notes/b.md");
     // The migrated entries are no longer in the old trash.
     let left: Vec<String> = recycle_bin::list(&vault.root)
         .into_iter()

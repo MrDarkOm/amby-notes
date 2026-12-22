@@ -192,7 +192,7 @@ fn execute_with_scope(
         before_publish(moves.as_deref().unwrap_or_default());
         journal::start(root, steps)?;
         if let Some(id) = restored {
-            crate::archive::release_empty_dirs(root, &id, true);
+            crate::archive::release_empty_dirs(root, &id, Some(&outcome.destination));
         }
     }
     Ok(outcome)
@@ -355,5 +355,83 @@ mod tests {
         assert!(root.join(path).is_file());
         assert!(root.join("Folder/Empty").is_dir());
         assert!(!root.join(".amby/archive/Folder").exists());
+    }
+
+    // ----- card 0txrqc: the CLI keeps the vault path too -----
+
+    /// `Folder` archived twice: the second lies in the archive as `Folder 2`.
+    fn archived_twice() -> (TestVault, PathBuf) {
+        let vault = TestVault::new(false);
+        let root = vault.0.canonicalize().unwrap();
+        for text in ["first", "second"] {
+            fs::create_dir_all(root.join("Folder/sub")).unwrap();
+            fs::create_dir_all(root.join("Folder/Empty")).unwrap();
+            fs::write(root.join("Folder/sub/n.md"), text).unwrap();
+            execute(&root, Operation::Archive { path: "Folder" }, false).unwrap();
+        }
+        (vault, root)
+    }
+
+    fn restored_to(root: &Path, path: &str) -> String {
+        execute(root, Operation::Restore { path }, false)
+            .unwrap()
+            .destination
+    }
+
+    fn text(root: &Path, path: &str) -> String {
+        fs::read_to_string(root.join(path)).unwrap()
+    }
+
+    #[test]
+    fn an_archived_folder_returns_under_its_own_name() {
+        let (_vault, root) = archived_twice();
+        assert_eq!(restored_to(&root, "Folder 2"), "Folder");
+        assert_eq!(text(&root, "Folder/sub/n.md"), "second");
+        assert!(root.join("Folder/Empty").is_dir());
+        // The name is now taken by a real folder: nothing is merged into it.
+        assert_eq!(restored_to(&root, "Folder"), "Folder 2");
+        assert_eq!(text(&root, "Folder/sub/n.md"), "second");
+        assert_eq!(text(&root, "Folder 2/sub/n.md"), "first");
+    }
+
+    #[test]
+    fn single_files_of_an_archived_folder_return_to_its_own_name() {
+        let (_vault, root) = archived_twice();
+        assert_eq!(restored_to(&root, "Folder 2/sub/n.md"), "Folder/sub/n.md");
+        assert!(root.join("Folder/Empty").is_dir());
+        assert!(!root.join("Folder 2").exists());
+        assert!(!root.join(".amby/archive/Folder 2").exists());
+    }
+
+    #[test]
+    fn a_taken_place_counts_as_taken_even_when_empty_or_hidden() {
+        for inside in [None, Some(".hidden"), Some("unknown.xyz")] {
+            let (_vault, root) = archived_twice();
+            fs::create_dir(root.join("Folder")).unwrap();
+            if let Some(name) = inside {
+                fs::write(root.join("Folder").join(name), "keep").unwrap();
+            }
+            assert_eq!(restored_to(&root, "Folder 2"), "Folder 2", "{inside:?}");
+            let left = fs::read_dir(root.join("Folder")).unwrap().count();
+            assert_eq!(left, usize::from(inside.is_some()), "{inside:?}");
+        }
+    }
+
+    #[test]
+    fn a_folder_of_mixed_origins_stays_under_its_archive_name() {
+        let (_vault, root) = archived_twice();
+        fs::create_dir_all(root.join("Folder 2")).unwrap();
+        fs::write(root.join("Folder 2/own.md"), "own").unwrap();
+        execute(
+            &root,
+            Operation::Archive {
+                path: "Folder 2/own.md",
+            },
+            false,
+        )
+        .unwrap();
+        fs::remove_dir(root.join("Folder 2")).unwrap();
+        assert_eq!(restored_to(&root, "Folder 2"), "Folder 2");
+        assert_eq!(text(&root, "Folder 2/own.md"), "own");
     }
 }
