@@ -195,3 +195,4 @@
 - **Test tooling** — the bundled CLI check knows the current help header, and the large-vault test closes the vault before it opens it again.
 - **Test tooling** — the native UI harness can run plugins from a development folder.
 - **Test tooling** — the WebKit browser job in CI may run for 35 minutes; the grown suite no longer fitted in 20.
+- **Properties** — a new or converted vault no longer shows "Properties converted to the new format" in every note. The notice appears only when values differed and you may want the old ones.
