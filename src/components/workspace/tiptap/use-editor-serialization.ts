@@ -3,6 +3,7 @@ import type { Transaction } from "@tiptap/pm/state"
 import * as React from "react"
 
 import { isMobileShell } from "@/lib/platform"
+import { publishBurstDraft } from "../autosave/burst-draft"
 import { requestSourceRewriteSnapshot } from "../autosave/source-rewrite"
 import { registerEditorSerialization } from "./editor-serialization-lifecycle"
 import { registerEditorUserIntent } from "./editor-user-intent"
@@ -10,6 +11,11 @@ import { composeMarkdown, restoreSourceFormatting } from "./markdown"
 
 /** How long after the last edit the document is serialized, in milliseconds. */
 export const SERIALIZE_DEBOUNCE_MS = 200
+/**
+ * Nonstop typing never reaches the debounce: its text goes to the recovery draft this often, so a
+ * crash loses about a second and not everything since the last pause.
+ */
+const BURST_DRAFT_MS = 1_000
 /**
  * On a phone the process can be force-stopped without a lifecycle event, so a pause in typing is serialized
  * sooner (the crash-recovery draft follows it) and a long burst is serialized at least this often.
@@ -60,6 +66,7 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const maxTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const documentDirtyRef = React.useRef(false)
+  const burstDraftRef = React.useRef(false)
   // One request per loaded text: the first save that may rewrite a block's source.
   const rewriteSnapshotRequestedRef = React.useRef(false)
   const userInteractedRef = React.useRef(false)
@@ -89,6 +96,29 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       }
     }
 
+    const serialize = (ed: Editor) => {
+      const composed = composeMarkdown(ed.state.doc)
+      return {
+        composed,
+        markdown: restoreSourceFormatting(composed.markdown, originalValueRef.current),
+      }
+    }
+
+    const draftBurst = (ed: Editor) => {
+      maxTimerRef.current = null
+      if (!noteIdRef.current || !documentDirtyRef.current || ed.isDestroyed) return
+      const { markdown } = serialize(ed)
+      if (markdown === valueRef.current) return
+      burstDraftRef.current = true
+      publishBurstDraft(noteIdRef.current, markdown)
+    }
+
+    /** The text of the burst is gone: its draft must not be offered later. */
+    const withdrawBurstDraft = () => {
+      if (burstDraftRef.current && noteIdRef.current) publishBurstDraft(noteIdRef.current, null)
+      burstDraftRef.current = false
+    }
+
     // Serializing is O(doc size); running it on every keystroke lags large notes.
     // Debounce it, and flush on blur/unmount so the save path never loses edits.
     const flush = (ed: Editor) => {
@@ -99,10 +129,10 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       // Only a real editor update authorises a Markdown write.
       if (!documentDirtyRef.current) return
       if (ed.isDestroyed) return
-      const composed = composeMarkdown(ed.state.doc)
-      const markdown = restoreSourceFormatting(composed.markdown, originalValueRef.current)
+      const { composed, markdown } = serialize(ed)
       documentDirtyRef.current = false
       if (markdown === valueRef.current) {
+        withdrawBurstDraft()
         onContentCleanRef.current?.()
         return
       }
@@ -114,6 +144,7 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       }
       valueRef.current = markdown
       originalValueRef.current = markdown
+      burstDraftRef.current = false
       onChangeRef.current(markdown)
     }
 
@@ -140,6 +171,7 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
           maxTimerRef.current ??= setTimeout(() => flush(editor), MOBILE_SERIALIZE_MAX_WAIT_MS)
         } else {
           timerRef.current = setTimeout(() => flush(editor), SERIALIZE_DEBOUNCE_MS)
+          maxTimerRef.current ??= setTimeout(() => draftBurst(editor), BURST_DRAFT_MS)
         }
       },
       flush,
@@ -148,6 +180,7 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
         userInteractedRef.current = false
         documentDirtyRef.current = false
         clearTimer()
+        withdrawBurstDraft()
         valueRef.current = next
         originalValueRef.current = next
         rewriteSnapshotRequestedRef.current = false

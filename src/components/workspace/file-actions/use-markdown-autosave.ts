@@ -23,6 +23,7 @@ import { conflictName } from "../sync/conflict-outcome"
 import { relativeToVault } from "../editor/document-breadcrumbs-utils"
 import { AutosaveCoordinator, type AutosaveKey } from "../autosave/autosave-coordinator"
 import { registerAutosaveLifecycle } from "../autosave/autosave-lifecycle"
+import { onBurstDraft } from "../autosave/burst-draft"
 import {
   pendingSourceRewriteSnapshot,
   settleSourceRewriteSnapshot,
@@ -361,6 +362,21 @@ export function useMarkdownAutosave({
       )
     },
     [autosave, autosaveKey, backendGeneration, recoveryScope],
+  )
+  React.useEffect(
+    () =>
+      onBurstDraft((fileId, markdown) => {
+        const document = useDocStore.getState().openDocs[fileId]
+        if (document?.id !== fileId || !document.path) return
+        // Without the burst, an edit that is not in the file yet is the draft again.
+        const unsaved =
+          autosave.inspect(autosaveKey(fileId))?.dirty ||
+          useDocStore.getState().externalConflicts[fileId]
+        const draft = markdown ?? (unsaved ? document.content : null)
+        if (draft === null) void discardRecoveryDraft(fileId, recoveryScope)
+        else scheduleRecoveryDraft(fileId, draft, "markdown", document.path, recoveryScope)
+      }),
+    [autosave, autosaveKey, recoveryScope],
   )
   const releaseUnusedDocumentBuffers = React.useCallback(async () => {
     const hasPendingAutosave = (fileId: string) => {

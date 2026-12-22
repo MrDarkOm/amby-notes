@@ -40,6 +40,10 @@ only until the answer. The journal keeps the draft meanwhile. Canvas and sketch 
 The save that may first rewrite a block's source asks for a history snapshot through
 [source-rewrite.ts](source-rewrite.ts) (`rewritesSource` on the write).
 
+Live Preview publishes its text 200 ms after the last key. During nonstop typing it hands the text to the
+recovery draft alone about once a second through [burst-draft.ts](burst-draft.ts): a publication re-renders the note and stalls
+typing in a large one. `null` withdraws that draft when the text is taken back or replaced. Phones publish instead.
+
 Saves are serialized per file. A stale completion must not clear a newer edit;
 recovery is retained until filesystem publication succeeds. Local unsaved changes
 turn external changes/deletion into conflicts. Never silently close or overwrite
