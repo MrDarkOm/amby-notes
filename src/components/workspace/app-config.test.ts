@@ -91,7 +91,7 @@ describe("app-config & settings storage resilience (WP-19)", () => {
   })
 
   it("handles missing file by returning typed result and defaults with schemaVersion", async () => {
-    const res = await readGlobalSettingsResult<unknown>("non-existent.json")
+    const res = await readGlobalSettingsResult<unknown>("module-catalog.json")
     expect(res.status).toBe("missing")
 
     const settings = await loadSettings()

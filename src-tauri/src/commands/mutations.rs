@@ -1545,7 +1545,11 @@ pub fn create_folder(
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     let path = paths::guard(&scope, &path)?;
     if let Some(name) = path.file_name() {
-        crate::bundle::validate_item_name("folder", &name.to_string_lossy())?;
+        let name = name.to_string_lossy();
+        // The caller names the full path, so a name that would be trimmed is refused here.
+        if crate::bundle::validate_item_name("folder", &name)? != name {
+            return Err("Invalid folder name: spaces at the edge".to_owned().into());
+        }
     }
     if path.exists() {
         return Err(StorageError::new(
@@ -1556,7 +1560,8 @@ pub fn create_folder(
     let prepared = watcher_state
         .self_writes
         .prepare_write([(&path, PathFingerprint::Directory)]);
-    match fs::create_dir_all(&path) {
+    // Like a note, a folder is not created in a parent that is gone.
+    match fs::create_dir(&path) {
         Ok(()) => {
             watcher_state.self_writes.confirm_prepared_write(&prepared);
             tracing::info!(event = "create_folder", path = %path.display());

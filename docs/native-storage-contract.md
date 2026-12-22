@@ -94,3 +94,21 @@ install calls reach resource validation. They exercise the WebView permissions
 using invalid update resource IDs, so no network request or installation occurs.
 
 Database layout coverage also checks read-only v1 detection, explicit conversion through IPC, embedded template preservation and use, asset relocation without changing stored relative paths, and unique typed attachment filenames with original display names. All scenarios use disposable vaults.
+
+## Browser limits
+
+The shared scenarios give the same answer in both adapters for allocation of names, invalid paths, moves,
+collisions and metadata files. The browser adapter keeps everything in `localStorage` and is for development.
+These differences are intentional; a passing browser test says nothing about them:
+
+| Area                                                    | Desktop                                                                                     | Browser                                                                                    |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Databases, hidden fields, plugin-facing Workshop writes | Rust; `propertyIds` omitted returns all fields, `[]` only metadata, a list the named fields | writes and queries are refused; the Workshop catalog is empty                              |
+| Text export and import                                  | system dialog; the saved path, or `null` when cancelled                                     | a download; always `null`, so a caller cannot tell success from cancelling                 |
+| Plugin packages and their files                         | verified and installed by Rust                                                              | unavailable; plugin settings are `moduleSettings` in `.amby/workspace.json` on both sides  |
+| Metadata files                                          | exact list in `app_data.rs`, raw bytes on disk                                              | the same names (`metadata-names.ts`), text in `localStorage`, limited by the browser quota |
+| File revisions, conflicts, watcher                      | raw-byte revisions, external changes reported                                               | one writer; `writeFile` returns an empty revision                                          |
+| Archive, history, undo, recovery                        | restorable copies on disk                                                                   | refused or empty; nothing is deleted in place of an archive                                |
+| Letter case and Unicode form of names                   | as the file system decides                                                                  | exact comparison                                                                           |
+
+A new shared rule goes into `storage-contract.ts` first; it then runs in Vitest and in the real WebView.

@@ -986,7 +986,8 @@ export class DesktopAdapter implements StoragePort {
     return { path: daily.path, created: daily.created, mutation: daily.mutation?.mutation ?? null }
   }
 
-  async createFolder(_vaultPath: string, name: string): Promise<string> {
+  async createFolder(_vaultPath: string, rawName: string): Promise<string> {
+    const name = rawName.trim()
     // The native command receives a full path. Refuse separators before joining so
     // a name cannot select a different parent, including through the plugin API.
     if (!isValidItemName(name)) {

@@ -124,6 +124,7 @@ import type {
   DatabaseHistoryStatus,
 } from "./database-types"
 import { joinStoragePath } from "./storage-path"
+import { isAppDataName, isVaultMetaName } from "./metadata-names"
 import { isValidItemName } from "./item-name"
 import { DatabaseOperationError } from "./database-types"
 import { ProjectOperationError } from "./project-types"
@@ -335,6 +336,17 @@ function webFindBundleFolder(items: TreeItem[], path: string): TreeItem | null {
     if (child) return child
   }
   return null
+}
+
+/** Outside the tree only the vault itself can hold a new item, as on the desktop. */
+function requireWebRoot(path: string): void {
+  if (path !== WEB_VAULT)
+    throw new StorageOperationError("notFound", i18n.t("errors.pathNotFound", { path }))
+}
+
+/** Rust refuses unknown names with the same code. */
+function requireMetadataName(allowed: boolean): void {
+  if (!allowed) throw new StorageOperationError("invalidPath", "appDataNameNotAllowed")
 }
 
 function webRequireBundleFileMutation(path: string) {
@@ -1089,6 +1101,7 @@ export class WebAdapterCore implements StoragePort {
       targetParentId = parentPath
       targetDir = parentPath
     } else {
+      if (!bundleFolder) requireWebRoot(parentPath)
       targetParentId = bundleFolder?.id ?? null
       targetDir = parentPath
     }
@@ -1137,7 +1150,8 @@ export class WebAdapterCore implements StoragePort {
     throw new StorageOperationError("operationFailed", "Daily notes require the desktop runtime")
   }
 
-  async createFolder(vaultPath: string, name: string): Promise<string> {
+  async createFolder(vaultPath: string, rawName: string): Promise<string> {
+    const name = rawName.trim()
     const path = joinPath(vaultPath, name)
     const tree = webGetTree()
     if (!isValidItemName(name)) {
@@ -1147,6 +1161,7 @@ export class WebAdapterCore implements StoragePort {
       throw new StorageOperationError("alreadyExists", i18n.t("errors.noteExists", { path }))
     }
     const parent = webFindItem(tree, vaultPath) ?? webFindBundleFolder(tree, vaultPath)
+    if (!parent) requireWebRoot(vaultPath)
     const folder: TreeItem = {
       id: path,
       path,
@@ -1324,7 +1339,10 @@ export class WebAdapterCore implements StoragePort {
     const targetFolder = webFindBundleFolder(tree, targetPath)
     const target = targetPath === vaultPath ? null : webFindItem(tree, targetPath)
     if (!source || (targetPath !== vaultPath && !target && !targetFolder))
-      throw new Error(i18n.t("errors.moveTargetNotFound"))
+      throw new StorageOperationError("notFound", i18n.t("errors.moveTargetNotFound"))
+    // Taking the folder out of the tree first would lose it together with its target.
+    if (`${targetPath}/`.startsWith(`${sourcePath}/`))
+      throw new StorageOperationError("invalidPath", i18n.t("errors.moveTargetNotFound"))
 
     const pathChanges: PathChange[] = []
     let targetParentId: string | null = null
@@ -1870,10 +1888,12 @@ export class WebAdapterCore implements StoragePort {
   }
 
   async readGlobalRaw(file: string): Promise<string | null> {
+    requireMetadataName(isAppDataName(file))
     return withWebStorage(() => metadataStorage.readGlobal(file))
   }
 
   async writeGlobalRaw(file: string, contents: string): Promise<void> {
+    requireMetadataName(isAppDataName(file))
     withWebStorage(() => metadataStorage.writeGlobal(file, contents))
   }
 
@@ -1882,6 +1902,7 @@ export class WebAdapterCore implements StoragePort {
     expected: string | null,
     contents: string,
   ): Promise<boolean> {
+    requireMetadataName(isAppDataName(file))
     return withWebStorage(() => {
       if (metadataStorage.readGlobal(file) !== expected) return false
       metadataStorage.writeGlobal(file, contents)
@@ -1930,14 +1951,17 @@ export class WebAdapterCore implements StoragePort {
   }
 
   async readVaultRaw(rel: string): Promise<string | null> {
+    requireMetadataName(isVaultMetaName(rel))
     return withWebStorage(() => metadataStorage.readVault(rel))
   }
 
   async writeVaultRaw(rel: string, contents: string): Promise<void> {
+    requireMetadataName(isVaultMetaName(rel))
     withWebStorage(() => metadataStorage.writeVault(rel, contents))
   }
 
   async deleteVaultMeta(rel: string, _expectedGeneration: number): Promise<void> {
+    requireMetadataName(isVaultMetaName(rel))
     withWebStorage(() => metadataStorage.deleteVault(rel))
   }
 

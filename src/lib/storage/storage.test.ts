@@ -179,13 +179,15 @@ describe("Storage Modular Architecture & Contract Tests (WP-23)", () => {
 
     it("handles tiered settings, corrupt backups, and AI credentials", async () => {
       // 1. Settings JSON read/write
-      await settingsRepository.saveGlobalJSON("config.json", { theme: "dark" })
-      const loaded = await settingsRepository.loadGlobalJSON("config.json", { theme: "light" })
+      await settingsRepository.saveGlobalJSON("modules.json", { theme: "dark" })
+      const loaded = await settingsRepository.loadGlobalJSON("modules.json", { theme: "light" })
       expect(loaded).toEqual({ theme: "dark" })
 
       // 2. Corrupt backup
-      await settingsRepository.writeGlobalRaw("bad.json", "{ invalid json")
-      const fallback = await settingsRepository.loadGlobalJSON("bad.json", { safe: true })
+      await settingsRepository.writeGlobalRaw("module-catalog.json", "{ invalid json")
+      const fallback = await settingsRepository.loadGlobalJSON("module-catalog.json", {
+        safe: true,
+      })
       expect(fallback).toEqual({ safe: true })
 
       // 3. AI Credentials

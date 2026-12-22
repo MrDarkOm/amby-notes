@@ -219,4 +219,64 @@ export const storageContractCases: Array<{
       }
     },
   },
+  {
+    name: "folder names are trimmed like note names",
+    async run({ adapter, vaultPath }) {
+      const folder = await adapter.createFolder(vaultPath, "  Padded folder  ")
+      check(path(folder) === `${path(vaultPath)}/Padded folder`, "Create trims the folder name")
+      await rejects(adapter.createFolder(vaultPath, "Padded folder"), "alreadyExists")
+    },
+  },
+  {
+    name: "a folder cannot be moved into itself or its own child",
+    async run({ adapter, vaultPath }) {
+      const outer = await adapter.createFolder(vaultPath, "Outer")
+      const inner = await adapter.createFolder(outer, "Inner")
+      const note = await adapter.createNote(vaultPath, inner, "Deep")
+      await adapter.writeFile(note.primaryPath!, "deep bytes")
+      await rejects(adapter.moveItem(vaultPath, outer, inner))
+      await rejects(adapter.moveItem(vaultPath, outer, outer))
+      check(
+        (await adapter.readFile(note.primaryPath!)) === "deep bytes",
+        "Refused move keeps bytes",
+      )
+      const listed = flatten(await adapter.listFiles(vaultPath)).map((item) => path(item.path))
+      check(listed.includes(path(note.primaryPath!)), "Refused move keeps the tree")
+    },
+  },
+  {
+    name: "missing sources and parents are refused without creating anything",
+    async run({ adapter, vaultPath }) {
+      const missing = joinStoragePath(vaultPath, "Missing")
+      const before = flatten(await adapter.listFiles(vaultPath)).length
+      await rejects(adapter.moveItem(vaultPath, joinStoragePath(vaultPath, "gone.md"), vaultPath))
+      await rejects(adapter.deleteItem(vaultPath, joinStoragePath(vaultPath, "gone.md"), "archive"))
+      await rejects(adapter.createNote(vaultPath, missing, "Orphan"))
+      await rejects(adapter.createFolder(missing, "Orphan folder"))
+      check(
+        flatten(await adapter.listFiles(vaultPath)).length === before,
+        "Refusals leave the tree as it was",
+      )
+    },
+  },
+  {
+    name: "vault metadata keeps text exactly and refuses paths outside its folder",
+    async run({ adapter }) {
+      const file = "graph-layout.json"
+      const text = '\uFEFF{"unknown": [1, 2],\r\n "имя": "значение"}'
+      check((await adapter.readVaultRaw(file)) === null, "A missing metadata file reads as null")
+      await adapter.writeVaultRaw(file, text)
+      check((await adapter.readVaultRaw(file)) === text, "Metadata text is unchanged")
+      for (const outside of [
+        "../escape.json",
+        "blocks/../../escape.json",
+        "/escape.json",
+        "",
+        "unknown.json",
+      ]) {
+        await rejects(adapter.writeVaultRaw(outside, "{}"))
+        await rejects(adapter.readVaultRaw(outside))
+      }
+    },
+  },
 ]

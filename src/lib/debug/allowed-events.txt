@@ -10,6 +10,8 @@ android_back.listen_failed
 android_back.unregister_failed
 app_starting
 apply_database_value_batch
+archive.recovery_list_failed
+archive.recovery_retry_failed
 archive.server_list_failed
 archive.server_restore_failed
 archive.staging_delete_failed
@@ -345,6 +347,7 @@ storage.rename_item
 storage.reorder_custom_properties
 storage.reorder_database_properties
 storage.reorder_workshop_sections
+storage.restore_story_file
 storage.undo_mutation
 storage.update_database_property_config
 storage.update_database_property_options
