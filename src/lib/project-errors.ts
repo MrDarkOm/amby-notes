@@ -33,6 +33,7 @@ const FAILED_TEXTS: Record<string, string> = {
   // the level editor refuses a name as the database option editor does
   optionExists: "databaseErrors.reason.name_taken",
   optionNameInUse: "databaseErrors.reason.former_name_in_use",
+  databaseLocked: "databaseErrors.reason.locked",
 }
 
 /** The last part of a path: the name a person knows the item by. */

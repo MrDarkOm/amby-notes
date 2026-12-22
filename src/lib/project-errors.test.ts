@@ -72,6 +72,9 @@ describe("projectErrorText", () => {
     expect(
       projectErrorText(t, failure({ kind: "failed", code: "readManifest", message: "x" })),
     ).toMatch(/повреждён|не читается/i)
+    expect(
+      projectErrorText(t, failure({ kind: "failed", code: "databaseLocked", message: "x" })),
+    ).toMatch(/База закрыта от изменений/)
   })
 
   it("words the refusals of an option name as the database editor does", () => {

@@ -434,6 +434,21 @@ pub(super) struct FoundStory {
     pub(super) story_doc: StoryDoc,
     pub(super) manifest: DatabaseManifest,
     manifest_raw_text: String,
+    manifest_closed: bool,
+}
+
+impl FoundStory {
+    /// A locked database takes no change of its properties, and neither does one whose file
+    /// begins with a BOM: Amby only reads it.
+    fn check_writable_manifest(&self) -> Result<(), ProjectError> {
+        if self.manifest_closed {
+            return Err(ProjectError::failed(
+                "databaseLocked",
+                "the database cannot be changed",
+            ));
+        }
+        Ok(())
+    }
 }
 
 pub(super) fn find_story(env: &Env, story_id: &str) -> Result<FoundStory, ProjectError> {
@@ -454,9 +469,9 @@ pub(super) fn find_story(env: &Env, story_id: &str) -> Result<FoundStory, Projec
                     .map_err(|e| ProjectError::failed("readManifest", e.to_string()))?;
                 let manifest_raw_text = String::from_utf8(manifest_bytes.clone())
                     .map_err(|e| ProjectError::failed("readManifest", e.to_string()))?;
-                let manifest = parse_manifest(&manifest_bytes)
-                    .map_err(|p| ProjectError::failed("parseManifest", p.to_string()))?
-                    .value;
+                let parsed = parse_manifest(&manifest_bytes)
+                    .map_err(|p| ProjectError::failed("parseManifest", p.to_string()))?;
+                let manifest_closed = parsed.read_only.is_some() || parsed.value.locked;
 
                 return Ok(FoundStory {
                     story_file_path,
@@ -467,8 +482,9 @@ pub(super) fn find_story(env: &Env, story_id: &str) -> Result<FoundStory, Projec
                         &format!("{}.json", story.name),
                     ),
                     story_doc,
-                    manifest,
+                    manifest: parsed.value,
                     manifest_raw_text,
+                    manifest_closed,
                 });
             }
         }
@@ -565,6 +581,7 @@ pub fn update_text_levels(
 
     let found = find_story(env, &request.story_id)?;
     check_writable_story(&found.story_doc, &request.expected_story_revision)?;
+    found.check_writable_manifest()?;
 
     let level_property_id = found
         .story_doc
@@ -841,6 +858,7 @@ pub fn add_text_status(
 
     let found = find_story(env, &request.story_id)?;
     check_writable_story(&found.story_doc, &request.expected_story_revision)?;
+    found.check_writable_manifest()?;
 
     if found
         .story_doc

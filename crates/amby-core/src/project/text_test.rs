@@ -2159,6 +2159,63 @@ fn text_levels_wait_for_a_database_held_read_only_and_change_nothing() {
 }
 
 #[test]
+fn levels_and_a_status_are_refused_for_a_closed_database_before_anything_is_written() {
+    for closed in ["locked", "bom"] {
+        let text = Text::new();
+        let env = text.fixture.env();
+        let folder = "Saga/Истории/Глава 1";
+        let manifest_path = text.fixture.vault.join("Saga/Истории/Глава 1/Глава 1.json");
+        let mut manifest: Value =
+            serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+        manifest["locked"] = json!(closed == "locked");
+        let mut manifest_bytes = serde_json::to_vec_pretty(&manifest).unwrap();
+        if closed == "bom" {
+            manifest_bytes.splice(0..0, *b"\xef\xbb\xbf");
+        }
+        fs::write(&manifest_path, manifest_bytes).unwrap();
+        // A story from before the status existed, so that adding one gets as far as the database.
+        let story_path = text.fixture.vault.join(folder).join(STORY_FILE_NAME);
+        let mut story: Value = serde_json::from_slice(&fs::read(&story_path).unwrap()).unwrap();
+        story["text"]["properties"]
+            .as_object_mut()
+            .unwrap()
+            .remove("status");
+        let story_bytes = serde_json::to_vec_pretty(&story).unwrap();
+        fs::write(&story_path, &story_bytes).unwrap();
+        let tree_before = text.fixture.tree();
+        let journals_before = text.fixture.journal_files();
+        let manifest_before = fs::read(&manifest_path).unwrap();
+
+        let mut levels = levels_request(
+            &text,
+            "op-locked-levels",
+            level_inputs(&text, &["А", "Б", "В", "Г"]),
+        );
+        levels.expected_story_revision = raw_revision(&story_bytes);
+        let status = AddTextStatusRequest {
+            expected_generation: 1,
+            operation_id: "op-locked-status".to_owned(),
+            story_id: text.created.story_id.clone(),
+            expected_story_revision: raw_revision(&story_bytes),
+            labels: BTreeMap::new(),
+        };
+        for refused in [
+            update_text_levels(&env, Some(&text.connection), &levels).map(|_| ()),
+            add_text_status(&env, &status).map(|_| ()),
+        ] {
+            assert!(
+                matches!(&refused, Err(ProjectError::Failed { code, .. }) if code == "databaseLocked"),
+                "{closed}: {refused:?}"
+            );
+        }
+        assert_eq!(fs::read(&manifest_path).unwrap(), manifest_before);
+        assert_eq!(fs::read(&story_path).unwrap(), story_bytes);
+        assert_eq!(text.fixture.tree(), tree_before);
+        assert_eq!(text.fixture.journal_files(), journals_before);
+    }
+}
+
+#[test]
 fn a_story_and_a_section_link_wait_for_the_database_they_would_write_into() {
     let fixture = Fixture::new();
     let created = fixture.create_workshop(&workshop("Saga")).unwrap();
