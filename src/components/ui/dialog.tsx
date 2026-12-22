@@ -76,6 +76,19 @@ function canTakeFocus(element: HTMLElement | null): element is HTMLElement {
   return style.display !== "none" && style.visibility !== "hidden"
 }
 
+/**
+ * Gives the focus back without scrolling: nothing behind a dialog scrolls while it is open. A rich
+ * editor focuses itself: after a bare `focus()` the caret is at the start of its text, and
+ * ProseMirror then restores its own caret and scrolls a note that was scrolled away from it.
+ */
+function giveFocusBack(opener: HTMLElement) {
+  // Tiptap leaves its editor on the element.
+  const view = (opener as { editor?: { view?: { editable: boolean; focus: () => void } } }).editor
+    ?.view
+  if (view?.editable) view.focus()
+  else opener.focus({ preventScroll: true })
+}
+
 function focusFirstIn(container: HTMLElement | null): boolean {
   if (!container?.isConnected) return false
   const candidates = container.querySelectorAll<HTMLElement>(
@@ -230,7 +243,7 @@ function DialogContent({
           // to the first control next to where the opener was, and only if nobody else took it.
           event.preventDefault()
           if (!focusIsFree(event.target)) return
-          if (canTakeFocus(target.opener)) target.opener.focus()
+          if (canTakeFocus(target.opener)) giveFocusBack(target.opener)
           else focusFirstIn(target.neighbour)
         }}
       >

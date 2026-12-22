@@ -7,6 +7,30 @@ export interface VisibleHelpTarget extends HelpTarget {
   rect: HelpRect
 }
 
+interface HelpMeasure {
+  width: number
+  height: number
+  targets: VisibleHelpTarget[]
+}
+
+function sameMeasure(a: HelpMeasure, b: HelpMeasure): boolean {
+  return (
+    a.width === b.width &&
+    a.height === b.height &&
+    a.targets.length === b.targets.length &&
+    a.targets.every((target, index) => {
+      const other = b.targets[index]
+      return (
+        target.id === other.id &&
+        target.rect.left === other.rect.left &&
+        target.rect.top === other.rect.top &&
+        target.rect.width === other.rect.width &&
+        target.rect.height === other.rect.height
+      )
+    })
+  )
+}
+
 export function useHelpTargets(open: boolean) {
   const activePaneId = useTabsStore((state) => state.activePaneId)
   const [state, setState] = React.useState({
@@ -18,6 +42,11 @@ export function useHelpTargets(open: boolean) {
   React.useLayoutEffect(() => {
     if (!open) return
     let frame = 0
+    // Help places its cards again after every measurement that is published. The measurements of
+    // opening, settling, resizing and scrolling are always published; one for a change of the page
+    // only when a target appeared, left or moved.
+    let publish = true
+    let published: HelpMeasure | undefined
     const measure = () => {
       const width = window.innerWidth
       const height = window.innerHeight
@@ -48,11 +77,20 @@ export function useHelpTargets(open: boolean) {
           if (found) break
         }
       }
-      setState({ width, height, targets })
+      const next = { width, height, targets }
+      // Not asking React at all: a state updater that returns the old state can still render once.
+      if (!publish && published && sameMeasure(published, next)) return
+      publish = false
+      published = next
+      setState(next)
     }
-    const schedule = () => {
+    const request = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(measure)
+    }
+    const schedule = () => {
+      publish = true
+      request()
     }
     measure()
     const observer = new ResizeObserver(schedule)
@@ -61,12 +99,27 @@ export function useHelpTargets(open: boolean) {
       observer.observe(element)
     window.addEventListener("resize", schedule)
     window.addEventListener("scroll", schedule, true)
+    // The page behind Help can still be arriving (a note that is being opened, chrome that fades
+    // in): measure again when it changes. What Help draws itself is not such a change.
+    const changes = new MutationObserver((records) => {
+      const outside = records.some((record) => {
+        const node = record.target instanceof Element ? record.target : record.target.parentElement
+        return !node?.closest("[data-help-screen]")
+      })
+      if (outside) request()
+    })
+    changes.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["class", "style", "hidden"],
+    })
     // Finish measuring dock/sidebar motion that may still be settling as Help opens.
     const settle = window.setTimeout(schedule, 350)
     return () => {
       cancelAnimationFrame(frame)
       clearTimeout(settle)
       observer.disconnect()
+      changes.disconnect()
       window.removeEventListener("resize", schedule)
       window.removeEventListener("scroll", schedule, true)
     }

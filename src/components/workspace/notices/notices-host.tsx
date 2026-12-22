@@ -39,6 +39,26 @@ export function NoticesHost() {
     [],
   )
 
+  // The file of a note was deleted outside Amby. A save that failed around that moment failed for that
+  // reason, and the card of the deletion says it: the text stays open with autosave held until the person
+  // decides. So "could not be saved" is not said beside it (docs/notices.md, section 4). The write can fail
+  // before or after the deletion is noticed, so both stores are watched.
+  React.useEffect(() => {
+    const settle = () => {
+      const { openDocs } = useDocStore.getState()
+      const { saveFailed, setSaveFailed } = useNoteNoticesStore.getState()
+      for (const fileId of Object.keys(saveFailed))
+        if (openDocs[fileId]?.externallyDeleted) setSaveFailed(fileId, false)
+    }
+    settle()
+    const stopDocs = useDocStore.subscribe(settle)
+    const stopNotices = useNoteNoticesStore.subscribe(settle)
+    return () => {
+      stopDocs()
+      stopNotices()
+    }
+  }, [])
+
   return (
     <>
       <NoticesStack />
