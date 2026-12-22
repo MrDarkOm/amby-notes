@@ -16,6 +16,7 @@ import { WrapShortcuts } from "./wrap-shortcuts"
 import { MediaDrop } from "./media-drop"
 import { ColumnResize } from "./column-resize"
 import { MarkdownPaste } from "./markdown-paste"
+import { WordPaste } from "./word-paste"
 import { BlockShortcuts } from "./block-shortcuts"
 import { TableAlignment } from "./table-alignment"
 import { BookmarkCards } from "./bookmark-card"
@@ -66,5 +67,6 @@ export function buildExtensions({ placeholder, callbacks }: BuildExtensionsOptio
     // Files and image addresses first; plain text written as Markdown after them.
     MediaDrop,
     MarkdownPaste,
+    WordPaste,
   ]
 }

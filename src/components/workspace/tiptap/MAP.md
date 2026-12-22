@@ -53,7 +53,7 @@ Markdown paste uses the note parser and creates new blocks without kept source,
 rebuilt for the editor's schema. Behaviour that depends on
 real typing, focus or the clipboard also has a case in
 [the browser suite](../../../../tests/e2e/).
-Pasted pictures: [store](pasted-pictures.ts).
+Pasted pictures: [store](pasted-pictures.ts). Word: [structure](word-paste.ts).
 
 Tag and wikilink decorations are kept between transactions: a cursor move reuses the
 set, an edit maps it and looks again only at the text blocks it touched

@@ -5,6 +5,7 @@ import {
   wordPicture,
   wordText,
 } from "../../src/components/workspace/tiptap/fixtures/word-pictures"
+import { WORD_STRUCTURE } from "../../src/components/workspace/tiptap/fixtures/word-structure"
 import {
   liveEditor,
   openInLive,
@@ -50,4 +51,16 @@ test("a picture that cannot be stored is said, and the text around it is pasted"
   expect(markdown).toContain("Before")
   expect(markdown).toContain("After")
   expect(markdown).not.toContain("data:")
+})
+
+test("headings and nested lists keep their structure", async ({ page }) => {
+  await seedVault(page, { Paste: "Intro line.\n" })
+  await openInLive(page, "Paste")
+  await pasteHtml(page, WORD_STRUCTURE)
+
+  await expect(liveEditor(page).locator("h2")).toHaveText("Part")
+  await expect(liveEditor(page).locator("ul ul li")).toHaveText("inner")
+  await waitForAutosaveWindow(page)
+  const markdown = await storedMarkdown(page, "Paste")
+  expect(markdown).toMatch(/^- two *\n {2}- inner *\n- three/mu)
 })
